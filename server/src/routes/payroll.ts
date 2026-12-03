@@ -2,8 +2,21 @@ import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from '../billing/accountant-plan.js';
+import { clientBooksOf } from '../accountants/grants.js';
+import { clientCapOf, resolveAccountantPlan } from '../billing/accountant-plan.js';
 import { clientDoor, ownerDoor, type PayrollActor, type PayrollDoor } from '../payroll/access.js';
+import { defaultDeskMonth, monthRange } from '../payroll/month.js';
+import { PayslipService } from '../payroll/payslips.js';
 import {
+  CompletePayslipRequestSchema,
+  MatchIdsRequestSchema,
+  MatchIdsResponseSchema,
+  PayrollMonthStatusQuerySchema,
+  PayrollMonthStatusSchema,
+  PayslipIdParamSchema,
+  PayslipListSchema,
+  PayslipSchema,
+  StartPayslipUploadRequestSchema,
   CreateEmployeeRequestSchema,
   EmployeeIdParamSchema,
   EmployeeListSchema,
@@ -66,11 +79,19 @@ const SUBPATHS: ReadonlyArray<readonly [string, string]> = [
   // MUT-993: the employee's upload link.
   ['POST', '/employees/:employeeId/upload-link'],
   ['DELETE', '/employees/:employeeId/upload-link'],
+  // MUT-994: payslips. Filing, replacing and withdrawing are the accountant's (the owner's door answers 403).
+  ['GET', '/employees/:employeeId/payslips'],
+  ['POST', '/employees/:employeeId/payslips'],
+  ['POST', '/employees/:employeeId/payslips/:payslipId/complete'],
+  ['DELETE', '/employees/:employeeId/payslips/:payslipId'],
+  ['GET', '/employees/:employeeId/payslips/:payslipId/download'],
 ];
+/** MUT-994: accountant-only endpoints (the desk's read, and MUT-997's match). */
+const ACCOUNTANT_ONLY: readonly string[] = ['GET /v1/clients/payroll/month-status', 'POST /v1/clients/:profileId/payroll/match-ids'];
 const honoPrefix = (door: PayrollDoor) => PREFIX[door].replace('{profileId}', ':profileId');
 
 /** These name their profile in the path: no X-Mutaba3a-Profile. */
-export const PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set((['owner', 'accountant'] as const).flatMap((door) => SUBPATHS.map(([method, path]) => `${method} ${honoPrefix(door)}${path}`)));
+export const PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...(['owner', 'accountant'] as const).flatMap((door) => SUBPATHS.map(([method, path]) => `${method} ${honoPrefix(door)}${path}`)), ...ACCOUNTANT_ONLY]);
 
 /** Every endpoint this file adds: the dark-launch switch (PAYROLL off) answers 404 for each, before authentication. */
 export const PAYROLL_ENDPOINTS: ReadonlySet<string> = PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES;
@@ -87,6 +108,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
   const { store, baseStore, service } = options;
   const planConfig = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const app = new OpenAPIHono<AppEnv>();
+  const payslips = new PayslipService(service);
 
   async function requestOf(c: Context<AppEnv>, door: PayrollDoor, profileId: string): Promise<PayrollRequest> {
     const { user, session, via } = c.get('identity');
@@ -314,7 +336,154 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
         return c.body(null, 204);
       },
     );
+
+    // ---- MUT-994: payslips ---------------------------------------------------------------------------------------
+    const payslipSince = ' MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.';
+    const payslipWrites = (door: PayrollDoor) => (door === 'owner' ? ' The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION.' : '');
+
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: `${prefix}/employees/{employeeId}/payslips`,
+        tags,
+        summary: 'The employee’s live payslips, newest month first',
+        description: `${who(door)} A replaced or withdrawn payslip is not listed (its file stays in the audit trail).${payslipSince}`,
+        security: SESSION_ONLY,
+        request: { params: EmployeeIdParamSchema },
+        responses: { 200: { description: 'Live payslips', content: { 'application/json': { schema: PayslipListSchema } } }, ...doorErrors(door) },
+      }),
+      async (c) => {
+        const { profileId, employeeId } = c.req.valid('param');
+        return c.json(await payslips.list(await requestOf(c, door, profileId), employeeId), 200);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: `${prefix}/employees/{employeeId}/payslips`,
+        tags,
+        summary: 'Start filing a payslip for a month: a short-lived signed PUT URL',
+        description: `${who(door)} PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete.${payslipWrites(door)}${payslipSince}`,
+        security: SESSION_ONLY,
+        request: { params: EmployeeIdParamSchema, body: { required: true, content: { 'application/json': { schema: StartPayslipUploadRequestSchema } } } },
+        responses: {
+          201: { description: 'Upload started', content: { 'application/json': { schema: StartPayrollUploadResponseSchema } } },
+          ...doorErrors(door),
+          ...(door === 'owner' ? {} : { 403: errorResponse('READ_ONLY_PROFILE') }),
+          422: errorResponse('VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE'),
+          503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+        },
+      }),
+      async (c) => {
+        const { profileId, employeeId } = c.req.valid('param');
+        return c.json(await payslips.start(await requestOf(c, door, profileId), employeeId, c.req.valid('json')), 201);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: `${prefix}/employees/{employeeId}/payslips/{payslipId}/complete`,
+        tags,
+        summary: 'Finish filing: the payslip is live for its month',
+        description: `${who(door)} \`payslipId\` is the \`fileId\` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped).${payslipWrites(door)}${payslipSince}`,
+        security: SESSION_ONLY,
+        request: { params: PayslipIdParamSchema, body: { required: true, content: { 'application/json': { schema: CompletePayslipRequestSchema } } } },
+        responses: {
+          200: { description: 'The payslip now', content: { 'application/json': { schema: PayslipSchema } } },
+          ...doorErrors(door),
+          409: errorResponse('CONFLICT, details.reason PAYSLIP_CONCURRENT'),
+          422: errorResponse('VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE'),
+          503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+        },
+      }),
+      async (c) => {
+        const { profileId, employeeId, payslipId } = c.req.valid('param');
+        return c.json(await payslips.complete(await requestOf(c, door, profileId), employeeId, payslipId, c.req.valid('json')), 200);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'delete',
+        path: `${prefix}/employees/{employeeId}/payslips/{payslipId}`,
+        tags,
+        summary: 'Withdraw a live payslip',
+        description: `${who(door)} Its file stays in the audit trail. Audited payroll.payslip.withdrawn.${payslipWrites(door)}${payslipSince}`,
+        security: SESSION_ONLY,
+        request: { params: PayslipIdParamSchema },
+        responses: { 204: { description: 'Withdrawn' }, ...doorErrors(door) },
+      }),
+      async (c) => {
+        const { profileId, employeeId, payslipId } = c.req.valid('param');
+        await payslips.withdraw(await requestOf(c, door, profileId), employeeId, payslipId);
+        return c.body(null, 204);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: `${prefix}/employees/{employeeId}/payslips/{payslipId}/download`,
+        tags,
+        summary: 'A 60-second signed link to a live payslip',
+        description: `${who(door)} Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded.${payslipSince}`,
+        security: SESSION_ONLY,
+        request: { params: PayslipIdParamSchema },
+        responses: {
+          200: { description: 'Signed URL', content: { 'application/json': { schema: PayrollDownloadSchema } } },
+          ...doorErrors(door),
+          422: errorResponse('VALIDATION_FAILED: ATTACHMENT_NOT_READY'),
+          503: errorResponse('ATTACHMENTS_NOT_CONFIGURED'),
+        },
+      }),
+      async (c) => {
+        const { profileId, employeeId, payslipId } = c.req.valid('param');
+        return c.json(await payslips.download(await requestOf(c, door, profileId), employeeId, payslipId), 200);
+      },
+    );
   }
+
+  // ---- MUT-994: the accountant's own routes ---------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/clients/{profileId}/payroll/match-ids',
+      tags: ['Payroll'],
+      summary: 'Which of these ID numbers are employees of this client',
+      description: 'An accountant with an ACTIVE grant on the client (else 404). MUT-997: the device reads candidate ID numbers from the payslip files and sends only those; the answer names the matching employees of this client and nothing else. At most 500 candidates of at most 20 characters. The body is never logged. Additive since 1.273.0-mut994.',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema, body: { required: true, content: { 'application/json': { schema: MatchIdsRequestSchema } } } },
+      responses: { 200: { description: 'Matches', content: { 'application/json': { schema: MatchIdsResponseSchema } } }, 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED'), 404: errorResponse('Not one of your clients, or payroll is off on this server (PAYROLL)'), 422: errorResponse('VALIDATION_FAILED: more than 500 candidates, or one longer than 20 characters') },
+    }),
+    async (c) => c.json(await payslips.matchIds(await requestOf(c, 'accountant', c.req.valid('param').profileId), c.req.valid('json').candidates), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/clients/payroll/month-status',
+      tags: ['Payroll'],
+      summary: 'The desk: for each client, the employees active in a month and how many have a payslip',
+      description: 'An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. MUT-994. Additive since 1.273.0-mut994.',
+      security: SESSION_ONLY,
+      request: { query: PayrollMonthStatusQuerySchema },
+      responses: { 200: { description: 'One item per readable client', content: { 'application/json': { schema: PayrollMonthStatusSchema } } }, 404: errorResponse('Payroll is off on this server (PAYROLL)') },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const now = c.get('now')();
+      const month = c.req.valid('query').month ?? defaultDeskMonth(now);
+      const plan = planConfig.on ? resolveAccountantPlan(user.id, await store.billing.factsFor({ ownerUserIds: [user.id], organizationIds: [] }), now) : null;
+      const books = await clientBooksOf(store, user.id, plan ? clientCapOf(plan, planConfig) : null);
+      const profileIds = books.rows.filter((r) => r.status === 'active' && !r.needsPlan).map((r) => r.profileId);
+      const { start, end } = monthRange(month);
+      const status = await store.payroll.monthStatusOf(profileIds, month, start, end);
+      return c.json({ month, items: profileIds.map((profileId) => ({ profileId, active: status.get(profileId)?.active ?? 0, withPayslip: status.get(profileId)?.withPayslip ?? 0 })) }, 200);
+    },
+  );
 
   return app;
 }

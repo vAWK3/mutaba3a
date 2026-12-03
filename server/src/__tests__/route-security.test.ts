@@ -260,6 +260,11 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
   'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
   'GET /v1/clients/{profileId}/payroll/employees',
   'POST /v1/clients/{profileId}/payroll/employees',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}',
@@ -271,6 +276,14 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
   'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
+  'GET /v1/clients/payroll/month-status',
+  'POST /v1/clients/{profileId}/payroll/match-ids',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */

@@ -213,3 +213,77 @@ export const UploadLinkCompleteRequestSchema = z
   .openapi('UploadLinkCompleteRequest');
 
 export const UploadLinkCompleteSchema = z.object({ key: z.string(), status: z.literal('DONE') }).openapi('UploadLinkComplete');
+
+// ---- MUT-994: payslips ---------------------------------------------------------------------------------------------
+
+/** A payslip is a PDF (ADR-396): at most 5 MB. */
+export const PAYSLIP_MAX_BYTES = 5 * 1024 * 1024;
+export const MATCH_IDS_MAX = 500;
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).openapi({ example: '2026-11', description: 'A payroll month, YYYY-MM.' });
+
+export const PayslipIdParamSchema = EmployeeIdParamSchema.extend({ payslipId: z.string().uuid().openapi({ param: { name: 'payslipId', in: 'path' } }) });
+
+export const PayslipSchema = z
+  .object({
+    /** The payslip's file id: what start-upload answered as `fileId`. */
+    id: z.string().uuid(),
+    employeeId: z.string().uuid(),
+    month,
+    filename: z.string(),
+    sizeBytes: z.number().int(),
+    /** MUT-56: downloadable only once CLEAN. */
+    scanStatus: PayrollScanStatusSchema,
+    uploadedAt: z.string().datetime(),
+    /** The accountant who filed it. */
+    uploadedByUserId: z.string().uuid().nullable(),
+  })
+  .openapi('Payslip');
+
+export const PayslipListSchema = z.object({ items: z.array(PayslipSchema) }).openapi('PayslipList');
+
+export const StartPayslipUploadRequestSchema = z
+  .object({
+    month,
+    filename: z.string().min(1).max(200),
+    mimeType: z.literal('application/pdf'),
+    sizeBytes: z.number().int().min(1).max(PAYSLIP_MAX_BYTES),
+  })
+  .openapi('StartPayslipUploadRequest');
+
+export const CompletePayslipRequestSchema = z
+  .object({
+    /** The month the upload was started for. */
+    month,
+    /** MUT-997: `BULK` for a file that is one of a bulk upload (metering only). Default SINGLE. */
+    batch: z.enum(['SINGLE', 'BULK']).optional(),
+  })
+  .openapi('CompletePayslipRequest');
+
+export const MatchIdsRequestSchema = z
+  .object({
+    /** ID numbers found on the device in the payslip files: at most 500, each at most 20 characters. Never logged. */
+    candidates: z.array(z.string().min(1).max(20)).min(1).max(MATCH_IDS_MAX),
+  })
+  .openapi('MatchIdsRequest');
+
+export const MatchIdsResponseSchema = z
+  .object({ matches: z.array(z.object({ candidate: z.string(), employeeId: z.string().uuid() })) })
+  .openapi('MatchIdsResponse');
+
+export const PayrollMonthStatusQuerySchema = z.object({ month: month.optional() });
+
+export const PayrollMonthStatusSchema = z
+  .object({
+    month,
+    items: z.array(
+      z.object({
+        profileId: z.string().uuid(),
+        /** Employees active in the month. */
+        active: z.number().int(),
+        /** Of those, how many have a live payslip for the month. */
+        withPayslip: z.number().int(),
+      }),
+    ),
+  })
+  .openapi('PayrollMonthStatus');

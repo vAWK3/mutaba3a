@@ -265,6 +265,7 @@ model Organization {
   employeeChecklistItems EmployeeChecklistItem[]
   /// MUT-993: upload links for the business's employees (ON DELETE CASCADE).
   employeeUploadLinks EmployeeUploadLink[]
+  payslips           Payslip[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
@@ -3941,6 +3942,7 @@ model Employee {
   deletedAt       DateTime?
   items           EmployeeChecklistItem[]
   uploadLinks     EmployeeUploadLink[]
+  payslips        Payslip[]
 
   @@unique([organizationId, idNumberDigest])
   @@index([organizationId, deletedAt])
@@ -3995,4 +3997,30 @@ model EmployeeUploadLink {
   @@index([employeeId])
   @@index([organizationId])
   @@map("employee_upload_links")
+}
+
+/// MUT-994 (epic MUT-989, ADR-396): a payslip filed for one employee and one month, by the accountant. Its `id` is the
+/// payslip file's attachment id (kind PAYSLIP, one file per row). One live row per employee and month: a partial unique
+/// index (raw SQL in the migration: WHERE supersededAt IS NULL AND withdrawnAt IS NULL) holds it. A replacement sets
+/// `supersededAt` on the earlier row and keeps its file, reachable only through the audit trail; a withdrawal sets
+/// `withdrawnAt`. No amount or salary is stored: the file is the payslip.
+model Payslip {
+  id               String       @id @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employeeId       String       @db.Uuid
+  employee         Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  /// 'YYYY-MM' (CHECK in the migration).
+  month            String       @db.VarChar(7)
+  /// The payslip's file; a plain id, the attachment is purged with the profile's storage.
+  attachmentId     String       @db.Uuid
+  /// The accountant who filed it; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  uploadedByUserId String?      @db.Uuid
+  uploadedAt       DateTime
+  supersededAt     DateTime?
+  withdrawnAt      DateTime?
+
+  @@index([employeeId, month])
+  @@index([organizationId, month])
+  @@map("payslips")
 }

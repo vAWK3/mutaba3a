@@ -8203,6 +8203,43 @@ export interface PayrollRepository {
   currentUploadLink(organizationId: string, employeeId: string): Promise<EmployeeUploadLinkRecord | null>;
   /** The link a token's digest names, whatever its state (the caller decides; one answer for every refusal). */
   findUploadLinkByDigest(tokenDigest: string): Promise<EmployeeUploadLinkRecord | null>;
+  /**
+   * MUT-994: the payslip file is in. In one transaction: the file READY (pinned to `generation`); the employee's live
+   * payslip for `month`, if any, superseded (its row and file kept for the trail); the new payslip live with the file's
+   * id as its own; the audit row written, `replaced` instead of `uploaded` when one was superseded (entityId filled with
+   * the new payslip's id, `replacedPayslipId` added to its metadata). Repeating it for a payslip already filed changes
+   * nothing. `not_found`: no such live employee or no such PENDING or READY payslip file of theirs. `conflict`: another
+   * live payslip appeared first (the partial unique index).
+   */
+  completePayslip(input: { organizationId: string; employeeId: string; month: string; fileId: string; generation: string | null; userId: string; at: Date; uploaded: AuditEventInput; replaced: AuditEventInput }): Promise<{ kind: 'ok'; payslip: PayslipRecord; file: PayrollFileRecord; replacedPayslipId: string | null; filed: boolean } | { kind: 'not_found' } | { kind: 'conflict' }>;
+  /** One payslip of the profile in any state (live, superseded or withdrawn), or null. */
+  getPayslip(organizationId: string, payslipId: string): Promise<PayslipRecord | null>;
+  /** The employee's live payslips (not superseded, not withdrawn) with their files, newest month first. */
+  listLivePayslips(organizationId: string, employeeId: string): Promise<Array<{ payslip: PayslipRecord; file: PayrollFileRecord | null }>>;
+  /** Withdraws a live payslip (its file stays for the trail) and writes `audit`. False when it isn't live. */
+  withdrawPayslip(input: { organizationId: string; employeeId: string; payslipId: string; at: Date; audit: AuditEventInput }): Promise<boolean>;
+  /**
+   * The desk's month status for many profiles in two reads: per profile, the live employees active in `month`
+   * (startOn on or before `monthEnd`, no end day or one on or after `monthStart`) and how many of them have a live
+   * payslip for it. Profiles with no employees are absent from the map.
+   */
+  monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): Promise<Map<string, { active: number; withPayslip: number }>>;
+  /** The profile's live employees whose ID digest is one of `digests`: id and digest only. */
+  employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>>;
+}
+
+/** MUT-994 (ADR-396): one payslip filed for an employee and a month. Its id is its file's id. */
+export interface PayslipRecord {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  /** 'YYYY-MM' */
+  month: string;
+  attachmentId: string;
+  uploadedByUserId: string | null;
+  uploadedAt: Date;
+  supersededAt: Date | null;
+  withdrawnAt: Date | null;
 }
 
 /** MUT-993 (ADR-396): an employee's upload link. The token itself is never stored. */

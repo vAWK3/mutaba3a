@@ -75,6 +75,8 @@ export const PURGE_PROFILE_TABLES = [
   'employee_checklist_items',
   // MUT-993: the employees' upload links (before the employees they name; also ON DELETE CASCADE).
   'employee_upload_links',
+  // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
+  'payslips',
   'employees',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
@@ -247,4 +249,6 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'employee_checklist_items.statusByUserId',
   // MUT-993: who made an upload link; a plain id.
   'employee_upload_links.createdByUserId',
+  // MUT-994: the accountant who filed a payslip; a plain id.
+  'payslips.uploadedByUserId',
 ] as const;

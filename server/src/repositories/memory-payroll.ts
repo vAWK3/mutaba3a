@@ -11,6 +11,7 @@ import type {
   PayrollFileKind,
   PayrollFileRecord,
   PayrollRepository,
+  PayslipRecord,
 } from './ports.js';
 
 /** The attachment kinds payroll owns (ADR-396): `attachments` never reads them, and payroll reads nothing else. */
@@ -39,6 +40,12 @@ const REPOSITORY_METHODS = [
   'revokeUploadLinks',
   'currentUploadLink',
   'findUploadLinkByDigest',
+  'completePayslip',
+  'getPayslip',
+  'listLivePayslips',
+  'withdrawPayslip',
+  'monthStatusOf',
+  'employeesByIdDigest',
 ] as const satisfies ReadonlyArray<keyof PayrollRepository>;
 
 const GROUP_ORDER = { START: 0, LEAVING: 1 } as const;
@@ -55,6 +62,7 @@ export class MemoryPayroll implements PayrollRepository {
   readonly #employees = new Map<string, EmployeeRecord>();
   readonly #items = new Map<string, EmployeeChecklistItemRecord>();
   readonly #links = new Map<string, EmployeeUploadLinkRecord>();
+  readonly #payslips = new Map<string, PayslipRecord>();
 
   readonly #files: Map<string, AttachmentRecord>;
   readonly #appendAudit: (rows: readonly AuditEventInput[], at: Date) => void;
@@ -73,6 +81,7 @@ export class MemoryPayroll implements PayrollRepository {
     for (const [key, row] of this.#employees) if (deleted.has(row.organizationId)) this.#employees.delete(key);
     for (const [key, row] of this.#items) if (deleted.has(row.organizationId)) this.#items.delete(key);
     for (const [key, row] of this.#links) if (deleted.has(row.organizationId)) this.#links.delete(key);
+    for (const [key, row] of this.#payslips) if (deleted.has(row.organizationId)) this.#payslips.delete(key);
   }
 
   /** PURGE_UNKEYED_USER_COLUMNS: who added an employee or set an item, on profiles that survive. */
@@ -80,6 +89,7 @@ export class MemoryPayroll implements PayrollRepository {
     for (const row of this.#employees.values()) if (row.createdByUserId === userId) row.createdByUserId = null;
     for (const row of this.#items.values()) if (row.statusByUserId === userId) row.statusByUserId = null;
     for (const row of this.#links.values()) if (row.createdByUserId === userId) row.createdByUserId = null;
+    for (const row of this.#payslips.values()) if (row.uploadedByUserId === userId) row.uploadedByUserId = null;
   }
 
   #live(organizationId: string, employeeId: string): EmployeeRecord | null {
@@ -301,5 +311,65 @@ export class MemoryPayroll implements PayrollRepository {
   async findUploadLinkByDigest(tokenDigest: string): Promise<EmployeeUploadLinkRecord | null> {
     const link = [...this.#links.values()].find((l) => l.tokenDigest === tokenDigest);
     return link ? { ...link } : null;
+  }
+  #livePayslip(employeeId: string, month: string): PayslipRecord | undefined {
+    return [...this.#payslips.values()].find((p) => p.employeeId === employeeId && p.month === month && !p.supersededAt && !p.withdrawnAt);
+  }
+
+  async completePayslip(input: Parameters<PayrollRepository['completePayslip']>[0]): ReturnType<PayrollRepository['completePayslip']> {
+    if (!this.#live(input.organizationId, input.employeeId)) return { kind: 'not_found' };
+    const row = this.#files.get(input.fileId) as FileRow | undefined;
+    if (!row || row.organizationId !== input.organizationId || row.employeeId !== input.employeeId || row.kind !== ('PAYSLIP' as string) || row.deletedAt) return { kind: 'not_found' };
+    const existing = this.#payslips.get(row.id);
+    if (existing) return existing.employeeId === input.employeeId && existing.month === input.month ? { kind: 'ok', payslip: { ...existing }, file: this.#fileView(row)!, replacedPayslipId: null, filed: false } : { kind: 'not_found' };
+    if (row.status !== 'READY') Object.assign(row, { status: 'READY', completedAt: input.at, objectGeneration: input.generation });
+    const previous = this.#livePayslip(input.employeeId, input.month);
+    if (previous) previous.supersededAt = input.at;
+    const payslip: PayslipRecord = { id: row.id, organizationId: input.organizationId, employeeId: input.employeeId, month: input.month, attachmentId: row.id, uploadedByUserId: input.userId, uploadedAt: input.at, supersededAt: null, withdrawnAt: null };
+    this.#payslips.set(payslip.id, payslip);
+    const audit = previous ? { ...input.replaced, metadata: { ...input.replaced.metadata, replacedPayslipId: previous.id } } : input.uploaded;
+    this.#appendAudit([{ ...audit, entityId: payslip.id }], input.at);
+    return { kind: 'ok', payslip: { ...payslip }, file: this.#fileView(row)!, replacedPayslipId: previous?.id ?? null, filed: true };
+  }
+
+  async getPayslip(organizationId: string, payslipId: string): Promise<PayslipRecord | null> {
+    const row = this.#payslips.get(payslipId);
+    return row && row.organizationId === organizationId ? { ...row } : null;
+  }
+
+  async listLivePayslips(organizationId: string, employeeId: string): ReturnType<PayrollRepository['listLivePayslips']> {
+    return [...this.#payslips.values()]
+      .filter((p) => p.organizationId === organizationId && p.employeeId === employeeId && !p.supersededAt && !p.withdrawnAt)
+      .sort((a, b) => b.month.localeCompare(a.month) || a.id.localeCompare(b.id))
+      .map((p) => {
+        const file = this.#files.get(p.attachmentId) as FileRow | undefined;
+        return { payslip: { ...p }, file: file && !file.deletedAt ? this.#fileView(file) : null };
+      });
+  }
+
+  async withdrawPayslip(input: Parameters<PayrollRepository['withdrawPayslip']>[0]): Promise<boolean> {
+    const row = this.#payslips.get(input.payslipId);
+    if (!row || row.organizationId !== input.organizationId || row.employeeId !== input.employeeId || row.supersededAt || row.withdrawnAt || !this.#live(input.organizationId, input.employeeId)) return false;
+    row.withdrawnAt = input.at;
+    this.#appendAudit([{ ...input.audit, entityId: row.id }], input.at);
+    return true;
+  }
+
+  async monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): ReturnType<PayrollRepository['monthStatusOf']> {
+    const wanted = new Set(organizationIds);
+    const out = new Map<string, { active: number; withPayslip: number }>();
+    for (const e of this.#employees.values()) {
+      if (!wanted.has(e.organizationId) || e.deletedAt || e.startOn > monthEnd || (e.endOn !== null && e.endOn < monthStart)) continue;
+      const entry = out.get(e.organizationId) ?? { active: 0, withPayslip: 0 };
+      entry.active += 1;
+      if (this.#livePayslip(e.id, month)) entry.withPayslip += 1;
+      out.set(e.organizationId, entry);
+    }
+    return out;
+  }
+
+  async employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>> {
+    const wanted = new Set(digests);
+    return [...this.#employees.values()].flatMap((e) => (e.organizationId === organizationId && !e.deletedAt && e.idNumberDigest && wanted.has(e.idNumberDigest) ? [{ id: e.id, idNumberDigest: e.idNumberDigest }] : []));
   }
 }

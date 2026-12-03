@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { auditRows } from './prisma.js';
-import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeUploadLinkRecord, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository } from './ports.js';
+import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeUploadLinkRecord, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository, PayslipRecord } from './ports.js';
 
 /**
  * MUT-992 (epic MUT-989, ADR-395, ADR-396): payroll on Postgres. Employees and their checklist items in their own tables;
@@ -67,6 +67,8 @@ function toFile(row: FileRow): PayrollFileRecord {
 
 /** Only rows payroll owns: a payroll kind and an employee. */
 const PAYROLL_FILE = { kind: { in: [...PAYROLL_FILE_KINDS] }, employeeId: { not: null } } satisfies Prisma.AttachmentWhereInput;
+
+const toPayslip = (row: PayslipRecord): PayslipRecord => ({ ...row });
 
 const toLink = (row: EmployeeUploadLinkRecord): EmployeeUploadLinkRecord => ({ ...row });
 
@@ -230,6 +232,75 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
     findUploadLinkByDigest: async (tokenDigest) => {
       const row = await client().employeeUploadLink.findUnique({ where: { tokenDigest } });
       return row ? toLink(row) : null;
+    },
+
+    completePayslip: async (input) => {
+      try {
+        return await client().$transaction(async (tx) => {
+          // The employee's row, locked: two uploads for one employee queue here, so the partial unique index never trips.
+          const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "employees" WHERE "id" = ${input.employeeId}::uuid AND "organizationId" = ${input.organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+          if (locked.length === 0) return { kind: 'not_found' as const };
+          const file = await tx.attachment.findFirst({ where: { id: input.fileId, organizationId: input.organizationId, employeeId: input.employeeId, kind: 'PAYSLIP', deletedAt: null } });
+          if (!file) return { kind: 'not_found' as const };
+          const existing = await tx.payslip.findUnique({ where: { id: file.id } });
+          if (existing) return existing.employeeId === input.employeeId && existing.month === input.month ? { kind: 'ok' as const, payslip: toPayslip(existing), file: toFile(file), replacedPayslipId: null, filed: false } : { kind: 'not_found' as const };
+          if (file.status !== 'READY') await tx.attachment.updateMany({ where: { id: file.id, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: input.at, objectGeneration: input.generation } });
+          const previous = await tx.payslip.findFirst({ where: { employeeId: input.employeeId, month: input.month, supersededAt: null, withdrawnAt: null } });
+          if (previous) await tx.payslip.update({ where: { id: previous.id }, data: { supersededAt: input.at } });
+          const payslip = await tx.payslip.create({ data: { id: file.id, organizationId: input.organizationId, employeeId: input.employeeId, month: input.month, attachmentId: file.id, uploadedByUserId: input.userId, uploadedAt: input.at } });
+          const audit = previous ? { ...input.replaced, metadata: { ...input.replaced.metadata, replacedPayslipId: previous.id } } : input.uploaded;
+          await tx.auditEvent.createMany({ data: auditData([{ ...audit, entityId: payslip.id }], input.at) });
+          return { kind: 'ok' as const, payslip: toPayslip(payslip), file: toFile(await tx.attachment.findUniqueOrThrow({ where: { id: file.id } })), replacedPayslipId: previous?.id ?? null, filed: true };
+        });
+      } catch (err) {
+        if (isUniqueViolation(err)) return { kind: 'conflict' as const };
+        throw err;
+      }
+    },
+
+    getPayslip: async (organizationId, payslipId) => {
+      const row = await client().payslip.findFirst({ where: { id: payslipId, organizationId } });
+      return row ? toPayslip(row) : null;
+    },
+
+    listLivePayslips: async (organizationId, employeeId) => {
+      const rows = await client().payslip.findMany({ where: { organizationId, employeeId, supersededAt: null, withdrawnAt: null }, orderBy: [{ month: 'desc' }, { id: 'asc' }] });
+      if (rows.length === 0) return [];
+      const files = await client().attachment.findMany({ where: { id: { in: rows.map((r) => r.attachmentId) }, organizationId, deletedAt: null, ...PAYROLL_FILE } });
+      const byId = new Map(files.map((f) => [f.id, toFile(f)]));
+      return rows.map((r) => ({ payslip: toPayslip(r), file: byId.get(r.attachmentId) ?? null }));
+    },
+
+    withdrawPayslip: async (input) =>
+      client().$transaction(async (tx) => {
+        if (!(await liveEmployee(tx, input.organizationId, input.employeeId))) return false;
+        const { count } = await tx.payslip.updateMany({ where: { id: input.payslipId, organizationId: input.organizationId, employeeId: input.employeeId, supersededAt: null, withdrawnAt: null }, data: { withdrawnAt: input.at } });
+        if (count !== 1) return false;
+        await tx.auditEvent.createMany({ data: auditData([{ ...input.audit, entityId: input.payslipId }], input.at) });
+        return true;
+      }),
+
+    monthStatusOf: async (organizationIds, month, monthStart, monthEnd) => {
+      const out = new Map<string, { active: number; withPayslip: number }>();
+      if (organizationIds.length === 0) return out;
+      const activeEmployee = { deletedAt: null, startOn: { lte: monthEnd }, OR: [{ endOn: null }, { endOn: { gte: monthStart } }] } satisfies Prisma.EmployeeWhereInput;
+      // Two grouped reads however many profiles: the active employees, and the live payslips of active employees.
+      const [active, filed] = await Promise.all([
+        client().employee.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, ...activeEmployee }, _count: { _all: true } }),
+        client().payslip.groupBy({ by: ['organizationId'], where: { organizationId: { in: [...organizationIds] }, month, supersededAt: null, withdrawnAt: null, employee: activeEmployee }, _count: { _all: true } }),
+      ]);
+      for (const row of active) out.set(row.organizationId, { active: row._count._all, withPayslip: 0 });
+      for (const row of filed) {
+        const entry = out.get(row.organizationId);
+        if (entry) entry.withPayslip = row._count._all;
+      }
+      return out;
+    },
+
+    employeesByIdDigest: async (organizationId, digests) => {
+      if (digests.length === 0) return [];
+      const rows = await client().employee.findMany({ where: { organizationId, deletedAt: null, idNumberDigest: { in: [...digests] } }, select: { id: true, idNumberDigest: true } });
+      return rows.flatMap((r) => (r.idNumberDigest ? [{ id: r.id, idNumberDigest: r.idNumberDigest }] : []));
     },
 
     recordIdView: async (input) => {

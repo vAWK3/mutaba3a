@@ -106,13 +106,13 @@ export function itemView(employee: Pick<EmployeeRecord, 'jurisdiction'>, item: E
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
 export class PayrollService {
-  constructor(private readonly options: PayrollServiceOptions) {}
+  constructor(readonly options: PayrollServiceOptions) {}
 
   private get store(): LedgerStore {
     return this.options.store;
   }
 
-  private storage(): AttachmentStorage {
+  storage(): AttachmentStorage {
     if (!this.options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Files are not configured on this deployment (ATTACHMENTS_BUCKET)');
     return this.options.storage;
   }

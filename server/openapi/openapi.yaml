@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.272.0-mut993
+  version: 1.273.0-mut994
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -24630,6 +24630,154 @@ components:
       required:
         - token
         - expiresAt
+    PayslipList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payslip"
+      required:
+        - items
+    Payslip:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          example: 2026-11
+          description: A payroll month, YYYY-MM.
+        filename:
+          type: string
+        sizeBytes:
+          type: integer
+        scanStatus:
+          type: string
+          enum:
+            - PENDING
+            - CLEAN
+            - INFECTED
+            - FAILED
+        uploadedAt:
+          type: string
+          format: date-time
+        uploadedByUserId:
+          type: string
+          nullable: true
+          format: uuid
+      required:
+        - id
+        - employeeId
+        - month
+        - filename
+        - sizeBytes
+        - scanStatus
+        - uploadedAt
+        - uploadedByUserId
+    StartPayslipUploadRequest:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          example: 2026-11
+          description: A payroll month, YYYY-MM.
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          enum:
+            - application/pdf
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+      required:
+        - month
+        - filename
+        - mimeType
+        - sizeBytes
+    CompletePayslipRequest:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          example: 2026-11
+          description: A payroll month, YYYY-MM.
+        batch:
+          type: string
+          enum:
+            - SINGLE
+            - BULK
+      required:
+        - month
+    MatchIdsResponse:
+      type: object
+      properties:
+        matches:
+          type: array
+          items:
+            type: object
+            properties:
+              candidate:
+                type: string
+              employeeId:
+                type: string
+                format: uuid
+            required:
+              - candidate
+              - employeeId
+      required:
+        - matches
+    MatchIdsRequest:
+      type: object
+      properties:
+        candidates:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 20
+          minItems: 1
+          maxItems: 500
+      required:
+        - candidates
+    PayrollMonthStatus:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          example: 2026-11
+          description: A payroll month, YYYY-MM.
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              active:
+                type: integer
+              withPayslip:
+                type: integer
+            required:
+              - profileId
+              - active
+              - withPayslip
+      required:
+        - month
+        - items
     UploadLinkCheck:
       type: object
       properties:
@@ -51684,6 +51832,278 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips:
+    get:
+      tags:
+        - Payroll
+      summary: The employee’s live payslips, newest month first
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "200":
+          description: Live payslips
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayslipList"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Payroll
+      summary: "Start filing a payslip for a month: a short-lived signed PUT URL"
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartPayslipUploadRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartPayrollUploadResponse"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete:
+    post:
+      tags:
+        - Payroll
+      summary: "Finish filing: the payslip is live for its month"
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: payslipId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompletePayslipRequest"
+      responses:
+        "200":
+          description: The payslip now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payslip"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason PAYSLIP_CONCURRENT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}:
+    delete:
+      tags:
+        - Payroll
+      summary: Withdraw a live payslip
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: payslipId
+          in: path
+      responses:
+        "204":
+          description: Withdrawn
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download:
+    get:
+      tags:
+        - Payroll
+      summary: A 60-second signed link to a live payslip
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: payslipId
+          in: path
+      responses:
+        "200":
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollDownload"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ATTACHMENT_NOT_READY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/{profileId}/payroll/employees:
     get:
       tags:
@@ -52239,6 +52659,363 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips:
+    get:
+      tags:
+        - Payroll
+      summary: The employee’s live payslips, newest month first
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "200":
+          description: Live payslips
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayslipList"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Payroll
+      summary: "Start filing a payslip for a month: a short-lived signed PUT URL"
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartPayslipUploadRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartPayrollUploadResponse"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete:
+    post:
+      tags:
+        - Payroll
+      summary: "Finish filing: the payslip is live for its month"
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: payslipId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompletePayslipRequest"
+      responses:
+        "200":
+          description: The payslip now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payslip"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason PAYSLIP_CONCURRENT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}:
+    delete:
+      tags:
+        - Payroll
+      summary: Withdraw a live payslip
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: payslipId
+          in: path
+      responses:
+        "204":
+          description: Withdrawn
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download:
+    get:
+      tags:
+        - Payroll
+      summary: A 60-second signed link to a live payslip
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: payslipId
+          in: path
+      responses:
+        "200":
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollDownload"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ATTACHMENT_NOT_READY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/match-ids:
+    post:
+      tags:
+        - Payroll
+      summary: Which of these ID numbers are employees of this client
+      description: "An accountant with an ACTIVE grant on the client (else 404). MUT-997: the device reads candidate ID numbers from the payslip files and sends only those; the answer names the matching employees of this client and nothing else. At most 500 candidates of at most 20 characters. The body is never logged. Additive since 1.273.0-mut994."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchIdsRequest"
+      responses:
+        "200":
+          description: Matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchIdsResponse"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: more than 500 candidates, or one longer than 20 characters"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/payroll/month-status:
+    get:
+      tags:
+        - Payroll
+      summary: "The desk: for each client, the employees active in a month and how many have a payslip"
+      description: An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. MUT-994. Additive since 1.273.0-mut994.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+            example: 2026-11
+            description: A payroll month, YYYY-MM.
+          required: false
+          description: A payroll month, YYYY-MM.
+          name: month
+          in: query
+      responses:
+        "200":
+          description: One item per readable client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollMonthStatus"
+        "404":
+          description: Payroll is off on this server (PAYROLL)
           content:
             application/json:
               schema:

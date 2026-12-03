@@ -779,6 +779,13 @@ export const STORE_ACCESS: StoreAccess = {
     revokeUploadLinks: 'sessionOnly',
     currentUploadLink: 'sessionOnly',
     findUploadLinkByDigest: 'operator',
+    // MUT-994: payslips: the accountant's writes and both doors' reads, and the desk's month status.
+    completePayslip: 'sessionOnly',
+    getPayslip: 'sessionOnly',
+    listLivePayslips: 'sessionOnly',
+    withdrawPayslip: 'sessionOnly',
+    monthStatusOf: 'sessionOnly',
+    employeesByIdDigest: 'sessionOnly',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
