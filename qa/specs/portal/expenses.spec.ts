@@ -893,7 +893,7 @@ test('On a firm, picking a vendor fills its last currency and VAT; a typed amoun
 /** MUT-589: Nour's expense on Nour Studio; Cedar Consulting takes it, Olive Translations is read-only. */
 const OFFICE_C = '33333333-3333-4333-8333-333333333333';
 function moveExpenseWorld(opts: { profiles?: StubProfile[] } = {}) {
-  const lapsed = { state: 'READ_ONLY' as const, source: 'TRIAL' as const, tier: 'FREELANCER' as const, until: null };
+  const lapsed = { state: 'READ_ONLY' as const, source: 'TRIAL' as const, tier: 'SOLO' as const, until: null };
   const hobby = category(3, 'Hobby');
   const lunch = { ...expense(1, { amount: '117.00', title: 'Laptop stand', vendor: 'Office Depot', occurredOn: '2026-11-02', categoryId: hobby.id, customerId: C1 }), profileId: OFFICE_A };
   return {
