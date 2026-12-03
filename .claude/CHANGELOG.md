@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-04 — Portal: the security alert line on Home (MUT-1152, MUT-1151) — TESTED (unit; QA spec written, not run)
+**Why:** SHAAM security appendix §20: the person sees an attack or impersonation attempt in the app, not only by mail.
+- `src/hosted/components/SecurityAlertNotice.tsx`, first in `LandingNotices`; `api.securityAlertsSeen`; `hosted.securityAlert.*` in ar/en (Hebrew follows the Hebrew portal epic, MUT-682); `schema.d.ts` regenerated. No new layout: the page-notice banner, warning tone.
+- Tests: `components/__tests__/SecurityAlertNotice.test.tsx`; release-qa `portal-selfservice.security.alert-notice` (`qa/specs/portal-selfservice/security.spec.ts`).
+
 ## 2026-12-04 — Attack alerts to customers, the incident register, auth-log gaps (MUT-1151, MUT-858, MUT-710 gaps 2–4, API 1.280.0-mut710, ADR-420) — TESTED (server)
 **Why:** the SHAAM security appendix §20 (tell the customer at once about an attack or impersonation attempt) and §9–11 (incident records), before Narabnd signs it (MUT-638).
 - **Alerts:** `server/src/security/{attack-alerts,device}.ts`; hooks in `auth/sign-in.ts` (failure, session), `auth/two-factor-flow.ts` (wrong second step), `routes/two-factor.ts` (off), `routes/admin-users.ts` (reset), `routes/tax-authority.ts` (connect, disconnect), `jurisdictions/il/tax-authority/service.ts` (refused refresh). Mail `security-alert` (ar/en/he, cap-exempt). Me `securityAlerts` (additive), `POST /v1/me/security-alerts/seen`.
