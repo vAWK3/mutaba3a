@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-04 — Portal: the consent engine and the usage ask, replacing the banner (MUT-1115, epic MUT-1110, ADR-386) — TESTED (unit; QA specs written)
+**Why:** one answer per person, kept with the account (MUT-1112), asked in Basel's picked form (portal B: a non-modal drawer) with illustrated lists and equal buttons.
+- Portal: `src/hosted/consent/` (`catalog.ts` imports the server's `catalog.json` and `shouldAsk`, the eslint ban allows exactly those two files; `ConsentAsk.tsx` draws any catalog entry; `useUsageAsk.ts`: Home only, no overlay open, server copy says ask). `HostedShell` mounts it where `UsagePrompt` was; `syncPortalUsage(userId, consent)` reads `/v1/me` `consents` (a v1 choice kept in `localStorage` is uploaded once as `legacy`; an answer the server couldn't take is kept and resent); `choosePortalUsage` PUTs `/v1/me/consents/usage_analytics` (`prompt` or `settings`). A decline is now an answer, kept.
+- Removed: `UsagePrompt.tsx`, `hosted.usage.title/body/turnOn/decline`, `.hp-usage-prompt*` CSS. The You › App switch reads "Share usage counts".
+- Art: `consent-usage-portal-drawer` and `consent-never-52` (+ `-rtl`) from Claude Design, as scenes. Strings ar and en (the portal has no Hebrew file).
+- Tests: `UsageConsent.test.tsx` (17), `portalAnalytics*.test.ts`; release-qa `portal.usage-analytics` (prompt-silent-until-chosen, decline-final, keyboard, opt-in-counts), FakeApi `usageConsent`.
+- No API change (contract 1.281.0 already carries `consents` and the PUT).
+
 ## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
 **Why:** Basel chose to send the three help clusters to the accountant before they publish.
 - `docs/help/review/2026-12-accountant-review.md`: all 17 pages in ar, en and he (where written), the dated rules and the editor's open questions first. Generated from the help catalog; docs only, no code.

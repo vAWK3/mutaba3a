@@ -2,12 +2,15 @@ import { create } from 'zustand';
 import type { PostHogConfig } from 'posthog-js';
 import { POSTHOG_KEY } from '../../lib/analytics/posthogKey';
 import { APP_VERSION } from '../../lib/appVersion';
+import { api, type ConsentState } from '../api/client';
+import { USAGE_CONSENT } from '../consent/catalog';
 
 /**
  * The portal's opt-in, anonymous usage counts (MUT-155, ADR-090). Nothing is
- * loaded or sent until the signed-in person turns sharing on; the choice
- * belongs to that person on this browser, so signing out or another account
- * signing in resets it (README rule 6). Every event leaves through the
+ * loaded or sent until the signed-in person turns sharing on. Since MUT-1115 (ADR-386) the person's answer is kept
+ * with the account: `/v1/me` `consents` decides whether to ask and what the answer is; this browser's record is a
+ * cache (and, for a v1 choice made before, uploaded once as `legacy`). Another account signing in is asked for
+ * itself (README rule 6). Every event leaves through the
  * contract guard (rule 1). This is the only portal file that imports posthog-js.
  *
  * The SDK starts opted out (`opt_out_capturing_by_default`) and is opted in
@@ -70,12 +73,14 @@ export type MemberEvent = 'member_invited' | 'invite_accepted';
 export type OfferPlace = 'drawer' | 'banner';
 
 interface UsageState {
-  /** null: not asked yet; 'unavailable': this build has no key, so nothing is ever asked or sent. */
+  /** null: not answered; 'unavailable': this build has no key, so nothing is ever asked or sent. */
   choice: UsageChoice | null | 'unavailable';
   owner: string | null;
+  /** MUT-1115: the server's copy says to ask this person now (never true without it: a launch with no consents doesn't ask). */
+  ask: boolean;
 }
 
-export const usePortalUsage = create<UsageState>(() => ({ choice: null, owner: null }));
+export const usePortalUsage = create<UsageState>(() => ({ choice: null, owner: null, ask: false }));
 
 /** The slice of posthog-js the portal uses. */
 interface PostHogLike {
@@ -217,6 +222,46 @@ function readRecord(): { owner: string; choice: UsageChoice } | null {
   return null;
 }
 
+/** An answer the server hasn't taken yet (offline, a failed request): sent again at the next sign-in or opening. */
+export const USAGE_PENDING_KEY = 'mutaba3a-portal-usage-pending';
+type ConsentSource = 'prompt' | 'settings' | 'legacy';
+interface PendingAnswer {
+  owner: string;
+  version: number;
+  choice: 'yes' | 'no';
+  source: ConsentSource;
+}
+
+function readPending(owner: string): PendingAnswer | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(USAGE_PENDING_KEY) ?? 'null') as PendingAnswer | null;
+    return parsed && parsed.owner === owner ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePending(pending: PendingAnswer | null) {
+  try {
+    if (pending) localStorage.setItem(USAGE_PENDING_KEY, JSON.stringify(pending));
+    else localStorage.removeItem(USAGE_PENDING_KEY);
+  } catch {
+    // Storage refused: the answer is kept for this page only
+  }
+}
+
+/** Sends one answer to the server; a failure leaves it pending. Returns the consent as the server now has it. */
+async function sendAnswer(answer: PendingAnswer): Promise<ConsentState | null> {
+  try {
+    const state = await api.answerConsent(USAGE_CONSENT.id, { version: answer.version, choice: answer.choice, source: answer.source, surface: 'portal' });
+    writePending(null);
+    return state;
+  } catch {
+    writePending(answer);
+    return null;
+  }
+}
+
 function writeRecord(owner: string, choice: UsageChoice) {
   try {
     localStorage.setItem(USAGE_RECORD_KEY, JSON.stringify({ owner, choice }));
@@ -301,24 +346,59 @@ function onStorage(event: StorageEvent) {
   if (event.key === USAGE_RECORD_KEY || event.key === null) followOtherTab();
 }
 
+type Resolved = { choice: UsageChoice | null; ask: boolean };
+
+function resolvedFrom(state: ConsentState): Resolved {
+  if (!state.answer) return { choice: null, ask: state.ask };
+  return { choice: state.answer.choice === 'yes' ? 'on' : 'off', ask: state.ask };
+}
+
+/** The answer an upload stands for when the server can't be reached: kept, never asked about again this visit. */
+function assumed(consent: ConsentState, answer: PendingAnswer): ConsentState {
+  return { ...consent, answer: { version: answer.version, choice: answer.choice, answeredAt: new Date().toISOString() }, ask: false };
+}
+
 /**
- * Called once the signed-in person is known. Another account's choice is
- * reset; a stored "on" starts the SDK and counts this opening of the portal.
+ * What the server's copy and this browser's cache make of the person's answer: the choice to act on, and whether to
+ * ask. Synchronous unless an answer has to be uploaded first (one the last visit couldn't deliver, or a v1 choice kept
+ * from before MUT-1115, sent once as `legacy`; the server's rule then decides whether to ask).
  */
-export async function syncPortalUsage(userId: string): Promise<void> {
+function resolveUsage(userId: string, consent: ConsentState | null | undefined, record: { owner: string; choice: UsageChoice } | null): Resolved | Promise<Resolved> {
+  const own = record && record.owner === userId ? record : null;
+  if (!consent) {
+    // No server copy this launch (offline, an error, an older server): never ask; the cache sets the status
+    return { choice: own?.choice ?? (record?.choice === 'on' ? 'on' : null), ask: false };
+  }
+  const pending = readPending(userId);
+  const upload = pending ?? (!consent.answer && own ? ({ owner: userId, version: 1, choice: own.choice === 'on' ? 'yes' : 'no', source: 'legacy' } satisfies PendingAnswer) : null);
+  if (!upload) return resolvedFrom(consent);
+  return sendAnswer(upload).then((state) => resolvedFrom(state ?? assumed(consent, upload)));
+}
+
+/**
+ * Called once the signed-in person is known, with their `usage_analytics` consent from `/v1/me` (MUT-1115). The answer
+ * on the server wins: a yes starts the SDK and counts this opening; a no, or none yet, keeps everything off, and
+ * another person's cached "on" is silenced before this person answers.
+ */
+export async function syncPortalUsage(userId: string, consent?: ConsentState | null): Promise<void> {
   if (!POSTHOG_KEY) {
-    usePortalUsage.setState({ choice: 'unavailable', owner: userId });
+    usePortalUsage.setState({ choice: 'unavailable', owner: userId, ask: false });
     return;
   }
   listenToOtherTabs();
-  let record = readRecord();
-  if (record && record.choice === 'off' && record.owner !== userId) {
+  const record = readRecord();
+  const resolved = resolveUsage(userId, consent, record);
+  const { choice, ask } = resolved instanceof Promise ? await resolved : resolved;
+  if (choice !== 'on' && record?.choice === 'on' && consent) {
+    // This person's answer isn't a yes, but this browser was on (another account, or turned off elsewhere)
+    clearEverything();
+  } else if (record && record.choice === 'off' && record.owner !== userId) {
     // Another person's "off" is theirs alone: this person is asked for themselves
     clearEverything();
-    record = null;
   }
-  usePortalUsage.setState({ choice: record?.choice ?? null, owner: userId });
-  if (record?.choice !== 'on' || openedCounted) return;
+  if (consent && choice !== null) writeRecord(userId, choice);
+  usePortalUsage.setState({ choice, owner: userId, ask });
+  if (choice !== 'on' || openedCounted) return;
   openedCounted = true;
   const posthog = await loadSdk();
   if (!posthog || !stillOn(userId)) return;
@@ -326,14 +406,22 @@ export async function syncPortalUsage(userId: string): Promise<void> {
   posthog.capture('portal_opened');
 }
 
-/** The person's answer, from the prompt or the account menu. */
+/** The person's answer, from the ask or the You › App switch. Kept with the account (MUT-1112), and on this browser. */
 export async function choosePortalUsage(choice: UsageChoice, prompt: UsagePrompt): Promise<void> {
   const { owner, choice: current } = usePortalUsage.getState();
   if (!POSTHOG_KEY || !owner || current === 'unavailable') return;
-  // Accepting is kept for good. Declining the first-run question is not: it is asked again next time. Turning it off
-  // from the account menu is a deliberate choice and is kept.
-  if (choice === 'on' || prompt !== 'first_run') writeRecord(owner, choice);
-  usePortalUsage.setState({ choice });
+  writeRecord(owner, choice);
+  usePortalUsage.setState({ choice, ask: false });
+  // Delivered beside the analytics below, never in front of it: an unreachable server must not hold the answer back
+  const delivery = sendAnswer({ owner, version: USAGE_CONSENT.version, choice: choice === 'on' ? 'yes' : 'no', source: prompt === 'first_run' ? 'prompt' : 'settings' });
+  try {
+    await applyChoice(owner, choice, current, prompt);
+  } finally {
+    await delivery;
+  }
+}
+
+async function applyChoice(owner: string, choice: UsageChoice, current: UsageState['choice'], prompt: UsagePrompt): Promise<void> {
   if (choice === 'on') {
     if (current === 'on') return;
     const posthog = await loadSdk();
@@ -359,7 +447,7 @@ export async function choosePortalUsage(choice: UsageChoice, prompt: UsagePrompt
 export function endPortalUsage(): void {
   if (readRecord()?.choice !== 'on') clearEverything();
   openedCounted = false;
-  usePortalUsage.setState({ choice: null, owner: null });
+  usePortalUsage.setState({ choice: null, owner: null, ask: false });
 }
 
 /**
@@ -436,5 +524,5 @@ export function resetPortalUsageForTests() {
   silencedInThisPage = false;
   if (listening) window.removeEventListener('storage', onStorage);
   listening = false;
-  usePortalUsage.setState({ choice: null, owner: null });
+  usePortalUsage.setState({ choice: null, owner: null, ask: false });
 }
