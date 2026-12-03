@@ -69,6 +69,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 ### Later, by date
 
 - [ ] From 2026-12-26 (a month of checked logs): `auth_log_bucket_locked = true`. This can't be undone (MUT-710).
+- [ ] 2027-12-03: the annual review and tabletop drill of `docs/operations/incident-procedure.md` (MUT-1154, privacy regulation 11(c)).
 - [ ] The move's C5: record the IAM policy, the copy output, the downtime and the cost, then revoke the old Stripe,
       Resend, webhook and Turnstile keys (MUT-487).
 
