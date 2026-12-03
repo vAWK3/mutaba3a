@@ -794,6 +794,33 @@ export const BillingPilotEndedSchema = z
   })
   .openapi('BillingPilotEnded');
 
+/**
+ * MUT-1103 (epic MUT-1101, ADR-388): what the tester recorded during their pilot, counted once, and an estimate of the
+ * time it saved (`minutesSaved`, rounded down; the formula and its inputs are in ADR-388). `from` is the pilot's start,
+ * `to` now or the pilot's end. `rows` are the eleven counted things, zeros included, each with the seconds the estimate
+ * credits per item. `starterDrops` lists only what the tester used beyond Starter's limits. Present with PILOT_END on,
+ * while `pilot` or `pilotEnded` is. Additive since 1.257.0-mut1103.
+ */
+export const BillingPilotRecapSchema = z
+  .object({
+    from: z.string().datetime(),
+    to: z.string().datetime(),
+    transactions: z.number().int().min(0),
+    allocationNumbers: z.number().int().min(0),
+    minutesSaved: z.number().int().min(0),
+    rows: z.array(
+      z.object({
+        key: z.enum(['receipts', 'ai_reads', 'allocation_api', 'supplier_allocation', 'documents', 'entries', 'quick_capture', 'payment_matches', 'conversions', 'statements_read', 'links_sent']),
+        count: z.number().int().min(0),
+        savedSeconds: z.number().int().min(0),
+      }),
+    ),
+    starterDrops: z.array(
+      z.object({ key: z.enum(['businesses', 'partners', 'documents', 'scans', 'ai_reads', 'allocation_api']), used: z.number().int().min(0), starterCap: z.number().int().min(0) }),
+    ),
+  })
+  .openapi('BillingPilotRecap');
+
 export const PilotWelcomeSeenSchema = z.object({ welcomeSeenAt: z.string().datetime() }).openapi('PilotWelcomeSeen');
 
 /** MUT-777 (ADR-333): the tester's yes to watched sessions, as recorded (the first one kept). */
@@ -900,6 +927,8 @@ export const BillingOverviewSchema = z
     pilot: z.union([BillingPilotSchema, z.null()]).optional(),
     /** MUT-753 (ADR-330): the pilot that ended lately, else null. Additive since 1.213.0-mut753. */
     pilotEnded: z.union([BillingPilotEndedSchema, z.null()]).optional(),
+    /** MUT-1103 (ADR-388): the pilot's recap while `pilot` or `pilotEnded` is shown (PILOT_END on); else null or absent. Additive since 1.257.0-mut1103. */
+    pilotRecap: z.union([BillingPilotRecapSchema, z.null()]).optional(),
   })
   .openapi('BillingOverview');
 

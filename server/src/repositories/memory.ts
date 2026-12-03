@@ -6375,6 +6375,41 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id))
         .map((n) => ({ ...n }));
     },
+    pilotRecapCounts: async ({ organizationIds, from, to }) => {
+      const orgs = new Set(organizationIds);
+      const inWindow = (d: Date) => d >= from && d <= to;
+      const quick = new Set(['siri', 'widget', 'quick_action', 'share']);
+      // Receipts (row 1, 2): live, filed, uploaded in the window; one row 1 per expense or bill they are filed to.
+      const receipts = [...this.expReceipts.values()].filter((r) => orgs.has(r.organizationId) && r.deletedAt === null && r.filingStatus === 'FILED' && inWindow(r.createdAt));
+      const owners = new Set(receipts.map((r) => (r.expenseId ? `e:${r.expenseId}` : r.billId ? `b:${r.billId}` : null)).filter((k): k is string => k !== null));
+      const withReceipt = new Set([...this.expReceipts.values()].filter((r) => r.deletedAt === null && r.expenseId && r.createdAt <= to).map((r) => r.expenseId as string));
+      // Entries (row 6, 7): expenses and captured payments with no receipt and no allocation.
+      const expenses = [...this.exps.values()].filter((e) => orgs.has(e.organizationId) && e.deletedAt === null && inWindow(e.createdAt));
+      const live = [...this.allocs.values()].filter((a) => !a.releasedAt);
+      const allocated = new Set(live.map((a) => a.paymentId));
+      const captured = [...this.pays.values()].filter((x) => orgs.has(x.organizationId) && x.origin === 'CAPTURE' && x.status === 'POSTED');
+      const bare = captured.filter((x) => inWindow(x.createdAt) && !allocated.has(x.id));
+      const bareExpenses = expenses.filter((e) => !withReceipt.has(e.id));
+      const documents = [...this.issuedDocMap.values()].filter(
+        (d) => orgs.has(d.organizationId) && inWindow(d.issuedAt) && d.originalId === null && (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT' || d.docType === 'RECEIPT'),
+      );
+      const capturedIds = new Set(captured.map((x) => x.id));
+      return {
+        receipts: owners.size,
+        ai_reads: receipts.filter((r) => r.aiReadStatus === 'DONE').length,
+        allocation_api: documents.filter((d) => d.allocationSource === 'API').length,
+        supplier_allocation: expenses.filter((e) => e.allocationNumber !== null).length,
+        documents: documents.length,
+        entries: bareExpenses.length + bare.length,
+        quick_capture: expenses.filter((e) => e.captureSource && quick.has(e.captureSource)).length + bare.filter((x) => x.captureSource && quick.has(x.captureSource)).length,
+        payment_matches: live.filter((a) => capturedIds.has(a.paymentId) && orgs.has(a.organizationId) && inWindow(a.createdAt)).length,
+        conversions: [...this.convs.values()].filter((c) => orgs.has(c.organizationId) && c.deletedAt === null && inWindow(c.createdAt)).length,
+        statements_read: [...this.statementReadMap.values()].filter((r) => orgs.has(r.organizationId) && r.status === 'DONE' && inWindow(r.createdAt)).length,
+        links_sent:
+          [...this.statementLinkMap.values()].filter((l) => orgs.has(l.organizationId) && inWindow(l.createdAt)).length +
+          [...this.shareLinkMap.values()].filter((l) => orgs.has(l.organizationId) && inWindow(l.createdAt)).length,
+      };
+    },
     hasLivePilot: async (userId, at) =>
       [...this.grants.values()].some((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT' && !g.revokedAt && g.expiresAt !== null && g.expiresAt > at),
     pilotWelcomeSeenOf: async (userId) => this.pilotWelcomes.get(userId) ?? null,

@@ -41991,6 +41991,7 @@ export interface components {
             };
             pilot?: components["schemas"]["BillingPilot"] | unknown;
             pilotEnded?: components["schemas"]["BillingPilotEnded"] | unknown;
+            pilotRecap?: components["schemas"]["BillingPilotRecap"] | unknown;
         };
         BillingOffer: {
             id: string;
@@ -42221,6 +42222,27 @@ export interface components {
             /** Format: date-time */
             graceEndsAt?: string;
             stage?: components["schemas"]["PilotStage"];
+        };
+        BillingPilotRecap: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            transactions: number;
+            allocationNumbers: number;
+            minutesSaved: number;
+            rows: {
+                /** @enum {string} */
+                key: "receipts" | "ai_reads" | "allocation_api" | "supplier_allocation" | "documents" | "entries" | "quick_capture" | "payment_matches" | "conversions" | "statements_read" | "links_sent";
+                count: number;
+                savedSeconds: number;
+            }[];
+            starterDrops: {
+                /** @enum {string} */
+                key: "businesses" | "partners" | "documents" | "scans" | "ai_reads" | "allocation_api";
+                used: number;
+                starterCap: number;
+            }[];
         };
         BillingRedirect: {
             /** Format: uri */

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.256.0-mut1004
+  version: 1.257.0-mut1103
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -14247,6 +14247,10 @@ components:
           anyOf:
             - $ref: "#/components/schemas/BillingPilotEnded"
             - nullable: true
+        pilotRecap:
+          anyOf:
+            - $ref: "#/components/schemas/BillingPilotRecap"
+            - nullable: true
       required:
         - configured
         - subscription
@@ -14887,6 +14891,85 @@ components:
       required:
         - cohort
         - endedAt
+    BillingPilotRecap:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        transactions:
+          type: integer
+          minimum: 0
+        allocationNumbers:
+          type: integer
+          minimum: 0
+        minutesSaved:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                enum:
+                  - receipts
+                  - ai_reads
+                  - allocation_api
+                  - supplier_allocation
+                  - documents
+                  - entries
+                  - quick_capture
+                  - payment_matches
+                  - conversions
+                  - statements_read
+                  - links_sent
+              count:
+                type: integer
+                minimum: 0
+              savedSeconds:
+                type: integer
+                minimum: 0
+            required:
+              - key
+              - count
+              - savedSeconds
+        starterDrops:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                enum:
+                  - businesses
+                  - partners
+                  - documents
+                  - scans
+                  - ai_reads
+                  - allocation_api
+              used:
+                type: integer
+                minimum: 0
+              starterCap:
+                type: integer
+                minimum: 0
+            required:
+              - key
+              - used
+              - starterCap
+      required:
+        - from
+        - to
+        - transactions
+        - allocationNumbers
+        - minutesSaved
+        - rows
+        - starterDrops
     BillingRedirect:
       type: object
       properties:
