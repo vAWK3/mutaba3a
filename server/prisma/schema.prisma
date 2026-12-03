@@ -3300,3 +3300,22 @@ model PlanLimitChange {
   @@index([plan, field, effectiveFrom])
   @@map("plan_limit_changes")
 }
+
+/// MUT-1093 (epic MUT-1055, D6): the ECB's reference rate on a past day, kept for ever (a published rate never changes),
+/// so the books check never asks the provider twice. Stored per 1 EUR (`base` is always EUR, `quote` USD or ILS); any
+/// pair, and JOD through its USD peg, is derived in code (fx-history.ts). `date` is the day asked for, `publishedOn` the
+/// day the ECB published the rate (they differ on weekends and TARGET holidays); both days are stored, so a Saturday is
+/// one lookup. Public market data: no profile, no person.
+model FxDailyRate {
+  date        String   @db.VarChar(10)
+  base        String   @db.VarChar(3)
+  quote       String   @db.VarChar(3)
+  rate        Decimal  @db.Decimal(18, 8)
+  publishedOn String   @db.VarChar(10)
+  /// `ECB`.
+  source      String   @db.VarChar(8)
+  fetchedAt   DateTime
+
+  @@id([date, base, quote])
+  @@map("fx_daily_rates")
+}
