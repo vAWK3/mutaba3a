@@ -25,7 +25,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent;
+type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent;
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -65,6 +65,19 @@ export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
 export type MemberEvent = 'member_invited' | 'invite_accepted';
+/** MUT-1099 (contract 2.26.0): co-owners and the handover (MUT-834, Q2 = B). Never the address, a name or the profile. */
+export type CoOwnerEvent =
+  | 'co_owner_invited'
+  | 'co_owner_invite_cancelled'
+  | 'co_owner_accepted'
+  | 'co_owner_declined'
+  | 'co_owner_removed'
+  | 'co_owner_left'
+  | 'handover_requested'
+  | 'handover_cancelled'
+  | 'handover_declined'
+  | 'handover_accepted'
+  | 'profile_handed_over';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
 export type OfferPlace = 'drawer' | 'banner';
 

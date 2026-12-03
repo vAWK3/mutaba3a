@@ -5607,6 +5607,12 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/repositories/__tests__/store-contract-security.ts` (memory + Postgres): first/new/known, atomic counting under 12 parallel calls, unseen/seen/mailed, incident dedupe and close, coverage, prune.
 - `server/infrastructure/terraform/tests/security_alerts.tftest.hcl`, `auth_log.tftest.hcl` (sink enabled).
 
+## MUT-1060 — books check: engine, rules, stored report (2026-12-03, run: memory + Postgres)
+- `server/src/books-check/__tests__/engine.test.ts`: the synthetic نال batch (19/19 expenses found: 17 EXACT R5 via notes and a recorded conversion, the 153.03 slip SUGGESTED, the invoice + receipt pair as one EXACT R2; 2 R1 copies; 1 R3; nothing else), determinism under shuffled input, the hostile set (two same-day receipts, a 1% slip, FX-only, blank vendor, bill-posted, two candidates, dismissed then edited: no EXACT), rule cases R1/R2/R4/R6/R7, 5,000 expenses + 500 receipts under 3 s.
+- `server/src/books-check/__tests__/match.test.ts`: notes amounts, typing slips, document numbers, fingerprints.
+- `server/src/repositories/__tests__/store-contract-books-check.ts` (memory + Postgres): the snapshot window, one RUNNING run per profile and per batch, finish/stale/fail, receipts' open findings from the newest DONE run only. `migration-mut1060.test.ts` (files only).
+- `server/src/__tests__/routes-books-check.test.ts`: the switch (404, no Me field, no checks), full report and receipts' checks, 202 while running, month counts, counts-only for no plan and a running trial, SUBMITTER 403, logs without amounts or vendors.
+
 ## MUT-994 — payroll payslips and the desk's month status (2026-12-03)
 
 - `server/src/__tests__/routes-payroll-payslips.test.ts` (15): start, PUT, complete (audited with ids and the month, metered once, repeat changes nothing; BULK detail); replace keeps one live, earlier file kept and 404 to the owner; withdraw; month rules (not active, future, bad month); PDF ≤ 5 MB; cross-employee and document-kind files refused; owner and co-owner read and download (60 s, pinned generation, scan first) and every write is 403 NOT_ACCOUNTANT_ACTION; strangers and foreign payslips 404; desk counts across month boundaries (mid-month start, end on the month's first day and the day before, withdrawn ignored), own clients only, default month; match-ids scoping, 500 limit; flag off 404 before auth.
@@ -5620,6 +5626,16 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | Store contract | `server/src/repositories/__tests__/store-contract-handover.ts` (memory + Postgres) | immediate handover, old main owner stays and may leave, counts move; refusals; caps; request → accept / decline / cancel / expire; only the receiver answers; removal ends the request; operator ends a pending one; purge reuses the writes; race of a handover, an invite accept and a removal (Postgres) |
 | Route | `server/src/__tests__/routes-handover.test.ts` | OWNER_INVITES off → 404 ×4; request (mail, row, `handoverOffers`), NOT_CREATOR / NOT_CO_OWNER / HANDOVER_PENDING, Idempotency replay; accept in app and by token (mismatch for others), decline, cancel, expiry, removal; PROFILE_LIMIT, PLAN_LIMIT on Starter; operator route + audit |
 | CLI | `server/src/scripts/__tests__/users-cli.test.ts` | `transfer-owner` |
+
+## MUT-1099 — Co-owners on the portal (2026-12-04) — unit run; QA specs written, not run
+
+| Layer | File | Covers |
+|---|---|---|
+| Rules | `src/hosted/data/__tests__/ownerInvites.test.ts` | ownersView by role and state (seats, closed rows, handover, off), refusal maps, Levantine day |
+| Page state | `src/hosted/pages/owner-invite/__tests__/ownerInviteState.test.ts` | every view, accept and signup refusals |
+| Page | `src/hosted/pages/owner-invite/__tests__/OwnerInvitePage.test.tsx` | signed out, signup, accept, decline, mismatch, already, ended, gone, handover PLAN_LIMIT |
+| Section | `src/hosted/components/__tests__/ProfileOwnersSection.test.tsx` | invite, refusal, seats line, cancel, closed rows, co-owner read-only, hand over (one, two), take-over card, flag off |
+| Release QA | `qa/specs/portal/profiles.spec.ts` | `@portal.profiles.co-owner-invite`, `-invite-cancel`, `-invite-accept`, `-invite-signup`, `-invite-wrong-account`, `-invite-ended`, `co-owner-handover` |
 
 
 ## MUT-1033 — the portal in Hebrew (2026-12-03)

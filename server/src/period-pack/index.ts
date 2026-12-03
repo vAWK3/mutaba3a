@@ -2,19 +2,19 @@ import { ApiError } from '../errors.js';
 import type { LedgerStore, Organization, PeriodEstimate } from '../repositories/ports.js';
 import type { Lang } from './columns.js';
 import { periodLabel, type PeriodRange } from './range.js';
-import { boundsOf } from './rows.js';
+import { boundsOf, issuedBoundsOf } from './rows.js';
 import { mintTicket, type DownloadKind, type DownloadType, type TicketClaims } from './ticket.js';
 
 /**
- * MUT-314 (ADR-248): download a period of one profile as an Excel report or a receipts zip. The module's only door
+ * MUT-314 (ADR-248): download a period of one profile as an Excel report, a receipts zip or (MUT-1170) a documents zip. The module's only door
  * (an eslint rule refuses deep imports): the routes mint a ticket here, and the stream route verifies it, checks access
  * again, collects the rows and writes one of the two files.
  */
 export { downloadUnavailable, recheckAccess, type RecheckContext } from './access.js';
 export { monthRange, resolveAsOf, PERIOD_MAX_MONTHS, type PeriodRange } from './range.js';
-export { collectRows, type PeriodRows } from './rows.js';
+export { collectIssued, collectRows, type IssuedLine, type PeriodRows } from './rows.js';
 export { buildReport, XLSX_MIME } from './report.js';
-export { receiptsZip, ZIP_MIME, RECEIPT_IDLE_MS } from './receipts-zip.js';
+export { documentsZip, receiptsZip, ZIP_MIME, RECEIPT_IDLE_MS, type IssuedPdfFile } from './receipts-zip.js';
 export { DOWNLOAD_TYPES, TICKET_TTL_MS, verifyTicket, type DownloadKind, type DownloadType, type TicketClaims, type VerifiedTicket } from './ticket.js';
 export { type CollectOptions } from './rows.js';
 export { refusalFragment, safeReturnTo } from './return-to.js';
@@ -25,13 +25,21 @@ export const PERIOD_PACK_MAX_ROWS_DEFAULT = 20_000;
 export const PERIOD_PACK_MAX_RECEIPT_BYTES_DEFAULT = 500 * 1024 * 1024;
 /** PERIOD_PACK_CONCURRENCY's default: streams one instance serves at once (D13). */
 export const PERIOD_PACK_CONCURRENCY_DEFAULT = 3;
-/** Mints per subject (a person, or a link's viewer) per hour, and how long a client waits when the instance is full. */
-export const PERIOD_DOWNLOAD_POLICY = { mintsPerSubjectPerHour: 30, busyRetryAfterSeconds: 15 } as const;
+/**
+ * Mints per subject (a person, or a link's viewer) per hour, and how long a client waits when the instance is full.
+ * MUT-1170: issued documents one documents zip may hold (each without a kept original costs a signature and a time-stamp).
+ */
+export const PERIOD_DOWNLOAD_POLICY = { mintsPerSubjectPerHour: 30, busyRetryAfterSeconds: 15, maxIssuedDocuments: 500 } as const;
 
 export interface DownloadLimits {
   maxRows: number;
   maxReceiptBytes: number;
+  /** MUT-1170: PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments unless a test sets it. */
+  maxIssuedDocuments?: number;
 }
+
+/** MUT-1170: the estimate, with the issued documents a documents zip would hold (0 when the caller can't read them). */
+export type DownloadEstimate = PeriodEstimate & { issued: number };
 
 export interface MintInput {
   pepper: string;
@@ -49,6 +57,11 @@ export interface MintInput {
   lang: Lang;
   now: Date;
   limits: DownloadLimits;
+  /**
+   * MUT-1170: whether the minter may read the profile's issued documents (issuing on for the profile, a session that is
+   * not Malafat's, the issuing:read scope). Counted in the estimate whatever the type; carried in a documents ticket.
+   */
+  issuedReadable: boolean;
 }
 
 export interface MintedDownload {
@@ -56,24 +69,50 @@ export interface MintedDownload {
   ticket: string;
   expiresAt: string;
   filename: string;
-  estimate: PeriodEstimate;
+  estimate: DownloadEstimate;
 }
 
 /** The estimate, the cap for this type checked up front (422 PERIOD_TOO_LARGE), then a ticket. */
 export async function mintDownload(store: LedgerStore, input: MintInput): Promise<MintedDownload> {
-  const estimate = await store.periodPack.estimate(input.organization.id, boundsOf(input.range), input.asOf);
-  // Review (MUT-314): the row cap holds for both downloads, over the rows each one collects (the zip: expenses).
+  const issuedDays = issuedBoundsOf(input.range);
+  const [counted, issued] = await Promise.all([
+    store.periodPack.estimate(input.organization.id, boundsOf(input.range), input.asOf),
+    input.issuedReadable ? store.issuing.countInRange(input.organization.id, issuedDays.from, issuedDays.to, input.asOf) : Promise.resolve(0),
+  ]);
+  const estimate: DownloadEstimate = { ...counted, issued };
+  // Review (MUT-314): the row cap holds for every download, over the rows each one collects (the zips: expenses).
   const rows = input.type === 'report' ? estimate.expenses + estimate.income : estimate.expenses;
-  const [size, limit] = rows > input.limits.maxRows ? [rows, input.limits.maxRows] : input.type === 'receipts' ? [estimate.receiptBytes, input.limits.maxReceiptBytes] : [0, Infinity];
+  const maxIssued = input.limits.maxIssuedDocuments ?? PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments;
+  const zip = input.type !== 'report';
+  const [size, limit, too]: [number, number, string] =
+    rows > input.limits.maxRows
+      ? [rows, input.limits.maxRows, `This period has more than ${input.limits.maxRows} rows; pick a shorter period`]
+      : zip && estimate.receiptBytes > input.limits.maxReceiptBytes
+        ? [estimate.receiptBytes, input.limits.maxReceiptBytes, 'This period’s receipts are too large for one download; pick a shorter period']
+        : input.type === 'documents' && issued > maxIssued
+          ? [issued, maxIssued, `This period has more than ${maxIssued} issued documents; pick a shorter period`]
+          : [0, Infinity, ''];
   if (size > limit) {
-    throw new ApiError('VALIDATION_FAILED', limit === input.limits.maxRows ? `This period has more than ${limit} rows; pick a shorter period` : 'This period’s receipts are too large for one download; pick a shorter period', {
+    throw new ApiError('VALIDATION_FAILED', too, {
       reason: 'PERIOD_TOO_LARGE',
       type: input.type,
       limit,
       estimate: size,
     });
   }
-  const claims: TicketClaims = { type: input.type, kind: input.kind, org: input.organization.id, sub: input.sub, from: input.range.from, to: input.range.to, asOf: input.asOf.toISOString(), lang: input.lang, sid: input.sid, gid: input.gid ?? null };
+  const claims: TicketClaims = {
+    type: input.type,
+    kind: input.kind,
+    org: input.organization.id,
+    sub: input.sub,
+    from: input.range.from,
+    to: input.range.to,
+    asOf: input.asOf.toISOString(),
+    lang: input.lang,
+    sid: input.sid,
+    gid: input.gid ?? null,
+    ...(input.type === 'documents' && { iss: input.issuedReadable }),
+  };
   const { ticket, expiresAt } = mintTicket(input.pepper, claims, input.now);
   return { type: input.type, ticket, expiresAt: expiresAt.toISOString(), filename: downloadFilename(input.type, input.organization.name, input.range), estimate };
 }
@@ -89,10 +128,10 @@ export function profileSlug(name: string): string {
   return slug || 'profile';
 }
 
-/** D24: `mutaba3a-<profile>-<YYYY-MM>[_<YYYY-MM>].xlsx`, and the zip with a `-receipts` suffix. */
+/** D24: `mutaba3a-<profile>-<YYYY-MM>[_<YYYY-MM>].xlsx`, and the zips with a `-receipts` (MUT-1170: `-documents`) suffix. */
 export function downloadFilename(type: DownloadType, profileName: string, range: PeriodRange): string {
   const base = `mutaba3a-${profileSlug(profileName)}-${periodLabel(range)}`;
-  return type === 'report' ? `${base}.xlsx` : `${base}-receipts.zip`;
+  return type === 'report' ? `${base}.xlsx` : `${base}-${type}.zip`;
 }
 
 /** `attachment` with an ASCII fallback name and the UTF-8 one (RFC 6266 / 5987). */

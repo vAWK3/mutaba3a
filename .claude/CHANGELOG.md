@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-03 — Period download: the Documents zip, receipts plus issued documents (MUT-1170, epic MUT-966, API 1.285.0-mut1170, ADR-431) — TESTED (server)
+**Why:** Basel's MUT-1091 pick: the period download exports all documents, receipts and invoices.
+- **API:** `GET /v1/period-downloads/ticket?type=documents` (same access, months rule and mint limit); the estimate adds `issued`; PERIOD_TOO_LARGE also over `PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments` (500). The share link's ticket stays `report|receipts`. `type=receipts` unchanged.
+- **Zip:** `period-pack/receipts-zip.ts` has one streaming writer for both zips; `documentsZip` adds `issued/` (kept signed original, else a signed copy made for the zip) and an index with Kind, Status and Original or copy (`columns.ts` `DOCUMENTS_INDEX_COLUMNS`, ar/en/he). `rows.ts` `collectIssued`. Store: `issuing.countInRange` (memory, Postgres, store guard).
+- **Tests:** `__tests__/routes-period-downloads-documents.test.ts` (both folders and the index, mixed originals and copies, signing outage, cap, no invoicing, invoicing off after the mint, accountant, share link refused, audit, read-only guard), `routes-delegated.test.ts` (delegated mint: no issued), `writability-routes.test.ts` (documents mint writes nothing, no cross-profile id), issuing store contract (`countInRange`).
+
+## 2026-12-03 — Books check: the engine, its rules, the stored report (MUT-1060, epic MUT-1055, API 1.286.0-mut1060, ADR-432) — TESTED
+**Why:** after a batch of receipts, nobody could tell which were copies, which belonged to expenses already typed, and which expenses lack a receipt (Basel's نال batch of 2026-12-02).
+- Server: `server/src/books-check/` (pure `runBooksCheck`, rules R1–R7, matching with typing slips, recorded conversions, notes' original amounts and FX at ±2%; `snapshot.ts`, `run.ts`, `access.ts`); repository `booksCheck` (memory + Prisma); routes `POST /v1/books-check/runs`, `GET /v1/books-check/latest`, `GET /v1/books-check/counts`; `checks` on `GET /v1/receipts/{id}` and the library list; `Me.booksCheck`; `PLAN_FEATURES.booksCheck`; `payerPlanOf(…, { paidOnly })`. Switch `BOOKS_CHECK` (off by default). Migration `20261205010000_mut1060_books_check`.
+- Analytics contract 2.27.0: `books_check_*` events (no code sends them yet; MUT-1062/1063/1094 do).
+- Tests: `books-check/__tests__/engine.test.ts` (the synthetic batch, the hostile set, determinism, 5k/500 benchmark), `match.test.ts`, `store-contract-books-check.ts` (memory + Postgres), `migration-mut1060.test.ts`, `routes-books-check.test.ts`.
+
+
+## 2026-12-04 — Portal: invite a partner, pending invitations, Hand over, and the /owner-invite page (MUT-1099, epic MUT-1097, contract 2.26.0) — TESTED (unit; QA specs written, not run)
+**Why:** the main owner manages partners on the portal; an invitee accepts on `/owner-invite` (layout A "Owners, in place", Q2 = B).
+- Owners section (`ProfileOwnersSection.tsx`, rules in `data/ownerInvites.ts`): "Main owner" tag, Invite a partner in place, pending rows with Cancel, declined/ended rows with Invite again and Dismiss, "{n} of {limit} owners", Hand over (named directly with one co-owner, chosen with two), the waiting row with Cancel request, the receiver's Take over / Decline card (PLAN_LIMIT line + Plans). OWNER_INVITES off (`ownerInvites` null): unchanged, with the write-to-us line.
+- `/owner-invite` (`pages/owner-invite/`): checking, signed out, create account (address fixed), accept / decline, another account, already an owner, ended, gone, unreachable; a handover request's Take over. Context art: Claude Design CD-1 `owner-invite` (+ `-rtl`); the scene palette gains the three avatar tints (lavender, mint, peach tokens).
+- Client (`api/client.ts`), hooks (`profileQueries.ts`), copy ar/en (Hebrew waits for MUT-1033's dictionary; ux.md §5 has it), telemetry contract 2.26.0 (the phone's MUT-1100 fixture, byte for byte).
+- Tests: `ownerInvites.test.ts`, `ownerInviteState.test.ts`, `OwnerInvitePage.test.tsx`, `ProfileOwnersSection.test.tsx`, taxonomy and illustration-set; release-qa `portal.profiles.co-owner-*` (7 flows).
+
 ## 2026-12-04 — Handover: the main owner hands a co-owned profile over, then may leave (MUT-834, epic MUT-1097, API 1.284.0-mut834, ADR-387 amendment) — TESTED (server)
 **Why:** the creator of a shared Business profile could never leave it (409 CREATOR_CANNOT_LEAVE, TD-194); Basel's Q2 = B: the co-owner accepts within 14 days.
 - **Server:** `co-owners.ts` `handoverRefusal`, `handoverRequestRefusal`, `ownerTransferredAudit`; stores `memberships.handOver`, `ownerInvites.requestHandover|answerHandover`, shared writes `handOverTx` / `applyHandOver` (also the purge's transfer); removing or leaving ends a pending request to that person. `billing/owner-cap.ts` `businessCapFor` (POST /v1/profiles uses it too).
