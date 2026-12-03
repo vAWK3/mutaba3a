@@ -7395,6 +7395,12 @@ export type UpdateBillPatch = Partial<Pick<CreateBillInput, 'vendorId' | 'vendor
 /** B308-11: the fields a bill keeps once anything is paid on it. */
 export const BILL_MONEY_FIELDS = ['vendorId', 'vendor', 'currency', 'grossMinor', 'vatTreatment', 'vatRateBasisPoints', 'netMinor', 'vatMinor', 'issueDate'] as const satisfies readonly (keyof UpdateBillPatch)[];
 
+/** MUT-1197: one profile and the day its overdue bills are counted as of. */
+export interface BillOverdueWindow {
+  organizationId: string;
+  asOf: IsoDate;
+}
+
 export interface BillFilter {
   status?: BillStatus;
   vendorId?: string;
@@ -7513,6 +7519,11 @@ export interface BillRepository {
   list(organizationId: string, filter: BillFilter, page: { limit: number; cursor: BillCursor | null }): Promise<{ items: BillRecord[]; nextCursor: BillCursor | null }>;
   /** Every live OPEN bill of the profile (the payables summary). */
   openBills(organizationId: string): Promise<BillRecord[]>;
+  /**
+   * MUT-1197: per profile, how many live OPEN bills are overdue as of the window's `asOf` (due before it; the profile's own
+   * today), in one query whatever the number of windows. Every window's organization is in the answer (0 when none).
+   */
+  overdueCounts(windows: readonly BillOverdueWindow[]): Promise<Map<string, number>>;
   /** Optimistic; B308-11: a money field with anything paid is `has_payments`, nothing written. */
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateBillPatch, at: Date, audit: AuditEventInput[]): Promise<UpdateBillResult>;
   /** Soft; refused while a POSTED payment pays it; frees its receipt (TO_REVIEW). Deleted already: `changed: false`. */

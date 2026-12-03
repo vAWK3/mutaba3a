@@ -4628,6 +4628,15 @@ export class PrismaLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
     },
+    // MUT-1197: one query whatever the number of clients; a window with no overdue bill answers 0.
+    overdueCounts: async (windows) => {
+      if (windows.length === 0) return new Map();
+      const rows = await this.prisma.$queryRaw<Array<{ organizationId: string; overdue: bigint }>>`
+        SELECT w.org::text AS "organizationId",
+          (SELECT count(*) FROM "bills" b WHERE b."organizationId" = w.org AND b."deletedAt" IS NULL AND b."status" = 'OPEN' AND b."dueDate" < w.d) AS overdue
+        FROM unnest(${windows.map((w) => w.organizationId)}::uuid[], ${windows.map((w) => w.asOf)}::text[]) AS w(org, d)`;
+      return new Map(rows.map((row) => [row.organizationId, Number(row.overdue)]));
+    },
     openBills: (organizationId) => this.prisma.bill.findMany({ where: { organizationId, deletedAt: null, status: 'OPEN' }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] }),
     update: (organizationId, id, expectedVersion, patch, at, audit) =>
       translate(() =>

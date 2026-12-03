@@ -5132,6 +5132,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
     },
+    overdueCounts: async (windows) =>
+      new Map(windows.map((w) => [w.organizationId, [...this.billMap.values()].filter((b) => b.organizationId === w.organizationId && !b.deletedAt && b.status === 'OPEN' && b.dueDate < w.asOf).length])),
     openBills: async (organizationId) => [...this.billMap.values()].filter((b) => b.organizationId === organizationId && !b.deletedAt && b.status === 'OPEN').sort(compareBillOrder).map((b) => ({ ...b })),
     update: async (organizationId, id, expectedVersion, patch, at, audit) => {
       const b = this.liveBill(organizationId, id);
