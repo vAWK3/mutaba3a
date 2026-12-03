@@ -40521,6 +40521,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new upload link for the employee to send their own documents
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.269.0-mut993.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link’s token, once */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UploadLinkCreated"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Revoke the employee’s upload link
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.269.0-mut993.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revoked (or there was none) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/payroll/employees": {
         parameters: {
             query?: never;
@@ -41125,6 +41227,381 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new upload link for the employee to send their own documents
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). MUT-993: valid 14 days; the employee's previous link stops working in the same step. The token is in this answer only (the server keeps its digest): put it in the link's fragment. Audited (payroll.link.created, and payroll.link.revoked for the one it replaced). Additive since 1.269.0-mut993.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link’s token, once */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UploadLinkCreated"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Revoke the employee’s upload link
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). MUT-993: the link stops working at once (audited). No live link: 204, nothing changes. Additive since 1.269.0-mut993.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    employeeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revoked (or there was none) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business profile, employee or item for you, or payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-links/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an upload link is for: the employee’s first name and the documents asked for
+         * @description MUT-993 (ADR-396). Public: the token in the body. Only the first name and each item’s names with PENDING or DONE; nothing else of the employee or any file. Additive since 1.269.0-mut993.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UploadLinkTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The link’s page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UploadLinkCheck"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired or revoked (one answer), or payroll is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests from this address or on this link */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-links/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start uploading one document through an upload link: a short-lived signed PUT URL
+         * @description MUT-993 (ADR-396). Public: the token in the body. PDF, JPEG, PNG or HEIC up to 15 MB, onto an item still open (409 CONFLICT, details.reason ITEM_CLOSED once the owner confirmed it or marked it not needed). Additive since 1.269.0-mut993.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UploadLinkStartRequest"];
+                };
+            };
+            responses: {
+                /** @description Upload started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartPayrollUploadResponse"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired or revoked (one answer), or payroll is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ITEM_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests from this address or on this link */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/upload-links/uploads/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish an upload made through an upload link
+         * @description MUT-993 (ADR-396). Public: the token in the body. The item is Uploaded with this file (the earlier one kept, deleted, in the audit trail), the link’s count goes up, and the upload is audited as GUEST_LINK with the link’s id. The file is scanned (MUT-56) before anyone downloads it. 422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH as for any upload. Additive since 1.269.0-mut993.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UploadLinkCompleteRequest"];
+                };
+            };
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UploadLinkComplete"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason LINK_NOT_USABLE: unknown, expired or revoked (one answer), or payroll is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ITEM_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many requests from this address or on this link */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -50329,6 +50806,18 @@ export interface components {
                 value: string;
             } | null;
             items: components["schemas"]["PayrollChecklistItem"][];
+            uploadLink: {
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                expiresAt: string;
+                expired: boolean;
+                uploadsCount: number;
+                /** Format: date-time */
+                lastUsedAt: string | null;
+                /** Format: uuid */
+                createdByUserId: string | null;
+            } | null;
         };
         /** @enum {string} */
         IdNumberType: "IL_ID" | "PASSPORT";
@@ -50419,6 +50908,53 @@ export interface components {
             expiresAt: string;
             filename: string;
             mimeType: string;
+        };
+        UploadLinkCreated: {
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        UploadLinkCheck: {
+            firstName: string;
+            /** @enum {string} */
+            locale: "ar";
+            items: {
+                key: string;
+                group: components["schemas"]["ChecklistGroup"];
+                required: boolean;
+                names: {
+                    ar: string;
+                    en: string;
+                    he: string;
+                };
+                /** @enum {string} */
+                status: "PENDING" | "DONE";
+            }[];
+        };
+        UploadLinkTokenRequest: {
+            /** @description The upload link’s token, from the link’s fragment. Only ever in a request body. */
+            token: string;
+        };
+        UploadLinkStartRequest: {
+            /** @description The upload link’s token, from the link’s fragment. Only ever in a request body. */
+            token: string;
+            itemKey: string;
+            filename: string;
+            /** @enum {string} */
+            mimeType: "application/pdf" | "image/jpeg" | "image/png" | "image/heic";
+            sizeBytes: number;
+        };
+        UploadLinkComplete: {
+            key: string;
+            /** @enum {string} */
+            status: "DONE";
+        };
+        UploadLinkCompleteRequest: {
+            /** @description The upload link’s token, from the link’s fragment. Only ever in a request body. */
+            token: string;
+            itemKey: string;
+            /** Format: uuid */
+            fileId: string;
         };
     };
     responses: never;

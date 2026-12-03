@@ -258,6 +258,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads',
   'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete',
   'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
   'GET /v1/clients/{profileId}/payroll/employees',
   'POST /v1/clients/{profileId}/payroll/employees',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}',
@@ -267,6 +269,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads',
   'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete',
   'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -563,6 +567,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/mail-preferences/accountant-messages', 'POST /v1/mail-preferences/accountant-messages/unsubscribe',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
+  // MUT-993: an employee's upload link (the token in the body is the credential).
+  'POST /v1/upload-links/check', 'POST /v1/upload-links/uploads', 'POST /v1/upload-links/uploads/complete',
   // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).
   'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
   // MUT-1098: an owner invite's check, decline and signup (the token in the body).

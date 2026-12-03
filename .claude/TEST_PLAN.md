@@ -5560,6 +5560,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | `server/src/__tests__/routes-firm-members.test.ts` | route | AC1–AC8: identical 202 for known/unknown/member addresses and the link only in the invitee's mail; OWNER-only management (BOOKKEEPER and SUBMITTER 403); NOT_FIRM and MANAGED_IN_MALAFAT; idempotency; the 6th staff seat 409 PLAN_LIMIT members (Firm and Business plans), the race; new-address redeem then sign in then accept; existing account never has its password set; INVITE_EMAIL_MISMATCH; 410 used/revoked/expired/invalid; resend; GET /v1/members invitations; role change, CREATOR, LAST_OWNER; removal ends firm access and keeps records; a SUBMITTER can't export; owner and firm rate limits |
 | `server/src/__tests__/no-self-registration.test.ts` | inventory | the firm invitation paths are listed on purpose (ADR-037 decision 1 override) |
 
+## MUT-993 — payroll upload links (2026-12-03)
+
+- `server/src/__tests__/routes-upload-links.test.ts`: create (token once, digest kept, 14 days, audit), a new link revokes the old, revoke, doors; check shows first name and items only; the token opens no payroll GET (401 as a bearer); upload lands on the item, counts, GUEST_LINK audit, metered, scan before download; ITEM_CLOSED; a foreign file 404; unknown/expired/revoked/deleted employee identical 404; cross-site 403; validation; per-address and per-link rate limits; flag off 404; no token, digest or file name in any log line.
+- `repositories/__tests__/store-contract-payroll.ts` (memory and Postgres): links revoke on create, count through `completeItemFile`, revoke count, not found, purge. `test:db` covers the partial unique index.
+
 ## MUT-992 — payroll server: employees, documents, access (2026-12-03)
 
 - `server/src/__tests__/payroll-access-matrix.test.ts`: owner, co-owner, bookkeeper, submitter, accountant ACTIVE / REVOKED / LEFT, pending invite, stranger, API key, through both doors, on the list, one employee, a file and a write; personal profile 404; a revoke ends access on the next request; payroll's store methods all `sessionOnly`, no payroll scope for accountants.

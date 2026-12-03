@@ -534,6 +534,10 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 - [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
 - [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
 
+## MUT-993: payroll upload links (API 1.269.0-mut993, epic MUT-989)
+
+- [ ] Server release applies migration `20261203230200_mut993_upload_links` (additive: `employee_upload_links` and its partial unique index). Same `PAYROLL` switch as MUT-992; the public page is MUT-998.
+
 ## MUT-992: payroll, server (API 1.268.0-mut992, epic MUT-989, ADR-395, ADR-396)
 
 - [ ] Server release applies migrations `20261203230000_mut992_payroll_enums` (enum values alone) then `20261203230100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
