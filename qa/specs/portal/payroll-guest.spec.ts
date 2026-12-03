@@ -58,6 +58,7 @@ test('An expired, revoked or unknown link is one line', { tag: '@portal.payroll-
 
   await step('The same in English for an unknown token', async () => {
     const api = new GuestUploadApi({ dead: true });
+    await page.goto('about:blank'); // /u#<other token> alone is a same-document navigation: the page would not reload in English
     await api.open(page, '/u#' + 'x'.repeat(43), 'en');
     await expect(page.getByRole('heading', { name: 'This link has expired' })).toBeVisible();
   });
