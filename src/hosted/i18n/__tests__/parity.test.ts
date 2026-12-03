@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import en from '../en.json';
 import ar from '../ar.json';
-import { parityProblems } from '../../../test/i18nParity';
+import he from '../he.json';
+import { HEBREW, parityProblems } from '../../../test/i18nParity';
 
 /** hosted-portal.md §7.7, checked by the shared `parityProblems` (src/test/i18nParity.ts). */
 
@@ -10,13 +11,24 @@ describe('hosted i18n', () => {
     expect(parityProblems(en, ar)).toEqual([]);
   });
 
-  // TODO(MUT-1033): he.json is still English (or absent), so a he parity case can't pass yet. MUT-1033 unskips it: every
-  // key present, the same {var} names, no empty string except hosted.terms.englishOnly, and no value equal to en's
-  // except the allow-list (brand names, units, currency codes).
-  it.skip('has he/en parity across the whole portal dictionary (TODO MUT-1033)', async () => {
-    const heFile = "../he.json";
-    const he = (await import(/* @vite-ignore */ heFile)).default;
-    expect(parityProblems(en, he)).toEqual([]);
+  // MUT-1033: Hebrew ships (VITE_HEBREW_UI on in the production build), so he.json is whole: every key, the same {var}
+  // names, Hebrew's plural forms, and no string left in English except names that stay Latin.
+  it('has he/en parity across the whole portal dictionary', () => {
+    expect(parityProblems(en, he, HEBREW)).toEqual([]);
+  });
+
+  it('leaves no string in English: one with no Hebrew letter holds only names, units and codes that stay Latin', () => {
+    const LATIN_OK = /\{\w+\}|MTB3A|Malafat|Claude|iPhone|Android|PDF|CSV|English|Freelancer|Starter|Solo|Firm|p95|ms/g;
+    const untranslated: string[] = [];
+    const walk = (node: unknown, path: string) => {
+      if (typeof node === 'string') {
+        if (!/[\u0590-\u05FF]/.test(node) && /[A-Za-z]/.test(node.replace(LATIN_OK, ''))) untranslated.push(`${path}: ${node}`);
+      } else if (node && typeof node === 'object') {
+        for (const [key, value] of Object.entries(node)) walk(value, `${path}.${key}`);
+      }
+    };
+    walk(he, 'he');
+    expect(untranslated).toEqual([]);
   });
 
   it('has only `common` and `hosted` at the top level', () => {

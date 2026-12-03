@@ -11,6 +11,14 @@
 - A fingerprint is the approved receipt itself, not a second table: deleted or moved receipts offer nothing, and every query is scoped to the profile. Edit rate by source lists `fingerprint`.
 - Tests: `receipts/__tests__/fingerprint.test.ts`.
 
+## 2026-12-03 — The portal ships in Hebrew (MUT-1033, epic MUT-682) — TESTED (unit, glossary lint, Hebrew direction QA)
+**Why:** Basel ships features with their switches on in the Dec 4 release (web-v0.9.0 + api-v0.26.0), portal Hebrew included.
+- **Dictionary:** `src/hosted/i18n/he.json` brought level with today's `en.json`: 481 missing strings (514 leaves with plurals) translated in formal Hebrew per `docs/i18n/he-glossary.md` (reminders and notifications, period cards, daily check-in, partner programme and operator partner tab, firm members and invitations, receipts by email, security alerts, statement range picker); the one stale key (`hosted.malafatSignIn.error.twoFactorLink`) dropped; 20 strings whose English changed since the first draft re-translated (Owed, Notifications path, VAT asks and Ready). Plurals carry one, two, other. Basel's picks kept: matter עניין / matters עניינים, Business plan עסקי, Profile פרופיל.
+- **Switch:** `server/scripts/deploy.sh` builds the portal with `VITE_HEBREW_UI=true` (override with `VITE_HEBREW_UI=false`); `server-ci.yml` builds the CI image the same way. The website (landing, /privacy, /terms) stays ar/en (MUT-689). Heading font unchanged (MUT-1035 not picked; the Hebrew fallback stack ships).
+- **Code:** `HostedLanguageProvider.tsx` imports `he.json` directly (the English fallback for a missing file is gone); `src/test/i18nParity.ts` takes a target (`HEBREW`: one, two, other); comments in `languages.ts`, `vite-env.d.ts`, `qa.config.mjs` say production sets the flag.
+- **Email copy:** the Hebrew "period sent" mail (`server/src/email/templates/copy.ts`) no longer says «שלח» (ruled out by the glossary lint): «התקופה … התקבלה מ-…».
+- **Tests:** `src/hosted/i18n/__tests__/parity.test.ts` unskips he/en parity and adds a no-English-left guard; `npm run i18n:glossary` clean.
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.
