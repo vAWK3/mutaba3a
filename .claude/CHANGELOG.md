@@ -9,6 +9,7 @@
 **Why (Basel, 2026-12-03):** while planning Sondok (a Barmajiyat ordering/POS product on MTB3A), Basel decided that Narabnd Studio Ltd sells to Israeli clients on Barmajiyat's behalf while Barmajiyat Ltd sells abroad, and that Israeli businesses can keep their data in GCP me-west1. The first amends ADR-286 decisions 1–3; the second amends ADR-232's europe-west1-only residency.
 - **Files.** `.claude/designs/entity-region-split-adr.md` (new): "ADR-xxx (entity split)" and "ADR-yyy (data region)", both Proposed, numbered at merge (ADR-380+ are claimed by open branches). Not yet in `DECISIONS.md`.
 - **Jira.** MUT-700 comment 14373 (decision and accountant questions); MUT-1125 (Israeli payment collection); epic MUT-1117 with MUT-1118–MUT-1124.
+- **Research added (same day).** The data-region ADR now cites §25(א)/(ו) from the Sondok compliance research. me-west1 plus the business's written notice should need no relief. The backup must be at a different place in Israel. Decision 8 adds the notice letter, and the copy-only alternative is weakened. Findings also posted on MUT-1118.
 - **Tests.** None (docs only).
 
 ## 2026-12-02 — The operator makes the partner terms final, no deploy (MUT-1065, epic MUT-579, API 1.240.0-partner) — UNTESTED
