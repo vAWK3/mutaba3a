@@ -220,7 +220,7 @@ describe('a client book (AC2, AC3)', () => {
   });
 });
 
-const ticket = (type: 'report' | 'receipts', receiptBytes = 4 * 1024 * 1024) => ({ type, ticket: `${type}-ticket`, expiresAt: '2099-01-01T00:00:00.000Z', filename: `f.${type === 'report' ? 'xlsx' : 'zip'}`, estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes } });
+const ticket = (type: 'report' | 'receipts', receiptBytes = 4 * 1024 * 1024) => ({ type, ticket: `${type}-ticket`, expiresAt: '2099-01-01T00:00:00.000Z', filename: `f.${type === 'report' ? 'xlsx' : 'zip'}`, estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes, issued: 0 } });
 
 function captureForms() {
   const sent: Record<string, string>[] = [];

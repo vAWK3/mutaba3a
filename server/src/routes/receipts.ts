@@ -40,6 +40,8 @@ import {
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
 import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeReceiptLibraryItem } from '../serializers.js';
 import { receiptVendorDefaults, withLiveSuggestedCategory } from '../vendors/receipt-defaults.js';
+import { booksCheckAccess } from '../books-check/access.js';
+import { receiptChecksOf } from './books-check.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 
@@ -58,6 +60,8 @@ export interface ReceiptRouteOptions {
   uploadLimiter: RateLimiter;
   /** MUT-441: the server's reader while SERVER_OCR is on; absent = receipts are not read. */
   reading?: ReceiptReadTrigger | null;
+  /** MUT-1060 (BOOKS_CHECK): receipts carry the latest books check's open findings (`checks`). */
+  booksCheck?: boolean;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -95,6 +99,19 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     const { organization, user } = sessionAuth(c);
     // MUT-735 (ADR-281): the library is hosted only, so a finished upload is always metered as a scan.
     return { organization, userId: user.id, requestId: c.get('requestId'), now: c.get('now')(), audit: (...args) => audit(c, ...args), usage: requestUsage(store, c, organization), canUpgrade: c.get('planCheckout') };
+  }
+
+  /**
+   * MUT-1060: the latest report's open findings on these receipts, by receipt id; null while BOOKS_CHECK is off and for a
+   * firm's submitter (no access). One access read and one findings read for the whole page.
+   */
+  async function checksFor(c: Context<AppEnv>, receiptIds: readonly string[]): Promise<((id: string) => ReturnType<typeof receiptChecksOf>) | null> {
+    if (!options.booksCheck) return null;
+    const { organization, firmRole } = sessionAuth(c);
+    const access = await booksCheckAccess(store, organization, firmRole, c.get('now')());
+    if (access === 'none') return null;
+    const findings = await store.booksCheck.openFindingsForReceipts(organization.id, receiptIds);
+    return (id) => receiptChecksOf(findings, id, access);
   }
 
   function signUpload(receipt: ExpenseReceiptRecord, now: Date) {
@@ -196,7 +213,8 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
         { ...(q.filingStatus ? { filingStatus: q.filingStatus } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) },
         { limit: q.limit, cursor: q.cursor ? decodeReceiptCursor(q.cursor) : null },
       );
-      return c.json({ items: page.items.map(serializeReceiptLibraryItem), nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null }, 200);
+      const checks = await checksFor(c, page.items.map((r) => r.id));
+      return c.json({ items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...(checks ? { checks: checks(r.id) } : {}) })), nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -234,7 +252,8 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
       // MUT-557 (D4): the review marks the allocation number as needed, on a firm profile only (as its form shows it).
       const allocationNumberExpected = expenseContextOf(organization).firm && receipt.suggested !== null && !receipt.suggested.allocationNumber && expectsAllocationNumber(receipt.suggested);
-      return c.json({ ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), allocationNumberExpected }, 200);
+      const checks = await checksFor(c, [receipt.id]);
+      return c.json({ ...serializeExpenseReceipt(receipt), suggested: await withLiveSuggestedCategory(store, organization.id, receipt.suggested), vendorDefaults: await receiptVendorDefaults(store, organization, receipt), allocationNumberExpected, ...(checks ? { checks: checks(receipt.id) } : {}) }, 200);
     },
   );
 

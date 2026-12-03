@@ -3,7 +3,7 @@
  * under `src/components/illustrations/generated/`, the portal's first illustration renderer. Pure (strings in, strings
  * out) so `npm run illustrations:generate` (scripts/generate-illustrations.ts) and the tests run the same logic.
  *
- * The scenes are drawn once, in the light hexes, with three colours only. Each becomes the brand token it stands for
+ * The scenes are drawn once, in the light hexes, with three colours (and, since MUT-1099, the three avatar tints) only. Each becomes the brand token it stands for
  * (fieldBg, primary, peachStrong: the Flutter generator's `IllustrationColor` mapping), so dark mode follows the theme
  * with no second drawing, and any other colour fails the run. The dialect is the icons' (scripts/icon-set.ts) plus
  * dashed strokes (with an offset), an opacity from 0 to 1, and rotate/translate/scale/matrix transforms; no text, defs,
@@ -19,6 +19,11 @@ export const SCENE_PALETTE: Readonly<Record<string, string>> = {
   '#f4f2fb': 'var(--m-field-bg)',
   '#795dba': 'var(--m-primary)',
   '#e89960': 'var(--m-peach-strong)',
+  // MUT-1099 (CD-1 owner-invite, epic MUT-1097): the partners' cards are the avatar tints (ux.md §9: lavender, mint and
+  // peach), each a theme token with its own dark value, so dark mode still needs no second drawing.
+  '#e0d7ff': 'var(--m-lavender)',
+  '#baebd4': 'var(--m-mint)',
+  '#fed4b9': 'var(--m-peach)',
 };
 
 const SCENE_ATTRS: ReadonlySet<string> = new Set([...ICON_ATTRS, 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'transform']);

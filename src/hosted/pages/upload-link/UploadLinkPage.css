@@ -1,0 +1,10 @@
+/* MUT-998 (epic MUT-989): the employee's upload page. A phone first, one column, large touch targets. */
+.hp-guest { min-height: 100dvh; display: grid; place-items: start center; padding: var(--space-6) var(--space-4); background: var(--bg, var(--surface)); }
+.hp-guest-card { width: 100%; max-width: 420px; display: grid; gap: var(--space-4); }
+.hp-guest-hello { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); }
+.hp-guest-progress { margin: 0; color: var(--muted); font-size: var(--text-label); }
+.hp-guest-item { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.hp-guest-actions { display: grid; gap: var(--space-3); }
+.hp-guest-actions .btn { min-height: 52px; width: 100%; }
+.hp-guest-done, .hp-guest-dead { display: grid; gap: var(--space-2); text-align: center; padding-block: var(--space-6); }
+.hp-guest-done h1, .hp-guest-dead h1 { margin: 0; font-size: var(--text-headline); }

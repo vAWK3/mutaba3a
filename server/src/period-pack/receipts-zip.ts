@@ -1,21 +1,25 @@
 import { strToU8, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { formatMoney, type Currency } from '../money.js';
-import { INDEX_COLUMNS, headersOf } from './columns.js';
+import { DOCUMENTS_INDEX_COLUMNS, INDEX_COLUMNS, headersOf } from './columns.js';
 import { csvDocument, type CsvCell } from './csv.js';
-import type { PeriodReceipt, PeriodRows } from './rows.js';
+import type { IssuedLine, PeriodReceipt, PeriodRows } from './rows.js';
 
 /**
  * MUT-314 (ADR-248, D8, D10): the receipts zip, streamed. Receipts go one at a time, in Ref order, as
  * `receipts/<Ref>-<n>.<ext>` (STORE: they are compressed already), each read from the bucket a chunk at a time; then
  * `index.csv` (DEFLATE) is written last, so its Status column is exact; then the central directory.
  *
- * - A receipt that can't be opened (null, a throw, or no first chunk within the idle limit) is skipped and listed
+ * MUT-1170: the documents zip is the same stream with `issued/` after `receipts/`: each issued document's signed PDF,
+ * fetched one at a time (`issuedPdf`), so memory holds one PDF at most; its index.csv has a Kind column.
+ *
+ * - A file that can't be had (null, a throw, or no first chunk within the idle limit) is skipped and listed
  *   `missing`; the rest of the zip is whole, and one error is logged per zip with the count.
  * - A receipt that fails after its first bytes went out can't be taken back: the stream errors, the central directory
  *   is never written, and the client sees a broken download rather than a zip that looks whole.
  * - `return()` (the client went away) cancels the bucket read in flight and terminates the zip.
- * Memory: one bucket chunk plus fflate's buffer, whatever the zip's size. No ZIP64: the 500 MiB cap keeps it far below.
+ * Memory: one bucket chunk (or one issued PDF) plus fflate's buffer, whatever the zip's size. No ZIP64: the caps keep it
+ * far below.
  */
 export const ZIP_MIME = 'application/zip';
 export const RECEIPT_IDLE_MS = 30_000;
@@ -26,6 +30,20 @@ export interface ReceiptsZipOptions {
   scanning?: boolean;
   onMissing(count: number): void;
   idleMs?: number;
+}
+
+/** MUT-1170: an issued document's PDF, as the zip carries it. */
+export interface IssuedPdfFile {
+  bytes: Uint8Array;
+  /** `original`: the signed original as kept; `copy`: a signed copy made for this download. */
+  print: 'original' | 'copy';
+}
+
+export interface DocumentsZipOptions extends Omit<ReceiptsZipOptions, 'onMissing'> {
+  /** The document's signed PDF; a throw (or null) lists it `missing`. */
+  issuedPdf(line: IssuedLine): Promise<IssuedPdfFile | null>;
+  /** Once per zip, when anything is missing. */
+  onMissing(missing: { receipts: number; issued: number }): void;
 }
 
 class IdleTimeout extends Error {
@@ -40,7 +58,8 @@ function withIdle<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, idle]).finally(() => clearTimeout(timer));
 }
 
-interface Planned {
+interface PlannedReceipt {
+  kind: 'receipt';
   receipt: PeriodReceipt;
   ref: string;
   date: string;
@@ -51,10 +70,20 @@ interface Planned {
   status: 'ok' | 'missing';
 }
 
-export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): AsyncIterator<Uint8Array> {
-  const idleMs = options.idleMs ?? RECEIPT_IDLE_MS;
-  const planned: Planned[] = rows.expenses.flatMap((line) =>
+interface PlannedIssued {
+  kind: 'issued';
+  line: IssuedLine;
+  amount: string;
+  status: 'ok' | 'missing';
+  print: IssuedPdfFile['print'] | null;
+}
+
+type Planned = PlannedReceipt | PlannedIssued;
+
+function plannedReceipts(rows: PeriodRows): PlannedReceipt[] {
+  return rows.expenses.flatMap((line) =>
     line.receipts.map((receipt) => ({
+      kind: 'receipt' as const,
       receipt,
       ref: line.ref,
       date: line.record.occurredOn,
@@ -65,6 +94,62 @@ export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): Asyn
       status: 'ok' as const,
     })),
   );
+}
+
+export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): AsyncIterator<Uint8Array> {
+  const planned = plannedReceipts(rows);
+  return streamZip(planned, options, null, () => {
+    // Review (MUT-314): a link's index has no Row id (its visitor gets no ids); the Ref names the row.
+    const columns = rows.forLink ? INDEX_COLUMNS.filter((c) => c.key !== 'rowId') : INDEX_COLUMNS;
+    const lines: CsvCell[][] = [
+      headersOf(columns, rows.lang),
+      ...planned.map((p): CsvCell[] => [{ text: p.receipt.path }, { text: p.ref }, { raw: p.date }, { text: p.vendor ?? '' }, { raw: p.currency }, { raw: p.amount }, { raw: p.status }, ...(rows.forLink ? [] : [{ raw: p.rowId }])]),
+    ];
+    const missing = planned.filter((p) => p.status === 'missing').length;
+    if (missing > 0) options.onMissing(missing);
+    return lines;
+  });
+}
+
+/** MUT-1170: `receipts/` exactly as the receipts zip holds it, then `issued/`, then index.csv over both. */
+export function documentsZip(rows: PeriodRows, issued: readonly IssuedLine[], options: DocumentsZipOptions): AsyncIterator<Uint8Array> {
+  const receipts = plannedReceipts(rows);
+  const documents: PlannedIssued[] = issued.map((line) => ({
+    kind: 'issued',
+    line,
+    amount: formatMoney({ minor: line.document.grossMinor, currency: line.document.currency as Currency }),
+    status: 'ok',
+    print: null,
+  }));
+  return streamZip([...receipts, ...documents], options, options.issuedPdf, () => {
+    // A link never gets a documents ticket; the Row id rule stays the receipts zip's all the same.
+    const columns = rows.forLink ? DOCUMENTS_INDEX_COLUMNS.filter((c) => c.key !== 'rowId') : DOCUMENTS_INDEX_COLUMNS;
+    const id = (value: string): CsvCell[] => (rows.forLink ? [] : [{ raw: value }]);
+    const lines: CsvCell[][] = [
+      headersOf(columns, rows.lang),
+      ...receipts.map((p): CsvCell[] => [{ raw: 'receipt' }, { text: p.receipt.path }, { text: p.ref }, { raw: p.date }, { text: p.vendor ?? '' }, { raw: p.currency }, { raw: p.amount }, { raw: p.status }, { raw: '' }, ...id(p.rowId)]),
+      ...documents.map((p): CsvCell[] => [
+        { raw: 'issued' },
+        { text: p.line.path },
+        { text: p.line.ref },
+        { raw: p.line.document.documentDate },
+        { text: p.line.client ?? '' },
+        { raw: p.line.document.currency },
+        { raw: p.amount },
+        { raw: p.status },
+        { raw: p.print ?? '' },
+        ...id(p.line.document.id),
+      ]),
+    ];
+    const missing = { receipts: receipts.filter((p) => p.status === 'missing').length, issued: documents.filter((p) => p.status === 'missing').length };
+    if (missing.receipts + missing.issued > 0) options.onMissing(missing);
+    return lines;
+  });
+}
+
+/** The one streaming writer: every planned file in order, then index.csv (its lines made last), then the directory. */
+function streamZip(planned: Planned[], options: Pick<ReceiptsZipOptions, 'storage' | 'scanning' | 'idleMs'>, issuedPdf: DocumentsZipOptions['issuedPdf'] | null, indexLines: () => CsvCell[][]): AsyncIterator<Uint8Array> {
+  const idleMs = options.idleMs ?? RECEIPT_IDLE_MS;
   const queue: Uint8Array[] = [];
   let failure: unknown = null;
   const zip = new Zip((error, chunk) => {
@@ -78,23 +163,15 @@ export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): Asyn
   let cancelled = false;
 
   function writeIndex(): void {
-    // Review (MUT-314): a link's index has no Row id (its visitor gets no ids); the Ref names the row.
-    const columns = rows.forLink ? INDEX_COLUMNS.filter((c) => c.key !== 'rowId') : INDEX_COLUMNS;
-    const lines: CsvCell[][] = [
-      headersOf(columns, rows.lang),
-      ...planned.map((p): CsvCell[] => [{ text: p.receipt.path }, { text: p.ref }, { raw: p.date }, { text: p.vendor ?? '' }, { raw: p.currency }, { raw: p.amount }, { raw: p.status }, ...(rows.forLink ? [] : [{ raw: p.rowId }])]),
-    ];
     const index = new ZipDeflate('index.csv', { level: 6 });
     zip.add(index);
-    index.push(strToU8(csvDocument(lines)), true);
+    index.push(strToU8(csvDocument(indexLines())), true);
     zip.end();
-    const missing = planned.filter((p) => p.status === 'missing').length;
-    if (missing > 0) options.onMissing(missing);
     finished = true;
   }
 
   /** Opens the next receipt; a missing one is marked and skipped. The entry starts only with its first chunk. */
-  async function open(item: Planned): Promise<void> {
+  async function openReceipt(item: PlannedReceipt): Promise<void> {
     try {
       // MUT-56: an unscanned, infected or unchecked file is never streamed; it is marked missing, like a file that is gone.
       if (options.scanning !== false && item.receipt.scanStatus !== 'CLEAN') throw new Error('not scanned clean');
@@ -117,6 +194,26 @@ export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): Asyn
     }
   }
 
+  /** MUT-1170: one issued PDF, whole (STORE: a PDF is compressed already); none, or a throw, lists it missing. */
+  async function openIssued(item: PlannedIssued): Promise<void> {
+    let file: IssuedPdfFile | null = null;
+    try {
+      file = issuedPdf ? await issuedPdf(item.line) : null;
+    } catch {
+      file = null;
+    }
+    if (cancelled) return;
+    if (!file) {
+      item.status = 'missing';
+      return;
+    }
+    item.print = file.print;
+    const pdf = new ZipPassThrough(item.line.path);
+    pdf.mtime = item.line.document.issuedAt;
+    zip.add(pdf);
+    pdf.push(file.bytes, true);
+  }
+
   function finishEntry(): void {
     entry?.push(new Uint8Array(0), true);
     entry = null;
@@ -133,7 +230,7 @@ export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): Asyn
     const item = planned[next];
     if (item) {
       next += 1;
-      await open(item);
+      await (item.kind === 'receipt' ? openReceipt(item) : openIssued(item));
       return;
     }
     writeIndex();

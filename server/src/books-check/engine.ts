@@ -1,0 +1,100 @@
+import { dataFingerprint } from './fingerprint.js';
+import { ExpenseIndex } from './match.js';
+import type { DraftFinding } from './rules/draft.js';
+import { findCopies } from './rules/r1-copies.js';
+import { r2Findings, samePaymentGroups, type PaymentGroup } from './rules/r2-same-payment.js';
+import { r3Findings } from './rules/r3-unfiled.js';
+import { r4Findings } from './rules/r4-no-receipt.js';
+import { matchProbes, probeOf, r5Findings, type ProbeInput, type ProbeResult } from './rules/r5-receipt-expense.js';
+import { r6Findings } from './rules/r6-duplicate-expenses.js';
+import { r7Findings } from './rules/r7-quality.js';
+import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
+
+/**
+ * MUT-1060 (epic MUT-1055, ADR-432, plan D1): the books check. Pure and deterministic: the same snapshot gives the same
+ * findings in the same order (by rule, then subjectKey), whatever order its rows came in. No I/O, no clock, no LLM, no
+ * third-party call: FX rates arrive in the snapshot (fetched before, snapshot.ts).
+ *
+ * Order: copies (R1) leave the search; receipts of one payment (R2) search as one; each remaining To-review receipt
+ * searches the expenses that have no receipt (R5); what nothing covers is R3; expenses no receipt may belong to are R4;
+ * then duplicate expenses (R6) and data quality (R7).
+ */
+export function runBooksCheck(snapshot: Snapshot): EngineResult {
+  const receipts = [...snapshot.receipts].sort((a, b) => a.id.localeCompare(b.id));
+  const expenses = [...snapshot.expenses].sort((a, b) => a.id.localeCompare(b.id));
+  const receiptById = new Map(receipts.map((r) => [r.id, r]));
+  const expenseById = new Map(expenses.map((e) => [e.id, e]));
+  const vendorById = new Map(snapshot.vendors.map((v) => [v.id, v]));
+
+  const copies = findCopies(receipts);
+  // A receipt filed to a bill (MUT-308) stays with its bill: never grouped, never a probe.
+  const groups = samePaymentGroups(receipts.filter((r) => !copies.copyIds.has(r.id) && r.billId === null));
+  const grouped = new Set(groups.flatMap((g) => g.receipts.map((r) => r.id)));
+
+  // Candidates: live expenses with no receipt that no bill posted (a receipt files to the bill, not its expense).
+  const open = expenses.filter((e) => e.receiptIds.length === 0 && !e.billPosted);
+  const conversions = [...snapshot.conversions].sort((a, b) => a.id.localeCompare(b.id));
+  const index = new ExpenseIndex(open, conversions, vendorById, snapshot.fxRates);
+
+  const inputs: ProbeInput[] = [];
+  const groupOf = new Map<ProbeInput, PaymentGroup>();
+  for (const r of receipts) {
+    if (r.filingStatus !== 'TO_REVIEW' || r.billId !== null || copies.copyIds.has(r.id) || grouped.has(r.id)) continue;
+    const probe = probeOf([r]);
+    if (probe) inputs.push({ receipts: [r], probe });
+  }
+  for (const g of groups) {
+    if (g.receipts.some((r) => r.filingStatus === 'FILED')) continue;
+    const probe = probeOf(g.receipts);
+    if (!probe) continue;
+    const input = { receipts: g.receipts, probe };
+    inputs.push(input);
+    groupOf.set(input, g);
+  }
+  const results = matchProbes(inputs, index);
+  const byGroup = new Map<PaymentGroup, ProbeResult>();
+  for (const result of results) {
+    const g = groupOf.get(result.input);
+    if (g) byGroup.set(g, result);
+  }
+
+  const r1 = copies.findings;
+  const r2 = r2Findings(groups, byGroup);
+  const r5 = r5Findings(results);
+  const covered = new Set<string>([...copies.copyIds, ...grouped, ...r5.flatMap((f) => f.refs.receiptIds)]);
+  const r3 = r3Findings(receipts, covered);
+  const candidateIds = new Set(results.flatMap((r) => r.candidates.map((c) => c.expenseId)));
+  const r4 = snapshot.business ? r4Findings(expenses, snapshot.today, candidateIds) : [];
+  const r6 = r6Findings(expenses);
+  const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
+
+  let suppressed = 0;
+  const findings: Finding[] = [];
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7]) {
+    const finding = withFingerprint(draft, receiptById, expenseById);
+    if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
+      suppressed += 1;
+      continue;
+    }
+    findings.push(finding);
+  }
+  findings.sort((a, b) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey));
+  return { findings, suppressed };
+}
+
+/** The fingerprint covers every record the finding names: its receipts, its expenses and its candidates. */
+function withFingerprint(draft: DraftFinding, receipts: ReadonlyMap<string, { id: string; version: number }>, expenses: ReadonlyMap<string, { id: string; version: number }>): Finding {
+  const ids = [...draft.refs.receiptIds.map((id) => receipts.get(id)), ...[...draft.refs.expenseIds, ...draft.refs.candidates.map((c) => c.expenseId)].map((id) => expenses.get(id))];
+  return { ...draft, dataFingerprint: dataFingerprint(ids.filter((r): r is { id: string; version: number } => r !== undefined)) };
+}
+
+/** A run's counts: per rule, and how many are EXACT or SUGGESTED. Numbers only. */
+export function countsOf(findings: readonly Pick<Finding, 'rule' | 'confidence'>[], fxSkipped = 0): RunCounts {
+  const byRule = Object.fromEntries(RULES.map((r) => [r, 0])) as RunCounts['byRule'];
+  let exact = 0;
+  for (const f of findings) {
+    byRule[f.rule] += 1;
+    if (f.confidence === 'EXACT') exact += 1;
+  }
+  return { byRule, exact, suggested: findings.length - exact, fxSkipped };
+}

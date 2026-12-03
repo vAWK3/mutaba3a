@@ -85,7 +85,14 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
 const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
-  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived'];
+  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
+  // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
+  'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts',
+  // MUT-1061: an upload batch's summary.
+  'GET /v1/books-check/batches/{batchId}',
+  // MUT-1094: apply, dismiss, Undo, Fix all.
+  'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo',
+  'POST /v1/books-check/runs/{runId}/fix-all', 'POST /v1/books-check/fix-alls/{fixAllId}/undo'];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
@@ -186,6 +193,11 @@ const PROFILE_OPERATIONS = [
   'POST /v1/profiles/{profileId}/owner-invites',
   'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
   'POST /v1/owner-invites/accept',
+  // MUT-834: the handover request, its cancel, and the co-owner's in-app answer.
+  'POST /v1/profiles/{profileId}/handover',
+  'DELETE /v1/profiles/{profileId}/handover',
+  'POST /v1/owner-invites/{inviteId}/accept-handover',
+  'POST /v1/owner-invites/{inviteId}/decline-handover',
 ];
 
 /** MUT-559 (ADR-245): an owner's accountants, and an accountant accepting or leaving — session-only, no X-Mutaba3a-Profile. */
@@ -370,6 +382,8 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/accounts/{userId}/accountant-provisioning',
   'DELETE /v1/operator/accounts/{userId}/accountant-provisioning',
   'GET /v1/operator/provisioned-accounts',
+  // MUT-1108: Operator › Pilot ending.
+  'GET /v1/operator/pilot-ending',
   // MUT-735: Operator › Usage.
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',
@@ -668,6 +682,8 @@ beforeAll(async () => {
     accountantMessages: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    // MUT-1060: the books check, so its doors are tested like the rest.
+    booksCheck: { fx: null },
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },
