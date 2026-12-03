@@ -3030,7 +3030,8 @@
       "views": {
         "label": "Show",
         "entries": "Entries",
-        "invoices": "Invoices"
+        "invoices": "Invoices",
+        "payroll": "Payroll"
       },
       "tabs": {
         "clients": "Clients",
@@ -4329,7 +4330,8 @@
         "invoices": "Invoices",
         "status": "Status",
         "contact": "Contact",
-        "lastFiled": "Last filed"
+        "lastFiled": "Last filed",
+        "payslips": "Payslips {month}"
       },
       "next": {
         "newCode": "New code",
@@ -4448,7 +4450,8 @@
         "sent": "Sent all",
         "filed": "Filed"
       },
-      "viaLink": "Via your link"
+      "viaLink": "Via your link",
+      "payslipsLine": "Payslips {month}: {n} of {total}"
     },
     "accountantChannel": {
       "code": {
@@ -5462,7 +5465,10 @@
         "refused": "Not saved",
         "limit": "Employee limit reached",
         "fileType": "PDF, JPG, PNG or HEIC only",
-        "fileSize": "File over 15 MB"
+        "fileSize": "File over 15 MB",
+        "payslipType": "PDF only",
+        "payslipSize": "File over 5 MB",
+        "payslipMonth": "Month not accepted"
       },
       "group": {
         "start": "Start of job",
@@ -5500,7 +5506,21 @@
       "payslips": {
         "empty": "No payslips yet",
         "download": "Download",
-        "checking": "Checking file"
+        "checking": "Checking file",
+        "upload": "Upload payslip",
+        "withdraw": "Withdraw",
+        "month": "Month"
+      },
+      "payroll": {
+        "tab": "Payroll",
+        "month": "Month",
+        "monthPrev": "Previous month",
+        "monthNext": "Next month",
+        "count": "{n} of {total}",
+        "filed": "Filed",
+        "missing": "Missing",
+        "notActive": "Not employed",
+        "empty": "No employees yet"
       }
     },
     "ownerInvite": {

@@ -154,6 +154,10 @@ export interface ClientBooksOptions {
    * desk spec assumes; a client-book grant alone (`accountant: false`) opens no desk, corner or plan offer.
    */
   roles?: StubRoles;
+  /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
+  features?: string[];
+  /** MUT-996: another stub's routes (qa/support/payrollApi.ts) answered before this one's; null = not theirs. */
+  extend?: (method: string, path: string, url: URL, body: Record<string, unknown> | null) => { status: number; contentType?: string; body: string } | null;
 }
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -207,7 +211,7 @@ export class ClientBooksApi {
     const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
       ...base,
-      user: { ...base.user, phone: this.ownPhone },
+      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}) },
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };
@@ -263,6 +267,10 @@ export class ClientBooksApi {
 
   private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null, headers: Record<string, string>, language: 'en' | 'ar') {
     const key = `${method} ${path}`;
+    if (key !== 'GET /v1/me') {
+      const extended = this.options.extend?.(method, path, url, body);
+      if (extended) return extended;
+    }
     if (key === 'GET /v1/me') return this.signedIn ? json(this.me(language)) : error(401, 'UNAUTHENTICATED');
     if (key === 'GET /v1/billing') {
       const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 } } : {};

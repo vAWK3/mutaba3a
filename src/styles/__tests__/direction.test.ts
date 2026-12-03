@@ -97,6 +97,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number
   'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1 }, // MUT-660: the client's name heading a group
   'src/hosted/pages/home/PeriodCard.tsx': { auto: 1 }, // MUT-604: a profile's name
+  'src/hosted/pages/employees/ClientPayroll.tsx': { auto: 1 }, // MUT-996: an employee's name
+  'src/hosted/pages/employees/EmployeePayslips.tsx': { ltr: 1 }, // MUT-996: a payslip's month and file figures
   'src/hosted/pages/employees/EmployeeDocuments.tsx': { auto: 1 }, // MUT-995: who uploaded a document
   'src/hosted/pages/employees/EmployeeDrawer.tsx': { auto: 3, ltr: 1 }, // MUT-995: an employee's name, email, phone; the ID number
   'src/hosted/pages/employees/EmployeesPage.tsx': { auto: 2 }, // MUT-995: an employee's name and contact

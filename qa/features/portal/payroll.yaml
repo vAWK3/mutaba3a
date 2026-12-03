@@ -3,8 +3,8 @@ area: payroll
 title: "Payroll files: employees, documents, upload links and payslips (epic MUT-989)"
 tier: secondary
 # MUT-995 (epic MUT-989, Basel's pick A, 2026-12-03): the owner's Employees, from You › Profiles, behind the server's
-# PAYROLL flag. In-memory API (qa/support/payrollApi.ts). Later tickets of the epic add their features to this file:
-# the accountant's Payroll and desk column (MUT-996) and the employee's upload page (MUT-998).
+# PAYROLL flag. In-memory API (qa/support/payrollApi.ts; for the accountant's desk it answers through ClientBooksApi's
+# `extend`). MUT-996 adds the accountant's Payroll and desk column; the employee's upload page (MUT-998) follows.
 paths:
   - src/hosted/pages/employees/**
   - src/hosted/data/payrollQueries.ts
@@ -14,6 +14,11 @@ paths:
   - src/hosted/router.tsx
   - server/src/payroll/**
   - server/src/routes/payroll.ts
+  - src/hosted/pages/client-books/ClientBookPage.tsx
+  - src/hosted/pages/client-books/ClientBooksPage.tsx
+  - src/hosted/pages/client-books/DeskList.tsx
+  - src/hosted/pages/client-books/clientBooksRules.ts
+  - qa/support/clientBooksApi.ts
 features:
   - id: owner-add-employee
     title: An owner adds an employee, lands on their documents, and ends the employment
@@ -64,3 +69,39 @@ features:
     expect:
       - The months are listed newest first
       - Download opens the signed link in a new tab
+  - id: accountant-payslip-upload
+    title: An accountant files a payslip for an employee and month, and the desk count goes up
+    tier: secondary
+    tickets: [MUT-996]
+    steps:
+      - On the Client books desk, read the Payslips column for the month (1 of 2) and press it
+      - In the client's Payroll, read the month, the count and each employee's Filed or Missing
+      - Choose a PDF for the employee with a missing payslip
+      - Return to the desk
+      - Open an employee, open Payslips and press Withdraw on the month
+    expect:
+      - The column header names the payroll month (the previous month until the 15th, then the current one)
+      - The employee reads Filed, the Payroll count reads 2 of 2 and so does the desk
+      - A payslip withdrawn from the drawer leaves the month's list
+  - id: accountant-desk-count
+    title: The payslip count on the phone desk and the Payroll part, in Arabic at 375 px
+    tier: secondary
+    tickets: [MUT-996]
+    steps:
+      - Open the Client books desk in Arabic at 375 px
+      - Open a client's Payroll
+    expect:
+      - The count shows under the client ("1 من 2") and nothing overflows horizontally
+      - The Payroll part opens right to left with no horizontal overflow
+  - id: accountant-ended
+    title: An ended grant shows no Payroll
+    tier: secondary
+    tickets: [MUT-996]
+    steps:
+      - Open the book of a client whose sharing ended
+      - Read the desk's row for it
+      - Open a client's book where payroll is off for the accountant
+    expect:
+      - The book says it is no longer shared, has no Payroll tab, and no payroll request was made for it
+      - The ended row shows no payslip count
+      - Where payroll is off there is no Payroll tab
