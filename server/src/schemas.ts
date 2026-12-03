@@ -667,8 +667,8 @@ const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ des
 /** MUT-1013: receipts the AI fallback may read a month (Starter 0). Additive since 1.232.0-mut1013. */
 const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013.' });
 
-/** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.259.0-mut1072. */
-const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.259.0-mut1072.' });
+/** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
+const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
@@ -2645,7 +2645,7 @@ export const SelfServiceDoorsSchema = z
      * operator's Signups page is history only. Additive since 1.155.0-mut737.
      */
     openSignup: z.boolean(),
-    /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.259.0-mut1072. */
+    /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.260.0-mut1072. */
     emailReceipts: z.boolean().optional(),
     /**
      * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
@@ -6755,7 +6755,7 @@ const UsageMonthQuery = z
 
 const UsageMeterViewSchema = z
   .object({
-    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.259.0-mut1072). */
+    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). */
     meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts']),
     used: z.number().int().nonnegative(),
     limit: z.number().int().nonnegative().nullable(),
@@ -6968,6 +6968,35 @@ export const PromptStateSchema = z
   })
   .openapi('PromptState');
 
+/** MUT-611: the one feature prompt to offer now (`GET /v1/me/prompts/next`). Counts and switches in, ids out: no copy. */
+export const NextPromptQuerySchema = z
+  .object({
+    surface: z.enum(['portal', 'phone']).openapi({ param: { name: 'surface', in: 'query' }, description: 'Which client is asking: the portal, or the phone app.' }),
+    inAppCaptures: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000)
+      .optional()
+      .openapi({ param: { name: 'inAppCaptures', in: 'query' }, description: 'The phone’s count of expenses captured in the app (for the widgets prompt, not built yet). Accepted and ignored.' }),
+    periodReviewedOnPhone: z
+      .enum(['true', 'false'])
+      .optional()
+      .openapi({ param: { name: 'periodReviewedOnPhone', in: 'query' }, description: 'The phone says the person reviewed a period on the phone (the portal prompt). Default false.' }),
+  })
+  .openapi('NextPromptQuery');
+export const NextPromptResponseSchema = z
+  .object({
+    prompt: z
+      .object({
+        id: z.enum(['scan', 'bankTexts', 'portal']).openapi({ description: 'Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).' }),
+        key: z.string().openapi({ description: 'The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.', example: 'feature.scan' }),
+        guideId: z.string().nullable().openapi({ description: 'The guide Show me how opens, when one exists; null = show the tip without Show me how.' }),
+      })
+      .nullable(),
+  })
+  .openapi('NextPromptResponse');
+
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
@@ -7037,6 +7066,7 @@ export const ReminderPrefsSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
+    tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null).' }),
   })
   .openapi('ReminderPrefs');
 
@@ -7045,6 +7075,7 @@ export const UpdateReminderPrefsRequestSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }).partial().strict().optional(),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
+    tips: z.boolean().optional(),
   })
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });

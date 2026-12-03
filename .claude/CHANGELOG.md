@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.259.0-mut1072) — UNTESTED
+## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.260.0-mut1072) — UNTESTED
 **Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-389).
 - **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.
 - **Data:** `receipt_email_senders` (migration `20261203110000`), two partial unique indexes; usage meter `EMAIL_RECEIPTS`, plan-limit field `emailReceiptsPerMonth` (0/50/200/1000).
@@ -68,6 +68,13 @@
 - `ExpenseReceipt.contentSha256` (shared with MUT-1067) and `uploadBatchId` (migration `20261203090000_mut1092_receipt_hash_batch`, additive). The server hashes the stored bytes in the read job's one download, or in a `phase: 'hash'` job for receipts no OCR read is coming for (also an expense's receipt on complete); never client-supplied, never on the wire or a log.
 - `POST /v1/receipts/uploads` takes an optional `batchId`; `ExpenseReceipt.uploadBatchId`. Store: `setContentHash` (once, no version bump), `getForJob`, `listUnhashed`. Backfill: `npm run receipts:hash-backfill`.
 - Built without an install: needs `prisma generate`, the affected tests and `openapi:generate` check.
+
+## 2026-12-03 — One well-timed feature prompt: server engine and the Home banner (MUT-611, epic MUT-601, API 1.259.0-mut611, ADR-384, events 2.22.0) — targeted checks only; no QA run
+- **Why:** one prompt about a feature the person would use, at a fitting time (Basel's pick of 2026-11-27: the page-notice banner, one line, Show me how and Not now).
+- **Server:** `GET /v1/me/prompts/next?surface=portal|phone` (ids only), `server/src/prompts/{feature-catalog,feature-facts}.ts`, the Tips switch `tips` on `GET/PUT /v1/me/reminders`, `reminders.expenseEntryCounts`. Catalog: scan, bankTexts, portal; the other six wait for copy.
+- **Portal:** `FeaturePromptBanner` on Home (under the setup notices), `featurePromptQueries.ts`, `prompt_shown` and `prompt_answered`. No Tips switch yet: the portal has no reminder settings page on this branch.
+- **QA:** `portal.guides.prompt-scan-banner` (spec compiles; not recorded).
+- **Files:** server (routes/prompts, schemas, repositories, store-guard, app), OpenAPI and `src/hosted/api/schema.d.ts`, `docs/analytics/events.json` + taxonomy pin, `qa/{features,specs,support}`.
 
 ## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.244.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
 

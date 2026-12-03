@@ -93,3 +93,21 @@ features:
     expect:
       - Step 5 says the connection has ended and offers Connect and How to connect together
       - The guide opens over it and closing it returns to step 5 unchanged
+  - id: prompt-scan-banner
+    title: Home offers the scan tip once, in one line with Not now, and it does not come back after Not now
+    tier: secondary
+    tickets: [MUT-611]
+    paths:
+      - src/hosted/components/FeaturePromptBanner.tsx
+      - src/hosted/data/featurePromptQueries.ts
+      - src/hosted/components/LandingNotices.tsx
+    steps:
+      - Open Home in Arabic with five expenses that have no receipt
+      - Read the banner
+      - Press Not now
+      - Open Home again in English
+    expect:
+      - The banner sits at the top of Home with one line, the title from the copy deck, and the one button Not now (no Show me how while no scan guide exists)
+      - It reads right to left in Arabic
+      - Not now removes it at once
+      - Home in English does not show it again

@@ -5583,6 +5583,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/prompts/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The one feature prompt to offer now (MUT-611)
+         * @description At most one prompt, or `{ prompt: null }`. Offered only while the Tips switch (GET /v1/me/reminders `tips`) is on, no feature prompt was answered in the last 14 days, the prompt’s own key is still due (Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins: `scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), `portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. `inAppCaptures` is accepted and ignored. Additive since 1.259.0-mut611.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Which client is asking: the portal, or the phone app. */
+                    surface: "portal" | "phone";
+                    /** @description The phone’s count of expenses captured in the app (for the widgets prompt, not built yet). Accepted and ignored. */
+                    inAppCaptures?: number | null;
+                    /** @description The phone says the person reviewed a period on the phone (the portal prompt). Default false. */
+                    periodReviewedOnPhone?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The prompt, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NextPromptResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: surface missing or unknown */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/prompts/{key}/answer": {
         parameters: {
             query?: never;
@@ -34490,7 +34554,7 @@ export interface paths {
         };
         /**
          * Receipts by email: the address, your addresses and this month’s count (MUT-1072)
-         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.259.0-mut1072.
+         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.
          */
         get: {
             parameters: {
@@ -34560,7 +34624,7 @@ export interface paths {
         put?: never;
         /**
          * Add an address that may forward receipts (MUT-1072)
-         * @description Mails the address a link that works for 72 hours; nothing it forwards files until it is confirmed. The profile must be one you can add receipts to, or a client’s you hold an active accountant grant on (its receipts land in the owner’s To review). One address belongs to one account: 409 SENDER_TAKEN when another account receives from it (Gmail addresses match without dots or +tags). 422 SENDER_ADDRESS_REFUSED for a disposable, relay or MTB3A address; 422 SENDER_LIMIT past 10 addresses. Adding an address you already have answers it as it is (200). At most 5 adds an hour (429). 403 PLAN_REQUIRED unless the profile’s payer is on Solo, Business or Firm. Additive since 1.259.0-mut1072.
+         * @description Mails the address a link that works for 72 hours; nothing it forwards files until it is confirmed. The profile must be one you can add receipts to, or a client’s you hold an active accountant grant on (its receipts land in the owner’s To review). One address belongs to one account: 409 SENDER_TAKEN when another account receives from it (Gmail addresses match without dots or +tags). 422 SENDER_ADDRESS_REFUSED for a disposable, relay or MTB3A address; 422 SENDER_LIMIT past 10 addresses. Adding an address you already have answers it as it is (200). At most 5 adds an hour (429). 403 PLAN_REQUIRED unless the profile’s payer is on Solo, Business or Firm. Additive since 1.260.0-mut1072.
          */
         post: {
             parameters: {
@@ -34666,7 +34730,7 @@ export interface paths {
         put?: never;
         /**
          * Mail a fresh confirmation link (MUT-1072)
-         * @description For an address waiting for confirmation or whose link expired: a new link for 72 hours (the old one stops working). At most 3 mails a day per address (429). 409 CONFLICT when it is confirmed or paused. Additive since 1.259.0-mut1072.
+         * @description For an address waiting for confirmation or whose link expired: a new link for 72 hours (the old one stops working). At most 3 mails a day per address (429). 409 CONFLICT when it is confirmed or paused. Additive since 1.260.0-mut1072.
          */
         post: {
             parameters: {
@@ -34744,7 +34808,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an address (MUT-1072)
-         * @description Your own address, or one your accountant added for a profile you own. Nothing it forwards files after this; receipts it filed stay. The account email can’t be removed (409 CONFLICT, details.reason ACCOUNT_EMAIL): point it elsewhere instead. Additive since 1.259.0-mut1072.
+         * @description Your own address, or one your accountant added for a profile you own. Nothing it forwards files after this; receipts it filed stay. The account email can’t be removed (409 CONFLICT, details.reason ACCOUNT_EMAIL): point it elsewhere instead. Additive since 1.260.0-mut1072.
          */
         delete: {
             parameters: {
@@ -34797,7 +34861,7 @@ export interface paths {
         head?: never;
         /**
          * Point an address at another profile (MUT-1072)
-         * @description Any of your addresses, the account email included. A paused address points at a profile you can write to and resumes (409 SENDER_TAKEN if another account confirmed it meanwhile). Idempotent. Additive since 1.259.0-mut1072.
+         * @description Any of your addresses, the account email included. A paused address points at a profile you can write to and resumes (409 SENDER_TAKEN if another account confirmed it meanwhile). Idempotent. Additive since 1.260.0-mut1072.
          */
         patch: {
             parameters: {
@@ -34874,7 +34938,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm an address from its link (public) (MUT-1072)
-         * @description The token from the link’s #fragment, in the body (MUT-559 D3), from the portal’s /verify-sender page, signed in or out. One tap: `confirmed`; again: `already`; past 72 hours: `expired`; another account confirmed the address first: `in_use`. An unknown, replaced or removed link answers 404. Same-origin only; a per-address budget (429). Additive since 1.259.0-mut1072.
+         * @description The token from the link’s #fragment, in the body (MUT-559 D3), from the portal’s /verify-sender page, signed in or out. One tap: `confirmed`; again: `already`; past 72 hours: `expired`; another account confirmed the address first: `in_use`. An unknown, replaced or removed link answers 404. Same-origin only; a per-address budget (429). Additive since 1.260.0-mut1072.
          */
         post: {
             parameters: {
@@ -38236,6 +38300,22 @@ export interface components {
                 [key: string]: components["schemas"]["PromptState"];
             };
         };
+        NextPromptResponse: {
+            prompt: {
+                /**
+                 * @description Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).
+                 * @enum {string}
+                 */
+                id: "scan" | "bankTexts" | "portal";
+                /**
+                 * @description The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.
+                 * @example feature.scan
+                 */
+                key: string;
+                /** @description The guide Show me how opens, when one exists; null = show the tip without Show me how. */
+                guideId: string | null;
+            } | null;
+        };
         /** @description later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. */
         AnswerPromptRequest: {
             /** @enum {string} */
@@ -38252,6 +38332,8 @@ export interface components {
             /** @enum {string} */
             bestTime: "learn" | "morning" | "afternoon" | "evening";
             daysOff: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+            /** @description MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). */
+            tips: boolean;
         };
         /** @description Only the fields named change; a kind not named keeps its switch. */
         UpdateReminderPrefsRequest: {
@@ -38265,6 +38347,7 @@ export interface components {
             /** @enum {string} */
             bestTime?: "learn" | "morning" | "afternoon" | "evening";
             daysOff?: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+            tips?: boolean;
         };
         DailyCheckinPrefs: {
             push: boolean;
@@ -42601,7 +42684,7 @@ export interface components {
             scansPerMonth: number;
             /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
             aiReadsPerMonth?: number;
-            /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.259.0-mut1072. */
+            /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
             emailReceiptsPerMonth?: number;
         };
         BillingPlanLaunch: {
@@ -42672,7 +42755,7 @@ export interface components {
                     scansPerMonth: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.259.0-mut1072. */
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                 };
             }[];
@@ -44507,7 +44590,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.259.0-mut1072. */
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                 };
                 solo?: {
@@ -44517,7 +44600,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.259.0-mut1072. */
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                 };
                 business?: {
@@ -44527,7 +44610,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.259.0-mut1072. */
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                 };
                 firm?: {
@@ -44537,7 +44620,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.259.0-mut1072. */
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
                 };
             };

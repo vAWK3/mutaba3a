@@ -232,7 +232,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
         'Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). ' +
         'Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. ' +
         'Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. ' +
-        '`month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.259.0-mut1072.',
+        '`month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.',
       security: PERSON,
       request: { query: ReceiptEmailQuerySchema },
       responses: {
@@ -298,7 +298,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
         `Mails the address a link that works for 72 hours; nothing it forwards files until it is confirmed. The profile must be one you can add receipts to, or a client’s you hold an active accountant grant on (its receipts land in the owner’s To review). ` +
         `One address belongs to one account: 409 SENDER_TAKEN when another account receives from it (Gmail addresses match without dots or +tags). ` +
         `422 SENDER_ADDRESS_REFUSED for a disposable, relay or MTB3A address; 422 SENDER_LIMIT past ${SENDERS_PER_ACCOUNT_MAX} addresses. ` +
-        `Adding an address you already have answers it as it is (200). At most 5 adds an hour (429). 403 PLAN_REQUIRED unless the profile’s payer is on Solo, Business or Firm. Additive since 1.259.0-mut1072.`,
+        `Adding an address you already have answers it as it is (200). At most 5 adds an hour (429). 403 PLAN_REQUIRED unless the profile’s payer is on Solo, Business or Firm. Additive since 1.260.0-mut1072.`,
       security: PERSON,
       middleware: [identityIdempotent(store, 'receipt_email.sender_add')] as const,
       request: { body: jsonBody(AddReceiptEmailSenderRequestSchema) },
@@ -359,7 +359,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       tags: ['Receipts'],
       summary: 'Mail a fresh confirmation link (MUT-1072)',
       description:
-        'For an address waiting for confirmation or whose link expired: a new link for 72 hours (the old one stops working). At most 3 mails a day per address (429). 409 CONFLICT when it is confirmed or paused. Additive since 1.259.0-mut1072.',
+        'For an address waiting for confirmation or whose link expired: a new link for 72 hours (the old one stops working). At most 3 mails a day per address (429). 409 CONFLICT when it is confirmed or paused. Additive since 1.260.0-mut1072.',
       security: PERSON,
       request: { params: ReceiptEmailSenderParamSchema },
       responses: {
@@ -400,7 +400,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       tags: ['Receipts'],
       summary: 'Point an address at another profile (MUT-1072)',
       description:
-        'Any of your addresses, the account email included. A paused address points at a profile you can write to and resumes (409 SENDER_TAKEN if another account confirmed it meanwhile). Idempotent. Additive since 1.259.0-mut1072.',
+        'Any of your addresses, the account email included. A paused address points at a profile you can write to and resumes (409 SENDER_TAKEN if another account confirmed it meanwhile). Idempotent. Additive since 1.260.0-mut1072.',
       security: PERSON,
       request: { params: ReceiptEmailSenderParamSchema, body: jsonBody(PatchReceiptEmailSenderRequestSchema) },
       responses: {
@@ -434,7 +434,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       tags: ['Receipts'],
       summary: 'Remove an address (MUT-1072)',
       description:
-        'Your own address, or one your accountant added for a profile you own. Nothing it forwards files after this; receipts it filed stay. The account email can’t be removed (409 CONFLICT, details.reason ACCOUNT_EMAIL): point it elsewhere instead. Additive since 1.259.0-mut1072.',
+        'Your own address, or one your accountant added for a profile you own. Nothing it forwards files after this; receipts it filed stay. The account email can’t be removed (409 CONFLICT, details.reason ACCOUNT_EMAIL): point it elsewhere instead. Additive since 1.260.0-mut1072.',
       security: PERSON,
       request: { params: ReceiptEmailSenderParamSchema },
       responses: {
@@ -471,7 +471,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       summary: 'Confirm an address from its link (public) (MUT-1072)',
       description:
         'The token from the link’s #fragment, in the body (MUT-559 D3), from the portal’s /verify-sender page, signed in or out. One tap: `confirmed`; again: `already`; past 72 hours: `expired`; another account confirmed the address first: `in_use`. ' +
-        'An unknown, replaced or removed link answers 404. Same-origin only; a per-address budget (429). Additive since 1.259.0-mut1072.',
+        'An unknown, replaced or removed link answers 404. Same-origin only; a per-address budget (429). Additive since 1.260.0-mut1072.',
       security: [],
       request: { body: jsonBody(VerifyReceiptEmailSenderRequestSchema) },
       responses: {

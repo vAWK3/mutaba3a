@@ -413,7 +413,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
-## MUT-1072: receipts-by-email senders (API 1.259.0-mut1072, epic MUT-1067)
+## MUT-1072: receipts-by-email senders (API 1.260.0-mut1072, epic MUT-1067)
 
 - Migration `20261203180000_mut1072_receipt_email_senders` (one new table, additive). Runs with the server deploy.
 - `EMAIL_RECEIPTS` stays unset (off) in production until MUT-1080 stage 1; with it off every `/v1/receipt-email` route answers 404. `EMAIL_RECEIPTS_ALL_PAID` is stage 3 only.

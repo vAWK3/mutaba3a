@@ -8147,7 +8147,7 @@ Consequences: an Arabic account on a Hebrew phone stays Arabic. A new person on 
 17. **Checkout decides, not the client.** The plan's `offer: 'pilot'` body field is not added: `expectedOffer: 'pilot-plans-2026'` already says what the drawer showed, and the server re-reads the coupon fresh and the pilot at this request's `now`; a closed window answers 409 `OFFER_ENDED` with no Checkout. An eligible tester gets it with or without `expectedOffer`. It can't be shared: it is applied as `discounts[].coupon` on a Checkout made for that person's customer, never as a promotion code. Repeat Checkouts expire the earlier open one (one payable at a time); once a subscription took money, eligibility is gone and ALREADY_SUBSCRIBED refuses another. The subscription's `mutaba3a_offer` metadata is mirrored to `Subscription.offerId = 'pilot-plans-2026'`, and paying ends `pilot` (so MUT-1104's stop rule T7 sees it).
 18. **QA and live.** `BILLING_PILOT_COUPON_ID` (test servers only, refused on live, read uncached) gives a QA run its own sandbox coupon. Basel creates the live coupon with `npm run billing:plans -- --apply --live` before the release that turns `PILOT_END` on.
 
-**Consequences:** an ended pilot's tester keeps working for a week; nothing to migrate back when the switch goes off (the grace is computed). The API is 1.255.0-mut1102 (the highest in flight was 1.259.0-mut1072).
+**Consequences:** an ended pilot's tester keeps working for a week; nothing to migrate back when the switch goes off (the grace is computed). The API is 1.255.0-mut1102 (the highest in flight was 1.260.0-mut1072).
 
 ## ADR-377: The Website Ships Prerendered HTML per Language, With a Real 404 (MUT-691, epic MUT-690)
 
@@ -8320,3 +8320,17 @@ Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per
 5. No analytics event is sent from the server (ADR-090); the portal's switch sends `mail_prefs_changed` (contract 2.21.0, MUT-1005) when telemetry is on.
 
 **Why:** the new owner and accountant notices are not account-critical, people must be able to stop them in one click, and ADR-279 already holds the signed-token, same-origin and rate-limit rules. **Reversible:** yes (additive column and routes). **Cost:** none.
+
+## ADR-384: One Well-Timed Feature Prompt, Decided by the Server from Counts (MUT-611, epic MUT-601; builds on ADR-383)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601 wants one prompt about a feature the person would use, offered when it fits, shown on the portal as the page-notice banner (Basel, 2026-11-27) and on the phone. Phone and portal must agree on what is offered and when, and the person must never be nagged.
+
+**Decision.** `GET /v1/me/prompts/next?surface=portal|phone` returns `{ prompt: { id, key, guideId } | null }`; ids only, never copy (clients render the copy deck's `tips.<id>.title`, `tips.showMe`, `tips.notNow`). One pure function (`server/src/prompts/feature-catalog.ts`) decides, in order: the person's Tips switch (`reminderPrefs.tips`, default on) is on; no feature prompt was answered in the last 14 days (derived from `stoppedAt`, or `hiddenUntil` minus the policy's 30 days, across `feature.*` keys); the prompt's own `feature.<id>` key is still due (ADR-383: Show me how = `accept`, Not now = `stop`, each ends it, so each prompt shows once ever); it is not a step the Get started card is showing; the surface matches; the first eligible in catalog order wins. Three tips have deck copy and are built: `scan` (5 or more expenses without a receipt in the current period of the profiles the person owns, the profile's VAT/reporting period or else the calendar month; portal and phone), `bankTexts` (phone), `portal` (phone, when the phone reports `periodReviewedOnPhone=true`). The other six in the ticket (widgets and Siri, Malafat, co-owners, Tax Authority, Claude, invoicing) wait for copy.
+
+**The bank-texts signal.** The expense store has no payment method, so "card payments typed by hand" cannot be told from cash. The closest honest signal: 3 or more expenses the person typed in themselves (capture source app or none, no receipt filed) in the last 30 days, and none shared in through the share sheet (someone who shares already knows). Counts only. A payment method on expenses would let this say "card"; until then it over-offers to cash users, and Not now ends it.
+
+**Keys.** `bankTexts` is stored as `feature.bank-texts` (ADR-383's key shape is lower-case with dashes); the response's `key` is what clients answer. `guideId` is set only for a guide file that exists in the portal's `src/content/guides/` (none of the three has one yet, so the banner shows Not now alone); a test checks every catalog guide id names a file there.
+
+**Consequences.** No migration: state is `users.prompts`, the switch is a key in `users.reminderPrefs`. A prompt shown but never answered shows again next session; the 14-day gap counts from answers. Analytics contract 2.22.0 adds `prompt_shown {tip}` and `prompt_answered {tip, answer}` (the contract bans `id` as a property name). API 1.259.0-mut611.
