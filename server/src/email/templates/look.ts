@@ -109,6 +109,9 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-1098: the existing art only (no new pictures): an invite to own a profile, and its acceptance.
   'owner-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
   'owner-invite-accepted': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
+  // MUT-834: a handover request, and its taking effect (the same existing art).
+  'owner-handover': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'owner-handed-over': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
   // MUT-765: an account an accountant set up, and its cancelled link; MUT-767's day 3/10/30/53 reminders are this same
   // customer-setup mail. Headers: Claude Design, 2026-11-27.
   'customer-setup': { mood: 'hello', header: 'customer-setup', chip: 'edit' },

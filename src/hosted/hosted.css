@@ -2908,3 +2908,14 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-emp-link { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); margin-block-end: var(--space-5); }
 .hp-emp-link-state { margin: 0; color: var(--muted); }
 .hp-emp-empty { color: var(--muted); }
+
+/* MUT-604: the rhythm card and form, the period card's actions */
+.hp-rhythm-form { display: grid; gap: var(--space-3); }
+.hp-rhythm-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.hp-rhythm-kinds legend { font-weight: var(--weight-semibold); margin-block-end: var(--space-2); padding: 0; }
+.hp-rhythm-kind { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
+.hp-rhythm-day { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-rhythm-actions, .hp-period-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-period-actions { padding-block-start: var(--space-2); }
+.hp-period-title { margin: 0; font: inherit; font-weight: var(--weight-semibold); }
+.hp-rhythm-card { padding: var(--space-4); }

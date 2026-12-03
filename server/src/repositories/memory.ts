@@ -109,6 +109,9 @@ import type {
   FirmInvitationRecord,
   FirmInvitationRepository,
   AcceptOwnerInviteResult,
+  AnswerHandoverResult,
+  HandOverResult,
+  RequestHandoverResult,
   OwnerInviteRecord,
   OwnerInviteRepository,
   ProvisionApproval,
@@ -308,7 +311,7 @@ import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
+import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { membershipRoleOf } from '../malafat-members.js';
@@ -1411,7 +1414,74 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return { kind: 'not_found' };
     },
+    requestHandover: async (input): Promise<RequestHandoverResult> => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const onProfile = this.ownerInvitesOn(input.organizationId).filter((i) => i.kind === 'HANDOVER');
+      for (const i of onProfile) if (i.status === 'PENDING' && i.expiresAt <= input.at) Object.assign(i, { status: 'CANCELLED', endedAt: input.at, dismissedAt: input.at });
+      const toRole = this.members.get(membershipKey(input.toUserId, input.organizationId))?.role ?? null;
+      const pending = onProfile.some((i) => i.status === 'PENDING');
+      const refusal = handoverRequestRefusal({ organization, actorId: input.actorId, toUserId: input.toUserId, toRole, pending });
+      if (refusal) return refusal;
+      const receiver = this.people.get(input.toUserId);
+      if (!receiver) return { kind: 'not_co_owner' };
+      if ([...this.ownerInviteMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('owner_invites.tokenDigest');
+      for (const i of onProfile) if (i.status === 'DECLINED' && i.dismissedAt === null) i.dismissedAt = input.at;
+      const invite: OwnerInviteRecord = {
+        id: randomUUID(), organizationId: input.organizationId, kind: 'HANDOVER', inviteEmail: receiver.email, locale: input.locale, invitedByUserId: input.actorId, targetUserId: input.toUserId,
+        status: 'PENDING', tokenDigest: input.tokenDigest, expiresAt: input.expiresAt, acceptedUserId: null, endedAt: null, dismissedAt: null, createdAt: input.at,
+      };
+      this.ownerInviteMap.set(invite.id, invite);
+      this.pushEvents([ownerInviteAudit(invite, 'owner_invite.invited', input.actorId, input.requestId)], input.at);
+      return { kind: 'created', invite: { ...invite } };
+    },
+    answerHandover: async (input): Promise<AnswerHandoverResult> => {
+      const invite = [...this.ownerInviteMap.values()].find((i) => ('inviteId' in input.by ? i.id === input.by.inviteId : i.tokenDigest === input.by.tokenDigest)) ?? null;
+      if (!invite || invite.kind !== 'HANDOVER') return { kind: 'unusable', reason: 'not_found' };
+      if (input.answer === 'accept' && invite.status === 'ACCEPTED' && invite.acceptedUserId === input.userId) return { kind: 'already_accepted', invite: { ...invite } };
+      const reason = unusableReasonOf(invite, input.at);
+      if (reason) return { kind: 'unusable', reason };
+      if (invite.targetUserId !== input.userId) return { kind: 'not_target', inviteEmail: invite.inviteEmail };
+      const organization = this.orgs.get(invite.organizationId);
+      if (!organization || !invite.invitedByUserId || profileOwnerOf(organization) !== invite.invitedByUserId) return { kind: 'unusable', reason: 'cancelled' };
+      if (input.answer === 'decline') {
+        Object.assign(invite, { status: 'DECLINED', endedAt: input.at });
+        this.pushEvents([ownerInviteAudit(invite, 'owner_invite.declined', input.userId, input.requestId)], input.at);
+        return { kind: 'declined', invite: { ...invite } };
+      }
+      const refusal = this.handoverRefusalFor(organization, invite.invitedByUserId, input.userId, input.maxOwnedProfiles, input.businessCap);
+      if (refusal) return refusal;
+      const fromUserId = invite.invitedByUserId;
+      const handedOver = this.applyHandOver({ organizationId: invite.organizationId, fromUserId, toUserId: input.userId, at: input.at, keepFrom: true, keepInviteId: invite.id });
+      Object.assign(invite, { status: 'ACCEPTED', acceptedUserId: input.userId, endedAt: input.at });
+      this.pushEvents(
+        [
+          ownerInviteAudit(invite, 'owner_invite.accepted', input.userId, input.requestId),
+          ownerTransferredAudit(invite.organizationId, fromUserId, input.userId, 'handover', { actorType: 'USER', actorId: input.userId, requestId: input.requestId }),
+        ],
+        input.at,
+      );
+      return { kind: 'accepted', invite: { ...invite }, organization: handedOver, fromUserId };
+    },
   };
+
+  /** MUT-834: `handoverRefusal` on the receiver's role and owned count (single-threaded: nothing changes before the write). */
+  private handoverRefusalFor(organization: Organization, fromUserId: string | null, toUserId: string, maxOwnedProfiles: number, businessCap: number | null): HandoverRefusal | null {
+    const toRole = this.members.get(membershipKey(toUserId, organization.id))?.role ?? null;
+    return handoverRefusal({ organization, fromUserId, toUserId, toRole, toOwnedCount: this.ownedCount(toUserId), maxOwnedProfiles, businessCap });
+  }
+
+  /** MUT-834: a handover's writes, as the Prisma store's handOverTx (the operator's, an accept's and the purge's). */
+  private applyHandOver(input: { organizationId: string; fromUserId: string; toUserId: string; at: Date; keepFrom: boolean; keepInviteId?: string }): Organization {
+    const organization = this.orgs.get(input.organizationId)!;
+    Object.assign(organization, { ownerUserId: input.toUserId, updatedAt: input.at });
+    const key = membershipKey(input.fromUserId, input.organizationId);
+    if (input.keepFrom && !this.members.has(key)) this.members.set(key, { userId: input.fromUserId, organizationId: input.organizationId, role: 'OWNER', createdAt: input.at });
+    for (const i of this.ownerInvitesOn(input.organizationId)) {
+      if (i.kind === 'HANDOVER' && i.status === 'PENDING' && i.id !== input.keepInviteId) Object.assign(i, { status: 'CANCELLED', endedAt: input.at });
+    }
+    return { ...organization };
+  }
 
   private ownerInvitesOn(organizationId: string): OwnerInviteRecord[] {
     return [...this.ownerInviteMap.values()].filter((i) => i.organizationId === organizationId);
@@ -3546,7 +3616,23 @@ export class MemoryLedgerStore implements LedgerStore {
       if (decision.kind !== 'removed') return decision;
       this.members.delete(membershipKey(input.userId, input.organizationId));
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
+      // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
+      const handover = this.ownerInvitesOn(input.organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === input.userId);
+      if (handover) {
+        Object.assign(handover, { status: 'CANCELLED', endedAt: input.at });
+        await this.audit.append(ownerInviteAudit(handover, 'owner_invite.cancelled', input.actorId, input.requestId, { reason: 'receiver_removed' }));
+      }
       return decision;
+    },
+    handOver: async (input): Promise<HandOverResult> => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const refusal = this.handoverRefusalFor(organization, input.fromUserId, input.toUserId, input.maxOwnedProfiles, input.businessCap);
+      if (refusal) return refusal;
+      const fromUserId = profileOwnerOf(organization)!;
+      const handedOver = this.applyHandOver({ organizationId: input.organizationId, fromUserId, toUserId: input.toUserId, at: input.at, keepFrom: true });
+      await this.audit.append(ownerTransferredAudit(input.organizationId, fromUserId, input.toUserId, input.reason, input.actor));
+      return { kind: 'handed_over', organization: handedOver, fromUserId };
     },
     // MUT-305 (§2.9): single-threaded, so the owner count read here can't change before the write.
     setRole: async (input) => {
@@ -6306,7 +6392,8 @@ export class MemoryLedgerStore implements LedgerStore {
       // R18: never with other people's work in it; nothing is written.
       if (decision.blockedProfileIds.length > 0) throw new StateConflict('account', 'PROFILE_HAS_MEMBERS');
       const deleted = new Set(decision.deleteProfileIds);
-      for (const { organizationId, toUserId } of decision.transfers) Object.assign(this.orgs.get(organizationId)!, { ownerUserId: toUserId });
+      // MUT-834: the handover's own writes (its audit is the purge's tombstone set, reason account_deleted).
+      for (const { organizationId, toUserId } of decision.transfers) this.applyHandOver({ organizationId, fromUserId: userId, toUserId, at, keepFrom: false });
       // D8 / MUT-324 review: every acceptance the person ever recorded goes, wherever it was written.
       this.dropEvents((e) => (e.action === 'user.terms_accepted' && e.actorId === userId) || deleted.has(e.organizationId));
       this.dropProfiles(deleted);

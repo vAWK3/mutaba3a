@@ -26,6 +26,7 @@ import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
 import type { SenderDisabledReason, SenderStatus } from '../receipt-email/senders.js';
 import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
+import type { HandoverRefusal } from '../co-owners.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -2322,13 +2323,30 @@ export interface RemoveOwnerInput {
   requestId: string | null;
 }
 
+/** MUT-834: an immediate handover (the operator's). */
+export interface HandOverInput {
+  organizationId: string;
+  /** The main owner handing over; null = whoever is the main owner now (the operator). */
+  fromUserId: string | null;
+  toUserId: string;
+  /** The owned-profile cap the receiver is checked against (`ownedProfileCap`). */
+  maxOwnedProfiles: number;
+  /** The receiver's plan's business cap where one is enforced (`businessCapFor`), else null. */
+  businessCap: number | null;
+  reason: 'handover' | 'operator';
+  at: Date;
+  actor: { actorType: AuditActorType; actorId: string | null; requestId: string | null };
+}
+
+export type HandOverResult = { kind: 'handed_over'; organization: Organization; fromUserId: string } | { kind: 'not_found' } | HandoverRefusal;
+
 export type RemoveOwnerResult =
   | { kind: 'removed'; reason: 'left' | 'removed' }
   /** The caller can't see the profile, or the person named isn't a co-owner of it. */
   | { kind: 'not_found' }
   /** The caller is a member but not an owner. */
   | { kind: 'not_owner' }
-  /** The creator stays: there is no ownership transfer in v1 (eng review D3). */
+  /** The main owner can't leave while they are the main owner: they hand over first (MUT-834), then leave. */
   | { kind: 'creator_cannot_leave' }
   /** Only the creator removes someone else. */
   | { kind: 'not_creator' };
@@ -2392,6 +2410,14 @@ export interface MembershipRepository {
    * metadata.reason left|removed) in the same transaction (eng review A6).
    */
   removeOwner(input: RemoveOwnerInput): Promise<RemoveOwnerResult>;
+  /**
+   * MUT-834 (ADR-387 amendment): the main owner hands the profile over to a co-owner, at once (the operator's
+   * `transfer-owner`; a requested handover's accept runs the same writes through `ownerInvites.answerHandover`). One
+   * transaction under the organization's row lock: `handoverRefusal` on rows read there (the receiver's owned count
+   * included), then `ownerUserId` moves, the old main owner keeps (or gets) an OWNER membership, any pending handover
+   * request on the profile is cancelled, and `organization.owner_transferred` commits with it.
+   */
+  handOver(input: HandOverInput): Promise<HandOverResult>;
   /**
    * MUT-305 (§2.9, operator): changes a member's role where roles apply, under the organization's row lock, so two
    * changes can never leave a firm without an OWNER. Rules in firm.ts `setRoleRefusal`, shared by both stores.
@@ -4441,7 +4467,61 @@ export interface OwnerInviteRepository {
    * a DECLINED or ended one is dismissed. Anything else (accepted, cancelled, dismissed, another profile's) is not_found.
    */
   end(input: { organizationId: string; inviteId: string; actorId: string; at: Date; requestId: string | null }): Promise<EndOwnerInviteResult>;
+  /**
+   * MUT-834 (Q2 = B): the main owner asks a co-owner to take the profile over. Under the row lock: an expired request
+   * is closed first (the partial unique index allows one PENDING handover per profile), `handoverRequestRefusal`
+   * decides, then a PENDING HANDOVER invite (the receiver's address, `targetUserId`) is written with
+   * `owner_invite.invited` {kind HANDOVER}. Caps are checked at accept.
+   */
+  requestHandover(input: RequestHandoverInput): Promise<RequestHandoverResult>;
+  /**
+   * MUT-834: the receiver takes over or declines, by the invite id (signed in, in the app) or the mailed token. Under
+   * the row lock: only the target (`not_target`), only a PENDING, unexpired request whose sender is still the main
+   * owner (else `unusable` cancelled); an accept then runs `handoverRefusal` with the caps and the handover's writes
+   * (`organization.owner_transferred` reason handover, `owner_invite.accepted`); a decline marks it DECLINED.
+   */
+  answerHandover(input: AnswerHandoverInput): Promise<AnswerHandoverResult>;
 }
+
+/** MUT-834: a handover request (Q2 = B). */
+export interface RequestHandoverInput {
+  organizationId: string;
+  /** The main owner asking. */
+  actorId: string;
+  toUserId: string;
+  /** The receiver's app language: the request mail's. */
+  locale: UserLocale;
+  tokenDigest: string;
+  at: Date;
+  expiresAt: Date;
+  requestId: string | null;
+}
+
+export type RequestHandoverResult =
+  | { kind: 'created'; invite: OwnerInviteRecord }
+  | { kind: 'not_found' }
+  | { kind: 'handover_pending' }
+  | Extract<HandoverRefusal, { kind: 'managed_in_malafat' | 'not_co_ownable' | 'not_creator' | 'not_co_owner' }>;
+
+export interface AnswerHandoverInput {
+  by: { inviteId: string } | { tokenDigest: string };
+  userId: string;
+  answer: 'accept' | 'decline';
+  at: Date;
+  maxOwnedProfiles: number;
+  businessCap: number | null;
+  requestId: string | null;
+}
+
+export type AnswerHandoverResult =
+  | { kind: 'accepted'; invite: OwnerInviteRecord; organization: Organization; fromUserId: string }
+  /** The receiver already took this very request over: a retry answers as the first accept did. */
+  | { kind: 'already_accepted'; invite: OwnerInviteRecord }
+  | { kind: 'declined'; invite: OwnerInviteRecord }
+  /** Signed in as someone other than the co-owner asked. */
+  | { kind: 'not_target'; inviteEmail: string }
+  | OwnerInviteUnusable
+  | HandoverRefusal;
 
 // ---- MUT-433: per-user feature flags (ADR-196) -----------------------------
 
