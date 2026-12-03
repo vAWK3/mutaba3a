@@ -61,6 +61,11 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     throw new Error('Receipts are not moved between profiles on this device');
   }
 
+  /** MUT-56: nothing is scanned on this device (the files never leave it), so nothing is quarantined. */
+  async quarantine(): Promise<void> {
+    throw new Error('Nothing is scanned on this device');
+  }
+
   /** MUT-647: invoices issued elsewhere are attached signed in only (issuing is hosted). */
   async write(): Promise<void> {
     throw new Error('Invoices issued elsewhere are attached when signed in');
@@ -123,6 +128,11 @@ export class MemoryAttachmentStorage implements AttachmentStorage {
   /** The interface's, for moving a receipt between profiles (MUT-503); the carry-over never calls it. */
   async write(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
     this.stored.set(key, { bytes: bytes.slice().buffer, type: contentType });
+  }
+
+  /** MUT-56: the interface's; the carry-over scans nothing. */
+  async quarantine(): Promise<void> {
+    throw new Error('Nothing is scanned on this device');
   }
 
   async copy(from: string, to: string): Promise<void> {

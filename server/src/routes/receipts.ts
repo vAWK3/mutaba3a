@@ -3,6 +3,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { assertIsoDate, todayFor, validationError } from '../agreements/compose.js';
+import { isDownloadable } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
 import type { ReceiptReadTrigger } from '../receipts/reading/reader.js';
@@ -50,6 +51,8 @@ export interface ReceiptRouteOptions {
   /** The M6 attachments bucket, under the expense-receipts prefix (MUT-42 D1). Null: every route answers 503. */
   storage: AttachmentStorage | null;
   urlTtlSeconds: number;
+  /** MUT-56: false only in the signed-out portal. */
+  scanning?: boolean;
   /** Per-person budget for starting uploads (decision P3). */
   uploadLimiter: RateLimiter;
   /** MUT-441: the server's reader while SERVER_OCR is on; absent = receipts are not read. */
@@ -250,9 +253,10 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const s = storage();
       const { organization } = sessionAuth(c);
       const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
-      if (receipt.status !== 'READY') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
+      // MUT-56: served only when uploaded (READY) and scanned clean; the link is pinned to the scanned version.
+      if (!isDownloadable(receipt, options.scanning !== false)) throw validationError('ATTACHMENT_NOT_READY', receipt.status === 'READY' ? 'The file has not been checked yet' : 'The upload has not been completed', receipt.status === 'READY' ? { scanStatus: receipt.scanStatus ?? 'PENDING' } : undefined);
       const { disposition } = c.req.valid('query');
-      const signed = await s.signDownload(receipt.storageKey, { filename: receipt.filename, mimeType: receipt.mimeType, ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition });
+      const signed = await s.signDownload(receipt.storageKey, { filename: receipt.filename, mimeType: receipt.mimeType, ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition, generation: receipt.objectGeneration ?? null });
       return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename: receipt.filename, mimeType: receipt.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
     },
   );
