@@ -4217,6 +4217,7 @@ export class PrismaLedgerStore implements LedgerStore {
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.origin ? { origin: filter.origin } : {}),
           ...(filter.dueBefore || filter.dueAfter ? { dueDate: { ...(filter.dueBefore ? { lte: filter.dueBefore } : {}), ...(filter.dueAfter ? { gte: filter.dueAfter } : {}) } } : {}),
+          ...(filter.postedFrom || filter.postedTo ? { postingDate: { ...(filter.postedFrom ? { gte: filter.postedFrom } : {}), ...(filter.postedTo ? { lte: filter.postedTo } : {}) } } : {}),
           ...cursorWhere(page),
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -8557,6 +8558,8 @@ function billWhere(filter: BillFilter): Prisma.BillWhereInput[] {
   if (filter.currency) and.push({ currency: filter.currency });
   if (filter.dueOnOrBefore) and.push({ dueDate: { lte: filter.dueOnOrBefore } });
   if (filter.overdueAsOf) and.push({ status: 'OPEN', dueDate: { lt: filter.overdueAsOf } });
+  if (filter.issuedFrom) and.push({ issueDate: { gte: filter.issuedFrom } });
+  if (filter.issuedTo) and.push({ issueDate: { lte: filter.issuedTo } });
   return and;
 }
 

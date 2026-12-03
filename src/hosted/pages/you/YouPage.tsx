@@ -1,5 +1,6 @@
 import { useT } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
+import { YouAccountantMessagesRow } from '../../components/YouAccountantMessagesRow';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useGetStarted } from '../../data/getStartedQueries';
 import { useMe } from '../../session/me';
@@ -38,6 +39,7 @@ export function YouPage({ part, profile, search }: { part: YouPart; profile: Hos
     <div className="hp-you">
       <YouHeader />
       <SectionTabs variant="segmented" label={t('hosted.you.title')} tabs={tabs} />
+      {part === 'profiles' && <YouAccountantMessagesRow />}
       {part === 'profiles' && <YouProfiles active={profile} />}
       {part === 'account' && <YouAccount profile={profile} search={search} />}
       {part === 'notifications' && <YouNotifications />}

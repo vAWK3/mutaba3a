@@ -56,6 +56,7 @@ import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MonthClosePage } from './pages/members/MonthClosePage';
+import { VatSummaryPage } from './pages/members/VatSummaryPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { UploadLinkPage } from './pages/upload-link/UploadLinkPage';
 import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
@@ -63,6 +64,7 @@ import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
+import { AccountantMessagesPage } from './pages/you/AccountantMessagesPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { DeskPill } from './pages/client-books/DeskPill';
 import { parseClientBookSearch, type ClientBookSearch } from './pages/client-books/clientBooksRules';
@@ -554,6 +556,30 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ),
   });
 
+  /** MUT-984: the client's "From your accountant": the list at `/messages`, one message at `/messages/<id>` (the email's link). Person level, no profile. */
+  const messagesRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/messages',
+    component: () => (
+      <HostedShell profile={null}>
+        <AccountantMessagesPage id={null} />
+      </HostedShell>
+    ),
+  });
+  const messageRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/messages/$id',
+    component: function MessageOne() {
+      return (
+        <HostedShell profile={null}>
+          <AccountantMessagesPage id={messageRoute.useParams().id} />
+        </HostedShell>
+      );
+    },
+  });
+
   const clientBookRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -607,6 +633,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/firm',
     component: function Firm() {
       return <MembersPage profile={useProfile()} />;
+    },
+  });
+
+  /** MUT-313 (ux §3.5, Basel's pick B): Firm › VAT, the VAT summary for the accountant, for an owner and a bookkeeper. */
+  const firmVatRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/firm/vat',
+    component: function FirmVat() {
+      return <VatSummaryPage profile={useProfile()} />;
     },
   });
 
@@ -778,6 +814,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       glanceRoute,
       clientBooksRoute,
       clientBookRoute,
+      messagesRoute,
+      messageRoute,
       operatorRoute,
       operatorUsageRoute,
       operatorPartnersRoute,
@@ -816,6 +854,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         employeesRoute,
         invoicingRoute,
         firmRoute,
+        firmVatRoute,
         firmCloseRoute,
       ]),
     ]),

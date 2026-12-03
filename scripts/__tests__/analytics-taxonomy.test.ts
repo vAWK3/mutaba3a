@@ -88,6 +88,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.30.0': 'd639b242264314f0388557ac26e4467640e16c2f1a9d300455aed57996b75c29',
   // MUT-312: month_closed, month_reopened (portal only).
   '2.31.0': 'b14cff0478d4e69a6a6d81a2e3efacf860302806a34c3aad0872c53eb465b5f0',
+  // MUT-982/983/984: the accountant messages events (portal; the client ones also on the phone).
+  '2.32.0': 'c89b2996586219ad05d201cc02c840829d160ceefe6f78de54db6590ef7e003f',
+  // MUT-313: vat_summary_opened (portal only).
+  '2.33.0': 'dd36570f2db7178717916a7e7b931c6c7d161881437730c614e06198cecf2aec',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -281,6 +285,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       trial_card_prompt_shown: ['portal'],
       trial_card_prompt_accepted: ['portal'],
       trial_card_prompt_skipped: ['portal'],
+      vat_summary_opened: ['portal'],
       report_viewed: ['portal'],
       // MUT-619: the setup page's passkey step.
       setup_passkey_offered: ['portal'],
@@ -385,6 +390,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       partner_signup_attributed: ['portal', 'ios', 'android'],
       partner_page_viewed: ['portal', 'ios', 'android'],
       partner_link_copied: ['portal', 'ios', 'android'],
+      // MUT-982/983/984/985 (epic MUT-977): accountant messages; the client's two also come from the phone.
+      acct_msg_send_started: ['portal'],
+      acct_msg_step_viewed: ['portal'],
+      acct_msg_sent: ['portal'],
+      acct_msg_scheduled_cancelled: ['portal'],
+      acct_msg_template_saved: ['portal'],
+      client_acct_msg_opened: ['portal', 'ios', 'android'],
+      client_acct_msg_muted: ['portal', 'ios', 'android'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).
       ...Object.fromEntries(
         ['books_check_run', 'books_check_report_opened', 'books_check_finding_applied', 'books_check_fix_all', 'books_check_fix_all_undone', 'books_check_finding_dismissed', 'books_check_teaser_seen', 'books_check_upgrade_clicked', 'books_check_returned'].map((e) => [e, ['portal', 'ios', 'android']]),

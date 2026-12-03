@@ -495,4 +495,11 @@ describe('PrivacyPolicyPage consent answers and push tokens (MUT-1116, epic MUT-
     expect(mobile).toContain('ولا يحمل الإشعار إلا عددًا');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('Firebase Cloud Messaging');
   });
+
+  // Web 0.9.0 (2026-12-03): receipts by email waits for the next release, so the policy names no intake address. The
+  // approved paragraph is kept in docs/legal/drafts/privacy-receipts-by-email.md; drop this test when it comes back.
+  it.each(['en', 'ar'] as const)('names no receipts-by-email address while the feature is off (%s)', (language) => {
+    const { container } = renderPage(language);
+    expect(container.textContent).not.toMatch(/receipts@/);
+  });
 });
