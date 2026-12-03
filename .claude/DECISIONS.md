@@ -8517,3 +8517,23 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 **Provisional until the accountant answers (MUT-567):** account codes in 1405, the form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account against one per supplier, what 1419 carries for a customer with no tax number.
 
 **Consequences:** a settled 305 books its income on the invoice's date, so an invoice paid later changes an earlier export of the same period. A closed year re-exported after a late payment differs; the file is built on request, never stored (ADR-272 d6). API 1.283.0-mut1156 (description only; no schema change).
+
+## ADR-423: Templates the Accountant Writes Are Data, One Row per Version and Language (MUT-978, epic MUT-977; plan draft A; revisits ADR-174 decision 2 for this channel only)
+
+**Context.** ADR-174 d2 keeps mail templates as server-rendered code records. An accountant's message wording is theirs: they write it, change it and reuse it in ar, en and he.
+
+**Decision.** A template is a versioned row (`AccountantMessageTemplate`) with one body per version and language (`AccountantMessageTemplateBody`, tokens like `{{clientName}}`, at most 1000 characters). An edit adds a version; a send keeps the version it used. The six starters stay code data (`server/src/accountant-messages/starters.json`) and become a row when copied or used. The mail frame stays a code template (`accountant-message`) that wraps the filled text, escaped, with line breaks as the only markup: no HTML from the accountant. Bodies and filled text are never logged.
+
+**Consequences.** ADR-174 d2 still holds for every other mail. A template body is accountant-owned data that goes with the account in the purge catalog.
+
+## ADR-424: Accountant Messages Are One-Way; the Email's Reply-To Is the Accountant (MUT-978, epic MUT-977; plan draft B; uses ADR-174 decision 6)
+
+**Decision.** A client reads an accountant message and cannot answer it in the app: no reply box, no thread. The email's Reply-To is the accountant's own address (ADR-174 d6 allows it), so a reply goes to them as ordinary mail. A WhatsApp reply is not shown in MTB3A; STOP sets the mute (MUT-988). Inbound WhatsApp receipts belong to MUT-1081.
+
+**Consequences.** The product has no conversation state to moderate or retain. A later two-way channel needs its own ADR.
+
+## ADR-425: One WhatsApp Business Connection per Accountant, Shared With Inbound Receipts (MUT-978, epic MUT-977; plan draft F; MUT-987, MUT-1081)
+
+**Decision.** MUT-987 builds the Embedded Signup connection once per accountant (WABA id, phone number id, token encrypted on the CMEK pattern). MUT-1081's inbound receipts reuse it and add only the webhook subscription and the number-to-profile map. One Meta app, one signup, one webhook endpoint. The accountant pays Meta for their own messages. Behind `ACCOUNTANT_WHATSAPP`, off by default.
+
+**Consequences.** MUT-986's spike answers MUT-1081's coexistence question too. Neither ticket builds a second connection.
