@@ -6,7 +6,7 @@ import { DEFAULT_CHECKIN_TIMEZONE, mergeDailyCheckin, resolveDailyCheckin } from
 import { DailyCheckinPrefsSchema, ErrorEnvelopeSchema, UpdateDailyCheckinRequestSchema } from '../schemas.js';
 
 /**
- * MUT-1002 (ADR-384): the person's daily check-in, "Anything to log from today?". Push and email are their own
+ * MUT-1002 (ADR-385): the person's daily check-in, "Anything to log from today?". Push and email are their own
  * switches, both off until the person turns one on; the time (17:00–20:30, half hours) and the days are in the
  * person's zone (the phone sends its own; until then the personal profile's).
  *
@@ -31,7 +31,7 @@ export function meDailyCheckinRoutes(options: { store: LedgerStore }): OpenAPIHo
       path: '/v1/me/reminders/daily-checkin',
       tags: ['Reminders'],
       summary: 'Your daily check-in (MUT-1002)',
-      description: 'Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.244.0-mut1002.',
+      description: 'Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.245.0-mut1002.',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'The check-in', content: { 'application/json': { schema: DailyCheckinPrefsSchema } } },
@@ -50,7 +50,7 @@ export function meDailyCheckinRoutes(options: { store: LedgerStore }): OpenAPIHo
       path: '/v1/me/reminders/daily-checkin',
       tags: ['Reminders'],
       summary: 'Change your daily check-in (MUT-1002)',
-      description: 'Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.244.0-mut1002.',
+      description: 'Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.245.0-mut1002.',
       security: SESSION_ONLY,
       request: { body: { required: true, content: { 'application/json': { schema: UpdateDailyCheckinRequestSchema } } } },
       responses: {

@@ -6743,7 +6743,7 @@ export const ReminderDefaultsSchema = z
     /** The slot a phone starts on before it has learned one (MUT-606). */
     slot: z.enum(['morning', 'afternoon', 'evening']),
     caps: z.object({ perDay: z.number().int().min(0), perWeek: z.number().int().min(0) }),
-    /** `dailyCheckin` since 1.244.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
+    /** `dailyCheckin` since 1.245.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
     flags: z.object({ reminders: z.boolean(), dailyCheckin: z.boolean() }),
   })
   .openapi('ReminderDefaults');
@@ -6783,7 +6783,7 @@ export const UpdateReminderPrefsRequestSchema = z
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
 
-// ---- MUT-1002 (ADR-384): the daily check-in ---------------------------------------------------------------------------
+// ---- MUT-1002 (ADR-385): the daily check-in ---------------------------------------------------------------------------
 
 const CheckinTimeSchema = z.enum(['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']);
 const WeekdaySchema = z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);

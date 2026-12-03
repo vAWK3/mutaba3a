@@ -530,7 +530,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.244.0-mut1002';
+export const API_VERSION = '1.245.0-mut1002';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -976,7 +976,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
   app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}) }));
-  // MUT-1002 (ADR-384): the daily check-in, every 15 minutes.
+  // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.
   app.route(
     '/',
     dailyCheckinSweepRoutes({

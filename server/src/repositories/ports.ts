@@ -3390,7 +3390,7 @@ export interface LedgerStore {
   vatPeriods: VatPeriodRepository;
   /** MUT-603 (ADR-382, ADR-383): soft-ask state, reminder preferences and the counts the reminders read. */
   reminders: ReminderRepository;
-  /** MUT-1002 (ADR-384): the daily check-in sweep's candidates, its skip check and its send log. */
+  /** MUT-1002 (ADR-385): the daily check-in sweep's candidates, its skip check and its send log. */
   dailyCheckin: DailyCheckinRepository;
   /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
   planLimits: PlanLimitsRepository;
@@ -6439,7 +6439,7 @@ export interface VatPeriodRepository {
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
 }
 
-// ---- MUT-1002 (ADR-384): the opt-in daily check-in --------------------------------------------------------------------
+// ---- MUT-1002 (ADR-385): the opt-in daily check-in --------------------------------------------------------------------
 
 export type DailyCheckinChannel = 'PUSH' | 'EMAIL';
 /** What happened to one channel's check-in on one local day (never what was said). */

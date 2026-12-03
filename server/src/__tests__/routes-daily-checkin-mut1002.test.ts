@@ -7,7 +7,7 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import { JOB, accountantHarness, businessOf, expenseOn, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
- * MUT-1002 (ADR-384): the opt-in daily check-in. Prefs and the soft ask from either app; the 15-minute sweep sends one
+ * MUT-1002 (ADR-385): the opt-in daily check-in. Prefs and the soft ask from either app; the 15-minute sweep sends one
  * push to every live phone and/or one mail at the person's time, skips a day they already logged, never twice.
  * The harness's people live in Asia/Jerusalem (UTC+2 in December).
  */

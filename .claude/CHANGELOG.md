@@ -5,11 +5,11 @@
 
 ---
 
-## 2026-12-03 — The opt-in daily check-in on the server (MUT-1002, epic MUT-601, API 1.244.0-mut1002, ADR-384) — targeted checks only; no QA run
+## 2026-12-03 — The opt-in daily check-in on the server (MUT-1002, epic MUT-601, API 1.245.0-mut1002, ADR-385) — targeted checks only; no QA run
 - **Why:** expenses logged days later lose their receipts; Basel asked for an opt-in end-of-day question (2026-12-02), outside the reminder cap.
 - **Server:** `GET/PUT /v1/me/reminders/daily-checkin` (push, email, time 17:00–20:30, days, timezone; both off by default); `POST /jobs/v1/daily-checkin/sweep` every 15 minutes (due in the last 15 minutes of the person's zone, skipped when they logged that day, never in 21:00–08:30, never late); send log `daily_checkin_sends` (no body; idempotency; cascades with the person); push `daily_checkin` (every live phone, ar/en/he from the MUT-602 deck); mail template `daily-checkin` behind the `DailyCheckinMail` port, unavailable until MUT-615's unsubscribe is wired; `DAILY_CHECKIN_ENABLED` (Terraform `daily_checkin`) and period-status `flags.dailyCheckin`; shared quiet-hours vectors `docs/reminders/quiet-hours-vectors.json`.
 - **Deviation:** no PostHog events from the server (ADR-090, MUT-1005): `daily_checkin_sent` / `daily_checkin_skipped` are log lines and the send log; the email channel is stacked behind MUT-615.
-- **Files:** `server/src/reminders/{daily-checkin,daily-checkin-run,daily-checkin-mail,local-time,quiet-hours}.ts`, `server/src/routes/{me-daily-checkin,daily-checkin-sweep}.ts`, push copy, mail template, repositories, store guard, purge lists, schema + migration `20261203130000_mut1002_daily_checkin`, Terraform, OpenAPI and `src/hosted/api/schema.d.ts`.
+- **Files:** `server/src/reminders/{daily-checkin,daily-checkin-run,daily-checkin-mail,local-time,quiet-hours}.ts`, `server/src/routes/{me-daily-checkin,daily-checkin-sweep}.ts`, push copy, mail template, repositories, store guard, purge lists, schema + migration `20261203140000_mut1002_daily_checkin`, Terraform, OpenAPI and `src/hosted/api/schema.d.ts`.
 
 ## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.243.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
 - **Why:** the phone and the portal need one read to plan reminders from, and one place for the soft asks' limits (MUT-601).

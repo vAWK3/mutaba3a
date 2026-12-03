@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkinVariant, dueCheckinDay, mergeDailyCheckin, resolveDailyCheckin } from '../daily-checkin.js';
 import { localDayBounds } from '../local-time.js';
 
-/** MUT-1002 (ADR-384): the check-in's settings and when its slot is due. Asia/Jerusalem is UTC+2 in winter, +3 in summer. */
+/** MUT-1002 (ADR-385): the check-in's settings and when its slot is due. Asia/Jerusalem is UTC+2 in winter, +3 in summer. */
 const JLM = { time: '19:30' as const, days: ['sun', 'mon', 'tue', 'wed', 'thu'] as Array<'sun' | 'mon' | 'tue' | 'wed' | 'thu'>, timezone: 'Asia/Jerusalem' };
 
 describe('settings', () => {

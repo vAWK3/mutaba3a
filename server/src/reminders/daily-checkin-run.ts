@@ -7,7 +7,7 @@ import { localDayBounds } from './local-time.js';
 import { isQuietMinutes } from './quiet-hours.js';
 
 /**
- * MUT-1002 (ADR-384): the daily check-in sweep, every 15 minutes by Cloud Scheduler (the ADR-184 job pattern: job token,
+ * MUT-1002 (ADR-385): the daily check-in sweep, every 15 minutes by Cloud Scheduler (the ADR-184 job pattern: job token,
  * unguarded store, keyset pages, a per-run cap, a try/catch per person, counts only in the logs).
  *
  *   for each live person with push or email on (pages of `batch`):
@@ -18,7 +18,7 @@ import { isQuietMinutes } from './quiet-hours.js';
  *       push: every live phone, {kind: daily_checkin}               none ──► NO_DEVICE
  *       email: one mail, the deck's wording of the day              not wired (MUT-615) ──► MAIL_UNAVAILABLE
  *
- * One message per person and channel, however many profiles. Outside MUT-601's cap (opt-in, ADR-384). The server sends
+ * One message per person and channel, however many profiles. Outside MUT-601's cap (opt-in, ADR-385). The server sends
  * no analytics (ADR-090, MUT-1005): `daily_checkin_sent` and `daily_checkin_skipped` are log lines, and the send log
  * holds the counts the dashboard reads.
  */

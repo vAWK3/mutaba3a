@@ -3,7 +3,7 @@ import { localClock } from './local-time.js';
 import { WEEKDAYS, type Weekday } from './prefs.js';
 
 /**
- * MUT-1002 (ADR-384): the opt-in daily check-in, "Anything to log from today?", at the person's time on their days.
+ * MUT-1002 (ADR-385): the opt-in daily check-in, "Anything to log from today?", at the person's time on their days.
  * Stored under `users.reminderPrefs.dailyCheckin`. Both channels are off until the person turns one on.
  */
 export const CHECKIN_TIMES = ['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30'] as const;

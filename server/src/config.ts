@@ -356,7 +356,7 @@ const envSchema = z.object({
   REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
   REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
   /**
-   * MUT-1002 (ADR-384): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
+   * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */
   DAILY_CHECKIN_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

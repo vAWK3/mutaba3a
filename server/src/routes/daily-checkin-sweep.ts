@@ -11,7 +11,7 @@ import { runDailyCheckinSweep } from '../reminders/daily-checkin-run.js';
 import { DailyCheckinSweepSummarySchema, ErrorEnvelopeSchema } from '../schemas.js';
 
 /**
- * MUT-1002 (ADR-384): the daily check-in sweep (reminders/daily-checkin-run.ts), every 15 minutes by Cloud Scheduler
+ * MUT-1002 (ADR-385): the daily check-in sweep (reminders/daily-checkin-run.ts), every 15 minutes by Cloud Scheduler
  * with the job token, on the unguarded store. Counts only. 404 while DAILY_CHECKIN_ENABLED is off, after the job token.
  */
 export function dailyCheckinSweepRoutes(options: { store: LedgerStore; push: PushService; mailer: Mailer; unsubscribe: DailyCheckinUnsubscribe | null; settings: SessionSettings; logger: Logger; enabled: boolean }): OpenAPIHono<AppEnv> {
@@ -23,7 +23,7 @@ export function dailyCheckinSweepRoutes(options: { store: LedgerStore; push: Pus
       tags: ['Reminders'],
       summary: 'Every 15 minutes: send the daily check-ins that are due (Cloud Scheduler)',
       description:
-        'For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.244.0-mut1002.',
+        'For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.245.0-mut1002.',
       security: [{ jobToken: [] }],
       responses: {
         200: { description: 'The run’s counts', content: { 'application/json': { schema: DailyCheckinSweepSummarySchema } } },

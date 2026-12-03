@@ -2,7 +2,7 @@ import type { Mailer } from '../email/ports.js';
 import type { UserLocale } from '../repositories/ports.js';
 
 /**
- * MUT-1002 (ADR-384): the check-in's mail channel, behind a port so the sweep doesn't depend on how a person turns the
+ * MUT-1002 (ADR-385): the check-in's mail channel, behind a port so the sweep doesn't depend on how a person turns the
  * mail off. MUT-615 (mail preferences and one-click unsubscribe) provides `DailyCheckinUnsubscribe`: the page link in
  * the mail's footer and the RFC 8058 List-Unsubscribe headers, for its `dailyCheckin` category. Until it is wired the
  * channel is unavailable: the sweep records MAIL_UNAVAILABLE and sends nothing (an opt-out mail never goes without

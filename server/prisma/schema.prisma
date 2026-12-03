@@ -3159,13 +3159,13 @@ model PushDevice {
   @@map("push_devices")
 }
 
-/// MUT-1002 (ADR-384): the daily check-in's channels.
+/// MUT-1002 (ADR-385): the daily check-in's channels.
 enum DailyCheckinChannel {
   PUSH
   EMAIL
 }
 
-/// MUT-1002 (ADR-384): one row per person, local day and channel the daily check-in was due on: what happened, never
+/// MUT-1002 (ADR-385): one row per person, local day and channel the daily check-in was due on: what happened, never
 /// what was said (no body, no address). The unique key is the sweep's idempotency: only the insert that wins sends.
 /// `result`: SENT, FAILED, NO_DEVICE (push with no live phone), LOGGED_TODAY (skipped: an expense was logged that day),
 /// MAIL_UNAVAILABLE (the mail channel is not wired yet, MUT-615), or PENDING while the send is in flight.

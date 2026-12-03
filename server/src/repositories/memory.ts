@@ -1277,7 +1277,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
-  /** MUT-1002 (ADR-384). */
+  /** MUT-1002 (ADR-385). */
   readonly dailyCheckin: DailyCheckinRepository = {
     candidates: async ({ limit, after }) => {
       const on = (prefs: unknown) => {

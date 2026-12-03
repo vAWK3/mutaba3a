@@ -57,7 +57,7 @@ locals {
   partner_referral_sweep_job = "mutaba3a-partner-referral-sweep${local.suffix}"
   # MUT-782 (ADR-343): the daily VAT period reminders (clients and accountants).
   vat_period_sweep_job = "mutaba3a-vat-period-sweep${local.suffix}"
-  # MUT-1002 (ADR-384): the opt-in daily check-in, every 15 minutes.
+  # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
   trial_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.billing_gate_enabled
@@ -881,7 +881,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-1002 (ADR-384): the opt-in daily check-in; off = the 15-minute sweep answers 404 and the apps don't offer it.
+        # MUT-1002 (ADR-385): the opt-in daily check-in; off = the 15-minute sweep answers 404 and the apps don't offer it.
         dynamic "env" {
           for_each = var.daily_checkin ? { DAILY_CHECKIN_ENABLED = "true" } : {}
           content {
@@ -1598,7 +1598,7 @@ resource "google_cloud_scheduler_job" "vat_period_sweep" {
   depends_on = [google_project_service.apis]
 }
 
-# MUT-1002 (ADR-384): the opt-in daily check-in, every 15 minutes: each person whose time fell in the last 15 minutes
+# MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes: each person whose time fell in the last 15 minutes
 # of their own zone gets one push and/or one mail, unless they logged an expense that day. One row per person, day and
 # channel makes a retry or a second run send nothing twice; a late run never sends a missed slot. Only with daily_checkin.
 resource "google_cloud_scheduler_job" "daily_checkin_sweep" {

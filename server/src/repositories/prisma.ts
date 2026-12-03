@@ -1116,7 +1116,7 @@ export class PrismaLedgerStore implements LedgerStore {
     },
   };
 
-  /** MUT-1002 (ADR-384): the daily check-in. Candidates are read with a JSON path filter (pilot scale; see the ADR). */
+  /** MUT-1002 (ADR-385): the daily check-in. Candidates are read with a JSON path filter (pilot scale; see the ADR). */
   readonly dailyCheckin: DailyCheckinRepository = {
     candidates: async ({ limit, after }) => {
       const rows = await this.prisma.user.findMany({

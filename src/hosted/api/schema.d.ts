@@ -5288,7 +5288,7 @@ export interface paths {
         };
         /**
          * Your daily check-in (MUT-1002)
-         * @description Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.244.0-mut1002.
+         * @description Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.245.0-mut1002.
          */
         get: {
             parameters: {
@@ -5321,7 +5321,7 @@ export interface paths {
         };
         /**
          * Change your daily check-in (MUT-1002)
-         * @description Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.244.0-mut1002.
+         * @description Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.245.0-mut1002.
          */
         put: {
             parameters: {
@@ -31471,7 +31471,7 @@ export interface paths {
         put?: never;
         /**
          * Every 15 minutes: send the daily check-ins that are due (Cloud Scheduler)
-         * @description For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.244.0-mut1002.
+         * @description For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.245.0-mut1002.
          */
         post: {
             parameters: {

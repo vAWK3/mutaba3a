@@ -1,4 +1,4 @@
--- MUT-1002 (ADR-384): the daily check-in's send log. One row per person, local day and channel; no body, no address.
+-- MUT-1002 (ADR-385): the daily check-in's send log. One row per person, local day and channel; no body, no address.
 -- Additive only: one enum, one new table (cascades with the user row, ADR-188). The check-in's settings live in
 -- users.reminderPrefs (MUT-603's column), so nothing existing changes.
 -- Rollback: DROP TABLE "daily_checkin_sends"; DROP TYPE "DailyCheckinChannel";
