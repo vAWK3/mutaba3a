@@ -16,6 +16,8 @@ import { InPlaceConfirm, useConfirmStep } from '../InPlaceConfirm';
 import { Scene } from '../Scene';
 import { useToast } from '../Toast';
 import { billRefusal } from './billApiErrors';
+import { closedMonthOf } from '../../data/closeRules';
+import { ClosedMonthNotice } from '../ClosedMonthNotice';
 import { BillAmounts } from './BillAmounts';
 import { BillEditPane } from './BillEditPane';
 import { BillPaymentRow } from './BillPaymentRow';
@@ -137,6 +139,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
   const remove = useDeleteBill(profile.id);
   const { open: confirming, ask, cancel, triggerRef: deleteTriggerRef } = useConfirmStep();
   const [banner, setBanner] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const today = todayInZone(profile.timezone);
   const unpaid = !/[1-9]/.test(bill.paid);
   const amount = formatDecimal(bill.amount, bill.currency, language);
@@ -159,12 +162,18 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
 
   const handleDelete = async () => {
     setBanner(null);
+    setClosedMonth(null);
     try {
       await remove.mutateAsync(bill.id);
       showToast(t('hosted.bills.deleted'), { tone: 'info' });
       onDeleted(bill.id);
     } catch (error) {
       cancel();
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       const refusal = billRefusal(error, 'bill');
       setBanner(refusal.key);
       if (refusal.at === 'banner' && refusal.reread) onReread();
@@ -204,6 +213,7 @@ function BillDetails({ profile, bill, canWrite, readOnly, open, recorded, paidSp
 
   return (
     <Drawer title={bill.vendor} onClose={onClose} closeLabel={t('common.close')} readOnly={readOnly} footer={footer}>
+      {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
           <AlertIcon />
