@@ -213,6 +213,8 @@ export async function processInbound(deps: InboundPipelineDeps, task: InboundTas
 async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promise<InboundOutcome> {
   const now = deps.now();
   const msg = splitMessage(toBinary(task.raw));
+  // MUT-1140: a header block past the caps is refused before anything is read from it (counted, never stored).
+  if (msg.refused) return log(deps, 'REFUSED', { reason: msg.refused.toLowerCase() });
   const liveSender = (key: string) => liveSenderFor(deps.store, key, now, { accountantAccess: deps.accountantAccess });
 
   let sender: ReceiptEmailSenderRecord;

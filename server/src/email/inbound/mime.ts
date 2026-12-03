@@ -28,11 +28,19 @@ export interface Message {
   headers: Header[];
   /** latin1 string, CRLF line ends. */
   body: string;
+  /** MUT-1140: set when the header block went past a cap; `headers` is then empty (never a partial block). */
+  refused?: HeaderRefusal;
 }
+
+/** Why a header block was refused: more fields, or more bytes, than any real mail carries. */
+export type HeaderRefusal = 'HEADERS_TOO_MANY' | 'HEADERS_TOO_LARGE';
 
 /** Bounds against a hostile tree: deeper or wider than any real mail client builds. */
 export const MAX_MIME_DEPTH = 8;
 export const MAX_MIME_PARTS = 200;
+/** MUT-1140: a real header block (a long Received/ARC chain included) stays well under both. */
+export const MAX_HEADER_FIELDS = 300;
+export const MAX_HEADER_BYTES = 128 * 1024;
 
 export function toBinary(bytes: Uint8Array): string {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
@@ -43,6 +51,7 @@ export function splitMessage(raw: string): Message {
   const idx = s.indexOf('\r\n\r\n');
   const head = idx === -1 ? s : s.slice(0, idx + 2);
   const body = idx === -1 ? '' : s.slice(idx + 4);
+  if (head.length > MAX_HEADER_BYTES) return { headers: [], body: '', refused: 'HEADERS_TOO_LARGE' };
   const headers: Header[] = [];
   for (const line of head.split(/(?<=\r\n)/)) {
     if (line === '') continue;
@@ -53,6 +62,7 @@ export function splitMessage(raw: string): Message {
     }
     headers.push({ raw: line, name: '', key: '', value: '' });
   }
+  if (headers.length > MAX_HEADER_FIELDS) return { headers: [], body: '', refused: 'HEADERS_TOO_MANY' };
   const out: Header[] = [];
   for (const h of headers) {
     const c = h.raw.indexOf(':');
@@ -262,21 +272,72 @@ export function bodyText(root: MimePart, subtype: 'plain' | 'html'): string | nu
   return walk(root);
 }
 
-/** HTML to plain lines, for the forward-block reader and the interim body render. Never used to show HTML. */
+const BLOCK_TAGS = ['script', 'style', 'head'];
+const CLOSERS = /^<\/(p|div|tr|li|h[1-6]|blockquote)>$/i;
+const BR = /^<br\s*\/?>$/i;
+
+/**
+ * HTML to plain lines, for the forward-block reader and the interim body render. Never used to show HTML.
+ * MUT-1139: one linear pass. The earlier chain of lazy regexes rescanned to the end of the input from every unclosed
+ * `<script` or `<` (quadratic: 280 KB took 8.7 s), and the sender is anyone with a verified address.
+ */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|tr|li|h[1-6]|blockquote)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+  const lower = html.toLowerCase();
+  // A name whose closing tag is not found after position p has none after any later position either: never search again.
+  const noClose = new Set<string>();
+  let noGt = false;
+  const out: string[] = [];
+  let i = 0;
+  let textFrom = 0;
+  const n = html.length;
+  while (i < n) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) break;
+    i = lt + 1;
+    // <script>/<style>/<head> blocks go entirely, but only when they are closed (an unclosed one is an ordinary tag).
+    let skipped = false;
+    for (const name of BLOCK_TAGS) {
+      if (noClose.has(name) || !lower.startsWith(name, lt + 1)) continue;
+      const after = lower.charCodeAt(lt + 1 + name.length);
+      if ((after >= 48 && after <= 57) || (after >= 97 && after <= 122) || after === 95) continue; // no word boundary: <header>
+      const close = lower.indexOf(`</${name}>`, lt + 1 + name.length);
+      if (close === -1) {
+        noClose.add(name);
+        continue;
+      }
+      out.push(html.slice(textFrom, lt));
+      i = textFrom = close + name.length + 3;
+      skipped = true;
+      break;
+    }
+    if (skipped || noGt) continue;
+    const gt = html.indexOf('>', lt + 1);
+    if (gt === -1) {
+      noGt = true;
+      continue;
+    }
+    if (gt === lt + 1) continue; // "<>" is text
+    out.push(html.slice(textFrom, lt));
+    const tag = gt - lt < 24 ? html.slice(lt, gt + 1) : '';
+    if (tag && (BR.test(tag) || CLOSERS.test(tag))) out.push('\n');
+    i = textFrom = gt + 1;
+  }
+  out.push(html.slice(textFrom));
+  const text = out
+    .join('')
     .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&amp;/g, '&')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+    .replace(/&#(\d{1,7});/g, (m, d: string) => (Number(d) <= 0x10ffff ? String.fromCodePoint(Number(d)) : m))
+    .replace(/&amp;/g, '&');
+  // Trailing blanks before a newline, line by line (a single regex over a long run of blanks is quadratic).
+  const lines = text.split('\n');
+  for (let k = 0; k < lines.length - 1; k++) {
+    let e = lines[k]!.length;
+    while (e > 0 && (lines[k]![e - 1] === ' ' || lines[k]![e - 1] === '\t')) e--;
+    if (e !== lines[k]!.length) lines[k] = lines[k]!.slice(0, e);
+  }
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
