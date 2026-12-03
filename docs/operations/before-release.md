@@ -465,3 +465,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-613: period ready (API 1.252.0-mut613)
 
 - [ ] No migration, flag or env var. "Send to my accountant" is the existing Done: it now mails every accountant with an ACTIVE grant once a day at most, and answers 409 NO_ACCOUNTANT when there is none (the owner-side Send button arrives with MUT-604/607; until then nothing in the apps calls Done for a profile without an accountant). The desk chip for a sent period reads Ready (portal and phone). Release after MUT-615, with the MUT-616 and MUT-602 sign-offs.
+
+## MUT-614: ask for missing receipts (API 1.254.0-mut614)
+
+- [ ] Server release applies migration `20261203160000_mut614_ask_receipts` (additive: `vat_period_records.askedCount` default 0, `missingCount`). No flag or env var. The desk's "Ask for more" is now "Ask for missing receipts": a count (default read from `GET /v1/clients/{id}/vat-periods/{key}/missing-receipts`), a preview, two asks at most per period (409 ASK_LIMIT), and one mail per ask to every owner from the accountant's name; the owner's in-app card (`period-status` carries `askedCount`, `missingCount`, `note`) renders with MUT-604/607. A MORE_NEEDED row from before this release reads 0 asks. Release after MUT-615, with the MUT-616 and MUT-602 sign-offs.

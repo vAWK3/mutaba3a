@@ -49,6 +49,7 @@ export const TEMPLATE_IDS = [
   'vat-period-client',
   'vat-period-accountant-digest',
   'period-ready',
+  'receipts-requested',
   'accountant-accepted',
   'daily-checkin',
 ] as const;
@@ -221,6 +222,12 @@ export interface TemplateVars {
    * Excel report and receipts download. No amounts. `offLink` is the accountant-notices category's mail-off page.
    */
   'period-ready': { profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; expenses: number; withReceipt: number; link: string; offLink: string };
+  /**
+   * MUT-614 (MUT-601, ADR-384): to an owner when their accountant asks for missing receipts on a period. From the accountant's
+   * name, not MTB3A's: the count, the period, the accountant's note (if any) and one link to the profile's receipts. No amounts.
+   * `offLink` is the accountant-notices category's mail-off page.
+   */
+  'receipts-requested': { accountantName: string; profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; count: number; note: string | null; link: string; offLink: string };
   /**
    * MUT-612 (MUT-601, ADR-384): to an owner when their accountant accepts the invite. `link` is the profile's Sharing page,
    * `offLink` the mail-off page of the accountant-notices category. An account mail with its own switch: no amounts, and

@@ -274,7 +274,7 @@ import type {
   BillRepository,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, mailPrefsOf, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -1303,18 +1303,21 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!row) return 'not_found';
         return row.state === 'CLIENT_DONE' ? 'unchanged' : 'state';
       }),
-    review: ({ organizationId, periodKey, userId, decision, note, at, followUpDueAt, audit }) =>
+    review: ({ organizationId, periodKey, userId, decision, note, missingCount, at, followUpDueAt, audit }) =>
       this.prisma.$transaction(async (tx) => {
+        const asking = decision === 'MORE_NEEDED';
         const moved = await tx.vatPeriodRecord.updateMany({
-          where: { organizationId, periodKey, state: { in: ['OPEN', 'CLIENT_DONE', 'MORE_NEEDED'] } },
-          data: { state: decision, reviewedAt: at, reviewedByUserId: userId, note: decision === 'MORE_NEEDED' ? note : null, followUpDueAt: decision === 'CONFIRMED' ? null : followUpDueAt, followUpSentAt: null },
+          // MUT-614: two asks at most per period, counted under the same write
+          where: { organizationId, periodKey, state: { in: ['OPEN', 'CLIENT_DONE', 'MORE_NEEDED'] }, ...(asking ? { askedCount: { lt: VAT_ASKS_PER_PERIOD } } : {}) },
+          data: { state: decision, reviewedAt: at, reviewedByUserId: userId, note: asking ? note : null, followUpDueAt: decision === 'CONFIRMED' ? null : followUpDueAt, followUpSentAt: null, ...(asking ? { askedCount: { increment: 1 }, missingCount: missingCount ?? null } : {}) },
         });
         if (moved.count === 1) {
           if (audit && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
           return 'ok';
         }
-        const row = await tx.vatPeriodRecord.findUnique({ where: { organizationId_periodKey: { organizationId, periodKey } }, select: { state: true } });
-        return row ? 'state' : 'not_found';
+        const row = await tx.vatPeriodRecord.findUnique({ where: { organizationId_periodKey: { organizationId, periodKey } }, select: { state: true, askedCount: true } });
+        if (!row) return 'not_found';
+        return row.state !== 'CONFIRMED' && asking && row.askedCount >= VAT_ASKS_PER_PERIOD ? 'limit' : 'state';
       }),
     markFollowUpSent: async (organizationId, periodKey, at) => {
       await this.prisma.vatPeriodRecord.updateMany({ where: { organizationId, periodKey }, data: { followUpSentAt: at } });
@@ -6064,6 +6067,8 @@ function toVatPeriodRecord(row: Prisma.VatPeriodRecordGetPayload<object>): VatPe
     reviewedAt: row.reviewedAt,
     reviewedByUserId: row.reviewedByUserId,
     note: row.note,
+    askedCount: row.askedCount,
+    missingCount: row.missingCount,
   };
 }
 
