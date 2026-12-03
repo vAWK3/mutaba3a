@@ -249,7 +249,6 @@ model Organization {
   accountantGrants   AccountantGrant[]
   /// MUT-306: staff invited to this firm (pending until accepted; the membership is created on accept).
   firmInvitations    FirmInvitation[]
-  accountantGrants AccountantGrant[]
   /// MUT-1098 (ADR-387): invites to own this profile.
   ownerInvites     OwnerInvite[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
@@ -502,8 +501,6 @@ model User {
   /// MUT-306: firm invitations this person sent as an owner, and those they accepted or declined.
   firmInvitationsSent    FirmInvitation[]         @relation("FirmInvitationsSent")
   firmInvitationsDecided FirmInvitation[]         @relation("FirmInvitationsDecided")
-  accountantGrants       AccountantGrant[]       @relation("AccountantGrants")
-  accountantInvitesSent  AccountantGrant[]       @relation("AccountantInvitesSent")
   /// MUT-1098 (ADR-387): owner invites this person sent as a main owner, accepted, or (MUT-834) was asked to take over by.
   ownerInvitesSent       OwnerInvite[]           @relation("OwnerInvitesSent")
   ownerInvitesAccepted   OwnerInvite[]           @relation("OwnerInvitesAccepted")
@@ -2698,6 +2695,8 @@ model FirmInvitation {
   @@index([organizationId, status])
   @@index([email, status])
   @@map("firm_invitations")
+}
+
 /// MUT-1098 (ADR-387): what an owner invite is. HANDOVER is reserved for MUT-834 (a main owner hands the profile over).
 enum OwnerInviteKind {
   CO_OWNER
