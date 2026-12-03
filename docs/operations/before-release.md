@@ -523,6 +523,10 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Not in this release:** the phone's receipt states (a follow-up blocked by this ticket: opening an original during PENDING gets a 422 the phone must treat as "checking").
 
 
+## MUT-616: privacy policy for reminders (Basel approves the wording)
+
+- [ ] Basel's approval comment on MUT-616 before `web-v*` carries the new "Reminders and the daily check-in" section and the longer email section. The email text says people choose mails in You › Notifications with one-click unsubscribe (MUT-615): release the policy with or after MUT-615, and before any reminder, new mail or check-in ships.
+
 ## MUT-1005: daily check-in dashboard
 
 - [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
