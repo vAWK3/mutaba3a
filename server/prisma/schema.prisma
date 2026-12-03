@@ -1639,6 +1639,8 @@ model Expense {
   organization       Organization     @relation(fields: [organizationId], references: [id])
   /// Calendar date in the organization timezone, YYYY-MM-DD.
   occurredOn         String           @db.VarChar(10)
+  /// MUT-1059 (epic MUT-1055): the time printed on the receipt it was approved from, HH:MM (24h); null = none. CHECK (raw SQL).
+  occurredTime       String?          @db.VarChar(5)
   amountMinor        BigInt
   currency           String           @db.VarChar(3)
   title              String?
