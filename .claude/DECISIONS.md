@@ -8228,6 +8228,14 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 
 **Alternatives rejected:** a pending Membership row (every reader would need a status filter: the default-deny we keep for accountants); reusing `accountant_grants` (different life and refusals); a sweep job for expiry (computed is enough); a GET list route (`/v1/me` already carries it).
 
+**Amended by MUT-834 (2026-12-04): handover (amends ADR-163 D4, closes TD-194).** Basel's Q2 = B: the co-owner accepts within 14 days.
+1. **One primitive, three callers.** `handOverTx` (Postgres) / `applyHandOver` (memory) under the organization's row lock: `ownerUserId` moves to the co-owner, the old main owner keeps (or gets) an OWNER membership, any other pending HANDOVER request on the profile is cancelled. Callers: the co-owner's accept (`ownerInvites.answerHandover`), the operator's immediate handover (`memberships.handOver`, `POST /admin/v1/organizations/{id}/handover`, `npm run transfer:owner`) and the account purge's transfer (MUT-333; it passes `keepFrom: false` and keeps its own tombstone audit, reason `account_deleted`).
+2. **Refusals** (`co-owners.ts` `handoverRefusal`, `handoverRequestRefusal`, shared by both stores): only the main owner (403 NOT_CREATOR), only to a current co-owner (404 NOT_CO_OWNER), one pending request (409 HANDOVER_PENDING); at accept the receiver's caps, read in the transaction: 409 PROFILE_LIMIT (owned profiles, `ownedProfileCap`) and 409 PLAN_LIMIT `{limit: businesses}` (`billing/owner-cap.ts` `businessCapFor`, now also what POST /v1/profiles uses). A refused accept leaves the request open. Billing needs no code: coverage follows `profileOwnerOf`. A person's own Stripe subscription is theirs, not the profile's, so the old main owner's keeps billing them until they change it.
+3. **The request is an `owner_invites` row** (kind HANDOVER, `targetUserId`, the receiver's address, their app language for the `owner-handover` mail), listed in `ownerInvites` for every owner; `/v1/me` `handoverOffers` names it to the receiver. It holds no seat. Routes: `POST|DELETE /v1/profiles/{id}/handover`, `POST /v1/owner-invites/{inviteId}/accept-handover|decline-handover` (signed in as the receiver, no token: the app accepts from the Owners card), and the mailed link's token through `POST /v1/owner-invites/accept` / `decline`. A new request dismisses a declined one and closes an expired one (the partial unique index allows one PENDING per profile).
+4. **Removing the receiver, or the receiver leaving, ends a pending request** in the removal's transaction (`owner_invite.cancelled` {reason receiver_removed}). The old main owner can leave once they are a co-owner.
+5. **Audit** `organization.owner_transferred` {fromUserId, toUserId, reason handover|operator|account_deleted}; the accept also writes `owner_invite.accepted`. Mail `owner-handed-over` to the old main owner once (the receiver's accept; the operator tells people themselves).
+6. **Dark launch:** the session routes are in `OWNER_INVITE_ENDPOINTS` (404 while OWNER_INVITES is off). The operator route is not: it replaces a manual database change. API 1.284.0-mut834. No migration (MUT-1098's table already had HANDOVER and its index).
+
 ## ADR-390: Receipts by Email Arrive Through Cloudflare Email Routing; a Forward Files Only When DMARC Proves the Person Sent It (MUT-1073, spike MUT-1068, epic MUT-1067)
 
 **Date:** 2026-12-03
@@ -8421,6 +8429,38 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 **Decision.** A mute is a row (client person, accountant), from Settings (`PUT /v1/me/accountant-message-mutes/{accountantUserId}`, only for an accountant who reads one of the person's profiles or one already muted) or from the email. The email's way out is a token signed for exactly one person and one accountant (`acct-msg-mute:v1`, HKDF from the session pepper, never expiring), used both in the mail-off page link's fragment (`/mail-off?mail=accountant-messages#<token>`; the page reads the accountant's name and asks first: `POST /v1/mail-preferences/accountant-messages`) and in the RFC 8058 one-click `List-Unsubscribe` URL (`POST /v1/mail-preferences/accountant-messages/unsubscribe?token=`). It is deliberately not a new `OPT_OUT_MAILS` entry: the generic unsubscribe door can't know which accountant, and a token that could only mute one accountant can't be misread by it. The mute is also the s.30A unsubscribe if the lawyer calls these messages commercial.
 
 **Consequences.** Muting never hides a message in the app. Both sides of a mute go with either person's account.
+
+---
+
+## ADR-431: The Period Download's Documents Zip Holds Each Issued Document as Its Kept Signed Original, Else a Signed Copy Made for the Zip (MUT-1170; follows ADR-277's archive, extends ADR-248)
+
+**Date**: 2026-12-03 · **Status**: Accepted (dispatcher mutaba3a-da for Basel's "export receipts + invoices (all documents)", MUT-1091 pick) · **Number**: reserved; renumber at merge if needed.
+
+**Context.** Basel asked the period download to export all documents. The only signed bytes the server keeps are each document's original (MUT-641), kept the first time a copy is produced (POST …/pdf). A document only ever viewed (GET, a signed copy rendered on demand, as the phone does) has none, so a zip of kept bytes alone would have gaps.
+
+**Decision.**
+1. `type=documents` (additive; `report` and `receipts` unchanged): one streamed zip with `receipts/` (what the receipts zip holds, same names), `issued/` (every document dated in the months and issued by `asOf`, cancelled payment requests too, `<type>-<number>.pdf` in the download's language) and one `index.csv` with Kind (`receipt`/`issued`), Status (`ok`/`missing`) and Original or copy (`original`/`copy`).
+2. A document with a kept original goes in as those bytes, never rendered again. One without goes in as a copy ("העתק") rendered and signed for the zip, as the closed-profile archive does (ADR-277). The download records no copy and keeps no original: the first produced copy is still the original.
+3. Failures cost one file, never the zip: a render or signing failure lists that document `missing`; after the first signing failure no more are tried in that zip (an outage would stall every document), and one error is logged per zip with the counts.
+4. Only a session that can read the profile's issued documents gets `issued/` (the issuing routes' own gate, `issuingProfileOf`, and the `issuing:read` scope); the ticket carries it (`iss`), and the stream checks again (issuing still on, not Malafat's, not delegated). A share link never mints `documents`. The estimate gains `issued` (0 without access); over `PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments` (500) it is 422 PERIOD_TOO_LARGE.
+
+**Consequences.** Each document without a kept original costs one KMS signature and one time-stamp per download (about a second each with the TSA round trip), bounded by the 500 cap and streamed one at a time (memory: one PDF). The portal offers it later (MUT-1173); the phone's Documents row is MUT-1171.
+## ADR-432: Books Check Is a Deterministic Server Engine With Stored Findings (MUT-1060, epic MUT-1055)
+
+**Date**: 2026-12-03 · **Status**: Accepted (plan `.claude/designs/mut-1055/plan.md`, draft `adr-draft.md` there, which called it ADR-380 before that number was taken) · **Number**: ADR-432 (renumbered at merge, ADR-422 and ADR-431 were taken).
+
+**Context.** Receipts arrive in batches and are read by OCR (often with blank fields) while expenses are typed by hand. Nothing links the two, so approving a batch doubles expenses. The portal and the phone need the same answers.
+
+**Decision.**
+1. One server engine (`server/src/books-check/`) computes findings from a snapshot of one profile. It is pure and deterministic (same snapshot, same findings in the same order), with no LLM and no third-party call during a run: FX rates come from our own `fx_daily_rates` (MUT-1093), fetched before the run within a 2 s budget; a pair not in hand is skipped, never guessed.
+2. Rules R1–R7 (copies, one payment's two documents, unfiled receipt, expense without receipt, receipt ↔ expense, duplicate expenses, data quality), one file each. Rule code never imports Prisma.
+3. Two confidence levels. EXACT needs one candidate, the same amount in minor units (or a recorded conversion leg, or the original amount written in the expense's notes), the same vendor, a printed date, and no other receipt wanting that expense. Only EXACT findings of R1, R2 and R5 can be applied in bulk (MUT-1094); slips, FX matches, R3, R4, R6 and R7 are SUGGESTED.
+4. Findings are stored per run (`books_check_runs`, `books_check_findings`) with a stable `subjectKey` and a `dataFingerprint` (sha256 of the involved records' `id:version`); a new run marks the previous OPEN findings STALE; a dismissal (`books_check_dismissals`) holds while the fingerprint is unchanged. One run at a time per profile (advisory lock; a RUNNING run older than 5 minutes is given up on) and one per upload batch (partial unique index).
+5. Access is the profile payer's plan: Solo, Business, Firm (and legacy Freelancer, Malafat) get findings; Starter, no plan and a running trial get counts per rule only; a firm's SUBMITTER gets nothing. Views (portal, phone) only render findings and call the actions; they never match.
+6. Applying goes through the existing store methods and their invariants (If-Match versions, filing limits, bill-posted read-only), records its inverse, and undo refuses per item when the records moved (MUT-1094). Books-check deletes are soft with a deferred purge.
+7. `BOOKS_CHECK` turns it on; off, its routes answer 404, `/v1/me` has no `booksCheck` and receipts carry no `checks`.
+
+**Consequences.** Migration `20261205010000_mut1060_books_check` (four tables, additive). Logs carry ids, rule codes and counts only. Rule changes bump `ENGINE_VERSION`. MUT-971 reads `GET /v1/books-check/counts`; MUT-1053/1054 read receipts' `checks`; MUT-1061 starts a run when a batch finishes reading.
 
 ---
 

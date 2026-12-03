@@ -15,6 +15,7 @@ import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
+import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
@@ -49,7 +50,7 @@ import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
-import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
+import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -125,11 +126,15 @@ import type {
   FirmInvitationRepository,
   DecideFirmInvitationResult,
   AcceptOwnerInviteResult,
+  AnswerHandoverResult,
+  HandOverResult,
+  RequestHandoverResult,
   CreateOwnerInviteResult,
   DeclineOwnerInviteResult,
   EndOwnerInviteResult,
   OwnerInviteAcceptRefusal,
   OwnerInviteRecord,
+  Organization,
   OwnerInviteRepository,
   SignupOwnerInviteResult,
   InviteAccountantResult,
@@ -1314,6 +1319,78 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'not_found' };
         }),
       ),
+    requestHandover: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<RequestHandoverResult> => {
+          await lockOrganization(tx, input.organizationId);
+          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          if (!organization) return { kind: 'not_found' };
+          const toRole = (await tx.membership.findUnique({ where: { userId_organizationId: { userId: input.toUserId, organizationId: input.organizationId } }, select: { role: true } }))?.role ?? null;
+          // An expired request is closed (and leaves the list): the partial unique index allows one PENDING per profile.
+          await tx.ownerInvite.updateMany({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING', expiresAt: { lte: input.at } }, data: { status: 'CANCELLED', endedAt: input.at, dismissedAt: input.at } });
+          const pending = (await tx.ownerInvite.count({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING' } })) > 0;
+          const refusal = handoverRequestRefusal({ organization, actorId: input.actorId, toUserId: input.toUserId, toRole, pending });
+          if (refusal) return refusal;
+          const receiver = await tx.user.findUnique({ where: { id: input.toUserId }, select: { email: true } });
+          if (!receiver) return { kind: 'not_co_owner' };
+          // A declined request leaves the list once a new one is made (ux F-5: Hand over is available again).
+          await tx.ownerInvite.updateMany({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'DECLINED', dismissedAt: null }, data: { dismissedAt: input.at } });
+          const invite = toOwnerInvite(
+            await tx.ownerInvite.create({
+              data: {
+                organizationId: input.organizationId,
+                kind: 'HANDOVER',
+                inviteEmail: receiver.email,
+                locale: input.locale,
+                invitedByUserId: input.actorId,
+                targetUserId: input.toUserId,
+                status: 'PENDING',
+                tokenDigest: input.tokenDigest,
+                expiresAt: input.expiresAt,
+                createdAt: input.at,
+              },
+            }),
+          );
+          await tx.auditEvent.createMany({ data: auditRows([ownerInviteAudit(invite, 'owner_invite.invited', input.actorId, input.requestId)], input.at) });
+          return { kind: 'created', invite };
+        }),
+      ),
+    answerHandover: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<AnswerHandoverResult> => {
+          const found = await tx.ownerInvite.findFirst({ where: 'inviteId' in input.by ? { id: input.by.inviteId } : { tokenDigest: input.by.tokenDigest }, select: { id: true, organizationId: true, kind: true } });
+          if (!found || found.kind !== 'HANDOVER') return { kind: 'unusable', reason: 'not_found' };
+          await lockOrganization(tx, found.organizationId);
+          // Re-read under the lock: a cancel, a removal or another answer committed before it is seen here.
+          const invite = toOwnerInvite(await tx.ownerInvite.findUniqueOrThrow({ where: { id: found.id } }));
+          if (input.answer === 'accept' && invite.status === 'ACCEPTED' && invite.acceptedUserId === input.userId) return { kind: 'already_accepted', invite };
+          const reason = unusableReasonOf(invite, input.at);
+          if (reason) return { kind: 'unusable', reason };
+          if (invite.targetUserId !== input.userId) return { kind: 'not_target', inviteEmail: invite.inviteEmail };
+          const organization = await tx.organization.findUnique({ where: { id: invite.organizationId } });
+          // The sender must still be the main owner (a handover elsewhere cancels the request; this is the backstop).
+          if (!organization || !invite.invitedByUserId || profileOwnerOf(organization) !== invite.invitedByUserId) return { kind: 'unusable', reason: 'cancelled' };
+          if (input.answer === 'decline') {
+            const declined = toOwnerInvite(await tx.ownerInvite.update({ where: { id: invite.id }, data: { status: 'DECLINED', endedAt: input.at } }));
+            await tx.auditEvent.createMany({ data: auditRows([ownerInviteAudit(declined, 'owner_invite.declined', input.userId, input.requestId)], input.at) });
+            return { kind: 'declined', invite: declined };
+          }
+          const refusal = await handoverRefusalTx(tx, organization, invite.invitedByUserId, input.userId, input.maxOwnedProfiles, input.businessCap);
+          if (refusal) return refusal;
+          const handedOver = await handOverTx(tx, { organizationId: invite.organizationId, fromUserId: invite.invitedByUserId, toUserId: input.userId, at: input.at, keepFrom: true, keepInviteId: invite.id });
+          const accepted = toOwnerInvite(await tx.ownerInvite.update({ where: { id: invite.id }, data: { status: 'ACCEPTED', acceptedUserId: input.userId, endedAt: input.at } }));
+          await tx.auditEvent.createMany({
+            data: auditRows(
+              [
+                ownerInviteAudit(accepted, 'owner_invite.accepted', input.userId, input.requestId),
+                ownerTransferredAudit(invite.organizationId, invite.invitedByUserId, input.userId, 'handover', { actorType: 'USER', actorId: input.userId, requestId: input.requestId }),
+              ],
+              input.at,
+            ),
+          });
+          return { kind: 'accepted', invite: accepted, organization: handedOver, fromUserId: invite.invitedByUserId };
+        }),
+      ),
   };
 
   /**
@@ -1325,6 +1402,9 @@ export class PrismaLedgerStore implements LedgerStore {
    */
   /** MUT-950 (AC7): the rows, read at most once a minute; this process's own change drops the cache at once. */
   private readonly planLimitRows: CachedRows;
+
+  /** MUT-1060 (ADR-432): books-check runs, findings and dismissals. */
+  readonly booksCheck = prismaBooksCheck(() => this.prisma);
 
   /** MUT-1093: past ECB rates; `rate` leaves as the canonical 8-decimal string, never a float. */
   readonly fxDaily: FxDailyRateRepository = {
@@ -2140,6 +2220,7 @@ export class PrismaLedgerStore implements LedgerStore {
       await this.prisma.issuedDocumentOriginal.createMany({ data: [{ documentId, organizationId, copyIndex: pdf.copyIndex, bytes: Buffer.from(pdf.bytes), sha256: pdf.sha256, createdAt: at }], skipDuplicates: true });
       return this.issuing.getOriginalPdf(organizationId, documentId);
     },
+    countInRange: (organizationId, from, to, issuedBy) => this.prisma.issuedDocument.count({ where: { organizationId, documentDate: { gte: from, lte: to }, issuedAt: { lte: issuedBy } } }),
     inRange: async (organizationId, from, to) => {
       const rows = await this.prisma.issuedDocument.findMany({
         where: { organizationId, documentDate: { gte: from, lte: to } },
@@ -3109,8 +3190,27 @@ export class PrismaLedgerStore implements LedgerStore {
           const decision = removeOwnerDecision(organization, input, await roleOf(input.actorId), await roleOf(input.userId));
           if (decision.kind !== 'removed') return decision;
           await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
-          await tx.auditEvent.createMany({ data: auditRows([ownerRemovedAudit(input, decision.reason)], input.at) });
+          // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
+          const handover = await tx.ownerInvite.findFirst({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING', targetUserId: input.userId } });
+          if (handover) await tx.ownerInvite.update({ where: { id: handover.id }, data: { status: 'CANCELLED', endedAt: input.at } });
+          await tx.auditEvent.createMany({
+            data: auditRows([ownerRemovedAudit(input, decision.reason), ...(handover ? [ownerInviteAudit(toOwnerInvite(handover), 'owner_invite.cancelled', input.actorId, input.requestId, { reason: 'receiver_removed' })] : [])], input.at),
+          });
           return decision;
+        }),
+      ),
+    handOver: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<HandOverResult> => {
+          await lockOrganization(tx, input.organizationId);
+          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          if (!organization) return { kind: 'not_found' };
+          const refusal = await handoverRefusalTx(tx, organization, input.fromUserId, input.toUserId, input.maxOwnedProfiles, input.businessCap);
+          if (refusal) return refusal;
+          const fromUserId = profileOwnerOf(organization)!;
+          const handedOver = await handOverTx(tx, { organizationId: input.organizationId, fromUserId, toUserId: input.toUserId, at: input.at, keepFrom: true });
+          await tx.auditEvent.createMany({ data: auditRows([ownerTransferredAudit(input.organizationId, fromUserId, input.toUserId, input.reason, input.actor)], input.at) });
+          return { kind: 'handed_over', organization: handedOver, fromUserId };
         }),
       ),
     // MUT-305 (§2.9): the row lock queues two role changes (and a grant or removal), so the owner count can't be raced past.
@@ -5915,8 +6015,9 @@ export class PrismaLedgerStore implements LedgerStore {
         const decision = await purgeDecisionIn(tx, userId);
         // R18: never with other people's work in it; the transaction writes nothing.
         if (decision.blockedProfileIds.length > 0) throw new StateConflict('account', 'PROFILE_HAS_MEMBERS');
+        // MUT-834: the handover's own writes (its audit is the purge's tombstone set, reason account_deleted).
         for (const { organizationId, toUserId } of decision.transfers) {
-          await tx.organization.update({ where: { id: organizationId }, data: { ownerUserId: toUserId, updatedAt: at } });
+          await handOverTx(tx, { organizationId, fromUserId: userId, toUserId, at, keepFrom: false });
         }
         // D8 / MUT-324 review: every acceptance the person ever recorded goes, wherever it was written.
         await tx.auditEvent.deleteMany({ where: { action: 'user.terms_accepted', actorId: userId } });
@@ -6610,6 +6711,34 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
       },
     },
   };
+}
+
+/** MUT-834: `handoverRefusal` on rows read under the row lock the caller holds (the receiver's role and owned count). */
+async function handoverRefusalTx(tx: Tx, organization: Organization, fromUserId: string | null, toUserId: string, maxOwnedProfiles: number, businessCap: number | null): Promise<HandoverRefusal | null> {
+  const toRole = (await tx.membership.findUnique({ where: { userId_organizationId: { userId: toUserId, organizationId: organization.id } }, select: { role: true } }))?.role ?? null;
+  const toOwnedCount = await tx.organization.count({ where: ownedBy(toUserId) });
+  return handoverRefusal({ organization, fromUserId, toUserId, toRole, toOwnedCount, maxOwnedProfiles, businessCap });
+}
+
+/**
+ * MUT-834: a handover's writes (refusals already checked, row lock held): `ownerUserId` moves, the old main owner stays an
+ * OWNER member (`keepFrom`; the purge deletes them instead), and any other pending handover request on the profile ends.
+ * Shared by the operator's handover, a requested handover's accept and the account purge (MUT-333).
+ */
+async function handOverTx(tx: Tx, input: { organizationId: string; fromUserId: string; toUserId: string; at: Date; keepFrom: boolean; keepInviteId?: string }): Promise<Organization> {
+  const organization = await tx.organization.update({ where: { id: input.organizationId }, data: { ownerUserId: input.toUserId, updatedAt: input.at } });
+  if (input.keepFrom) {
+    await tx.membership.upsert({
+      where: { userId_organizationId: { userId: input.fromUserId, organizationId: input.organizationId } },
+      create: { userId: input.fromUserId, organizationId: input.organizationId, role: 'OWNER', createdAt: input.at },
+      update: {},
+    });
+  }
+  await tx.ownerInvite.updateMany({
+    where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING', ...(input.keepInviteId ? { NOT: { id: input.keepInviteId } } : {}) },
+    data: { status: 'CANCELLED', endedAt: input.at },
+  });
+  return organization;
 }
 
 async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {

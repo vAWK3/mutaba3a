@@ -2914,3 +2914,22 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-emp-cell { display: inline-flex; align-items: center; gap: var(--space-2); }
 .hp-desk-payslips { font-variant-numeric: tabular-nums; }
 .hp-desk-payslips[data-complete] { color: var(--success); }
+
+/* MUT-1099: the Owners section's invitation form, closed rows and the receiver's take-over card (layout A, in place). */
+.hp-owner-invite { display: grid; gap: var(--space-2); }
+.hp-owner-row-actions { display: flex; gap: var(--space-1); flex: none; }
+.hp-owner-closed .hp-option-sub { color: var(--muted); }
+.hp-owner-takeover { margin-block: var(--space-2); }
+.hp-owner-handover { align-items: center; }
+.hp-owner-seats { margin: 0; }
+
+/* MUT-604: the rhythm card and form, the period card's actions */
+.hp-rhythm-form { display: grid; gap: var(--space-3); }
+.hp-rhythm-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.hp-rhythm-kinds legend { font-weight: var(--weight-semibold); margin-block-end: var(--space-2); padding: 0; }
+.hp-rhythm-kind { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
+.hp-rhythm-day { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.hp-rhythm-actions, .hp-period-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-period-actions { padding-block-start: var(--space-2); }
+.hp-period-title { margin: 0; font: inherit; font-weight: var(--weight-semibold); }
+.hp-rhythm-card { padding: var(--space-4); }

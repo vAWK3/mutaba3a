@@ -1420,6 +1420,19 @@ export const OwnerInviteSchema = z
   })
   .openapi('OwnerInvite');
 
+/** MUT-834: a handover waiting on the signed-in co-owner's answer (/v1/me `handoverOffers`). */
+export const HandoverOfferSchema = z
+  .object({
+    inviteId: z.string().uuid(),
+    profileId: z.string().uuid(),
+    profileName: z.string(),
+    /** The main owner asking; null when they have no display name (show `fromEmail`). */
+    fromName: z.string().nullable(),
+    fromEmail: z.string().nullable(),
+    expiresAt: z.string().datetime(),
+  })
+  .openapi('HandoverOffer');
+
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
 export const HostedProfileSchema = z
   .object({
@@ -1931,6 +1944,12 @@ export const MeSchema = z
      */
     clients: z.array(AccountantClientSchema).optional(),
     /**
+     * MUT-834 (Q2 = B): the handovers waiting on this person's answer, oldest first: a main owner asked them, a co-owner,
+     * to take a profile over (POST /v1/owner-invites/{inviteId}/accept-handover or decline-handover). Absent when there
+     * are none or owner invites are off; never in a delegated Me. Additive since 1.284.0-mut834.
+     */
+    handoverOffers: z.array(HandoverOfferSchema).optional(),
+    /**
      * MUT-565 (ADR-251): with `clients`, the cap and the person's Accountant plan. The 4th-client card shows when
      * `cap` is set, `count >= cap` and the plan is neither ACTIVE nor GRACE. Never a price (GET /v1/billing has it).
      * Additive since 1.108.0-mut565.
@@ -1975,6 +1994,13 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
+    /**
+     * MUT-1060 (epic MUT-1055, D10): the books check, present only while this server has it (BOOKS_CHECK). `full`: some
+     * profile of the person's is on a paid plan (Solo, Business, Firm; a running trial is not paid), so its findings and
+     * fixes open; `counts`: counts and the upgrade teaser only. Each profile's own access is in GET
+     * /v1/books-check/latest. Views show no books-check entry point while this is absent. Additive since 1.286.0-mut1060.
+     */
+    booksCheck: z.object({ access: z.enum(['full', 'counts']) }).optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
     /**
@@ -2463,6 +2489,25 @@ export const InviteOwnerRequestSchema = z
     locale: UserLocaleSchema.optional(),
   })
   .openapi('InviteOwnerRequest');
+
+/** MUT-834: the main owner asks a co-owner to take the profile over (Q2 = B). */
+export const HandoverRequestSchema = z.object({ toUserId: z.string().uuid() }).openapi('HandoverRequest');
+
+/** MUT-834: an in-app answer to a handover request, by the invite id (no token). */
+export const HandoverInviteParamSchema = z.object({ inviteId: z.string().uuid().openapi({ param: { name: 'inviteId', in: 'path' } }) });
+
+export const HandoverAnswerResponseSchema = z
+  .object({ result: z.enum(['accepted', 'declined']), profileId: z.string().uuid(), profileName: z.string() })
+  .openapi('HandoverAnswer');
+
+export const CancelHandoverResponseSchema = z.object({ result: z.literal('cancelled') }).openapi('CancelHandoverResult');
+
+/** MUT-834: the operator hands a profile over at once (`users transfer-owner`). */
+export const AdminHandoverRequestSchema = z.object({ toUserId: z.string().uuid() }).openapi('AdminHandoverRequest');
+
+export const AdminHandoverResponseSchema = z
+  .object({ organizationId: z.string().uuid(), fromUserId: z.string().uuid(), toUserId: z.string().uuid() })
+  .openapi('AdminHandover');
 
 export const EndOwnerInviteResponseSchema = z.object({ result: z.enum(['cancelled', 'dismissed']) }).openapi('EndOwnerInviteResult');
 
@@ -5248,7 +5293,35 @@ export const VendorSuggestionSchema = z
 export const VendorSuggestionListSchema = z.object({ items: z.array(VendorSuggestionSchema) }).openapi('VendorSuggestionList');
 
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
+// ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
+
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality',
+});
+export const BooksCheckActionSchema = z
+  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE'])
+  .openapi('BooksCheckAction');
+export const BooksCheckCandidateSchema = z
+  .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
+  .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT.' });
+
+/** What a receipt carries of the latest report: the full finding with full access, the rule alone with counts access. */
+export const ReceiptCheckSchema = z
+  .object({
+    rule: BooksCheckRuleSchema,
+    findingId: z.string().uuid().optional(),
+    confidence: z.enum(['EXACT', 'SUGGESTED']).optional(),
+    action: BooksCheckActionSchema.optional(),
+    candidates: z.array(BooksCheckCandidateSchema).optional(),
+  })
+  .openapi('ReceiptCheck', { description: 'MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only.' });
+
+const receiptChecks = {
+  checks: z.array(ReceiptCheckSchema).optional().openapi({ description: 'MUT-1060: the latest books check\'s open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060.' }),
+};
+
 export const ReceiptDetailSchema = ExpenseReceiptSchema.extend({
+  ...receiptChecks,
   vendorDefaults: ReceiptVendorDefaultsSchema.nullable(),
   allocationNumberExpected: z.boolean().openapi({
     description: 'MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557.',
@@ -5439,6 +5512,7 @@ export const LinkedExpenseSummarySchema = z
   .openapi('LinkedExpenseSummary');
 
 export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
+  ...receiptChecks,
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
 }).openapi('ReceiptListItem');
 
@@ -6250,7 +6324,12 @@ export const OAuthGrantListSchema = z
 
 // ---- MUT-314 (ADR-248): period downloads ------------------------------------------
 
-const downloadType = z.enum(['report', 'receipts']).openapi({ description: '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.' });
+const downloadType = z.enum(['report', 'receipts', 'documents']).openapi({
+  description:
+    '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents\' signed PDFs, `<type>-<number>.pdf` in the download\'s language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don\'t know.',
+});
+/** MUT-1170: a share link's download is never `documents` (its visitor doesn't see issued documents). */
+const linkDownloadType = z.enum(['report', 'receipts']).openapi({ description: '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.' });
 const downloadLang = z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.' });
 const downloadAsOf = z.string().datetime({ offset: true }).optional().openapi({ description: 'Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.' });
 
@@ -6276,6 +6355,7 @@ export const PeriodDownloadTicketSchema = z
         income: z.number().int(),
         receipts: z.number().int(),
         receiptBytes: z.number().int().openapi({ description: 'The receipts zip is about this size.' }),
+        issued: z.number().int().openapi({ description: 'Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can\'t read them or a profile that doesn\'t issue.' }),
       })
       .openapi({ description: 'What the period holds, as of `asOf`.' }),
   })
@@ -6289,7 +6369,7 @@ export const PeriodDownloadStreamRequestSchema = z
   })
   .openapi('PeriodDownloadStreamRequest');
 
-export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type: downloadType, lang: downloadLang, asOf: downloadAsOf }).strict().openapi('ShareLinkDownloadTicketRequest');
+export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type: linkDownloadType, lang: downloadLang, asOf: downloadAsOf }).strict().openapi('ShareLinkDownloadTicketRequest');
 
 // ---- MUT-568 (ADR-260): the issuing core ---------------------------------------------------------------------------
 
@@ -6926,6 +7006,8 @@ export const UsagePruneSummarySchema = z
     retention: z.object({ eventMonths: z.number().int(), counterMonths: z.number().int(), routeDays: z.number().int() }),
     /** MUT-981: accountant message sends and their deliveries older than the same 13 months (the messages clients read stay). Additive since 1.266.0-mut981. */
     accountantMessages: z.object({ sends: z.number().int(), deliveries: z.number().int() }).optional(),
+    /** MUT-1094: files of receipts the books check deleted more than 30 days ago, removed now. Additive since 1.288.0-mut1094. */
+    booksCheckReceiptFiles: z.number().int().optional(),
   })
   .openapi('UsagePruneSummary');
 

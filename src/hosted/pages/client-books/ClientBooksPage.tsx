@@ -37,7 +37,6 @@ import { DeskList } from './DeskList';
 import { CountCell } from './DeskCells';
 import { PAYROLL_FEATURE, monthCount, monthName } from '../employees/employeeRules';
 import { useMonthStatus } from '../../data/payrollQueries';
-import { useMe } from '../../session/me';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
 
 /**

@@ -125,9 +125,11 @@ test('An owner downloads a payslip the accountant filed', { tag: '@portal.payrol
   });
 
   await step('Download opens the signed link', async () => {
-    const popup = page.waitForEvent('popup');
+    await page.context().route('**/get/**', (route) => route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="payslip.pdf"' }, body: '%PDF-1.4 qa payslip' }));
+    const opened = page.context().waitForEvent('request', (request) => request.url().includes('/get/p-leila-10.pdf'));
     await drawer.getByRole('button', { name: 'Download' }).click();
-    expect((await popup).url()).toContain('/get/p-leila-10.pdf');
+    await opened;
+    await expect(page).toHaveURL(/\/you\/employees/);
   });
 });
 

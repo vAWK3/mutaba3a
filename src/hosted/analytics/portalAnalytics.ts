@@ -25,7 +25,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | MemberEvent | ReceiptEmailEvent | PayrollEvent;
+type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent | PayrollEvent;
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -45,6 +45,8 @@ export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_
  */
 /** MUT-1004 (contract 2.21.0, MUT-1005): the daily check-in's ask and settings on the portal. */
 export type CheckinEvent = 'daily_checkin_prompt_shown' | 'daily_checkin_prompt_answered' | 'daily_checkin_setting_changed';
+/** MUT-604 (contract MUT-1005): the owner set the accountant's rhythm (`cadence`, `place`); never the due day. */
+export type RhythmEvent = 'reporting_rhythm_set';
 export type AccountantEvent = 'accountant_invited' | 'accountant_revoked' | 'share_link_created' | 'share_link_revoked' | 'period_downloaded';
 /** MUT-418: the trial's card prompt, from the first-run step (`prompt: first_run`) or the Home banner (`prompt: banner`). */
 export type TrialCardPromptEvent = 'trial_card_prompt_shown' | 'trial_card_prompt_accepted' | 'trial_card_prompt_skipped';
@@ -62,13 +64,26 @@ export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
 /**
- * MUT-995 (epic MUT-989, contract 2.26.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
+ * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
  * month or an amount. `payroll_document_uploaded` carries `by` (owner | accountant), `payroll_payslip_uploaded` carries
  * `mode` (single | bulk).
  */
 export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
 export type MemberEvent = 'member_invited' | 'invite_accepted';
+/** MUT-1099 (contract 2.26.0): co-owners and the handover (MUT-834, Q2 = B). Never the address, a name or the profile. */
+export type CoOwnerEvent =
+  | 'co_owner_invited'
+  | 'co_owner_invite_cancelled'
+  | 'co_owner_accepted'
+  | 'co_owner_declined'
+  | 'co_owner_removed'
+  | 'co_owner_left'
+  | 'handover_requested'
+  | 'handover_cancelled'
+  | 'handover_declined'
+  | 'handover_accepted'
+  | 'profile_handed_over';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
 export type OfferPlace = 'drawer' | 'banner';
 

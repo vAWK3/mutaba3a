@@ -48,6 +48,7 @@ import { SharingPage } from './pages/sharing/SharingPage';
 import { parseSharingSearch } from './pages/sharing/sharingRules';
 import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
+import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
@@ -176,6 +177,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    * reads its token from the fragment and strips it at once.
    */
   const acceptInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/accountant-invite', component: AcceptInvitePage });
+  /** MUT-1099: a co-owner invitation's page (and a handover request's, MUT-834); the token in the fragment. */
+  const ownerInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/owner-invite', component: OwnerInvitePage });
   /** MUT-1130 (MUT-306): a firm invitation's page, "Join {firm}?"; the token in the fragment, or `?id=` from the switcher's Invited row. */
   const firmInviteRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -691,6 +694,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     carryOverReceiveRoute,
     welcomeRoute,
     acceptInviteRoute,
+    ownerInviteRoute,
     firmInviteRoute,
     shareLinkRoute,
     statementLinkRoute,
