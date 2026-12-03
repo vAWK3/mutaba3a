@@ -706,6 +706,8 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
   signIn: (body: Schemas['SignInRequest']) => request<OkJson<'/v1/sessions', 'post'>>('POST', SIGN_IN_PATH, { body }),
@@ -903,6 +905,11 @@ export const api = {
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
+  /** MUT-615: the reminder mail categories (You › Notifications' Email group). */
+  mailPrefs: (signal?: AbortSignal) => request<Schemas['MailPrefs']>('GET', '/v1/me/mail-prefs', { signal }),
+  setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
+  /** MUT-615: the mail-off page of a reminder mail category; 404: the link no longer works. */
+  categoryMailPreference: (token: string, category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('POST', '/v1/mail-preferences/category', { body: { token, category, on } }),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */
   offerMailPreference: (token: string, on: boolean) => request<Schemas['OfferMail']>('POST', '/v1/mail-preferences/offers', { body: { token, on } }),
   /** MUT-418: answer the first-run trial step, or hide the Home trial banner for 3 days. */

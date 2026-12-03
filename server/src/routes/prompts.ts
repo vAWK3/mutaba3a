@@ -42,7 +42,7 @@ export function promptRoutes(options: { store: LedgerStore }): OpenAPIHono<AppEn
       path: '/v1/me/prompts',
       tags: ['Reminders'],
       summary: 'Your soft asks and whether each is due (MUT-603)',
-      description: 'Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.243.0-mut603.',
+      description: 'Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'The asks', content: { 'application/json': { schema: UserPromptsResponseSchema } } },
@@ -70,7 +70,7 @@ export function promptRoutes(options: { store: LedgerStore }): OpenAPIHono<AppEn
       tags: ['Reminders'],
       summary: 'Answer one of your soft asks (MUT-603)',
       description:
-        'notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.243.0-mut603.',
+        'notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: PromptKeyParamSchema, body: { required: true, content: { 'application/json': { schema: AnswerPromptRequestSchema } } } },
       responses: {
@@ -100,7 +100,7 @@ export function promptRoutes(options: { store: LedgerStore }): OpenAPIHono<AppEn
       tags: ['Reminders'],
       summary: 'Answer one of this profile’s soft asks (MUT-603)',
       description:
-        'rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.243.0-mut603.',
+        'rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: ProfilePromptKeyParamSchema, body: { required: true, content: { 'application/json': { schema: AnswerPromptRequestSchema } } } },
       responses: {

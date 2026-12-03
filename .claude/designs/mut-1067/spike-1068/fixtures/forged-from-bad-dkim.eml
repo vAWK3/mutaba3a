@@ -1,0 +1,11 @@
+Authentication-Results: mx.cloudflare.net; dkim=fail header.d=gmail.com; spf=pass smtp.mailfrom=evil.example; dmarc=fail header.from=gmail.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=f6+p9H3SA9xhAIQWGC8MHWLUCKgiaqbEXYVelmEVqw0=; b=I2vIgdIQB3ksaxyVm0ii5/EVLLQ49+bvf0yVwCf/Tcre0wM87v+WCzqT1jmZYWDhMAlw99mqAURnXwkCtDjrzkildfspVIvQepCr3M4phH9BtthEgTNrwKqxinmvpYuOBWHPsO/a5tinCu8ycn6O0IuSa48YWcua5KC6QSbANw+BdBTq2obnrxvlTArCikSobumREKOvrTuxloxRCU5WHryLtVaSTeuRVdY9l7l04csqlDiROQRUMT4i7UlXOlIUJZMyjuVWOLK+HVzztr7V7OD6GZ+a2b3mUK+HQiH/JgZv8x89eHLE7/NvUuC4iSZSEUGid0RSKuyhjaSkWdQK5g==
+From: Alice <alice@gmail.com>
+To: receipts@mtb3a.com
+Subject: Fwd: invoice
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <15edaf30-e9ef-4c70-bce1-ea02458b8398@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+pay this

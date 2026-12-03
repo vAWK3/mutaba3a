@@ -1101,7 +1101,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `Switch to yearly and save ${summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) })} a year`, href: yearly.link } } : {}),
       outro: [[`Still owed and overdue as of ${mailDay(asOf, 'en')}.`]],
-      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Account.' },
+      optOut: { text: "Don't want this monthly email?", label: 'Turn it off.', href: offLink, after: 'You can turn it back on in You › Notifications.' },
     };
   },
   ar: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1131,7 +1131,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `انتقل إلى الاشتراك السنوي ووفّر ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} في السنة`, href: yearly.link } } : {}),
       outro: [[`المستحق والمتأخر كما في ${mailDay(asOf, 'ar')}.`]],
-      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الحساب.' },
+      optOut: { text: 'لا تريد هذه الرسالة الشهرية؟', label: 'أوقفها.', href: offLink, after: 'ويمكنك إعادتها من أنت › الإشعارات.' },
     };
   },
   he: ({ month, asOf, profiles, yearly, offLink }) => {
@@ -1161,7 +1161,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
       sections: profiles.map(panel),
       ...(yearly ? { secondary: { label: `מעבר לתשלום שנתי וחיסכון של ${isolate(summaryMoney({ currency: yearly.currency, amount: (yearly.savings / 100).toFixed(2) }))} בשנה`, href: yearly.link } } : {}),
       outro: [[`חוב פתוח ובאיחור נכון ל-${mailDay(asOf, 'he')}.`]],
-      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "חשבון".' },
+      optOut: { text: 'להפסיק לקבל את ההודעה החודשית?', label: 'ביטול ההרשמה.', href: offLink, after: 'ניתן להפעיל אותה מחדש ב"אני" › "התראות".' },
     };
   },
 };

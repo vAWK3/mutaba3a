@@ -2925,7 +2925,7 @@ export interface paths {
         put?: never;
         /**
          * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.
          */
         post: {
             parameters: {
@@ -2958,6 +2958,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Validation failed */
                 422: {
                     headers: {
@@ -2967,7 +2976,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds */
+                /** @description RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network's 5 create asks a day (MUT-1045); the wait of any other budget carries none */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4863,7 +4872,7 @@ export interface paths {
         get?: never;
         /**
          * Say how often your accountant wants your records (MUT-603)
-         * @description MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.243.0-mut603.
+         * @description MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.244.0-mut603.
          */
         put: {
             parameters: {
@@ -4943,7 +4952,7 @@ export interface paths {
         };
         /**
          * The profile’s reporting periods, what is left to file, and the reminder defaults (MUT-603)
-         * @description Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.243.0-mut603.
+         * @description Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.244.0-mut603.
          */
         get: {
             parameters: {
@@ -5002,7 +5011,7 @@ export interface paths {
         };
         /**
          * Your soft asks and whether each is due (MUT-603)
-         * @description Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.243.0-mut603.
+         * @description Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.244.0-mut603.
          */
         get: {
             parameters: {
@@ -5052,7 +5061,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of your soft asks (MUT-603)
-         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.243.0-mut603.
+         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -5124,7 +5133,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of this profile’s soft asks (MUT-603)
-         * @description rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.243.0-mut603.
+         * @description rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -5195,7 +5204,7 @@ export interface paths {
         };
         /**
          * Your reminder preferences (MUT-603)
-         * @description Defaults until changed: every kind on, best time learn, no days off. Additive since 1.243.0-mut603.
+         * @description Defaults until changed: every kind on, best time learn, no days off. Additive since 1.244.0-mut603.
          */
         get: {
             parameters: {
@@ -5228,7 +5237,7 @@ export interface paths {
         };
         /**
          * Change your reminder preferences (MUT-603)
-         * @description Only the fields named change; a kind not named keeps its switch. Additive since 1.243.0-mut603.
+         * @description Only the fields named change; a kind not named keeps its switch. Additive since 1.244.0-mut603.
          */
         put: {
             parameters: {
@@ -33500,6 +33509,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/mail-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which reminder mail categories reach you (MUT-615)
+         * @description Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The categories */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailPrefs"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Turn a reminder mail category on or off (MUT-615)
+         * @description Since 1.248.0. Idempotent, so no Idempotency-Key; writes no audit row (a preference). Answers the category and whether it is on now.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MailPrefChange"];
+                };
+            };
+            responses: {
+                /** @description The category now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailCategoryState"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Invalid body */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail-preferences/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a reminder mail category off (or back on) from its link (MUT-615)
+         * @description Since 1.248.0. The mail-off page of an accountant notice, a period notice or the daily check-in mail: the token from the link’s fragment (the same signed mail-off token), and the category the link names. It switches only that category; mail about the account keeps coming. The page asks for a press first. An unknown or voided token answers 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MailCategoryOffRequest"];
+                };
+            };
+            responses: {
+                /** @description The category now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailCategoryState"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: the link no longer works */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mail-preferences/unsubscribe": {
         parameters: {
             query?: never;
@@ -33516,7 +33715,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin";
                     token: string;
                 };
                 header?: never;
@@ -36280,6 +36479,7 @@ export interface components {
             signInCode: boolean;
             starterPlan: boolean;
             openSignup: boolean;
+            deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {
             /** @enum {string} */
@@ -36309,6 +36509,7 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"];
             partnerCode?: string;
+            turnstileToken?: string;
         };
         PartnerView: {
             termsAccepted: boolean;
@@ -38090,6 +38291,11 @@ export interface components {
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             occurredOn: string;
+            /**
+             * @description MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime: string | null;
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
             currency: components["schemas"]["Currency"];
@@ -39406,6 +39612,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.
+             */
+            uploadBatchId: string | null;
             reading: components["schemas"]["ReceiptReading"];
         };
         /**
@@ -39489,6 +39700,19 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
                 confidence: number;
             };
+            time?: {
+                /** @example 14:32 */
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                confidence: number;
+            };
+            documentNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                confidence: number;
+            };
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {
@@ -39538,6 +39762,11 @@ export interface components {
             } | null;
             /** @description MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557. */
             allocationNumber?: string | null;
+            /**
+             * @description MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime?: string | null;
         };
         UpdateExpenseRequest: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today nor ten years (3660 days) after it: 422 DATE_INVALID with details.bound past or future. Checked only when it differs from the stored date. */
@@ -39563,6 +39792,11 @@ export interface components {
             } | null;
             /** @description MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557. */
             allocationNumber?: string | null;
+            /**
+             * @description MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime?: string | null;
         };
         ExpenseMovePreview: {
             changes: components["schemas"]["ExpenseMoveChange"][];
@@ -41414,10 +41648,10 @@ export interface components {
             /** Format: uuid */
             receiptId: string;
             /**
-             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read.
+             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read.
              * @enum {string}
              */
-            phase?: "ocr" | "ai";
+            phase?: "ocr" | "ai" | "hash";
         };
         StatementRead: {
             /** Format: uuid */
@@ -41727,6 +41961,11 @@ export interface components {
             mimeType: components["schemas"]["AttachmentMimeType"];
             sizeBytes: number;
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
+            /**
+             * Format: uuid
+             * @description MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092.
+             */
+            batchId?: string;
             capture?: components["schemas"]["ReceiptCapture"];
         };
         /**
@@ -41808,6 +42047,11 @@ export interface components {
             } | null;
             /** @description MUT-557: the invoice's allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557. */
             allocationNumber?: string | null;
+            /**
+             * @description MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.
+             * @example 14:32
+             */
+            occurredTime?: string | null;
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
         };
         /** @description The expense with its READY receipts (the filed one among them), and the filed receipt */
@@ -43323,6 +43567,27 @@ export interface components {
             on: boolean;
         };
         OfferMail: {
+            on: boolean;
+        };
+        MailPrefs: {
+            accountantNotices: components["schemas"]["OfferMail"];
+            periodNotices: components["schemas"]["OfferMail"];
+            dailyCheckin: components["schemas"]["OfferMail"];
+        };
+        MailCategoryState: {
+            /** @enum {string} */
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            on: boolean;
+        };
+        MailPrefChange: {
+            /** @enum {string} */
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            on: boolean;
+        };
+        MailCategoryOffRequest: {
+            token: string;
+            /** @enum {string} */
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
             on: boolean;
         };
         Unsubscribed: {

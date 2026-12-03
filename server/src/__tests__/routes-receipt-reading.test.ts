@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp } from '../app.js';
@@ -5,7 +6,7 @@ import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { HttpOcrClient, OcrReadError, type OcrClient, type OcrReadInput, type OcrResult } from '../receipts/ocr-client.js';
-import { InlineDispatcher, type ReadDispatcher } from '../receipts/reading/dispatcher.js';
+import { InlineDispatcher, type ReadDispatcher, type ReadPhase } from '../receipts/reading/dispatcher.js';
 import { googleOidcVerifier } from '../receipts/reading/oidc.js';
 import { MAX_READ_ATTEMPTS, READ_GIVE_UP_MS, READ_LEASE_MS } from '../receipts/reading/reader.js';
 import { receipt, REG_VALID_COMPANY } from '../receipts/extract/__tests__/fixtures.js';
@@ -57,9 +58,12 @@ class FakeOcr implements OcrClient {
 class RecordingDispatcher implements ReadDispatcher {
   readonly asked: string[] = [];
   fail = false;
-  async enqueue(receiptId: string, attempt: number): Promise<void> {
+  /** MUT-1092: the hash-only job's asks, kept apart so `asked` stays the OCR reads. */
+  readonly hashed: string[] = [];
+  async enqueue(receiptId: string, attempt: number, phase?: ReadPhase): Promise<void> {
     if (this.fail) throw new Error('Cloud Tasks unavailable');
-    this.asked.push(`${receiptId}-${attempt}`);
+    if (phase === 'hash') this.hashed.push(receiptId);
+    else this.asked.push(`${receiptId}-${attempt}`);
   }
 }
 
@@ -620,5 +624,72 @@ describe('MUT-503 (D6): a receipt moved to another profile while it is being rea
     h.storage.objects.delete((await stored(h, orgId, done.id)).storageKey);
     expect(await read(await job(h, { receiptId: done.id }))).toEqual({ status: 'failed' });
     expect(await stored(h, orgId, done.id)).toMatchObject({ readStatus: 'FAILED', readFailReason: 'missing' });
+  });
+});
+
+/** MUT-1092 (epic MUT-1055): the content hash and the upload batch id. The uploaded bytes are [1, 2, 3] (see `upload`). */
+describe('MUT-1092: content hash and upload batch id', () => {
+  const SHA = createHash('sha256').update(new Uint8Array([1, 2, 3])).digest('hex');
+  const BATCH = '5d0c1a52-1f6e-4a5e-9a52-0b0c2f7f6a11';
+
+  it('the read stores the SHA-256 of the stored bytes, once; a re-read leaves it', async () => {
+    const { h, orgId, as } = await setup();
+    const done = await upload(h, as);
+    await idle(h);
+    const after = await stored(h, orgId, done.id);
+    expect(after.contentSha256).toBe(SHA);
+    expect(await h.store.expenseReceipts.setContentHash(done.id, 'f'.repeat(64))).toBe(false);
+    expect((await stored(h, orgId, done.id)).contentSha256).toBe(SHA);
+    // never on a log line, never on the wire
+    expect(h.logs.lines.some((l) => l.includes(SHA))).toBe(false);
+    expect(JSON.stringify(await read(await h.app.request(`/v1/receipts/${done.id}`, { headers: as })))).not.toContain(SHA);
+  });
+
+  it('a receipt no OCR read is coming for (a complete suggestion: SKIPPED) is hashed by the hash phase', async () => {
+    const { h, orgId, as } = await setup({ dispatcher: 'recording' });
+    const f = (value: string) => ({ value, source: 'ocr', confidence: 0.9 });
+    const full = { readerVersion: 'phone-1', date: f('2026-10-28'), totalMinor: f('100'), currency: f('ILS'), vatMinor: f('15'), vatRateBasisPoints: { value: 1800, source: 'ocr', confidence: 0.9 }, vendorName: f('Cafe'), registrationNo: f(REG_VALID_COMPANY), phone: f('03-1234567'), email: f('a@b.co') };
+    const done = await upload(h, as, { ...FILE, suggested: full });
+    expect((await stored(h, orgId, done.id)).readStatus).toBe('SKIPPED');
+    const dispatcher = h.dispatcher as RecordingDispatcher;
+    expect(dispatcher.asked).toEqual([]);
+    expect(dispatcher.hashed).toEqual([done.id]);
+    expect(await read(await job(h, { receiptId: done.id, phase: 'hash' }))).toEqual({ status: 'done' });
+    expect((await stored(h, orgId, done.id)).contentSha256).toBe(SHA);
+    // idempotent: a second run finds it hashed
+    expect(await read(await job(h, { receiptId: done.id, phase: 'hash' }))).toEqual({ status: 'none' });
+  });
+
+  it('the hash phase answers none for a deleted or missing receipt, and needs the job token like every phase', async () => {
+    const { h } = await setup({ dispatcher: 'recording' });
+    expect(await read(await job(h, { receiptId: '00000000-0000-4000-8000-000000000000', phase: 'hash' }))).toEqual({ status: 'none' });
+    expect((await job(h, { receiptId: '00000000-0000-4000-8000-000000000000', phase: 'hash' }, {})).status).toBe(401);
+  });
+
+  it('listUnhashed pages live READY receipts without a hash (the backfill)', async () => {
+    const { h, orgId, as } = await setup({ dispatcher: 'recording' });
+    const a = await upload(h, as);
+    const b = await upload(h, as);
+    await h.store.expenseReceipts.setContentHash(a.id, SHA);
+    const rest = await h.store.expenseReceipts.listUnhashed(10);
+    expect(rest.map((r) => r.id)).toEqual([b.id]);
+    expect(await h.store.expenseReceipts.listUnhashed(10, b.id)).toEqual([]);
+    void orgId;
+  });
+
+  it('POST /v1/receipts/uploads keeps the batchId, and the receipt says it', async () => {
+    const { h, orgId, as } = await setup({ dispatcher: 'recording' });
+    const withBatch = await upload(h, as, { ...FILE, batchId: BATCH });
+    expect(withBatch.uploadBatchId).toBe(BATCH);
+    expect((await stored(h, orgId, withBatch.id)).uploadBatchId).toBe(BATCH);
+    const library = await read(await h.app.request('/v1/receipts', { headers: as }));
+    expect(library.items.find((i: Loose) => i.id === withBatch.id).uploadBatchId).toBe(BATCH);
+  });
+
+  it('without a batchId the receipt has none; a batchId that is not a uuid is a 422', async () => {
+    const { h, as } = await setup({ dispatcher: 'recording' });
+    expect((await upload(h, as)).uploadBatchId).toBeNull();
+    const bad = await h.app.request('/v1/receipts/uploads', json({ ...FILE, batchId: 'not-a-uuid' }, { ...as, ...idem() }));
+    expect(bad.status).toBe(422);
   });
 });

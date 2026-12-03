@@ -42,7 +42,7 @@ export function reportingRhythmRoutes(options: { store: LedgerStore }): OpenAPIH
       tags: ['Reminders'],
       summary: 'Say how often your accountant wants your records (MUT-603)',
       description:
-        'MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.243.0-mut603.',
+        'MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema, body: { required: true, content: { 'application/json': { schema: SetReportingRhythmRequestSchema } } } },
       responses: {
