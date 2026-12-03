@@ -139,9 +139,9 @@
       "category": "UTILITY",
       "categoryNote": "A service notice about when the client can reach the office, tied to their ongoing account.",
       "bodies": {
-        "ar": "{{1}} مغلق يوم {{2}}. نعود في اليوم التالي.",
-        "en": "{{1}} is closed on {{2}}. We're back the next day.",
-        "he": "{{1}} סגור ב{{2}}. נחזור למחרת."
+        "ar": "إشعار: {{1}} مغلق يوم {{2}}. نعود في اليوم التالي.",
+        "en": "Notice: {{1}} is closed on {{2}}. We're back the next day.",
+        "he": "הודעה: {{1}} סגור ב{{2}}. נחזור למחרת."
       },
       "variables": [
         "officeName",

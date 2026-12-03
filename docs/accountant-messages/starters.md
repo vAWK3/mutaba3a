@@ -19,7 +19,7 @@ Status: **draft, waiting for Basel's sign-off** (release gate for `ACCOUNTANT_ME
 
 Notes for sign-off:
 
-* `officeClosed`: there is no date variable by design. The accountant types the date where the `…` is. In the Meta version the date is a free-text variable (`manualVariables: ["closureDate"]`) the accountant fills at send time.
+* `officeClosed`: there is no date variable by design. The accountant types the date where the `…` is. In the Meta version the date is a free-text variable (`manualVariables: ["closureDate"]`) the accountant fills at send time, and the body opens with "Notice:" because Meta refuses a body that starts with a variable.
 * Hebrew is written gender-neutral (infinitive "נא לשלוח", no gendered address), per ADR-376 D15. It was written natively, not translated word for word; please read it.
 * English "Happy holidays" is generic on purpose; the Arabic greeting is the common seasonal phrase, not tied to one holiday.
 
