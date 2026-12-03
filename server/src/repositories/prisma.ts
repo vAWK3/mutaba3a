@@ -4169,6 +4169,15 @@ export class PrismaLedgerStore implements LedgerStore {
         return { receivable, credit };
       });
     },
+    // MUT-1199: one query; credits that take VAT off a live receivable, by their own effective date.
+    creditsIn: async (organizationId, from, to) => {
+      const rows = await this.prisma.receivableCredit.findMany({
+        where: { organizationId, effectiveDate: { gte: from, lte: to }, vatMinor: { gt: 0n }, receivable: { deletedAt: null } },
+        include: { receivable: { select: { id: true, currency: true, title: true, customerId: true, projectId: true } } },
+        orderBy: [{ effectiveDate: 'asc' }, { id: 'asc' }],
+      });
+      return rows.map(({ receivable, ...credit }) => ({ credit, receivable }));
+    },
     listCredits: (organizationId, receivableId) => this.prisma.receivableCredit.findMany({ where: { organizationId, receivableId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
     // MUT-478: six queries, each filtered through its parent's (organizationId, customerId) index; never one per row. One
     // REPEATABLE READ snapshot, so a payment and the charge it pays, committed together between two reads, never land on

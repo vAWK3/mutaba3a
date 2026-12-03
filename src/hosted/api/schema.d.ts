@@ -29656,7 +29656,7 @@ export interface paths {
         };
         /**
          * VAT for your accountant: on sales, on purchases and the difference, per currency (MUT-313)
-         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period. On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
+         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period, less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
          */
         get: {
             parameters: {
@@ -29709,7 +29709,7 @@ export interface paths {
         };
         /**
          * The rows behind one side of the VAT summary, in one currency (MUT-313)
-         * @description Newest first, keyset-paged. `side` output lists receivables, input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
+         * @description Newest first, keyset-paged. `side` output lists receivables and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
          */
         get: {
             parameters: {
@@ -51918,7 +51918,7 @@ export interface components {
         };
         VatSummaryBlock: {
             currency: components["schemas"]["Currency"];
-            /** @description VAT on sales: the VAT of the receivables posted in the period */
+            /** @description VAT on sales: the VAT of the receivables posted in the period, less the VAT of the receivable credit notes issued in it (MUT-1199) */
             outputVat: string;
             /** @description VAT on purchases: bills by issue date plus approved expenses that no bill payment posted */
             inputVat: string;
@@ -51932,8 +51932,11 @@ export interface components {
             nextCursor: string | null;
         };
         VatSummaryRow: {
-            /** @enum {string} */
-            kind: "receivable" | "bill" | "expense";
+            /**
+             * @description `credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.294.0-mut1199.
+             * @enum {string}
+             */
+            kind: "receivable" | "credit" | "bill" | "expense";
             /** Format: uuid */
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

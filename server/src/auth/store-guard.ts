@@ -327,6 +327,7 @@ export const STORE_ACCESS: StoreAccess = {
     countOutstandingByProject: 'read',
     credit: { write: 'payments' },
     listCredits: 'read',
+    creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.
     createAdjustment: { write: 'payments' },
     softDeleteAdjustment: { write: 'payments' },

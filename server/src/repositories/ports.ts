@@ -1623,6 +1623,12 @@ export interface PeriodSourceRows {
 /** MUT-643: the refund fields a ledger line reads (`statements/lines.ts`). */
 export type LedgerRefundRow = Pick<RefundRecord, 'id' | 'customerId' | 'currency' | 'amountMinor' | 'refundedOn' | 'createdAt' | 'issuedDocumentId' | 'method' | 'reference'>;
 
+/** MUT-1199: a credit with the fields of its receivable the VAT summary lists. */
+export interface CreditInPeriod {
+  credit: CreditRecord;
+  receivable: Pick<ReceivableRecord, 'id' | 'currency' | 'title' | 'customerId' | 'projectId'>;
+}
+
 export interface ReceivableRepository {
   getById(organizationId: string, id: string): Promise<ReceivableRecord | null>;
   /** In the order of `ids`; unknown or foreign ids are skipped. */
@@ -1643,6 +1649,12 @@ export interface ReceivableRepository {
   /** Appends a credit and moves credited_minor / status atomically; throws InsufficientCapacity if it exceeds the outstanding (M4). */
   credit(organizationId: string, receivableId: string, input: CreditInput, at: Date): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
+  /**
+   * MUT-1199: the credits whose `effectiveDate` falls in [from, to] on this profile's live receivables, with the VAT
+   * (`vatMinor` above zero) they take off, oldest first by (effectiveDate, id). One query; the VAT summary nets them
+   * from sales VAT in the period they are issued.
+   */
+  creditsIn(organizationId: string, from: IsoDate, to: IsoDate): Promise<CreditInPeriod[]>;
   /**
    * MUT-478: everything a customer statement reads for one currency, in a fixed number of queries (never one per
    * row): the customer's live receivables, their credits, its payments of any status with every allocation they made,
