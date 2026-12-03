@@ -177,6 +177,8 @@ import type {
   PushDeviceRepository,
   BankStatementReadRecord,
   BankStatementReadRepository,
+  StatementChoiceRecord,
+  StatementRowKeyRecord,
   FeaturesRepository,
   OAuthAuthorizationRequestRecord,
   ExternalIdentityRecord,
@@ -5921,12 +5923,43 @@ export class MemoryLedgerStore implements LedgerStore {
 
   // ---- MUT-791: bank statement reads ----
   private readonly statementReadMap = new Map<string, BankStatementReadRecord>();
+  /** MUT-792: readId → rowKey → choice. Dropped with the read. */
+  private readonly statementChoiceMap = new Map<string, Map<string, StatementChoiceRecord>>();
+  /** MUT-792: `${organizationId}:${rowKeySha256}`. */
+  private readonly statementRowKeyMap = new Map<string, StatementRowKeyRecord & { organizationId: string; entryId: string | null; confirmedAt: Date }>();
 
   private statementReadCopy(r: BankStatementReadRecord): BankStatementReadRecord {
     return { ...r, windows: structuredClone(r.windows), result: r.result ? structuredClone(r.result) : null };
   }
 
   readonly bankStatementReads: BankStatementReadRepository = {
+    choices: async (readId) => [...(this.statementChoiceMap.get(readId)?.values() ?? [])].map((c) => ({ ...c, link: c.link ? { ...c.link } : null })),
+    saveChoices: async (organizationId, readId, expectedVersion, changes, _by, at) => {
+      const r = this.statementReadMap.get(readId);
+      if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
+      if (r.status !== 'DONE' && r.status !== 'REVIEW') return { kind: 'not_ready', record: this.statementReadCopy(r) };
+      if (r.version !== expectedVersion) return { kind: 'stale', record: this.statementReadCopy(r) };
+      const rows = this.statementChoiceMap.get(readId) ?? new Map<string, StatementChoiceRecord>();
+      for (const change of changes) {
+        if (change.value === null) rows.delete(change.rowKey);
+        else rows.set(change.rowKey, { rowKey: change.rowKey, ...structuredClone(change.value), updatedAt: at });
+      }
+      this.statementChoiceMap.set(readId, rows);
+      Object.assign(r, { status: 'REVIEW', version: r.version + 1, updatedAt: at });
+      return { kind: 'saved', record: this.statementReadCopy(r) };
+    },
+    priorRowKeys: async (organizationId, hashes) =>
+      hashes.flatMap((h) => {
+        const row = this.statementRowKeyMap.get(`${organizationId}:${h}`);
+        return row ? [{ rowKeySha256: row.rowKeySha256, statementMonth: row.statementMonth, entryKind: row.entryKind }] : [];
+      }),
+    recordRowKeys: async (organizationId, rows, at) => {
+      for (const row of rows) this.statementRowKeyMap.set(`${organizationId}:${row.rowKeySha256}`, { ...row, organizationId, confirmedAt: at });
+    },
+    accountTails: async (organizationId, exceptReadId) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.organizationId === organizationId && r.id !== exceptReadId && r.result?.accountTail)
+        .map((r) => r.result!.accountTail as string),
     create: async (input) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('bank_statement_reads.organizationId');
       const live = [...this.statementReadMap.values()].find(
@@ -5991,6 +6024,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.statementReadMap.get(id);
       if (!r || r.organizationId !== organizationId) return null;
       this.statementReadMap.delete(id);
+      this.statementChoiceMap.delete(id);
       return this.statementReadCopy(r);
     },
   };
