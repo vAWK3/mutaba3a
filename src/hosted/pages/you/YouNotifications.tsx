@@ -1,4 +1,5 @@
 import { DailyCheckinGroup } from '../../components/DailyCheckinGroup';
+import { AccountantMessageMutes } from '../../components/AccountantMessageMutes';
 import { MailPrefsGroup } from '../../components/MailPrefsGroup';
 import { PhoneRemindersGroup } from '../../components/PhoneRemindersGroup';
 
@@ -11,6 +12,7 @@ export function YouNotifications() {
     <>
       <PhoneRemindersGroup />
       <MailPrefsGroup />
+      <AccountantMessageMutes />
       <DailyCheckinGroup />
     </>
   );

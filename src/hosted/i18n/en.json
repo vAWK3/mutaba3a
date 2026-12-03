@@ -5441,6 +5441,178 @@
       "changePassword": "Change password",
       "itWasMe": "It was me"
     },
+    "msg": {
+      "title": "Messages",
+      "tabs": {
+        "scheduled": "Scheduled",
+        "sent": "Sent",
+        "templates": "Templates"
+      },
+      "tpl": {
+        "mine": "My templates",
+        "ready": "Ready-made",
+        "new": "New message",
+        "use": "Use",
+        "copy": "Copy",
+        "edit": "Edit",
+        "archive": "Archive",
+        "empty": "No messages yet",
+        "copyReady": "Copy a ready-made message",
+        "edited": "Edited {date}",
+        "version": "Version {n}",
+        "loadFailed": "Couldn't load",
+        "retry": "Retry",
+        "archiveFailed": "Couldn't archive",
+        "archiveConfirm": "Archive this message?"
+      },
+      "ed": {
+        "name": "Name",
+        "insert": "Insert",
+        "body": "Text",
+        "preview": "Preview",
+        "previewFor": "For client",
+        "noClient": "Choose a client",
+        "missing": "{n} missing",
+        "save": "Save",
+        "saved": "Saved",
+        "failed": "Couldn't save",
+        "stale": "Changed in another window",
+        "reload": "Reload",
+        "noAmounts": "No amounts",
+        "tooLong": "Text is too long",
+        "needText": "Write some text"
+      },
+      "lang": {
+        "ar": "العربية",
+        "en": "English",
+        "he": "עברית"
+      },
+      "var": {
+        "clientName": "Client name",
+        "businessName": "Business name",
+        "accountantName": "Accountant name",
+        "officeName": "Office name",
+        "vatPeriod": "VAT period",
+        "vatDueDate": "VAT due date"
+      },
+      "send": {
+        "cta": "Send a message",
+        "step": "Step {n} of 4",
+        "write": "Write a message",
+        "back": "Back",
+        "next": "Next",
+        "close": "Close",
+        "now": "Send now",
+        "schedule": "Schedule",
+        "day": "Day",
+        "time": "Time",
+        "button": "Send to {n} clients",
+        "scheduleButton": "Schedule for {n} clients",
+        "nobody": "No one to send to",
+        "failed": "Not sent. Try again",
+        "limit": "This month's message limit reached: {n} of {cap}",
+        "rate": "Too many sends today",
+        "timeBad": "Choose another time"
+      },
+      "step": {
+        "1": "Message",
+        "2": "Who",
+        "3": "Check",
+        "4": "Send"
+      },
+      "who": {
+        "all": "All clients",
+        "pick": "Choose clients",
+        "period": "By VAT period",
+        "noReceipts": "Haven't sent receipts",
+        "count": "Clients: {n}",
+        "none": "No clients here",
+        "kind": {
+          "MONTHLY": "Monthly",
+          "BIMONTHLY": "Every two months",
+          "YEARLY": "Yearly"
+        }
+      },
+      "check": {
+        "missing": "Missing details",
+        "leaveOut": "Leave out",
+        "sendAnyway": "Send anyway",
+        "capUse": "{n} of {cap} this month",
+        "today": "Already messaged today",
+        "week": "Already messaged this week",
+        "channels": "App {app} · Notification {push} · Email {email}",
+        "changed": "The count changed",
+        "of": "{n} / {total}",
+        "prev": "Previous",
+        "nextClient": "Next"
+      },
+      "sent": {
+        "empty": "No messages sent yet"
+      },
+      "scheduled": {
+        "empty": "No scheduled messages"
+      },
+      "list": {
+        "clients": "Clients: {n}"
+      },
+      "cancel": {
+        "action": "Cancel send",
+        "confirm": "Cancel this send?",
+        "keep": "Keep",
+        "failed": "Couldn't cancel"
+      },
+      "status": {
+        "PENDING": "Pending",
+        "SENT": "Sent",
+        "FAILED": "Failed",
+        "SKIPPED": "Skipped",
+        "CANCELLED": "Cancelled",
+        "SENDING": "Sending"
+      },
+      "detail": {
+        "read": "Read",
+        "retry": "Retry",
+        "retryFailed": "Couldn't retry"
+      },
+      "channel": {
+        "app": "App",
+        "push": "Notification",
+        "email": "Email",
+        "whatsapp": "WhatsApp"
+      },
+      "reason": {
+        "MUTED": "Muted",
+        "NO_DEVICE": "No device",
+        "NO_EMAIL": "No email",
+        "HAS_PUSH": "Notified",
+        "MAIL_OFF": "Email off",
+        "INACTIVE": "Inactive",
+        "GRANT_ENDED": "No longer shared",
+        "SUPPRESSED": "Email bounced",
+        "PROVIDER_ERROR": "Send error",
+        "INTERRUPTED": "Interrupted",
+        "QUIET_HOURS_DEFERRED": "At 08:30"
+      },
+      "client": {
+        "title": "From your accountant",
+        "empty": "No messages from your accountant",
+        "unread": "Unread",
+        "more": "More",
+        "back": "Messages",
+        "mute": "Email and WhatsApp",
+        "mutes": "Accountant messages",
+        "loadFailed": "Couldn't load",
+        "gone": "Message not found"
+      },
+      "mailOff": {
+        "ask": "Stop emails from {name}?",
+        "stop": "Stop these emails",
+        "done": "Emails from {name} stopped",
+        "on": "Turn back on",
+        "onDone": "Emails from {name} are back on",
+        "broken": "This link no longer works"
+      }
+    },
     "approval": {
       "tab": "To approve",
       "tabCount": "To approve · {count}",

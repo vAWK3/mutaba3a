@@ -24,6 +24,11 @@ import { CustomerDrawer } from './CustomerDrawer';
 import { DeskActivating } from './DeskActivating';
 import { DeskBadge, ViaLinkBadge } from './DeskBadge';
 import { PartnerTab } from './PartnerTab';
+import { MessagesTab } from './messages/MessagesTab';
+import { TemplateEditor } from './messages/TemplateEditor';
+import { SendFlow } from './messages/SendFlow';
+import { SendDetail } from './messages/SendLists';
+import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { Scene as VatScene } from '../../components/Scene';
 import { VatPeriodDrawer } from './VatPeriodDrawer';
@@ -109,6 +114,9 @@ export function ClientBooksPage() {
   // deep links. Anyone else (or the program off) has no tab, and `?view=partner` falls back to Clients.
   const isPartner = me.user.partner === true;
   const partnerView = isPartner && search.view === 'partner';
+  // MUT-982 (design A): the Messages tab, only while the server's switch is on and this person is an accountant.
+  const messagesOn = useAccountantMessagesOn(isAccountantRole(me)).data != null;
+  const messagesView = messagesOn && search.view === 'messages';
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
@@ -185,15 +193,44 @@ export function ClientBooksPage() {
   return (
     <div className="hp-desk">
       <PageHeader title={t('hosted.clientBooks.title')}>
-        {!partnerView && rows.length > 0 && (
+        {!partnerView && !messagesView && rows.length > 0 && (
           <div className="hp-search">
             <SearchInput value={query} onChange={setQuery} placeholder={t('hosted.clientBooks.search')} />
           </div>
         )}
-        {!partnerView && addButton}
+        {!partnerView && messagesOn && (
+          <Button type="button" variant={messagesView ? 'primary' : 'secondary'} onClick={() => goTo({ ...(messagesView ? { view: 'messages' as const, tab: search.tab ?? 'sent' } : {}), send: true })} data-testid="send-message-button">
+            {t('hosted.msg.send.cta')}
+          </Button>
+        )}
+        {!partnerView && !messagesView && addButton}
       </PageHeader>
-      {isPartner && <ClientBooksTabs partner={partnerView} clients={books.data ? rows.length : null} onPick={(partner) => goTo(partner ? { view: 'partner' } : {})} />}
-      {partnerView ? <PartnerTab /> : clientsView}
+      {(isPartner || messagesOn) && (
+        <ClientBooksTabs
+          view={partnerView ? 'partner' : messagesView ? 'messages' : 'clients'}
+          partner={isPartner}
+          messages={messagesOn}
+          clients={books.data ? rows.length : null}
+          onPick={(view) => goTo(view === 'clients' ? {} : view === 'partner' ? { view: 'partner' } : { view: 'messages', tab: 'templates' })}
+        />
+      )}
+      {partnerView ? <PartnerTab /> : messagesView ? <MessagesTab tab={search.tab ?? 'templates'} goTo={goTo} /> : clientsView}
+      {messagesOn && search.send && (
+        <SendFlow
+          tpl={search.tpl}
+          onClose={() => goTo(messagesView ? { view: 'messages', tab: search.tab ?? 'sent' } : {}, true)}
+          onSent={(scheduled) => goTo({ view: 'messages', tab: scheduled ? 'scheduled' : 'sent' }, true)}
+        />
+      )}
+      {messagesView && search.msg && <SendDetail key={search.msg} id={search.msg} onClose={() => goTo({ view: 'messages', tab: 'sent' }, true)} />}
+      {messagesView && search.template && (
+        <TemplateEditor
+          key={search.template}
+          id={search.template}
+          onClose={() => goTo({ view: 'messages', tab: search.tab ?? 'templates' }, true)}
+          onSaved={(saved) => goTo({ view: 'messages', tab: 'templates', template: saved }, true)}
+        />
+      )}
     </div>
   );
 }
@@ -202,17 +239,36 @@ export function ClientBooksPage() {
  * MUT-583 (design A): Clients · {n} | Partner under the title, for partners only. Tabs that change the URL
  * (`?view=partner`), 44 px tall, with press feedback; the selected one is `aria-selected`.
  */
-function ClientBooksTabs({ partner, clients, onPick }: { partner: boolean; clients: number | null; onPick: (partner: boolean) => void }) {
+function ClientBooksTabs({
+  view,
+  partner,
+  messages,
+  clients,
+  onPick,
+}: {
+  view: 'clients' | 'messages' | 'partner';
+  partner: boolean;
+  messages: boolean;
+  clients: number | null;
+  onPick: (view: 'clients' | 'messages' | 'partner') => void;
+}) {
   const { t } = useLanguage();
   return (
     <div className="hp-tabs hp-client-books-tabs" role="tablist" aria-label={t('hosted.clientBooks.title')}>
-      <button type="button" role="tab" className="hp-tab press" aria-selected={!partner} onClick={() => onPick(false)}>
+      <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'clients'} onClick={() => onPick('clients')}>
         {t('hosted.clientBooks.tabs.clients')}
         {clients !== null && <span className="hp-tab-count"> · {clients}</span>}
       </button>
-      <button type="button" role="tab" className="hp-tab press" aria-selected={partner} onClick={() => onPick(true)} data-testid="partner-tab-button">
-        {t('hosted.clientBooks.tabs.partner')}
-      </button>
+      {messages && (
+        <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'messages'} onClick={() => onPick('messages')} data-testid="messages-tab-button">
+          {t('hosted.msg.title')}
+        </button>
+      )}
+      {partner && (
+        <button type="button" role="tab" className="hp-tab press" aria-selected={view === 'partner'} onClick={() => onPick('partner')} data-testid="partner-tab-button">
+          {t('hosted.clientBooks.tabs.partner')}
+        </button>
+      )}
     </div>
   );
 }

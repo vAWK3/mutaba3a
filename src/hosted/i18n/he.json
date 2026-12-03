@@ -5554,6 +5554,178 @@
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
     },
+    "msg": {
+      "title": "הודעות",
+      "tabs": {
+        "scheduled": "מתוזמנות",
+        "sent": "נשלחו",
+        "templates": "תבניות"
+      },
+      "tpl": {
+        "mine": "שלי",
+        "ready": "מוכנות",
+        "new": "הודעה חדשה",
+        "use": "שימוש",
+        "copy": "העתקה",
+        "edit": "עריכה",
+        "archive": "העברה לארכיון",
+        "empty": "אין הודעות עדיין",
+        "copyReady": "העתקת הודעה מוכנה",
+        "edited": "נערכה ב-{date}",
+        "version": "גרסה {n}",
+        "loadFailed": "הטעינה נכשלה",
+        "retry": "ניסיון חוזר",
+        "archiveFailed": "ההעברה לארכיון נכשלה",
+        "archiveConfirm": "להעביר את ההודעה לארכיון?"
+      },
+      "ed": {
+        "name": "שם",
+        "insert": "הוספה",
+        "body": "טקסט",
+        "preview": "תצוגה מקדימה",
+        "previewFor": "ללקוח",
+        "noClient": "בחירת לקוח",
+        "missing": "חסרים {n}",
+        "save": "שמירה",
+        "saved": "נשמרה",
+        "failed": "השמירה נכשלה",
+        "stale": "השתנתה בחלון אחר",
+        "reload": "רענון",
+        "noAmounts": "ללא סכומים",
+        "tooLong": "הטקסט ארוך מדי",
+        "needText": "יש לכתוב טקסט"
+      },
+      "lang": {
+        "ar": "العربية",
+        "en": "English",
+        "he": "עברית"
+      },
+      "var": {
+        "clientName": "שם הלקוח",
+        "businessName": "שם העסק",
+        "accountantName": "שם רואה החשבון",
+        "officeName": "שם המשרד",
+        "vatPeriod": "תקופת מע״מ",
+        "vatDueDate": "מועד דיווח מע״מ"
+      },
+      "send": {
+        "cta": "שליחת הודעה",
+        "step": "שלב {n} מתוך 4",
+        "write": "כתיבת הודעה",
+        "back": "חזרה",
+        "next": "הבא",
+        "close": "סגירה",
+        "now": "שליחה עכשיו",
+        "schedule": "תזמון",
+        "day": "יום",
+        "time": "שעה",
+        "button": "שליחה ל-{n} לקוחות",
+        "scheduleButton": "תזמון ל-{n} לקוחות",
+        "nobody": "אין למי לשלוח",
+        "failed": "לא נשלחה. נסו שוב",
+        "limit": "הגעתם למכסת ההודעות החודשית: {n} מתוך {cap}",
+        "rate": "יותר מדי שליחות היום",
+        "timeBad": "יש לבחור שעה אחרת"
+      },
+      "step": {
+        "1": "הודעה",
+        "2": "למי",
+        "3": "בדיקה",
+        "4": "שליחה"
+      },
+      "who": {
+        "all": "כל הלקוחות",
+        "pick": "בחירת לקוחות",
+        "period": "לפי תקופת מע״מ",
+        "noReceipts": "לא שלחו קבלות",
+        "count": "לקוחות: {n}",
+        "none": "אין כאן לקוחות",
+        "kind": {
+          "MONTHLY": "חודשי",
+          "BIMONTHLY": "דו-חודשי",
+          "YEARLY": "שנתי"
+        }
+      },
+      "check": {
+        "missing": "חסרים פרטים",
+        "leaveOut": "להשמיט",
+        "sendAnyway": "לשלוח בכל זאת",
+        "capUse": "{n} מתוך {cap} החודש",
+        "today": "כבר קיבלו הודעה היום",
+        "week": "כבר קיבלו הודעות השבוע",
+        "channels": "אפליקציה {app} · התראה {push} · מייל {email}",
+        "changed": "המספר השתנה",
+        "of": "{n} / {total}",
+        "prev": "הקודם",
+        "nextClient": "הבא"
+      },
+      "sent": {
+        "empty": "עדיין לא נשלחו הודעות"
+      },
+      "scheduled": {
+        "empty": "אין הודעות מתוזמנות"
+      },
+      "list": {
+        "clients": "לקוחות: {n}"
+      },
+      "cancel": {
+        "action": "ביטול שליחה",
+        "confirm": "לבטל את השליחה?",
+        "keep": "להשאיר",
+        "failed": "הביטול נכשל"
+      },
+      "status": {
+        "PENDING": "ממתין",
+        "SENT": "נשלח",
+        "FAILED": "נכשל",
+        "SKIPPED": "דולג",
+        "CANCELLED": "בוטל",
+        "SENDING": "בשליחה"
+      },
+      "detail": {
+        "read": "נקרא",
+        "retry": "ניסיון חוזר",
+        "retryFailed": "הניסיון החוזר נכשל"
+      },
+      "channel": {
+        "app": "אפליקציה",
+        "push": "התראה",
+        "email": "מייל",
+        "whatsapp": "WhatsApp"
+      },
+      "reason": {
+        "MUTED": "הושתק",
+        "NO_DEVICE": "אין מכשיר",
+        "NO_EMAIL": "אין מייל",
+        "HAS_PUSH": "נשלחה התראה",
+        "MAIL_OFF": "מייל כבוי",
+        "INACTIVE": "לא פעיל",
+        "GRANT_ENDED": "השיתוף הסתיים",
+        "SUPPRESSED": "המייל חזר",
+        "PROVIDER_ERROR": "שגיאת שליחה",
+        "INTERRUPTED": "הופסק",
+        "QUIET_HOURS_DEFERRED": "ב-08:30"
+      },
+      "client": {
+        "title": "מרואה החשבון",
+        "empty": "אין הודעות מרואה החשבון",
+        "unread": "לא נקראו",
+        "more": "עוד",
+        "back": "הודעות",
+        "mute": "מייל ו-WhatsApp",
+        "mutes": "הודעות מרואה החשבון",
+        "loadFailed": "הטעינה נכשלה",
+        "gone": "ההודעה לא נמצאה"
+      },
+      "mailOff": {
+        "ask": "להפסיק מיילים מ{name}?",
+        "stop": "הפסקת המיילים האלה",
+        "done": "המיילים מ{name} הופסקו",
+        "on": "הפעלה מחדש",
+        "onDone": "המיילים מ{name} חזרו",
+        "broken": "הקישור כבר לא פעיל"
+      }
+    },
     "approval": {
       "tab": "לאישור",
       "tabCount": "לאישור · {count}",

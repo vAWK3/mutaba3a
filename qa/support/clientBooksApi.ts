@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, QA_TERMS_VERSION, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
 import { STORAGE } from './portalApi';
+import type { MessagesStub } from './messagesStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -156,6 +157,8 @@ export interface ClientBooksOptions {
    * desk spec assumes; a client-book grant alone (`accountant: false`) opens no desk, corner or plan offer.
    */
   roles?: StubRoles;
+  /** MUT-982/983/984: the accountant message routes (qa/support/messagesStub.ts); absent = the switch is off and they answer 404. */
+  messages?: MessagesStub;
   /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
   features?: string[];
   /** MUT-996: another stub's routes (qa/support/payrollApi.ts) answered before this one's; null = not theirs. */
@@ -303,6 +306,16 @@ export class ClientBooksApi {
       this.signedIn = true;
       return json(this.me(language));
     }
+    // MUT-984: the email's mute page (public); 404 while no stub is mounted
+    if (key === 'POST /v1/mail-preferences/accountant-messages') return this.options.messages ? this.options.messages.byLink(body) : error(404, 'NOT_FOUND');
+    // MUT-982/983/984: accountant messages; 404 while no stub is mounted (ACCOUNTANT_MESSAGES off)
+    if (path.startsWith('/v1/clients/message') || path.startsWith('/v1/me/accountant-message') || path === '/v1/clients/messages' || path.startsWith('/v1/clients/messages/')) {
+      const stub = this.options.messages;
+      if (!stub) return error(404, 'NOT_FOUND');
+      if (method === 'PUT') stub.noteMute(body?.muted === true);
+      const active = this.clients.filter((c) => c.status === 'active').map((c) => c.profileId);
+      return stub.answer(method, path, body, headers, active) ?? stub.more(method, path, url.searchParams.get('state')) ?? error(404, 'NOT_FOUND');
+    }
     // MUT-768: the accountant's customers
     if (path.startsWith('/v1/accountant/customers')) return this.customerRoute(method, path, body);
     // MUT-783: the desk's VAT periods
@@ -341,6 +354,8 @@ export class ClientBooksApi {
       this.clients = this.clients.filter((c) => c.profileId !== id);
       return { status: 204, body: '' };
     }
+    // The phone reminders and mail groups on You › Notifications read these; this stub has none, so the group stays hidden (not an empty answer it would render).
+    if (['GET /v1/me/reminders', 'GET /v1/me/reminders/daily-checkin', 'GET /v1/me/mail-prefs', 'GET /v1/me/get-started'].includes(key)) return error(404, 'NOT_FOUND');
     const profile = headers['x-mutaba3a-profile'];
     if (profile && profile !== OFFICE_A) return this.clientRead(key, url, profile);
     // A share link's visitor
