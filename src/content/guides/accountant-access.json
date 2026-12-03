@@ -18,6 +18,9 @@
       "scene": "guide-accountant-3"
     }
   ],
-  "note": { "ar": "يمكنك إيقاف وصوله في أي وقت.", "en": "You can stop their access at any time." },
+  "note": {
+    "ar": "يمكنك إيقاف وصوله في أي وقت. وفي الصفحة نفسها يعطيك «تنزيل فترة» تقرير Excel والإيصالات في ملف zip. ويشارك «إنشاء رابط برمز» فترة دون دعوة: الرمز من 4 إلى 8 أرقام، أرسله بشكل منفصل عن الرابط، ويُقفل الرابط بعد 5 رموز خاطئة.",
+    "en": "You can stop their access at any time. On the same page, Download a period gives you the Excel report and the receipts as a zip. Create a link with a PIN shares a period without an invite: the PIN is 4 to 8 digits, send it separately from the link, and the link locks after 5 wrong PINs."
+  },
   "ifStuck": { "ar": "تبقى الدعوة سارية 14 يومًا. إن انتهت فأرسل دعوة جديدة.", "en": "The invite lasts 14 days. If it expires, invite again." }
 }
