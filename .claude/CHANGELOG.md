@@ -5,11 +5,11 @@
 
 ---
 
-## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189, epic MUT-977, API 1.294.0-mut1189) — TESTED (unit, Postgres)
+## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189 and MUT-1198, epic MUT-977, API 1.294.0-mut1189, contract 2.34.0) — TESTED (unit, Postgres)
 **Why:** MUT-982's AC says the test send reaches the accountant; MUT-981 did not ship the route, so the portal editor had no test button.
 - Server: `POST /v1/clients/messages/test` `{templateId[, version] | bodies, profileId, locale?}` fills the message for one readable client book and writes it to the accountant only: their own From your accountant list (`sendId` null), plus push with a phone, else email unless accountant mail is off. Goes at once (no quiet hours). No recipient rows, no cap use; 20 a day (429 RATE_LIMITED, counted apart from sends). Audit `accountant_message.test_sent` on the client book (ids only); the log line carries the message id only. New store method `accountantMessages.createTest` (memory and Postgres, one contract). No migration.
-- Portal: the button «أرسل لي تجربة», the event `acct_msg_test_sent` (contract) and the `templates-test-send` QA flow are the portal step that follows.
-- Tests: `routes-accountant-messages.test.ts` (new describe), `store-contract-accountant-messages.ts`, `route-security.test.ts`.
+- Portal (MUT-1198, same branch): the button «أرسل لي تجربة» under the editor's preview (needs a client and text; toast on success, error toast otherwise), the event `acct_msg_test_sent` (contract 2.34.0, portal, no properties) and the QA flow `templates-test-send` (stub route in `messagesStub.ts`).
+- Tests: `Messages.test.tsx`, `routes-accountant-messages.test.ts` (new describe), `store-contract-accountant-messages.ts`, `route-security.test.ts`.
 ## 2026-12-05 — VAT for your accountant: Firm › VAT (MUT-313, epic MUT-298, API 1.293.0-mut313, ADR-099 amendment "VAT summary") — TESTED (QA: unit, Postgres)
 **Why:** an owner or bookkeeper hands the accountant one summary per VAT period, with the rows behind each figure (Basel picked layout B, 2026-12-03).
 - Server: `GET /v1/summaries/vat` and `GET /v1/summaries/vat/rows` (`routes/vat-summary.ts`, `summaries/vat-summary.ts`); store windows `receivables.list` `postedFrom/postedTo` and `bills.list` `issuedFrom/issuedTo`. Invoice basis (D9): a half-paid bill's VAT counts once; no-VAT rows counted apart; waiting and rejected expenses left out. Amounts are decimal strings.

@@ -120,6 +120,34 @@ describe('the Messages tab', () => {
     expect(ORG_A).toBeTruthy();
   });
 
+  it('MUT-1198: Send me a test needs a client, posts the typed text to the test route only, and says so', async () => {
+    let posted: unknown = null;
+    let sends = 0;
+    const { user } = portal('/client-books', {
+      'GET /v1/clients/message-templates': () => ok({ items: [template({ bodies: { en: 'Hi, send receipts.' } })] }),
+      'POST /v1/clients/messages/preview': () => ok({ locale: 'en', text: 'Hi Rana, send receipts.', missing: [] }),
+      'POST /v1/clients/messages/test': (request) => {
+        posted = request.body;
+        return ok({ messageId: '11111111-1111-4111-8111-111111111111', locale: 'en', missing: [], channels: ['app', 'email'] }, 201);
+      },
+      'POST /v1/clients/messages': () => {
+        sends += 1;
+        return ok({}, 201);
+      },
+    });
+    trackPortal.mockClear();
+    await user.click(await screen.findByTestId('messages-tab-button'));
+    await user.click(await screen.findByText('Receipts'));
+    const button = await screen.findByTestId('msg-test-send');
+    expect(button).toBeDisabled();
+    await user.selectOptions(await screen.findByLabelText('For client'), STUDIO);
+    await user.click(button);
+    expect(await screen.findByText('Test sent')).toBeInTheDocument();
+    expect(posted).toEqual({ profileId: STUDIO, locale: 'en', bodies: { en: 'Hi, send receipts.' } });
+    expect(sends).toBe(0);
+    expect(trackPortal).toHaveBeenCalledWith('acct_msg_test_sent', {});
+  });
+
   it('says so when the template changed in another window', async () => {
     const { user } = portal('/client-books', {
       'GET /v1/clients/message-templates': () => ok({ items: [template()] }),
