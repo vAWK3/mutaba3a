@@ -155,10 +155,10 @@ describe('PrivacyPolicyPage', () => {
     renderPage('en');
     const body = (name: RegExp) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
     const usage = body(/Anonymous usage counts/);
-    expect(usage).toMatch(/The hosted portal asks you once/);
+    expect(usage).toMatch(/If you share from the hosted portal, it sends a short note/);
     expect(usage).toMatch(/turn it off from the account menu/);
     // The portal sentence sits before the closing paragraph
-    expect(usage.indexOf('The hosted portal asks you once')).toBeLessThan(usage.indexOf('These counts are used only'));
+    expect(usage.indexOf('If you share from the hosted portal')).toBeLessThan(usage.indexOf('These counts are used only'));
     expect(body(/What reaches the network/)).toMatch(/hosted portal connects to MTB3A's servers and, if you turned on anonymous usage, to PostHog/);
   });
 
@@ -166,9 +166,9 @@ describe('PrivacyPolicyPage', () => {
     renderPage('en');
     const body = (name: RegExp) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
     const usage = body(/Anonymous usage counts/);
-    expect(usage).toMatch(/The iPhone and Android apps ask you once/);
+    expect(usage).toMatch(/If you share from the iPhone or Android apps, they send a short note/);
     expect(usage).toMatch(/If you turn it off in Settings/);
-    expect(usage.indexOf('The iPhone and Android apps ask you once')).toBeLessThan(usage.indexOf('These counts are used only'));
+    expect(usage.indexOf('If you share from the iPhone or Android apps')).toBeLessThan(usage.indexOf('These counts are used only'));
     const network = body(/What reaches the network/);
     expect(network).toMatch(/The mobile apps connect to MTB3A's servers, to Sentry for error reports, to the private storage that holds your receipts, and, if you turned on anonymous usage, to PostHog/);
     expect(network).not.toMatch(/The mobile apps connect only to/);
@@ -176,8 +176,8 @@ describe('PrivacyPolicyPage', () => {
 
   it('says the same in Arabic', () => {
     renderPage('ar');
-    expect(screen.getByRole('heading', { level: 2, name: 'إحصاءات استخدام مجهولة' }).parentElement?.textContent).toContain('يسألك تطبيقا iPhone وAndroid مرة واحدة');
-    expect(screen.getByRole('heading', { level: 2, name: 'إحصاءات استخدام مجهولة' }).parentElement?.textContent).toContain('تسألك البوابة المستضافة مرة واحدة');
+    expect(screen.getByRole('heading', { level: 2, name: 'إحصاءات استخدام مجهولة' }).parentElement?.textContent).toContain('إن شاركت من تطبيقَي iPhone وAndroid');
+    expect(screen.getByRole('heading', { level: 2, name: 'إحصاءات استخدام مجهولة' }).parentElement?.textContent).toContain('إن شاركت من البوابة المستضافة');
     const usage = screen.getByRole('heading', { level: 2, name: 'إحصاءات استخدام مجهولة' }).parentElement?.textContent ?? '';
     expect(usage).toContain('PostHog');
     expect(usage).toContain('دون ملفات تعريف ارتباط');
@@ -310,7 +310,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 2, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 3, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -362,7 +362,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 2 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 3 كانون الأول 2026');
   });
 });
 
@@ -454,5 +454,44 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     expect(sectionOf('ما يصل إلى الشبكة')).toContain('إن كان التسجيل مفتوحًا');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('وعند ظهور تذكير التجربة المجانية بإضافة بطاقة');
     expect(sectionOf(/iPhone وAndroid: حسابك/)).not.toContain('لا يوجد تسجيل عام');
+  });
+});
+
+describe('PrivacyPolicyPage consent answers and push tokens (MUT-1116, epic MUT-1110)', () => {
+  const sectionOf = (name: string | RegExp) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
+
+  it('says the usage answer is kept with the account, when it is asked again, and that the counts are anonymous (en)', () => {
+    renderPage('en');
+    const usage = sectionOf(/Anonymous usage counts/);
+    expect(usage).toContain('Your answer (yes or no), the version of the question you answered, where you answered');
+    expect(usage).toContain("are kept with your account, so your other devices don't ask again");
+    expect(usage).toContain('After a yes we never ask again');
+    expect(usage).toContain('we ask once more only if we later change what the question means');
+    expect(usage).toContain('a no you set yourself in Settings or the account menu is never asked again');
+    expect(usage).toContain('We also count how many people answer yes or no to each version of the question, never together with your account or the time');
+    expect(usage).toContain('are not linked to your account, and start only after you say yes');
+    expect(usage).not.toMatch(/asks? you once/);
+  });
+
+  it('says what a push token is, what a notification carries, and when it is removed (en)', () => {
+    renderPage('en');
+    const mobile = sectionOf(/iPhone and Android: your account and our servers/);
+    expect(mobile).toContain("we keep that phone's push token with your account for as long as you stay signed in on it");
+    expect(mobile).toContain('A notification carries only a count');
+    expect(mobile).toContain('Signing out, closing your account, or the platform reporting the token as no longer valid removes it');
+    expect(sectionOf(/Who else handles your data/)).toContain('Firebase Cloud Messaging delivers the notifications');
+  });
+
+  it('says the same in Arabic', () => {
+    renderPage('ar');
+    const usage = sectionOf('إحصاءات استخدام مجهولة');
+    expect(usage).toContain('يُحفظ مع حسابك جوابك (نعم أو لا)، ورقم نسخة السؤال الذي أجبت عنه');
+    expect(usage).toContain('فلا تسألك أجهزتك الأخرى مجددًا');
+    expect(usage).toContain('لا نسألك مرة أخرى إلا إذا غيّرنا لاحقًا معنى السؤال');
+    expect(usage).toContain('دون ربط ذلك بحسابك أو بوقت الإجابة');
+    const mobile = sectionOf('iPhone وAndroid: حسابك وخوادمنا');
+    expect(mobile).toContain('نحتفظ برمز الإشعارات الخاص بذلك الهاتف مع حسابك');
+    expect(mobile).toContain('ولا يحمل الإشعار إلا عددًا');
+    expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('Firebase Cloud Messaging');
   });
 });
