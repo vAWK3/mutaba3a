@@ -34963,6 +34963,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/pilot-ending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pilot testers whose pilot ends within 30 days or is in its grace (MUT-1108)
+         * @description Each tester: days left (or grace days left), the stage the mail series reached, whether they pay, the recap’s headline, last sign-in, co-owners, and a wa.me link with a short message in their language when their phone is international. Soonest end first; paid testers last. Empty (not 404) with PILOT_END off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPilotEnding"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/consents": {
         parameters: {
             query?: never;
@@ -37499,6 +37556,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/billing/pilot-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily pilot-end mails (Cloud Scheduler)
+         * @description Mails each person told about a pilot that is ending (the creator and the owners of their businesses) the mail for the stage the pilot is in: 30, 14, 7 and 1 days before the end, on the last day, and when the 7-day grace runs out. Each stage once per person; a second run sends nothing new. Nothing after the creator pays or the pilot is revoked. Inside its own budget and headroom of the daily mail cap. Answers counts only; with PILOT_END off it mails nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PilotEndMailSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/billing/pilot-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the pilot-end mails now, or see who they would mail
+         * @description The same run as the daily job, for the operator, with one row per person: their stage, and whether they are mailed or why not (paid, revoked, covered, not-in-stage, already-sent, one-per-day, topic-off, suppressed, budget, headroom). `dryRun` mails and records nothing. In production a real run whose links would point at a local address is refused (409 LINK_ORIGIN_LOOPBACK).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrialMailRequest"];
+                };
+            };
+            responses: {
+                /** @description The run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PilotEndMailRun"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LINK_ORIGIN_LOOPBACK */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/billing/renewal-mail": {
         parameters: {
             query?: never;
@@ -38509,7 +38693,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end";
                     token: string;
                 };
                 header?: never;
@@ -52045,6 +52229,59 @@ export interface components {
             /** Format: date-time */
             stepUpUntil: string | null;
         };
+        OperatorPilotEnding: {
+            items: components["schemas"]["OperatorPilotEndingRow"][];
+        };
+        OperatorPilotEndingRow: {
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            displayName: string;
+            /** @enum {string} */
+            locale: "en" | "ar" | "he";
+            cohort: string;
+            /** @enum {string} */
+            plan: "solo" | "business" | "firm";
+            /** @enum {string} */
+            state: "running" | "grace";
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            graceEndsAt: string;
+            /** @description Running: local days to the last day (0 on it). Grace: grace days left, counting today. */
+            daysLeft: number;
+            /** @description d30, d14, d7, d1, end or grace */
+            stage: string;
+            /**
+             * @description The latest stage mailed to them
+             * @enum {string|null}
+             */
+            mailReached: "d30" | "d14" | "d7" | "d1" | "end" | "grace_over" | null;
+            /**
+             * @description The mail for the current stage did not go and waits for the next run
+             * @enum {string|null}
+             */
+            mailPending: "capped" | "failed" | null;
+            paid: boolean;
+            recap: {
+                transactions: number;
+                allocationNumbers: number;
+                minutesSaved: number;
+            } | null;
+            /** Format: date-time */
+            lastSignInAt: string | null;
+            coOwners: {
+                /** Format: uuid */
+                userId: string;
+                displayName: string;
+                email: string;
+            }[];
+            phone: string | null;
+            /** @description wa.me link with the message, only when the phone is international */
+            whatsapp: string | null;
+            /** @description The short message in the tester’s language */
+            message: string;
+        };
         OperatorConsents: {
             minShown: number;
             rows: {
@@ -52662,6 +52899,58 @@ export interface components {
         TrialMailRequest: {
             dryRun: boolean;
         };
+        PilotEndMailSummary: {
+            dryRun: boolean;
+            /** @description Creators with a pilot ending in the window */
+            checked: number;
+            /** @description Mailed, or in a dry run would be */
+            due: number;
+            sent: number;
+            duplicate: number;
+            /** @description Due but not sent: capped, provider failure, refused or suppressed */
+            notSent: number;
+            skipped: {
+                /** @description PILOT_END is off: the run mails nothing */
+                "flag-off": number;
+                paid: number;
+                revoked: number;
+                covered: number;
+                "not-in-stage": number;
+                "already-sent": number;
+                "one-per-day": number;
+                "topic-off": number;
+                suppressed: number;
+                /** @description Over the run’s own budget (PILOT_END_MAIL_DAILY_BUDGET): tomorrow */
+                budget: number;
+                /** @description The global mail cap’s room fell under PILOT_END_MAIL_HEADROOM: tomorrow */
+                headroom: number;
+            };
+            incomplete: boolean;
+        };
+        PilotEndMailRun: {
+            summary: components["schemas"]["PilotEndMailSummary"];
+            rows: components["schemas"]["PilotEndMailRow"][];
+        };
+        PilotEndMailRow: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            creatorUserId: string;
+            email: string;
+            /** @enum {string} */
+            locale: "en" | "ar" | "he";
+            /** @enum {string} */
+            role: "creator" | "co-owner";
+            grantId: string;
+            /** @enum {string|null} */
+            stage: "d30" | "d14" | "d7" | "d1" | "end" | "grace_over" | null;
+            /** @enum {string} */
+            action: "send" | "skip";
+            /** @enum {string|null} */
+            skip: "flag-off" | "paid" | "revoked" | "covered" | "not-in-stage" | "already-sent" | "one-per-day" | "topic-off" | "suppressed" | "budget" | "headroom" | null;
+            /** @enum {string|null} */
+            outcome: "sent" | "duplicate" | "suppressed" | "refused" | "capped" | "disabled" | "failed" | null;
+        };
         RenewalMailSummary: {
             dryRun: boolean;
             /** @description Launch-offer subscriptions renewing within 30 days */
@@ -52877,21 +53166,22 @@ export interface components {
             accountantNotices: components["schemas"]["OfferMail"];
             periodNotices: components["schemas"]["OfferMail"];
             dailyCheckin: components["schemas"]["OfferMail"];
+            pilotEnd: components["schemas"]["OfferMail"];
         };
         MailCategoryState: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         MailPrefChange: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         MailCategoryOffRequest: {
             token: string;
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
             on: boolean;
         };
         Unsubscribed: {

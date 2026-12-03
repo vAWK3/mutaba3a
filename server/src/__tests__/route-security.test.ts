@@ -382,6 +382,8 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/accounts/{userId}/accountant-provisioning',
   'DELETE /v1/operator/accounts/{userId}/accountant-provisioning',
   'GET /v1/operator/provisioned-accounts',
+  // MUT-1108: Operator › Pilot ending.
+  'GET /v1/operator/pilot-ending',
   // MUT-735: Operator › Usage.
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',

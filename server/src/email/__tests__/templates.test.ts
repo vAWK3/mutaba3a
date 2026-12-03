@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../ports.js';
 import { renderMail } from '../templates/index.js';
 import { mailDay } from '../templates/copy.js';
+import { pilotDay } from '../templates/pilot-end-copy.js';
 import { SECONDARY_INK, TEXT_PAIRS } from '../templates/layout.js';
 import { ART_FILES, MAIL_ART_PATH, type CustomerTemplateId } from '../templates/look.js';
 
@@ -12,6 +13,19 @@ import { ART_FILES, MAIL_ART_PATH, type CustomerTemplateId } from '../templates/
 const LINK = 'https://portal.example.test/setup#tok_ABC123def';
 const SUBSCRIBE = 'https://portal.example.test/?billing=true&step=subscribe';
 const EXPORT = 'https://portal.example.test/?yourData=true';
+/** MUT-1104: a creator's pilot-end mail variables (the same for the six stages). */
+const PILOT_END_SAMPLE = {
+  role: 'creator' as const,
+  managerName: null,
+  plan: 'business' as const,
+  endsOn: { year: 2027, month: 2, day: 28 },
+  graceEndsOn: { year: 2027, month: 3, day: 7 },
+  starterOn: { year: 2027, month: 3, day: 8 },
+  recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 1100 },
+  offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 28 } },
+  link: 'https://portal.example.test/?billing=true&pilot_mail=d7&step=subscribe',
+  offLink: 'https://portal.example.test/mail-off?mail=pilot-end#tok_ABC123def',
+};
 const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'finish-signup': { link: LINK, validHours: 24 },
   'account-exists': { signInLink: 'https://portal.example.test/', recoverLink: 'https://portal.example.test/recover' },
@@ -48,6 +62,13 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: 'https://portal.example.test/sign-in', reminder: false },
   'vat-period-accountant-digest': { ended: 4, deskLink: 'https://portal.example.test/client-books' },
   'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: 'https://portal.example.test/verify-sender#t=tok_ABCdef', hours: 72 },
+  // MUT-1104: the pilot-end series; one sample for the six stages.
+  'pilot-end-d30': PILOT_END_SAMPLE,
+  'pilot-end-d14': PILOT_END_SAMPLE,
+  'pilot-end-d7': PILOT_END_SAMPLE,
+  'pilot-end-d1': PILOT_END_SAMPLE,
+  'pilot-end-end': PILOT_END_SAMPLE,
+  'pilot-end-grace-over': PILOT_END_SAMPLE,
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
@@ -80,6 +101,14 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
 const OFFER = { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } };
 /** Numbers a template may print, from its own count vars; anything else numeric is a defect. */
 const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
+  // MUT-1104 (ADR-388 override log): the pilot's last day, the day the tier stays to and the day Starter starts, the recap's counts and the offer's percent.
+  ...Object.fromEntries(
+    ['d30', 'd14', 'd7', 'd1', 'end', 'grace-over'].map((stage) => [
+      `pilot-end-${stage}`,
+      // Longest first, so a day's words go before the digits inside them.
+      [...[{ year: 2027, month: 2, day: 28 }, { year: 2027, month: 3, day: 7 }, { year: 2027, month: 3, day: 8 }].flatMap((d) => [pilotDay(d, 'en'), pilotDay(d, 'ar')]), '137', '50', '41', '14', '30', '18', '2027', '28', '11', '1', '7', '8', '2'],
+    ]),
+  ),
   'finish-signup': ['24'],
   'reset-password': ['1'],
   'finish-setup': ['72'],
@@ -363,6 +392,13 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'vat-period-client': { en: 'All receipts for September – October 2026 sent?', ar: 'هل أُرسلت كل إيصالات أيلول – تشرين الأول 2026؟' },
   'vat-period-accountant-digest': { en: 'VAT periods ended for 4 clients', ar: 'انتهت فترة ضريبة القيمة المضافة لـ4 من عملائك' },
   'receipt-sender-verify': { en: 'Confirm basel@studio.example for MTB3A receipts', ar: 'أكِّد basel@studio.example لإيصالات متابعة' },
+  // MUT-1104: with the sample's dates (Sunday 28 February 2027) and recap.
+  'pilot-end-d30': { en: 'Your pilot ends Sunday, February 28, 2027', ar: 'تنتهي تجربتك يوم الأحد، 28 شباط 2027' },
+  'pilot-end-d14': { en: '14 days left · 137 transactions so far', ar: 'بقي 14 يومًا · 137 حركة حتى الآن' },
+  'pilot-end-d7': { en: '7 days left in your pilot', ar: 'بقيت 7 أيام على نهاية تجربتك' },
+  'pilot-end-d1': { en: 'Your pilot ends tomorrow', ar: 'تنتهي تجربتك غدًا' },
+  'pilot-end-end': { en: 'Your pilot ends today', ar: 'تنتهي تجربتك اليوم' },
+  'pilot-end-grace-over': { en: "You're now on Starter", ar: 'أنت الآن على برنامج البداية' },
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
@@ -493,7 +529,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-'))) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });
