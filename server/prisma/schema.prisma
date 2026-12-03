@@ -3518,6 +3518,7 @@ model InboundEmail {
   @@index([userId, receivedAt])
   @@index([organizationId])
   @@index([outcome, heldUntil])
+  @@unique([organizationId, dedupeKey], map: "inbound_emails_one_message_per_profile")
   @@index([subjectKey, outcome])
   @@map("inbound_emails")
 }
