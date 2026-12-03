@@ -4349,6 +4349,7 @@ export class PrismaLedgerStore implements LedgerStore {
               filingStatus: input.expenseId ? 'FILED' : 'TO_REVIEW',
               suggested: input.suggested ? (input.suggested as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
               ...(input.captureHint ? { captureHint: input.captureHint } : {}),
+              ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
               storageKey: '',
               status: 'PENDING_UPLOAD',
               createdAt: at,
@@ -4394,6 +4395,19 @@ export class PrismaLedgerStore implements LedgerStore {
     releaseRead: async (id) => {
       await this.prisma.expenseReceipt.updateMany({ where: { id, readStatus: 'PENDING' }, data: { readLeaseUntil: null } });
     },
+    setContentHash: async (id, sha256) => {
+      const { count } = await this.prisma.expenseReceipt.updateMany({ where: { id, contentSha256: null }, data: { contentSha256: sha256 } });
+      return count === 1;
+    },
+    getForJob: async (id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })),
+    listUnhashed: async (limit, afterId) =>
+      (
+        await this.prisma.expenseReceipt.findMany({
+          where: { contentSha256: null, status: 'READY', deletedAt: null, ...(afterId ? { id: { gt: afterId } } : {}) },
+          orderBy: { id: 'asc' },
+          take: limit,
+        })
+      ).map(toExpenseReceipt),
     releaseMovedRead: async (id, claimedKey) => {
       // One conditional UPDATE: only a receipt whose key moved on since the claim, still PENDING, gets its try back.
       const { count } = await this.prisma.expenseReceipt.updateMany({

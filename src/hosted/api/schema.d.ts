@@ -39431,6 +39431,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.
+             */
+            uploadBatchId: string | null;
             reading: components["schemas"]["ReceiptReading"];
         };
         /**
@@ -41439,10 +41444,10 @@ export interface components {
             /** Format: uuid */
             receiptId: string;
             /**
-             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read.
+             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read.
              * @enum {string}
              */
-            phase?: "ocr" | "ai";
+            phase?: "ocr" | "ai" | "hash";
         };
         StatementRead: {
             /** Format: uuid */
@@ -41752,6 +41757,11 @@ export interface components {
             mimeType: components["schemas"]["AttachmentMimeType"];
             sizeBytes: number;
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
+            /**
+             * Format: uuid
+             * @description MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092.
+             */
+            batchId?: string;
             capture?: components["schemas"]["ReceiptCapture"];
         };
         /**

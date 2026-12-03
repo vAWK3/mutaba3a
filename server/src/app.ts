@@ -522,7 +522,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.248.0-mut613';
+export const API_VERSION = '1.249.0-mut614';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -918,7 +918,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     deps.receiptReading && deps.attachments
       ? createReceiptReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.receiptReading.dispatcher, logger: deps.logger, now, ai: receiptAiReader })
       : null;
-  if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id, phase) => (phase === 'ai' ? receiptReader.readAi(id) : receiptReader.readOne(id)));
+  if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id, phase) => (phase === 'ai' ? receiptReader.readAi(id) : phase === 'hash' ? receiptReader.readHash(id) : receiptReader.readOne(id)));
   app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
   // MUT-791: statements, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (deps.bankStatements && deps.receiptReading && deps.attachments) {
