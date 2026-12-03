@@ -5423,6 +5423,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/ocr/tests/test_page_window.py`: windows, the last short one, pages out of range, the header, a page per line.
 - Not run in the build session (Basel's rule: tests run in a Sonnet session). Typecheck, eslint on the changed files and `openapi:generate` passed.
 
+## MUT-704 — partners per plan (2026-12-03, ADR-163 amended)
+- `server/src/__tests__/routes-owner-caps.test.ts`: Starter and Solo refuse the first invite (409 OWNER_LIMIT {limit 1, plan, nextPlan}, no mail); Business and Firm take two and refuse the third; flag off and legacy Freelancer keep three; an operator change to Business's partners applies to the next invite; after a cut a pending invite still accepts, the profile keeps its owners, `ownerLimit` reads 1; `ownerCapForPlan` table.
+- Run in the build session (light lane): this file and the existing owner-invite, co-owner and profile-owner suites.
+
 ## Landing refresh (2026-11-29, ADR-365)
 - `LandingPage.test.tsx`: the twelve parts in order (Starter off) and the invoices chapter after receipts only while Starter is on; receipts, accountant, Soon and the sign-in line; no bill, statement or live link in the live chapters; FAQ order and counts (8, 9 with Starter); Start free buttons; Arabic reads; no banned claim or price in the new parts.
 - `landingCopy.test.ts`: FAQ order with and without Starter; en/ar key parity.

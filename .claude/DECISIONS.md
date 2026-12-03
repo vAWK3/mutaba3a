@@ -4541,6 +4541,8 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 
 ---
 
+**Amended by MUT-704 (2026-12-03): owners per plan.** The cap of three is the legacy value. With `PAID_BUSINESS_CAPS` on, a new co-owner invite (MUT-1098, ADR-387) is checked against the *creator's* plan: the creator plus the plan's `partners` from the plan limits as data (MUT-950): Starter and Solo 1 (no partners), Business and Firm 3. The refusal is 409 OWNER_LIMIT `{limit, plan, nextPlan}` and `/v1/me` `ownerLimit` reports the same number for a profile the caller created. Owners already on a profile are never removed and a pending invite keeps its seat: an accept and the operator's grant keep the legacy cap, so a downgrade or an operator limit change only stops new invites. Legacy Freelancer, Malafat, no plan and owner-less firms keep three. `server/src/billing/owner-cap.ts`.
+
 ## ADR-164: Our Own KMS Key for the Database and the Receipts Bucket, via a New Instance Behind an Opt-In Stage (MUT-381)
 
 **Status**: Superseded by ADR-232 (2026-10-30, MUT-487). CMEK was dropped on 2026-10-27 (MUT-381, MUT-385 and MUT-383 closed) and its dormant code removed: it added no isolation from Malafat, which held project-wide KMS roles (TD-195). A key can be added when an instance is created, if it is ever wanted. Kept below as history.
