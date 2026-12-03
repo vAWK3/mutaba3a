@@ -10,6 +10,13 @@ export const READ_DISPATCH_DEADLINE_SECONDS = 60;
  * Sonnet (20 s each, one retry each). Under the AI read's 200 s lease, so a read still running is never claimed twice.
  */
 export const AI_READ_DISPATCH_DEADLINE_SECONDS = 180;
+/**
+ * MUT-1148: the inbound-mail job parses, scans and files a message of up to 25 MiB, so it gets its own deadline
+ * instead of the 60 s OCR one. Matches INBOUND_JOB_PATH in routes/receipt-email-inbound.ts (not imported: the route
+ * module imports this one's neighbours).
+ */
+export const INBOUND_DISPATCH_DEADLINE_SECONDS = 180;
+const INBOUND_JOB_PATH_FOR_DEADLINE = '/jobs/v1/email/inbound';
 /** gRPC ALREADY_EXISTS: a task by that name exists or ran recently, so this attempt is already queued. */
 const ALREADY_EXISTS = 6;
 
@@ -39,6 +46,8 @@ export interface CloudTasksDispatcherOptions {
   jobPath?: string;
   /** MUT-791: the body's id field for that job; default `receiptId`. */
   idField?: string;
+  /** MUT-1148: the task's dispatch deadline; default 180 s for the inbound-mail job, else 60 s (180 s for the AI phase). */
+  dispatchDeadlineSeconds?: number;
 }
 
 /**
@@ -54,6 +63,12 @@ export class CloudTasksDispatcher implements ReadDispatcher {
     this.url = `${options.apiOrigin.replace(/\/+$/, '')}${options.jobPath ?? RECEIPT_READ_JOB_PATH}`;
   }
 
+  private deadlineSeconds(phase: ReadPhase): number {
+    if (this.options.dispatchDeadlineSeconds !== undefined) return this.options.dispatchDeadlineSeconds;
+    if (this.options.jobPath === INBOUND_JOB_PATH_FOR_DEADLINE) return INBOUND_DISPATCH_DEADLINE_SECONDS;
+    return phase === 'ai' ? AI_READ_DISPATCH_DEADLINE_SECONDS : READ_DISPATCH_DEADLINE_SECONDS;
+  }
+
   async enqueue(receiptId: string, attempt: number, phase: ReadPhase = 'ocr'): Promise<void> {
     const idField = this.options.idField ?? 'receiptId';
     const body = phase !== 'ocr' ? { [idField]: receiptId, phase } : { [idField]: receiptId };
@@ -62,7 +77,7 @@ export class CloudTasksDispatcher implements ReadDispatcher {
         parent: this.options.queue,
         task: {
           name: `${this.options.queue}/tasks/${readTaskName(receiptId, attempt, phase)}`,
-          dispatchDeadline: { seconds: phase === 'ai' ? AI_READ_DISPATCH_DEADLINE_SECONDS : READ_DISPATCH_DEADLINE_SECONDS },
+          dispatchDeadline: { seconds: this.deadlineSeconds(phase) },
           httpRequest: {
             httpMethod: 'POST',
             url: this.url,
