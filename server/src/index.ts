@@ -22,6 +22,8 @@ import { parseTelemetryFlag, SENTRY_ENABLED_FLAG, serverSentryEnabled } from './
 import { SlidingWindowRateLimiter } from './rate-limit.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
+import { runSweep } from './attachments/scan/scan-sweep.js';
+import { CloudRunScanner, FakeScanner } from './attachments/scan/scanner-client.js';
 import { LocalAttachmentStorage, requestOrigin } from './attachments/local-storage.js';
 import { SIGN_IN_POLICY, SignInThrottle, sessionDigest } from './auth/sessions.js';
 import { createArgon2Hasher } from './auth/users.js';
@@ -268,7 +270,11 @@ const app = createApp({
   adminToken: config.MUTABA3A_ADMIN_TOKEN,
   keyEnvironment: config.API_KEY_ENVIRONMENT,
   version: config.SERVICE_VERSION,
-  attachments: localAttachments ?? (config.ATTACHMENTS_BUCKET ? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET) : null),
+  attachments: localAttachments ?? (config.ATTACHMENTS_BUCKET ? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET, undefined, config.QUARANTINE_BUCKET ?? null) : null),
+  // MUT-56: the ClamAV service where SCANNER_URL is set (always, on a deployed service); the fake in dev and local QA.
+  attachmentScan: config.ATTACHMENT_SCAN,
+  attachmentScanner: !config.ATTACHMENT_SCAN ? null : config.SCANNER_URL ? new CloudRunScanner(config.SCANNER_URL) : config.ATTACHMENTS_BUCKET || localAttachments ? new FakeScanner() : null,
+  attachmentScanTimeoutMs: config.SCAN_TIMEOUT_MS,
   localAttachments,
   attachmentUrlTtlSeconds: config.ATTACHMENTS_URL_TTL_SECONDS,
   receiptsLibrary: config.RECEIPTS_LIBRARY,
@@ -406,6 +412,16 @@ const server = startServer(app.fetch, config, (info) => {
 // MUT-228: production runs one instance, so every deploy starts with an empty rate cache. Fill it now
 // rather than on the first phone's request; a failure is logged and the first request tries again.
 void fxRates.warm();
+
+// MUT-56: with no SCANNER_URL (dev and local QA, never a deployed service) there is no Cloud Scheduler, so the fake scanner's
+// sweep runs here every 5 s: an upload reads "Checking" for a moment, then CLEAN (or INFECTED, for the EICAR test string).
+if (config.ATTACHMENT_SCAN && !config.SCANNER_URL && (config.ATTACHMENTS_BUCKET || localAttachments)) {
+  const devScanner = new FakeScanner();
+  const devStorage = localAttachments ?? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET!, undefined, config.QUARANTINE_BUCKET ?? null);
+  setInterval(() => {
+    runSweep({ store, storage: devStorage, scanner: devScanner, logger }, () => new Date(), 4_000).catch((err) => logger.warn({ err: err instanceof Error ? err.message : String(err) }, 'dev scan sweep failed'));
+  }, 5_000).unref();
+}
 
 const pruneTimer = setInterval(() => {
   const now = new Date();

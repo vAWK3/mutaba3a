@@ -421,6 +421,18 @@ variable "receipt_ai_escalation_model" {
   default     = "claude-sonnet-5-5"
 }
 
+variable "attachment_scan_enabled" {
+  description = "MUT-56: turn the malware scan of stored files on (API env ATTACHMENT_SCAN). Default false: the scanner infrastructure is created but the API serves files as before. Set true only after the apply has run and the signature mirror is filled (docs/operations/before-release.md); then every file must scan clean before it can be downloaded."
+  type        = bool
+  default     = false
+}
+
+variable "scanner_image_tag" {
+  description = "MUT-56: tag of the mutaba3a-scanner image. null (default) = image_tag, the same commit as the API; deploy.sh passes it."
+  type        = string
+  default     = null
+}
+
 variable "ocr_image_tag" {
   description = "MUT-441: tag of the receipt-ocr image. null (default) = image_tag, the same commit as the API; deploy.sh passes it, and a rollback keeps the running one when the target commit has no OCR image (F6)."
   type        = string

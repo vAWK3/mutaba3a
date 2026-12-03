@@ -187,3 +187,20 @@ Use utility language: orientation, status, action. Arabic mirrors the English an
 - **Art:** the scenes and icons are Claude Design's (2026-11-28, `docs/design/vat-period/`); the ones that point (`receipts-sent`, `more-needed`, the client-sent and ask-more icons) ship a mirrored drawing for Arabic.
 - **No money, no explainer line:** the group says the period, the filing day (none for a yearly period) and one action.
 
+
+### Reminder voice (MUT-602)
+
+Every reminder, notification, reminder mail and in-app offer of MUT-601 reads like a helpful colleague, not an app asking for attention. The deck is `docs/reminders/copy-deck.md` (mini-crm); the keys are `hosted.reminders|rhythm|period|invite|backoff|checkin|mailPrefs|tips` in `src/hosted/i18n/{ar,en}.json` and `reminders*` in the phone ARB files.
+
+- **Lead with the person's fact, not with MTB3A.** Something specific every time: a count, a period, a date. One action.
+- **Never:** exclamation marks, emoji, urgency or scarcity words (hurry, last chance, only), guilt ("you forgot", "you haven't", لم تسجّل), "we miss you", praise for a finished period (a plain confirmation: "Sept–Oct is complete").
+- **Offer, don't ask what was missed:** "Anything to log from today?", never "did you register everything?".
+- **Limits:** title at most 40 characters, body at most 100, in both languages, measured with the longest period and date a caller passes. Subjects of mails at most 60.
+- **Arabic first**, written natively, English written natively, neither translated from the other. Levantine month names (MUT-587); Owed (المستحق), Unsorted and Receipts as in the glossary. Counts come from a plural template (ar: 1, 2 dual, 3 to 10, 11+); a verb never has to agree with the count, so put the count in a noun phrase.
+- **2 to 3 variants per notification kind** (`v1..v3`) so two in a row never read the same.
+- **Lock screen:** counts, periods, dates, weekdays only; never a client, a person's name or an amount. With App Lock on: "MTB3A · A reminder about your books", no counts.
+- **Firm profiles** use a restrained register ("Period Sept–Oct · 4 entries without a receipt · due 15 Nov"), no "you" phrasing, no check-in.
+- **Stale numbers (older than 48 h)** use the count-free variant.
+- **Minimal copy:** no explainer clause ("MTB3A uses this only to…", "twice a week at most, never at night"); the rhythm and the cap are behaviour, not text.
+- **Enforced** by `reminderCopy.test.ts` (portal) and `reminder_copy_test.dart` (phone): length, `!`, emoji, banned phrases, variants per kind, lock-screen placeholders.
+- No reminder ships before Basel signs the deck off in a comment on MUT-602.

@@ -55,6 +55,38 @@ features:
       - A failed download shows "Couldn't prepare the download. Try again."
       - Download hands the signed storage URL to the browser as a download and the page stays
       - The Type filter sends kind=RECEIPT
+  - id: documents-checking
+    title: 'A file still being checked for malware reads "Checking this file…" and offers no Download until it is scanned clean'
+    tier: secondary
+    paths:
+      - src/hosted/pages/views/DocumentsList.tsx
+      - src/hosted/lib/scanState.ts
+      - src/hosted/data/queries.ts
+    steps:
+      - Open Documents with one file that is scanned clean and one still waiting for its check
+    expect:
+      - The waiting file reads "Checking this file…" and has no Download
+      - The clean file keeps its Download
+  - id: documents-blocked
+    title: 'A file the scan found harmful reads "Blocked: this file may be harmful" and offers no Download'
+    tier: secondary
+    paths:
+      - src/hosted/pages/views/DocumentsList.tsx
+      - src/hosted/lib/scanState.ts
+    steps:
+      - Open Documents with a file the scan blocked
+    expect:
+      - 'The file reads "Blocked: this file may be harmful" and has no Download'
+  - id: documents-check-failed
+    title: 'A file that could not be checked reads "We couldn''t check this file" and offers no Download'
+    tier: secondary
+    paths:
+      - src/hosted/pages/views/DocumentsList.tsx
+      - src/hosted/lib/scanState.ts
+    steps:
+      - Open Documents with a file whose check failed
+    expect:
+      - The file reads "We couldn't check this file" and has no Download
   - id: read-only
     title: On a Malafat-fed profile, the Owed list and Payments say Malafat records income there and offer no Add income or Record payment, even from a link
     tier: secondary

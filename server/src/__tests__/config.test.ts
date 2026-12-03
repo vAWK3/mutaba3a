@@ -885,3 +885,28 @@ describe('loadConfig — the receipt AI fallback (MUT-1014)', () => {
     expect(loadConfig({ ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true' }).RECEIPT_AI).toBe(true);
   });
 });
+
+describe('loadConfig — the malware scanner (MUT-56)', () => {
+  const deployed = { ...base, NODE_ENV: 'production', ATTACHMENTS_BUCKET: 'proj-attachments', ATTACHMENT_SCAN: 'true' };
+
+  it('a deployed service with an attachments bucket refuses to start without SCANNER_URL and QUARANTINE_BUCKET', () => {
+    for (const env of ['production', 'staging']) {
+      expect(() => loadConfig({ ...deployed, NODE_ENV: env })).toThrow('SCANNER_URL');
+      expect(() => loadConfig({ ...deployed, NODE_ENV: env, SCANNER_URL: 'https://scanner.example.run.app' })).toThrow('QUARANTINE_BUCKET');
+    }
+    const ok = loadConfig({ ...deployed, SCANNER_URL: 'https://scanner.example.run.app', QUARANTINE_BUCKET: 'proj-quarantine' });
+    expect(ok.SCANNER_URL).toBe('https://scanner.example.run.app');
+    expect(ok.SCAN_TIMEOUT_MS).toBe(120_000);
+  });
+
+  it('the scan is off by default, and off it needs no scanner even on production', () => {
+    expect(loadConfig({ ...base }).ATTACHMENT_SCAN).toBe(false);
+    const off = loadConfig({ ...base, NODE_ENV: 'production', ATTACHMENTS_BUCKET: 'proj-attachments' });
+    expect(off.ATTACHMENT_SCAN).toBe(false);
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', ATTACHMENTS_BUCKET: 'proj-attachments', ATTACHMENT_SCAN: 'maybe' })).toThrow('ATTACHMENT_SCAN');
+  });
+
+  it('dev needs neither: the fake scanner applies', () => {
+    expect(loadConfig({ ...base, ATTACHMENTS_BUCKET: 'proj-attachments' }).SCANNER_URL).toBeUndefined();
+  });
+});

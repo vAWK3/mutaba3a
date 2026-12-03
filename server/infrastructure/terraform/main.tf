@@ -588,6 +588,23 @@ resource "google_cloud_run_v2_service" "api" {
           name  = "ATTACHMENTS_URL_TTL_SECONDS"
           value = tostring(var.attachments_url_ttl_seconds)
         }
+        # MUT-56: the malware scan, off until attachment_scan_enabled. With it on, the API refuses to start with a bucket and no scanner.
+        env {
+          name  = "ATTACHMENT_SCAN"
+          value = var.attachment_scan_enabled ? "true" : "false"
+        }
+        env {
+          name  = "SCANNER_URL"
+          value = google_cloud_run_v2_service.scanner.uri
+        }
+        env {
+          name  = "QUARANTINE_BUCKET"
+          value = google_storage_bucket.quarantine.name
+        }
+        env {
+          name  = "SCAN_TIMEOUT_MS"
+          value = tostring(local.scan_timeout_ms)
+        }
         env {
           name = "DATABASE_URL"
           value_source {

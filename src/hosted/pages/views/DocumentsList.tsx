@@ -16,6 +16,7 @@ import { formatInstant, formatSize } from '../../format/dates';
 import { useProfile } from '../../session/me';
 import { documentTabs } from './issuedTabs';
 import { NoMatch, PageHeader, ShowMore, useBackTo } from './shared';
+import { canDownload, scanNote } from '../../lib/scanState';
 import type { Language } from '../../../lib/i18n/types';
 
 /**
@@ -33,6 +34,8 @@ interface DocumentRow {
   added: string;
   size: string;
   ready: boolean;
+  /** MUT-56: the malware scan; Download only when CLEAN (or where nothing is scanned). */
+  scanStatus: string | undefined;
 }
 
 interface DocumentsListProps {
@@ -81,6 +84,11 @@ export function DocumentsList({ filters, setFilters, fixedCustomerId }: Document
           <>
             <bdi>{r.filename}</bdi>
             {!r.ready && <span className="hp-muted hp-inline-note">{t('hosted.documents.uploading')}</span>}
+            {r.ready && scanNote(r.scanStatus) && (
+              <span className={r.scanStatus === 'PENDING' ? 'hp-muted hp-inline-note' : 'hp-receipt-failed hp-inline-note'} role="status">
+                {t(`hosted.documents.scan.${scanNote(r.scanStatus)}`)}
+              </span>
+            )}
           </>
         ),
       },
@@ -93,7 +101,7 @@ export function DocumentsList({ filters, setFilters, fixedCustomerId }: Document
         key: 'download',
         header: '',
         cell: (r) =>
-          r.ready ? (
+          r.ready && canDownload(r.scanStatus) ? (
             <Button
               variant="secondary"
               size="sm"
@@ -156,6 +164,7 @@ function shape(a: Attachment, customers: Map<string, Customer>, language: Langua
     added: formatInstant(a.createdAt, language),
     size: formatSize(a.sizeBytes, language),
     ready: a.status === 'READY',
+    scanStatus: a.scanStatus,
   };
 }
 

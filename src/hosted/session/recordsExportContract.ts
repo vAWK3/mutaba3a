@@ -43,6 +43,10 @@ export interface HostedExport {
   blob: Blob;
   /** Receipts whose file couldn't be fetched (twice) or arrived the wrong size; they're in the file without it. */
   missingReceipts: number;
+  /** MUT-56: receipts the server hasn't finished checking for malware ("Checking…"); in the file without their files. Not counted in `missingReceipts`. */
+  uncheckedReceipts: number;
+  /** MUT-56: receipts the check blocked (harmful, or it couldn't check them); in the file without their files. Not counted in `missingReceipts`. */
+  blockedReceipts: number;
 }
 
 export type ExportHostedRecords = (options: ExportHostedRecordsOptions) => Promise<HostedExport>;

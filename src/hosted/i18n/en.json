@@ -531,6 +531,11 @@
       "preparing": "Preparing…",
       "downloadFailed": "Couldn't prepare the download. Try again.",
       "uploading": "Still uploading",
+      "scan": {
+        "pending": "Checking this file…",
+        "infected": "Blocked: this file may be harmful",
+        "failed": "We couldn't check this file"
+      },
       "empty": {
         "title": "No documents on this profile yet"
       }
@@ -583,6 +588,11 @@
           "tooLarge": "Receipts can be at most 10 MB.",
           "uploadFailed": "Couldn't upload the receipt. Try again.",
           "downloadFailed": "Couldn't prepare the download. Try again.",
+          "scan": {
+            "pending": "Checking this file…",
+            "infected": "Blocked: this file may be harmful",
+            "failed": "We couldn't check this file"
+          },
           "deleteFailed": "Couldn't remove the receipt. Try again.",
           "badName": "This file's name can't be used. Rename it (no slashes, at most 200 characters) and try again.",
           "remove": "Remove",
@@ -1354,6 +1364,14 @@
       "missingReceipts": {
         "one": "{count} receipt file couldn't be downloaded, so it isn't in the file. Try again later to include it.",
         "other": "{count} receipt files couldn't be downloaded, so they aren't in the file. Try again later to include them."
+      },
+      "uncheckedReceipts": {
+        "one": "{count} receipt is still being checked, so its file isn't in the file. Try again in a few minutes.",
+        "other": "{count} receipts are still being checked, so their files aren't in the file. Try again in a few minutes."
+      },
+      "blockedReceipts": {
+        "one": "{count} receipt was blocked, so its file isn't in the file.",
+        "other": "{count} receipts were blocked, so their files aren't in the file."
       },
       "cancelled": "Download cancelled. Nothing was saved.",
       "failed": "Couldn't download your records. Nothing was saved. Try again.",
@@ -4591,6 +4609,489 @@
       },
       "retry": "Retry",
       "message": "I recommend MTB3A for recording your business expenses and income.\nSign up here: {link}"
+    },
+    "reminders": {
+      "notif": {
+        "periodEnded": {
+          "v1": {
+            "title": "{period} is over",
+            "body": {
+              "one": "{count} receipt to file · due {date}",
+              "other": "{count} receipts to file · due {date}"
+            }
+          },
+          "v2": {
+            "title": "What’s left in {period}",
+            "body": {
+              "one": "{count} receipt to file · due {date}",
+              "other": "{count} receipts to file · due {date}"
+            }
+          },
+          "v3": {
+            "title": {
+              "one": "{count} receipt to file",
+              "other": "{count} receipts to file"
+            },
+            "body": "{period} is over · due {date}"
+          }
+        },
+        "periodComplete": {
+          "v1": {
+            "title": "{period} is complete",
+            "body": "Ready to send to your accountant"
+          },
+          "v2": {
+            "title": "{period}: nothing left to file",
+            "body": "You can send it to your accountant"
+          },
+          "v3": {
+            "title": "{period} is ready to send",
+            "body": "To your accountant in one tap"
+          }
+        },
+        "periodClosing": {
+          "v1": {
+            "title": "Due to your accountant {day}",
+            "body": {
+              "one": "{period}: {count} receipt to file",
+              "other": "{period}: {count} receipts to file"
+            }
+          },
+          "v2": {
+            "title": {
+              "one": "{count} receipt to file",
+              "other": "{count} receipts to file"
+            },
+            "body": "Due to your accountant {day} · {period}"
+          },
+          "v3": {
+            "title": "{period} is due {day}",
+            "body": {
+              "one": "{count} receipt to file",
+              "other": "{count} receipts to file"
+            }
+          }
+        },
+        "periodEndedFirm": {
+          "v1": {
+            "title": "Period {period}",
+            "body": {
+              "one": "{count} entry without a receipt · due {date}",
+              "other": "{count} entries without a receipt · due {date}"
+            }
+          },
+          "v2": {
+            "title": {
+              "one": "{count} entry without a receipt",
+              "other": "{count} entries without a receipt"
+            },
+            "body": "Period {period} · due {date}"
+          }
+        },
+        "periodClosingFirm": {
+          "v1": {
+            "title": "Period {period} ends {day}",
+            "body": {
+              "one": "{count} entry without a receipt",
+              "other": "{count} entries without a receipt"
+            }
+          },
+          "v2": {
+            "title": {
+              "one": "{count} entry without a receipt",
+              "other": "{count} entries without a receipt"
+            },
+            "body": "{period} is due {date}"
+          }
+        },
+        "periodMulti": {
+          "v1": {
+            "title": {
+              "one": "{count} period this week",
+              "other": "{count} periods this week"
+            },
+            "body": "To file in more than one profile"
+          },
+          "v2": {
+            "title": "More than one profile to look at",
+            "body": {
+              "one": "{count} period this week",
+              "other": "{count} periods this week"
+            }
+          }
+        },
+        "periodStale": {
+          "v1": {
+            "title": "Due {date}",
+            "body": "{period} · Take a look at what’s left"
+          },
+          "v2": {
+            "title": "Due to your accountant {date}",
+            "body": "{period} · Check what’s left to file"
+          },
+          "v3": {
+            "title": "Your accountant’s date is near",
+            "body": "{period} · {date}"
+          }
+        },
+        "receiptsRead": {
+          "v1": {
+            "title": {
+              "one": "{count} receipt to check",
+              "other": "{count} receipts to check"
+            },
+            "body": "Amount and date are filled in"
+          },
+          "v2": {
+            "title": {
+              "one": "{count} receipt waiting for a check",
+              "other": "{count} receipts waiting for a check"
+            },
+            "body": "A quick check and they’re filed"
+          },
+          "v3": {
+            "title": "Receipts read",
+            "body": {
+              "one": "{count} receipt to check",
+              "other": "{count} receipts to check"
+            }
+          }
+        },
+        "bankTexts": {
+          "v1": {
+            "title": {
+              "one": "{count} card payment not sorted",
+              "other": "{count} card payments not sorted"
+            },
+            "body": "From the bank texts you shared"
+          },
+          "v2": {
+            "title": {
+              "one": "{count} card payment to sort",
+              "other": "{count} card payments to sort"
+            },
+            "body": "The details are still fresh"
+          },
+          "v3": {
+            "title": "Payments from bank texts",
+            "body": {
+              "one": "{count} card payment waiting to be sorted",
+              "other": "{count} card payments waiting to be sorted"
+            }
+          }
+        },
+        "quietStretch": {
+          "v1": {
+            "title": "Nothing logged since {since}",
+            "body": "A receipt photo is enough"
+          },
+          "v2": {
+            "title": "Last entry: {since}",
+            "body": "A receipt photo covers any work payment"
+          },
+          "v3": {
+            "title": "Any work payments since {since}?",
+            "body": "A receipt photo is enough"
+          }
+        },
+        "moneyOwed": {
+          "v1": {
+            "title": {
+              "one": "Owed: {count} client past due",
+              "other": "Owed: {count} clients past due"
+            },
+            "body": "Details are in Owed"
+          },
+          "v2": {
+            "title": {
+              "one": "{count} client past due",
+              "other": "{count} clients past due"
+            },
+            "body": "The oldest is {oldest} late"
+          },
+          "v3": {
+            "title": "Owed, waiting to be collected",
+            "body": {
+              "one": "{count} client past due",
+              "other": "{count} clients past due"
+            }
+          }
+        },
+        "accountantAccepted": {
+          "v1": {
+            "title": "Your accountant accepted",
+            "body": "They see this profile read-only"
+          },
+          "v2": {
+            "title": "Your accountant joined",
+            "body": "Read-only. Remove access in Sharing"
+          },
+          "v3": {
+            "title": "Invite accepted",
+            "body": "Your accountant can view this profile"
+          }
+        },
+        "accountantAsks": {
+          "v1": {
+            "title": "Your accountant asks for receipts",
+            "body": "{period}"
+          },
+          "v2": {
+            "title": "A request from your accountant · {period}",
+            "body": "Receipts asked for: {count}"
+          },
+          "v3": {
+            "title": "Receipts for {period}",
+            "body": "Asked for: {count}"
+          }
+        },
+        "dailyCheckin": {
+          "v1": {
+            "title": "Anything to log from today?",
+            "body": "A receipt photo is enough"
+          },
+          "v2": {
+            "title": "Paid for anything for work today?",
+            "body": "Log it while the receipt is at hand"
+          },
+          "v3": {
+            "title": "A minute for today’s books",
+            "body": "Something to log, or nothing today?"
+          }
+        },
+        "appLock": {
+          "v1": {
+            "title": "MTB3A",
+            "body": "A reminder about your books"
+          },
+          "v2": {
+            "title": "MTB3A",
+            "body": "Something is waiting in your books"
+          }
+        },
+        "actions": {
+          "log": "Log",
+          "nothingToday": "Nothing today",
+          "later": "Later today",
+          "fewer": "Fewer like this",
+          "off": "Turn off"
+        }
+      },
+      "ask": {
+        "title": "A heads-up before the {day}?",
+        "body": "When a period ends and something is left to file",
+        "yes": "Remind me",
+        "notNow": "Not now"
+      },
+      "unit": {
+        "days": {
+          "one": "{count} day",
+          "other": "{count} days"
+        }
+      },
+      "settings": {
+        "page": "Notifications",
+        "phoneGroup": "Phone reminders",
+        "phones": {
+          "one": "On for {count} phone",
+          "other": "On for {count} phones"
+        },
+        "noPhone": "No phone",
+        "kind": {
+          "periodDate": "Accountant’s date",
+          "receiptsRead": "Receipts to check",
+          "bankTexts": "Bank texts",
+          "quietDays": "Quiet days",
+          "owed": "Clients past due"
+        },
+        "bestTime": {
+          "label": "Best time",
+          "learn": "Let MTB3A learn",
+          "morning": "Mornings",
+          "afternoon": "Afternoons",
+          "evening": "Evenings"
+        },
+        "daysOff": "Days off",
+        "emailGroup": "Email",
+        "checkinGroup": "Daily check-in",
+        "neverAsked": "Notifications aren’t on",
+        "turnOn": "Turn on",
+        "offline": "Offline",
+        "saveFailed": "Couldn’t save. Try again."
+      }
+    },
+    "rhythm": {
+      "title": "How often does your accountant need it?",
+      "monthly": "Every month",
+      "bimonthly": "Every two months",
+      "yearly": "Once a year",
+      "unsure": "Not sure",
+      "day": "By which day of the next month?",
+      "save": "Save",
+      "later": "Later",
+      "row": "Accountant’s schedule",
+      "value": "{rhythm} · by the {day}",
+      "setBy": "Set by {accountant}",
+      "saveFailed": "Couldn’t save. Try again."
+    },
+    "period": {
+      "closing": {
+        "title": "{period} ends {day}",
+        "body": {
+          "one": "{count} receipt to file",
+          "other": "{count} receipts to file"
+        }
+      },
+      "ended": {
+        "title": "{period} is over",
+        "body": {
+          "one": "{count} receipt to file · due {date}",
+          "other": "{count} receipts to file · due {date}"
+        }
+      },
+      "complete": {
+        "title": "{period} is complete",
+        "body": {
+          "one": "{count} expense · with receipt: {withReceipt}",
+          "other": "{count} expenses · with receipt: {withReceipt}"
+        }
+      },
+      "sent": {
+        "title": "Sent to {accountant}",
+        "body": "Waiting for your accountant"
+      },
+      "confirmed": {
+        "title": "{period} is confirmed",
+        "body": "Confirmed by {accountant}"
+      },
+      "asks": {
+        "title": "{accountant} asks for receipts",
+        "body": {
+          "one": "{count} receipt · {period}",
+          "other": "{count} receipts · {period}"
+        },
+        "note": "“{note}”"
+      },
+      "stale": {
+        "title": "Due {date}",
+        "body": "{period} · Take a look at what’s left"
+      },
+      "firm": {
+        "title": "Period {period}",
+        "body": {
+          "one": "{count} entry without a receipt · due {date}",
+          "other": "{count} entries without a receipt · due {date}"
+        }
+      },
+      "action": {
+        "file": "File what’s left",
+        "send": "Send to my accountant",
+        "sendAsIs": "Send as it is",
+        "sendAgain": "Send again",
+        "dontHave": "I don’t have them"
+      },
+      "offline": "Offline · Sends when you’re back online",
+      "failed": "Couldn’t send. Try again."
+    },
+    "invite": {
+      "title": "Let your accountant see {period}",
+      "body": "Read-only",
+      "action": {
+        "invite": "Invite",
+        "notNow": "Not now",
+        "none": "I don’t have an accountant"
+      },
+      "pending": "Waiting for {accountant} to accept",
+      "download": "Download the period"
+    },
+    "backoff": {
+      "title": "Are these reminders useful?",
+      "keep": "Keep",
+      "fewer": "Fewer",
+      "off": "Turn off",
+      "toastFewer": "Fewer from now on",
+      "toastOff": "Turned off"
+    },
+    "checkin": {
+      "sheet": {
+        "title": "End of day: anything to log?",
+        "why": "Logged the same day, the receipt is still at hand",
+        "on": "Turn on",
+        "notNow": "Not now"
+      },
+      "time": "Time",
+      "days": "Days",
+      "daysDefault": "Sun – Thu",
+      "email": "Also by email",
+      "portal": {
+        "title": "A daily check-in by email?",
+        "body": "Anything to log from today?",
+        "on": "Turn on",
+        "notNow": "Not now"
+      },
+      "mail": {
+        "subject": {
+          "v1": "Anything to log from today?",
+          "v2": "Paid for anything for work today?",
+          "v3": "A minute for today’s books"
+        },
+        "lead": "Log today’s expense while the receipt is at hand.",
+        "button": "Log an expense"
+      },
+      "denied": {
+        "title": "Notifications are off for MTB3A",
+        "open": "Open Settings",
+        "email": "Or by email"
+      }
+    },
+    "mailPrefs": {
+      "kind": {
+        "accountantNotices": "Accountant notices",
+        "periodNotices": "Periods",
+        "monthlySummary": "Monthly summary",
+        "dailyCheckin": "Daily check-in"
+      },
+      "unsubscribed": "Unsubscribed",
+      "turnBackOn": "Turn back on",
+      "footer": "Stop these emails",
+      "accepted": {
+        "subject": "{accountant} accepted your invite"
+      },
+      "asks": {
+        "subject": "{accountant} asks for receipts for {period}",
+        "button": "Add the receipts"
+      },
+      "ready": {
+        "subject": "{profile} sent {period}",
+        "lead": {
+          "one": "{count} expense · with receipt: {withReceipt}",
+          "other": "{count} expenses · with receipt: {withReceipt}"
+        },
+        "button": "Open {period}"
+      },
+      "ended": {
+        "subject": "{period} is over",
+        "button": "File what’s left"
+      },
+      "off": {
+        "done": "You won’t get these emails"
+      }
+    },
+    "tips": {
+      "scan": {
+        "title": "Keep the receipt with the expense",
+        "body": "Scan reads the amount and date from a photo"
+      },
+      "bankTexts": {
+        "title": "Card payments, without typing",
+        "body": "Share a bank text with MTB3A"
+      },
+      "portal": {
+        "title": "Two months are easier on a big screen",
+        "body": "Your books are at {host}"
+      },
+      "showMe": "Show me how",
+      "notNow": "Not now"
     }
   }
 }
