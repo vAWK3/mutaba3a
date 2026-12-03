@@ -52094,6 +52094,7 @@ paths:
       tags:
         - Payroll
       summary: The employee’s live payslips, newest month first
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
@@ -52133,6 +52134,7 @@ paths:
       tags:
         - Payroll
       summary: "Start filing a payslip for a month: a short-lived signed PUT URL"
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -52191,6 +52193,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish filing: the payslip is live for its month"
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -52261,6 +52264,7 @@ paths:
       tags:
         - Payroll
       summary: Withdraw a live payslip
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. The owner’s door never files: 403 READ_ONLY_PROFILE, details.reason NOT_ACCOUNTANT_ACTION. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -52303,6 +52307,7 @@ paths:
       tags:
         - Payroll
       summary: A 60-second signed link to a live payslip
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
@@ -52920,6 +52925,7 @@ paths:
       tags:
         - Payroll
       summary: The employee’s live payslips, newest month first
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). A replaced or withdrawn payslip is not listed (its file stays in the audit trail). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
@@ -52959,6 +52965,7 @@ paths:
       tags:
         - Payroll
       summary: "Start filing a payslip for a month: a short-lived signed PUT URL"
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF up to 5 MB, for a month the employee was active in and not after the current one (422 EMPLOYEE_NOT_ACTIVE_IN_MONTH, MONTH_IN_FUTURE). PUT the bytes, then POST …/payslips/{fileId}/complete. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
@@ -53023,6 +53030,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish filing: the payslip is live for its month"
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). `payslipId` is the `fileId` the start answered. The month's earlier live payslip, if any, is replaced in the same transaction (its file stays in the audit trail). Repeating it changes nothing. Audited payroll.payslip.uploaded or .replaced; metered (PAYSLIP_UPLOADED, never capped). MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
@@ -53093,6 +53101,7 @@ paths:
       tags:
         - Payroll
       summary: Withdraw a live payslip
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Its file stays in the audit trail. Audited payroll.payslip.withdrawn. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
@@ -53135,6 +53144,7 @@ paths:
       tags:
         - Payroll
       summary: A 60-second signed link to a live payslip
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY). Audited payroll.payslip.downloaded. MUT-994 (ADR-395, ADR-396). Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
@@ -53193,6 +53203,7 @@ paths:
       tags:
         - Payroll
       summary: Which of these ID numbers are employees of this client
+      description: "An accountant with an ACTIVE grant on the client (else 404). MUT-997: the device reads candidate ID numbers from the payslip files and sends only those; the answer names the matching employees of this client and nothing else. At most 500 candidates of at most 20 characters. The body is never logged. Additive since 1.273.0-mut994."
       security:
         - session: []
         - deviceSession: []
@@ -53239,6 +53250,7 @@ paths:
       tags:
         - Payroll
       summary: "The desk: for each client, the employees active in a month and how many have a payslip"
+      description: An accountant (session). Your active clients readable under the Accountant plan, as GET /v1/clients/vat-periods lists them; two grouped reads however many clients (ADR-343 d10). `month` defaults to the previous month until the 15th (Asia/Jerusalem), then the current one. Clients with no employees answer 0 and 0. MUT-994. Additive since 1.273.0-mut994.
       security:
         - session: []
         - deviceSession: []
