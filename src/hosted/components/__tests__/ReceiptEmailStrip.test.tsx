@@ -6,10 +6,10 @@ import { ApiError, type ReceiptEmail } from '../../api/client';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { ReceiptEmailStrip } from '../ReceiptEmailStrip';
 
-const mocks = vi.hoisted(() => ({ receiptEmail: vi.fn(), arrivals: vi.fn(), open: vi.fn() }));
+const mocks = vi.hoisted(() => ({ receiptEmail: vi.fn(), arrivals: vi.fn(), open: vi.fn(), introSeen: vi.fn() }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
-  return { ...real, api: { ...real.api, receiptEmail: mocks.receiptEmail, receiptEmailArrivals: mocks.arrivals } };
+  return { ...real, api: { ...real.api, receiptEmail: mocks.receiptEmail, receiptEmailArrivals: mocks.arrivals, receiptEmailIntroSeen: mocks.introSeen } };
 });
 vi.mock('../../shell/AccountDrawers', () => ({ useAccountDrawers: () => ({ openEmailReceipts: mocks.open, openBilling: vi.fn() }) }));
 
@@ -21,6 +21,8 @@ const state = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
   month: { used: 12, cap: 50, resetsOn: '2027-01-01' },
   lastReceivedAt: new Date(2026, 11, 2, 12).toISOString(),
   gmailConfirmations: [],
+  introSeen: false,
+  enabled: true,
   ...over,
 });
 
@@ -53,6 +55,25 @@ describe('ReceiptEmailStrip', () => {
     expect(mocks.open).toHaveBeenCalled();
   });
 
+  it('has a close that dismisses the card on the server and collapses it to the line', async () => {
+    mocks.receiptEmail.mockResolvedValue(state({ lastReceivedAt: null }));
+    mocks.introSeen.mockResolvedValue({ introSeen: true });
+    show();
+    await screen.findByText('Lands in To review.');
+    mocks.receiptEmail.mockResolvedValue(state({ lastReceivedAt: null, introSeen: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(mocks.introSeen).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('12 of 50 this month')).toBeInTheDocument();
+    expect(screen.queryByText('Lands in To review.')).not.toBeInTheDocument();
+  });
+
+  it('shows the card only while it was not dismissed, on any device', async () => {
+    mocks.receiptEmail.mockResolvedValue(state({ lastReceivedAt: null, introSeen: true }));
+    show();
+    expect(await screen.findByText('12 of 50 this month')).toBeInTheDocument();
+    expect(document.querySelector('[data-strip="card"]')).toBeNull();
+  });
+
   it('is one line with the last email and this month’s count afterwards, numbers from the API', async () => {
     mocks.receiptEmail.mockResolvedValue(state({ month: { used: 7, cap: 200, resetsOn: '2027-01-01' } }));
     show();
@@ -69,6 +90,13 @@ describe('ReceiptEmailStrip', () => {
     mocks.receiptEmail.mockResolvedValue(state({ month: { used: 50, cap: 50, resetsOn: '2027-01-01' } }));
     show();
     expect(await screen.findByText(/This month’s limit is reached · renews/)).toBeInTheDocument();
+  });
+
+  it('MUT-1141: says Off when the account switched it off, with the email-in icon', async () => {
+    mocks.receiptEmail.mockResolvedValue(state({ enabled: false }));
+    show();
+    expect(await screen.findByText('Off')).toBeInTheDocument();
+    expect(document.querySelector('[data-strip="off"] [data-part="envelope"]')).not.toBeNull();
   });
 
   it('counts held mail', async () => {

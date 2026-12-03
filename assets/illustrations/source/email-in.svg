@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 140">
+<g id="speed"><path d="M6 30H15M10 42H17" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"></path></g>
+<g id="trail"><path d="M66 58C72 78 80 88 90 86" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 7"></path></g>
+<g id="envelope" transform="matrix(0.794 -0.0975 0.0975 0.794 50 38)"><rect x="-30" y="-21" width="60" height="42" rx="8" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linejoin="round"></rect><path id="flap" d="M-25 -15L0 3L25 -15" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></g>
+<g id="stack" transform="translate(112 96) scale(0.95)">
+<g id="receipt-back-2" transform="matrix(0.9962 0.0872 -0.0872 0.9962 8 -12)"><path d="M-12 -24h24a6 6 0 0 1 6 6v42l-6-4.5-6 4.5-6-4.5-6 4.5-6-4.5-6 4.5V-18a6 6 0 0 1 6-6z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></g>
+<g id="receipt-back-1" transform="matrix(0.9976 -0.0698 0.0698 0.9976 4 -8)"><path d="M-12 -24h24a6 6 0 0 1 6 6v42l-6-4.5-6 4.5-6-4.5-6 4.5-6-4.5-6 4.5V-18a6 6 0 0 1 6-6z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></g>
+<g id="receipt-top" transform="translate(0 -4)"><path d="M-12 -24h24a6 6 0 0 1 6 6v42l-6-4.5-6 4.5-6-4.5-6 4.5-6-4.5-6 4.5V-18a6 6 0 0 1 6-6z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><path id="top-lines" d="M-10 -13h20M-10 -2h12M-10 9h16" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"></path><path id="top-read-fields" d="M-10 -9h20M-10 2h12M-10 13h16" fill="none" stroke="#E89960" stroke-width="2" stroke-linecap="round"></path></g>
+<rect id="tray" x="-34" y="6" width="68" height="26" rx="9" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linejoin="round"></rect>
+<circle id="nuqta" cx="0" cy="19" r="5" fill="#E89960"></circle>
+<g id="sparks"><path d="M-36 -30l-6-6M36 -30l6-6" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"></path><circle cx="-44" cy="-8" r="2.5" fill="#E89960"></circle><circle cx="44" cy="-22" r="2.5" fill="#795DBA"></circle></g>
+</g>
+</svg>

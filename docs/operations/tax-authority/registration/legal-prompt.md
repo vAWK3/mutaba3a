@@ -1,0 +1,60 @@
+# Prompt for Claude (legal): Narabnd's software registration with the Israel Tax Authority
+
+Paste everything below the line into the legal Claude session. Attach: the Form 511 PDF
+(`טופס-נלווה-לבקשה-טופס-511-מונגש-1.pdf`), `form-511-draft.md`, the simulator screens
+(`../uniform-file/simulator-report-2026-12-03-*.png`), and the uniform-file README.
+
+---
+
+You are helping **Narabnd Studio Ltd (נאראבנד סטודיו בע"מ, ח.פ. 517108775, א-זהרא 18, ירושלים)** register its invoicing
+and bookkeeping software **MTB3A** with the Israel Tax Authority under הוראות מס הכנסה (ניהול פנקסי חשבונות),
+תשל"ג-1973, הוראה 36, נספח ה. Draft the legal documents and answer the legal questions below. Write the documents in formal
+Hebrew, ready to sign. Mark anything you can't settle from the facts given with **[לבירור]** and say what is missing.
+
+**Facts.**
+- **Ownership:** Barmajiyat Ltd (UK, company 17082456, 65 London Wall, London) owns the software and its IP. Narabnd is the
+  registered software house and the signer of issued documents, under a licence from Barmajiyat (internal ADR-286). Narabnd
+  also signs the Tax Authority's SHAAM Open API documents (commitment letter and security appendix).
+- **What MTB3A is:** a web service with iOS and Android apps.
+  - It issues חשבונית עסקה (code 300), חשבונית מס (305), חשבונית מס/קבלה (320), חשבונית מס/זיכוי (330) and קבלה (400).
+  - It requests allocation numbers, signs issued PDFs electronically and sends them by email or link.
+  - It keeps double-entry books (being built) and exports the uniform file 1.31.
+  - It runs on Google Cloud. Backups are encrypted and stored outside Israel; an Israeli data region (me-west1) is planned.
+- **Customers:** businesses in Israel subscribe; Israeli customers contract with Narabnd. There is a free plan (3 documents
+  a month, no Tax Authority connection).
+- **Simulator:** the uniform-file simulator run on 2026-12-03 (receipt 031220261230) passes every check except A000 field
+  1006, the registration number, which is all zeros because no number has been issued yet.
+
+**Documents to draft.**
+1. **תוספת 1:** the registration request and the affidavit (תצהיר) for Narabnd's signatory, in the form Appendix E requires.
+2. **התחייבות יצרן תוכנה בעת בקשה לרישום תוכנה:** Narabnd's undertaking as the software house.
+3. **הצהרה בדבר החלת מודול קבצים במבנה אחיד, גירסה 1.31:** the declaration that the uniform-file module is implemented.
+4. **Development, IP and licence agreement between Barmajiyat Ltd and Narabnd Studio Ltd** (internal ticket MUT-700).
+   - Narabnd must be able to register, support and answer for the software as its software house, while Barmajiyat keeps
+     the IP.
+   - The SHAAM commitment letter 5(2) forbids sub-licensing the Tax Authority services, so the licence must exclude SHAAM
+     access from anything Narabnd passes on.
+5. **Confidentiality letters** for anyone acting for Narabnd with access to the system (SHAAM security appendix 1–3),
+   including contractors and Barmajiyat's directors.
+
+**Questions to answer.**
+1. **Registration timing.** May MTB3A be marketed, or used by Narabnd's own customers to issue documents, before the
+   registration certificate is issued (Appendix E; internal MUT-639)? If not, what is allowed meanwhile?
+2. **The simulator report.** Form 511 section ד asks for a "דוח מסכם (תקין)". Will the Tax Authority accept our report,
+   whose only error is the zero registration number? If not, what is the usual way to produce it before a number exists?
+   Draft the email to the software-registration unit that asks this.
+3. **Versions.** MTB3A deploys continuously. What counts as a new version that needs re-registration or notice under
+   Appendix E (c)(2)? Can we register a stable "issuing core" version (1.0.0) and change the rest freely?
+4. **"תוכנה מגויירת."** The software was written by a UK company (Barmajiyat) for the Israeli rules and is licensed to
+   Narabnd. Is that "an overseas manufacturer's software converted to Israeli law" (Form 511 section ז), or "no"?
+5. **Backups abroad.** Instruction 25(f) says records are kept "in Israel or the Area". Are encrypted backups outside
+   Israel acceptable? If not, what must move to me-west1?
+6. **Electronic documents (Instruction 18B).** For PDFs sent by email or link and signed with Narabnd's certificate:
+   does the duty to give prior notice and to sign sit with the issuing business or with the software? What must the
+   terms of service say?
+7. **The bound customer register** (פנקס לקוחות כרוך) that a software house must keep. What must it contain, and is an
+   electronic register acceptable?
+8. **The company stamp.** The SHAAM security appendix's signature block asks for "חותמת + חתימה". Is a stamp legally
+   required, or is it enough for an authorised signatory to sign with the company's name?
+
+Give the documents first, then the answers. For each answer, give a recommendation and the source it rests on.

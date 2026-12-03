@@ -290,7 +290,7 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
-    // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.269.0-mut992.
+    // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.271.0-mut992.
     actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK']),
     actorId: z.string().nullable(),
     action: z.string(),
@@ -672,7 +672,7 @@ const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'M
 const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
 
 /** MUT-992: active employees per business profile (LIMIT_MAX on every plan while payroll is open to all). */
-const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.269.0-mut992.' });
+const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992.' });
 
 /** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
 const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
@@ -5434,7 +5434,13 @@ export const ApproveReceiptRequestSchema = CreateExpenseRequestSchema.extend({
   .strict()
   .openapi('ApproveReceiptRequest');
 
-export const ApproveReceiptResponseSchema = z.object({ expense: ExpenseSchema, receipt: ExpenseReceiptSchema }).openapi('ApproveReceiptResponse');
+export const ApproveReceiptResponseSchema = z
+  .object({
+    expense: ExpenseSchema,
+    receipt: ExpenseReceiptSchema,
+    firstEmailApproval: z.boolean().openapi({ description: 'MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141.' }),
+  })
+  .openapi('ApproveReceiptResponse');
 
 /** MUT-389: file a To-review receipt onto an expense that already exists. */
 export const FileReceiptRequestSchema = z
@@ -7605,6 +7611,11 @@ export const ReceiptEmailSenderSchema = z
   })
   .openapi('ReceiptEmailSender');
 
+/** MUT-1141: the account's receipts-by-email switch. */
+export const ReceiptEmailEnabledRequestSchema = z.object({ enabled: z.boolean() }).openapi('ReceiptEmailEnabledRequest');
+export const ReceiptEmailEnabledSchema = z.object({ enabled: z.boolean() }).openapi('ReceiptEmailEnabled');
+export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true) }).openapi('ReceiptEmailIntroSeen');
+
 export const ReceiptEmailSchema = z
   .object({
     /** Where to forward: receipts@mtb3a.com. */
@@ -7617,6 +7628,10 @@ export const ReceiptEmailSchema = z
     available: z.boolean(),
     /** Emailed receipts this Asia/Jerusalem month for the payer of the profile shown, against their plan's cap (0 on Starter). */
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
+    /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
+    introSeen: z.boolean(),
+    /** MUT-1141: the account's switch. False: mail to receipts@mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
+    enabled: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
     /**

@@ -152,5 +152,28 @@ export function describeLedgerStoreReceiptEmailSendersContract(name: string, mak
       expect(await store.receiptEmailSenders.remove(theirs.sender.id)).toBe(false);
       expect(await store.receiptEmailSenders.listOthersForOrganizations(owner.user.id, [owner.organizationId])).toEqual([]);
     });
+
+    it('MUT-1141: the account switch is on by default, off and on follow the person, a repeat changes nothing', async () => {
+      const store = await makeStore();
+      const a = await person(store);
+      const b = await person(store);
+      expect(await store.receiptEmailSenders.enabledOf(a.user.id)).toBe(true);
+      expect(await store.receiptEmailSenders.setEnabled(a.user.id, false, plus(HOUR))).toBe(false);
+      expect(await store.receiptEmailSenders.setEnabled(a.user.id, false, plus(2 * HOUR))).toBe(false);
+      expect(await store.receiptEmailSenders.enabledOf(a.user.id)).toBe(false);
+      expect(await store.receiptEmailSenders.enabledOf(b.user.id)).toBe(true);
+      expect(await store.receiptEmailSenders.setEnabled(a.user.id, true, plus(3 * HOUR))).toBe(true);
+      expect(await store.receiptEmailSenders.enabledOf(a.user.id)).toBe(true);
+    });
+
+    it('MUT-1142: the first emailed approval is recorded once per person, and the second racer loses', async () => {
+      const store = await makeStore();
+      const a = await person(store);
+      const b = await person(store);
+      const results = await Promise.all([store.receiptEmailSenders.markFirstEmailApproved(a.user.id, T0), store.receiptEmailSenders.markFirstEmailApproved(a.user.id, plus(HOUR))]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await store.receiptEmailSenders.markFirstEmailApproved(a.user.id, plus(2 * HOUR))).toBe(false);
+      expect(await store.receiptEmailSenders.markFirstEmailApproved(b.user.id, plus(2 * HOUR))).toBe(true);
+    });
   });
 }

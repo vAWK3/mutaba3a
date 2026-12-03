@@ -164,6 +164,44 @@ describe('GET /v1/receipts rows carry their expense (MUT-258)', () => {
   });
 });
 
+describe('POST /v1/receipts/{id}/approve: firstEmailApproval (MUT-1142)', () => {
+  it('is true once per account: not for an upload, true for the first emailed receipt, false for the second, and a replay answers the first value', async () => {
+    const { h, as } = await setup();
+    const rows = (h.store as unknown as { expReceipts: Map<string, { source?: string }> }).expReceipts;
+    const fresh = async (source: 'UPLOAD' | 'EMAIL') => {
+      const r = await upload(h, as(), { ...FILE, suggested: SUGGESTION });
+      if (source === 'EMAIL') rows.get(r.id)!.source = 'EMAIL';
+      return r.id as string;
+    };
+    const approve = (id: string, key: Record<string, string> = idem()) => h.app.request(`/v1/receipts/${id}/approve`, json(approveBody, { ...as(), ...key }));
+    const flag = async (res: Response) => {
+      expect(res.status).toBe(201);
+      return (await read(res)).firstEmailApproval;
+    };
+
+    expect(await flag(await approve(await fresh('UPLOAD')))).toBe(false);
+    const firstEmail = await fresh('EMAIL');
+    const key = idem();
+    expect(await flag(await approve(firstEmail, key))).toBe(true);
+    expect(await flag(await approve(await fresh('EMAIL')))).toBe(false);
+    expect(await flag(await approve(firstEmail, key))).toBe(true);
+    expect(await flag(await approve(await fresh('UPLOAD')))).toBe(false);
+  });
+
+  it('is per account: another person\'s first emailed approval is true again', async () => {
+    const a = await setup();
+    const b = await setup();
+    const flagFor = async ({ h, as }: Awaited<ReturnType<typeof setup>>) => {
+      const rows = (h.store as unknown as { expReceipts: Map<string, { source?: string }> }).expReceipts;
+      const r = await upload(h, as(), { ...FILE, suggested: SUGGESTION });
+      rows.get(r.id)!.source = 'EMAIL';
+      return (await read(await h.app.request(`/v1/receipts/${r.id}/approve`, json(approveBody, { ...as(), ...idem() })))).firstEmailApproval;
+    };
+    expect(await flagFor(a)).toBe(true);
+    expect(await flagFor(b)).toBe(true);
+  });
+});
+
 describe('POST /v1/receipts/{id}/approve (AC2, AC3)', () => {
   it('creates exactly one expense and files the receipt; a replay creates no duplicate; a new key gets 409 RECEIPT_ALREADY_FILED', async () => {
     const { h, org, as } = await setup();

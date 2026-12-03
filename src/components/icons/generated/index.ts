@@ -21,6 +21,7 @@ export { DeleteIcon } from './DeleteIcon';
 export { DownloadIcon } from './DownloadIcon';
 export { EditIcon } from './EditIcon';
 export { EmailIcon } from './EmailIcon';
+export { EmailInIcon } from './EmailInIcon';
 export { ErrorIcon } from './ErrorIcon';
 export { ExpandIcon } from './ExpandIcon';
 export { ExpenseIcon } from './ExpenseIcon';

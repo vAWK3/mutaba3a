@@ -182,6 +182,53 @@ describe('MUT-1073 filing', () => {
   });
 });
 
+describe('MUT-1141 the account switch on the intake', () => {
+  const setEnabled = (h: Harness, token: string, enabled: boolean) => h.app.request('/v1/receipt-email/enabled', json({ enabled }, withSession(token, SAME_ORIGIN), 'PUT'));
+
+  it('off: a verified sender\'s forward stores and files nothing and sends no notice; on again: the next forward files', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    expect((await setEnabled(h, p.token, false)).status).toBe(200);
+    const mails = h.outbox.list({ to: p.email }).length;
+    const objects = storage.objects.size;
+    expect((await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' })).status).toBe(202);
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect(await store.inboundEmails.listForUser(p.id, 20)).toHaveLength(0);
+    expect(storage.objects.size).toBe(objects);
+    expect(h.outbox.list({ to: p.email })).toHaveLength(mails);
+
+    expect((await setEnabled(h, p.token, true)).status).toBe(200);
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+  });
+
+  it('mail held before the switch waits while it is off, and files once it is on', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    const organization = (await store.organizations.getById(p.organizationId))!;
+    for (let i = 0; i < 50; i++) {
+      store.usage.recordNow({ subjectKey: subjectKeyOf(organization), plan: 'solo', door: 'JOB', actorUserId: p.id, occurredAt: h.clock.now, month: '2026-10', organizationId: p.organizationId, kind: 'EMAIL_RECEIPT', detail: 'MANUAL', entityKey: randomUUID() }, null);
+    }
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect((await arrivals(h, p.token))[0]).toMatchObject({ outcome: 'held' });
+
+    await setEnabled(h, p.token, false);
+    h.clock.now = new Date('2026-11-01T06:00:00Z');
+    const deps = pipelineDeps(h, storage);
+    expect(await releaseHeldEmails(deps)).toMatchObject({ filed: 0, stillHeld: 1 });
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+
+    await store.receiptEmailSenders.setEnabled(p.id, true, h.clock.now);
+    expect(await releaseHeldEmails(deps)).toMatchObject({ filed: 1, stillHeld: 0 });
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+  });
+});
+
 describe('MUT-1073 the cap, held mail and its release', () => {
   it('over the cap the email is held (nothing filed); the 1st files it; a second run files nothing more', async () => {
     const { h, dispatcher, store, storage } = setup();

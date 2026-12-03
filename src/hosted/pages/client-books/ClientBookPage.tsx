@@ -13,6 +13,7 @@ import { Skeleton, Unreachable } from '../../components/QueryView';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { isClientGone, useClientBooks, useClientCategories, useClientEntries, useClientInvoices, useClientTotals, useForgetClient } from '../../data/clientBooksQueries';
 import { ReceiptEmailDrawer } from '../../components/ReceiptEmailDrawer';
+import { markEmailDoor } from '../../data/receiptEmailDoor';
 import { useReceiptEmail } from '../../data/receiptEmailQueries';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientReceiptPane } from './ClientReceiptPane';
@@ -303,7 +304,10 @@ function ClientReceiptEmail({ profileId, profileName }: { profileId: string; pro
   if (!state.data?.available) return null;
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" onClick={() => {
+          markEmailDoor('client_books');
+          setOpen(true);
+        }}>
         {t('hosted.emailIn.title')}
       </Button>
       {open && <ReceiptEmailDrawer profileId={profileId} profileName={profileName} onClose={() => setOpen(false)} />}
