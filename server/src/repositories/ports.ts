@@ -1598,6 +1598,8 @@ export interface PaymentRecord {
   updatedAt: Date;
   /** MUT-709: the recording request's key (`paymentRequestKey`); absent or null when it had none. */
   clientRequestKey?: string | null;
+  /** MUT-1135 (epic MUT-790): the statement Confirm that recorded it (captureSource 'statement'); absent or null otherwise. */
+  statementConfirmId?: string | null;
 }
 
 export interface AllocationRecord {
@@ -1642,6 +1644,8 @@ export interface CreatePaymentInput {
   allocations: AllocationInput[];
   /** MUT-709: `paymentRequestKey` of the request that records it; unique per organization. */
   clientRequestKey?: string | null;
+  /** MUT-1135: set only by a statement Confirm. */
+  statementConfirmId?: string | null;
 }
 
 /**
@@ -1664,10 +1668,15 @@ export interface CaptureReceivedInput {
   captureSource: string | null;
   /** MUT-709: as on CreatePaymentInput. */
   clientRequestKey?: string | null;
+  /** MUT-1135: set only by a statement Confirm. */
+  statementConfirmId?: string | null;
 }
 
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
 export const CAPTURE_UNDO_REASON = 'capture_undo';
+
+/** MUT-1135: the capture source of an entry a statement Confirm made. */
+export const STATEMENT_CAPTURE_SOURCE = 'statement';
 
 /**
  * MUT-367 (D9): the statuses a person's own setup link (SETUP, RESET) works for: a PENDING_REVIEW person owns the
@@ -1768,6 +1777,11 @@ export interface PaymentRepository {
    * InsufficientCapacity / LockConflict as `create` does. Null when no such payment.
    */
   correct(organizationId: string, paymentId: string, input: CorrectPaymentInput, at: Date): Promise<{ reversed: PaymentRecord; payment: PaymentRecord; allocations: AllocationRecord[] } | null>;
+  /**
+   * MUT-1135: Needs invoice, where invoicing is off: POSTED Received a statement Confirm recorded with no live invoice
+   * issued elsewhere attached (MUT-647); newest first, at most `limit`, each with its statement's month.
+   */
+  statementIncomeWithoutInvoice(organizationId: string, limit: number): Promise<Array<{ payment: PaymentRecord; statementMonth: string }>>;
   /** MUT-709: the payment an earlier attempt of the same request recorded (any status), if any. */
   findByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<PaymentRecord | null>;
   /** The POSTED payment that names this one as replacesPaymentId, if any. */
@@ -3486,6 +3500,8 @@ export interface LedgerStore {
    * person's own (sessionOnly); the intake (MUT-1073) matches a forward's sender beneath the guard.
    */
   receiptEmailSenders: ReceiptEmailSenderRepository;
+  /** MUT-980 (epic MUT-977): the accountant's message templates, their versions and languages, and the office name. */
+  accountantMessageTemplates: AccountantMessageTemplateRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
@@ -4233,6 +4249,8 @@ export interface CreateOwnerInviteInput {
   tokenDigest: string;
   at: Date;
   expiresAt: Date;
+  /** MUT-704: the most owners the creator's plan allows (`ownerCapForPlan`); absent or null is the legacy cap. */
+  planCap?: number | null | undefined;
   /** Written in the invite's transaction. */
   auditFor(invite: OwnerInviteRecord): AuditEventInput[];
 }
@@ -4960,6 +4978,14 @@ export interface ExpenseRecord {
    */
   billPaymentId?: string | null;
   billId?: string | null;
+  /**
+   * MUT-1135 (epic MUT-790): the statement Confirm that made it (captureSource 'statement'), and the one that matched it
+   * to a statement row (LINK). Optional like the bill fields: a device's records never carry them.
+   */
+  statementConfirmId?: string | null;
+  statementLinkConfirmId?: string | null;
+  /** MUT-1135: "No receipt" (it leaves Needs receipt). Optional: absent reads false. */
+  receiptWaived?: boolean;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -4991,6 +5017,8 @@ export interface CreateExpenseInput {
   allocationNumber: string | null;
   /** MUT-1059: `HH:MM` (24h), null/absent = none recorded. */
   occurredTime?: string | null;
+  /** MUT-1135: set only by a statement Confirm (`bankStatementReads.confirm`). */
+  statementConfirmId?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
@@ -5228,6 +5256,27 @@ export interface ExpenseRepository {
    * `audit` is appended.
    */
   moveToProfile(params: MoveExpenseParams): Promise<MoveExpenseResult>;
+  /**
+   * MUT-1135 (epic MUT-790): Needs receipt. Live expenses a statement Confirm made, with no live receipt and not marked
+   * "No receipt"; by statement month (newest first), then date (newest first), then id. A receipt attached or matched
+   * later takes the row off by this query alone.
+   */
+  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  /** MUT-1135: sets or clears "No receipt" on a live expense; the version moves only when it changes. Null when there is no such live expense. */
+  setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
+}
+
+/** MUT-1135: where a Needs receipt page ends. */
+export interface NeedsReceiptCursor {
+  statementMonth: string;
+  occurredOn: IsoDate;
+  id: string;
+}
+
+/** MUT-1135: one Needs receipt row: the expense and the month of the statement it came from. */
+export interface NeedsReceiptItem {
+  expense: ExpenseRecord;
+  statementMonth: string;
 }
 
 // ---- MUT-267: expense groups (ADR-094) --------------------------------------
@@ -7245,6 +7294,9 @@ export interface BankStatementReadRecord {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** MUT-1135: the Confirm that wrote it to the books, while CONFIRMED. Optional: absent reads null. */
+  confirmId?: string | null;
+  confirmedAt?: Date | null;
 }
 
 /** A window as stored: the OCR lines, with the page each was read on. */
@@ -7309,7 +7361,109 @@ export interface StatementRowKeyRecord {
   entryKind: 'expense' | 'income' | 'link' | 'skip';
 }
 
+/** MUT-1135: what one Confirm did, counted. Counts only: never an amount or a description. */
+export interface StatementConfirmCounts {
+  addedExpense: number;
+  addedIncome: number;
+  linked: number;
+  /** Every row skipped, duplicates included. */
+  skipped: number;
+  /** Rows skipped because an earlier statement already took them. */
+  duplicates: number;
+}
+
+/** MUT-1135: one Confirm of a statement read; outlives the read. */
+export interface StatementConfirmRecord {
+  id: string;
+  organizationId: string;
+  readId: string | null;
+  /** YYYY-MM of the statement. */
+  statementMonth: string;
+  /** The request's key (a hash), so a retry of the same Confirm answers the same counts. */
+  requestKey: string | null;
+  counts: StatementConfirmCounts;
+  confirmedByUserId: string | null;
+  confirmedAt: Date;
+  undoneAt: Date | null;
+}
+
+/** MUT-1135: what Confirm writes for one row. The store adds the profile, the person, the capture source and the Confirm's id. */
+export type StatementConfirmEntry =
+  | { kind: 'expense'; rowKeySha256: string; expense: Omit<CreateExpenseInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId'> }
+  | { kind: 'income'; rowKeySha256: string; income: Omit<CaptureReceivedInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId' | 'clientRequestKey'> }
+  | { kind: 'link'; rowKeySha256: string; expenseId: string }
+  | { kind: 'skip'; rowKeySha256: string };
+
+/** What a Confirm made, for its audit rows. */
+export interface StatementConfirmMade {
+  confirmId: string;
+  expenseIds: string[];
+  paymentIds: string[];
+  linkedExpenseIds: string[];
+}
+
+export interface ConfirmStatementInput {
+  organizationId: string;
+  readId: string;
+  /** The read's version the entries were worked out from; another one is `stale` and nothing is written. */
+  expectedVersion: number;
+  confirmId: string;
+  statementMonth: string;
+  requestKey: string | null;
+  userId: string;
+  at: Date;
+  entries: readonly StatementConfirmEntry[];
+  counts: StatementConfirmCounts;
+  /** Written in the same transaction. */
+  audit: (made: StatementConfirmMade) => AuditEventInput[];
+}
+
+export type ConfirmStatementResult =
+  | { kind: 'confirmed'; record: BankStatementReadRecord; confirm: StatementConfirmRecord; made: StatementConfirmMade }
+  /** The read is CONFIRMED already: its Confirm, so the caller can tell a retry of the same request from another. */
+  | { kind: 'already_confirmed'; record: BankStatementReadRecord; confirm: StatementConfirmRecord | null }
+  /** Still reading, or failed. */
+  | { kind: 'not_ready'; record: BankStatementReadRecord }
+  /** The read moved (a choice was saved meanwhile). */
+  | { kind: 'stale'; record: BankStatementReadRecord }
+  /** A LINK's expense is no longer a live expense of the profile. */
+  | { kind: 'link_gone'; expenseId: string }
+  | { kind: 'not_found' };
+
+export interface UndoStatementConfirmInput {
+  organizationId: string;
+  readId: string;
+  at: Date;
+  /** Written in the same transaction. */
+  audit: (undone: StatementConfirmMade) => AuditEventInput[];
+}
+
+export type UndoStatementConfirmResult =
+  | { kind: 'undone'; record: BankStatementReadRecord; confirm: StatementConfirmRecord; made: StatementConfirmMade }
+  /** An entry the Confirm made was edited, deleted, waived, given a receipt, an invoice or an allocation: nothing changes. */
+  | { kind: 'too_late'; record: BankStatementReadRecord }
+  | { kind: 'not_confirmed'; record: BankStatementReadRecord }
+  | { kind: 'not_found' };
+
 export interface BankStatementReadRepository {
+  /**
+   * MUT-1135: Confirm, one transaction under the read's row lock. Only while the read is DONE or REVIEW at
+   * `expectedVersion`. Creates each expense (captureSource 'statement') and Received (origin CAPTURE, captureSource
+   * 'statement'), marks each LINK's expense, records every row's key that isn't recorded yet (with this Confirm's id),
+   * stores the Confirm, moves the read to CONFIRMED, and appends `audit`. Anything failing writes nothing.
+   */
+  confirm(input: ConfirmStatementInput): Promise<ConfirmStatementResult>;
+  /** MUT-1135: the profile's Confirm, or null. */
+  confirmOf(organizationId: string, confirmId: string): Promise<StatementConfirmRecord | null>;
+  /**
+   * MUT-1135: Undo, one transaction under the read's row lock, only while every entry the Confirm made is untouched:
+   * the expenses live at version 1, not waived, with no receipt; the Received POSTED at version 1, unallocated, with no
+   * invoice attached. Then the expenses are deleted, the Received reversed as an undone capture (`capture_undo`: gone from every list, as MUT-61's Undo), the LINK marks and the
+   * Confirm's own row keys removed, the Confirm marked undone, the read back to REVIEW with its choices; `audit` appended.
+   */
+  undoConfirm(input: UndoStatementConfirmInput): Promise<UndoStatementConfirmResult>;
+  /** MUT-1135: the read's file was removed (Confirm deletes it at once): forget its key, only if it is still that one. */
+  fileRemoved(organizationId: string, id: string, storageKey: string): Promise<void>;
   /** MUT-792: the read's stored choices, one per row the person changed. */
   choices(readId: string): Promise<StatementChoiceRecord[]>;
   /**
@@ -7590,4 +7744,53 @@ export interface InboundEmailRepository {
   deleteOutcomeRowsBefore(before: Date): Promise<number>;
   /** The live receipts filed from each email, oldest first. */
   receiptIdsOf(ids: readonly string[]): Promise<Map<string, string[]>>;
+}
+
+// ---- MUT-980 (epic MUT-977): accountant message templates ----
+
+export type AccountantMessageLocale = 'ar' | 'en' | 'he';
+export type AccountantMessageBodies = Partial<Record<AccountantMessageLocale, string>>;
+
+/** A template as the accountant reads it: the bodies are those of `version` (the current one unless one was asked for). */
+export interface AccountantMessageTemplateRecord {
+  id: string;
+  accountantUserId: string;
+  name: string;
+  /** The latest version of the template; `version` below is the one these bodies belong to. */
+  currentVersion: number;
+  version: number;
+  bodies: AccountantMessageBodies;
+  copiedFromStarter: string | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewAccountantMessageTemplate {
+  id: string;
+  accountantUserId: string;
+  name: string;
+  bodies: AccountantMessageBodies;
+  copiedFromStarter: string | null;
+  at: Date;
+}
+
+export type UpdateAccountantMessageTemplateResult =
+  | { kind: 'updated'; template: AccountantMessageTemplateRecord }
+  | { kind: 'not_found' }
+  | { kind: 'version_mismatch'; currentVersion: number };
+
+/** Every method takes the accountant's own id: someone else's template is `null` / `not_found`, as if it did not exist. */
+export interface AccountantMessageTemplateRepository {
+  /** The accountant's templates that are not archived, most recently edited first, with their current bodies. */
+  list(accountantUserId: string): Promise<AccountantMessageTemplateRecord[]>;
+  /** One template (archived ones too) at `version`, or its current one; null for an unknown template or version. */
+  get(accountantUserId: string, id: string, version?: number): Promise<AccountantMessageTemplateRecord | null>;
+  create(input: NewAccountantMessageTemplate): Promise<AccountantMessageTemplateRecord>;
+  /** Writes version+1 when `expectedVersion` is still the current one. `bodies` replaces the whole set of languages. An archived template is not found. */
+  update(input: { accountantUserId: string; id: string; expectedVersion: number; name?: string; bodies?: AccountantMessageBodies; at: Date }): Promise<UpdateAccountantMessageTemplateResult>;
+  /** Hides the template; true when it was the accountant's (a repeat is true and changes nothing). */
+  archive(input: { accountantUserId: string; id: string; at: Date }): Promise<boolean>;
+  getOfficeName(accountantUserId: string): Promise<string | null>;
+  setOfficeName(input: { accountantUserId: string; officeName: string | null; at: Date }): Promise<void>;
 }
