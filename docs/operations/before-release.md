@@ -448,3 +448,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.
 - New env (all optional): `REMINDERS_ENABLED` (default false; keep off until the privacy policy MUT-616 is approved and the MUT-602 copy is signed off), `REMINDER_DEFAULT_SLOT` (morning), `REMINDER_CAP_PER_DAY` (1), `REMINDER_CAP_PER_WEEK` (2).
 - Owner-set rhythms get period records only while `VAT_PERIOD_REMINDERS` is on (the existing daily sweep); with no accountant nothing is mailed.
+
+## MUT-615: mail preferences (API 1.248.0-mut615)
+
+- [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.

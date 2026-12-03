@@ -859,6 +859,15 @@ export class MemoryLedgerStore implements LedgerStore {
       this.receiptAiStates.set(id, { ...state, backfilledAt: at });
       return true;
     },
+    setMailCategory: async (id, category, off, at) => {
+      const u = this.people.get(id);
+      if (!u) return null;
+      const mailPrefs = { ...u.mailPrefs };
+      if (off) mailPrefs[category] = 'OFF';
+      else delete mailPrefs[category];
+      Object.assign(u, { mailPrefs, updatedAt: at });
+      return { ...u };
+    },
     setOfferMail: async (id, choice, at) => {
       const u = this.people.get(id);
       if (!u) return null;

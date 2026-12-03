@@ -270,7 +270,8 @@
         "profiles": "Profiles",
         "account": "Account",
         "app": "App",
-        "getStarted": "Get started"
+        "getStarted": "Get started",
+        "notifications": "Notifications"
       },
       "endRow": "Sign out or close account",
       "groups": {
@@ -3330,7 +3331,7 @@
       "offDone": "The monthly summary is off.",
       "onButton": "Turn it back on",
       "onDone": "The monthly summary is on.",
-      "linkBroken": "This link no longer works. You can turn it off in You › Account."
+      "linkBroken": "This link no longer works. You can turn it off in You › Notifications."
     },
     "offerMail": {
       "offAsk": "Stop offers from MTB3A?",
@@ -5092,6 +5093,14 @@
       },
       "showMe": "Show me how",
       "notNow": "Not now"
+    },
+    "mailCategory": {
+      "offAsk": "Turn off “{kind}”?",
+      "offButton": "Turn it off",
+      "offDone": "Turned off: {kind}",
+      "onButton": "Turn it back on",
+      "onDone": "Turned on: {kind}",
+      "linkBroken": "This link no longer works. You can change it in You › Notifications."
     }
   }
 }

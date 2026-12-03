@@ -262,7 +262,7 @@ import type {
   BillRepository,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, mailPrefsOf, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -566,6 +566,16 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     // MUT-1013 (AC10): a conditional write, so only one call ever runs the backfill.
     claimReceiptAiBackfill: async (id, at) => (await this.prisma.user.updateMany({ where: { id, receiptAiBackfilledAt: null }, data: { receiptAiBackfilledAt: at } })).count === 1,
+    setMailCategory: async (id, category, off, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Array<{ mailPrefs: unknown }>>`SELECT "mailPrefs" FROM "users" WHERE "id" = ${id}::uuid FOR UPDATE`;
+        if (!locked) return null;
+        const mailPrefs = mailPrefsOf(locked.mailPrefs);
+        if (off) mailPrefs[category] = 'OFF';
+        else delete mailPrefs[category];
+        const row = await tx.user.update({ where: { id }, data: { mailPrefs, updatedAt: at } });
+        return toUser(row);
+      }),
     setOfferMail: async (id, choice, at) => {
       const { count } = await this.prisma.user.updateMany({ where: { id }, data: { offerMail: choice, updatedAt: at } });
       return count === 0 ? null : mapNullable(await this.prisma.user.findUnique({ where: { id } }), toUser);
@@ -6832,6 +6842,7 @@ function toUser(row: Prisma.UserGetPayload<object>): UserRecord {
     getStartedDismissedAt: row.getStartedDismissedAt,
     phone: row.phone,
     offerMail: row.offerMail === 'OFF' ? 'OFF' : null,
+    mailPrefs: mailPrefsOf(row.mailPrefs),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
