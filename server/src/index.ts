@@ -296,6 +296,7 @@ const app = createApp({
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
+  accountantMessages: config.ACCOUNTANT_MESSAGES,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
   reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },

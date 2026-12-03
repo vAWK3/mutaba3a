@@ -168,6 +168,12 @@ export const ERROR_CODES = {
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
   VALIDATION_FAILED: 422,
+  /** MUT-980: a message body has a currency sign or code beside a number (no amounts in messages, ADR-159 §5). */
+  AMOUNT_NOT_ALLOWED: 422,
+  /** MUT-980: a template with no language body (or only blank ones). */
+  EMPTY_BODY: 422,
+  /** MUT-980: a body names a variable outside the six fixed ones; `details.names`. */
+  UNKNOWN_VARIABLE: 422,
   /** MUT-1072: a disposable, relay or MTB3A address can't be a receipts sender. */
   SENDER_ADDRESS_REFUSED: 422,
   /** MUT-1072: the account already has SENDERS_PER_ACCOUNT_MAX live senders; `details.max`. */
