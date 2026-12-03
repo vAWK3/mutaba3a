@@ -150,11 +150,36 @@
 /* MUT-418: the first-run trial step's pitch, the one line that recommends a card */
 .hp-billing-welcome-pitch { margin: 0; font-weight: var(--weight-medium); }
 
-/* MUT-155: the one-time usage question, inline at the top of the page */
-.hp-usage-prompt-body { display: grid; gap: var(--space-2); min-width: 0; }
-.hp-usage-prompt-body .hp-usage-prompt-title { margin: 0; font-size: var(--text-body); font-weight: 600; color: var(--text); }
-.hp-usage-prompt-body p { margin: 0; color: var(--muted); }
-.hp-usage-prompt-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* MUT-1115: the consent ask (wireframe B): a non-modal panel from the inline-end edge, no scrim, under the chrome on a
+   desktop and a bottom panel on a phone. Home makes room beside it; only an answer closes it. */
+.hp-consent { position: fixed; z-index: 40; inset-block: 4.5rem 0; inset-inline-end: 0; width: 390px; display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: var(--shadow-3); animation: hp-consent-in 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+.hp-consent-body { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-5) var(--space-5) var(--space-3); overflow-y: auto; min-height: 0; }
+.hp-consent-art { justify-self: center; max-width: 100%; }
+.hp-consent-title { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); color: var(--text); }
+.hp-consent-title:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.hp-consent-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-consent-list li { display: flex; gap: var(--space-2); align-items: baseline; color: var(--text); }
+.hp-consent-mark { flex: none; inline-size: 1.25em; text-align: center; color: var(--accent-2); font-weight: var(--weight-semibold); }
+.hp-consent-never { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); }
+.hp-consent-never .hp-consent-list { flex: 1; min-width: 0; }
+.hp-consent-never .hp-consent-mark { color: var(--muted); }
+.hp-consent-motif { flex: none; }
+.hp-consent-actions { display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-5) var(--space-5); border-top: 1px solid var(--border); }
+.hp-consent-actions .btn { flex: 1; }
+@keyframes hp-consent-in { from { transform: translateX(100%); } to { transform: none; } }
+[dir="rtl"] .hp-consent { animation-name: hp-consent-in-rtl; }
+@keyframes hp-consent-in-rtl { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes hp-consent-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 901px) { .hp-shell-consent .hp-page { margin-inline-end: 390px; } }
+@media (max-width: 600px) {
+  .hp-consent { inset-block: auto 0; inset-inline: 0; width: auto; max-height: 85dvh; border-inline-start: 0; border-top: 1px solid var(--border); border-start-start-radius: var(--radius-xl, 24px); border-start-end-radius: var(--radius-xl, 24px); animation-name: hp-consent-up; }
+  [dir="rtl"] .hp-consent { animation-name: hp-consent-up; }
+  .hp-consent-body { padding: var(--space-4) var(--space-4) var(--space-2); }
+  .hp-consent-actions { flex-direction: column; padding: var(--space-3) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+}
+@keyframes hp-consent-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hp-consent, [dir="rtl"] .hp-consent { animation: hp-consent-fade 200ms; } }
+@media (prefers-reduced-transparency: reduce) { .hp-consent { box-shadow: none; } }
 
 .hp-readonly {
   display: flex;

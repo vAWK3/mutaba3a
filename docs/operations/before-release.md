@@ -19,7 +19,7 @@ and prints ✓ or ✗ per name, never a value. Then run the scripts from `server
 Any other secret: `gcloud secrets versions access latest --secret=<name> --project=mtb3a-production`.
 The names are `mutaba3a-api-` + `admin-token`, `database-url`, `forwarder-token`, `front-door-token`, `job-token`,
 `oauth-derive-key`, `resend-api-key`, `resend-webhook-secret`, `sentry-dsn`, `session-pepper`, `stripe-secret-key`,
-`stripe-webhook-secret`, `turnstile-secret`, `two-factor-seal-key`. A `gcloud` "permission denied" means sign in
+`stripe-webhook-secret`, `turnstile-secret`, `two-factor-seal-key`, `inbound-hmac-secret`. A `gcloud` "permission denied" means sign in
 again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ### Done
@@ -57,6 +57,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] After that API is live (they read MUT-731's fields), from `server/`: `npm run billing:reconcile -- --url "$URL"` (Stage 1, step 6),
       then `npm run billing:uncovered -- --url "$URL"` and Operator › Usage: who moves to Starter and who must pick a business (step 7).
 - [ ] Stages 1–5 together in one switch release (Basel, 2026-11-28), once "Before flipping 1–5" in "Switch rollout" is all ticked. Stage 6 later.
+- [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing, apex MX/SPF), then `email_receipts = true`.
 
 ### Waiting on someone else
 
@@ -84,7 +85,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 - **MUT-1098 (API 1.253.0-mut1098, ADR-387): co-owner invites, dark.** Apply migration `20261203160000_mut1098_owner_invites` first (additive: two enums, one table, two partial unique indexes; merging it restarts the shared dev API). Nothing else for a normal release: Terraform's `owner_invites_enabled` defaults to false, so every owner-invite route answers 404. The AASA now lists `/owner-invite*`: deploy this API at least a day before the phone release that opens the link (MUT-1100). Turn `owner_invites_enabled = true` with the release that ships MUT-1099/1100.
 - **MUT-1099 (portal): co-owners in Owners and `/owner-invite`.** Ships with the API above; nothing shows until `owner_invites_enabled = true` (the portal reads `ownerInvites: null`). Analytics contract 2.26.0 (11 `co_owner_*` / `handover_*` / `profile_handed_over` events, shared with the phone's MUT-1100).
-- **MUT-834 (API 1.282.0-mut834, ADR-387 amendment): handover, dark with OWNER_INVITES.** No migration. The session routes answer 404 until `owner_invites_enabled = true`. The operator's `npm run transfer:owner` (`POST /admin/v1/organizations/{id}/handover`) works at once, flag or not.
+- **MUT-834 (API 1.284.0-mut834, ADR-387 amendment): handover, dark with OWNER_INVITES.** No migration. The session routes answer 404 until `owner_invites_enabled = true`. The operator's `npm run transfer:owner` (`POST /admin/v1/organizations/{id}/handover`) works at once, flag or not.
 - **MUT-1112 (API 1.250.0-mut1112, ADR-386, epic MUT-1110): the consent catalog, answers kept with the account, anonymous counts.** Apply migration `20261203150000_mut1112_consent` first (additive: one enum and two tables; merging it restarts the shared dev API). No env, no switch: the routes are additive and no client calls them yet. **Before this reaches production: MUT-1116 must be merged and its privacy policy wording live on the website** (the policy says today that the usage answer is kept only on the device; ADR-386 §3 keeps it with the account). The server deploys before any phone or portal build that sends v2 answers (MUT-1113, MUT-1115). **Open with Basel (doesn't block the deploy):** Q1, one answer per person across phone and portal, built as recommended (A).
 - **MUT-1045 (API 1.243.0-mut1045, ADR-378 §9): captcha on the phone's Create an account, dark.** No migration. Nothing changes until Terraform `device_signup_captcha = true` (needs `device_signup`; the API also refuses `DEVICE_SIGNUP_CAPTCHA` without an explicit `TURNSTILE_SECRET`). The portal release carrying `/device-check` must be live first, then the phone 0.5.1 build that opens it; turn the switch on only once `ios_min_build` / `android_min_build` are at that build (older builds would get 403 CHECK_FAILED on Create an account). After turning it on, watch `sign_in_code.requested` with `create: true` and the 403 rate on `/v1/device-sign-in-codes`.
 
@@ -424,6 +425,35 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
+## MUT-1080: receipts by email go live (stage 1: Basel and testers, by operator grant)
+- **Terraform (merged, off):** `email_receipts` (default false) sets `EMAIL_RECEIPTS=true`, mounts `INBOUND_HMAC_SECRET` from `mutaba3a-api-inbound-hmac-secret` and adds the daily job `mutaba3a-receipt-email-maintenance` (`POST /jobs/v1/receipt-email/maintenance`, 00:10 Asia/Jerusalem, X-Job-Token). The secret is generated by Terraform and exists from the first apply, switch on or off. Needs `server_ocr_enabled` (already true): the inbound task rides `READ_QUEUE`, with `API_ORIGIN` and `READ_INVOKER_SA`. `email_receipts_all_paid` is stage 3; `email_receipts_auto_forward = false` is the Gmail auto-forward kill switch.
+- **Order:** (1) release with the Terraform apply (creates the secret); (2) the Cloudflare steps below; (3) `email_receipts = true` in `production.tfvars`, apply: the plan adds the job and changes only `google_cloud_run_v2_service.api` (env `EMAIL_RECEIPTS`, `INBOUND_HMAC_SECRET`); (4) Operator › account › features: grant `email_receipts` to Basel and each tester.
+- **Cloudflare (Basel, account that holds `mtb3a.com`).** From `mini-crm/`, `source scripts/prod-env.sh` first.
+  1. Check the apex has no MX and no SPF: `dig +short MX mtb3a.com` (empty), `dig +short TXT mtb3a.com` (no `v=spf1`). If an SPF exists, add `include:_spf.mx.cloudflare.net` to it in step 4 instead of a second SPF record.
+  2. Deploy the Worker (`npx wrangler login` once, or `CLOUDFLARE_API_TOKEN` with Workers Scripts: Edit):
+     ```bash
+     API_URL=$(gcloud run services describe mutaba3a-api --region=europe-west1 --project=mtb3a-production --format='value(status.url)')
+     cd server/infrastructure/frontdoor/worker
+     npx wrangler deploy inbound-mail.js --name mtb3a-inbound --compatibility-date 2026-12-01 --var "API_URL:$API_URL"
+     gcloud secrets versions access latest --secret=mutaba3a-api-inbound-hmac-secret --project=mtb3a-production | npx wrangler secret put INBOUND_HMAC_SECRET --name mtb3a-inbound
+     ```
+     `API_URL` is the Cloud Run URL, not `app.mtb3a.com` (no hop through the front door Worker). Check: Workers › `mtb3a-inbound` › Settings shows `API_URL` (text) and `INBOUND_HMAC_SECRET` (secret).
+  3. `mtb3a.com` › Email › Email Routing › Enable. Accept the records it proposes:
+     | Name | Type | Value |
+     |---|---|---|
+     | `mtb3a.com` | MX | `route1.mx.cloudflare.net`, `route2.mx.cloudflare.net`, `route3.mx.cloudflare.net` (the dashboard's priorities) |
+     | `mtb3a.com` | TXT | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+     `_dmarc.mtb3a.com` and the `notify.` records stay as they are.
+  4. Email Routing › Routing rules › Custom addresses › Create: `receipts` › action **Send to a Worker** › `mtb3a-inbound` › Save.
+  5. Routing rules › Catch-all address: action **Drop**, status **Active**.
+  6. Check, after step (3) of the order: forward a receipt from Basel's verified sender address to `receipts@mtb3a.com`; it shows under Expenses › Receipts with source email within a minute. Cloud Logging: `jsonPayload.event="receipt_email_received"` shows `outcome` other than `refused` (a `refused` with a signature reason means the Worker's secret or `API_URL` is wrong). A mail to any other `@mtb3a.com` address is dropped (Email Routing › Activity log).
+- **To turn it off:** `email_receipts = false`, apply: `/v1/receipt-email` answers 404, the webhook 503; the Worker treats 5xx as a temporary failure, so the sender retries. Disable the `receipts` rule as well if it stays off for more than a day. Keep the secret: replacing it means `wrangler secret put` again.
+- **Before step (3): the 25 MiB check, outside production.** On a local API with `EMAIL_RECEIPTS=true` (`NODE_ENV=development`, attachments storage set), send a ~24 MiB `.eml` (a 10 MB PDF plus photos) from a verified sender:
+  ```bash
+  curl -sS -X POST "http://localhost:8787/admin/v1/dev-inbound?from=<verified sender>" -H "X-Admin-Token: $MUTABA3A_ADMIN_TOKEN" -H 'Content-Type: message/rfc822' --data-binary @big.eml
+  ```
+  Expect `200` with `status: "done"` and the attachments filed; the API process's peak memory stays under 400 MiB (budget ~300 MiB per 25 MiB message; production has 1 GiB, MUT-1148). A body over 25 MiB answers `VALIDATION_FAILED`.
+
 ## MUT-1139, MUT-1140: inbound mail hardening, and the Cloud Task budget (before `EMAIL_RECEIPTS` goes on)
 - **No migration, no env.** Merge order: MUT-1129, MUT-1088, then this branch (stacked on both). `htmlToText` is now one linear pass (a 280 KB hostile body took 8.7 s); a header block over 300 fields or 128 KiB is refused before anything is read (`REFUSED`, reason `headers_too_many` / `headers_too_large`, counted in the log line, nothing stored).
 - **Release step (Basel, before `EMAIL_RECEIPTS` is turned on in production): size the inbound task's budget.** One 25 MiB message needs about 300 MiB of instance memory (spike §5: the stored bytes, their latin1 copy, the decoded parts). Check, and set on the API service in `main.tf`, before the flag:
@@ -489,6 +519,10 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Cost:** estimates only (about $2 a month at pilot volume, $10-40 at GA, scale to zero). Confirm against the project's region price sheet after the first month.
 - **Not in this release:** the phone's receipt states (a follow-up blocked by this ticket: opening an original during PENDING gets a 422 the phone must treat as "checking").
 
+
+## MUT-616: privacy policy for reminders (Basel approves the wording)
+
+- [ ] Basel's approval comment on MUT-616 before `web-v*` carries the new "Reminders and the daily check-in" section and the longer email section. The email text says people choose mails in You › Notifications with one-click unsubscribe (MUT-615): release the policy with or after MUT-615, and before any reminder, new mail or check-in ships.
 
 ## MUT-1005: daily check-in dashboard
 

@@ -5631,3 +5631,12 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | Section | `src/hosted/components/__tests__/ProfileOwnersSection.test.tsx` | invite, refusal, seats line, cancel, closed rows, co-owner read-only, hand over (one, two), take-over card, flag off |
 | Release QA | `qa/specs/portal/profiles.spec.ts` | `@portal.profiles.co-owner-invite`, `-invite-cancel`, `-invite-accept`, `-invite-signup`, `-invite-wrong-account`, `-invite-ended`, `co-owner-handover` |
 
+
+## MUT-1033 — the portal in Hebrew (2026-12-03)
+- `src/hosted/i18n/__tests__/parity.test.ts`: he/en parity (every key, same `{var}` names, plurals one/two/other, nothing empty) via `parityProblems(en, he, HEBREW)`; no Hebrew string without a Hebrew letter except names, units and codes that stay Latin.
+- `npm run i18n:glossary` (+ `i18n:glossary:test`): no ruled-out synonym or gendered pronoun in `he.json` or the Hebrew email copy.
+- release-qa `portal.direction.hebrew-signin`, `.hebrew-ledger`, `.hebrew-default` (`qa/specs/portal/direction.spec.ts`) with `VITE_HEBREW_UI=true`.
+
+## MUT-1080 — receipts by email switchable through Terraform (2026-12-03, run: terraform test, read-only production plan)
+- `server/infrastructure/terraform/tests/email_receipts.tftest.hcl` (5): off by default (no env, no job, the HMAC secret exists under its production name); on (EMAIL_RECEIPTS once, INBOUND_HMAC_SECRET from Secret Manager once, READ_QUEUE/API_ORIGIN/READ_INVOKER_SA present, the job at 00:10 Jerusalem with the job token); stage 3 and the auto-forward kill switch; `email_receipts` refused without `server_ocr_enabled`; `email_receipts_all_paid` refused without `email_receipts`.
+- Read-only `terraform plan` on `mtb3a-production` (no lock): on adds the secret, its version and accessor, the job, and the two env names on the API; off adds only the secret.

@@ -5690,6 +5690,18 @@ export class MemoryLedgerStore implements LedgerStore {
       r.contentSha256 = sha256;
       return true;
     },
+    setFingerprint: async (id, parts) => {
+      const r = this.expReceipts.get(id);
+      if (!r) return;
+      if (parts.domain && !r.fingerprintDomain) r.fingerprintDomain = parts.domain;
+      if (parts.layoutHash && !r.layoutHash) r.layoutHash = parts.layoutHash;
+    },
+    findApprovedByFingerprint: async (organizationId, domain, layoutHash, exceptId) => {
+      const hit = [...this.expReceipts.values()]
+        .filter((r) => r.organizationId === organizationId && r.id !== exceptId && !r.deletedAt && r.approved && r.approvedAt && r.fingerprintDomain === domain && r.layoutHash === layoutHash)
+        .sort((a, b) => b.approvedAt!.getTime() - a.approvedAt!.getTime())[0];
+      return hit?.approved ? { ...hit.approved } : null;
+    },
     getForJob: async (id) => {
       const r = this.expReceipts.get(id);
       return r ? { ...r } : null;

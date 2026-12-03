@@ -6,13 +6,7 @@ import type { Language } from '../../lib/i18n/types';
 import { browserPrefersHebrew, isPortalLanguage, resolvePortalLanguage } from '../../lib/i18n/languages';
 import en from './en.json';
 import ar from './ar.json';
-
-/**
- * Hebrew's dictionary is written in MUT-1033 (`he.json`). Until that file lands the portal reads English for it, so the
- * shape is whole and a missing key never shows a key. Not a static import: the file may not exist yet.
- */
-const heModules = import.meta.glob<Dictionary>('./he.json', { eager: true, import: 'default' });
-const he: Dictionary = heModules['./he.json'] ?? en;
+import he from './he.json';
 
 /**
  * The portal's language (mut-43-auth-states.md E4). It persists only an explicit

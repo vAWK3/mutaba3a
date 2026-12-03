@@ -12,6 +12,10 @@ import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
 import { ClaimedSpotScene } from './ClaimedSpotScene';
 import { ClientBooksEmptyScene } from './ClientBooksEmptyScene';
 import { CodeLockedScene } from './CodeLockedScene';
+import { ConsentNever52RtlScene } from './ConsentNever52RtlScene';
+import { ConsentNever52Scene } from './ConsentNever52Scene';
+import { ConsentUsagePortalDrawerRtlScene } from './ConsentUsagePortalDrawerRtlScene';
+import { ConsentUsagePortalDrawerScene } from './ConsentUsagePortalDrawerScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
 import { EmailInRtlScene } from './EmailInRtlScene';
@@ -165,6 +169,10 @@ export const SCENE_ART = {
   'claimed-spot': ClaimedSpotScene,
   'client-books-empty': ClientBooksEmptyScene,
   'code-locked': CodeLockedScene,
+  'consent-never-52-rtl': ConsentNever52RtlScene,
+  'consent-never-52': ConsentNever52Scene,
+  'consent-usage-portal-drawer-rtl': ConsentUsagePortalDrawerRtlScene,
+  'consent-usage-portal-drawer': ConsentUsagePortalDrawerScene,
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
   'email-in-rtl': EmailInRtlScene,

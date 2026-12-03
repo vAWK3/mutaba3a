@@ -73,6 +73,9 @@ export const MOMENTS = [
   { name: 'email-in', pair: false, tier: 'minimal', rtl: true },
   // MUT-1099 (epic MUT-1097, CD-1): the co-owner invitation's face on /owner-invite; the new partner's card comes from the reading-start side, so it has a -rtl drawing.
   { name: 'owner-invite', pair: false, tier: 'minimal', rtl: true },
+  // MUT-1115 (epic MUT-1110): the consent ask's portal drawer art (342x170) and the Never-included motif (52); both read in one direction, so each has a -rtl drawing.
+  { name: 'consent-usage-portal-drawer', pair: false, tier: 'minimal', rtl: true },
+  { name: 'consent-never-52', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

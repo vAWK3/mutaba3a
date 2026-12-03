@@ -1046,11 +1046,24 @@
       "shared": "Shared with {names}"
     },
     "usage": {
-      "title": "Share anonymous usage?",
-      "body": "Help us see which parts of MTB3A people use. Nothing you type is sent.",
-      "turnOn": "Share anonymous usage",
-      "decline": "Not now",
-      "toggle": "Share anonymous usage"
+      "toggle": "Share usage counts"
+    },
+    "consentAsk": {
+      "included": "Included",
+      "neverIncluded": "Never included",
+      "usage": {
+        "title": "Share usage counts?",
+        "taken1": "When you save something",
+        "taken2": "The entry's currency",
+        "taken3": "App version and language",
+        "taken4": "Device type and system",
+        "notTaken1": "Anything you type",
+        "notTaken2": "Amounts, names, contacts",
+        "notTaken3": "Your location",
+        "notTaken4": "Who you are",
+        "accept": "Share",
+        "decline": "Don't share"
+      }
     },
     "receiptAi": {
       "toggle": "Read receipts with AI",
