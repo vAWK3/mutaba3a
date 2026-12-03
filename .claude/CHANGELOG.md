@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-03 — Immutable cache headers for the website's hashed /assets/* (MUT-108)
+- `netlify.toml`: `[[headers]] for = "/assets/*"` with `Cache-Control = "public, max-age=31536000, immutable"`; nothing else gets a Cache-Control, so `index.html`, `sw.js`, `manifest.webmanifest` and the prerendered pages keep revalidating, and a deploy is picked up through the new hashed names. The portal already did this (`server/src/app.ts`).
+- Test: `scripts/__tests__/netlify-asset-cache.test.ts`. Not checked: the live `curl -I` on a deploy preview (no deploys here; Basel's).
+
 ## 2026-12-03 — A refused download form post returns to the page (MUT-578, epic MUT-558, API 1.241.0-mut578) — UNTESTED in a browser
 - **Why:** the portal posts the download ticket from a top-level form; a refusal (revoked in that second, link locked, server busy) left the portal on the API's raw JSON.
 - **Server:** `POST /v1/period-downloads/stream` takes an optional `returnTo`; a refused **form** post with a valid `returnTo` answers 303 to `<returnTo>#download-error=UNAVAILABLE|BUSY&retry=<min>|FAILED` (`Cache-Control: no-store`). `safeReturnTo` (`server/src/period-pack/return-to.ts`) accepts only `/share…`, `/client-books…`, `/p/…`, at most 512 characters, no scheme, `//`, `/\`, space, control character or fragment: never an open redirect. JSON callers, no `returnTo`, a bad one: today's JSON error, unchanged. The slot is released as before (a test with a full pool).
