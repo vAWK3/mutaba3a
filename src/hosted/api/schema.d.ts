@@ -11019,6 +11019,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/expenses/needs-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expenses from a statement that still need a receipt (MUT-1135)
+         * @description Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NeedsReceiptPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/{expenseId}/receipt-waived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an expense No receipt, or clear the mark (MUT-1135)
+         * @description `{waived: true}` takes the expense off Needs receipt; `false` puts it back. The same value again changes nothing (the version stays). An expense marked No receipt can no longer be undone with its statement’s Confirm. 409 POSTED_BY_BILL for an expense a bill payment posted. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReceiptWaivedRequest"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptWaivedResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers": {
         parameters: {
             query?: never;
@@ -25302,6 +25479,193 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write a reviewed statement to the books, in one transaction (MUT-1135)
+         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Confirmed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementConfirmResult"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/confirm/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back what Confirm wrote, while none of it was touched (MUT-1135)
+         * @description Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Back in review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -40771,7 +41135,7 @@ export interface components {
         /** @enum {string} */
         InboxEntryKind: "income" | "expense";
         /** @enum {string|null} */
-        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | null;
+        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
         InboxCount: {
             count: number;
         };
@@ -41000,6 +41364,40 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        NeedsReceiptPage: {
+            /** @description Newest statement month first; within one, newest date first. A month may continue on the next page. */
+            groups: {
+                /** @description YYYY-MM of the statement. */
+                statementMonth: string;
+                items: components["schemas"]["Expense"][];
+            }[];
+            /** @description Where invoicing is off for the profile: income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages. */
+            needsInvoice: components["schemas"]["NeedsInvoiceItem"][] | null;
+            nextCursor: string | null;
+        };
+        NeedsInvoiceItem: {
+            /** Format: uuid */
+            id: string;
+            amount: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            /** Format: date */
+            occurredOn: string;
+            /** Format: uuid */
+            customerId: string | null;
+            notes: string | null;
+            version: number;
+            statementMonth: string;
+        };
+        ReceiptWaivedResponse: {
+            /** Format: uuid */
+            id: string;
+            receiptWaived: boolean;
+            version: number;
+        };
+        ReceiptWaivedRequest: {
+            waived: boolean;
         };
         Customer: {
             /** Format: uuid */
@@ -41338,7 +41736,7 @@ export interface components {
              * @description The capture surface; 'malafat' = recorded by Malafat acting as the person (MUT-596). Null for `integration`.
              * @enum {string|null}
              */
-            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | null;
+            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
             /** @description Who captured it: null for payments recorded through the API key, and once that person's account is gone. */
             capturedBy: {
                 /** Format: uuid */
@@ -44414,6 +44812,26 @@ export interface components {
                  */
                 sign?: "IN" | "OUT";
             }[];
+        };
+        StatementConfirmResult: {
+            /** Format: uuid */
+            readId: string;
+            /** Format: uuid */
+            confirmId: string;
+            /** @enum {string} */
+            status: "CONFIRMED";
+            /** @description YYYY-MM of the statement (Needs receipt groups by it). */
+            statementMonth: string;
+            counts: components["schemas"]["StatementConfirmCounts"];
+        };
+        StatementConfirmCounts: {
+            addedExpense: number;
+            addedIncome: number;
+            linked: number;
+            /** @description Every row skipped, duplicates included. */
+            skipped: number;
+            /** @description Rows skipped because an earlier statement already took them. */
+            duplicates: number;
         };
         StatementReadJobResult: {
             /** @enum {string} */
