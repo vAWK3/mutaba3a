@@ -536,6 +536,7 @@ export function serializeAttachment(a: AttachmentRecord) {
     uploadedByKeyId: a.uploadedByKeyId,
     createdAt: a.createdAt.toISOString(),
     completedAt: iso(a.completedAt),
+    ...(a.scanStatus ? { scanStatus: a.scanStatus } : {}),
   };
 }
 
@@ -700,6 +701,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     mimeType: r.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png',
     sizeBytes: r.sizeBytes,
     status: r.status,
+    ...(r.scanStatus ? { scanStatus: r.scanStatus } : {}),
     filingStatus: r.filingStatus,
     receivedOn: r.receivedOn,
     suggested: r.suggested,

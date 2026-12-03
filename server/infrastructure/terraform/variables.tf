@@ -421,6 +421,12 @@ variable "receipt_ai_escalation_model" {
   default     = "claude-sonnet-5-5"
 }
 
+variable "scanner_image_tag" {
+  description = "MUT-56: tag of the mutaba3a-scanner image. null (default) = image_tag, the same commit as the API; deploy.sh passes it."
+  type        = string
+  default     = null
+}
+
 variable "ocr_image_tag" {
   description = "MUT-441: tag of the receipt-ocr image. null (default) = image_tag, the same commit as the API; deploy.sh passes it, and a rollback keeps the running one when the target commit has no OCR image (F6)."
   type        = string

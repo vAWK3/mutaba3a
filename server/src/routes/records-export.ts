@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { RECORDS_EXPORT_ROLES, roleNotPermitted, type FirmRole } from '../auth/firm-roles.js';
 import { lazyPostingOf, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { todayFor } from '../agreements/compose.js';
+import { todayFor, validationError } from '../agreements/compose.js';
 import { postDueItems } from '../agreements/posting.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
@@ -81,7 +81,7 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
       path: '/v1/records-export/receipts/{receiptId}',
       tags: ['Your data'],
       summary: "A receipt's file, for the records file",
-      description: "The bytes of a READY receipt on the profile, as a download (ADR-028: never rendered in place). 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself.",
+      description: "The bytes of a READY receipt that was scanned clean (MUT-56) on the profile, as a download (ADR-028: never rendered in place). 422 ATTACHMENT_NOT_READY with details.scanStatus for a READY receipt that is not CLEAN; 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself.",
       security: SESSION_ONLY,
       request: { params: ReceiptIdParamSchema },
       responses: { 200: { description: 'The file', content: { 'application/octet-stream': { schema: z.string().openapi({ format: 'binary' }) } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
@@ -91,7 +91,9 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
       const { organization, firmRole } = sessionAuth(c);
       assertMayExport(firmRole ?? null);
       const receipt = await store.recordsExport.findExportableReceipt(organization.id, c.req.valid('param').receiptId);
-      const bytes = receipt ? await options.storage.read(receipt.storageKey) : null;
+      // MUT-56: a receipt not scanned clean never leaves; the 422 names its state so the export can say "not checked yet" or "blocked", apart from a missing file.
+      if (receipt && receipt.scanStatus !== 'CLEAN') throw validationError('ATTACHMENT_NOT_READY', 'The file has not been checked', { scanStatus: receipt.scanStatus ?? 'PENDING' });
+      const bytes = receipt ? await options.storage.read(receipt.storageKey, receipt.objectGeneration) : null;
       if (!bytes) throw new ApiError('NOT_FOUND', 'No such receipt');
       return respond(c, bytes, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff' }, false);
     },

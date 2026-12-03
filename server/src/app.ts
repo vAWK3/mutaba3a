@@ -4,9 +4,12 @@ import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from '.
 import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
 import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
+import { attachmentScanJobRoutes } from './routes/attachment-scan-jobs.js';
+import type { MalwareScanner } from './attachments/scan/scanner-client.js';
 import { OPERATOR_USAGE_ROUTES, operatorUsageRoutes } from './routes/operator-usage.js';
 import { OPERATOR_PROVISIONING_ROUTES, operatorProvisioningRoutes } from './routes/operator-provisioning.js';
 import { OPERATOR_PARTNER_ROUTES, operatorPartnerRoutes } from './routes/operator-partners.js';
+import { adminAttachmentScanRoutes } from './routes/admin-attachment-scan.js';
 import { adminPartnerTermsRoutes, PARTNER_TERMS_ADMIN_ENDPOINTS } from './routes/admin-partner-terms.js';
 import { PARTNER_ENDPOINTS, PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, partnerRoutes } from './routes/partner.js';
 import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from './partners/program.js';
@@ -167,6 +170,10 @@ export interface AppDependencies {
   /** Attachment bytes store (M6); null or absent = attachments routes answer 503 ATTACHMENTS_NOT_CONFIGURED. */
   attachments?: AttachmentStorage | null;
   attachmentUrlTtlSeconds?: number;
+  /** MUT-56: the malware scanner the sweep job calls. Null or absent = POST /jobs/v1/attachments/scan-sweep answers 503 and no file is ever CLEAN. */
+  attachmentScanner?: MalwareScanner | null;
+  /** MUT-56: how long one scan may take (SCAN_TIMEOUT_MS). */
+  attachmentScanTimeoutMs?: number;
   /** argon2id hasher for user passwords (MUT-37). Defaults to the OWASP minimum profile; production passes the configured one. */
   passwordHasher?: PasswordHasher;
   /** MUT-324: the terms people accept. Defaults to CURRENT_TERMS; a test passes a later version to act out a release that bumps them. */
@@ -501,7 +508,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.240.0-partner';
+export const API_VERSION = '1.241.0-mut56';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -935,11 +942,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', accountantSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.accountantProvisioning ?? false, push: deps.push ?? DISABLED_PUSH }));
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
+  app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}) }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
   // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
   app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));
   // MUT-1065: the partner terms' status through the admin token (the operator console calls the same action).
   app.route('/', adminPartnerTermsRoutes(deps.store, { logger: deps.logger }));
+  app.route('/', adminAttachmentScanRoutes(deps.store));
   app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES, partners: { config: partnerProgram, pepper: sessions.pepper } }));
   // MUT-360: outside PORTAL_ROUTES (the local app has no Stripe); the sync writes on the unguarded store (ADR-162 decision 6).
   // MUT-750 (ADR-290): the tax follows an address that moves into or out of Israel (needs the plan and checkout doors).

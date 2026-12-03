@@ -10,6 +10,7 @@ import { EXPORT_PAGE_SIZE } from '../records-file/export.js';
 import { LOCAL_PERSON_EMAIL } from '../records-file/local-person.js';
 import { CURRENT_STORE_SNAPSHOT_VERSION, MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /** MUT-325: GET /v1/records-export and its file route — a signed-in person's own profile, as a local-mode records file. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -198,6 +199,9 @@ describe('GET /v1/records-export/receipts/{receiptId}', () => {
     const { h, a, p } = await setup();
     const { receiptId } = await expenseWithReceipt(h, p.as(a.id));
 
+    // MUT-56: only a receipt scanned clean leaves in the records file.
+    expect((await h.app.request(`/v1/records-export/receipts/${receiptId}`, { headers: p.as(a.id) })).status).toBe(422);
+    await scanAll(h.store, h.storage!);
     const res = await h.app.request(`/v1/records-export/receipts/${receiptId}`, { headers: p.as(a.id) });
 
     expect(res.status).toBe(200);

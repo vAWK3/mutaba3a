@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.240.0-partner
+  version: 1.241.0-mut56
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9431,6 +9431,8 @@ components:
           type: string
           nullable: true
           format: date-time
+        scanStatus:
+          $ref: "#/components/schemas/ScanStatus"
       required:
         - id
         - kind
@@ -9463,6 +9465,14 @@ components:
       enum:
         - PENDING_UPLOAD
         - READY
+    ScanStatus:
+      type: string
+      enum:
+        - PENDING
+        - CLEAN
+        - INFECTED
+        - FAILED
+      description: "MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.241.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing."
     CreateUploadRequest:
       type: object
       properties:
@@ -9625,6 +9635,8 @@ components:
           type: integer
         status:
           $ref: "#/components/schemas/AttachmentStatus"
+        scanStatus:
+          $ref: "#/components/schemas/ScanStatus"
         filingStatus:
           $ref: "#/components/schemas/ReceiptFilingStatus"
         receivedOn:
@@ -18533,6 +18545,25 @@ components:
         - platform
         - token
       additionalProperties: false
+    AttachmentScanSweepSummary:
+      type: object
+      properties:
+        clean:
+          type: integer
+        infected:
+          type: integer
+        retried:
+          type: integer
+        failed:
+          type: integer
+        budgetSpent:
+          type: boolean
+      required:
+        - clean
+        - infected
+        - retried
+        - failed
+        - budgetSpent
     VatPeriodSweepSummary:
       type: object
       properties:
@@ -18896,6 +18927,70 @@ components:
       required:
         - limits
       additionalProperties: false
+    AdminAttachmentScanReport:
+      type: object
+      properties:
+        attachments:
+          type: object
+          properties:
+            PENDING:
+              type: integer
+            CLEAN:
+              type: integer
+            INFECTED:
+              type: integer
+            FAILED:
+              type: integer
+          required:
+            - PENDING
+            - CLEAN
+            - INFECTED
+            - FAILED
+        expenseReceipts:
+          type: object
+          properties:
+            PENDING:
+              type: integer
+            CLEAN:
+              type: integer
+            INFECTED:
+              type: integer
+            FAILED:
+              type: integer
+          required:
+            - PENDING
+            - CLEAN
+            - INFECTED
+            - FAILED
+      required:
+        - attachments
+        - expenseReceipts
+    AdminAttachmentRescan:
+      type: object
+      properties:
+        rescanned:
+          type: boolean
+          enum:
+            - true
+        scanStatus:
+          $ref: "#/components/schemas/ScanStatus"
+      required:
+        - rescanned
+        - scanStatus
+    AdminAttachmentRescanRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - attachment
+            - expense_receipt
+        id:
+          type: string
+          format: uuid
+      required:
+        - kind
+        - id
     CreateEntitlementGrantRequest:
       type: object
       properties:
@@ -34895,7 +34990,7 @@ paths:
       tags:
         - Your data
       summary: A receipt's file, for the records file
-      description: "The bytes of a READY receipt on the profile, as a download (ADR-028: never rendered in place). 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself."
+      description: "The bytes of a READY receipt that was scanned clean (MUT-56) on the profile, as a download (ADR-028: never rendered in place). 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself."
       security:
         - session: []
         - deviceSession: []
@@ -42096,6 +42191,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/attachments/scan-sweep:
+    post:
+      tags:
+        - Attachments
+      summary: Scan the files waiting to be checked for malware (Cloud Scheduler, every minute)
+      description: "MUT-56. Claims one waiting file at a time, scans it and records the verdict: CLEAN lets it be downloaded, INFECTED moves it to quarantine. An error leaves it waiting; after 5 tries or 30 minutes it becomes FAILED and stays blocked. Counts only. Additive since 1.52.0-mut56."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentScanSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No scanner or no storage on this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/vat-periods/sweep:
     post:
       tags:
@@ -42233,6 +42355,54 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT reason TERMS_ACCEPTED: partners accepted this version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/attachments/scan-report:
+    get:
+      tags:
+        - Admin
+      summary: How many stored files are in each malware-scan state (MUT-56)
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAttachmentScanReport"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/attachments/rescan:
+    post:
+      tags:
+        - Admin
+      summary: Scan a FAILED file again (MUT-56)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminAttachmentRescanRequest"
+      responses:
+        "200":
+          description: Back to PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAttachmentRescan"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such file in the FAILED state
           content:
             application/json:
               schema:

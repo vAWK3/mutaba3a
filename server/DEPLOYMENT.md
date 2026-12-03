@@ -1592,6 +1592,15 @@ A person closes their own account from the portal's You › Account (`POST /v1/m
 
 **When the alert fires:** run the dry run; `stripe-failed` is transient (the next hour retries, the account stays claimed), `stripe-unavailable` means Stripe isn't configured while the person has a customer, `error` names the exception in the log, `storage` is a bucket problem (the prefix stays queued). Fix it and run without `--dry-run`, or let the next hour do it.
 
+### 6h. Malware scan of stored files (MUT-56, ADR-380)
+Every object in the attachments bucket is scanned by ClamAV (`mutaba3a-scanner`, Cloud Run) before it can be served. `scanStatus` PENDING means "Checking"; CLEAN is downloadable; INFECTED was moved to the quarantine bucket (30 days); FAILED could not be checked and stays blocked.
+- **Scan report (the backfill proof):** `npm run attachments:scan-report -- --url <origin>`: files per state, per table. PENDING should drain within minutes of a release.
+- **A FAILED file:** the alert "A file could not be scanned" names none; read the scanner's logs and the `attachment.scan_failed` entries (`reason`: exhausted, missing, replaced). Fix the cause (scanner down, signatures missing), then `npm run attachments:rescan -- --kind attachment|expense_receipt --id <uuid>`; the sweep scans it within a minute.
+- **A false positive:** the object is in `<project>-mutaba3a-quarantine` under its key plus the generation, readable by an operator only. Review by hand; there is no release tool (out of scope). Restoring means copying it back to the original key and setting the row CLEAN by hand in a reviewed SQL change.
+- **Signatures:** the mirror bucket is refreshed every 2 h by `mutaba3a-clamav-mirror-update`; the alert "The malware signatures are stale" fires after 6 h. Run the job by hand: `gcloud scheduler jobs run mutaba3a-clamav-mirror-update --location=<region>`.
+- **The scanner is down:** uploads stay "Checking", never downloadable; nothing is lost. After 30 minutes a file turns FAILED; rescan after the fix.
+- **Dev and local QA:** no scanner service; the API runs the sweep in-process with a fake scanner every 5 s (the EICAR test string is INFECTED).
+
 ## 7. Production record
 
 Project `malafat-production`, region `me-west1`. Read from Cloud Run, Artifact

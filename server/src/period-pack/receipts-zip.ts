@@ -22,6 +22,8 @@ export const RECEIPT_IDLE_MS = 30_000;
 
 export interface ReceiptsZipOptions {
   storage: Pick<AttachmentStorage, 'read'>;
+  /** MUT-56: false in the signed-out portal (no scanner); a file goes into the zip only when it was scanned clean. */
+  scanning?: boolean;
   onMissing(count: number): void;
   idleMs?: number;
 }
@@ -94,7 +96,9 @@ export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): Asyn
   /** Opens the next receipt; a missing one is marked and skipped. The entry starts only with its first chunk. */
   async function open(item: Planned): Promise<void> {
     try {
-      const stream = await withIdle(options.storage.read(item.receipt.storageKey), idleMs);
+      // MUT-56: an unscanned, infected or unchecked file is never streamed; it is marked missing, like a file that is gone.
+      if (options.scanning !== false && item.receipt.scanStatus !== 'CLEAN') throw new Error('not scanned clean');
+      const stream = await withIdle(options.storage.read(item.receipt.storageKey, item.receipt.objectGeneration), idleMs);
       if (!stream) throw new Error('no such object');
       const opened = stream.getReader();
       reader = opened;

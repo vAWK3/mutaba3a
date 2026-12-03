@@ -5,6 +5,7 @@ import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { SCOPES } from '../auth/scopes.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = any;
@@ -292,6 +293,9 @@ describe('attachments', () => {
     const list = await read(await h.app.request(`/v1/attachments?paymentId=${payment.id}`, { headers: f.auth }));
     expect(list.items.map((x: Loose) => x.id)).toEqual([attachment.id]);
     expect((await read(await h.app.request(`/v1/attachments?customerId=${f.customer.id}`, { headers: f.auth }))).items).toEqual([]);
+    // MUT-56: READY is only "uploaded"; a file is served once the sweep has scanned it clean.
+    expect((await h.app.request(`/v1/attachments/${attachment.id}/download`, { headers: f.auth })).status).toBe(422);
+    await scanAll(h.store, h.storage);
     const download = await read(await h.app.request(`/v1/attachments/${attachment.id}/download`, { headers: f.auth }));
     expect(download).toMatchObject({ filename: 'receipt-oct.pdf', mimeType: 'application/pdf' });
     expect(download.url).toContain('memory://download/');
@@ -340,8 +344,8 @@ describe('contract', () => {
   it('publishes the M6 paths, components and version', async () => {
     const h = harness();
     const doc = await read(await h.app.request('/openapi.json'));
-    expect(doc.info.version).toBe('1.240.0-partner');
-    expect(API_VERSION).toBe('1.240.0-partner');
+    expect(doc.info.version).toBe('1.241.0-mut56');
+    expect(API_VERSION).toBe('1.241.0-mut56');
     for (const path of ['/v1/summaries/organization', '/v1/summaries/customers/{customerId}', '/v1/summaries/projects/{projectId}', '/v1/audit', '/v1/attachments/uploads', '/v1/attachments/{attachmentId}/complete', '/v1/attachments', '/v1/attachments/{attachmentId}/download', '/v1/attachments/{attachmentId}']) {
       expect(doc.paths[path], path).toBeDefined();
     }

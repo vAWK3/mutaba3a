@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — Every stored file is scanned for malware before it can be served (MUT-56, epic MUT-25, API 1.241.0-mut56, ADR-380) — UNTESTED (targeted checks only; no QA run)
+**Why:** ADR-028 accepted unscanned attachments for the pilot only; this is the GA gate. **Migration `20261203100000_mut56_scan_status`** (additive; every existing file starts PENDING and is not downloadable until scanned). Details and the release order: ADR-380, `docs/operations/before-release.md`, `.claude/designs/mut-56-attachment-malware-scan.md`.
+- **Server:** `scanStatus` (PENDING/CLEAN/INFECTED/FAILED) on `attachments` and `expense_receipts`; `isDownloadable` (READY and CLEAN) gates all seven byte-serving paths; `complete` pins the object generation; the sweep (`POST /jobs/v1/attachments/scan-sweep`, `attachments/scan/`) claims one leased row at a time and scans it through `MalwareScanner` (ClamAV on Cloud Run in production, a fake in dev); INFECTED moves the object to the quarantine bucket; errors fail closed; operator `attachments:scan-report` and `attachments:rescan` (admin routes). Production refuses to start with a bucket and no scanner.
+- **Scanner and infrastructure:** `server/scanner` (clamd INSTREAM shim, tests; Docker image), `infrastructure/terraform/scanner.tf` + `tests/scanner.tftest.hcl`, `deploy.sh` step 2c.
+- **Portal:** Documents and the expense drawer's receipts read Checking, Blocked or Couldn't check instead of Download until CLEAN (polling while PENDING); "Download my records" names unchecked and blocked receipts apart from missing ones. Release-QA features `documents-checking`, `documents-blocked`, `documents-check-failed`, `receipt-scan-states`.
+- **Not done here:** Malafat's side (MAL-939, another repo); the phone's receipt states; the live spike of pinned downloads against a real bucket and the first Scheduler-OIDC call to the scanner (both need the first apply).
+
 ## 2026-12-02 — The operator makes the partner terms final, no deploy (MUT-1065, epic MUT-579, API 1.240.0-partner) — UNTESTED
 **Why (Basel, 2026-12-02):** the partner program ships ON, but no accountant is a partner until his adviser approves the terms; after that meeting the operator must make the current terms final on the spot. **Migration `20261202170000_mut1065_partner_terms_status`** (additive). Code only: nothing run but `openapi:generate` and `hosted:types`.
 - **Status out of the hashed text:** the draft line (`updated`) left `partner-terms/2026-12-02.{ar,en,he}.json` (new pins); the status lives in `partner_terms_status_changes` (append-only, latest row per version; none = DRAFT; FINAL counts only for the fingerprints it recorded). Making it final never moves the pins; a new wording is a new version in a release (before-release.md).

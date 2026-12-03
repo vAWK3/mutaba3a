@@ -78,7 +78,7 @@ export function describeLedgerStorePeriodPackContract(name: string, makeStore: (
       await w.store.expenseReceipts.softDelete(w.org, removed, at(9));
       const rows = await w.store.expenseReceipts.listReadyByExpenseIds(w.org, [a.id, b.id]);
       expect(rows.map((r) => r.id)).toEqual([first, second, onB]);
-      expect(rows[0]).toEqual({ id: first, expenseId: a.id, mimeType: 'image/png', sizeBytes: 10, storageKey: `org/${w.org}/r/${first}`, createdAt: at(4) });
+      expect(rows[0]).toMatchObject({ id: first, expenseId: a.id, mimeType: 'image/png', sizeBytes: 10, storageKey: `org/${w.org}/r/${first}`, createdAt: at(4) });
       expect(await w.store.expenseReceipts.listReadyByExpenseIds(w.otherOrg, [a.id])).toEqual([]);
       expect(await w.store.expenseReceipts.listReadyByExpenseIds(w.org, [])).toEqual([]);
     });
