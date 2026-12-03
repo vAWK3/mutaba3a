@@ -248,7 +248,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         'trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by ' +
         'someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by ' +
         'someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on the ' +
-        'Solo trial or on an accountant’s activation.',
+        'Solo trial or on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before ' +
+        'its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now.',
       security: SESSION_ONLY,
       request: { body: { required: true, content: { 'application/json': { schema: CheckoutSessionRequestSchema } } } },
       responses: { 200: { description: 'The Checkout page', content: { 'application/json': { schema: BillingRedirectSchema } } }, ...refusedResponses },
@@ -1017,7 +1018,11 @@ export async function startPlanCheckout(
   if (refusal) throw refusalError(refusal);
   const vat = body.country === ISRAEL_VAT.country ? israelVatPercent(options.countries) : null;
   const [catalogs, israelVatRateId] = await viaStripe(() => Promise.all([provider.catalogs(), vat === null ? null : provider.israelVatRate(vat)]), payer, null, options.logger);
-  const trialEndsAt = summary.trialStartedAt ? trialTimelineOf(summary.trialStartedAt).endsAt : null;
+  // MUT-1138 (epic MUT-1101): a tester who subscribes before their own pilot ends starts paying when it ends (Basel,
+  // 2026-12-03): the pilot's end is the subscription's `trial_end` (`trialCarriedOver`: 48 h or more ahead, else now).
+  const pilotEnds = body.trial ? null : (pilotOfferWindowOf(store, payer.id, owned, now)?.endsAt ?? null);
+  const trialEnds = summary.trialStartedAt ? trialTimelineOf(summary.trialStartedAt).endsAt : null;
+  const trialEndsAt = pilotEnds && (!trialEnds || pilotEnds.getTime() > trialEnds.getTime()) ? pilotEnds : trialEnds;
   const input = { userId: payer.id, ...body, address, soloTrial: body.trial === true, israelVatRateId, returnUrl, now, trialEndsAt };
   const plan = planCheckout(input, person, options.countries, catalogs[body.plan]);
   if (!plan.ok) throw refusalError(plan.code);
