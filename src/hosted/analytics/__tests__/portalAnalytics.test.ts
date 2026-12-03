@@ -6,6 +6,7 @@ import {
   resetPortalUsageForTests,
   syncPortalUsage,
   trackGuide,
+  trackPrompt,
   trackOfferShown,
   trackPortal,
   usePortalUsage,
@@ -131,6 +132,24 @@ describe('guide events (MUT-674)', () => {
     await choosePortalUsage('off', 'settings');
     calls.length = 0;
     trackGuide('guide_opened', 'tax-authority');
+    await Promise.resolve();
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('feature prompt events (MUT-611)', () => {
+  it('counts a prompt shown and answered, with the contract’s ids and no more', async () => {
+    await syncPortalUsage(ME);
+    await choosePortalUsage('on', 'settings');
+    trackPrompt('prompt_shown', 'bankTexts');
+    trackPrompt('prompt_answered', 'scan', 'show_me');
+    await vi.waitFor(() => expect(sdk.capture).toHaveBeenCalledWith('prompt_answered', { tip: 'scan', answer: 'show_me' }));
+    expect(sdk.capture).toHaveBeenCalledWith('prompt_shown', { tip: 'bank_texts' });
+  });
+
+  it('sends nothing before a choice', async () => {
+    await syncPortalUsage(ME);
+    trackPrompt('prompt_shown', 'scan');
     await Promise.resolve();
     expect(calls).toEqual([]);
   });

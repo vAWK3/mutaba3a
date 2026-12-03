@@ -203,6 +203,7 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
   'GET /v1/me/prompts',
+  'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',
   'POST /v1/profiles/{profileId}/prompts/{key}/answer',
   'GET /v1/me/reminders',

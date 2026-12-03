@@ -1157,6 +1157,14 @@ export class PrismaLedgerStore implements LedgerStore {
           return { expenses, withReceipt };
         }),
       ),
+    expenseEntryCounts: async (userId, organizationIds, since) => {
+      const own = { organizationId: { in: [...organizationIds] }, deletedAt: null, createdByUserId: userId, createdAt: { gte: since } };
+      const [byHand, shared] = await Promise.all([
+        this.prisma.expense.count({ where: { ...own, OR: [{ captureSource: null }, { captureSource: 'app' }], receipts: { none: { status: 'READY', deletedAt: null } } } }),
+        this.prisma.expense.count({ where: { ...own, captureSource: 'share' } }),
+      ]);
+      return { byHand, shared };
+    },
     unsortedCount: (userId) => this.prisma.inboxEntry.count({ where: { userId } }),
     overdueCustomerCount: async (organizationId, today) =>
       (await this.prisma.receivable.groupBy({ by: ['customerId'], where: { organizationId, status: 'OPEN', deletedAt: null, dueDate: { lt: today } } })).length,

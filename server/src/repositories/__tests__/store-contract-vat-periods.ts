@@ -97,6 +97,25 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       expect(await store.reminders.latestDeviceSessionId(ownerId, at(3))).toBeNull();
     });
 
+    it('MUT-611: expense entry counts split typed in by hand from shared in, ignore others and deleted ones, without amounts', async () => {
+      const store = await makeStore();
+      const { organizationId, ownerId } = await client(store);
+      const since = at(0);
+      expect(await store.reminders.expenseEntryCounts(ownerId, [organizationId], since)).toEqual({ byHand: 0, shared: 0 });
+      const make = (captureSource: string | null) =>
+        store.expenses.create(
+          { organizationId, occurredOn: '2026-11-01', amountMinor: 1200n, currency: 'ILS', title: null, vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: ownerId, captureSource, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null } as Parameters<typeof store.expenses.create>[0],
+          at(1),
+        );
+      await make(null);
+      await make('app');
+      await make('share');
+      await make('widget');
+      expect(await store.reminders.expenseEntryCounts(ownerId, [organizationId], since)).toEqual({ byHand: 2, shared: 1 });
+      expect(await store.reminders.expenseEntryCounts(ownerId, [organizationId], at(2))).toEqual({ byHand: 0, shared: 0 });
+      expect(await store.reminders.expenseEntryCounts('00000000-0000-4000-8000-000000000000', [organizationId], since)).toEqual({ byHand: 0, shared: 0 });
+    });
+
     it('announces a period once: the second call inserts nothing, even raced', async () => {
       const store = await makeStore();
       const { organizationId } = await client(store);

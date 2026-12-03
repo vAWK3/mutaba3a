@@ -22,7 +22,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent;
+type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent;
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -50,6 +50,8 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
+/** MUT-611 (contract 2.22.0): the one feature prompt shown (`id`), and answered (`id`, `answer`). */
+export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
 export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
@@ -391,6 +393,14 @@ export function trackPilotEvent(event: PilotEvent, properties: Record<string, st
 export function trackGuide(event: GuideEvent, guide: string): void {
   // The contract's enum values are snake_case, so a guide's id goes with its dashes as underscores.
   void trackPortal(event, { guide: guide.replaceAll('-', '_') });
+}
+
+/** MUT-611: counts a feature prompt event; `tip` is the catalog id with its capitals as underscores (the contract's enum values). Once per showing is the banner's. */
+export function trackPrompt(event: 'prompt_shown', id: string): void;
+export function trackPrompt(event: 'prompt_answered', id: string, answer: 'show_me' | 'not_now'): void;
+export function trackPrompt(event: PromptEvent, id: string, answer?: 'show_me' | 'not_now'): void {
+  const contractId = id.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+  void trackPortal(event, answer ? { tip: contractId, answer } : { tip: contractId });
 }
 
 /** The offer/place pairs already counted on this page: `billing_offer_shown` is once per page view per place (D10). */

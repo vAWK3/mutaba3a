@@ -1307,6 +1307,14 @@ export class MemoryLedgerStore implements LedgerStore {
         return { expenses: inside.length, withReceipt: inside.filter((e) => filed.has(e.id)).length };
       });
     },
+    expenseEntryCounts: async (userId, organizationIds, since) => {
+      const filed = new Set([...this.expReceipts.values()].filter((r) => r.expenseId !== null && r.status === 'READY' && !r.deletedAt).map((r) => r.expenseId!));
+      const mine = [...this.exps.values()].filter((e) => organizationIds.includes(e.organizationId) && !e.deletedAt && e.createdByUserId === userId && e.createdAt >= since);
+      return {
+        byHand: mine.filter((e) => (e.captureSource ?? 'app') === 'app' && !filed.has(e.id)).length,
+        shared: mine.filter((e) => e.captureSource === 'share').length,
+      };
+    },
     unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
     overdueCustomerCount: async (organizationId, today) =>
       new Set([...this.recs.values()].filter((r) => r.organizationId === organizationId && !r.deletedAt && r.status === 'OPEN' && r.dueDate < today).map((r) => r.customerId)).size,

@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — One well-timed feature prompt: server engine and the Home banner (MUT-611, epic MUT-601, API 1.245.0-mut611, ADR-384, events 2.22.0) — targeted checks only; no QA run
+- **Why:** one prompt about a feature the person would use, at a fitting time (Basel's pick of 2026-11-27: the page-notice banner, one line, Show me how and Not now).
+- **Server:** `GET /v1/me/prompts/next?surface=portal|phone` (ids only), `server/src/prompts/{feature-catalog,feature-facts}.ts`, the Tips switch `tips` on `GET/PUT /v1/me/reminders`, `reminders.expenseEntryCounts`. Catalog: scan, bankTexts, portal; the other six wait for copy.
+- **Portal:** `FeaturePromptBanner` on Home (under the setup notices), `featurePromptQueries.ts`, `prompt_shown` and `prompt_answered`. No Tips switch yet: the portal has no reminder settings page on this branch.
+- **QA:** `portal.guides.prompt-scan-banner` (spec compiles; not recorded).
+- **Files:** server (routes/prompts, schemas, repositories, store-guard, app), OpenAPI and `src/hosted/api/schema.d.ts`, `docs/analytics/events.json` + taxonomy pin, `qa/{features,specs,support}`.
+
 ## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.244.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
 - **Why:** the phone and the portal need one read to plan reminders from, and one place for the soft asks' limits (MUT-601).
 - **Server:** the owner's rhythm on `vat_period_settings` (`setBy`, `recordsDueDay`; the accountant's choice wins, 409 `SET_BY_ACCOUNTANT`), `PUT /v1/profiles/{id}/reporting-rhythm`; `GET /v1/profiles/{id}/period-status` (current and previous period, counts without amounts, accountant state, prompts, `schedulesReminders`, `reminderDefaults` from `REMINDERS_ENABLED`/`REMINDER_DEFAULT_SLOT`/`REMINDER_CAP_PER_*`); the prompt helper `server/src/prompts/` with `GET /v1/me/prompts`, `POST /v1/me/prompts/{key}/answer`, `POST /v1/profiles/{id}/prompts/{key}/answer`; `GET/PUT /v1/me/reminders`. The MUT-782 sweep also records periods for owner-set rhythms, without mail. The desk list reports `setBy` and `recordsDueDay`.

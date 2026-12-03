@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { FeaturePromptBanner } from './FeaturePromptBanner';
 import { FirmOnBanner } from './FirmOnBanner';
 import { MalafatCreatedNote } from './MalafatPortal';
 import { PasskeySuggestion } from './PasskeySuggestion';
@@ -26,6 +27,8 @@ export function LandingNotices({ heading }: { heading: RefObject<HTMLHeadingElem
       <MalafatCreatedNote onGone={() => heading.current?.focus()} />
       {/* MUT-300 (DR5): once firm features are on, until dismissed */}
       <FirmOnBanner />
+      {/* MUT-611: the one well-timed feature prompt, after the setup notices so it never stacks above them */}
+      <FeaturePromptBanner />
     </>
   );
 }

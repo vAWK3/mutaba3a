@@ -522,7 +522,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.244.0-mut603';
+export const API_VERSION = '1.245.0-mut611';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -771,7 +771,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
-  app.route('/', promptRoutes({ store }));
+  app.route('/', promptRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
   app.route('/', meReminderRoutes({ store }));
   app.route('/', integrationRoutes(store, deps.version));
   app.route('/', importRoutes(store));
