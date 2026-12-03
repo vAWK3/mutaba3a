@@ -164,6 +164,13 @@ const envSchema = z.object({
    */
   STARTER_PLAN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1102 (epic MUT-1101, ADR-388, plan T16): the pilot's end. Only exactly "true" turns it on: a pilot grant that
+   * ended by expiry keeps its tier for 7 Asia/Jerusalem days (the pilot grace), GET /v1/billing reports the pilot's stage,
+   * and (MUT-1104, MUT-1105, MUT-1107) the pilot-end mails, push and offer run. Off is today's product exactly. Switched
+   * on in the release before 28 Jan 2027, after a production dry run.
+   */
+  PILOT_END: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-737 (ADR-289): open sign-up. Only exactly "true" turns it on: every verified self-service sign-up the domain
    * screen lets through opens ACTIVE on Starter (no operator review, no review digest); the domain class is kept as a
    * risk signal on the `user.signed_up` audit entry. Refused without STARTER_PLAN (a free 14-day trial for any webmail

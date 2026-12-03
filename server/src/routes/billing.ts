@@ -32,7 +32,7 @@ import {
 } from '../billing/checkout.js';
 import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
-import { pilotEndedOf, pilotOf, pilotPlansOf, pilotPricesOf } from '../billing/pilot.js';
+import { pilotEndedOf, pilotGraceEndsAtOf, pilotOf, pilotPlansOf, pilotPricesOf, pilotStageOf } from '../billing/pilot.js';
 import { giftAvailable, giftCovers, giftUntil, NO_GIFT } from '../usage/gift.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
 import { catalogFor, comebackIdsOf, firstAmountsOf, firstYearOf, OFFERS, offerEligible, offerView, type Offer, type OfferCatalogs, type OfferEntry } from '../billing/offer.js';
@@ -155,7 +155,9 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         'and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), ' +
         'else the expected prices (`pricesExpected` true); null otherwise. ' +
         '`pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person ' +
-        'and they don’t pay; null otherwise.',
+        'and they don’t pay; null otherwise. ' +
+        'MUT-1102 (ADR-388, PILOT_END on): `pilot.stage` is the countdown (d30, d14, d7, d1, end, on Asia/Jerusalem days); a pilot that ended by ' +
+        'expiry keeps its tier for 7 days (`billing.source` still says OPERATOR) and `pilotEnded` adds `graceEndsAt` and `stage` (grace, grace_over).',
       security: SESSION_ONLY,
       responses: { 200: { description: 'Billing', content: { 'application/json': { schema: BillingOverviewSchema } } }, 401: refusedResponses[401], 403: refusedResponses[403] },
     }),
@@ -208,7 +210,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           // MUT-752 (ADR-296): the free pilot, from the same facts and `now` as the entitlements.
           pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
-          pilotEnded: pilotEndedView(user.id, owned, now),
+          pilotEnded: pilotEndedView(user.id, owned, now, store.billing.pilotEnd),
           // MUT-734 (ADR-291): the scheduled change and where the person may move (only while plans are on sale).
           ...(provider ? planChangeView(shown, await store.billing.planChangesOf(user.id)) : { scheduledChange: null, pendingChange: null, planChange: { canUpgradeTo: [], canDowngradeTo: [] } }),
         },
@@ -592,6 +594,8 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
     // MUT-761 (amends ADR-330): the catalog GET already read (no second provider call), else the file as Expected.
     pricesExpected: prices.expected,
     plans: pilotPlansOf(prices.prices, await limitsOf(store, now)),
+    // MUT-1102 (ADR-388, plan T4): the countdown stage, with PILOT_END on only (off: the shape of before, byte for byte).
+    ...(store.billing.pilotEnd ? { stage: pilotStageOf({ createdAt: pilot.grantCreatedAt, endsAt: pilot.endsAt }, now) } : {}),
   };
 }
 
@@ -599,10 +603,18 @@ function pilotFactsOf(userId: string, owned: Awaited<ReturnType<typeof ownedWith
   return { userId, grants: owned.facts.grants, subscriptions: owned.facts.subscriptions.filter((s) => s.userId === userId), sources: owned.entitlements.map((e) => e.source) };
 }
 
-/** MUT-753 (ADR-330): GET /v1/billing's `pilotEnded`. */
-function pilotEndedView(userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
+/**
+ * MUT-753 (ADR-330): GET /v1/billing's `pilotEnded`. MUT-1102 (ADR-388, plan T3/T4), with PILOT_END on: a pilot that
+ * ended by expiry also carries `graceEndsAt` and `stage` (grace, then grace_over); a revoked one carries neither (a
+ * revoke has no grace). Off: the shape of before, byte for byte.
+ */
+function pilotEndedView(userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date, pilotEnd: boolean) {
   const ended = pilotEndedOf(pilotFactsOf(userId, owned), now);
-  return ended ? { cohort: ended.cohort, endedAt: ended.endedAt.toISOString() } : null;
+  if (!ended) return null;
+  const view = { cohort: ended.cohort, endedAt: ended.endedAt.toISOString() };
+  if (!pilotEnd || ended.revoked) return view;
+  // After the end only the grace dates matter, so the grant's creation (the countdown's skip rule) is not needed here.
+  return { ...view, graceEndsAt: pilotGraceEndsAtOf(ended.endedAt).toISOString(), stage: pilotStageOf({ createdAt: ended.endedAt, endsAt: ended.endedAt }, now) };
 }
 
 /**

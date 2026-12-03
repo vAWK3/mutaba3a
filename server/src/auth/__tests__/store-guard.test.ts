@@ -130,7 +130,10 @@ describe('STORE_ACCESS', () => {
       'billing.monthlySummaryCandidates',
       'billing.offerRenewalCandidates',
       'billing.pastDueCandidates',
+      // MUT-1102: the pilot-end notice log (the sweep, unguarded).
+      'billing.pilotEndNoticesOf',
       'billing.pruneStripeEvents',
+      'billing.recordPilotEndNotice',
       'billing.revokeGrant',
       'billing.saveAccount',
       'billing.saveSubscription',

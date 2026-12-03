@@ -211,6 +211,40 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.hasLivePilot(user.id, at(4))).toBe(false);
     });
 
+    it('MUT-1102: a pilot-end notice is kept once per person, grant, stage and channel; `sent` is final', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const { user: coOwner } = await store.users.create(userInput());
+      const base = { organizationId: null, tier: 'BUSINESS' as const, reason: 'pilot', grantedBy: 'admin', at: at(1), audit: [] };
+      const grant = await store.billing.createGrant({ id: randomUUID(), userId: user.id, ...base, expiresAt: at(50), cohort: 'dec-2026' });
+      const notice = (over: Record<string, unknown> = {}) => ({ id: randomUUID(), userId: user.id, grantId: grant.id, stage: 'd30' as const, channel: 'MAIL' as const, outcome: 'capped' as const, reason: 'budget', at: at(2), ...over });
+
+      const capped = await store.billing.recordPilotEndNotice(notice());
+      expect(capped).toMatchObject({ changed: true, notice: { userId: user.id, grantId: grant.id, stage: 'd30', channel: 'MAIL', outcome: 'capped', reason: 'budget', at: at(2) } });
+      // The next day's run sends it: the same row, replaced (its id kept).
+      const sent = await store.billing.recordPilotEndNotice(notice({ outcome: 'sent', reason: null, at: at(3) }));
+      expect(sent).toMatchObject({ changed: true, notice: { id: capped.notice.id, outcome: 'sent', reason: null, at: at(3) } });
+      // Sent is final: a later write changes nothing.
+      expect(await store.billing.recordPilotEndNotice(notice({ outcome: 'skipped', reason: 'superseded', at: at(4) }))).toEqual({ changed: false, notice: sent.notice });
+      // Another channel, stage or person is its own row.
+      await store.billing.recordPilotEndNotice(notice({ channel: 'PUSH', outcome: 'sent', reason: null }));
+      await store.billing.recordPilotEndNotice(notice({ stage: 'd14', outcome: 'sent', reason: null, at: at(5) }));
+      await store.billing.recordPilotEndNotice(notice({ userId: coOwner.id, outcome: 'sent', reason: null }));
+
+      const mine = await store.billing.pilotEndNoticesOf([user.id]);
+      expect(mine.map((n) => `${n.stage}/${n.channel}/${n.outcome}`).sort()).toEqual(['d14/MAIL/sent', 'd30/MAIL/sent', 'd30/PUSH/sent']);
+      expect(await store.billing.pilotEndNoticesOf([user.id, coOwner.id])).toHaveLength(4);
+      expect(await store.billing.pilotEndNoticesOf([])).toEqual([]);
+    });
+
+    it('MUT-1102: a notice for an unknown person or grant is refused', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const input = { id: randomUUID(), userId: user.id, grantId: randomUUID(), stage: 'd7' as const, channel: 'MAIL' as const, outcome: 'sent' as const, reason: null, at: at(2) };
+      await expect(store.billing.recordPilotEndNotice(input)).rejects.toThrow();
+      expect(await store.billing.pilotEndNoticesOf([user.id])).toEqual([]);
+    });
+
     it('MUT-752: the pilot Welcome is recorded once per person; later calls keep the first instant; unknown is null', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());

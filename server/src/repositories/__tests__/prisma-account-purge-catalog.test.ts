@@ -47,6 +47,8 @@ if (!url) {
     'billing_retention_events',
     // MUT-734: a person's plan changes go with them (PURGE_USER_COLUMNS, also ON DELETE CASCADE).
     'billing_plan_changes',
+    // MUT-1102: a person's pilot-end notices go with them and with their pilot grant (PURGE_USER_COLUMNS, ON DELETE CASCADE).
+    'pilot_end_notices',
     // MUT-1093: ECB rates by day are public reference data (no profile, no person).
     'fx_daily_rates',
     // MUT-560: a share link's viewers name no person and no profile; they cascade with their link (share_links).

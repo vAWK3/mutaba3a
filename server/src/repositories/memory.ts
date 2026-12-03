@@ -283,6 +283,7 @@ import type {
   BillPaymentView,
   BillRecord,
   BillRepository,
+  PilotEndNoticeRecord,
   ScanRepository,
   ScanState,
   ScanTarget,
@@ -401,10 +402,16 @@ export interface LocalSnapshot {
  * uniqueness constraint the Prisma schema declares so a route test fails
  * here for the same reasons it would fail in Postgres.
  */
+/** MUT-1102: pilot_end_notices' unique key (userId, grantId, stage, channel). */
+function pilotEndNoticeKey(n: Pick<PilotEndNoticeRecord, 'userId' | 'grantId' | 'stage' | 'channel'>): string {
+  return `${n.userId}:${n.grantId}:${n.stage}:${n.channel}`;
+}
+
 export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
-  constructor(options: { starterPlan?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
+  constructor(options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
     if (options.starterPlan) this.setStarterPlan(true);
+    if (options.pilotEnd) this.setPilotEnd(true);
     if (options.paidBusinessCaps) this.setPaidBusinessCaps(true);
     if (options.paidHardCaps) this.setPaidHardCaps(true);
   }
@@ -417,6 +424,11 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-734: turns PAID_BUSINESS_CAPS on or off for this store. */
   setPaidBusinessCaps(on: boolean): void {
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = on;
+  }
+
+  /** MUT-1102: turns PILOT_END on or off for this store (tests switch it on an existing store). */
+  setPilotEnd(on: boolean): void {
+    (this.billing as { pilotEnd: boolean }).pilotEnd = on;
   }
 
   /** MUT-731: turns STARTER_PLAN on or off for this store (tests switch it on an existing store). */
@@ -565,6 +577,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly pilotWelcomes = new Map<string, Date>();
   /** MUT-777: users.pilotWatchConsentAt. */
   private readonly pilotWatchConsents = new Map<string, Date>();
+  /** MUT-1102 (ADR-388): pilot_end_notices, keyed by user, grant, stage and channel (its unique index). */
+  private readonly pilotEndNotices = new Map<string, PilotEndNoticeRecord>();
   /** MUT-1013: users.receiptAi* (server-only, like the pilot consent: never in the records file). */
   private readonly receiptAiStates = new Map<string, ReceiptAiState>();
   /** MUT-359: the mail send log by key digest, and the suppression list by address; outside the snapshot too. */
@@ -6153,6 +6167,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, claim] of this.userIdem) if (claim.userId === id) this.userIdem.delete(key);
     for (const [key, acceptance] of this.termsAcceptances) if (acceptance.userId === id) this.termsAcceptances.delete(key);
     for (const [key, grant] of this.grants) if (grant.userId === id) this.grants.delete(key);
+    // MUT-1102: the person's notices, and those of the grants just dropped (both ON DELETE CASCADE).
+    for (const [key, notice] of this.pilotEndNotices) if (notice.userId === id || !this.grants.has(notice.grantId)) this.pilotEndNotices.delete(key);
     // MUT-752: pilot grants this person referred lose the name (SET NULL).
     for (const grant of this.grants.values()) if (grant.referredByUserId === id) grant.referredByUserId = null;
     for (const [key, grant] of this.featureGrants) if (grant.userId === id) this.featureGrants.delete(key);
@@ -6290,6 +6306,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   readonly billing: BillingRepository = {
     starterPlan: false,
+    pilotEnd: false,
     paidBusinessCaps: false,
     paidHardCaps: false,
     overCapGiftOf: async (userId) => {
@@ -6339,6 +6356,24 @@ export class MemoryLedgerStore implements LedgerStore {
       this.activeBusinessChoices.set(userId, [...organizationIds]);
       for (const event of audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return true;
+    },
+    recordPilotEndNotice: async (input) => {
+      if (!this.people.has(input.userId) || !this.grants.has(input.grantId)) throw new ForeignKeyViolation('pilot_end_notices.userId/grantId');
+      const key = pilotEndNoticeKey(input);
+      const existing = this.pilotEndNotices.get(key);
+      if (existing && existing.outcome === 'sent') return { notice: { ...existing }, changed: false };
+      const notice: PilotEndNoticeRecord = existing
+        ? { ...existing, outcome: input.outcome, reason: input.reason, at: input.at }
+        : { id: input.id, userId: input.userId, grantId: input.grantId, stage: input.stage, channel: input.channel, outcome: input.outcome, reason: input.reason, at: input.at };
+      this.pilotEndNotices.set(key, notice);
+      return { notice: { ...notice }, changed: true };
+    },
+    pilotEndNoticesOf: async (userIds) => {
+      const wanted = new Set(userIds);
+      return [...this.pilotEndNotices.values()]
+        .filter((n) => wanted.has(n.userId))
+        .sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id))
+        .map((n) => ({ ...n }));
     },
     hasLivePilot: async (userId, at) =>
       [...this.grants.values()].some((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT' && !g.revokedAt && g.expiresAt !== null && g.expiresAt > at),
