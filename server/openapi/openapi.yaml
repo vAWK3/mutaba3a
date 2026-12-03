@@ -33980,7 +33980,7 @@ paths:
       tags:
         - Books check
       summary: "An upload batch’s check: N matched · M need you (MUT-1061)"
-      description: Counts only, on every plan. 404 for a batch this profile has no receipt of. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.288.0-mut1094.
+      description: Counts only, on every plan. 404 for a batch this profile has no receipt of. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.287.0-mut1061.
       security:
         - session: []
         - deviceSession: []
