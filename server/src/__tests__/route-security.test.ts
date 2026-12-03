@@ -207,6 +207,9 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/prompts/{key}/answer',
   'GET /v1/me/reminders',
   'PUT /v1/me/reminders',
+  // MUT-1002 (ADR-385): the daily check-in's settings.
+  'GET /v1/me/reminders/daily-checkin',
+  'PUT /v1/me/reminders/daily-checkin',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */

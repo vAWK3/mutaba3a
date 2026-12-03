@@ -452,3 +452,10 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-615: mail preferences (API 1.248.0-mut615)
 
 - [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.
+
+## MUT-1002: the opt-in daily check-in (API 1.249.0-mut1002, ADR-385)
+
+- Migration `20261203140000_mut1002_daily_checkin` (additive: one enum, one table `daily_checkin_sends`). Needs MUT-603's migration first.
+- Terraform `daily_checkin` (default false) sets `DAILY_CHECKIN_ENABLED` and creates `google_cloud_scheduler_job.daily_checkin_sweep` (`mutaba3a-daily-checkin-sweep`, every 15 minutes, `POST /jobs/v1/daily-checkin/sweep`). Keep it off until the privacy policy (MUT-616) is approved and the MUT-602 copy is signed off. Push needs `fcm_project_id`.
+- The mail channel stays off until MUT-615's unsubscribe is wired into `createApp({ dailyCheckinUnsubscribe })` (category `dailyCheckin`); until then mail rows read MAIL_UNAVAILABLE and nothing is mailed.
+- Check after turning it on: `gcloud scheduler jobs run mutaba3a-daily-checkin-sweep --location=europe-west1` (200, counts only).

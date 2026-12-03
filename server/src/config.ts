@@ -364,6 +364,11 @@ const envSchema = z.object({
   REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
   REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
   /**
+   * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
+   * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
+   */
+  DAILY_CHECKIN_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-780 (ADR-350): phone push through Firebase Cloud Messaging. `FCM_PROJECT_ID` turns it on; unset = push is dark
    * (POST /v1/push-devices answers 404, the sweep sends no push). Sending uses the runtime's own identity (Cloud Run's
    * service account, granted `roles/firebasecloudmessaging.admin` on the Firebase project); `FCM_SERVICE_ACCOUNT_JSON`

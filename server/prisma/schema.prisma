@@ -485,6 +485,8 @@ model User {
   /// MUT-115 (ADR-190): this person's passkeys, and the creation challenges they asked for.
   passkeys           Passkey[]
   pushDevices        PushDevice[]
+  /// MUT-1002: the daily check-in's send log (no body); cascades on the user row (ADR-188).
+  dailyCheckinSends  DailyCheckinSend[]
   webauthnChallenges WebauthnChallenge[]
 
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
@@ -3170,6 +3172,31 @@ model PushDevice {
 
   @@index([userId])
   @@map("push_devices")
+}
+
+/// MUT-1002 (ADR-385): the daily check-in's channels.
+enum DailyCheckinChannel {
+  PUSH
+  EMAIL
+}
+
+/// MUT-1002 (ADR-385): one row per person, local day and channel the daily check-in was due on: what happened, never
+/// what was said (no body, no address). The unique key is the sweep's idempotency: only the insert that wins sends.
+/// `result`: SENT, FAILED, NO_DEVICE (push with no live phone), LOGGED_TODAY (skipped: an expense was logged that day),
+/// MAIL_UNAVAILABLE (the mail channel is not wired yet, MUT-615), or PENDING while the send is in flight.
+/// Cascades with the person (ADR-188); the operator counts rows per channel and day (docs/analytics/daily-checkin-dashboard.md).
+model DailyCheckinSend {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String              @db.VarChar(10)
+  channel   DailyCheckinChannel
+  result    String              @db.VarChar(20)
+  createdAt DateTime
+
+  @@unique([userId, localDate, channel])
+  @@index([localDate])
+  @@map("daily_checkin_sends")
 }
 
 /// MUT-782 (ADR-343): how often a client profile files VAT. The accountant's choice is stored in `vat_period_settings`;

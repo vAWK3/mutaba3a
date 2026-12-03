@@ -6772,7 +6772,8 @@ export const ReminderDefaultsSchema = z
     /** The slot a phone starts on before it has learned one (MUT-606). */
     slot: z.enum(['morning', 'afternoon', 'evening']),
     caps: z.object({ perDay: z.number().int().min(0), perWeek: z.number().int().min(0) }),
-    flags: z.object({ reminders: z.boolean() }),
+    /** `dailyCheckin` since 1.249.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
+    flags: z.object({ reminders: z.boolean(), dailyCheckin: z.boolean() }),
   })
   .openapi('ReminderDefaults');
 
@@ -6810,6 +6811,36 @@ export const UpdateReminderPrefsRequestSchema = z
   })
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
+
+// ---- MUT-1002 (ADR-385): the daily check-in ---------------------------------------------------------------------------
+
+const CheckinTimeSchema = z.enum(['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']);
+const WeekdaySchema = z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+
+export const DailyCheckinPrefsSchema = z
+  .object({
+    push: z.boolean(),
+    email: z.boolean(),
+    time: CheckinTimeSchema,
+    days: z.array(WeekdaySchema),
+    timezone: z.string(),
+  })
+  .openapi('DailyCheckinPrefs');
+
+export const UpdateDailyCheckinRequestSchema = z
+  .object({
+    push: z.boolean().optional(),
+    email: z.boolean().optional(),
+    time: CheckinTimeSchema.optional(),
+    days: z.array(WeekdaySchema).max(7).optional(),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+  })
+  .strict()
+  .openapi('UpdateDailyCheckinRequest');
+
+export const DailyCheckinSweepSummarySchema = z
+  .object({ looked: z.number().int(), due: z.number().int(), sent: z.number().int(), skipped: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
+  .openapi('DailyCheckinSweepSummary');
 
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })

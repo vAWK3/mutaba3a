@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.248.0-mut615
+  version: 1.249.0-mut1002
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3003,8 +3003,11 @@ components:
           properties:
             reminders:
               type: boolean
+            dailyCheckin:
+              type: boolean
           required:
             - reminders
+            - dailyCheckin
       required:
         - slot
         - caps
@@ -3117,6 +3120,79 @@ components:
           maxItems: 7
       additionalProperties: false
       description: Only the fields named change; a kind not named keeps its switch.
+    DailyCheckinPrefs:
+      type: object
+      properties:
+        push:
+          type: boolean
+        email:
+          type: boolean
+        time:
+          type: string
+          enum:
+            - 17:00
+            - 17:30
+            - 18:00
+            - 18:30
+            - 19:00
+            - 19:30
+            - 20:00
+            - 20:30
+        days:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+        timezone:
+          type: string
+      required:
+        - push
+        - email
+        - time
+        - days
+        - timezone
+    UpdateDailyCheckinRequest:
+      type: object
+      properties:
+        push:
+          type: boolean
+        email:
+          type: boolean
+        time:
+          type: string
+          enum:
+            - 17:00
+            - 17:30
+            - 18:00
+            - 18:30
+            - 19:00
+            - 19:30
+            - 20:00
+            - 20:30
+        days:
+          type: array
+          items:
+            type: string
+            enum:
+              - sun
+              - mon
+              - tue
+              - wed
+              - thu
+              - fri
+              - sat
+          maxItems: 7
+        timezone:
+          type: string
+          minLength: 1
+      additionalProperties: false
     IntegrationStatusResponse:
       type: object
       properties:
@@ -19032,6 +19108,28 @@ components:
         - retried
         - failed
         - budgetSpent
+    DailyCheckinSweepSummary:
+      type: object
+      properties:
+        looked:
+          type: integer
+        due:
+          type: integer
+        sent:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+        incomplete:
+          type: boolean
+      required:
+        - looked
+        - due
+        - sent
+        - skipped
+        - failed
+        - incomplete
     VatPeriodSweepSummary:
       type: object
       properties:
@@ -24908,6 +25006,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReminderPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/reminders/daily-checkin:
+    get:
+      tags:
+        - Reminders
+      summary: Your daily check-in (MUT-1002)
+      description: "Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The check-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinPrefs"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Reminders
+      summary: Change your daily check-in (MUT-1002)
+      description: Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.249.0-mut1002.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDailyCheckinRequest"
+      responses:
+        "200":
+          description: The check-in now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinPrefs"
         "401":
           description: No valid session
           content:
@@ -43027,6 +43180,39 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: No scanner or no storage on this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/daily-checkin/sweep:
+    post:
+      tags:
+        - Reminders
+      summary: "Every 15 minutes: send the daily check-ins that are due (Cloud Scheduler)"
+      description: "For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.249.0-mut1002."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyCheckinSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
           content:
             application/json:
               schema:

@@ -8188,3 +8188,21 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 5. No analytics event is sent from the server (ADR-090); the portal's switch sends `mail_prefs_changed` (contract 2.21.0, MUT-1005) when telemetry is on.
 
 **Why:** the new owner and accountant notices are not account-critical, people must be able to stop them in one click, and ADR-279 already holds the signed-token, same-origin and rate-limit rules. **Reversible:** yes (additive column and routes). **Cost:** none.
+
+## ADR-385: Opt-In Reminders Sit Outside the MUT-601 Cap; the Daily Check-In Is a Server Sweep Every 15 Minutes (MUT-1002, epic MUT-601)
+
+**Status:** Active · **Date:** 2026-12-03
+
+**Context.** MUT-601 caps system reminders at 1 a day and 2 a week per person (Basel). On 2026-12-02 Basel added a daily expense check-in ("Anything to log from today?") that the person turns on themselves, by push and, separately, by email.
+
+**Decision.**
+1. **Opt-in reminders sit outside the cap.** A reminder the person asked for (today: the daily check-in) is not counted by the phone's planner (MUT-606 never counts `daily_checkin`) and doesn't take a system reminder's slot. The quiet hours (21:00–08:30, `docs/reminders/quiet-hours-vectors.json`) and "no amounts, no client names" still apply.
+2. Settings in `users.reminderPrefs.dailyCheckin` (`push`, `email`, `time` 17:00–20:30 on the half hour, `days`, `timezone`), both channels off by default; `GET/PUT /v1/me/reminders/daily-checkin`. The offer is the `dailyCheckin` prompt of ADR-383 (14 days, at most 3).
+3. `POST /jobs/v1/daily-checkin/sweep` every 15 minutes (ADR-184 job pattern). A person is due when their time is in (now − 15 min, now] of their zone on one of their days; a late run never sends a missed slot. One message per person and channel, however many profiles. Skipped when the person logged an expense that local day (an expense they created on any profile, or an expense capture in their inbox).
+4. Idempotency is the send log `daily_checkin_sends (userId, localDate, channel)` unique: only the insert that wins sends. No body, no address; it cascades with the person (ADR-188). Results: SENT, FAILED, NO_DEVICE, LOGGED_TODAY, MAIL_UNAVAILABLE.
+5. Push goes to every live `PushDevice` (Basel's AC; ux.md D-9 "most recent phone only" is dropped), payload `{kind: 'daily_checkin'}`, wording from the MUT-602 deck (three wordings take turns by day). Tokens FCM reports gone are deleted by the push service.
+6. Mail is a port (`DailyCheckinMail`): the mailer-backed channel needs MUT-615's unsubscribe (page link + RFC 8058 headers). Until `dailyCheckinUnsubscribe` is wired, the mail channel records MAIL_UNAVAILABLE and sends nothing.
+7. The server sends no analytics (ADR-090, MUT-1005): `daily_checkin_sent` / `daily_checkin_skipped` are structured log lines, and the dashboard's send counts come from the send log.
+8. `DAILY_CHECKIN_ENABLED` (Terraform `daily_checkin`, default off until MUT-616) turns the job on and sets period-status `reminderDefaults.flags.dailyCheckin`.
+
+**Consequences.** Candidates are read with a JSON-path filter on `users.reminderPrefs` (fine at pilot scale; an index or a column if opted-in people grow into the tens of thousands). API 1.249.0-mut1002, migration `20261203140000_mut1002_daily_checkin`.
