@@ -270,6 +270,12 @@ export async function recordSignInFailure(c: Context<AppEnv>, deps: SignInDeps, 
   if (lockUntil) await auditToMembers(c, deps.store, user, 'user.locked_out', audit);
 }
 
+/** MUT-835: a second step the same attempt passed earlier (the Malafat link's proof), with when. */
+export interface PassedSecondStep {
+  used: SecondStepUsed;
+  at: Date;
+}
+
 /**
  * MUT-710 (ADR-274 D1, D14): the one way a verified first step becomes a session. Without two-step sign-in the session
  * is issued as before (and the email key's throttle cleared). With it on, a challenge is created instead and the
@@ -277,12 +283,18 @@ export async function recordSignInFailure(c: Context<AppEnv>, deps: SignInDeps, 
  * session. D6: with the email method an emailed sign-in code is one factor twice, so it is refused (said only to the
  * person who just proved the mailbox).
  */
-export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime): Promise<SignInResult> {
+export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime, passed?: PassedSecondStep): Promise<SignInResult> {
   if (user.passwordHash === null) throw invalidCredentials();
   const state = await deps.twoFactor.stateOf(deps.store, user.id);
   if (!state) {
     deps.throttle.clear(normalizeEmail(user.email));
     return issueSession(c, deps, user, audit, lifetime);
+  }
+  // MUT-835 (ADR-421): this same attempt already passed the person's second step (Malafat's link proof), so the
+  // session carries it instead of asking again.
+  if (passed) {
+    deps.throttle.clear(normalizeEmail(user.email));
+    return issueSession(c, deps, user, { ...audit, twoFactor: passed.used }, lifetime, passed.at);
   }
   if (audit.method === 'email-code' && state.method === 'email') {
     throw new ApiError('TWO_FACTOR_USE_PASSWORD', 'Sign in with your password; your second step is a code by email');

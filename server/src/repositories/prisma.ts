@@ -3326,8 +3326,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     findByTicket: async (ticketDigest, at) =>
       mapNullable(await this.prisma.malafatSignIn.findFirst({ where: { ticketDigest, completedAt: null, ticketExpiresAt: { gt: at } } }), toMalafatSignIn),
-    proveLink: async ({ id, userId, at }) => {
-      await this.prisma.malafatSignIn.update({ where: { id }, data: { userId, linkProvenAt: at } });
+    proveLink: async ({ id, userId, at, secondStep }) => {
+      await this.prisma.malafatSignIn.update({ where: { id }, data: { userId, linkProvenAt: at, linkSecondStep: secondStep ?? null } });
     },
     claimCompletion: async (ticketDigest, at) => {
       const { count } = await this.prisma.malafatSignIn.updateMany({ where: { ticketDigest, completedAt: null, ticketExpiresAt: { gt: at } }, data: { completedAt: at } });
@@ -6666,7 +6666,7 @@ function toMalafatSignIn(row: Prisma.MalafatSignInGetPayload<object>): MalafatSi
   const { resultDigest: _r, ticketDigest: _t, ...record } = row;
   void _r;
   void _t;
-  return { ...record, client: record.client as 'web' | 'app', outcome: record.outcome as MalafatSignInOutcome | null, facts: record.facts as unknown as MalafatSignInFacts | null };
+  return { ...record, client: record.client as 'web' | 'app', outcome: record.outcome as MalafatSignInOutcome | null, facts: record.facts as unknown as MalafatSignInFacts | null, linkSecondStep: record.linkSecondStep as MalafatSignInRecord['linkSecondStep'] };
 }
 
 function toExternalIdentity(row: Prisma.ExternalIdentityGetPayload<object>): ExternalIdentityRecord {

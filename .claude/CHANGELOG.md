@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
+**Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
+- Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.
+- Portal: `MalafatReturnPage` shows `TwoFactorStep` in the link step; `api.malafatLinkTwoFactor`; the old error copy removed.
+- Tests: `routes-malafat-sign-in.test.ts` (asks, wrong code counted, recovery code, the challenge can't finish a sign-in, consent without a second ask and `twoFactorAt`, turned on after proof), `store-malafat-link-second-step.test.ts` (memory + Postgres), `MalafatPages.test.tsx`; release-qa `portal-selfservice.malafat-delegation.link-two-step`.
 ## 2026-12-04 — Portal: the security alert line on Home (MUT-1152, MUT-1151) — TESTED (unit; QA spec written, not run)
 **Why:** SHAAM security appendix §20: the person sees an attack or impersonation attempt in the app, not only by mail.
 - `src/hosted/components/SecurityAlertNotice.tsx`, first in `LandingNotices`; `api.securityAlertsSeen`; `hosted.securityAlert.*` in ar/en (Hebrew follows the Hebrew portal epic, MUT-682); `schema.d.ts` regenerated. No new layout: the page-notice banner, warning tone.

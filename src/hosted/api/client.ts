@@ -860,6 +860,8 @@ export const api = {
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */
   malafatLink: (body: Schemas['MalafatLinkRequest']) => request<MalafatSignInState>('POST', '/v1/auth/malafat/link', { body }),
+  /** MUT-835: the second step of the link's proof, for an account with two-step sign-in on. */
+  malafatLinkTwoFactor: (body: Schemas['MalafatLinkTwoFactorRequest']) => request<MalafatSignInState>('POST', '/v1/auth/malafat/link/two-factor', { body }),
   /** MUT-596: consent; creates or links the account and signs in. */
   malafatConsent: (body: MalafatConsentRequest) => request<MalafatSignInState>('POST', '/v1/auth/malafat/consent', { body }),
   /** MUT-596 (MUT-593): Malafat's connections, one per firm (404 while Malafat access is off on this server). */

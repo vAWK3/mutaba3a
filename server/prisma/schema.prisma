@@ -646,6 +646,8 @@ enum TwoFactorPurpose {
   sign_in
   enrol
   reset
+  /// MUT-835: the second step of proving an account to link Malafat to (linkId = the Malafat sign-in attempt).
+  link
   manage
 }
 
@@ -2950,6 +2952,8 @@ model MalafatSignIn {
   ticketDigest    String?   @unique @db.VarChar(64)
   ticketExpiresAt DateTime?
   linkProvenAt    DateTime?
+  /// MUT-835: the second step that proof passed (totp, email, recovery_code), when the account has two-step sign-in on.
+  linkSecondStep  String?   @db.VarChar(16)
   completedAt     DateTime?
 
   @@index([expiresAt])

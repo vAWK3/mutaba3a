@@ -155,6 +155,29 @@ describe('the return', () => {
     expect(callsTo(api, CONSENT)[0]?.body).toEqual({ ticket: 't-3' });
   });
 
+  it('an account with two-step sign-in on: the link asks its second step, then consent (MUT-835)', async () => {
+    const linkState = { state: 'needs_link', ticket: 't-2', email: EMAIL, creates: false, office };
+    const challenge = { challengeToken: 'ch-1', method: 'totp', expiresAt: '2099-01-01T00:00:00.000Z' };
+    const api = stubApi(
+      routes({
+        [EXCHANGE]: () => ok(linkState),
+        [LINK]: () => fail(403, 'TWO_FACTOR_REQUIRED', challenge),
+        'POST /v1/auth/malafat/link/two-factor': () => ok({ state: 'needs_consent', ticket: 't-2', email: EMAIL, creates: false, office }),
+        [CONSENT]: () => ok({ state: 'signed_in', me: me() }),
+        'GET /v1/me': () => ok(me()),
+      }),
+    );
+    const { user, router } = renderPortal('/malafat/return#result=code-4');
+    await user.type(await screen.findByLabelText('Your MTB3A password'), 'right one');
+    await user.click(screen.getByRole('button', { name: 'Connect the accounts' }));
+    await user.type(await screen.findByLabelText('Code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(await screen.findByRole('button', { name: 'Connect and continue' }));
+    await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/malafat/));
+    expect(callsTo(api, 'POST /v1/auth/malafat/link/two-factor')[0]?.body).toEqual({ ticket: 't-2', challengeToken: 'ch-1', code: '123456' });
+    expect(callsTo(api, CONSENT)[0]?.body).toEqual({ ticket: 't-2' });
+  });
+
   it('says when this Malafat account already belongs to another MTB3A account', async () => {
     stubApi(
       routes({

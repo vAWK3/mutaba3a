@@ -86,8 +86,6 @@ export const ERROR_CODES = {
   TWO_FACTOR_SETUP_REQUIRED: 403,
   /** MUT-710 (D6): with the email method an emailed sign-in code is one factor twice: sign in with the password. */
   TWO_FACTOR_USE_PASSWORD: 403,
-  /** MUT-710 (D6, review 8): linking a Malafat identity to an account with two-step sign-in on waits for a follow-up. */
-  TWO_FACTOR_LINK_UNAVAILABLE: 403,
   /** MUT-710 (D8): two-step sign-in can't be turned off while the person owns a profile that issues documents. */
   TWO_FACTOR_REQUIRED_FOR_ISSUING: 409,
   /** MUT-115 (D12): the person already holds the most passkeys allowed (10); remove one to add another. */

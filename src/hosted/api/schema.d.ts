@@ -3539,7 +3539,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description TWO_FACTOR_LINK_UNAVAILABLE — the account has two-step sign-in on (MUT-710 D6) */
+                /** @description TWO_FACTOR_REQUIRED { challengeToken, method, expiresAt, emailHint? } — the account has two-step sign-in on: finish with POST /v1/auth/malafat/link/two-factor (MUT-835) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3558,6 +3558,76 @@ export interface paths {
                     };
                 };
                 /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/malafat/link/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The second step of proving the account to link (MUT-835)
+         * @description ADR-421: after /link answered TWO_FACTOR_REQUIRED. The code (or a recovery code) is checked on the challenge bound to this attempt, counted and locked like a sign-in’s second step; then the link is proven and consent follows. Writes nothing else (R8).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MalafatLinkTwoFactorRequest"];
+                };
+            };
+            responses: {
+                /** @description Proven: consent next */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MalafatSignInState"];
+                    };
+                };
+                /** @description TWO_FACTOR_CODE_WRONG { triesLeft }, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_CHALLENGE_EXPIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND reason MALAFAT_TICKET_INVALID */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED (the second step is locked) */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3609,7 +3679,7 @@ export interface paths {
                         "application/json": components["schemas"]["MalafatSignInState"];
                     };
                 };
-                /** @description TWO_FACTOR_LINK_UNAVAILABLE — the account turned on two-step sign-in after /link (MUT-710 D6) */
+                /** @description TWO_FACTOR_CHALLENGE_EXPIRED — the account turned on two-step sign-in after its link was proven without it: start again (MUT-835) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -43659,6 +43729,12 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+        };
+        MalafatLinkTwoFactorRequest: {
+            ticket: string;
+            challengeToken: string;
+            code?: string;
+            recoveryCode?: string;
         };
         MalafatConsentRequest: {
             ticket: string;

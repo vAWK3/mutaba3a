@@ -488,7 +488,7 @@ export interface SignInCodeRepository {
 // --- MUT-710 (ADR-274): two-step sign-in ---------------------------------------------------------------------------
 
 export type TwoFactorMethod = 'totp' | 'email';
-export type TwoFactorPurpose = 'sign_in' | 'enrol' | 'reset' | 'manage';
+export type TwoFactorPurpose = 'sign_in' | 'enrol' | 'reset' | 'manage' | 'link';
 
 export interface TwoFactorRecord {
   userId: string;
@@ -706,6 +706,8 @@ export interface MalafatSignInRecord {
   resultUsedAt: Date | null;
   ticketExpiresAt: Date | null;
   linkProvenAt: Date | null;
+  /** MUT-835: the second step the link's proof passed; null when the account had two-step sign-in off then. */
+  linkSecondStep: 'totp' | 'email' | 'recovery_code' | null;
   completedAt: Date | null;
 }
 
@@ -721,7 +723,7 @@ export interface MalafatSignInRepository {
   /** An unexpired, uncompleted attempt by its ticket. */
   findByTicket(ticketDigest: string, at: Date): Promise<MalafatSignInRecord | null>;
   /** D4: the person proved the existing account (password or passkey) — `userId` is that account. */
-  proveLink(input: { id: string; userId: string; at: Date }): Promise<void>;
+  proveLink(input: { id: string; userId: string; at: Date; secondStep?: 'totp' | 'email' | 'recovery_code' }): Promise<void>;
   /** Consent's claim: completes the attempt once. Null when already completed, expired or unknown. */
   claimCompletion(ticketDigest: string, at: Date): Promise<MalafatSignInRecord | null>;
 }

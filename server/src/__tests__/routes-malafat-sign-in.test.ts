@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { sessionDigest } from '../auth/sessions.js';
+import { stepOf, totpAt, generateTotpSecret } from '../auth/totp.js';
+import { generateRecoveryCodes, TwoFactorKeys } from '../auth/two-factor.js';
 import { APP_VERIFIER, consent, exchange, fragmentOf, malafatSetup, NEW_ACCOUNT, roundTrip, seat } from './helpers/malafat-sign-in.js';
 import { delegatedHarness } from './helpers/delegated.js';
 import { COOKIE, json, ORIGIN, person, read, SAME_ORIGIN, VERIFIER } from './helpers/oauth-agent.js';
@@ -146,16 +149,72 @@ describe('two-step sign-in (MUT-710 D6)', () => {
     expect(again.headers.get('set-cookie') ?? '').not.toMatch(/mut_session=/);
   });
 
-  it('linking an account that has it on is refused after its password, and nothing is linked (review 8)', async () => {
+  // MUT-835 (ADR-421): the link's proof asks the second step, bound to this attempt; consent then signs in with it.
+  const KEYS = new TwoFactorKeys('pepper:session-pepper-with-at-least-32-chars!!');
+  async function totpPerson(h: Awaited<ReturnType<typeof malafatSetup>>['h']) {
+    const existing = await person(h, { flag: false });
+    const email = (await h.store.users.getById(existing.userId))!.email;
+    const secret = generateTotpSecret();
+    const recovery = generateRecoveryCodes();
+    await h.store.twoFactor.enable({ userId: existing.userId, method: 'totp', totpSecretSealed: KEYS.sealSecret(secret), lastUsedStep: null, recoveryDigests: recovery.map((code) => KEYS.recoveryDigest(existing.userId, code)), at: new Date(), keepSessionId: null, audit: [] });
+    return { ...existing, email, secret, recovery };
+  }
+  const linkTwoFactor = (h: Awaited<ReturnType<typeof malafatSetup>>['h'], body: Record<string, unknown>) => h.app.request('/v1/auth/malafat/link/two-factor', json(body, SAME_ORIGIN));
+
+  it('linking an account that has it on asks the second step after its password; nothing is linked before it (MUT-835)', async () => {
+    const { h, firm, malafat, who } = await malafatSetup();
+    const p = await totpPerson(h);
+    malafat.state.who = who({ email: p.email });
+    const step = await read(await exchange(h, (await roundTrip(h)).fragment.get('result') ?? ''));
+    const asked = await h.app.request('/v1/auth/malafat/link', json({ ticket: step.ticket, password: p.password }, SAME_ORIGIN));
+    expect(asked.status).toBe(403);
+    const challenge = (await read(asked)).error;
+    expect(challenge).toMatchObject({ code: 'TWO_FACTOR_REQUIRED', details: { method: 'totp' } });
+    // Not proven yet: consent is still refused and nothing is linked.
+    expect((await consent(h, { ticket: step.ticket })).status).toBe(404);
+    // A wrong code counts like a sign-in's.
+    const right = totpAt(p.secret, stepOf(h.now()));
+    const wrong = await linkTwoFactor(h, { ticket: step.ticket, challengeToken: challenge.details.challengeToken, code: right === '000000' ? '111111' : '000000' });
+    expect((await read(wrong)).error).toMatchObject({ code: 'TWO_FACTOR_CODE_WRONG', details: { triesLeft: 4 } });
+    const proven = await read(await linkTwoFactor(h, { ticket: step.ticket, challengeToken: challenge.details.challengeToken, code: right }));
+    expect(proven).toMatchObject({ state: 'needs_consent', creates: false });
+    expect(await h.store.externalIdentities.findBySubject('MALAFAT', firm!.tenant, 'mal-user-1')).toBeNull();
+
+    // Consent links and signs in with the second step already passed: no second ask, and the session carries it.
+    const done = await consent(h, { ticket: step.ticket });
+    expect(done.status).toBe(200);
+    const body = await read(done);
+    expect(body).toMatchObject({ state: 'signed_in', me: { user: { id: p.userId } } });
+    expect((await h.store.externalIdentities.findBySubject('MALAFAT', firm!.tenant, 'mal-user-1'))?.userId).toBe(p.userId);
+    const token = /mut_session=([^;]+)/.exec(done.headers.get('set-cookie') ?? '')?.[1] ?? '';
+    const session = await h.store.sessions.findByDigest(sessionDigest('session-pepper-with-at-least-32-chars!!', decodeURIComponent(token)));
+    expect(session?.twoFactorAt).not.toBeNull();
+  });
+
+  it('a recovery code proves the link once; the challenge is this attempt\'s alone', async () => {
+    const { h, malafat, who } = await malafatSetup();
+    const p = await totpPerson(h);
+    malafat.state.who = who({ email: p.email });
+    const step = await read(await exchange(h, (await roundTrip(h)).fragment.get('result') ?? ''));
+    const { details } = (await read(await h.app.request('/v1/auth/malafat/link', json({ ticket: step.ticket, password: p.password }, SAME_ORIGIN)))).error;
+    // A sign-in can't finish with the link's challenge.
+    const stolen = await h.app.request('/v1/sessions/two-factor', json({ challengeToken: details.challengeToken, code: totpAt(p.secret, stepOf(h.now())) }, SAME_ORIGIN));
+    expect((await read(stolen)).error.code).toBe('TWO_FACTOR_CHALLENGE_EXPIRED');
+    const proven = await read(await linkTwoFactor(h, { ticket: step.ticket, challengeToken: details.challengeToken, recoveryCode: p.recovery[0] }));
+    expect(proven.state).toBe('needs_consent');
+    expect(await h.store.twoFactor.recoveryCodesLeft(p.userId)).toBe(9);
+  });
+
+  it('two-step sign-in turned on after a proof without it: consent says start again, and nothing is linked', async () => {
     const { h, firm, malafat, who } = await malafatSetup();
     const existing = await person(h, { flag: false });
     const email = (await h.store.users.getById(existing.userId))!.email;
-    await turnOn(h, existing.userId);
     malafat.state.who = who({ email });
     const step = await read(await exchange(h, (await roundTrip(h)).fragment.get('result') ?? ''));
-    const refused = await read(await h.app.request('/v1/auth/malafat/link', json({ ticket: step.ticket, password: existing.password }, SAME_ORIGIN)));
-    expect(refused.error.code).toBe('TWO_FACTOR_LINK_UNAVAILABLE');
-    expect((await consent(h, { ticket: step.ticket })).status).toBe(404);
+    expect((await read(await h.app.request('/v1/auth/malafat/link', json({ ticket: step.ticket, password: existing.password }, SAME_ORIGIN)))).state).toBe('needs_consent');
+    await turnOn(h, existing.userId);
+    const refused = await consent(h, { ticket: step.ticket });
+    expect((await read(refused)).error.code).toBe('TWO_FACTOR_CHALLENGE_EXPIRED');
     expect(await h.store.externalIdentities.findBySubject('MALAFAT', firm!.tenant, 'mal-user-1')).toBeNull();
   });
 });

@@ -8424,6 +8424,20 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ---
 
+## ADR-421: Linking Malafat to an Account With Two-Step Sign-In On Asks Its Second Step Before Consent (MUT-835, TD-324; amends ADR-274 decision 6)
+
+**Date**: 2026-12-04 · **Status**: Accepted (MUT-710 plan, comment 14756) · **Number**: reserved; renumber at merge if needed.
+
+**Context.** `/v1/auth/malafat/consent` writes the link before any session exists, so ADR-274 refused the link (TWO_FACTOR_LINK_UNAVAILABLE) for an account with two-step sign-in on: a password alone must not attach an identity. A Malafat-only issuer must be able to link before the issuing gate goes on.
+
+**Decision.**
+1. `/link` with two-step sign-in on answers 403 `TWO_FACTOR_REQUIRED` with a challenge of purpose `link`, bound to the Malafat attempt (`linkId`) and the person; the email key's throttle is cleared only when it passes.
+2. `POST /v1/auth/malafat/link/two-factor { ticket, challengeToken, code | recoveryCode }` verifies it like a sign-in's second step (counted, locked, single use) and proves the link with `linkSecondStep`.
+3. Consent signs in through `beginOrIssue` with the passed second step (`PassedSecondStep`), so the session carries `twoFactorAt` and the person isn't asked twice; `beginOrIssue` stays the one way to mint a session.
+4. Two-step sign-in turned on after a proof without it: consent answers `TWO_FACTOR_CHALLENGE_EXPIRED` (start again). The `TWO_FACTOR_LINK_UNAVAILABLE` code is removed.
+
+**Consequences.** Migration `20261204110000_mut835_malafat_link_two_factor` (enum value `link`, `malafat_sign_ins.linkSecondStep`). The portal shows the existing second-step screen in the link step; the phone's Malafat link handles TWO_FACTOR_REQUIRED in a follow-up.
+
 ## ADR-420: Attack Alerts Are Decided Where Each Event Happens, Counted in Postgres, and Open Incident Rows (MUT-1151, MUT-710 gaps 3–4; builds on ADR-274)
 
 **Date**: 2026-12-04 · **Status**: Accepted (plan on MUT-710, comment 14756; no UI choice: the alerts reuse the existing page-notice and top-strip patterns) · **Number**: reserved above in-flight ADRs; renumber at merge if needed.
