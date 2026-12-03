@@ -70,7 +70,7 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-782 (ADR-343): the profile's chosen VAT period and each announced period's state.
   'vat_period_records',
   'vat_period_settings',
-  // MUT-992 (ADR-393 d6): the profile's employees and their checklist items (items first; also ON DELETE CASCADE). Their
+  // MUT-992 (ADR-396 d6): the profile's employees and their checklist items (items first; also ON DELETE CASCADE). Their
   // files are rows of `attachments` (below) with objects under the profile's prefix.
   'employee_checklist_items',
   'employees',

@@ -236,7 +236,7 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-1002 (ADR-385): the daily check-in's settings.
   'GET /v1/me/reminders/daily-checkin',
   'PUT /v1/me/reminders/daily-checkin',
-  // MUT-992 (ADR-392): payroll, the owner's door and the accountant's (session-only, the profile named in the path).
+  // MUT-992 (ADR-395): payroll, the owner's door and the accountant's (session-only, the profile named in the path).
   'GET /v1/profiles/{profileId}/payroll/employees',
   'POST /v1/profiles/{profileId}/payroll/employees',
   'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}',

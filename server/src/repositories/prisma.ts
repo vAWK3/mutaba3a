@@ -3355,7 +3355,7 @@ export class PrismaLedgerStore implements LedgerStore {
     },
   };
 
-  // MUT-992 (ADR-393): payroll's files share the table; `attachments` never reads or changes a payroll kind (API_FILE).
+  // MUT-992 (ADR-396): payroll's files share the table; `attachments` never reads or changes a payroll kind (API_FILE).
   readonly attachments: AttachmentRepository = {
     create: async (input: Omit<CreateAttachmentInput, 'storageKey'>, at) => asAttachment(await this.prisma.attachment.create({ data: { ...input, storageKey: '', status: 'PENDING_UPLOAD', createdAt: at } })),
     setKey: async (organizationId, id, storageKey) => {
@@ -7710,7 +7710,7 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
   };
 }
 
-/** MUT-992 (ADR-393): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
+/** MUT-992 (ADR-396): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
 const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS] } } satisfies Prisma.AttachmentWhereInput;
 
 type AttachmentRow = Omit<AttachmentRecord, 'kind'> & { kind: string; employeeId?: string | null };

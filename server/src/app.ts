@@ -405,7 +405,7 @@ export interface AppDependencies {
   /** MUT-980 (ACCOUNTANT_MESSAGES): accountant message templates and preview. Absent or false = every route answers 404. */
   accountantMessages?: boolean;
   /**
-   * MUT-992 (PAYROLL, ADR-392, ADR-393): employees and their documents. Absent = off: every payroll route answers 404
+   * MUT-992 (PAYROLL, ADR-395, ADR-396): employees and their documents. Absent = off: every payroll route answers 404
    * before authentication and /v1/me never names `payroll` (the server deploys dark). `vault` seals ID numbers
    * (PAYROLL_PII_KEY, else derived from the session pepper outside production and staging).
    */
@@ -705,7 +705,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: ACCOUNTANT_CUSTOMER_ENDPOINTS, on: deps.accountantProvisioning ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: VAT_PERIOD_ENDPOINTS, on: deps.vatPeriodReminders ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: ACCOUNTANT_MESSAGE_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-992 (ADR-392): payroll, both doors.
+    // MUT-992 (ADR-395): payroll, both doors.
     { endpoints: PAYROLL_ENDPOINTS, on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
@@ -1328,7 +1328,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       downloads: downloadServices,
     }),
   );
-  // MUT-992 (ADR-392): payroll through the owner's and the accountant's doors, registered after the share links so the
+  // MUT-992 (ADR-395): payroll through the owner's and the accountant's doors, registered after the share links so the
   // published components keep their order; registered always (the contract doesn't
   // depend on PAYROLL), answering 404 while it is off. Hosted only: the signed-out portal's local app never mounts it.
   app.route(

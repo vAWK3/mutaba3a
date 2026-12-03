@@ -8392,14 +8392,14 @@ Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per
 
 **Consequences**: Undo after the 7-day sweep is impossible (404): the entries stay. Statement expenses wait for MUT-254's vendor linking to get a `vendorId`.
 
-## ADR-392: Payroll Is an Area an Accountant Can Write: His Payroll Reads and Writes Live Under /v1/clients/{id}/payroll, Never Under a Profile (MUT-990, epic MUT-989; overrides ADR-245 decision 3 for `payroll` only, follows ADR-343)
+## ADR-395: Payroll Is an Area an Accountant Can Write: His Payroll Reads and Writes Live Under /v1/clients/{id}/payroll, Never Under a Profile (MUT-990, epic MUT-989; overrides ADR-245 decision 3 for `payroll` only, follows ADR-343)
 
-**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §3). Accepted by MUT-1000.
+**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §3). Accepted by MUT-1000. Drafted as ADR-392; renumbered ADR-395 by the MUT-992 builder (MUT-981 took ADR-392..394 on mac-main). Built for the server by MUT-992 (API 1.266.0-mut992).
 
 **Context:** Basel, 2026-11-30: every active accountant grant includes payroll (read employee documents, upload payslips). ADR-245 d3 refuses every non-GET from an accountant on a profile route. ADR-343 already gave the accountant two writes under `/v1/clients`.
 
 **Decision:**
-1. A writability domain `payroll` (`payroll:read`, `payroll:write`), session only; API keys, MCP and Malafat keys never hold it.
+1. Payroll is session only; API keys, MCP agents and Malafat's keys never reach it. *As built (MUT-992):* not a row of the writability matrix and no `payroll:*` scope: the routes name their profile in the path (organization-independent, like ADR-343's), so `requireScope` cannot apply, and the matrix's every row is also a signed-out ("device") domain, which payroll is not. Instead: route security declares sessions only (an API key is `PRINCIPAL_NOT_ACCEPTED`), and every `payroll` store method is `sessionOnly` (the agent guard and every read-only guard refuse it below the routes). `payroll` therefore can't be in `ACCOUNTANT_DOMAINS` (a test pins it).
 2. Owners and co-owners use `/v1/profiles/{profileId}/payroll/...` (OWNER role). Bookkeepers and submitters are refused (403) until Basel decides otherwise.
 3. The accountant uses `/v1/clients/{profileId}/payroll/...`: an ACTIVE grant, `assertClientReadable` (ADR-343 d12), and the same service as the owner. `payroll` is **not** in `ACCOUNTANT_DOMAINS`, so no profile route opens through the derived allowlist, and ADR-245 d3 is untouched on every profile route.
 4. Every row and audit event records the accountant's user id as the writer; the owner's screens show "Added by {name}".
@@ -8413,9 +8413,9 @@ Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per
 
 **Alternatives:** adding `payroll` to ACCOUNTANT_DOMAINS and lifting d3 per domain (opens every profile route's derived GETs and weakens the one-rule refusal); a membership role (ADR-245 rejected it).
 
-## ADR-393: Employee Personal Data: Sealed ID Numbers, No Salary or Bank Fields, Audited Reads, 60-Second Links (MUT-990, epic MUT-989)
+## ADR-396: Employee Personal Data: Sealed ID Numbers, No Salary or Bank Fields, Audited Reads, 60-Second Links (MUT-990, epic MUT-989)
 
-**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §4). Retention (d7) and the export's content (d6) wait for Basel. Accepted by MUT-1000.
+**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §4). Retention (d7) and the export's content (d6) wait for Basel. Accepted by MUT-1000. Drafted as ADR-393; renumbered ADR-396 by the MUT-992 builder. *As built (MUT-992):* d3's files are rows of `attachments` with `employeeId` set, keyed `org/{profileId}/payroll/{fileId}` (under the profile's prefix, so the purge's prefix delete takes them; the plan's `payroll/{organizationId}/…` would have escaped it), and `attachments`' own repository never reads, lists, completes or deletes the payroll kinds. d5: request bodies already never reach Sentry (the scrub drops `request.data`); logs redact `idNumber`, `candidates`, `firstName`, `lastName`, `filename` at every depth.
 
 **Decision:**
 1. **Least data.** An employee is first and last name, an optional ID or passport number, position, start and end day. No salary, bank account, address, phone or tax field. Bank letters and payslips are files only.

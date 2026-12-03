@@ -518,6 +518,12 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 - [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
 - [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
 
+## MUT-992: payroll, server (API 1.266.0-mut992, epic MUT-989, ADR-395, ADR-396)
+
+- [ ] Server release applies migrations `20261203230000_mut992_payroll_enums` (enum values alone) then `20261203230100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
+- [ ] Terraform creates the `PAYROLL_PII_KEY` secret (`payroll.tf`, generated, `prevent_destroy`) and mounts it; the API refuses to start on production or staging with `PAYROLL` on and no key.
+- [ ] Dark: Terraform `payroll` (env `PAYROLL`), default false, every payroll route 404 before authentication. MUT-1000 turns it on, after the portal (MUT-995/996/998) and Basel's answers on decision mut-989 (ID optional, firm roles, retention MUT-1147).
+
 ## MUT-980: accountant message templates (API 1.264.0-mut980, epic MUT-977)
 
 - [ ] Server release applies migration `20261203210000_mut980_message_templates` (additive: `accountant_message_templates`, `accountant_message_template_bodies`, `accountant_message_settings`). Dark: Terraform `accountant_messages` (env `ACCOUNTANT_MESSAGES`), default false, every route 404. Turn it on only after Basel signs off the starter copy (MUT-979, `docs/accountant-messages/starters.md`) and the sending story (MUT-981) is released.

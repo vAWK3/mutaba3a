@@ -121,7 +121,7 @@ const envSchema = z.object({
   /** Seals the stored tokens (AES-256-GCM). Outside production and staging, derived from the session pepper when unset. */
   TAX_AUTHORITY_TOKEN_KEY: secret('TAX_AUTHORITY_TOKEN_KEY').optional(),
   /**
-   * MUT-992 (ADR-393 d2): seals employees' ID and passport numbers (AES-256-GCM). Outside production and staging, derived
+   * MUT-992 (ADR-396 d2): seals employees' ID and passport numbers (AES-256-GCM). Outside production and staging, derived
    * from the session pepper when unset; required there while PAYROLL is on.
    */
   PAYROLL_PII_KEY: secret('PAYROLL_PII_KEY').optional(),
@@ -383,7 +383,7 @@ const envSchema = z.object({
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  /** MUT-992 (epic MUT-989, ADR-392): payroll (employees, their documents). Off: every payroll route answers 404. */
+  /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status

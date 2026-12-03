@@ -5,7 +5,7 @@ import { inviteAccountant, person, read } from './helpers/accountants.js';
 import { addEmployee, apiKeyOn, call, clientBase, coOwnerOf, IL_ID_1, memberAs, ownerBase, payrollHarness, payrollSetup, uploadItem, type PayrollHarness } from './helpers/payroll.js';
 
 /**
- * MUT-992 AC1 (ADR-392): who reaches payroll, through both doors, pinned. Every row is asked of every route family:
+ * MUT-992 AC1 (ADR-395): who reaches payroll, through both doors, pinned. Every row is asked of every route family:
  * the list, one employee, a write (add) and a file read. Owner and co-owner through the owner's door; an ACTIVE
  * accountant through the client door; everyone else is refused, the same way whichever route they try.
  */
@@ -83,7 +83,7 @@ const CLIENT_DOOR: Record<Who, number> = {
   apiKey: 403,
 };
 
-describe('payroll access matrix (ADR-392)', () => {
+describe('payroll access matrix (ADR-395)', () => {
   it('every person, through both doors, on the list, one employee, a file and a write', async () => {
     const h = payrollHarness();
     const { profileId, employeeId, headers } = await world(h);

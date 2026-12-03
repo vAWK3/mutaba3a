@@ -3,7 +3,7 @@ import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
 import type { SealedIdNumber } from '../repositories/ports.js';
 
 /**
- * MUT-992 (ADR-393 d2): an employee's ID or passport number. Sealed with TokenBox before it reaches the database
+ * MUT-992 (ADR-396 d2): an employee's ID or passport number. Sealed with TokenBox before it reaches the database
  * (PAYROLL_PII_KEY, context `mutaba3a/payroll-pii/v1`), with a keyed digest (HMAC-SHA256 under the session pepper,
  * context `payroll-id`) for uniqueness per profile and bulk matching, and the last 4 for lists. Never logged.
  * Pure, apart from the crypto.

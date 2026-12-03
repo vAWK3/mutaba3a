@@ -65,7 +65,7 @@ enum AuditActorType {
   SYSTEM
   /// A signed-in person acting through a session (MUT-38); actorId = user id.
   USER
-  /// MUT-992/993 (ADR-393): an employee uploading through an upload link; actorId = the link id.
+  /// MUT-992/993 (ADR-396): an employee uploading through an upload link; actorId = the link id.
   GUEST_LINK
 }
 
@@ -1568,7 +1568,7 @@ enum AttachmentKind {
   INVOICE
   RECEIPT
   OTHER
-  /// MUT-992 (ADR-393): a file on an employee's checklist item; never listed or served by /v1/attachments.
+  /// MUT-992 (ADR-396): a file on an employee's checklist item; never listed or served by /v1/attachments.
   EMPLOYEE_DOCUMENT
   /// MUT-994 (added with MUT-992's migration): an employee's payslip for a month.
   PAYSLIP
@@ -3782,7 +3782,7 @@ model AccountantMessageSettings {
   @@map("accountant_message_settings")
 }
 
-/// MUT-992 (ADR-393): a checklist item's state. Pending → Uploaded → Confirmed, or Not applicable.
+/// MUT-992 (ADR-396): a checklist item's state. Pending → Uploaded → Confirmed, or Not applicable.
 enum EmployeeDocumentStatus {
   PENDING
   UPLOADED
@@ -3796,7 +3796,7 @@ enum ChecklistGroup {
   LEAVING
 }
 
-/// MUT-992 (ADR-392, ADR-393): an employee of a business profile. Least data: no salary, bank or tax field. The ID or
+/// MUT-992 (ADR-395, ADR-396): an employee of a business profile. Least data: no salary, bank or tax field. The ID or
 /// passport number is sealed (TokenBox, PAYROLL_PII_KEY); its keyed digest makes it unique per profile; lists show the
 /// last 4. Active between startOn and endOn; deletion is soft.
 model Employee {

@@ -23,7 +23,7 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 
 /**
- * MUT-992 (epic MUT-989, ADR-392, ADR-393): employees of a business and their document checklist, through two doors
+ * MUT-992 (epic MUT-989, ADR-395, ADR-396): employees of a business and their document checklist, through two doors
  * that share one service:
  *
  *   Owner (owners and co-owners; a firm's bookkeeper or submitter is 403 NOT_OWNER):   /v1/profiles/{profileId}/payroll
@@ -40,7 +40,7 @@ import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
  *     GET    /employees/{employeeId}/items/{itemKey}/download            a 60-second signed link (audited)
  *
  * The accountant never writes through a profile route (ADR-245 d3 stands there); his payroll lives under /v1/clients
- * (ADR-392, after ADR-343). Sessions only, both doors: an API key, an MCP agent and Malafat's key never reach payroll.
+ * (ADR-395, after ADR-343). Sessions only, both doors: an API key, an MCP agent and Malafat's key never reach payroll.
  * Business profiles only. PAYROLL off: every route answers 404 before authentication (the dark-launch gate, app.ts).
  * Request bodies here are never logged (logger.ts redaction and the access log keeps no body).
  */
@@ -94,7 +94,7 @@ export function payrollRoutes(options: PayrollRouteOptions): OpenAPIHono<AppEnv>
     ...(door === 'owner' ? { 403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER') } : { 402: errorResponse('ACCOUNTANT_PLAN_REQUIRED') }),
     404: errorResponse('No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)'),
   });
-  const since = ' MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.';
+  const since = ' MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.';
 
   for (const door of ['owner', 'accountant'] as const) {
     const prefix = PREFIX[door];

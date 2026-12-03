@@ -4,7 +4,7 @@ import { ID_NUMBER_TYPES } from './id-number.js';
 import { PAYROLL_MAX_FILE_BYTES, PAYROLL_MIME_TYPES } from './files.js';
 
 /**
- * MUT-992 (epic MUT-989, ADR-392, ADR-393): the payroll contract. One shape through both doors (the owner's
+ * MUT-992 (epic MUT-989, ADR-395, ADR-396): the payroll contract. One shape through both doors (the owner's
  * /v1/profiles/{id}/payroll and the accountant's /v1/clients/{id}/payroll). Least data: no salary, bank or tax field.
  */
 
@@ -83,7 +83,7 @@ export const EmployeeSchema = z
   .object({
     ...employeeShape,
     /**
-     * The full number, only on GET of one employee (audited once per person, employee and day: ADR-393 d2); null on
+     * The full number, only on GET of one employee (audited once per person, employee and day: ADR-396 d2); null on
      * every write's answer and when none was given.
      */
     idNumber: z.object({ type: IdNumberTypeSchema, value: z.string() }).nullable(),

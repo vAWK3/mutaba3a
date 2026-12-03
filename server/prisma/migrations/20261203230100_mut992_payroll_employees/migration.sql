@@ -1,4 +1,4 @@
--- MUT-992 (epic MUT-989, ADR-392, ADR-393): employees of a business profile and their document checklist. Additive: two
+-- MUT-992 (epic MUT-989, ADR-395, ADR-396): employees of a business profile and their document checklist. Additive: two
 -- new enums, two new tables and one nullable column on attachments (the employee a payroll file belongs to). Old code
 -- ignores them. No salary, bank or tax column (least data); the ID number is sealed, with a keyed digest for uniqueness.
 -- Rollback: DROP TABLE "employee_checklist_items"; DROP TABLE "employees"; DROP TYPE "ChecklistGroup";

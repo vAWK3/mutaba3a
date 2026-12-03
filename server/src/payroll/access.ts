@@ -5,14 +5,14 @@ import { ownedProfileOf } from '../personal-profile.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 
 /**
- * MUT-992 (ADR-392): the two doors to a business's payroll, and the one answer each gives: who acts, on which profile.
+ * MUT-992 (ADR-395): the two doors to a business's payroll, and the one answer each gives: who acts, on which profile.
  *
  *   owner      /v1/profiles/{profileId}/payroll/...  the profile's owner or co-owner (ownsProfile): else 404 when they
  *              can't see the profile, 403 NOT_OWNER for a firm's bookkeeper or submitter.
  *   accountant /v1/clients/{profileId}/payroll/...   an ACTIVE grant on the profile, readable under the Accountant plan
  *              (ADR-251, ADR-343 d12): else one 404, as if it did not exist; 402 past the free client books.
  *
- * Business profiles only: a person's personal profile is 404 through both (ADR-392 d6). A REVOKED or LEFT grant is not
+ * Business profiles only: a person's personal profile is 404 through both (ADR-395 d6). A REVOKED or LEFT grant is not
  * ACTIVE, so it loses access on its next request. Sessions only: route security refuses every other credential, and the
  * store's `sessionOnly` class refuses them again below the routes.
  */

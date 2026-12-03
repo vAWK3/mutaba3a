@@ -1,7 +1,7 @@
 import { checkFile, type FileRuleReason } from '../attachments/rules.js';
 
 /**
- * MUT-992 (ADR-393 d3): what an employee document may be, and where it lives. PDF, JPEG, PNG or HEIC (a phone's camera)
+ * MUT-992 (ADR-396 d3): what an employee document may be, and where it lives. PDF, JPEG, PNG or HEIC (a phone's camera)
  * up to 15 MB. The object key holds ids only, under the profile's prefix, so the profile purge (profileStoragePrefix)
  * takes it with everything else. Pure.
  */
@@ -9,7 +9,7 @@ export const PAYROLL_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png',
 export type PayrollMimeType = (typeof PAYROLL_MIME_TYPES)[number];
 export const PAYROLL_MAX_FILE_BYTES = 15 * 1024 * 1024;
 
-/** ADR-393 d3: a payroll download link lives 60 seconds (the house default is longer). */
+/** ADR-396 d3: a payroll download link lives 60 seconds (the house default is longer). */
 export const PAYROLL_DOWNLOAD_TTL_SECONDS = 60;
 
 export function checkPayrollFile(input: { mimeType: string; sizeBytes: number; filename: string }): { ok: true } | { ok: false; reason: FileRuleReason } {

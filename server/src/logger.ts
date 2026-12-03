@@ -29,7 +29,7 @@ const SENSITIVE_KEYS = [
   'refresh_token',
   'client_secret',
   'authorization_code',
-  // MUT-992 (ADR-393 d5): an employee's personal data never reaches a log, whatever logs it by mistake: names, ID or
+  // MUT-992 (ADR-396 d5): an employee's personal data never reaches a log, whatever logs it by mistake: names, ID or
   // passport numbers (and MUT-997's candidate numbers), and file names (a scan of an ID card is often named after its owner).
   'idNumber',
   'candidates',

@@ -2,7 +2,7 @@
 
 epic-ops planner plan-mut-989-mac2, 2026-12-03. Branch `plan/mut-989` (local only, from `origin/mac-main` 51bc4ca20).
 Every technical choice is the planner's (RULES §3). *Pending Basel* items are in his decision inbox (one item, Q1–Q7).
-Companion docs: `research.md`, `ux.md`, `wireframes.html`. ADR drafts: ADR-392 and ADR-393 in `.claude/DECISIONS.md`
+Companion docs: `research.md`, `ux.md`, `wireframes.html`. ADR drafts: ADR-395 and ADR-396 in `.claude/DECISIONS.md`
 (status Proposed; MUT-1000 moves them to Accepted).
 
 ## 0. Scope recommendation (decision Q1)
@@ -94,7 +94,7 @@ version: 1, items: [{ key, group, required, sortOrder, names: { ar, en, he } }] 
 the employee at creation (START) and when an end date is first set (LEAVING); a later template version never rewrites
 them. Names are rendered from the template by key + version, so the item rows carry no copy.
 
-## 3. Access (ADR-392)
+## 3. Access (ADR-395)
 
 - New writability domain `payroll`: scopes `payroll:read`, `payroll:write`. Session only: API keys, MCP and Malafat
   keys get neither (least data; no agent reads employee files in v1).
@@ -110,7 +110,7 @@ them. Names are rendered from the template by key + version, so the item rows ca
   both doors: owner, co-owner, bookkeeper, submitter, accountant ACTIVE, accountant REVOKED/LEFT, PENDING invite,
   another account, API key → expected codes pinned in `payroll-access-matrix.test.ts`.
 
-## 4. Personal data (ADR-393)
+## 4. Personal data (ADR-396)
 
 1. ID number sealed with `TokenBox` (context `mutaba3a/payroll-pii/v1`, key `PAYROLL_PII_KEY`, Secret Manager; dev
    derives from the pepper like TAX_AUTHORITY_TOKEN_KEY). The full number is returned only by the single-employee GET,
@@ -199,7 +199,7 @@ The plan comment on each ticket (headed "Plan (epic-ops planner)") is the source
   comment once known); their non-layout ACs (i18n, RTL, states, telemetry, QA ids) are already on the tickets.
 - **1000**: flip `PAYROLL` default in Terraform var docs only (still Basel's release), `qa/features/portal/payroll.yaml`
   + Flutter `qa/features/phone/payroll.yaml`, `docs/operations/before-release.md` (PAYROLL_PII_KEY secret, bucket
-  lifecycle unchanged), ADR-392/393 → Accepted.
+  lifecycle unchanged), ADR-395/393 → Accepted.
 
 ## 9. Release-QA features (ids)
 

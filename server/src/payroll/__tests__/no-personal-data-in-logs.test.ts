@@ -3,7 +3,7 @@ import { createLogger, redactPaths } from '../../logger.js';
 import { scrubEvent } from '../../observability/sentry-scrub.js';
 
 /**
- * MUT-992 AC4 (ADR-393 d5): an employee's names, ID or passport number, candidate numbers and file names never reach a
+ * MUT-992 AC4 (ADR-396 d5): an employee's names, ID or passport number, candidate numbers and file names never reach a
  * log line, at any depth the service logs, and Sentry never receives a payroll request's body.
  */
 const PII_KEYS = ['idNumber', 'candidates', 'firstName', 'lastName', 'filename'];

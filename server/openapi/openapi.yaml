@@ -49774,7 +49774,7 @@ paths:
       tags:
         - Payroll
       summary: The business’s employees, with their checklist progress
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -49808,7 +49808,7 @@ paths:
       tags:
         - Payroll
       summary: Add an employee
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -49861,7 +49861,7 @@ paths:
       tags:
         - Payroll
       summary: One employee, with the full ID number and the checklist
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -49901,7 +49901,7 @@ paths:
       tags:
         - Payroll
       summary: Edit, end or reopen an employee
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -49959,7 +49959,7 @@ paths:
       tags:
         - Payroll
       summary: Delete an employee
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -49996,7 +49996,7 @@ paths:
       tags:
         - Payroll
       summary: Mark a checklist item Confirmed or Not applicable, or reopen it
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50056,7 +50056,7 @@ paths:
       tags:
         - Payroll
       summary: "Start uploading a file for a checklist item: a short-lived signed PUT URL"
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50122,7 +50122,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish an upload: the item is Uploaded with this file"
-      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50188,7 +50188,7 @@ paths:
       tags:
         - Payroll
       summary: A 60-second signed link to the item’s file
-      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50256,7 +50256,7 @@ paths:
       tags:
         - Payroll
       summary: The business’s employees, with their checklist progress
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50290,7 +50290,7 @@ paths:
       tags:
         - Payroll
       summary: Add an employee
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50343,7 +50343,7 @@ paths:
       tags:
         - Payroll
       summary: One employee, with the full ID number and the checklist
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50383,7 +50383,7 @@ paths:
       tags:
         - Payroll
       summary: Edit, end or reopen an employee
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50441,7 +50441,7 @@ paths:
       tags:
         - Payroll
       summary: Delete an employee
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50478,7 +50478,7 @@ paths:
       tags:
         - Payroll
       summary: Mark a checklist item Confirmed or Not applicable, or reopen it
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []
@@ -50538,7 +50538,7 @@ paths:
       tags:
         - Payroll
       summary: "Start uploading a file for a checklist item: a short-lived signed PUT URL"
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50604,7 +50604,7 @@ paths:
       tags:
         - Payroll
       summary: "Finish an upload: the item is Uploaded with this file"
-      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992.
       security:
         - session: []
         - deviceSession: []
@@ -50670,7 +50670,7 @@ paths:
       tags:
         - Payroll
       summary: A 60-second signed link to the item’s file
-      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.266.0-mut992."
       security:
         - session: []
         - deviceSession: []

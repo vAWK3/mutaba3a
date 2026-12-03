@@ -4,7 +4,7 @@ import { auditRows } from './prisma.js';
 import type { AuditEventInput, EmployeeChecklistItemRecord, EmployeeRecord, EmployeeWriteResult, NewChecklistItem, PayrollFileKind, PayrollFileRecord, PayrollRepository } from './ports.js';
 
 /**
- * MUT-992 (epic MUT-989, ADR-392, ADR-393): payroll on Postgres. Employees and their checklist items in their own tables;
+ * MUT-992 (epic MUT-989, ADR-395, ADR-396): payroll on Postgres. Employees and their checklist items in their own tables;
  * their files are rows of `attachments` of the payroll kinds with `employeeId` set, so the MUT-56 scan sweep and the
  * profile purge cover them unchanged, while `attachments`' own repository never reads those kinds.
  */

@@ -4,7 +4,7 @@ import { read } from './helpers/accountants.js';
 import { addEmployee, apiKeyOn, call, clientBase, ownerBase, payrollHarness, payrollSetup, uploadItem } from './helpers/payroll.js';
 
 /**
- * MUT-992 (ADR-393 d3, d4): an employee's documents. Each checklist item holds one current file that goes through the
+ * MUT-992 (ADR-396 d3, d4): an employee's documents. Each checklist item holds one current file that goes through the
  * attachments pipeline (signed PUT, verified on complete, MUT-56 scan, 60-second signed downloads pinned to the scanned
  * version). Every upload, view, download and status change is audited with ids and item keys only.
  */
@@ -158,7 +158,7 @@ describe('checklist status', () => {
   });
 });
 
-describe('payroll files are never attachments (ADR-393)', () => {
+describe('payroll files are never attachments (ADR-396)', () => {
   it('/v1/attachments neither lists, reads, serves nor deletes them, and the attachments store does not see them', async () => {
     const h = payrollHarness();
     const { owner, profileId } = await payrollSetup(h);

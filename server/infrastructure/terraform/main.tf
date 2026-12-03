@@ -658,6 +658,17 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-992: seals employees' ID numbers; required on production while PAYROLL is on (config.ts), generated in payroll.tf.
+        env {
+          name = "PAYROLL_PII_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.payroll_pii_key.secret_id
+              version = "latest"
+            }
+          }
+        }
+
         # MUT-434: OAuth for MCP agents stays off (503) until oauth_enabled; the key always holds a version.
         dynamic "env" {
           for_each = var.oauth_enabled ? toset(["OAUTH_DERIVE_KEY"]) : toset([])
@@ -895,6 +906,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-980 (epic MUT-977): accountant message templates and preview; off = those routes answer 404.
         dynamic "env" {
           for_each = var.accountant_messages ? { ACCOUNTANT_MESSAGES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
+        dynamic "env" {
+          for_each = var.payroll ? { PAYROLL = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1199,6 +1218,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_oauth_derive_key,
     google_secret_manager_secret_version.two_factor_seal_key,
     google_secret_manager_secret_iam_member.api_reads_two_factor_seal_key,
+    google_secret_manager_secret_version.payroll_pii_key,
+    google_secret_manager_secret_iam_member.api_reads_payroll_pii_key,
     google_secret_manager_secret_iam_member.api_reads_database_url,
     google_secret_manager_secret_iam_member.api_reads_admin_token,
     google_secret_manager_secret_iam_member.api_reads_session_pepper,

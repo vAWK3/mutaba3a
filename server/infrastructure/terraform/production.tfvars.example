@@ -58,6 +58,7 @@ live_label          = false
 # owner_invites_enabled     = true
 # Switch rollout (Basel, 2026-11-27; docs/operations/before-release.md): off until that section's stage says so.
 # accountant_messages = false       # MUT-980: accountant message templates and preview (after the migration, and Basel's sign-off of the starter copy, MUT-979)
+# payroll = false                   # MUT-992: employees and their documents (after the migrations; MUT-1000 turns it on)
 # vat_period_reminders = false      # MUT-782: VAT period reminders and "all receipts sent"; adds the daily sweep job (after the migration)
 # accountant_provisioning = false   # stage 5: the portal desk and claim page live, TD-361 settled; adds the daily sweep job
 # partner_program = false           # MUT-580: after the /join and Partner pages and MUT-585's terms; adds the daily referral sweep job

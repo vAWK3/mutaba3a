@@ -12,7 +12,7 @@ import type {
   PayrollRepository,
 } from './ports.js';
 
-/** The attachment kinds payroll owns (ADR-393): `attachments` never reads them, and payroll reads nothing else. */
+/** The attachment kinds payroll owns (ADR-396): `attachments` never reads them, and payroll reads nothing else. */
 export const PAYROLL_FILE_KINDS: readonly PayrollFileKind[] = ['EMPLOYEE_DOCUMENT', 'PAYSLIP'];
 export const isPayrollKind = (kind: string): kind is PayrollFileKind => (PAYROLL_FILE_KINDS as readonly string[]).includes(kind);
 

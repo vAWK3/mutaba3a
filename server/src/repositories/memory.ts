@@ -3802,7 +3802,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     getById: async (organizationId, id) => {
       const f = this.files.get(id);
-      // MUT-992 (ADR-393): payroll's files share the table and are never an attachment's.
+      // MUT-992 (ADR-396): payroll's files share the table and are never an attachment's.
       return f && f.organizationId === organizationId && !f.deletedAt && !isPayrollKind(f.kind) ? { ...f } : null;
     },
     list: async (organizationId, filter: AttachmentFilter, page) =>

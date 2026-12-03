@@ -204,7 +204,7 @@ export async function buildMe(
     // MUT-1112 (ADR-386): the person's consents with `ask`, so a client decides on this launch read (one small read).
     consentStatesFor(store, user.id),
   ]);
-  // MUT-992 (ADR-392): payroll opens for the owner of a business profile, and for an accountant with an active client.
+  // MUT-992 (ADR-395): payroll opens for the owner of a business profile, and for an accountant with an active client.
   if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
     features.push('payroll');
   }

@@ -4,7 +4,7 @@ import { closureDeadline, GRACE_MS } from '../../accounts/closure.js';
 import type { AuditEventInput, CreateUserInput, LedgerStore, NewChecklistItem } from '../ports.js';
 
 /**
- * MUT-992 storage contract (epic MUT-989, ADR-393): employees, their checklist items and their files. The ID number's
+ * MUT-992 storage contract (epic MUT-989, ADR-396): employees, their checklist items and their files. The ID number's
  * uniqueness per profile (several employees with none), soft delete freeing the number, the Leaving items added once,
  * item status rules, a file completing onto its item (and replacing the earlier one), the attachments repository never
  * seeing a payroll file, the once-a-day ID view, and the profile purge. Run against the memory store and Postgres.

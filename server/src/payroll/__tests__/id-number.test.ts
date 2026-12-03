@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { digestId, IdNumberVault, isValidIlId, last4, parseIdNumber } from '../id-number.js';
 
-/** MUT-992 (ADR-393 d2): reading, sealing and digesting an employee's ID or passport number. */
+/** MUT-992 (ADR-396 d2): reading, sealing and digesting an employee's ID or passport number. */
 describe('isValidIlId', () => {
   it.each(['123456782', '000000018', '039337423'])('accepts %s (check digit)', (id) => expect(isValidIlId(id)).toBe(true));
   it.each(['123456789', '000000000', '12345678', 'abcdefghi', '1234567820'])('refuses %s', (id) => expect(isValidIlId(id)).toBe(false));

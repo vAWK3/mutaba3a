@@ -25,7 +25,7 @@ import { parseIdNumber, type IdNumberType, type IdNumberVault } from './id-numbe
 import { currentTemplate, itemsToCopy, templateItemOf } from './templates/index.js';
 
 /**
- * MUT-992 (epic MUT-989, ADR-392, ADR-393): the one payroll service both doors call, so the owner and the accountant can
+ * MUT-992 (epic MUT-989, ADR-395, ADR-396): the one payroll service both doors call, so the owner and the accountant can
  * never drift apart. Every write and every read of a file or of a full ID number writes an audit row with ids, item keys
  * and codes only (never a name, an ID number or a file name); the actor is the signed-in person, owner or accountant.
  */
@@ -49,7 +49,7 @@ export interface PayrollServiceOptions {
   vault: IdNumberVault;
   /** Null where no bucket is configured: the file routes answer 503 ATTACHMENTS_NOT_CONFIGURED. */
   storage: AttachmentStorage | null;
-  /** The signed upload URL's lifetime (ATTACHMENT_URL_TTL_SECONDS). Downloads are always 60 s (ADR-393 d3). */
+  /** The signed upload URL's lifetime (ATTACHMENT_URL_TTL_SECONDS). Downloads are always 60 s (ADR-396 d3). */
   uploadTtlSeconds: number;
   /** MUT-56: false only where no scanner exists (never the hosted server). */
   scanning: boolean;
@@ -185,7 +185,7 @@ export class PayrollService {
 
   async get(req: PayrollRequest, employeeId: string) {
     const employee = await this.employeeOf(req, employeeId);
-    // ADR-393 d2: the full number is read here only, audited once per person, employee and UTC day.
+    // ADR-396 d2: the full number is read here only, audited once per person, employee and UTC day.
     if (employee.idNumberSealed) {
       await this.store.payroll.recordIdView({
         organizationId: req.actor.organization.id,

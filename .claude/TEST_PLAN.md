@@ -5560,6 +5560,15 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | `server/src/__tests__/routes-firm-members.test.ts` | route | AC1–AC8: identical 202 for known/unknown/member addresses and the link only in the invitee's mail; OWNER-only management (BOOKKEEPER and SUBMITTER 403); NOT_FIRM and MANAGED_IN_MALAFAT; idempotency; the 6th staff seat 409 PLAN_LIMIT members (Firm and Business plans), the race; new-address redeem then sign in then accept; existing account never has its password set; INVITE_EMAIL_MISMATCH; 410 used/revoked/expired/invalid; resend; GET /v1/members invitations; role change, CREATOR, LAST_OWNER; removal ends firm access and keeps records; a SUBMITTER can't export; owner and firm rate limits |
 | `server/src/__tests__/no-self-registration.test.ts` | inventory | the firm invitation paths are listed on purpose (ADR-037 decision 1 override) |
 
+## MUT-992 — payroll server: employees, documents, access (2026-12-03)
+
+- `server/src/__tests__/payroll-access-matrix.test.ts`: owner, co-owner, bookkeeper, submitter, accountant ACTIVE / REVOKED / LEFT, pending invite, stranger, API key, through both doors, on the list, one employee, a file and a write; personal profile 404; a revoke ends access on the next request; payroll's store methods all `sessionOnly`, no payroll scope for accountants.
+- `routes-payroll-employees.test.ts`: add (Start items, sealed ID, audit), Leaving items on an end day, ID unique per profile (none repeatable, other profiles free), validation, the accountant's adds, list (last 4) and one (full number), the once-a-day ID view audit, edit/end/reopen/delete, the flag (404 before auth on all 18 routes) and `/v1/me.features.payroll`.
+- `routes-payroll-documents.test.ts`: upload start/complete (verify, idempotent, audit, metered), replace, file rules (HEIC allowed), wrong employee, download only when CLEAN, 60 s and pinned, viewed vs downloaded, no bucket 503, item status rules and their audit, payroll files invisible to `/v1/attachments` and its repository.
+- `payroll/__tests__/id-number.test.ts`, `no-personal-data-in-logs.test.ts` (redactPaths, a logged body, Sentry scrub), `not-in-local-mode.test.ts`.
+- `repositories/__tests__/store-contract-payroll.ts` (memory and Postgres): uniqueness incl. NULLs and delete, Leaving once, file completion and replace, attachments isolation, status rules, ID view once a day, the profile purge.
+- Not covered here: QA scenarios (MUT-995/996), the employees plan-limit refusal (every plan is open; covered by the generic stock-limit path).
+
 ## MUT-980 — accountant message templates (2026-12-03)
 
 | File | Kind | Covers |

@@ -3503,7 +3503,7 @@ export interface LedgerStore {
   /** MUT-980 (epic MUT-977): the accountant's message templates, their versions and languages, and the office name. */
   accountantMessageTemplates: AccountantMessageTemplateRepository;
   /**
-   * MUT-992 (epic MUT-989, ADR-392, ADR-393): a business's employees, their checklist items and their files (rows of
+   * MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees, their checklist items and their files (rows of
    * `attachments` of the payroll kinds, never reachable through `attachments`). Session only: the owner's and the
    * accountant's doors check who may act before any call.
    */
@@ -7805,10 +7805,10 @@ export interface AccountantMessageTemplateRepository {
 
 export type EmployeeDocumentStatus = 'PENDING' | 'UPLOADED' | 'CONFIRMED' | 'NOT_APPLICABLE';
 export type ChecklistGroup = 'START' | 'LEAVING';
-/** The attachment kinds payroll owns: never listed, read or served by /v1/attachments (ADR-393). */
+/** The attachment kinds payroll owns: never listed, read or served by /v1/attachments (ADR-396). */
 export type PayrollFileKind = 'EMPLOYEE_DOCUMENT' | 'PAYSLIP';
 
-/** ADR-393 d1: least data. The ID number is sealed; its digest is for uniqueness and matching; lists read the last 4. */
+/** ADR-396 d1: least data. The ID number is sealed; its digest is for uniqueness and matching; lists read the last 4. */
 export interface EmployeeRecord {
   id: string;
   organizationId: string;
@@ -7930,7 +7930,7 @@ export interface PayrollRepository {
   /** Files of the profile's employees that are not deleted (the purge's object list and tests). */
   listFiles(organizationId: string, employeeId: string): Promise<PayrollFileRecord[]>;
   /**
-   * ADR-393 d2: the full ID number was read. Writes `audit` unless this user already has a `payroll.employee.id_viewed`
+   * ADR-396 d2: the full ID number was read. Writes `audit` unless this user already has a `payroll.employee.id_viewed`
    * row for this employee since `dayStart` (once per user, employee and UTC day). True when it wrote.
    */
   recordIdView(input: { organizationId: string; employeeId: string; userId: string; dayStart: Date; at: Date; audit: AuditEventInput }): Promise<boolean>;
