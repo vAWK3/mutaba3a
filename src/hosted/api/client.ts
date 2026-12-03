@@ -230,6 +230,17 @@ export type ReceiptListItem = Schemas['ReceiptListItem'];
 export type ReceiptCounts = Schemas['ReceiptCounts'];
 export type ReceiptFilingStatus = Schemas['ReceiptFilingStatus'];
 export type ReceiptDisposition = 'attachment' | 'inline';
+/** MUT-793 (epic MUT-790): a bank or card statement read into rows, reviewed here, confirmed once. */
+export type StatementRead = Schemas['StatementRead'];
+export type StatementList = Schemas['StatementList'];
+export type StatementListItem = Schemas['StatementListItem'];
+export type StatementTransaction = Schemas['StatementTransaction'];
+export type StatementUndecidedRow = Schemas['StatementUndecidedRow'];
+export type StatementUnreadableRow = Schemas['StatementUnreadableRow'];
+export type StatementChoicesRequest = Schemas['StatementChoicesRequest'];
+export type StatementConfirmResult = Schemas['StatementConfirmResult'];
+export type NeedsReceiptPage = Schemas['NeedsReceiptPage'];
+export type NeedsInvoiceItem = Schemas['NeedsInvoiceItem'];
 export type ApproveReceiptRequest = Schemas['ApproveReceiptRequest'];
 export type ApproveReceiptResponse = Schemas['ApproveReceiptResponse'];
 export type MoveReceiptResponse = Schemas['MoveReceiptResponse'];
@@ -1216,6 +1227,11 @@ export const api = {
     request<Expense>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/decision`, { profileId, body, ifMatchVersion: version }),
   /** MUT-312: the firm's month close: closed through, the next month, and what blocks it. */
   monthClose: (profileId: string, signal?: AbortSignal) => request<Schemas['MonthClose']>('GET', '/v1/close', { profileId, signal }),
+  /** MUT-313: the VAT summary for the accountant, per currency, for one period (D9, invoice basis). */
+  vatSummary: (profileId: string, query: { from: string; to: string }, signal?: AbortSignal) => request<Schemas['VatSummary']>('GET', '/v1/summaries/vat', { profileId, query, signal }),
+  /** MUT-313: the rows behind one side of the summary, in one currency, newest first. */
+  vatSummaryRows: (profileId: string, query: { from: string; to: string; currency: Schemas['Currency']; side: 'output' | 'input' | 'unrecorded'; cursor?: string }, signal?: AbortSignal) =>
+    request<Schemas['VatSummaryRows']>('GET', '/v1/summaries/vat/rows', { profileId, query, signal }),
   closeMonth: (profileId: string, month: string) => request<Schemas['MonthClosed']>('POST', '/v1/close', { profileId, body: { month } }),
   reopenMonth: (profileId: string, month: string, reason: string) => request<Schemas['MonthClosed']>('POST', '/v1/close/reopen', { profileId, body: { month, reason } }),
   /** MUT-307: the firm owner's approval switch. */
@@ -1300,6 +1316,20 @@ export const api = {
   /** MUT-503: to another of the person's profiles; the attempt's Idempotency-Key, as approve. */
   moveReceipt: (profileId: string, receiptId: string, targetProfileId: string, idempotencyKey: string) =>
     request<MoveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/move`, { profileId, body: { profileId: targetProfileId }, idempotencyKey }),
+
+  // Bank statements (MUT-793 over MUT-791/792/1135): a 404 on the list is the server with BANK_STATEMENTS off, which is how the portal learns it is off.
+  statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),
+  statement: (profileId: string, readId: string) => request<StatementRead>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
+  uploadStatement: (profileId: string, file: File) => request<StatementRead>('POST', '/v1/bank-statements/reads', { profileId, file }),
+  saveStatementChoices: (profileId: string, readId: string, body: StatementChoicesRequest, version: number) =>
+    request<StatementRead>('PUT', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/choices`, { profileId, body, ifMatchVersion: String(version) }),
+  confirmStatement: (profileId: string, readId: string, idempotencyKey: string) =>
+    request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
+  undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
+  deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
+  needsReceipt: (profileId: string) => request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100 } }),
+  setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>
+    request<Schemas['ReceiptWaivedResponse']>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/receipt-waived`, { profileId, body: { waived } }),
 
   // Bills (MUT-309, ADR-360): firm profiles only, session only. Writes carry the attempt's Idempotency-Key or If-Match.
   bills: (profileId: string, query: Query<'/v1/bills'> = {}, signal?: AbortSignal) =>

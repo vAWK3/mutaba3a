@@ -162,6 +162,7 @@ import { installmentRoutes } from './routes/installments.js';
 import { operationRoutes } from './routes/operations.js';
 import { PORTAL_ROUTES, type PortalRouteDependencies } from './routes/portal-routes.js';
 import { billRoutes } from './routes/bills.js';
+import { vatSummaryRoutes } from './routes/vat-summary.js';
 import { logoPrints, renderIssuedDocumentPdf } from './issuing/pdf/render.js';
 import { renderStatementPdf } from './statements/pdf/render.js';
 import { STATEMENT_LINK_CREATE_POLICY, STATEMENT_LINK_VIEW_IP_POLICY } from './statements/links.js';
@@ -631,7 +632,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.292.0-mut1147';
+export const API_VERSION = '1.293.0-mut313';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1174,6 +1175,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? new SlidingWindowRateLimiter(30) }));
   // MUT-308 (ADR-360): bills are a firm feature and a device never has a firm (B308-16), so hosted only, outside PORTAL_ROUTES.
   app.route('/', billRoutes(store));
+  // MUT-313: the VAT summary reads bills (a firm feature, never on a device), so hosted only, outside PORTAL_ROUTES.
+  app.route('/', vatSummaryRoutes(store));
   // MUT-255 (decision P1): the receipts library is hosted only, so outside PORTAL_ROUTES; signed-out local mode has none.
   // MUT-389: and only where RECEIPTS_LIBRARY turns it on.
   if (deps.receiptsLibrary) {

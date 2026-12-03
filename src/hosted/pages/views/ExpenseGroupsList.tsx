@@ -14,6 +14,7 @@ import { GroupDrawer } from '../../components/groups/GroupDrawer';
 import { dayCount, groupStatus, needsEndDate, reachedYear, type GroupStatus } from '../../data/expenseGroups';
 import { useExpenseGroups } from '../../data/expenseGroupQueries';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
+import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
 import type { GroupsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
@@ -40,6 +41,10 @@ export function useExpensesTabs() {
   const receipts = useReceiptsAvailability(profile.id);
   const local = useIsLocalMode();
   const showBills = billsVisible(profile, local);
+  // MUT-793/794: Statements and Needs receipt, where the server has statements on (the list answers).
+  const statements = useStatementsAvailability(profile.id);
+  const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
+  const needsCount = needsCountOf(needs.data);
   // MUT-307 (ux §3.2): To approve, with its count, while approval is on or rows still wait.
   const pending = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
   const showApproval = !local && approvalTabVisible(profile, pending);
@@ -51,6 +56,12 @@ export function useExpensesTabs() {
       ...(maySeeExpenseGroups(profile) ? [{ to: `/p/${profile.id}/expenses/groups`, label: t('hosted.groups.tabGroups') }] : []),
       ...(receipts.availability === 'on'
         ? [{ to: `/p/${profile.id}/expenses/receipts`, label: receipts.toReview ? t('hosted.groups.tabReceiptsCount', { count: receipts.toReview }) : t('hosted.groups.tabReceipts') }]
+        : []),
+      ...(statements.availability === 'on'
+        ? [
+            { to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.tab') },
+            ...(needsCount > 0 ? [{ to: `/p/${profile.id}/expenses/needs-receipt`, label: t('hosted.statements.needs.tabCount', { count: needsCount }) }] : []),
+          ]
         : []),
       // MUT-309 (D2): Bills last, on a firm profile whose role reads bills (ADR-360 d1); never on this device.
       ...(showBills ? [{ to: `/p/${profile.id}/expenses/bills`, label: t('hosted.bills.tab') }] : []),

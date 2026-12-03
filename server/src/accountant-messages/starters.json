@@ -46,12 +46,12 @@
   {
     "key": "vatDue",
     "name": {
-      "ar": "موعد تقرير الضريبة",
+      "ar": "موعد تقرير ضريبة القيمة المضافة",
       "en": "VAT report due",
       "he": "מועד דיווח מע״מ"
     },
     "bodies": {
-      "ar": "تذكير: موعد تقديم تقرير الضريبة لفترة {{vatPeriod}} هو {{vatDueDate}}.",
+      "ar": "تذكير: موعد تقديم تقرير ضريبة القيمة المضافة لفترة {{vatPeriod}} هو {{vatDueDate}}.",
       "en": "Reminder: the VAT report for {{vatPeriod}} is due on {{vatDueDate}}.",
       "he": "תזכורת: הדיווח למע״מ לתקופה {{vatPeriod}} יוגש עד {{vatDueDate}}."
     },
@@ -59,7 +59,7 @@
       "category": "UTILITY",
       "categoryNote": "A reminder of a statutory deadline on the client's own account.",
       "bodies": {
-        "ar": "تذكير: موعد تقديم تقرير الضريبة لفترة {{1}} هو {{2}}.",
+        "ar": "تذكير: موعد تقديم تقرير ضريبة القيمة المضافة لفترة {{1}} هو {{2}}.",
         "en": "Reminder: the VAT report for {{1}} is due on {{2}}.",
         "he": "תזכורת: הדיווח למע״מ לתקופה {{1}} יוגש עד {{2}}."
       },
@@ -131,9 +131,9 @@
       "he": "המשרד סגור"
     },
     "bodies": {
-      "ar": "{{officeName}} مغلق يوم … . نعود في اليوم التالي.",
-      "en": "{{officeName}} is closed on … . We're back the next day.",
-      "he": "{{officeName}} סגור ב… . נחזור למחרת."
+      "ar": "{{officeName}} مغلق يوم …. نعود في اليوم التالي.",
+      "en": "{{officeName}} is closed on …. We're back the next day.",
+      "he": "{{officeName}} סגור ב…. נחזור למחרת."
     },
     "meta": {
       "category": "UTILITY",

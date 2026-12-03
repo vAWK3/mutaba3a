@@ -1562,6 +1562,9 @@ export interface ReceivableFilter {
   currency?: string;
   dueBefore?: IsoDate;
   dueAfter?: IsoDate;
+  /** MUT-313: posted (`postingDate`) on or after / on or before this day. */
+  postedFrom?: IsoDate;
+  postedTo?: IsoDate;
   status?: ReceivableStatus;
 }
 
@@ -7403,6 +7406,9 @@ export interface BillFilter {
   dueOnOrBefore?: IsoDate;
   /** OPEN and due before this day (overdue as of it). */
   overdueAsOf?: IsoDate;
+  /** MUT-313: issued (`issueDate`) on or after / on or before this day (the VAT summary's invoice basis). */
+  issuedFrom?: IsoDate;
+  issuedTo?: IsoDate;
 }
 
 /** Soonest due first: (dueDate, id) ascending. */
@@ -7754,6 +7760,8 @@ export interface BankStatementReadRepository {
   create(input: CreateBankStatementReadInput): Promise<CreateBankStatementReadResult>;
   /** The profile's read, or null (another profile's is null too). */
   get(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
+  /** MUT-793: the profile's stored reads, newest first, at most `limit` (the portal's Statements list and Home group). */
+  listFor(organizationId: string, limit: number): Promise<BankStatementReadRecord[]>;
   /** The job's claim: a PENDING read whose lease is free gets one more attempt and a lease until `at + leaseMs`. */
   claim(id: string, at: Date, leaseMs: number): Promise<BankStatementReadClaim>;
   /** Adds a read window and moves `pagesDone`; the attempts, the lease and the give-up clock start over. */

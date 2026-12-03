@@ -11,9 +11,9 @@ Status: **draft, waiting for Basel's sign-off** (release gate for `ACCOUNTANT_ME
 | key | ar | en | he |
 |---|---|---|---|
 | receipts | مرحبا {{clientName}}، أرسل لي فواتير ومصاريف فترة {{vatPeriod}} من التطبيق، حتى {{vatDueDate}}. | Hi {{clientName}}, please send me the receipts for {{vatPeriod}} in the app by {{vatDueDate}}. | שלום {{clientName}}, נא לשלוח לי את הקבלות וההוצאות של {{vatPeriod}} באפליקציה עד {{vatDueDate}}. |
-| vatDue | تذكير: موعد تقديم تقرير الضريبة لفترة {{vatPeriod}} هو {{vatDueDate}}. | Reminder: the VAT report for {{vatPeriod}} is due on {{vatDueDate}}. | תזכורת: הדיווח למע״מ לתקופה {{vatPeriod}} יוגש עד {{vatDueDate}}. |
+| vatDue | تذكير: موعد تقديم تقرير ضريبة القيمة المضافة لفترة {{vatPeriod}} هو {{vatDueDate}}. | Reminder: the VAT report for {{vatPeriod}} is due on {{vatDueDate}}. | תזכורת: הדיווח למע״מ לתקופה {{vatPeriod}} יוגש עד {{vatDueDate}}. |
 | missingDocs | مرحبا {{clientName}}، تنقصني بعض المستندات لـ{{businessName}}. افتح التطبيق وأرسلها لي. | Hi {{clientName}}, I'm missing a few documents for {{businessName}}. Please send them in the app. | שלום {{clientName}}, חסרים לי כמה מסמכים עבור {{businessName}}. נא לשלוח אותם באפליקציה. |
-| officeClosed | {{officeName}} مغلق يوم … . نعود في اليوم التالي. | {{officeName}} is closed on … . We're back the next day. | {{officeName}} סגור ב… . נחזור למחרת. |
+| officeClosed | {{officeName}} مغلق يوم …. نعود في اليوم التالي. | {{officeName}} is closed on …. We're back the next day. | {{officeName}} סגור ב…. נחזור למחרת. |
 | newRule | تغيير جديد في قواعد الضريبة قد يخصّك. سأشرحه لك في لقائنا القادم. | A new tax rule may affect you. I'll go over it at our next meeting. | יש שינוי חדש בכללי המס שעשוי לחול עליך. אסביר אותו בפגישה הבאה. |
 | holiday | كل عام وأنتم بخير، من {{accountantName}}. | Happy holidays from {{accountantName}}. | חג שמח מ{{accountantName}}. |
 

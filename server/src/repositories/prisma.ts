@@ -4217,6 +4217,7 @@ export class PrismaLedgerStore implements LedgerStore {
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.origin ? { origin: filter.origin } : {}),
           ...(filter.dueBefore || filter.dueAfter ? { dueDate: { ...(filter.dueBefore ? { lte: filter.dueBefore } : {}), ...(filter.dueAfter ? { gte: filter.dueAfter } : {}) } } : {}),
+          ...(filter.postedFrom || filter.postedTo ? { postingDate: { ...(filter.postedFrom ? { gte: filter.postedFrom } : {}), ...(filter.postedTo ? { lte: filter.postedTo } : {}) } } : {}),
           ...cursorWhere(page),
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -5601,6 +5602,8 @@ export class PrismaLedgerStore implements LedgerStore {
           take: limit,
         })
       ).map(toStatementRead),
+    listFor: async (organizationId, limit) =>
+      (await this.prisma.bankStatementRead.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toStatementRead),
     listExpired: async (at, limit) =>
       (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
     remove: async (organizationId, id) => {
@@ -8555,6 +8558,8 @@ function billWhere(filter: BillFilter): Prisma.BillWhereInput[] {
   if (filter.currency) and.push({ currency: filter.currency });
   if (filter.dueOnOrBefore) and.push({ dueDate: { lte: filter.dueOnOrBefore } });
   if (filter.overdueAsOf) and.push({ status: 'OPEN', dueDate: { lt: filter.overdueAsOf } });
+  if (filter.issuedFrom) and.push({ issueDate: { gte: filter.issuedFrom } });
+  if (filter.issuedTo) and.push({ issueDate: { lte: filter.issuedTo } });
   return and;
 }
 

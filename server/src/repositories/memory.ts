@@ -4764,7 +4764,9 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.status || r.status === filter.status) &&
             (!filter.origin || r.origin === filter.origin) &&
             (!filter.dueBefore || r.dueDate <= filter.dueBefore) &&
-            (!filter.dueAfter || r.dueDate >= filter.dueAfter),
+            (!filter.dueAfter || r.dueDate >= filter.dueAfter) &&
+            (!filter.postedFrom || r.postingDate >= filter.postedFrom) &&
+            (!filter.postedTo || r.postingDate <= filter.postedTo),
         ),
         page,
       ),
@@ -6352,6 +6354,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort(compareByCreatedAtThenId)
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),
+    listFor: async (organizationId, limit) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.organizationId === organizationId)
+        .sort((a, b) => -compareByCreatedAtThenId(a, b))
+        .slice(0, limit)
+        .map((r) => this.statementReadCopy(r)),
     listExpired: async (at, limit) =>
       [...this.statementReadMap.values()]
         .filter((r) => r.expiresAt <= at)
@@ -7890,6 +7898,8 @@ function matchesBill(b: BillRecord, filter: BillFilter): boolean {
   if (filter.currency && b.currency !== filter.currency) return false;
   if (filter.dueOnOrBefore && b.dueDate > filter.dueOnOrBefore) return false;
   if (filter.overdueAsOf && (b.status !== 'OPEN' || b.dueDate >= filter.overdueAsOf)) return false;
+  if (filter.issuedFrom && b.issueDate < filter.issuedFrom) return false;
+  if (filter.issuedTo && b.issueDate > filter.issuedTo) return false;
   return true;
 }
 
