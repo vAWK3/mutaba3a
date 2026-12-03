@@ -938,6 +938,7 @@ export const api = {
   /** MUT-1075: the address, your addresses and this month's count; `profileId` (an accountant's client) shows only that profile's. 404: receipts by email is off for you. */
   receiptEmail: (profileId?: string, signal?: AbortSignal) => request<ReceiptEmail>('GET', '/v1/receipt-email', { query: { profileId }, signal }),
   /** MUT-1077: the first-run card was dismissed (once per person, every device). */
+  setReceiptEmailEnabled: (enabled: boolean) => request<Schemas['ReceiptEmailEnabled']>('PUT', '/v1/receipt-email/enabled', { body: { enabled } }),
   receiptEmailIntroSeen: () => request<Schemas['ReceiptEmailIntroSeen']>('POST', '/v1/receipt-email/intro-seen'),
   receiptEmailArrivals: (signal?: AbortSignal) => request<Schemas['ReceiptEmailArrivals']>('GET', '/v1/receipt-email/arrivals', { signal }),
   addReceiptEmailSender: (body: Schemas['AddReceiptEmailSenderRequest'], idempotencyKey: string) => request<ReceiptEmailSender>('POST', '/v1/receipt-email/senders', { body, idempotencyKey }),

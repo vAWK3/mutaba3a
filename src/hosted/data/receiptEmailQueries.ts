@@ -55,3 +55,22 @@ export function useDismissEmailIntro() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: RECEIPT_EMAIL_KEY }),
   });
 }
+
+/** MUT-1141: the account's switch. The cached state flips at once and rolls back when the server refuses. */
+export function useSetReceiptEmailEnabled() {
+  const queryClient = useQueryClient();
+  const stateKey = [...RECEIPT_EMAIL_KEY, 'state'];
+  return useMutation({
+    mutationFn: (enabled: boolean) => api.setReceiptEmailEnabled(enabled),
+    onMutate: async (enabled) => {
+      await queryClient.cancelQueries({ queryKey: stateKey });
+      const before = queryClient.getQueriesData<ReceiptEmail>({ queryKey: stateKey });
+      queryClient.setQueriesData<ReceiptEmail>({ queryKey: stateKey }, (old) => (old ? { ...old, enabled } : old));
+      return { before };
+    },
+    onError: (_error, _enabled, context) => {
+      for (const [key, value] of context?.before ?? []) queryClient.setQueryData(key, value);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: RECEIPT_EMAIL_KEY }),
+  });
+}

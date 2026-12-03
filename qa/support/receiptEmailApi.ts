@@ -49,6 +49,8 @@ export interface ReceiptEmailOptions {
   lastReceivedAt?: string | null;
   /** The first-run card was dismissed already. */
   introSeen?: boolean;
+  /** MUT-1141: the account switched receipts by email off. */
+  disabled?: boolean;
   /** The receipts library has nothing to review. */
   emptyList?: boolean;
   senders?: Sender[];
@@ -76,10 +78,12 @@ export class ReceiptEmailApi {
   readonly log: Logged[] = [];
   senders: Sender[];
   introSeen: boolean;
+  enabled: boolean;
   private serial = 2;
 
   constructor(readonly options: ReceiptEmailOptions = {}) {
     this.introSeen = options.introSeen ?? false;
+    this.enabled = !options.disabled;
     this.senders = (options.senders ?? [accountEmail()]).map((s) => ({ ...s }));
   }
 
@@ -122,6 +126,7 @@ export class ReceiptEmailApi {
       lastReceivedAt,
       gmailConfirmations: [],
       introSeen: this.introSeen,
+      enabled: this.enabled,
     };
   }
 
@@ -138,6 +143,10 @@ export class ReceiptEmailApi {
     if (key === 'POST /v1/receipt-email/intro-seen') {
       this.introSeen = true;
       return json({ introSeen: true });
+    }
+    if (key === 'PUT /v1/receipt-email/enabled') {
+      this.enabled = body?.enabled !== false;
+      return json({ enabled: this.enabled });
     }
     if (key === 'GET /v1/receipt-email/arrivals') return json({ arrivals: this.options.arrivals ?? [] });
     if (key === 'POST /v1/receipt-email/senders') {

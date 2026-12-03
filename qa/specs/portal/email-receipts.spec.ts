@@ -78,6 +78,61 @@ test('Before the first email Receipts shows the card with its art; dismissing it
   });
 });
 
+test('The drawer has an account switch: off, the strip and the You row say Off; on again, the count returns', { tag: '@portal.email-receipts.switch' }, async ({ page, step }) => {
+  const api = new ReceiptEmailApi({ used: 12, cap: 50 });
+  const drawer = page.getByRole('dialog', { name: 'Receipts by email' });
+
+  await step('Open the drawer and turn Receive by email off', async () => {
+    await api.open(page, RECEIPTS);
+    await page.getByRole('button', { name: /Receipts by email, Last received/ }).click();
+    await expect(drawer.getByRole('switch', { name: 'Receive by email' })).toHaveAttribute('aria-checked', 'true');
+    await drawer.getByRole('switch', { name: 'Receive by email' }).click();
+    await expect(drawer.getByRole('switch', { name: 'Receive by email' })).toHaveAttribute('aria-checked', 'false');
+    expect(api.calls('PUT', '/v1/receipt-email/enabled')[0]!.body).toEqual({ enabled: false });
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await expect(page.locator('[data-strip="off"]')).toContainText('Off');
+  });
+
+  await step('It stays off after a reload, and the You row says Off', async () => {
+    await page.goto('about:blank');
+    await api.open(page, RECEIPTS);
+    await expect(page.locator('[data-strip="off"]')).toBeVisible();
+    await api.open(page, `/p/${PROFILE}/you/account`);
+    await expect(page.getByRole('button', { name: /Receipts by email/ })).toContainText('Off');
+  });
+
+  await step('Turn it on again: the strip shows the count', async () => {
+    await api.open(page, RECEIPTS);
+    await page.getByRole('button', { name: /Receipts by email, Off/ }).click();
+    await drawer.getByRole('switch', { name: 'Receive by email' }).click();
+    expect(api.calls('PUT', '/v1/receipt-email/enabled').at(-1)!.body).toEqual({ enabled: true });
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('button', { name: /Receipts by email, Last received .* · 12 of 50 this month, open/ })).toBeVisible();
+  });
+});
+
+test('The email-in icon marks the strip line, the drawer header and the You › Account row', { tag: '@portal.email-receipts.icon' }, async ({ page, step }) => {
+  const api = new ReceiptEmailApi({ used: 12, cap: 50 });
+  const envelope = '[data-part="envelope"]';
+
+  await step('The strip line carries the icon', async () => {
+    await api.open(page, RECEIPTS);
+    await expect(page.locator(`[data-strip="line"] ${envelope}`)).toBeVisible();
+  });
+
+  await step('The drawer title carries it, hidden from screen readers', async () => {
+    await page.getByRole('button', { name: /Receipts by email, Last received/ }).click();
+    const drawer = page.getByRole('dialog', { name: 'Receipts by email' });
+    await expect(drawer.locator(`.drawer-title-icon[aria-hidden="true"] ${envelope}`)).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close' }).click();
+  });
+
+  await step('The You › Account row carries it', async () => {
+    await api.open(page, `/p/${PROFILE}/you/account`);
+    await expect(page.getByRole('button', { name: /Receipts by email/ }).locator(`.hp-you-row-icon[aria-hidden="true"] ${envelope}`)).toBeVisible();
+  });
+});
+
 test('With nothing to review a paid person sees their receipts address under the empty line', { tag: '@portal.email-receipts.empty-address' }, async ({ page, step }) => {
   const api = new ReceiptEmailApi({ emptyList: true });
   await step('Open Receipts with nothing to review', async () => {

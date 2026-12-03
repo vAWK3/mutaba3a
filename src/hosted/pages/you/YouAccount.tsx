@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { EmailInIcon } from '../../../components/icons/generated';
 import { api } from '../../api/client';
 import { CONNECTED_APPS_KEY } from '../../data/oauthQueries';
 import { useT } from '../../../lib/i18n/core';
@@ -61,7 +62,11 @@ export function YouAccount({ profile, search }: { profile: HostedProfile | null;
         {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
         {/* MUT-434: only for a person the operator gave agent_access */}
         {agentAccess && <RowButton label={t('hosted.connect.title')} sub={t('hosted.connect.rowSub')} onClick={drawers.openConnectClaude} />}
-        {emailIn.data && <RowButton label={t('hosted.emailIn.title')} sub={emailIn.data.available ? t('hosted.emailIn.count', { used: emailIn.data.month.used, cap: emailIn.data.month.cap }) : t('hosted.emailIn.paidOnly')} onClick={drawers.openEmailReceipts} />}
+        {emailIn.data && <RowButton lead={
+            <span className="hp-you-row-icon" aria-hidden="true">
+              <EmailInIcon size={22} />
+            </span>
+          } label={t('hosted.emailIn.title')} sub={!emailIn.data.available ? t('hosted.emailIn.paidOnly') : !emailIn.data.enabled ? t('hosted.emailIn.off') : t('hosted.emailIn.count', { used: emailIn.data.month.used, cap: emailIn.data.month.cap })} onClick={drawers.openEmailReceipts} />}
         {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       </RowGroup>
       {/* MUT-787 (ADR-363): the person's own business role */}

@@ -255,6 +255,8 @@ export interface StubLibraryReceipt {
   profileId?: string;
   /** MUT-309: the bill it was filed on (B308-13). */
   billId?: string | null;
+  /** MUT-1073: how it arrived; absent = upload. */
+  source?: 'upload' | 'email';
 }
 
 export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): StubLibraryReceipt {
@@ -1896,6 +1898,8 @@ export class FakeApi {
     return out;
   }
 
+  private emailApproved = false;
+
   /** MUT-260: GET /v1/receipts (and counts, one, download), library uploads, approve and delete, as MUT-255 answers them. */
   private libraryAnswer(e: Logged, id: string | undefined, sub: string | undefined) {
     const library = this.libraryReceipts;
@@ -1949,7 +1953,10 @@ export class FakeApi {
       made.vendorId = this.linkVendor(made.vendor, made.categoryId, { currency: made.currency, vat: vatIn });
       this.expenses.unshift(made);
       Object.assign(found, { filingStatus: 'FILED', expenseId: made.id, approvedAt: STAMP, version: found.version + 1, approved: { occurredOn: made.occurredOn, amountMinor: '0', currency: made.currency, vendor: made.vendor, categoryId: made.categoryId } });
-      return json({ expense: listed(made), receipt: found }, 201);
+      // MUT-1142: true once per account, on the first approved receipt that came by email.
+      const firstEmailApproval = found.source === 'email' && !this.emailApproved;
+      if (found.source === 'email') this.emailApproved = true;
+      return json({ expense: listed(made), receipt: found, firstEmailApproval }, 201);
     }
     return undefined;
   }
