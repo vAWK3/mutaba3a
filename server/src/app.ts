@@ -3,6 +3,9 @@ import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
 import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
+import { PAYROLL_ENDPOINTS, PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, payrollRoutes } from './routes/payroll.js';
+import { PayrollService } from './payroll/service.js';
+import { IdNumberVault } from './payroll/id-number.js';
 import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
 import { PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, promptRoutes } from './routes/prompts.js';
@@ -401,6 +404,12 @@ export interface AppDependencies {
   vatPeriodReminders?: boolean;
   /** MUT-980 (ACCOUNTANT_MESSAGES): accountant message templates and preview. Absent or false = every route answers 404. */
   accountantMessages?: boolean;
+  /**
+   * MUT-992 (PAYROLL, ADR-392, ADR-393): employees and their documents. Absent = off: every payroll route answers 404
+   * before authentication and /v1/me never names `payroll` (the server deploys dark). `vault` seals ID numbers
+   * (PAYROLL_PII_KEY, else derived from the session pepper outside production and staging).
+   */
+  payroll?: { vault: IdNumberVault } | null;
   /** MUT-603: the operator's reminder settings (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_*). Absent = off, morning, 1/day, 2/week. */
   reminders?: ReminderServerSettings;
   /**
@@ -499,7 +508,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -586,7 +595,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.265.0-mut1135';
+export const API_VERSION = '1.266.0-mut992';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -603,7 +612,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const partnerProgram = deps.partnerProgram ?? PARTNER_PROGRAM_OFF;
   const emailReceipts = deps.emailReceipts ?? EMAIL_RECEIPTS_OFF;
   const scanOn = deps.attachmentScan ?? false;
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), accountantPlan, partnerProgram: partnerProgram.on });
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
@@ -696,6 +705,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: ACCOUNTANT_CUSTOMER_ENDPOINTS, on: deps.accountantProvisioning ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: VAT_PERIOD_ENDPOINTS, on: deps.vatPeriodReminders ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: ACCOUNTANT_MESSAGE_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-992 (ADR-392): payroll, both doors.
+    { endpoints: PAYROLL_ENDPOINTS, on: Boolean(deps.payroll), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-593 (ADR-254 D10): Connected apps and the operator's per-firm switch.
@@ -874,6 +885,24 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-980 (epic MUT-977): the accountant's message templates and preview; `baseStore` for the plan check, as above.
   app.route('/', accountantMessageRoutes({ store, baseStore: deps.store, accountantPlan }));
+  // MUT-992 (ADR-392): payroll through the owner's and the accountant's doors; registered always (the contract doesn't
+  // depend on PAYROLL), answering 404 while it is off. Hosted only: the signed-out portal's local app never mounts it.
+  app.route(
+    '/',
+    payrollRoutes({
+      store,
+      baseStore: deps.store,
+      accountantPlan,
+      service: new PayrollService({
+        store,
+        // Off, no route reaches the vault; this stands in so the routes register either way.
+        vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper),
+        storage: deps.attachments ?? null,
+        uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
+        scanning: scanOn,
+      }),
+    }),
+  );
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));

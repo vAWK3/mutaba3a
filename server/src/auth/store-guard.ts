@@ -723,6 +723,26 @@ export const STORE_ACCESS: StoreAccess = {
     getOfficeName: 'sessionOnly',
     setOfficeName: 'sessionOnly',
   },
+  // MUT-992 (epic MUT-989, ADR-392, ADR-393): a business's employees and their files. Session only, whoever's door: the
+  // owner's (/v1/profiles/{id}/payroll, ownedProfileOf) and the accountant's (/v1/clients/{id}/payroll, an ACTIVE grant)
+  // check who may act before any call. An API key, an MCP agent, and every read-only guard (an accountant or a share
+  // link on a profile route, a period download) are refused here, below the routes, whatever a route might ask.
+  payroll: {
+    createEmployee: 'sessionOnly',
+    updateEmployee: 'sessionOnly',
+    deleteEmployee: 'sessionOnly',
+    getEmployee: 'sessionOnly',
+    listEmployees: 'sessionOnly',
+    countActiveEmployees: 'sessionOnly',
+    listItems: 'sessionOnly',
+    itemsOf: 'sessionOnly',
+    setItemStatus: 'sessionOnly',
+    startFile: 'sessionOnly',
+    getFile: 'sessionOnly',
+    completeItemFile: 'sessionOnly',
+    listFiles: 'sessionOnly',
+    recordIdView: 'sessionOnly',
+  },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
   inboundEmails: {

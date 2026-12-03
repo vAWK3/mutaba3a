@@ -84,31 +84,41 @@ export interface PlanLimits {
    * Starter 0: not on the free plan.
    */
   emailReceiptsPerMonth: number;
+  /**
+   * MUT-992 (epic MUT-989): active employees on one business profile (no end day, or one not yet passed), read live
+   * like `businesses`. Every plan's is LIMIT_MAX for now (open to all); a number here is all it takes to cap it.
+   */
+  employees: number;
 }
 
 /**
  * Defined here; Starter's are enforced by MUT-731 (HARD_CAP_PLANS), the paid plans' by MUT-704/733. Legacy Freelancer
  * has no row on purpose: MUT-704 decides whether it keeps today's limits until MUT-707 moves it (plan §Part A 7).
  */
+/** MUT-992: the `employees` limit while payroll is open to every plan: plan-limits.ts's LIMIT_MAX, the sanity ceiling. */
+const EMPLOYEES_OPEN = 1_000_000;
+
 export const PLAN_LIMITS: Readonly<Record<PlanName | FreePlanName, Readonly<PlanLimits>>> = {
-  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, members: 0 },
-  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, members: 0 },
-  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0 },
-  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, members: 5 },
+  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0, members: 0, employees: EMPLOYEES_OPEN },
+  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, members: 0, employees: EMPLOYEES_OPEN },
+  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0, employees: EMPLOYEES_OPEN },
+  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, members: 5, employees: EMPLOYEES_OPEN },
 };
 
 /** What a plan includes beyond its limits. */
 export interface PlanFeatures {
   /** The Tax Authority connection: automatic allocation numbers (MUT-571/572). Without it, numbers are typed by hand (MUT-711). */
   taxAuthority: boolean;
+  /** MUT-992 (epic MUT-989): employees, their documents and payslips. On every plan for now (the PAYROLL flag decides). */
+  payroll: boolean;
 }
 
 export const PLAN_FEATURES: Readonly<Record<AnyPlanName, Readonly<PlanFeatures>>> = {
-  starter: { taxAuthority: false },
-  solo: { taxAuthority: true },
-  business: { taxAuthority: true },
-  firm: { taxAuthority: true },
-  freelancer: { taxAuthority: true },
+  starter: { taxAuthority: false, payroll: true },
+  solo: { taxAuthority: true, payroll: true },
+  business: { taxAuthority: true, payroll: true },
+  firm: { taxAuthority: true, payroll: true },
+  freelancer: { taxAuthority: true, payroll: true },
 };
 
 /** The cheapest plan on sale that includes the feature (the upgrade a refusal offers); null when none does. */
