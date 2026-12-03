@@ -8,7 +8,7 @@ import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { AccountantPlanOffer, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { ProblemText } from '../../components/PeriodDownloads';
-import { downloadProblem, submitDownload, type DownloadProblem } from '../../data/periodDownload';
+import { downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem } from '../../data/periodDownload';
 import { useMe } from '../../session/me';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { InPlaceConfirm } from '../../components/InPlaceConfirm';
@@ -519,12 +519,19 @@ function LastMonthReport({ client }: { client: AccountantClientWithStats }) {
   const [month] = useState(() => addMonths(monthOfDate(new Date()), -1));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<DownloadProblem | null>(null);
+  const slot = `row:${client.profileId}`;
+  // MUT-578: a post the stream refused comes back here with #download-error=…; the pressed client's row says so.
+  useEffect(() => {
+    const refused = takeRefusedDownload([slot]);
+    if (refused) setProblem(refused.problem);
+  }, [slot]);
   const label = periodLabel(month, month, language).replace(/\s*\d{4}$/, '');
   async function download() {
     setBusy(true);
     setProblem(null);
     try {
       const ticket = await api.periodDownloadTicket(client.profileId, { type: 'report', from: month, to: month, lang: language });
+      notePressed(slot);
       submitDownload(ticket.ticket);
       void trackPortal('period_downloaded', { place: 'client_books', file: 'report', months: 1 });
     } catch (error) {

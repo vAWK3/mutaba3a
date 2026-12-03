@@ -8,6 +8,7 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import { MAX_RECEIPTS_PER_EXPENSE } from '../expenses/compose.js';
 import { MAX_PENDING_LIBRARY_UPLOADS, RECEIPT_UPLOAD_POLICY } from '../routes/receipts.js';
 import { provisionUser } from './helpers/provision.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /** MUT-255: the receipts library — To-review uploads, the list and counts, approval into an expense, limits. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -499,6 +500,7 @@ describe('access and configuration', () => {
   it('downloads a READY receipt and deletes one, idempotently, removing its object', async () => {
     const { h, org, as } = await setup();
     const receipt = await upload(h, as());
+    await scanAll(h.store, h.storage);
     const dl = await read(await h.app.request(`/v1/receipts/${receipt.id}/download`, { headers: as() }));
     expect(dl).toMatchObject({ filename: 'cafe.jpg', mimeType: 'image/jpeg' });
     const del = () => h.app.request(`/v1/receipts/${receipt.id}`, { method: 'DELETE', headers: as() });
@@ -511,6 +513,7 @@ describe('access and configuration', () => {
   it('signs an inline URL only when asked (MUT-260 D3), and refuses an unknown disposition', async () => {
     const { h, as } = await setup();
     const receipt = await upload(h, as());
+    await scanAll(h.store, h.storage);
     const plain = await read(await h.app.request(`/v1/receipts/${receipt.id}/download`, { headers: as() }));
     expect(plain.url).not.toContain('disposition=inline');
     const attachment = await read(await h.app.request(`/v1/receipts/${receipt.id}/download?disposition=attachment`, { headers: as() }));

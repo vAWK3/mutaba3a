@@ -5520,3 +5520,8 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Lint: `<input type="date">` outside DateInput fails (`DATE_LOCALE_SYNTAX`); `direction.test.ts` DIR_SITES drop the three date `dir="ltr"` sites.
 - QA: `@portal.direction.date-fields` (expense date in Arabic reads 24/11/2026 with the icon on the left; in English Nov 24, 2026 with the icon on the right; native text never visible).
 
+## MUT-578: a refused download form post returns to the page
+- Server unit: `period-pack/__tests__/return-to.test.ts` (allow-list, every open-redirect shape, 512 limit, 404/429/other fragments). Route: `routes-period-downloads.test.ts` group "MUT-578" (303 per cause, no slot leak, bad or no `returnTo` and JSON callers unchanged, success unchanged, OpenAPI).
+- Portal: `periodDownload.test.ts` (returnTo, `readDownloadError`, `takeRefusedDownload`), ClientBooks / ShareLinkPage / DownloadPeriodRow tests (message in the pressed slot, fragment stripped, never a link token, open link not PIN, locked wins).
+- QA: `@portal.client-books.download-refused`, `@portal.share-link.download-refused`.
+

@@ -74,6 +74,25 @@ function pdfFile(name = 'receipt.pdf', size = 1000) {
 }
 
 describe('ReceiptUploader', () => {
+  it('shows Download only for a receipt scanned clean; the others say why not (MUT-56)', () => {
+    renderUploader([
+      receipt({ id: 'c', filename: 'clean.pdf', scanStatus: 'CLEAN' }),
+      receipt({ id: 'p', filename: 'waiting.pdf', scanStatus: 'PENDING' }),
+      receipt({ id: 'i', filename: 'bad.pdf', scanStatus: 'INFECTED' }),
+      receipt({ id: 'f', filename: 'odd.pdf', scanStatus: 'FAILED' }),
+      receipt({ id: 'n', filename: 'old.pdf' }),
+    ]);
+    const rows = screen.getAllByRole('listitem');
+    const row = (name: string) => rows.find((r) => r.textContent?.includes(name))!;
+    expect(row('clean.pdf').textContent).toContain('Download');
+    expect(row('waiting.pdf').textContent).toContain('Checking this file…');
+    expect(row('bad.pdf').textContent).toContain('Blocked: this file may be harmful');
+    expect(row('odd.pdf').textContent).toContain("We couldn't check this file");
+    for (const name of ['waiting.pdf', 'bad.pdf', 'odd.pdf']) expect(row(name).textContent).not.toContain('Download');
+    // where nothing is scanned (the signed-out portal) the field is absent and Download stays
+    expect(row('old.pdf').textContent).toContain('Download');
+  });
+
   it('uploads a file: start, PUT to the signed URL with its headers, then complete', async () => {
     const user = userEvent.setup();
     renderUploader([]);

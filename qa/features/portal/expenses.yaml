@@ -97,6 +97,18 @@ features:
       - The PDF is started, PUT to the storage bucket and completed, then listed
       - Download hands the signed link to the browser as a download; Delete removes it
       - PATCH carries If-Match 1 and the new title, which the list shows
+  - id: receipt-scan-states
+    title: 'An expense''s receipts read Checking, Blocked or Couldn''t check instead of Download until each is scanned clean'
+    tier: secondary
+    paths:
+      - src/hosted/components/ReceiptUploader.tsx
+      - src/hosted/lib/scanState.ts
+      - src/hosted/data/expenseQueries.ts
+    steps:
+      - Open an expense that has a clean receipt, one still being checked, one blocked and one that could not be checked
+    expect:
+      - The clean receipt has Download
+      - 'The other three read "Checking this file…", "Blocked: this file may be harmful" and "We couldn''t check this file", each with no Download'
   - id: delete
     title: Delete an expense after confirming in place; a refused stale save keeps the drawer open with a message (MUT-417)
     paths:

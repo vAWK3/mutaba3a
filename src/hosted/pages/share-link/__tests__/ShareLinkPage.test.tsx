@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { fail, locationOf, me, ok, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { ME_KEY } from '../../../session/me';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { resetViewerTokensForTests } from '../viewerTokens';
+import { notePressed } from '../../../data/periodDownload';
 
 const reporter = vi.hoisted(() => ({ users: [] as (string | null)[] }));
 vi.mock('../../../observability/errorReporting', async (importOriginal) => {
@@ -203,7 +204,7 @@ describe('the open link', () => {
     await user.click(await screen.findByRole('button', { name: 'Download' }));
     expect(await screen.findByText('2 receipts · about 300 KB')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Receipts (zip)' }));
-    expect(sent).toEqual([{ ticket: 'receipts-t', viewerToken: VIEWER }]);
+    expect(sent).toEqual([{ ticket: 'receipts-t', viewerToken: VIEWER, returnTo: '/' }]);
     const mints = api.calls.filter((c) => c.url.pathname === '/v1/share-links/download-ticket').map((c) => c.body as { viewerToken: string; asOf: string });
     // Both files on opening, and a fresh ticket for the press (never an old one posted); one asOf throughout
     expect(mints).toHaveLength(3);
@@ -212,3 +213,46 @@ describe('the open link', () => {
   });
 });
 
+/** A second page load in the same tab (sessionStorage stays, the old tree goes). */
+function renderPortalFresh(path: string) {
+  cleanup();
+  return renderPortal(path);
+}
+
+describe('a download the stream refused (MUT-578)', () => {
+  const ticketRoutes = {
+    'POST /v1/share-links/download-ticket': (request: { body: unknown }) => {
+      const type = (request.body as { type: string }).type;
+      return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024 } });
+    },
+  };
+
+  it('#download-error is never taken for the link token; the open link comes back with the message, no PIN', async () => {
+    const api = stubApi(routes(ticketRoutes));
+    const { user, router } = renderPortal(`/share#${TOKEN}`);
+    await typePin(user, '4821');
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('button', { name: 'Download' });
+    expect(sessionStorage.getItem('mtb3a-share-link')).toBe(TOKEN);
+    notePressed('receipts');
+    // The browser comes back from the refused post: a new page load with the fragment
+    renderPortalFresh(`/share#download-error=UNAVAILABLE`);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Downloads aren't available right now.");
+    expect(screen.queryByRole('group', { name: 'Enter the PIN you were given' })).toBeNull();
+    const checks = api.calls.filter((c) => c.url.pathname === '/v1/share-links/check').map((c) => c.body);
+    expect(checks.every((body) => (body as { token: string }).token === TOKEN)).toBe(true);
+    void router;
+  });
+
+  it('a link that is locked now wins over the download message', async () => {
+    stubApi(routes({ ...ticketRoutes }));
+    const { user } = renderPortal(`/share#${TOKEN}`);
+    await typePin(user, '4821');
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('button', { name: 'Download' });
+    stubApi(routes({ 'POST /v1/share-links/check': () => fail(403, 'SHARE_LINK_REFUSED', { reason: 'LOCKED' }) }));
+    renderPortalFresh(`/share#download-error=UNAVAILABLE`);
+    expect(await screen.findByRole('heading', { name: 'This link is locked' })).toBeInTheDocument();
+    expect(screen.queryByText("Downloads aren't available right now.")).toBeNull();
+  });
+});

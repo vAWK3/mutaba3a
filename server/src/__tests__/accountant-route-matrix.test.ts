@@ -5,6 +5,7 @@ import { SESSION_ORGANIZATION_INDEPENDENT_ROUTES } from '../app.js';
 import { buildRouteAccessIndex, type RouteAccessIndex } from '../auth/middleware.js';
 import { ACCOUNTANT_EXCLUDED_ROUTES, accountantMayRead } from '../auth/writability.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { markAllClean } from '../attachments/__tests__/scan-support.js';
 import { issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
@@ -178,6 +179,8 @@ beforeAll(async () => {
   QUERIES['GET /v1/issuing/external-invoices'] = `?entryKind=OWED&entryIds=${ids.receivableId}`;
   accountant = await shared(h, owner, profileId);
   await expenseOn(h, accountant, accountant.personalId, 'My own lunch');
+  // MUT-56: the seeded files stand for ones scanned clean, so every download handler runs to the end.
+  await markAllClean(h.store);
 
   const doc = (await read(await h.app.request('/openapi.json'))) as { paths: Record<string, Record<string, Loose>> };
   routeAccess = buildRouteAccessIndex(h.app.openAPIRegistry.definitions, h.app.routes);
