@@ -435,7 +435,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - Migration `20261203190000_mut1073_inbound_emails` (additive: `inbound_emails`; `expense_receipts.source` default UPLOAD, `inboundEmailId`). Runs with the server deploy.
 - Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop; the apex MX/SPF of spike-1068.md §3.
 - Cloud Scheduler: `POST /jobs/v1/receipt-email/maintenance` daily (X-Job-Token), e.g. 00:10 Asia/Jerusalem so held mail files right after the month turns.
-- The inbound task rides `READ_QUEUE` (needs `API_ORIGIN`, `READ_INVOKER_SA`); config refuses `EMAIL_RECEIPTS` + `INBOUND_HMAC_SECRET` on production/staging without it. Instance memory: budget ~300 MiB per 25 MiB message (spike §5).
+- The inbound task rides `READ_QUEUE` (needs `API_ORIGIN`, `READ_INVOKER_SA`); config refuses `EMAIL_RECEIPTS` + `INBOUND_HMAC_SECRET` on production/staging without it. Instance memory: budget ~300 MiB per 25 MiB message (spike §5). **MUT-1148:** Terraform raises the API's Cloud Run memory 512Mi -> 1Gi (two concurrent messages fit); the inbound task's own 180 s dispatch deadline is in code. The `terraform apply` is Basel's, on his yes, with the release: the plan must show only `google_cloud_run_v2_service.api` (memory limit, plus the image).
 - Replace the synthetic fixtures with the live samples (spike §7) before release.
 
 ## MUT-1072: receipts-by-email senders (API 1.260.0-mut1072, epic MUT-1067)

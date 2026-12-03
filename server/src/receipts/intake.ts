@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { receiptStorageKey } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
-import type { ExpenseReceiptRecord, FileInboundEmailResult, InboundEmailMode, LedgerStore, Organization, UsageStamp } from '../repositories/ports.js';
+import type { ExpenseReceiptRecord, FileInboundEmailResult, InboundEmailMode, LedgerStore, Organization, ReceiptReadRequest, UsageStamp } from '../repositories/ports.js';
 import { hardCapOf } from '../usage/caps.js';
 import type { ReceiptReadTrigger } from './reading/reader.js';
 
@@ -15,10 +15,33 @@ import type { ReceiptReadTrigger } from './reading/reader.js';
  * refusal (cap, or the original already filed) removes the files it wrote. After the commit, never a throw: the audit
  * and the read are best effort, as on the upload `/complete`.
  *
- * Deviation (on MUT-1073): the upload `/complete` path is NOT moved onto this function yet. It differs in what it must
- * do (verify a client's PUT, flip a PENDING_UPLOAD row, count a SCAN) and the move is to be made with its test suite
- * green, which this code-only build can't run. Tracked on the ticket.
+ * MUT-1136 (AC19): the upload `/complete` path shares the parts of this that are the same for every channel: the read
+ * decision made before the receipt is saved READY (`decideRead`) and what follows it (`afterReceiptReady`: the audit
+ * and the read ask). What stays per channel is what differs by nature: an upload verifies the client's PUT and flips
+ * its PENDING_UPLOAD row under the SCAN meter (expenses/receipts-compose.ts); an email inserts READY rows under the
+ * EMAIL_RECEIPT meter in one transaction (`intakeDocuments`). MUT-1084 (WhatsApp) calls `intakeDocuments`.
  */
+
+/** Whether the server reads this receipt, decided before it is saved READY and stored in the same write (MUT-441 R10 #5). */
+export async function decideRead(reading: ReceiptReadTrigger | null | undefined, receipt: ExpenseReceiptRecord): Promise<ReceiptReadRequest | null> {
+  return reading ? reading.decide(receipt) : null;
+}
+
+/**
+ * After a receipt is READY, whatever the channel: its audit line, then the ask for its read (a job named after the
+ * receipt, so a repeat is deduped). With `reportError` neither step can throw (a job's: the receipt is filed whatever
+ * happens here); without it a failure surfaces to the person's request, as an upload's complete always has.
+ */
+export async function afterReceiptReady(
+  deps: { reading?: ReceiptReadTrigger | null | undefined; reportError?: ((err: unknown) => void) | undefined },
+  receipt: ExpenseReceiptRecord,
+  at: Date,
+  audit: () => Promise<unknown>,
+): Promise<void> {
+  const run = (work: () => Promise<unknown>): Promise<unknown> => (deps.reportError ? work().catch(deps.reportError) : work());
+  await run(audit);
+  await run(async () => deps.reading?.requested(receipt, at));
+}
 
 export interface IntakeDocument {
   filename: string;
@@ -72,7 +95,7 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
   try {
     // reader.decide only reads the uploader and the suggestion: an emailed receipt has an uploader and no suggestion.
     const provisional = { uploadedByUserId: input.uploadedByUserId, suggested: null } as ExpenseReceiptRecord;
-    const read = deps.reading ? await deps.reading.decide(provisional) : null;
+    const read = await decideRead(deps.reading, provisional);
     result = await deps.store.inboundEmails.file(
       {
         inboundEmailId: input.inboundEmailId,
@@ -100,8 +123,8 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
 
   // After the commit: best effort, never a throw.
   for (const receipt of result.receipts) {
-    await deps.store.audit
-      .append({
+    await afterReceiptReady(deps, receipt, at, () =>
+      deps.store.audit.append({
         organizationId: organization.id,
         actorType: 'SYSTEM',
         actorId: null,
@@ -110,9 +133,8 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
         entityId: receipt.id,
         metadata: { source: 'email', mode: input.mode.toLowerCase(), sizeBytes: receipt.sizeBytes, inboundEmailId: input.inboundEmailId },
         requestId: input.requestId,
-      })
-      .catch(deps.reportError);
-    await deps.reading?.requested(receipt, at).catch(deps.reportError);
+      }),
+    );
   }
   return result;
 }

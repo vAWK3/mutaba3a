@@ -6,6 +6,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
 import { ApiError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
+import { afterReceiptReady, decideRead } from '../receipts/intake.js';
 import type { ReceiptReadTrigger } from '../receipts/reading/reader.js';
 import type { ExpenseReceiptRecord, JsonObject, LedgerStore, Organization, ReceiptCaptureHint, ReceiptSuggestion, UsageStamp } from '../repositories/ports.js';
 import { MAX_RECEIPTS_PER_EXPENSE, tooManyReceipts } from './compose.js';
@@ -295,11 +296,10 @@ export async function completeLibraryReceipt(deps: ReceiptDeps, actor: ReceiptAc
   }
   const { generation } = await verifyUploadedObject(storage, receipt);
   // MUT-441 (R10 #5): whether the server reads it is decided first and saved in the same UPDATE as READY.
-  const read = deps.reading ? await deps.reading.decide(receipt) : null;
+  const read = await decideRead(deps.reading, receipt);
   const usage = actor.usage ? await actor.usage() : null;
   const ready = await atScanCap(usage, actor, () => deps.store.expenseReceipts.complete(organization.id, receipt.id, actor.now, read ?? undefined, usage, generation));
   if (!ready) throw new ApiError('NOT_FOUND', 'No such receipt');
-  await actor.audit('expense_receipt.added', 'expense_receipt', ready.id, { expenseId: ready.expenseId, filename: ready.filename, sizeBytes: ready.sizeBytes, ...auditMetadata });
-  await deps.reading?.requested(ready, actor.now);
+  await afterReceiptReady(deps, ready, actor.now, () => actor.audit('expense_receipt.added', 'expense_receipt', ready.id, { expenseId: ready.expenseId, filename: ready.filename, sizeBytes: ready.sizeBytes, ...auditMetadata }));
   return ready;
 }
