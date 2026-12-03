@@ -5525,3 +5525,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Portal: `periodDownload.test.ts` (returnTo, `readDownloadError`, `takeRefusedDownload`), ClientBooks / ShareLinkPage / DownloadPeriodRow tests (message in the pressed slot, fragment stripped, never a link token, open link not PIN, locked wins).
 - QA: `@portal.client-books.download-refused`, `@portal.share-link.download-refused`.
 
+
+## MUT-306 — firm invitations, members and roles (2026-12-03, run: memory + Postgres)
+
+| File | Kind | Covers |
+|---|---|---|
+| `server/src/repositories/__tests__/store-contract-firm-invitations.ts` (+ `store-memory-firm-invitations`, `store-prisma-firm-invitations`) | contract, both stores | pending state (no membership until accept), accept with the invited role, single use, only the invited address decides, revoked/expired states, one PENDING per address (renew, expired replaced), resend, refusals (member, not firm, Malafat), staff seats (owners never count, revoke/expiry free a seat, concurrent invitations never pass the limit), signup only for a new address and never accepting, `removeMember` (records stay, last owner, creator, concurrent owner removals) |
+| `server/src/__tests__/routes-firm-members.test.ts` | route | AC1–AC8: identical 202 for known/unknown/member addresses and the link only in the invitee's mail; OWNER-only management (BOOKKEEPER and SUBMITTER 403); NOT_FIRM and MANAGED_IN_MALAFAT; idempotency; the 6th staff seat 409 PLAN_LIMIT members (Firm and Business plans), the race; new-address redeem then sign in then accept; existing account never has its password set; INVITE_EMAIL_MISMATCH; 410 used/revoked/expired/invalid; resend; GET /v1/members invitations; role change, CREATOR, LAST_OWNER; removal ends firm access and keeps records; a SUBMITTER can't export; owner and firm rate limits |
+| `server/src/__tests__/no-self-registration.test.ts` | inventory | the firm invitation paths are listed on purpose (ADR-037 decision 1 override) |

@@ -35,6 +35,7 @@ export const TEMPLATE_IDS = [
   'card-failed-reminder',
   'comeback-offer',
   'accountant-invite',
+  'firm-invite',
   'sign-in-code',
   'monthly-summary',
   'two-factor-code',
@@ -181,6 +182,12 @@ export interface TemplateVars {
    * from the per-recipient cap: anyone with a profile can send it to any address.
    */
   'accountant-invite': { ownerName: string; profileName: string; link: string; expiresOn: CalendarDay };
+  /**
+   * MUT-306 (firm-books D10): an owner invites a person into their firm. Mailed only to the invited address; `link` is
+   * `{portal}/firm-invite#{token}` (the token in the fragment). One line and one button. Not exempt from the
+   * per-recipient cap.
+   */
+  'firm-invite': { inviterName: string; firmName: string; link: string };
   /**
    * MUT-765 (accountant channel, ADR-294): the setup link of an account an accountant created, naming him and the
    * business. `validDays` is how long the link works (14); `reminder` (MUT-767) words it as a reminder with a fresh link.

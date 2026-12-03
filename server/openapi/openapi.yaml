@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.245.0-mut1092
+  version: 1.251.0-mut306
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -374,6 +374,10 @@ components:
             $ref: "#/components/schemas/AccountantClient"
         clientBooks:
           $ref: "#/components/schemas/ClientBooksSummary"
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeFirmInvitation"
         plan:
           type: object
           properties:
@@ -873,6 +877,32 @@ components:
         - source
         - until
         - cancelAtPeriodEnd
+    MeFirmInvitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firmName:
+          type: string
+        role:
+          type: string
+          enum:
+            - OWNER
+            - BOOKKEEPER
+            - SUBMITTER
+        invitedByName:
+          type: string
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - firmName
+        - role
+        - invitedByName
+        - expiresAt
     ReceiptAi:
       type: object
       properties:
@@ -2485,6 +2515,173 @@ components:
       required:
         - contactPhone
       additionalProperties: false
+    FirmInviteSent:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - sent
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - status
+        - expiresAt
+      description: The same body whether or not the address has an account or is already a member (D3).
+    FirmInviteRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          format: email
+        role:
+          type: string
+          enum:
+            - OWNER
+            - BOOKKEEPER
+            - SUBMITTER
+        locale:
+          $ref: "#/components/schemas/UserLocale"
+      required:
+        - email
+        - role
+    MemberRole:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - OWNER
+            - BOOKKEEPER
+            - SUBMITTER
+      required:
+        - userId
+        - role
+    SetMemberRoleRequest:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+            - OWNER
+            - BOOKKEEPER
+            - SUBMITTER
+      required:
+        - role
+    FirmInvitationCheck:
+      type: object
+      properties:
+        invitationId:
+          type: string
+          format: uuid
+        firmName:
+          type: string
+        inviterName:
+          type: string
+          nullable: true
+        role:
+          type: string
+          enum:
+            - OWNER
+            - BOOKKEEPER
+            - SUBMITTER
+        maskedEmail:
+          type: string
+        account:
+          type: string
+          enum:
+            - new
+            - existing
+        expiresAt:
+          type: string
+          format: date-time
+        termsVersion:
+          type: string
+      required:
+        - invitationId
+        - firmName
+        - inviterName
+        - role
+        - maskedEmail
+        - account
+        - expiresAt
+        - termsVersion
+    FirmInvitationTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+      required:
+        - token
+    FirmInvitationRedeemed:
+      type: object
+      properties:
+        email:
+          type: string
+        status:
+          type: string
+          enum:
+            - ACTIVE
+        invitationId:
+          type: string
+          format: uuid
+      required:
+        - email
+        - status
+        - invitationId
+      description: "No session: sign in through POST /v1/sessions, then accept the invitation."
+    FirmInvitationRedeemRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        password:
+          $ref: "#/components/schemas/NewPassword"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        acceptedTermsVersion:
+          $ref: "#/components/schemas/TermsVersion"
+        termsLocale:
+          $ref: "#/components/schemas/UserLocale"
+        clientRelease:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[\x21-\x7E]+$
+          description: The client release that showed the terms, e.g. the portal’s `web-v<x>` tag (MUT-354). Stored as sent.
+          example: web-v0.1.16
+        defaultCurrency:
+          $ref: "#/components/schemas/Currency"
+        timezone:
+          type: string
+          minLength: 1
+      required:
+        - token
+        - password
+    FirmInvitationAccepted:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - OWNER
+            - BOOKKEEPER
+            - SUBMITTER
+      required:
+        - profileId
+        - role
     ProvisionExistingAddress:
       type: object
       properties:
@@ -12791,6 +12988,7 @@ components:
             - businesses
             - partners
             - taxAuthority
+            - members
         plan:
           type: string
         nextPlan:
@@ -13248,7 +13446,7 @@ components:
       properties:
         name:
           type: string
-          description: The person’s display name, or a pending seat’s email
+          description: The person’s display name, or a pending seat’s or invitation’s email
         role:
           type: string
           nullable: true
@@ -13257,7 +13455,7 @@ components:
             - BOOKKEEPER
             - SUBMITTER
             - null
-          description: The MTB3A role; null for a seat nobody has claimed yet
+          description: "The MTB3A role (an invitation’s: the role it offers); null for a seat nobody has claimed yet"
         malafatRole:
           type: string
           nullable: true
@@ -13270,8 +13468,27 @@ components:
             - null
         pending:
           type: boolean
-          description: Malafat lists them, but they have not signed in to MTB3A yet
+          description: Malafat lists them but they have not signed in to MTB3A yet, or an invitation not yet accepted
         you:
+          type: boolean
+        kind:
+          type: string
+          enum:
+            - member
+            - invitation
+        userId:
+          type: string
+          nullable: true
+          format: uuid
+        invitationId:
+          type: string
+          nullable: true
+          format: uuid
+        expiresAt:
+          type: string
+          nullable: true
+          format: date-time
+        expired:
           type: boolean
       required:
         - name
@@ -14181,6 +14398,7 @@ components:
             - documentsPerMonth
             - scansPerMonth
             - aiReadsPerMonth
+            - members
         from:
           type: integer
         to:
@@ -14276,6 +14494,9 @@ components:
         aiReadsPerMonth:
           type: integer
           description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+        members:
+          type: integer
+          description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.251.0-mut306."
       required:
         - businesses
         - partners
@@ -14454,6 +14675,9 @@ components:
                   aiReadsPerMonth:
                     type: integer
                     description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                  members:
+                    type: integer
+                    description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.251.0-mut306."
                 required:
                   - businesses
                   - partners
@@ -14907,6 +15131,8 @@ components:
                   type: integer
                 aiReadsPerMonth:
                   type: integer
+                members:
+                  type: integer
               required:
                 - businesses
                 - partners
@@ -14958,6 +15184,8 @@ components:
                 scansPerMonth:
                   type: integer
                 aiReadsPerMonth:
+                  type: integer
+                members:
                   type: integer
               required:
                 - businesses
@@ -15198,6 +15426,7 @@ components:
                         - documentsPerMonth
                         - scansPerMonth
                         - aiReadsPerMonth
+                        - members
                     value:
                       type: integer
                     effectiveFrom:
@@ -16541,17 +16770,6 @@ components:
         - organizationId
         - role
         - createdAt
-    SetMemberRoleRequest:
-      type: object
-      properties:
-        role:
-          type: string
-          enum:
-            - OWNER
-            - BOOKKEEPER
-            - SUBMITTER
-      required:
-        - role
     ReceiptEditRates:
       type: object
       properties:
@@ -19022,6 +19240,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - members
               value:
                 type: integer
               effectiveFrom:
@@ -19055,6 +19274,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - members
               value:
                 type: integer
               previousValue:
@@ -19115,6 +19335,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - members
               value:
                 type: integer
               previousValue:
@@ -19185,6 +19406,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - members
               value:
                 type: integer
               effectiveFrom:
@@ -19218,6 +19440,7 @@ components:
                   - documentsPerMonth
                   - scansPerMonth
                   - aiReadsPerMonth
+                  - members
               value:
                 type: integer
               previousValue:
@@ -19274,6 +19497,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                members:
+                  type: integer
+                  description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.251.0-mut306."
               additionalProperties: false
             solo:
               type: object
@@ -19289,6 +19515,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                members:
+                  type: integer
+                  description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.251.0-mut306."
               additionalProperties: false
             business:
               type: object
@@ -19304,6 +19533,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                members:
+                  type: integer
+                  description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.251.0-mut306."
               additionalProperties: false
             firm:
               type: object
@@ -19319,6 +19551,9 @@ components:
                 aiReadsPerMonth:
                   type: integer
                   description: "MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013."
+                members:
+                  type: integer
+                  description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.251.0-mut306."
               additionalProperties: false
           additionalProperties: false
       required:
@@ -24107,6 +24342,403 @@ paths:
           description: Left, or removed
         "404":
           description: "NOT_FOUND: no such client on your list"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/members/invitations:
+    post:
+      tags:
+        - Profiles
+      summary: Invite a person into this firm, with a role (MUT-306)
+      description: "The selected firm’s OWNER only. Mails a link to the address, and only to it, that works for 7 days. Always 202 with the same body, whether or not the address has an account or already belongs to the firm (D3); a second invite to an address with a pending one sends a new link (the old one stops working). Staff seats: bookkeepers, submitters and their pending invitations count against the plan’s `members` limit (Firm 5); owners never count. Over it: 409 PLAN_LIMIT { limit: members, used, cap }. Budgets: 10 an hour per owner, 20 a day per firm (429). Since 1.251.0-mut306."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirmInviteRequest"
+      responses:
+        "202":
+          description: Sent (or nothing to send)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmInviteSent"
+        "403":
+          description: "ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/members/invitations/{invitationId}/resend:
+    post:
+      tags:
+        - Profiles
+      summary: Send a pending invitation again, with a new link and 7 more days (MUT-306)
+      description: The firm’s OWNER only. The old link stops working. An expired invitation takes its staff seat back, so it can answer 409 PLAN_LIMIT. Counts against the same budgets as an invite. Since 1.251.0-mut306.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invitationId
+          in: path
+      responses:
+        "202":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmInviteSent"
+        "403":
+          description: "ROLE_NOT_PERMITTED { domain: members }"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No pending invitation with that id on this firm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/members/invitations/{invitationId}/revoke:
+    post:
+      tags:
+        - Profiles
+      summary: Withdraw a pending invitation (MUT-306)
+      description: "The firm’s OWNER only. Its link then answers 410 SETUP_LINK_UNUSABLE { state: revoked }, and its staff seat is free. Since 1.251.0-mut306."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invitationId
+          in: path
+      responses:
+        "204":
+          description: Withdrawn
+        "403":
+          description: "ROLE_NOT_PERMITTED { domain: members }"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No pending invitation with that id on this firm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/members/{userId}:
+    patch:
+      tags:
+        - Profiles
+      summary: Change a member’s role (MUT-306)
+      description: "The firm’s OWNER only, so only an OWNER grants OWNER. A role change that would leave the firm without an OWNER: 409 CONFLICT reason LAST_OWNER; an owned profile’s creator stays OWNER: CREATOR. The same role again changes nothing. Audited as `member.role_changed` { from, to }. Since 1.251.0-mut306."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMemberRoleRequest"
+      responses:
+        "200":
+          description: The member’s role now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberRole"
+        "403":
+          description: "ROLE_NOT_PERMITTED { domain: members }"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not a member of this firm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Profiles
+      summary: Remove a member from this firm (MUT-306)
+      description: "The firm’s OWNER only (yourself too, unless you are the last OWNER or the profile’s creator: 409 CONFLICT reason LAST_OWNER or CREATOR). Their records stay, attributed to them; every session of theirs loses the firm at its next request (404 PROFILE_NOT_FOUND). Audited as `member.removed` { role }. Since 1.251.0-mut306."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: "ROLE_NOT_PERMITTED { domain: members }"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not a member of this firm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/invitations/check:
+    post:
+      tags:
+        - Sessions
+      summary: What a firm invitation is for, before signing in or creating an account (MUT-306)
+      description: "The token from the link’s fragment, in the body. A dead link answers 410 SETUP_LINK_UNUSABLE with `details.state`: expired, used (accepted or declined), revoked, or invalid (unknown, or replaced by a resend). Since 1.251.0-mut306."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirmInvitationTokenRequest"
+      responses:
+        "200":
+          description: The invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmInvitationCheck"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: SETUP_LINK_UNUSABLE — details.state is expired, used, revoked or invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/invitations/redeem:
+    post:
+      tags:
+        - Sessions
+      summary: Create an account from a firm invitation (MUT-306)
+      description: "For an address with no account: the account takes the invited address, which the link proves (ACTIVE, verified, no free trial, its own personal profile in the firm’s currency and timezone unless given). Issues no session: sign in through POST /v1/sessions, then POST /v1/invitations/{invitationId}/accept. An address that has an account: 409 CONFLICT reason ACCOUNT_EXISTS (sign in as it and accept); its password is never set or reset here. Since 1.251.0-mut306."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirmInvitationRedeemRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmInvitationRedeemed"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason ACCOUNT_EXISTS, or TERMS_VERSION_STALE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: SETUP_LINK_UNUSABLE — details.state is expired, used, revoked or invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed (the password is 12 to 128 characters)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/invitations/{invitationId}/accept:
+    post:
+      tags:
+        - Sessions
+      summary: Join a firm you were invited to (MUT-306)
+      description: "You become a member with the invited role; the firm is then among /v1/me `profiles`. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.251.0-mut306."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invitationId
+          in: path
+      responses:
+        "200":
+          description: Joined
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmInvitationAccepted"
+        "403":
+          description: INVITE_EMAIL_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: SETUP_LINK_UNUSABLE — details.state is expired, used or revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/invitations/{invitationId}/decline:
+    post:
+      tags:
+        - Sessions
+      summary: Decline a firm invitation (MUT-306)
+      description: "The invitation ends and its staff seat is free. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.251.0-mut306."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invitationId
+          in: path
+      responses:
+        "204":
+          description: Declined
+        "403":
+          description: INVITE_EMAIL_MISMATCH
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: SETUP_LINK_UNUSABLE — details.state is expired, used or revoked
           content:
             application/json:
               schema:
@@ -35472,8 +36104,8 @@ paths:
     get:
       tags:
         - Profiles
-      summary: Who is on this profile, read-only (MUT-596)
-      description: "On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305)."
+      summary: Who is on this profile (MUT-596); a firm owner also sees pending invitations (MUT-306)
+      description: "On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included)."
       security:
         - session: []
         - deviceSession: []

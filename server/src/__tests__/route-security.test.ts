@@ -316,7 +316,17 @@ const OPERATOR_OPERATIONS = [
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
 const CONNECTED_APP_OPERATIONS = ['GET /v1/me/connected-apps', 'DELETE /v1/me/connected-apps/{grantId}'];
 /** MUT-596: who is on the selected profile, read-only (a Malafat firm's seats); a person's, never a key's. */
-const MEMBER_OPERATIONS = ['GET /v1/members'];
+const MEMBER_OPERATIONS = [
+  'GET /v1/members',
+  // MUT-306: the firm owner's invitations, role changes and removals; the invitee's accept and decline.
+  'POST /v1/members/invitations',
+  'POST /v1/members/invitations/{invitationId}/resend',
+  'POST /v1/members/invitations/{invitationId}/revoke',
+  'PATCH /v1/members/{userId}',
+  'DELETE /v1/members/{userId}',
+  'POST /v1/invitations/{invitationId}/accept',
+  'POST /v1/invitations/{invitationId}/decline',
+];
 
 /**
  * MUT-593 (ADR-254 §4.2): what Malafat's delegated token may never reach, by path prefix — the person's own
@@ -470,6 +480,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/account-setup/claim-code',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
+  // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).
+  'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
   // MUT-560: a share link's visitor has no account; the token and the viewer token travel in the body.
   'POST /v1/share-links/check', 'POST /v1/share-links/unlock', 'POST /v1/share-links/entries', 'POST /v1/share-links/summary', 'POST /v1/share-links/expense-receipts',
   // MUT-314: the period download's stream (the ticket is its credential) and a share link's mint.

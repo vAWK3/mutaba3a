@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — Firm invitations, members and roles on the server (MUT-306, epic MUT-298, API 1.251.0-mut306, ADR-099 amendment "invites") — targeted checks only; no QA run
+- **Why:** the Firm plan sells "owner + 5 staff"; an owner now adds their own staff with a role, changes roles and removes members.
+- **API:** `POST /v1/members/invitations` (always 202, D3; link only to the invitee, D10), `.../{invitationId}/resend|revoke`, `PATCH|DELETE /v1/members/{userId}`; `POST /v1/invitations/check|redeem` (public), `POST /v1/invitations/{invitationId}/accept|decline`. `GET /v1/members` adds `kind`, `userId`, `invitationId`, `expiresAt`, `expired` and, for the OWNER, pending invitations. `GET /v1/me` adds `invitations`. `PLAN_LIMITS.members` (firm 5), 409 `PLAN_LIMIT` `limit: members`. Mail `firm-invite` (ar/en/he).
+- **Data:** migration `20261203150000_mut306_firm_invitations` (additive: `FirmInvitationStatus`, `firm_invitations`). Purge: the table goes with the profile; inviter and decider are anonymized.
+- **Files:** `server/src/routes/firm-members.ts` (new), `routes/members.ts`, `routes/me.ts`, `firm.ts` (`teamFeaturesOn`, seats, invitation state), `auth/firm-roles.ts`, `auth/store-guard.ts`, `billing/{plans,plan-limits,plan-limit}.ts`, `email/{ports,templates/copy,templates/look}.ts`, repositories (ports, memory, prisma, purge tables), `schemas.ts`, `app.ts`, OpenAPI, `src/hosted/api/schema.d.ts`.
+- **Tests:** `routes-firm-members.test.ts` (every role, the seat limit and its race, enumeration, single use, email binding, dead links, removal, rate limits, a SUBMITTER's records export), store contract `store-contract-firm-invitations.ts` (memory and Postgres), `no-self-registration.test.ts` updated on purpose, route-security, store guard, mail and plan tests.
+
 ## 2026-12-03 — Receipt content hash and upload batch id (MUT-1092, epic MUT-1055, API 1.245.0-mut1092) — UNTESTED
 - `ExpenseReceipt.contentSha256` (shared with MUT-1067) and `uploadBatchId` (migration `20261203090000_mut1092_receipt_hash_batch`, additive). The server hashes the stored bytes in the read job's one download, or in a `phase: 'hash'` job for receipts no OCR read is coming for (also an expense's receipt on complete); never client-supplied, never on the wire or a log.
 - `POST /v1/receipts/uploads` takes an optional `batchId`; `ExpenseReceipt.uploadBatchId`. Store: `setContentHash` (once, no version bump), `getForJob`, `listUnhashed`. Backfill: `npm run receipts:hash-backfill`.

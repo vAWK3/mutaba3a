@@ -177,6 +177,9 @@ describe('STORE_ACCESS', () => {
       'features.grant',
       'features.holders',
       'features.revoke',
+      // MUT-306: a firm invitation's public check and the new address's account from it, unguarded like the accountant invite.
+      'firmInvitations.findByDigest',
+      'firmInvitations.signup',
       // MUT-593: the operator's per-firm Malafat switch.
       'integrations.setDelegation',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
@@ -201,8 +204,6 @@ describe('STORE_ACCESS', () => {
       // MUT-373: co-owners are added by the operator only (the pilot path; invites are MUT-306).
       'memberships.grantOwner',
       'memberships.revoke',
-      // MUT-305: a firm member's role is changed by the operator only (the pilot path).
-      'memberships.setRole',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
       'oauth.claimAssertion',
       'oauth.cleanup',

@@ -40,7 +40,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChangedAudit, roleForNewMembership, setRoleRefusal } from '../firm.js';
+import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
 import type { DealerType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -106,6 +106,9 @@ import type {
   AgreementFilter,
   AccountantGrantRecord,
   AccountantGrantRepository,
+  FirmInvitationRecord,
+  FirmInvitationRepository,
+  DecideFirmInvitationResult,
   InviteAccountantResult,
   SignupAccountantResult,
   AddShareLinkViewerResult,
@@ -778,6 +781,153 @@ export class PrismaLedgerStore implements LedgerStore {
     markStepUp: async (id, at) => (await this.prisma.session.updateMany({ where: { id, revokedAt: null }, data: { stepUpAt: at } })).count === 1,
     // MUT-461: the operator's account view; uses @@index([userId]).
     countLiveForUser: (userId, at) => this.prisma.session.count({ where: { userId, revokedAt: null, idleExpiresAt: { gt: at }, absoluteExpiresAt: { gt: at } } }),
+  };
+
+  /**
+   * MUT-306: firm invitations. Every write runs under the firm's row lock (lockOrganization), the lock membership
+   * changes take too, so the seat count, the owner count and the one-PENDING-per-address index can't be raced past.
+   */
+  readonly firmInvitations: FirmInvitationRepository = {
+    create: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, input.organizationId);
+          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          if (!organization) return { kind: 'not_found' as const };
+          const team = teamRefusal(organization);
+          if (team) return team;
+          const holder = await tx.user.findUnique({ where: { email: input.email }, select: { id: true } });
+          if (holder && (await tx.membership.findUnique({ where: { userId_organizationId: { userId: holder.id, organizationId: input.organizationId } }, select: { userId: true } }))) {
+            return { kind: 'already_member' as const };
+          }
+          await tx.firmInvitation.updateMany({
+            where: { organizationId: input.organizationId, email: input.email, status: 'PENDING', expiresAt: { lte: input.at } },
+            data: { status: 'EXPIRED', decidedAt: input.at },
+          });
+          const live = await tx.firmInvitation.findFirst({ where: { organizationId: input.organizationId, email: input.email, status: 'PENDING' } });
+          const seat = seatRefusal(input.role, await staffSeatsIn(tx, input.organizationId, input.at, live?.id ?? null), input.maxStaff);
+          if (seat) return seat;
+          if (live) {
+            const renewed = toFirmInvitation(
+              await tx.firmInvitation.update({
+                where: { id: live.id },
+                data: { role: input.role, locale: input.locale, invitedByUserId: input.invitedByUserId, tokenDigest: input.tokenDigest, expiresAt: input.expiresAt },
+              }),
+            );
+            await writeAudit(tx, input.auditFor(renewed), input.at);
+            return { kind: 'renewed' as const, invitation: renewed };
+          }
+          const created = toFirmInvitation(
+            await tx.firmInvitation.create({
+              data: {
+                organizationId: input.organizationId,
+                email: input.email,
+                role: input.role,
+                locale: input.locale,
+                invitedByUserId: input.invitedByUserId,
+                tokenDigest: input.tokenDigest,
+                status: 'PENDING',
+                expiresAt: input.expiresAt,
+                createdAt: input.at,
+              },
+            }),
+          );
+          await writeAudit(tx, input.auditFor(created), input.at);
+          return { kind: 'created' as const, invitation: created };
+        }),
+      ),
+    resend: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, input.organizationId);
+          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          const found = await tx.firmInvitation.findFirst({ where: { id: input.invitationId, organizationId: input.organizationId, status: 'PENDING' } });
+          if (!organization || !found) return { kind: 'not_found' as const };
+          const team = teamRefusal(organization);
+          if (team) return team;
+          const seat = seatRefusal(found.role, await staffSeatsIn(tx, input.organizationId, input.at, found.id), input.maxStaff);
+          if (seat) return seat;
+          const invitation = toFirmInvitation(await tx.firmInvitation.update({ where: { id: found.id }, data: { tokenDigest: input.tokenDigest, expiresAt: input.expiresAt } }));
+          await writeAudit(tx, input.auditFor(invitation), input.at);
+          return { kind: 'resent' as const, invitation };
+        }),
+      ),
+    revoke: ({ organizationId, invitationId, at, auditFor }) =>
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.firmInvitation.updateMany({ where: { id: invitationId, organizationId, status: 'PENDING' }, data: { status: 'REVOKED', decidedAt: at } });
+        if (count === 0) return null;
+        const invitation = toFirmInvitation(await tx.firmInvitation.findUniqueOrThrow({ where: { id: invitationId } }));
+        await writeAudit(tx, auditFor(invitation), at);
+        return invitation;
+      }),
+    listPending: async (organizationId) =>
+      (await this.prisma.firmInvitation.findMany({ where: { organizationId, status: 'PENDING' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toFirmInvitation),
+    listPendingForEmail: async (email, at) =>
+      (await this.prisma.firmInvitation.findMany({ where: { email, status: 'PENDING', expiresAt: { gt: at } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toFirmInvitation),
+    findById: async (id) => mapNullable(await this.prisma.firmInvitation.findUnique({ where: { id } }), toFirmInvitation),
+    findByDigest: async (tokenDigest) => mapNullable(await this.prisma.firmInvitation.findUnique({ where: { tokenDigest } }), toFirmInvitation),
+    decide: async ({ invitationId, userId, decision, at, auditFor }) => {
+      const first = await this.prisma.firmInvitation.findUnique({ where: { id: invitationId }, select: { organizationId: true } });
+      if (!first) return { kind: 'not_found' };
+      return translate(() =>
+        this.prisma.$transaction(async (tx): Promise<DecideFirmInvitationResult> => {
+          await lockOrganization(tx, first.organizationId);
+          const found = await tx.firmInvitation.findUnique({ where: { id: invitationId } });
+          const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+          const organization = await tx.organization.findUnique({ where: { id: first.organizationId } });
+          if (!found || !person || !organization) return { kind: 'not_found' };
+          if (person.email !== found.email) return { kind: 'email_mismatch' };
+          const dead = invitationDeadState(found, at);
+          if (dead) return { kind: 'unusable', state: dead };
+          if (decision === 'decline') {
+            const declined = toFirmInvitation(await tx.firmInvitation.update({ where: { id: found.id }, data: { status: 'DECLINED', decidedAt: at, decidedByUserId: userId } }));
+            await writeAudit(tx, auditFor(declined), at);
+            return { kind: 'declined', invitation: declined };
+          }
+          const team = teamRefusal(organization);
+          if (team) return team;
+          const key = { userId_organizationId: { userId, organizationId: found.organizationId } };
+          const membership = (await tx.membership.findUnique({ where: key })) ?? (await tx.membership.create({ data: { userId, organizationId: found.organizationId, role: found.role, createdAt: at } }));
+          const accepted = toFirmInvitation(await tx.firmInvitation.update({ where: { id: found.id }, data: { status: 'ACCEPTED', decidedAt: at, decidedByUserId: userId } }));
+          await writeAudit(tx, auditFor(accepted), at);
+          return { kind: 'accepted', invitation: accepted, membership: toMembership(membership) };
+        }),
+      );
+    },
+    signup: async (input) => {
+      try {
+        return await translate(() =>
+          this.prisma.$transaction(async (tx) => {
+            const found = await tx.firmInvitation.findUnique({ where: { tokenDigest: input.tokenDigest } });
+            if (!found) return { kind: 'unusable' as const };
+            // Serialised with self-service signup and the accountant invite for the same address (MUT-366 D12).
+            await lockSignupAddress(tx, found.email);
+            if (invitationDeadState(found, input.at)) return { kind: 'unusable' as const };
+            if (await tx.user.findUnique({ where: { email: found.email }, select: { id: true } })) return { kind: 'account_exists' as const };
+            const { user, personalOrganization } = await insertPerson(tx, {
+              email: found.email,
+              displayName: input.displayName,
+              passwordHash: input.passwordHash,
+              locale: found.locale as UserLocale,
+              personal: input.personal,
+              at: input.at,
+              status: 'ACTIVE',
+              emailVerifiedAt: input.at,
+              // The firm is the payer: the invitee's own personal profile starts with no trial, like the accountant invite.
+              trialStartedAt: null,
+            });
+            await insertTermsAcceptance(tx, user.id, input.terms, input.at);
+            const invitation = toFirmInvitation(found);
+            await writeAudit(tx, input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, invitation }), input.at);
+            return { kind: 'created' as const, user, personalOrganization, invitation };
+          }),
+        );
+      } catch (err) {
+        // The operator or a signup created this address's account between our check and our insert.
+        if (err instanceof UniqueViolation && err.constraint.includes('email')) return { kind: 'account_exists' };
+        throw err;
+      }
+    },
   };
 
   /** MUT-559 (ADR-245). The two partial unique indexes (migration) back the checks below against a race. */
@@ -2669,6 +2819,22 @@ export class PrismaLedgerStore implements LedgerStore {
           const row = await tx.membership.update({ where: key, data: { role: input.role } });
           await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
           return { kind: 'updated' as const, membership: toMembership(row), from: current };
+        }),
+      ),
+    // MUT-306: the same row lock as setRole, so a removal and a role change can't both pass the owner count.
+    removeMember: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, input.organizationId);
+          const organization = await tx.organization.findUnique({ where: { id: input.organizationId } });
+          if (!organization) return { kind: 'not_found' as const };
+          const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
+          const current = members.find((m) => m.userId === input.userId)?.role ?? null;
+          const refusal = removeMemberRefusal(organization, input.userId, current, members.filter((m) => m.role === 'OWNER').length);
+          if (refusal) return refusal;
+          await tx.membership.deleteMany({ where: { userId: input.userId, organizationId: input.organizationId } });
+          await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: current! } }], input.at) });
+          return { kind: 'removed' as const, role: current! };
         }),
       ),
     listOwnersOf: async (organizationIds) => {
@@ -5805,6 +5971,36 @@ function toVatPeriodRecord(row: Prisma.VatPeriodRecordGetPayload<object>): VatPe
     reviewedByUserId: row.reviewedByUserId,
     note: row.note,
   };
+}
+
+function toFirmInvitation(row: Prisma.FirmInvitationGetPayload<object>): FirmInvitationRecord {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    email: row.email,
+    role: row.role,
+    locale: row.locale as UserLocale,
+    invitedByUserId: row.invitedByUserId,
+    tokenDigest: row.tokenDigest,
+    status: row.status,
+    expiresAt: row.expiresAt,
+    createdAt: row.createdAt,
+    decidedAt: row.decidedAt,
+    decidedByUserId: row.decidedByUserId,
+  };
+}
+
+/** MUT-306: the firm's staff seats in use at `at`, read inside the transaction that holds the firm's row lock. */
+async function staffSeatsIn(tx: Prisma.TransactionClient, organizationId: string, at: Date, exceptInvitationId: string | null): Promise<number> {
+  const [members, invitations] = await Promise.all([
+    tx.membership.findMany({ where: { organizationId }, select: { role: true } }),
+    tx.firmInvitation.findMany({ where: { organizationId, status: 'PENDING', expiresAt: { gt: at } }, select: { id: true, role: true, status: true, expiresAt: true } }),
+  ]);
+  return staffSeatsUsed(members.map((m) => m.role), invitations, at, exceptInvitationId);
+}
+
+async function writeAudit(tx: Prisma.TransactionClient, audit: readonly AuditEventInput[], at: Date): Promise<void> {
+  if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
 }
 
 function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>): AccountantGrantRecord {

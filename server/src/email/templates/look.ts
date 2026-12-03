@@ -103,6 +103,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'comeback-offer': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
   // MUT-559: an owner shares a profile with their accountant.
   'accountant-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-306: an owner invites a person into their firm (existing art).
+  'firm-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-765: an account an accountant set up, and its cancelled link; MUT-767's day 3/10/30/53 reminders are this same
   // customer-setup mail. Headers: Claude Design, 2026-11-27.
   'customer-setup': { mood: 'hello', header: 'customer-setup', chip: 'edit' },

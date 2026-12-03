@@ -247,6 +247,8 @@ model Organization {
 
   /// MUT-559 (ADR-245): accountants invited to read this profile.
   accountantGrants   AccountantGrant[]
+  /// MUT-306: staff invited to this firm (pending until accepted; the membership is created on accept).
+  firmInvitations    FirmInvitation[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
   shareLinks         ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
@@ -487,6 +489,9 @@ model User {
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
   accountantGrants       AccountantGrant[]        @relation("AccountantGrants")
   accountantInvitesSent  AccountantGrant[]        @relation("AccountantInvitesSent")
+  /// MUT-306: firm invitations this person sent as an owner, and those they accepted or declined.
+  firmInvitationsSent    FirmInvitation[]         @relation("FirmInvitationsSent")
+  firmInvitationsDecided FirmInvitation[]         @relation("FirmInvitationsDecided")
   /// MUT-560 (ADR-247): the share links this person created as an owner.
   shareLinksCreated      ShareLink[]              @relation("ShareLinksCreated")
   /// MUT-665: the statement links this person created as an owner.
@@ -2601,6 +2606,50 @@ model AccountantGrant {
   @@index([organizationId])
   @@index([accountantUserId, status])
   @@map("accountant_grants")
+}
+
+/// MUT-306 (ADR-099 amendment "invites"): where a firm invitation stands. EXPIRED is written only when a new invite
+/// to the same address replaces an expired PENDING one; otherwise expiry is read from `expiresAt`.
+enum FirmInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
+}
+
+/// MUT-306 (firm-books D3, D10): an owner invites a person by email, with a role, into a firm. The invitation is the
+/// pending state: no Membership exists until the invitee accepts. The link (token in the fragment) is mailed only to
+/// `email`; only the token's HMAC digest is stored, and it stays on the row so a used or revoked link can say so. It
+/// never creates a setup or reset link: a new address creates its account through the invitation itself.
+model FirmInvitation {
+  id              String               @id @default(uuid()) @db.Uuid
+  organizationId  String               @db.Uuid
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Normalised (trim, NFKC, lower-case), like users.email.
+  email           String
+  role            MembershipRole
+  /// 'en' | 'ar' | 'he': the mail's language (the inviter's), and the account's when the invitee signs up from it.
+  locale          String               @db.VarChar(5)
+  /// The owner who invited; SET NULL when their account is deleted.
+  invitedByUserId String?              @db.Uuid
+  invitedBy       User?                @relation("FirmInvitationsSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  /// HMAC of the token with the session pepper (auth/sessions.ts sessionDigest). A resend replaces it.
+  tokenDigest     String               @unique @db.VarChar(64)
+  status          FirmInvitationStatus @default(PENDING)
+  /// createdAt (or the last resend) + 7 days.
+  expiresAt       DateTime
+  createdAt       DateTime
+  /// When it was accepted, declined, revoked or marked expired.
+  decidedAt       DateTime?
+  /// Who accepted or declined it; SET NULL when their account is deleted.
+  decidedByUserId String?              @db.Uuid
+  decidedBy       User?                @relation("FirmInvitationsDecided", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  /// One PENDING invitation per firm and address: a partial unique index in the migration (Prisma can't express it).
+  @@index([organizationId, status])
+  @@index([email, status])
+  @@map("firm_invitations")
 }
 
 /// MUT-560 (ADR-247): which money dates a share link shows. Resolved once at creation into periodFrom/periodTo

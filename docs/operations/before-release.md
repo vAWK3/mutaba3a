@@ -408,6 +408,11 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
+## MUT-306: firm invitations, members and roles (API 1.251.0-mut306, ADR-099 amendment "invites")
+- **Migration** `20261203150000_mut306_firm_invitations` (additive: enum `FirmInvitationStatus`, table `firm_invitations`). Deploys with the API; an old revision never reads it.
+- **Portal route** `/firm-invite#<token>` is the invite mail's link; the page is MUT-1130. Until it ships, a mailed invite opens the portal's not-found page: ship the server and MUT-1130 together, or invite nobody before it.
+- **No flag, no env var.** `PLAN_LIMITS.members` (firm 5) is the code default; the operator can change it in Plan limits.
+
 ## MUT-1092: receipt content hash and upload batch id (API 1.245.0-mut1092, epic MUT-1055)
 - **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
 - **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.

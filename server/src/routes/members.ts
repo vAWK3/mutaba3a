@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { roleAllows, roleNotPermitted } from '../auth/firm-roles.js';
 import { sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { isLiveInvitation, teamRefusal } from '../firm.js';
 import { isMalafatFirm } from '../personal-profile.js';
 import type { LedgerStore, MalafatRole, MembershipRole } from '../repositories/ports.js';
 import { errorResponses } from './shared.js';
@@ -15,11 +16,20 @@ import { PERSON } from './security.js';
 
 const MemberSchema = z
   .object({
-    name: z.string().openapi({ description: 'The person’s display name, or a pending seat’s email' }),
-    role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).nullable().openapi({ description: 'The MTB3A role; null for a seat nobody has claimed yet' }),
+    name: z.string().openapi({ description: 'The person’s display name, or a pending seat’s or invitation’s email' }),
+    role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']).nullable().openapi({ description: 'The MTB3A role (an invitation’s: the role it offers); null for a seat nobody has claimed yet' }),
     malafatRole: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).nullable(),
-    pending: z.boolean().openapi({ description: 'Malafat lists them, but they have not signed in to MTB3A yet' }),
+    pending: z.boolean().openapi({ description: 'Malafat lists them but they have not signed in to MTB3A yet, or an invitation not yet accepted' }),
     you: z.boolean(),
+    /** MUT-306: a member (or a Malafat seat), or an owner’s pending invitation. Additive since 1.251.0-mut306. */
+    kind: z.enum(['member', 'invitation']).optional(),
+    /** MUT-306: the member’s user id (PATCH and DELETE /v1/members/{userId}); null for a pending seat or an invitation. Additive since 1.251.0-mut306. */
+    userId: z.string().uuid().nullable().optional(),
+    /** MUT-306: an invitation’s id (resend, revoke) and when its link stops working; null for a member. Additive since 1.251.0-mut306. */
+    invitationId: z.string().uuid().nullable().optional(),
+    expiresAt: z.string().datetime().nullable().optional(),
+    /** MUT-306: an invitation past its 7 days (Resend, or Revoke to free its seat). Additive since 1.251.0-mut306. */
+    expired: z.boolean().optional(),
   })
   .openapi('ProfileMember');
 
@@ -35,8 +45,8 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       method: 'get',
       path: '/v1/members',
       tags: ['Profiles'],
-      summary: 'Who is on this profile, read-only (MUT-596)',
-      description: 'On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305).',
+      summary: 'Who is on this profile (MUT-596); a firm owner also sees pending invitations (MUT-306)',
+      description: 'On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included).',
       security: PERSON,
       responses: { 200: { description: 'Members', content: { 'application/json': { schema: MembersSchema } } }, ...errorResponses },
     }),
@@ -47,8 +57,25 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const nameOf = async (userId: string) => (await store.users.getById(userId))?.displayName ?? '';
       if (!isMalafatFirm(organization)) {
         const memberships = await store.memberships.listByOrganization(organization.id);
-        const items: Member[] = await Promise.all(memberships.map(async (m) => ({ name: await nameOf(m.userId), role: m.role, malafatRole: null, pending: false, you: m.userId === user.id })));
-        return c.json({ managedInMalafat: false, items: inListOrder(items) }, 200);
+        const items: Member[] = await Promise.all(
+          memberships.map(async (m) => ({ name: await nameOf(m.userId), role: m.role, malafatRole: null, pending: false, you: m.userId === user.id, kind: 'member' as const, userId: m.userId, invitationId: null, expiresAt: null })),
+        );
+        // MUT-306: the firm's OWNER also sees its pending invitations, expired ones included (Resend or Revoke).
+        const now = c.get('now')();
+        const invitations = firmRole === 'OWNER' && teamRefusal(organization) === null ? await store.firmInvitations.listPending(organization.id) : [];
+        const invited: Member[] = invitations.map((i) => ({
+          name: i.email,
+          role: i.role,
+          malafatRole: null,
+          pending: true,
+          you: false,
+          kind: 'invitation' as const,
+          userId: null,
+          invitationId: i.id,
+          expiresAt: i.expiresAt.toISOString(),
+          expired: !isLiveInvitation(i, now),
+        }));
+        return c.json({ managedInMalafat: false, items: [...inListOrder(items), ...inListOrder(invited)] }, 200);
       }
       const [seats, memberships] = await Promise.all([store.externalIdentities.listByOrganization(organization.id), store.memberships.listByOrganization(organization.id)]);
       const roleOf = new Map<string, MembershipRole>(memberships.map((m) => [m.userId, m.role]));
@@ -59,6 +86,10 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           malafatRole: s.malafatRole as MalafatRole,
           pending: s.userId === null,
           you: s.userId === user.id,
+          kind: 'member' as const,
+          userId: s.userId,
+          invitationId: null,
+          expiresAt: null,
         })),
       );
       return c.json({ managedInMalafat: true, items: inListOrder(items) }, 200);
