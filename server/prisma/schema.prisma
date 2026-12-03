@@ -278,6 +278,11 @@ model Organization {
   accountantMessages AccountantMessage[]
   /// MUT-1073: the emails forwarded into this profile (outcome rows, held mail, the originals of emailed receipts).
   inboundEmails    InboundEmail[]
+  /// MUT-1060 (epic MUT-1055, ADR-432): the books check's runs, findings, dismissals and Fix-all batches.
+  booksCheckRuns       BooksCheckRun[]
+  booksCheckFindings   BooksCheckFinding[]
+  booksCheckDismissals BooksCheckDismissal[]
+  booksCheckFixAlls    BooksCheckFixAll[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills              Bill[]
   billPayments       BillPayment[]
@@ -565,6 +570,11 @@ model User {
   billingInvoices        BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers         ConsentAnswer[]
+  /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
+  booksCheckRunsRequested BooksCheckRun[]       @relation("BooksCheckRunRequestedBy")
+  booksCheckFindingsApplied BooksCheckFinding[] @relation("BooksCheckFindingAppliedBy")
+  booksCheckDismissals    BooksCheckDismissal[] @relation("BooksCheckDismissedBy")
+  booksCheckFixAlls       BooksCheckFixAll[]    @relation("BooksCheckFixAllBy")
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -4102,4 +4112,97 @@ model Payslip {
   @@index([employeeId, month])
   @@index([organizationId, month])
   @@map("payslips")
+}
+
+/// MUT-1060 (epic MUT-1055, ADR-432): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE,
+/// `status` RUNNING | DONE | FAILED (closed in code). `counts` = `{ byRule, exact, suggested, fxSkipped }`: numbers only,
+/// never amounts or names. One run per upload batch: the partial unique index on (organizationId, uploadBatchId) WHERE
+/// uploadBatchId IS NOT NULL is raw SQL in the migration (Prisma can't express a partial index).
+model BooksCheckRun {
+  id                String       @id @default(uuid()) @db.Uuid
+  organizationId    String       @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  trigger           String       @db.VarChar(16)
+  uploadBatchId     String?      @db.Uuid
+  status            String       @db.VarChar(8)
+  engineVersion     Int
+  counts            Json?
+  startedAt         DateTime
+  finishedAt        DateTime?
+  requestedByUserId String?      @db.Uuid
+  requestedBy       User?        @relation("BooksCheckRunRequestedBy", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+
+  findings BooksCheckFinding[]
+  fixAlls  BooksCheckFixAll[]
+
+  /// The latest DONE run of a profile, and whether one is RUNNING.
+  @@index([organizationId, status, startedAt(sort: Desc)])
+  @@map("books_check_runs")
+}
+
+/// MUT-1060 (ADR-432): one finding of a run. `rule` R1..R7, `confidence` EXACT | SUGGESTED, `status` OPEN | APPLIED |
+/// DISMISSED | STALE | UNDONE (closed in code). `subjectKey` is stable across runs; `dataFingerprint` is the sha256 of the
+/// involved records' `id:version` list. `refs` = `{ receiptIds, expenseIds, candidates: [{ expenseId, score }] }`.
+/// `subjectOn` is the day the finding is about (the receipt's or expense's date), for the month counts.
+model BooksCheckFinding {
+  id               String       @id @default(uuid()) @db.Uuid
+  runId            String       @db.Uuid
+  run              BooksCheckRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rule             String       @db.VarChar(4)
+  confidence       String       @db.VarChar(10)
+  subjectKey       String       @db.VarChar(200)
+  dataFingerprint  String       @db.Char(64)
+  subjectOn        String?      @db.VarChar(10)
+  refs             Json
+  action           String       @db.VarChar(20)
+  actionArgs       Json
+  status           String       @db.VarChar(10)
+  appliedAt        DateTime?
+  appliedByUserId  String?      @db.Uuid
+  appliedBy        User?        @relation("BooksCheckFindingAppliedBy", fields: [appliedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-1094: the operation and the before-values that undo an apply.
+  inverse          Json?
+  fixAllId         String?      @db.Uuid
+  fixAll           BooksCheckFixAll? @relation(fields: [fixAllId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, runId, status])
+  @@index([runId])
+  @@index([fixAllId])
+  @@map("books_check_findings")
+}
+
+/// MUT-1060 (ADR-432): a dismissed finding stays dismissed while the data it was about is unchanged (same fingerprint).
+model BooksCheckDismissal {
+  organizationId    String       @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  subjectKey        String       @db.VarChar(200)
+  dataFingerprint   String       @db.Char(64)
+  dismissedByUserId String?      @db.Uuid
+  dismissedBy       User?        @relation("BooksCheckDismissedBy", fields: [dismissedByUserId], references: [id], onDelete: SetNull)
+  dismissedAt       DateTime
+
+  @@id([organizationId, subjectKey])
+  @@map("books_check_dismissals")
+}
+
+/// MUT-1060 (ADR-432; used by MUT-1094): one "Fix all exact" over a run, undone as one.
+model BooksCheckFixAll {
+  id              String        @id @default(uuid()) @db.Uuid
+  runId           String        @db.Uuid
+  run             BooksCheckRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  organizationId  String        @db.Uuid
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  appliedByUserId String?       @db.Uuid
+  appliedBy       User?         @relation("BooksCheckFixAllBy", fields: [appliedByUserId], references: [id], onDelete: SetNull)
+  appliedAt       DateTime
+  undoneAt        DateTime?
+  findingIds      Json
+
+  findings BooksCheckFinding[]
+
+  @@index([organizationId, appliedAt(sort: Desc)])
+  @@index([runId])
+  @@map("books_check_fix_alls")
 }

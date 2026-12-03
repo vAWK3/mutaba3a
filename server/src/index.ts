@@ -299,6 +299,8 @@ const app = createApp({
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
+  // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
+  booksCheck: config.BOOKS_CHECK ? { fx: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS } } : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.

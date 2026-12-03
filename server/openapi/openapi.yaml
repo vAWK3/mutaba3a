@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.285.0-mut1170
+  version: 1.286.0-mut1060
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -431,6 +431,16 @@ components:
             - soloTrialOffer
         receiptAi:
           $ref: "#/components/schemas/ReceiptAi"
+        booksCheck:
+          type: object
+          properties:
+            access:
+              type: string
+              enum:
+                - full
+                - counts
+          required:
+            - access
         unreadAccountantMessages:
           type: integer
         securityAlerts:
@@ -8562,6 +8572,240 @@ components:
       required:
         - waived
       additionalProperties: false
+    BooksCheckRunResponse:
+      type: object
+      properties:
+        run:
+          $ref: "#/components/schemas/BooksCheckRun"
+      required:
+        - run
+    BooksCheckRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        trigger:
+          type: string
+          enum:
+            - BATCH
+            - ON_DEMAND
+            - MONTH_CLOSE
+        status:
+          type: string
+          enum:
+            - RUNNING
+            - DONE
+            - FAILED
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          nullable: true
+          format: date-time
+        counts:
+          type: object
+          nullable: true
+          properties:
+            byRule:
+              $ref: "#/components/schemas/BooksCheckCountsByRule"
+            exact:
+              type: integer
+            suggested:
+              type: integer
+          required:
+            - byRule
+            - exact
+            - suggested
+      required:
+        - id
+        - trigger
+        - status
+        - startedAt
+        - finishedAt
+        - counts
+    BooksCheckCountsByRule:
+      type: object
+      properties:
+        R1:
+          type: integer
+        R2:
+          type: integer
+        R3:
+          type: integer
+        R4:
+          type: integer
+        R5:
+          type: integer
+        R6:
+          type: integer
+        R7:
+          type: integer
+      required:
+        - R1
+        - R2
+        - R3
+        - R4
+        - R5
+        - R6
+        - R7
+    BooksCheckLatest:
+      type: object
+      properties:
+        access:
+          type: string
+          enum:
+            - full
+            - counts
+        nextPlan:
+          type: string
+          nullable: true
+          enum:
+            - solo
+            - business
+            - firm
+            - null
+          description: The plan that opens findings and fixes; null with full access.
+        run:
+          allOf:
+            - $ref: "#/components/schemas/BooksCheckRun"
+            - nullable: true
+              description: The latest finished run; null before the first.
+        running:
+          type: boolean
+          description: A run is going now.
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksCheckFinding"
+          description: Open findings, by rule; only with full access.
+      required:
+        - access
+        - nextPlan
+        - run
+        - running
+    BooksCheckFinding:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        rule:
+          $ref: "#/components/schemas/BooksCheckRule"
+        confidence:
+          type: string
+          enum:
+            - EXACT
+            - SUGGESTED
+          description: Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).
+        action:
+          $ref: "#/components/schemas/BooksCheckAction"
+        actionArgs:
+          type: object
+          additionalProperties:
+            anyOf:
+              - type: string
+              - type: number
+              - type: array
+                items:
+                  type: string
+              - nullable: true
+          description: Ids and field values the action needs.
+        receiptIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        expenseIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksCheckCandidate"
+        subjectOn:
+          type: string
+          nullable: true
+          format: date
+          description: The day the finding is about.
+      required:
+        - id
+        - rule
+        - confidence
+        - action
+        - actionArgs
+        - receiptIds
+        - expenseIds
+        - candidates
+        - subjectOn
+    BooksCheckRule:
+      type: string
+      enum:
+        - R1
+        - R2
+        - R3
+        - R4
+        - R5
+        - R6
+        - R7
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality
+    BooksCheckAction:
+      type: string
+      enum:
+        - DELETE_COPY
+        - FILE_TOGETHER
+        - REVIEW
+        - ADD_RECEIPT
+        - FILE_ONTO
+        - DELETE_EXTRA
+        - SET_FIELD
+        - OPEN_EXPENSE
+    BooksCheckCandidate:
+      type: object
+      properties:
+        expenseId:
+          type: string
+          format: uuid
+        score:
+          type: number
+        amountMatch:
+          type: string
+          enum:
+            - exact
+            - conversion
+            - notes
+            - slip
+            - fx
+      required:
+        - expenseId
+        - score
+        - amountMatch
+      description: An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT.
+    BooksCheckMonthCounts:
+      type: object
+      properties:
+        access:
+          type: string
+          enum:
+            - full
+            - counts
+        month:
+          type: string
+        run:
+          allOf:
+            - $ref: "#/components/schemas/BooksCheckRun"
+            - nullable: true
+        counts:
+          $ref: "#/components/schemas/BooksCheckCountsByRule"
+      required:
+        - access
+        - month
+        - run
+        - counts
+      description: Open findings of the latest run about that month, per rule. Zero everywhere before the first run.
     Customer:
       type: object
       properties:
@@ -18263,10 +18507,37 @@ components:
         - $ref: "#/components/schemas/ExpenseReceipt"
         - type: object
           properties:
+            checks:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReceiptCheck"
+              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
             expense:
               $ref: "#/components/schemas/LinkedExpenseSummary"
           required:
             - expense
+    ReceiptCheck:
+      type: object
+      properties:
+        rule:
+          $ref: "#/components/schemas/BooksCheckRule"
+        findingId:
+          type: string
+          format: uuid
+        confidence:
+          type: string
+          enum:
+            - EXACT
+            - SUGGESTED
+        action:
+          $ref: "#/components/schemas/BooksCheckAction"
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksCheckCandidate"
+      required:
+        - rule
+      description: "MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only."
     LinkedExpenseSummary:
       type: object
       nullable: true
@@ -18315,6 +18586,11 @@ components:
         - $ref: "#/components/schemas/ExpenseReceipt"
         - type: object
           properties:
+            checks:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReceiptCheck"
+              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
             vendorDefaults:
               $ref: "#/components/schemas/ReceiptVendorDefaults"
             allocationNumberExpected:
@@ -33390,6 +33666,129 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books-check/runs:
+    post:
+      tags:
+        - Books check
+      summary: Run the books check on this profile now (MUT-1060)
+      description: "Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "201":
+          description: Ran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckRunResponse"
+        "202":
+          description: A run is already going
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckRunResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books-check/latest:
+    get:
+      tags:
+        - Books check
+      summary: The latest books-check report (MUT-1060)
+      description: "`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckLatest"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books-check/counts:
+    get:
+      tags:
+        - Books check
+      summary: One month’s open books-check findings per rule (MUT-1060, for MUT-971)
+      description: Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            example: 2026-11
+            description: YYYY-MM
+          required: true
+          description: YYYY-MM
+          name: month
+          in: query
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckMonthCounts"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

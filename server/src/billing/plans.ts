@@ -116,14 +116,16 @@ export interface PlanFeatures {
   taxAuthority: boolean;
   /** MUT-992 (epic MUT-989): employees, their documents and payslips. On every plan for now (the PAYROLL flag decides). */
   payroll: boolean;
+  /** MUT-1060 (epic MUT-1055, D9): the books check's findings and fixes. Without it, counts only (a running trial too). */
+  booksCheck: boolean;
 }
 
 export const PLAN_FEATURES: Readonly<Record<AnyPlanName, Readonly<PlanFeatures>>> = {
-  starter: { taxAuthority: false, payroll: true },
-  solo: { taxAuthority: true, payroll: true },
-  business: { taxAuthority: true, payroll: true },
-  firm: { taxAuthority: true, payroll: true },
-  freelancer: { taxAuthority: true, payroll: true },
+  starter: { taxAuthority: false, payroll: true, booksCheck: false },
+  solo: { taxAuthority: true, payroll: true, booksCheck: true },
+  business: { taxAuthority: true, payroll: true, booksCheck: true },
+  firm: { taxAuthority: true, payroll: true, booksCheck: true },
+  freelancer: { taxAuthority: true, payroll: true, booksCheck: true },
 };
 
 /** The cheapest plan on sale that includes the feature (the upgrade a refusal offers); null when none does. */

@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { ENGINE_VERSION, type Finding, type RunCounts } from '../../books-check/types.js';
+import { vendorNameKey } from '../../vendors/keys.js';
+import type { CreateExpenseInput, LedgerStore } from '../ports.js';
+
+/**
+ * MUT-1060 storage contract (ADR-432): what a run reads (live READY receipts To review or recent or on an expense in the
+ * window, live expenses and conversions in the window, vendors with their name keys) and how runs are kept: one RUNNING
+ * run per profile (a stale one is given up on), one run per upload batch, findings land with DONE and stale the earlier
+ * run's open ones, `latest` and the receipts' open findings read the newest DONE run only. Run against both stores.
+ */
+export function describeLedgerStoreBooksCheckContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+  const unique = () => Math.random().toString(36).slice(2, 10);
+  const T0 = new Date(Date.UTC(2032, 0, 1 + Math.floor(Math.random() * 200), 9, 0, 0));
+  const plus = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
+  const counts: RunCounts = { byRule: { R1: 0, R2: 0, R3: 0, R4: 0, R5: 1, R6: 0, R7: 0 }, exact: 1, suggested: 0, fxSkipped: 0 };
+
+  async function profile(store: LedgerStore) {
+    const { user, personalOrganization } = await store.users.create({
+      email: `books-${unique()}@shop${unique()}.ps`,
+      displayName: 'Rana',
+      passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA',
+      locale: 'ar',
+      personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+      at: T0,
+    });
+    return { userId: user.id, organizationId: personalOrganization.id };
+  }
+
+  const expenseInput = (organizationId: string, userId: string, over: Partial<CreateExpenseInput> = {}): CreateExpenseInput => ({
+    organizationId,
+    occurredOn: '2032-01-05',
+    amountMinor: 1500n,
+    currency: 'ILS',
+    title: null,
+    vendor: null,
+    categoryId: null,
+    customerId: null,
+    projectId: null,
+    notes: null,
+    createdByUserId: userId,
+    vatTreatment: null,
+    vatRateBasisPoints: null,
+    netMinor: null,
+    vatMinor: null,
+    allocationNumber: null,
+    ...over,
+  });
+
+  async function readyReceipt(store: LedgerStore, organizationId: string, userId: string, expenseId: string | null, at: Date) {
+    const r = await store.expenseReceipts.create({ organizationId, expenseId, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2032-01-05', uploadedByUserId: userId, requestId: null }, at);
+    return (await store.expenseReceipts.complete(organizationId, r.id, at))!;
+  }
+
+  const finding = (subjectKey: string, receiptIds: string[]): Finding => ({
+    rule: 'R5',
+    confidence: 'EXACT',
+    subjectKey,
+    dataFingerprint: 'f'.repeat(64),
+    subjectOn: '2032-01-05',
+    refs: { receiptIds, expenseIds: [], candidates: [] },
+    action: 'FILE_ONTO',
+    actionArgs: { receiptId: receiptIds[0] ?? null, expenseId: null },
+  });
+
+  const start = (store: LedgerStore, organizationId: string, at: Date, uploadBatchId: string | null = null) =>
+    store.booksCheck.startRun({ organizationId, trigger: uploadBatchId ? 'BATCH' : 'ON_DEMAND', uploadBatchId, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: at }, new Date(at.getTime() - 5 * 60_000));
+
+  describe(`${name} LedgerStore books-check contract (MUT-1060)`, () => {
+    it('reads the window: To-review receipts, receipts on expenses in it, live expenses and conversions, vendors with name keys', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const inside = await store.expenses.create(expenseInput(organizationId, userId, { occurredOn: '2032-01-05' }), T0);
+      const outside = await store.expenses.create(expenseInput(organizationId, userId, { occurredOn: '2030-01-05' }), T0);
+      const deleted = await store.expenses.create(expenseInput(organizationId, userId), T0);
+      await store.expenses.softDelete(organizationId, deleted.id, T0, 'unlink');
+      const toReview = await readyReceipt(store, organizationId, userId, null, T0);
+      const onInside = await readyReceipt(store, organizationId, userId, inside.id, T0);
+      const unfinished = await store.expenseReceipts.create({ organizationId, expenseId: null, filename: 'x.pdf', mimeType: 'application/pdf', sizeBytes: 1, receivedOn: '2032-01-05', uploadedByUserId: userId, requestId: null }, T0);
+      await store.conversions.create({ organizationId, occurredOn: '2032-01-04', amountMinor: 100n, currency: 'ILS', toAmountMinor: 27n, toCurrency: 'USD', notes: null, createdByUserId: userId }, T0);
+      await store.vendors.resolve({ organizationId, name: 'The Corner Café Ltd', registrationNo: '514123456' }, T0);
+
+      const rows = await store.booksCheck.snapshot(organizationId, { expensesFrom: '2031-01-01', conversionsFrom: '2031-01-01', receiptsCreatedSince: plus(60) });
+      expect(rows.expenses.map((e) => e.id)).toEqual([inside.id]);
+      expect(rows.receipts.map((r) => r.id).sort()).toEqual([toReview.id, onInside.id].sort());
+      expect(rows.receipts.map((r) => r.id)).not.toContain(unfinished.id);
+      expect(rows.conversions).toHaveLength(1);
+      expect(rows.vendors).toEqual([expect.objectContaining({ registrationKey: '514123456', nameKeys: [vendorNameKey('The Corner Café Ltd')] })]);
+      expect(outside.id).not.toBe(inside.id);
+      // Another profile's rows never appear.
+      const other = await profile(store);
+      expect((await store.booksCheck.snapshot(other.organizationId, { expensesFrom: '2031-01-01', conversionsFrom: '2031-01-01', receiptsCreatedSince: T0 })).receipts).toEqual([]);
+    });
+
+    it('one RUNNING run per profile; a stale one is given up on; one run per batch', async () => {
+      const store = await makeStore();
+      const { organizationId } = await profile(store);
+      const first = await start(store, organizationId, T0);
+      expect(first).toMatchObject({ created: true, run: { status: 'RUNNING', trigger: 'ON_DEMAND', engineVersion: ENGINE_VERSION } });
+      const again = await start(store, organizationId, plus(1));
+      expect(again).toEqual({ created: false, run: first.run });
+      const later = await start(store, organizationId, plus(10));
+      expect(later.created).toBe(true);
+      expect((await store.booksCheck.newestRun(organizationId))?.id).toBe(later.run.id);
+      expect(await store.booksCheck.finishRun(first.run.id, [], counts, plus(11))).toBeNull();
+
+      const batch = '0b0e5c2a-1d47-4d8f-9a3e-2f6c1b7d9e10';
+      await store.booksCheck.finishRun(later.run.id, [], counts, plus(11));
+      const b1 = await start(store, organizationId, plus(20), batch);
+      expect(b1.created).toBe(true);
+      await store.booksCheck.finishRun(b1.run.id, [], counts, plus(21));
+      expect(await start(store, organizationId, plus(30), batch)).toMatchObject({ created: false, run: { id: b1.run.id, status: 'DONE' } });
+    });
+
+    it('a finished run replaces the report: its findings are OPEN, the earlier ones STALE; a failed run changes nothing', async () => {
+      const store = await makeStore();
+      const { organizationId } = await profile(store);
+      expect(await store.booksCheck.latest(organizationId)).toBeNull();
+      const one = await start(store, organizationId, T0);
+      const done = await store.booksCheck.finishRun(one.run.id, [finding('R5:b', ['rb']), finding('R5:a', ['ra'])], counts, plus(1));
+      expect(done).toMatchObject({ status: 'DONE', counts, finishedAt: plus(1) });
+      const latest = await store.booksCheck.latest(organizationId);
+      expect(latest?.findings.map((f) => [f.subjectKey, f.status])).toEqual([
+        ['R5:a', 'OPEN'],
+        ['R5:b', 'OPEN'],
+      ]);
+      expect(latest?.findings[0]).toMatchObject({ rule: 'R5', confidence: 'EXACT', refs: { receiptIds: ['ra'] }, actionArgs: { receiptId: 'ra', expenseId: null }, subjectOn: '2032-01-05' });
+
+      const failed = await start(store, organizationId, plus(2));
+      await store.booksCheck.failRun(failed.run.id, plus(3));
+      expect((await store.booksCheck.latest(organizationId))?.run.id).toBe(one.run.id);
+
+      const two = await start(store, organizationId, plus(4));
+      await store.booksCheck.finishRun(two.run.id, [finding('R5:c', ['rc'])], counts, plus(5));
+      const after = await store.booksCheck.latest(organizationId);
+      expect(after?.run.id).toBe(two.run.id);
+      expect(after?.findings.map((f) => f.subjectKey)).toEqual(['R5:c']);
+    });
+
+    it("a receipt's open findings come from the newest DONE run only", async () => {
+      const store = await makeStore();
+      const { organizationId } = await profile(store);
+      const one = await start(store, organizationId, T0);
+      await store.booksCheck.finishRun(one.run.id, [finding('R5:x', ['rx']), finding('R5:y', ['ry', 'rz'])], counts, plus(1));
+      expect((await store.booksCheck.openFindingsForReceipts(organizationId, ['rz', 'nope'])).map((f) => f.subjectKey)).toEqual(['R5:y']);
+      expect(await store.booksCheck.openFindingsForReceipts(organizationId, [])).toEqual([]);
+      const two = await start(store, organizationId, plus(2));
+      await store.booksCheck.finishRun(two.run.id, [], counts, plus(3));
+      expect(await store.booksCheck.openFindingsForReceipts(organizationId, ['rz', 'rx'])).toEqual([]);
+      expect(await store.booksCheck.dismissals(organizationId)).toEqual([]);
+    });
+  });
+}

@@ -13,6 +13,7 @@ import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
+import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
@@ -1550,6 +1551,15 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly planLimitsSeen = new Map<string, Date>();
 
   private readonly fxDailyRows = new Map<string, FxDailyRateRecord>();
+
+  /** MUT-1060 (ADR-432): the books check's runs, findings and dismissals, reading the ledger maps above. */
+  readonly booksCheck = new MemoryBooksCheck({
+    expenses: () => this.exps.values(),
+    receipts: () => this.expReceipts.values(),
+    conversions: () => this.convs.values(),
+    vendors: () => this.vendorMap.values(),
+    vendorNames: () => this.vendorNames.values(),
+  });
 
   /** MUT-1093: past ECB rates. */
   readonly fxDaily: FxDailyRateRepository = {
@@ -6421,6 +6431,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.consents.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.
       this.security.forgetPerson(userId);
+      // MUT-1060: their id leaves the books-check rows; a deleted profile's runs, findings and dismissals go.
+      this.booksCheck.forgetPerson(userId);
+      for (const id of deleted) this.booksCheck.forgetOrganization(id);
       for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);

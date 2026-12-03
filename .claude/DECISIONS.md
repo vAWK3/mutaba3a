@@ -8445,6 +8445,24 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 4. Only a session that can read the profile's issued documents gets `issued/` (the issuing routes' own gate, `issuingProfileOf`, and the `issuing:read` scope); the ticket carries it (`iss`), and the stream checks again (issuing still on, not Malafat's, not delegated). A share link never mints `documents`. The estimate gains `issued` (0 without access); over `PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments` (500) it is 422 PERIOD_TOO_LARGE.
 
 **Consequences.** Each document without a kept original costs one KMS signature and one time-stamp per download (about a second each with the TSA round trip), bounded by the 500 cap and streamed one at a time (memory: one PDF). The portal offers it later (MUT-1173); the phone's Documents row is MUT-1171.
+## ADR-432: Books Check Is a Deterministic Server Engine With Stored Findings (MUT-1060, epic MUT-1055)
+
+**Date**: 2026-12-03 · **Status**: Accepted (plan `.claude/designs/mut-1055/plan.md`, draft `adr-draft.md` there, which called it ADR-380 before that number was taken) · **Number**: ADR-432 (renumbered at merge, ADR-422 and ADR-431 were taken).
+
+**Context.** Receipts arrive in batches and are read by OCR (often with blank fields) while expenses are typed by hand. Nothing links the two, so approving a batch doubles expenses. The portal and the phone need the same answers.
+
+**Decision.**
+1. One server engine (`server/src/books-check/`) computes findings from a snapshot of one profile. It is pure and deterministic (same snapshot, same findings in the same order), with no LLM and no third-party call during a run: FX rates come from our own `fx_daily_rates` (MUT-1093), fetched before the run within a 2 s budget; a pair not in hand is skipped, never guessed.
+2. Rules R1–R7 (copies, one payment's two documents, unfiled receipt, expense without receipt, receipt ↔ expense, duplicate expenses, data quality), one file each. Rule code never imports Prisma.
+3. Two confidence levels. EXACT needs one candidate, the same amount in minor units (or a recorded conversion leg, or the original amount written in the expense's notes), the same vendor, a printed date, and no other receipt wanting that expense. Only EXACT findings of R1, R2 and R5 can be applied in bulk (MUT-1094); slips, FX matches, R3, R4, R6 and R7 are SUGGESTED.
+4. Findings are stored per run (`books_check_runs`, `books_check_findings`) with a stable `subjectKey` and a `dataFingerprint` (sha256 of the involved records' `id:version`); a new run marks the previous OPEN findings STALE; a dismissal (`books_check_dismissals`) holds while the fingerprint is unchanged. One run at a time per profile (advisory lock; a RUNNING run older than 5 minutes is given up on) and one per upload batch (partial unique index).
+5. Access is the profile payer's plan: Solo, Business, Firm (and legacy Freelancer, Malafat) get findings; Starter, no plan and a running trial get counts per rule only; a firm's SUBMITTER gets nothing. Views (portal, phone) only render findings and call the actions; they never match.
+6. Applying goes through the existing store methods and their invariants (If-Match versions, filing limits, bill-posted read-only), records its inverse, and undo refuses per item when the records moved (MUT-1094). Books-check deletes are soft with a deferred purge.
+7. `BOOKS_CHECK` turns it on; off, its routes answer 404, `/v1/me` has no `booksCheck` and receipts carry no `checks`.
+
+**Consequences.** Migration `20261205010000_mut1060_books_check` (four tables, additive). Logs carry ids, rule codes and counts only. Rule changes bump `ENGINE_VERSION`. MUT-971 reads `GET /v1/books-check/counts`; MUT-1053/1054 read receipts' `checks`; MUT-1061 starts a run when a batch finishes reading.
+
+---
 
 ## ADR-421: Linking Malafat to an Account With Two-Step Sign-In On Asks Its Second Step Before Consent (MUT-835, TD-324; amends ADR-274 decision 6)
 
