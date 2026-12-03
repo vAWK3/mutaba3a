@@ -56,7 +56,9 @@ if (!url) {
     // MUT-1065: the partner terms' status changes are product-wide; they name no profile (createdBy is a label, as plan_limit_changes).
     'partner_terms_status_changes',
     // MUT-581: paid invoices stay as payment truth with no person, card or payer (PURGE_USER_COLUMNS anonymize).
-    'billing_invoices']);
+    'billing_invoices',
+    // MUT-1112: a person's consent answers go with them (PURGE_USER_COLUMNS); the counters name no person and no time.
+    'consent_answers', 'consent_counts']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {

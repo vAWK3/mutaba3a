@@ -1,0 +1,134 @@
+import catalogFile from './catalog.json' with { type: 'json' };
+import type { ConsentRuleEntry } from './rules.js';
+
+/**
+ * MUT-1112 (epic MUT-1110, ADR-382): the one consent catalog. `catalog.json` beside this file is the canonical copy
+ * (the server's image carries only `server/src`); the portal imports it from here and the phone keeps a byte-identical
+ * copy pinned by sha256 (`scripts/__tests__/consent-catalog.test.ts`, the events.json pattern). How to add an ask or
+ * bump a version: `docs/consent/README.md`.
+ *
+ * Validated when this module loads, so a broken catalog stops the server at boot rather than answering wrongly.
+ */
+export const CONSENT_SCOPES = ['person', 'device'] as const;
+export const CONSENT_SURFACES = ['ios', 'android', 'portal'] as const;
+export const CONSENT_PERMISSIONS = ['notifications'] as const;
+/** Basel 2026-12-03: each list on a consent screen holds 3 to 4 items, never a paragraph. */
+export const CONSENT_LIST_MIN = 3;
+export const CONSENT_LIST_MAX = 4;
+
+export type ConsentScope = (typeof CONSENT_SCOPES)[number];
+export type ConsentSurface = (typeof CONSENT_SURFACES)[number];
+
+export interface ConsentEntry extends ConsentRuleEntry {
+  readonly id: string;
+  readonly scope: ConsentScope;
+  readonly permission?: (typeof CONSENT_PERMISSIONS)[number];
+  readonly surfaces: readonly ConsentSurface[];
+  readonly illustration: string;
+  readonly motif: string;
+  readonly strings: {
+    readonly title: string;
+    readonly taken: readonly string[];
+    readonly notTaken: readonly string[];
+    readonly accept: string;
+    readonly decline: string;
+  };
+}
+
+export interface ConsentCatalog {
+  readonly version: string;
+  readonly consents: readonly ConsentEntry[];
+}
+
+const ID = /^[a-z][a-z0-9_]{1,47}$/;
+const STRING_ID = /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$/;
+const ASSET_KEY = /^[a-z][a-z0-9_]*$/;
+const SEMVER = /^\d+\.\d+\.\d+$/;
+const ENTRY_KEYS = ['id', 'version', 'history', 'scope', 'permission', 'surfaces', 'illustration', 'motif', 'strings', 'reask'];
+
+const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1;
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Every problem with a catalog, as readable lines; empty means valid. Exported for the catalog test. */
+export function catalogProblems(raw: unknown): string[] {
+  const problems: string[] = [];
+  if (!isRecord(raw)) return ['the catalog is not an object'];
+  if (typeof raw.version !== 'string' || !SEMVER.test(raw.version)) problems.push('version must be a semver string');
+  if (!Array.isArray(raw.consents) || raw.consents.length === 0) return [...problems, 'consents must be a non-empty list'];
+  const ids = new Set<string>();
+  const stringIds = new Set<string>();
+  for (const [index, entry] of raw.consents.entries()) {
+    const at = isRecord(entry) && typeof entry.id === 'string' ? entry.id : `consents[${index}]`;
+    if (!isRecord(entry)) {
+      problems.push(`${at}: not an object`);
+      continue;
+    }
+    for (const key of Object.keys(entry)) if (!ENTRY_KEYS.includes(key)) problems.push(`${at}: unknown key ${key}`);
+    if (typeof entry.id !== 'string' || !ID.test(entry.id)) problems.push(`${at}: id must be snake_case, up to 48 characters`);
+    else if (ids.has(entry.id)) problems.push(`${at}: duplicate id`);
+    else ids.add(entry.id);
+    if (!isInt(entry.version)) problems.push(`${at}: version must be a positive integer`);
+    if (!Array.isArray(entry.history) || !entry.history.every(isInt)) problems.push(`${at}: history must be a list of positive integers`);
+    else {
+      if (new Set(entry.history).size !== entry.history.length) problems.push(`${at}: history repeats a version`);
+      if (isInt(entry.version) && entry.history.some((v) => v >= (entry.version as number))) problems.push(`${at}: every history version must be older than version`);
+    }
+    if (!CONSENT_SCOPES.includes(entry.scope as ConsentScope)) problems.push(`${at}: scope must be person or device`);
+    if (entry.permission !== undefined && !CONSENT_PERMISSIONS.includes(entry.permission as 'notifications')) problems.push(`${at}: unknown permission`);
+    if (entry.permission !== undefined && entry.scope !== 'device') problems.push(`${at}: an OS permission is per device (scope device)`);
+    if (!Array.isArray(entry.surfaces) || entry.surfaces.length === 0 || !entry.surfaces.every((s) => CONSENT_SURFACES.includes(s as ConsentSurface)) || new Set(entry.surfaces).size !== entry.surfaces.length) {
+      problems.push(`${at}: surfaces must be distinct ios, android or portal`);
+    }
+    if (entry.scope === 'device' && Array.isArray(entry.surfaces) && entry.surfaces.includes('portal')) problems.push(`${at}: a device-scope ask has no portal surface`);
+    for (const key of ['illustration', 'motif'] as const) if (typeof entry[key] !== 'string' || !ASSET_KEY.test(entry[key] as string)) problems.push(`${at}: ${key} must be an asset key`);
+    problems.push(...stringProblems(at, entry.strings, stringIds));
+    const reask = entry.reask;
+    if (!isRecord(reask) || reask.accepted !== 'never' || (reask.declinedOlderVersion !== 'once' && reask.declinedOlderVersion !== 'never') || Object.keys(reask).length !== 2) {
+      problems.push(`${at}: reask must be { accepted: never, declinedOlderVersion: once | never }`);
+    }
+  }
+  return problems;
+}
+
+function stringProblems(at: string, strings: unknown, seen: Set<string>): string[] {
+  if (!isRecord(strings)) return [`${at}: strings must be an object`];
+  const problems: string[] = [];
+  const one = (name: string, value: unknown) => {
+    if (typeof value !== 'string' || !STRING_ID.test(value)) problems.push(`${at}: strings.${name} must be a string id like usage.title`);
+    else if (seen.has(value)) problems.push(`${at}: strings.${name} repeats ${value}`);
+    else seen.add(value);
+  };
+  if (Object.keys(strings).sort().join() !== 'accept,decline,notTaken,taken,title') problems.push(`${at}: strings must be exactly title, taken, notTaken, accept, decline`);
+  one('title', strings.title);
+  for (const list of ['taken', 'notTaken'] as const) {
+    const items = strings[list];
+    if (!Array.isArray(items) || items.length < CONSENT_LIST_MIN || items.length > CONSENT_LIST_MAX) problems.push(`${at}: strings.${list} must hold ${CONSENT_LIST_MIN} to ${CONSENT_LIST_MAX} items`);
+    else items.forEach((item, i) => one(`${list}[${i}]`, item));
+  }
+  one('accept', strings.accept);
+  one('decline', strings.decline);
+  return problems;
+}
+
+/** The catalog, checked. Throws with every problem listed. */
+export function parseCatalog(raw: unknown): ConsentCatalog {
+  const problems = catalogProblems(raw);
+  if (problems.length > 0) throw new Error(`consent catalog is invalid:\n- ${problems.join('\n- ')}`);
+  return raw as ConsentCatalog;
+}
+
+export const CONSENT_CATALOG: ConsentCatalog = parseCatalog(catalogFile);
+
+export function consentEntry(id: string, catalog: ConsentCatalog = CONSENT_CATALOG): ConsentEntry | null {
+  return catalog.consents.find((c) => c.id === id) ?? null;
+}
+
+/** The person-scope asks, in catalog order: the ones whose answer the server keeps. */
+export function personConsents(catalog: ConsentCatalog = CONSENT_CATALOG): readonly ConsentEntry[] {
+  return catalog.consents.filter((c) => c.scope === 'person');
+}
+
+/** The versions a client may still answer: the current one and those in `history`. */
+export function answerableVersions(entry: ConsentEntry): readonly number[] {
+  return [entry.version, ...entry.history];
+}
