@@ -108,13 +108,13 @@ test('on a 375px phone in Arabic, each part of the You page and the top bar fit 
 });
 
 test('a locked profile still opens the You page under the locked banner, and Billing is a press away', { tag: '@portal.you.locked' }, async ({ page, step }) => {
-  const billing = { state: 'LOCKED', source: 'TRIAL', tier: 'FREELANCER', until: null } as const;
+  const billing = { state: 'LOCKED', source: 'TRIAL', tier: 'SOLO', until: null } as const;
   const overview = {
     configured: true,
     subscription: null,
     canManage: false,
     trial: { startedAt: new Date(Date.now() - 31 * DAY).toISOString(), endsAt: new Date(Date.now() - 17 * DAY).toISOString(), lockAt: new Date(Date.now() - DAY).toISOString() },
-    catalog: { ILS: { month: 2900, year: 29000 }, USD: { month: 900, year: 9000 } },
+    catalog: { ILS: { month: 3900, year: 39000 }, USD: { month: 1200, year: 12000 } },
     countries: { consumer: [], consumerEverywhere: true, customTaxId: ['IL', 'JO'] },
     coveredProfileIds: [OFFICE_A],
   };

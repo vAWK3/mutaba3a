@@ -36,6 +36,11 @@
 - **No migration, no env, no API version bump** (behaviour behind the existing flag; the contract's shape is unchanged: the 409 only gains two fields).
 - **Tests:** `__tests__/routes-owner-caps.test.ts` (each plan at cap − 1, cap, cap + 1; flag off; Freelancer; operator change; existing over-cap profile and a pending invite after a cut).
 
+## 2026-12-03 — Three plans: docs and the QA sandbox catalog stop saying ₪29 (MUT-708, epic MUT-701) — docs and QA only
+- **Docs:** `docs/commercial/pilot-offer.md` (en and ar), `billing-spike.md`, `docs/operations/pilot-runbook.md` §3b (the catalog script, not hand-made prices), the stay and launch coupons, `before-release.md` (the three plans in order), `SYSTEM_OVERVIEW.md` §8, ADR-235 (superseded in part by ADR-275). The single Freelancer list price is marked legacy until MUT-707.
+- **QA:** `qa/support/billing-live.mjs` now makes the Solo, Business and Firm products, their twelve list prices and the offer coupons on all three (plus the legacy Freelancer product the portal-live specs still buy); server test `billing-live-catalog.test.ts` keeps the amounts equal to `PLAN_SPEC`. The four MUT-525/531/532/533-534 spike scripts are removed (their results stay in `.claude/designs`). Portal specs' billing fixtures moved from `FREELANCER` / ₪29 to `SOLO` / ₪39; the operator grant spec and the portal-live Freelancer flows stay and say they are legacy.
+- Not run: the Playwright specs and a sandbox catalog run (QA's; nothing here touches live Stripe).
+
 ## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
 **Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
 - **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.
