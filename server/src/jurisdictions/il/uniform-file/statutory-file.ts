@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { ApiError } from '../../../errors.js';
 import type { JurisdictionPack } from '../../pack.js';
-import { buildUniformFile, DocumentTooLargeError, UNIFORM_FILE_HOUSE_PLACEHOLDER } from './export.js';
+import { BooksTooLargeError, buildUniformFile, DocumentTooLargeError, UNIFORM_FILE_HOUSE_PLACEHOLDER } from './export.js';
 import { uniformFileReport } from './report.js';
 import { UNIFORM_FILE_MIME, uniformFileZip } from './zip.js';
 
@@ -19,12 +19,13 @@ const primaryId = () => String(ID_FLOOR + (BigInt(`0x${randomBytes(8).toString('
 export const IL_STATUTORY_FILE: NonNullable<JurisdictionPack['statutoryFile']> = {
   mime: UNIFORM_FILE_MIME,
   housePlaceholder: UNIFORM_FILE_HOUSE_PLACEHOLDER,
-  zipOf({ house, coreVersion, issuer, documents, originals, range, now, lang }) {
+  zipOf({ house, coreVersion, issuer, documents, originals, range, now, lang, books }) {
     const software = { ...house, name: SOFTWARE_NAME, version: coreVersion };
     let file;
     try {
-      file = buildUniformFile({ issuer, documents, originals, range, producedAt: now, primaryId: primaryId(), software });
+      file = buildUniformFile({ issuer, documents, originals, range, producedAt: now, primaryId: primaryId(), software, books });
     } catch (err) {
+      if (err instanceof BooksTooLargeError) throw new ApiError('VALIDATION_FAILED', 'An amount in the books is too large for the uniform file', { reason: 'UNIFORM_FILE_AMOUNT_TOO_LARGE' });
       if (!(err instanceof DocumentTooLargeError)) throw err;
       throw new ApiError('VALIDATION_FAILED', `${err.docType} ${err.number} has an amount too large for the uniform file`, { reason: 'UNIFORM_FILE_AMOUNT_TOO_LARGE', docType: err.docType, number: err.number });
     }

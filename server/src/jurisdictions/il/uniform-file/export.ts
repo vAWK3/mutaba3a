@@ -2,7 +2,9 @@ import type { IssuedDocumentRecord } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
 import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
+import { customerAccount, customerKeyOf, RETAINED, WALK_IN_NAME, type BookAccount } from './accounts.js';
 import { encodeLine, FieldOverflowError, isoDate } from './format.js';
+import { buildJournal, type Journal, type JournalEntry, type JournalRefund, type UniformFileExpense } from './journal.js';
 import { renderRecord, type FieldValue, type RecordCode } from './layout.js';
 
 /**
@@ -10,13 +12,16 @@ import { renderRecord, type FieldValue, type RecordCode } from './layout.js';
  * reads the documents and passes the clock and the primary id in.
  *
  * - BKMVDATA: A100, then per document its C100, its D110 lines (305, 320, 330) and its D120 payment (320, 400; D4),
- *   then one B110 account per customer key the documents use, one M100 item per distinct line, then Z900. Record
- *   numbers run from 1; Z900 counts every record, itself included.
+ *   then (with `books`) the B100 journal, one B110 account per account the journal and the documents use, one M100
+ *   item per distinct line, then Z900. Record numbers run from 1; Z900 counts every record, itself included.
  * - INI: A000, then one summary line per record type present (spec §2.5 table: B100/B110/C100/D110/D120/M100;
  *   A100 and Z900 are counted in A000 1002, not summarised).
- * - MUT-1155: the simulator's structure checks want B110 and M100 even without a journal. B110 is the customer index
- *   (balances zero until the B100 journal, MUT-1156); M100 is the item catalog the D110 lines point to through 1259,
- *   with sold goods as outgoings and credited goods as incomings (services move no stock). No B100 yet: 1013 stays 0.
+ * - MUT-1155: the simulator's structure checks want B110 and M100. M100 is the item catalog the D110 lines point to
+ *   through 1259, with sold goods as outgoings and credited goods as incomings (services move no stock).
+ * - MUT-1156 (ADR-397): with `books`, the journal (journal.ts) is written as B100, A000 1013 = 2 (double entry) and 1014 = 1
+ *   (balanced per transaction), and each B110 carries its opening balance (history before the range; income and expense
+ *   accounts count from 1 January, earlier years sit in retained earnings) and the range's debit and credit totals.
+ *   Without `books` (a closed profile's archive, D7) the file holds the documents only: 1013 = 0, customer B110 at zero.
  * - Amounts are agorot; a C100's or a credit note's amounts are positive (the type carries the meaning), a discount is
  *   negative (spec §2.4 יב). D110 1265 is the unit price before VAT and 1266 its discount, so every line adds up.
  * - Times are Israel time; text goes through `toFileText` (format.ts).
@@ -25,19 +30,16 @@ import { renderRecord, type FieldValue, type RecordCode } from './layout.js';
 const CONSTANT = '&OF1.31&';
 const MULTI_YEAR_SOFTWARE = 2;
 const NO_BOOKKEEPING = 0;
+const DOUBLE_ENTRY = 2;
+const BALANCE_PER_TRANSACTION = 1;
 const LANGUAGE_HEBREW = 0;
 const CHARSET_ISO_8859_8 = 1;
 const COMPRESSION = 'ZIP';
 const LEADING_CURRENCY = 'ILS';
 const NO_BRANCHES = 0;
-const WALK_IN_NAME = 'לקוח מזדמן';
-const WALK_IN_KEY = '0';
 const UNIT = 'יחידה';
-const CUSTOMER_KEY_WIDTH = 15;
 const BP = 10_000n;
 const MILLI = 1_000n;
-/** B110 1405/1406: the trial-balance group every customer account sits in. */
-const CUSTOMERS_GROUP = { code: '300', name: 'לקוחות' } as const;
 const SKU_WIDTH = 20;
 const TRANSACTION_SERVICE = 1;
 const TRANSACTION_SALE = 2;
@@ -48,7 +50,10 @@ export type UniformFileDocument = Pick<
   IssuedDocumentRecord,
   | 'id' | 'docType' | 'number' | 'documentDate' | 'issuedAt' | 'subtotalMinor' | 'discountMinor' | 'netMinor'
   | 'vatRateBasisPoints' | 'vatMinor' | 'grossMinor' | 'customerId' | 'customer' | 'originalId' | 'paymentDetails' | 'lines'
->;
+> & {
+  /** MUT-1156: a credit note's refund, whose money went back. */
+  refundId?: string | null;
+};
 
 export interface UniformFileSoftware {
   /** A000 1006: the registration certificate's number (8 digits; zeros until MUT-567). */
@@ -65,6 +70,19 @@ export type UniformFileHouse = Pick<UniformFileSoftware, 'registrationNumber' | 
 /** Placeholders only: config (Terraform software_house_*, uniform_file_registration_number) supplies the real values. */
 export const UNIFORM_FILE_HOUSE_PLACEHOLDER: UniformFileHouse = { registrationNumber: '00000000', houseVatId: '000000000', houseName: 'MTB3A' };
 
+/** MUT-1156: what the journal needs beyond the range's documents. */
+export interface UniformFileBooks {
+  expenses: readonly UniformFileExpense[];
+  /** Category id → name. */
+  categories: ReadonlyMap<string, string>;
+  /** Everything dated before the range (opening balances). */
+  historyDocuments: readonly UniformFileDocument[];
+  historyExpenses: readonly UniformFileExpense[];
+  /** Tax invoices (ids) whose Owed is settled: they post income (journal.ts). */
+  settled: ReadonlySet<string>;
+  refunds: ReadonlyMap<string, JournalRefund>;
+}
+
 export interface UniformFileInput {
   issuer: { vatId: string; legalName: string; address: string | null; city: string | null; dealerType: DealerType };
   /** The documents dated in the range, with their lines. */
@@ -76,7 +94,12 @@ export interface UniformFileInput {
   /** A000 1004 / A100 1103 / Z900 1153: 15 random digits, one per export (spec appendix 5, note 2). */
   primaryId: string;
   software: UniformFileSoftware;
+  /** MUT-1156: set = the bookkeeping module (B100); absent = documents only. */
+  books?: UniformFileBooks | null;
 }
+
+/** An expense or entry the file can't hold (an amount over its field's 12 digits of shekels). */
+export class BooksTooLargeError extends Error {}
 
 /** A document the file can't hold (an amount over its field's 12 digits of shekels): named, so the route can say which. */
 export class DocumentTooLargeError extends Error {
@@ -102,6 +125,28 @@ export interface UniformFile {
   recordCounts: { code: RecordCode; count: number }[];
   /** The documents report (§2.6 b): every type MTB3A issues, by code, zero where none. */
   byType: UniformFileTypeTotal[];
+  /** MUT-1156: the trial balance (§2.6 a); absent without `books`. */
+  trialBalance?: TrialBalance;
+}
+
+export interface TrialBalanceRow {
+  key: string;
+  name: string;
+  group: string;
+  /** Signed: a debit balance is positive, a credit balance negative. */
+  opening: bigint;
+  debit: bigint;
+  credit: bigint;
+  closing: bigint;
+}
+
+export interface TrialBalance {
+  rows: TrialBalanceRow[];
+  debit: bigint;
+  credit: bigint;
+  transactions: number;
+  /** Expenses in another currency, left out of the journal. */
+  foreignExpenses: number;
 }
 
 interface IsraelTime {
@@ -130,9 +175,7 @@ export function israelTime(at: Date): IsraelTime {
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null);
 const nineDigits = (value: unknown): string | null => (typeof value === 'string' && /^\d{9}$/.test(value) ? value : null);
 
-function customerKey(doc: UniformFileDocument): string {
-  return doc.customerId ? doc.customerId.replace(/-/g, '').slice(0, CUSTOMER_KEY_WIDTH) : WALK_IN_KEY;
-}
+const customerKey = (doc: UniformFileDocument): string => customerKeyOf(doc.customerId);
 
 const ceilDiv = (n: bigint, d: bigint) => (n + d - 1n) / d;
 
@@ -213,6 +256,94 @@ function lineFigures(line: UniformFileDocument['lines'][number]): { unitMinor: b
   const unitMinor = line.pricesIncludeVat ? ceilDiv(line.unitPriceMinor * BP, BP + BigInt(line.vatRateBasisPoints)) : line.unitPriceMinor;
   const before = roundHalfUpDiv(line.quantityMilli * unitMinor, MILLI);
   return { unitMinor, discountMinor: before > line.netMinor ? before - line.netMinor : 0n };
+}
+
+interface AccountRow {
+  account: BookAccount;
+  address: string | null;
+  taxId: string | null;
+  opening: bigint;
+  debit: bigint;
+  credit: bigint;
+}
+
+const signedOf = (side: 'D' | 'C', minor: bigint) => (side === 'D' ? minor : -minor);
+
+/**
+ * The accounts B110 holds and the journal B100 writes (MUT-1156). Without `books` only the documents' customers, at
+ * zero. With it: the range's journal, and each account's opening balance from the history before the range; income and
+ * expense accounts open from 1 January of the range's year, and what they held in earlier years sits in retained earnings.
+ */
+function bookkeeping(input: UniformFileInput, documents: readonly UniformFileDocument[]): { journal: Journal; rows: AccountRow[]; trial: TrialBalance | undefined } {
+  const books = input.books ?? null;
+  const shared = { dealerType: input.issuer.dealerType, originals: input.originals, categories: books?.categories ?? new Map<string, string>(), settled: books?.settled ?? new Set<string>(), refunds: books?.refunds ?? new Map<string, JournalRefund>() };
+  const journal = buildJournal({ ...shared, documents: books ? documents : [], expenses: books?.expenses ?? [] });
+  const history = buildJournal({ ...shared, documents: books?.historyDocuments ?? [], expenses: books?.historyExpenses ?? [] });
+  const customers = buildAccounts([...(books?.historyDocuments ?? []), ...documents]);
+  const rangeCustomers = new Set(documents.map(customerKey));
+
+  const yearStart = `${input.range.from.slice(0, 4)}-01-01`;
+  const opening = new Map<string, bigint>();
+  for (const entry of history.entries) {
+    for (const line of entry.lines) {
+      const key = history.accounts.get(line.account)?.pnl && entry.date < yearStart ? RETAINED.key : line.account;
+      opening.set(key, (opening.get(key) ?? 0n) + signedOf(line.side, line.minor));
+    }
+  }
+  const moved = new Map<string, { debit: bigint; credit: bigint }>();
+  for (const entry of journal.entries) {
+    for (const line of entry.lines) {
+      const total = moved.get(line.account) ?? { debit: 0n, credit: 0n };
+      if (line.side === 'D') total.debit += line.minor;
+      else total.credit += line.minor;
+      moved.set(line.account, total);
+    }
+  }
+  const fixed = new Map<string, BookAccount>([...history.accounts, ...journal.accounts, [RETAINED.key, RETAINED]]);
+  const keys = new Set<string>([...rangeCustomers, ...moved.keys(), ...[...opening].filter(([, v]) => v !== 0n).map(([k]) => k)]);
+  const rows = [...keys]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((key): AccountRow => {
+      const customer = fixed.has(key) ? undefined : customers.get(key);
+      const account = fixed.get(key) ?? customerAccount(key, customer?.name ?? WALK_IN_NAME);
+      const total = moved.get(key) ?? { debit: 0n, credit: 0n };
+      return { account, address: customer?.address ?? null, taxId: customer?.taxId ?? null, opening: opening.get(key) ?? 0n, debit: total.debit, credit: total.credit };
+    });
+  const trial = books
+    ? {
+        rows: rows
+          .map((r) => ({ key: r.account.key, name: r.account.name, group: r.account.group.code, opening: r.opening, debit: r.debit, credit: r.credit, closing: r.opening + r.debit - r.credit }))
+          .sort((a, b) => (a.group < b.group ? -1 : a.group > b.group ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+        debit: rows.reduce((s, r) => s + r.debit, 0n),
+        credit: rows.reduce((s, r) => s + r.credit, 0n),
+        transactions: journal.entries.length,
+        foreignExpenses: journal.foreignExpenses,
+      }
+    : undefined;
+  return { journal, rows, trial };
+}
+
+const BATCH_NONE = 0;
+const DEBIT = 1;
+const CREDIT = 2;
+
+function writeJournal(out: Writer, journal: Journal, vat: string): void {
+  journal.entries.forEach((entry: JournalEntry, index) => {
+    const entered = israelTime(entry.enteredAt).date;
+    const date = isoDate(entry.date);
+    entry.lines.forEach((line, row) => {
+      out.add(
+        'B100',
+        {
+          1350: 'B100', 1352: vat, 1353: index + 1, 1354: row + 1, 1355: BATCH_NONE, 1356: entry.label,
+          1357: entry.ref.number, 1358: entry.ref.type, 1359: entry.base?.number, 1360: entry.base?.type ?? 0,
+          1361: entry.details, 1362: date, 1363: date, 1364: line.account, 1366: line.side === 'D' ? DEBIT : CREDIT,
+          1368: line.minor, 1375: entered,
+        },
+        1351,
+      );
+    });
+  });
 }
 
 class Writer {
@@ -303,12 +434,19 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
       throw err;
     }
   }
-  for (const [key, account] of [...buildAccounts(documents)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+  const { journal, rows, trial } = bookkeeping(input, documents);
+  try {
+    writeJournal(out, journal, issuer.vatId);
+  } catch (err) {
+    if (err instanceof FieldOverflowError) throw new BooksTooLargeError(err.message);
+    throw err;
+  }
+  for (const row of rows) {
     out.add(
       'B110',
       {
-        1400: 'B110', 1402: issuer.vatId, 1403: key, 1404: account.name, 1405: CUSTOMERS_GROUP.code, 1406: CUSTOMERS_GROUP.name,
-        1407: account.address, 1414: 0n, 1415: 0n, 1416: 0n, 1419: account.taxId,
+        1400: 'B110', 1402: issuer.vatId, 1403: row.account.key, 1404: row.account.name, 1405: row.account.group.code, 1406: row.account.group.name,
+        1407: row.address, 1414: row.opening, 1415: row.debit, 1416: row.credit, 1419: row.taxId,
       },
       1401,
     );
@@ -329,13 +467,13 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
   const a000 = renderRecord('A000', {
     1000: 'A000', 1002: totalRecords, 1003: issuer.vatId, 1004: primaryId, 1005: CONSTANT,
     1006: software.registrationNumber, 1007: software.name, 1008: software.version, 1009: software.houseVatId, 1010: software.houseName,
-    1011: MULTI_YEAR_SOFTWARE, 1012: folder.replace(/\//g, '\\'), 1013: NO_BOOKKEEPING, 1014: 0,
+    1011: MULTI_YEAR_SOFTWARE, 1012: folder.replace(/\//g, '\\'), 1013: input.books ? DOUBLE_ENTRY : NO_BOOKKEEPING, 1014: input.books ? BALANCE_PER_TRANSACTION : 0,
     1015: issuer.dealerType === 'COMPANY' ? issuer.vatId : null,
     1018: issuer.legalName, 1019: issuer.address, 1021: issuer.city,
     1024: isoDate(input.range.from), 1025: isoDate(input.range.to), 1026: produced.date, 1027: produced.time,
     1028: LANGUAGE_HEBREW, 1029: CHARSET_ISO_8859_8, 1030: COMPRESSION, 1032: LEADING_CURRENCY, 1034: NO_BRANCHES,
   });
-  const summaryCodes: RecordCode[] = ['B110', 'C100', 'D110', 'D120', 'M100'];
+  const summaryCodes: RecordCode[] = ['B100', 'B110', 'C100', 'D110', 'D120', 'M100'];
   const summary = summaryCodes.filter((c) => out.counts.has(c)).map((c) => renderRecord('INI_SUMMARY', { 1050: c, 1051: out.counts.get(c) }));
 
   const byType = ISSUED_DOC_TYPES.map((docType) => {
@@ -352,5 +490,6 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
     totalRecords,
     recordCounts: [...out.counts].map(([code, count]) => ({ code, count })),
     byType,
+    ...(trial ? { trialBalance: trial } : {}),
   };
 }
