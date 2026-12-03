@@ -110,6 +110,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-767. Header: Claude Design, 2026-11-27.
   'accountant-unclaimed-digest': { mood: 'hello', header: 'accountant-unclaimed-digest', chip: 'pending' },
   // MUT-782: a VAT period that ended on a day; the existing calendar art only (no new header drawn).
+  // MUT-613: the existing art only: a period that is ready for the accountant.
+  'period-ready': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
