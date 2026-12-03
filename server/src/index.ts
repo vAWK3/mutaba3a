@@ -270,7 +270,8 @@ const app = createApp({
   version: config.SERVICE_VERSION,
   attachments: localAttachments ?? (config.ATTACHMENTS_BUCKET ? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET, undefined, config.QUARANTINE_BUCKET ?? null) : null),
   // MUT-56: the ClamAV service where SCANNER_URL is set (always, on a deployed service); the fake in dev and local QA.
-  attachmentScanner: config.SCANNER_URL ? new CloudRunScanner(config.SCANNER_URL) : config.ATTACHMENTS_BUCKET || localAttachments ? new FakeScanner() : null,
+  attachmentScan: config.ATTACHMENT_SCAN,
+  attachmentScanner: !config.ATTACHMENT_SCAN ? null : config.SCANNER_URL ? new CloudRunScanner(config.SCANNER_URL) : config.ATTACHMENTS_BUCKET || localAttachments ? new FakeScanner() : null,
   attachmentScanTimeoutMs: config.SCAN_TIMEOUT_MS,
   localAttachments,
   attachmentUrlTtlSeconds: config.ATTACHMENTS_URL_TTL_SECONDS,
@@ -411,7 +412,7 @@ void fxRates.warm();
 
 // MUT-56: with no SCANNER_URL (dev and local QA, never a deployed service) there is no Cloud Scheduler, so the fake scanner's
 // sweep runs here every 5 s: an upload reads "Checking" for a moment, then CLEAN (or INFECTED, for the EICAR test string).
-if (!config.SCANNER_URL && (config.ATTACHMENTS_BUCKET || localAttachments)) {
+if (config.ATTACHMENT_SCAN && !config.SCANNER_URL && (config.ATTACHMENTS_BUCKET || localAttachments)) {
   const devScanner = new FakeScanner();
   const devStorage = localAttachments ?? new GcsAttachmentStorage(config.ATTACHMENTS_BUCKET!, undefined, config.QUARANTINE_BUCKET ?? null);
   setInterval(() => {

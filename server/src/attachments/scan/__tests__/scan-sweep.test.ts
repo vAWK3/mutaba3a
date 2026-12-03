@@ -93,9 +93,12 @@ describe('the scan sweep (MUT-56)', () => {
     expect((await w.store.audit.list(ORG, { action: 'attachment.scan_failed' }, { limit: 10, cursor: null })).items).toHaveLength(1);
   });
 
-  it('30 minutes after the scan clock started it is FAILED', async () => {
+  it('30 minutes after its first claim started the scan clock it is FAILED', async () => {
     const w = world();
     const a = await w.attachment();
+    w.scanner.failWith = new Error('down');
+    await w.sweep(); // the first claim starts the clock; the error leaves it PENDING
+    w.scanner.failWith = null;
     w.clock.now = new Date(T0.getTime() + SCAN_GIVE_UP_MS + 1_000);
     expect(await w.sweep()).toMatchObject({ failed: 1, clean: 0 });
     expect(await w.row(a.id)).toMatchObject({ scanStatus: 'FAILED' });
@@ -168,6 +171,9 @@ describe('the scan sweep (MUT-56)', () => {
   it('rescan puts a FAILED file back to PENDING with a fresh clock; the sweep then scans it', async () => {
     const w = world();
     const a = await w.attachment();
+    w.scanner.failWith = new Error('down');
+    await w.sweep(); // the first claim starts the clock
+    w.scanner.failWith = null;
     w.clock.now = new Date(T0.getTime() + SCAN_GIVE_UP_MS + 1_000);
     await w.sweep();
     expect((await w.row(a.id)).scanStatus).toBe('FAILED');

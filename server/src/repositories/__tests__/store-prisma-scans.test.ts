@@ -46,9 +46,11 @@ if (!url) {
       const { attachment } = await seed(store);
       const a = await attachment();
       expect(a).toMatchObject({ status: 'READY', scanStatus: 'PENDING', objectGeneration: 'g1', scanAttempts: 0 });
-      expect(a.scanQueuedAt?.toISOString()).toBe(T0.toISOString());
+      // the scan clock starts at the first claim, not at complete or at the migration
+      expect(a.scanQueuedAt).toBeNull();
       const claimed = await drain(store, a.id);
       expect(claimed).toMatchObject({ kind: 'attachment', id: a.id, scanAttempts: 1, objectGeneration: 'g1' });
+      expect(claimed!.scanQueuedAt.toISOString()).toBe(T0.toISOString());
     });
 
     it('two concurrent claims never take the same row', async () => {
@@ -89,6 +91,7 @@ if (!url) {
     it('failExhausted fails 5 attempts or 30 minutes, and rescan puts the file back', async () => {
       const { org, attachment } = await seed(store);
       const old = await attachment();
+      await drain(store, old.id); // the first claim starts the clock
       const failed = await store.scans.failExhausted(new Date(T0.getTime() + 31 * 60_000), 5, 30 * 60_000);
       expect(failed.map((f) => f.id)).toContain(old.id);
       expect((await store.attachments.getById(org.id, old.id))?.scanStatus).toBe('FAILED');

@@ -1,6 +1,7 @@
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { runSweep } from '../attachments/scan/scan-sweep.js';
 import { EICAR, FakeScanner } from '../attachments/scan/scanner-client.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { SCOPES } from '../auth/scopes.js';
@@ -18,11 +19,11 @@ const json = (body: unknown, headers: Record<string, string> = {}, method = 'POS
 let seq = 0;
 
 /** MUT-56: the pipeline through the routes: upload, complete, the job's sweep, then what may be served. */
-async function setup(scanner: FakeScanner | null = new FakeScanner()) {
+async function setup(scanner: FakeScanner | null = new FakeScanner(), attachmentScan = true) {
   const store = new MemoryLedgerStore();
   const storage = new MemoryAttachmentStorage();
   const clock = { now: new Date('2026-12-03T10:00:00Z') };
-  const app = createApp({ store, logger: pino({ level: 'silent' }), rateLimiter: new SlidingWindowRateLimiter(100_000), adminToken: ADMIN_TOKEN, jobToken: JOB_TOKEN, keyEnvironment: 'test', version: '0.1.0-test', now: () => clock.now, attachments: storage, attachmentUrlTtlSeconds: 600, attachmentScanner: scanner });
+  const app = createApp({ store, logger: pino({ level: 'silent' }), rateLimiter: new SlidingWindowRateLimiter(100_000), adminToken: ADMIN_TOKEN, jobToken: JOB_TOKEN, keyEnvironment: 'test', version: '0.1.0-test', now: () => clock.now, attachments: storage, attachmentUrlTtlSeconds: 600, attachmentScanner: scanner, attachmentScan });
   const org = await read(await app.request('/admin/v1/organizations', json({ name: `Firm ${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, admin)));
   const key = await read(await app.request(`/admin/v1/organizations/${org.id}/api-keys`, json({ name: 'Malafat', scopes: SCOPES }, admin)));
   const auth = { authorization: `Bearer ${key.secret}` };
@@ -39,8 +40,9 @@ async function setup(scanner: FakeScanner | null = new FakeScanner()) {
     return { id: started.attachment.id as string, key: `org/${org.id}/${started.attachment.id}`, completed: await read(done) };
   }
   const download = async (id: string) => app.request(`/v1/attachments/${id}/download`, { headers: auth });
+  const list = async () => read(await app.request(`/v1/attachments?customerId=${customer.id}`, { headers: auth }));
   const sweep = () => app.request('/jobs/v1/attachments/scan-sweep', { method: 'POST', headers: job });
-  return { app, store, storage, auth, org, uploaded, download, sweep, clock };
+  return { app, store, storage, auth, org, uploaded, download, sweep, list, clock };
 }
 
 const PDF = new TextEncoder().encode('%PDF-1.4 hello');
@@ -115,12 +117,45 @@ describe('malware scan through the routes (MUT-56)', () => {
     expect(await read(await w.app.request('/admin/v1/attachments/scan-report', { headers: admin }))).toMatchObject({ attachments: { PENDING: 1, CLEAN: 0, INFECTED: 0, FAILED: 0 } });
     // not FAILED yet: nothing to rescan
     expect((await w.app.request('/admin/v1/attachments/rescan', json({ kind: 'attachment', id: a.id }, admin))).status).toBe(404);
-    // 31 minutes without a clean scan: FAILED, then rescanned
+    // 31 minutes without a clean scan (the scanner is down, which starts the clock): FAILED, then rescanned
+    const down = new FakeScanner();
+    down.failWith = new Error('down');
+    await runSweep({ store: w.store, storage: w.storage, scanner: down, logger: pino({ level: 'silent' }) }, () => w.clock.now);
     w.clock.now = new Date(w.clock.now.getTime() + 31 * 60_000);
     await w.sweep();
     expect((await read(await w.app.request('/admin/v1/attachments/scan-report', { headers: admin }))).attachments.FAILED).toBe(1);
     expect((await w.app.request('/admin/v1/attachments/rescan', json({ kind: 'attachment', id: a.id }, admin))).status).toBe(200);
     await w.sweep();
     expect((await w.download(a.id)).status).toBe(200);
+  });
+
+  describe('ATTACHMENT_SCAN off (the default on a server)', () => {
+    it('serves files as before: no scan needed, no scanStatus reported, nothing blocks', async () => {
+      const w = await setup(new FakeScanner(), false);
+      const a = await w.uploaded(PDF);
+      // the row is PENDING underneath (a claim marks it), yet it downloads and reports nothing
+      await w.store.scans.claimNext(new Date(0), 1_000);
+      expect((await w.download(a.id)).status).toBe(200);
+      const items = (await w.list()).items;
+      expect(items).toHaveLength(1);
+      expect(items[0]).not.toHaveProperty('scanStatus');
+      expect(a.completed).not.toHaveProperty('scanStatus');
+    });
+
+    it('serves a file the scan would have blocked, and the sweep route is absent (404)', async () => {
+      const w = await setup(new FakeScanner(), false);
+      const a = await w.uploaded(new TextEncoder().encode(EICAR));
+      expect((await w.download(a.id)).status).toBe(200);
+      expect((await w.sweep()).status).toBe(404);
+      expect((await w.app.request('/jobs/v1/attachments/scan-sweep', { method: 'POST' })).status).toBe(401);
+    });
+
+    it('on, the same upload reports scanStatus and is refused until scanned', async () => {
+      const w = await setup(new FakeScanner(), true);
+      const a = await w.uploaded(PDF);
+      await w.store.scans.claimNext(new Date(0), 1_000);
+      expect((await w.list()).items[0]).toHaveProperty('scanStatus', 'PENDING');
+      expect((await w.download(a.id)).status).toBe(422);
+    });
   });
 });

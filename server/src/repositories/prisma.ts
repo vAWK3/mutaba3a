@@ -2844,7 +2844,7 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     complete: async (organizationId, id, at, generation) => {
       // MUT-56 (OV-7): the generation rides the same conditional UPDATE as the flip, so no later writer can race it.
-      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: at, objectGeneration: generation ?? null, scanQueuedAt: at } });
+      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: at, objectGeneration: generation ?? null } });
       return this.prisma.attachment.findFirst({ where: { id, organizationId, deletedAt: null } });
     },
     softDelete: async (organizationId, id, at) => {
@@ -3786,7 +3786,7 @@ export class PrismaLedgerStore implements LedgerStore {
               data: {
                 organizationId: targetOrganizationId,
                 storageKey: params.receiptKeys[r.id]!,
-                ...RESCAN_AFTER_COPY(params.at),
+                ...RESCAN_AFTER_COPY(),
                 version: { increment: 1 },
                 ...(approved !== null && typeof approved === 'object' ? { approved: { ...(approved as Prisma.JsonObject), categoryId: params.approvedCategoryId } } : {}),
               },
@@ -4275,7 +4275,7 @@ export class PrismaLedgerStore implements LedgerStore {
     complete: async (organizationId, id, at, read, usage, generation) => {
       // MUT-441 (R10 #5): the reading state rides the same UPDATE as the flip, so a READY receipt is never left unasked.
       const reading = read ? { readStatus: read, ...(read === 'PENDING' ? { readRequestedAt: at } : {}) } : {};
-      const flip = { where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' as const }, data: { status: 'READY' as const, completedAt: at, objectGeneration: generation ?? null, scanQueuedAt: at, ...reading } };
+      const flip = { where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' as const }, data: { status: 'READY' as const, completedAt: at, objectGeneration: generation ?? null, ...reading } };
       if (usage) {
         // MUT-735 (ADR-281): the scan counts with the flip, in its transaction; only the call that flipped it counts.
         await this.prisma.$transaction(async (tx) => {
@@ -4552,7 +4552,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const { storageKey: previousStorageKey } = await tx.expenseReceipt.findUniqueOrThrow({ where: { id: params.receiptId }, select: { storageKey: true } });
         const { count } = await tx.expenseReceipt.updateMany({
           where: { id: params.receiptId, organizationId: params.organizationId, filingStatus: 'TO_REVIEW', status: 'READY', deletedAt: null },
-          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(new Date()), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, version: { increment: 1 } },
+          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, version: { increment: 1 } },
         });
         // The row is locked, so this can't happen short of a bug; throwing rolls the move back.
         if (count !== 1) throw new Error(`receipt ${params.receiptId} changed under its lock`);
@@ -4570,7 +4570,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (!receiptRow || receiptRow.deletedAt) return { kind: 'receipt_not_found' as const };
           if (receiptRow.status === 'READY') return { kind: 'already_ready' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: params.receiptId } })) };
           if ((await countReadyOnExpense(tx, params.organizationId, params.expenseId)) >= params.maxReceipts) return { kind: 'too_many_receipts' as const };
-          const receipt = await tx.expenseReceipt.update({ where: { id: params.receiptId }, data: { status: 'READY', completedAt: at, objectGeneration: params.generation ?? null, scanQueuedAt: at } });
+          const receipt = await tx.expenseReceipt.update({ where: { id: params.receiptId }, data: { status: 'READY', completedAt: at, objectGeneration: params.generation ?? null } });
           // MUT-735 (ADR-281): the scan counts with the flip, under the same locks.
           if (params.usage) await recordUsageTx(tx, usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: params.receiptId, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
           return { kind: 'completed' as const, receipt: toExpenseReceipt(receipt) };

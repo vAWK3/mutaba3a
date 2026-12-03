@@ -110,6 +110,28 @@ run "the_scanner_reaches_only_the_mirror" {
   }
 }
 
+run "the_scan_is_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = [for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "ATTACHMENT_SCAN"] == ["false"]
+    error_message = "ATTACHMENT_SCAN is false until attachment_scan_enabled is set, so a release never blocks files before the scanner is applied and its mirror filled."
+  }
+}
+
+run "the_scan_turns_on_with_the_variable" {
+  command = plan
+
+  variables {
+    attachment_scan_enabled = true
+  }
+
+  assert {
+    condition     = [for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "ATTACHMENT_SCAN"] == ["true"]
+    error_message = "attachment_scan_enabled = true sets ATTACHMENT_SCAN=true."
+  }
+}
+
 run "the_sweep_runs_every_minute_and_the_api_is_wired" {
   command = plan
 

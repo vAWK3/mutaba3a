@@ -19989,7 +19989,7 @@ export interface paths {
         };
         /**
          * A receipt's file, for the records file
-         * @description The bytes of a READY receipt that was scanned clean (MUT-56) on the profile, as a download (ADR-028: never rendered in place). 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself.
+         * @description The bytes of a READY receipt that was scanned clean (MUT-56) on the profile, as a download (ADR-028: never rendered in place). 422 ATTACHMENT_NOT_READY with details.scanStatus for a READY receipt that is not CLEAN; 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself.
          */
         get: {
             parameters: {
@@ -30908,6 +30908,15 @@ export interface paths {
                 };
                 /** @description JOB_UNAUTHORIZED */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENT_SCAN is off on this server */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };

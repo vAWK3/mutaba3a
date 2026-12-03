@@ -1,5 +1,5 @@
 # MUT-56: malware scan for every object in the attachments bucket (Malafat documents and expense receipts).
-# Brief: .claude/designs/mut-56-attachment-malware-scan.md; ADR-380 (supersedes ADR-028 item 4).
+# Brief: .claude/designs/mut-56-attachment-malware-scan.md; ADR-381 (supersedes ADR-028 item 4).
 #
 #   Cloud Scheduler attachment-scan-sweep, every minute ──► POST <api>/jobs/v1/attachments/scan-sweep (X-Job-Token)
 #   the sweep ──► streams each READY, unscanned object (pinned generation) ──► POST <scanner>/scan (ID token, as the API's service account)

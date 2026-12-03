@@ -21,8 +21,8 @@ interface Row {
 }
 
 /** A copied object (a moved receipt) is a new object: it is scanned again, from the start. */
-export function RESCAN_AFTER_COPY(at: Date) {
-  return { scanStatus: 'PENDING' as const, objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: at, scannedAt: null, scanEngine: null };
+export function RESCAN_AFTER_COPY() {
+  return { scanStatus: 'PENDING' as const, objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null };
 }
 
 function target(kind: ScanKind, row: Row, now: Date): ScanTarget {

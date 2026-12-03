@@ -29,6 +29,8 @@ const RecordsFileSchema = z
 export interface RecordsExportOptions {
   /** Null in deployments without a bucket: the receipt route answers 503, like every receipt route. */
   storage: AttachmentStorage | null;
+  /** MUT-56: false while ATTACHMENT_SCAN is off. */
+  scanning?: boolean;
   logger: Pick<Logger, 'error' | 'info'>;
 }
 
@@ -92,7 +94,7 @@ export function recordsExportRoutes(store: LedgerStore, options: RecordsExportOp
       assertMayExport(firmRole ?? null);
       const receipt = await store.recordsExport.findExportableReceipt(organization.id, c.req.valid('param').receiptId);
       // MUT-56: a receipt not scanned clean never leaves; the 422 names its state so the export can say "not checked yet" or "blocked", apart from a missing file.
-      if (receipt && receipt.scanStatus !== 'CLEAN') throw validationError('ATTACHMENT_NOT_READY', 'The file has not been checked', { scanStatus: receipt.scanStatus ?? 'PENDING' });
+      if (receipt && options.scanning !== false && receipt.scanStatus !== 'CLEAN') throw validationError('ATTACHMENT_NOT_READY', 'The file has not been checked', { scanStatus: receipt.scanStatus ?? 'PENDING' });
       const bytes = receipt ? await options.storage.read(receipt.storageKey, receipt.objectGeneration) : null;
       if (!bytes) throw new ApiError('NOT_FOUND', 'No such receipt');
       return respond(c, bytes, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff' }, false);

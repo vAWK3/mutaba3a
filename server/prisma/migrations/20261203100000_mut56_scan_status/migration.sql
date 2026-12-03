@@ -1,6 +1,6 @@
 -- MUT-56 (epic MUT-25): the malware scan state of every stored file, apart from `status`, append-only.
 -- Additive: one enum, seven columns on each of two tables, one index each. Old code ignores them (rolling deploy safe).
--- Every live row starts PENDING with its scan clock at now(): not downloadable until the sweep has scanned it (the backfill).
+-- Every live row starts PENDING; while ATTACHMENT_SCAN is on a row is not downloadable until the sweep has scanned it (the backfill). Off, the column is ignored.
 -- Rollback: DROP INDEX ...; ALTER TABLE ... DROP COLUMN ...; DROP TYPE "ScanStatus";
 
 -- CreateEnum
@@ -25,10 +25,9 @@ ALTER TABLE "expense_receipts"
     ADD COLUMN "scannedAt" TIMESTAMP(3),
     ADD COLUMN "scanEngine" VARCHAR(80);
 
--- Backfill: the scan clock starts now for every row (age is never measured from createdAt); a deleted row is terminal and left out of the report.
-UPDATE "attachments" SET "scanQueuedAt" = now();
+-- Backfill: the scan clock (scanQueuedAt) stays NULL and starts at a row's first claim, so enabling ATTACHMENT_SCAN weeks after this
+-- migration does not find every row "too old" (age is never measured from createdAt). A deleted row is terminal and left out of the report.
 UPDATE "attachments" SET "scanStatus" = 'FAILED' WHERE "deletedAt" IS NOT NULL;
-UPDATE "expense_receipts" SET "scanQueuedAt" = now();
 UPDATE "expense_receipts" SET "scanStatus" = 'FAILED' WHERE "deletedAt" IS NOT NULL;
 
 -- CreateIndex

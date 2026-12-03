@@ -3036,6 +3036,6 @@ A drawer's starting choice that should follow the person (the Statement drawer's
 `src/components/illustrations/generated/index.ts` pulls in every scene (about 140). The portal's `Scene` takes it whole; the website imports the few scenes it draws straight from their files (`LandingScene`), so its bundle carries those and not the set. A scene with a reading direction has a `-rtl` file; the component picks it by `useDirection()` and nothing is mirrored with CSS.
 **Instances**: `src/pages/landing/components/LandingScene.tsx`.
 
-### Pattern: the API calls a private Cloud Run service with an ID token, and a verdict is never assumed (MUT-56, ADR-380)
+### Pattern: the API calls a private Cloud Run service with an ID token, and a verdict is never assumed (MUT-56, ADR-381)
 `attachments/scan/scanner-client.ts`: `google-auth-library`'s `getIdTokenClient(<service origin>)` gives the API's own service account's ID token; the call carries it as `Authorization: Bearer`. The service's Cloud Run IAM (`run.invoker`, never `allUsers`) is the only gate; its ingress is ALL because the API has no VPC egress. The client treats anything other than a well-formed `{verdict: CLEAN|INFECTED}` as an error, never as clean: a worker that fails closed returns to the caller's state machine (leave PENDING, retry, FAILED after the limits), it never writes a result. Every route that serves bytes asks `isDownloadable` (`attachments/rules.ts`), never `status === 'READY'`, and signed URLs and reads are pinned to the scanned object generation.
 

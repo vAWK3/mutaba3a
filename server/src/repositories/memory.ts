@@ -3353,7 +3353,7 @@ export class MemoryLedgerStore implements LedgerStore {
         f.status = 'READY';
         f.completedAt = at;
         // MUT-56: only when sent, so a local-mode record (no scanner, no generation) keeps the local records format.
-        if (generation) Object.assign(f, { objectGeneration: generation, scanQueuedAt: at });
+        if (generation) Object.assign(f, { objectGeneration: generation });
       }
       return { ...f };
     },
@@ -5053,7 +5053,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return null;
       if (r.status !== 'READY') {
-        if (generation) Object.assign(r, { objectGeneration: generation, scanQueuedAt: at });
+        if (generation) Object.assign(r, { objectGeneration: generation });
         // MUT-731 (ADR-284): at Starter's cap nothing flips (the memory store refuses before writing).
         if (usage) this.refuseAtScanCap(usage, at);
         r.status = 'READY';
@@ -5301,7 +5301,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (params.usage) this.refuseAtScanCap(params.usage, at);
       r.status = 'READY';
       r.completedAt = at;
-      if (params.generation) Object.assign(r, { objectGeneration: params.generation, scanQueuedAt: at });
+      if (params.generation) Object.assign(r, { objectGeneration: params.generation });
       if (params.usage) this.usage.recordNow(usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: r.id, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
       return { kind: 'completed', receipt: { ...r } };
     },
@@ -6908,5 +6908,5 @@ function scanTargetOf(kind: ScanTarget['kind'], r: AttachmentRecord | ExpenseRec
 
 /** MUT-56: a copied object (a moved receipt) is scanned again, from the start. Only a row that carries scan state gets it, so a local-mode record keeps its format. */
 function rescanFields(r: ScanState): ScanState {
-  return r.scanStatus === undefined && r.objectGeneration === undefined ? {} : { scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: new Date(), scannedAt: null, scanEngine: null };
+  return r.scanStatus === undefined && r.objectGeneration === undefined ? {} : { scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null };
 }

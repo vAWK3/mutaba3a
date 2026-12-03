@@ -24,7 +24,7 @@ const ScanSweepSummarySchema = z
  * MUT-56 (D2): the malware scan sweep, by Cloud Scheduler every minute with the job token, on the unguarded store.
  * Counts only, never a filename. It scans new uploads, retries errors and backfills files from before the scanner.
  */
-export function attachmentScanJobRoutes(options: { store: LedgerStore; storage: AttachmentStorage | null; scanner: MalwareScanner | null; logger: Logger; timeoutMs?: number; budgetMs?: number }): OpenAPIHono<AppEnv> {
+export function attachmentScanJobRoutes(options: { store: LedgerStore; storage: AttachmentStorage | null; scanner: MalwareScanner | null; logger: Logger; enabled?: boolean; timeoutMs?: number; budgetMs?: number }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
     createRoute({
@@ -37,10 +37,13 @@ export function attachmentScanJobRoutes(options: { store: LedgerStore; storage: 
       responses: {
         200: { description: 'The run’s counts', content: { 'application/json': { schema: ScanSweepSummarySchema } } },
         401: { description: 'JOB_UNAUTHORIZED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        404: { description: 'ATTACHMENT_SCAN is off on this server', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         503: { description: 'No scanner or no storage on this deployment', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
       },
     }),
     async (c) => {
+      // ATTACHMENT_SCAN off: nothing scans, so the route is as good as absent (after the job token, like the VAT sweep).
+      if (options.enabled === false) throw new ApiError('NOT_FOUND', 'Not found');
       if (!options.storage || !options.scanner) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'No scanner is configured on this deployment (SCANNER_URL)');
       const summary = await runSweep({ store: options.store, storage: options.storage, scanner: options.scanner, logger: options.logger, ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}) }, c.get('now'), options.budgetMs ?? SCAN_SWEEP_BUDGET_MS);
       options.logger.info({ job: 'attachment-scan-sweep', ...summary }, 'attachments scanned');

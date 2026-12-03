@@ -34994,7 +34994,7 @@ paths:
       tags:
         - Your data
       summary: A receipt's file, for the records file
-      description: "The bytes of a READY receipt that was scanned clean (MUT-56) on the profile, as a download (ADR-028: never rendered in place). 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself."
+      description: "The bytes of a READY receipt that was scanned clean (MUT-56) on the profile, as a download (ADR-028: never rendered in place). 422 ATTACHMENT_NOT_READY with details.scanStatus for a READY receipt that is not CLEAN; 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself."
       security:
         - session: []
         - deviceSession: []
@@ -42214,6 +42214,12 @@ paths:
                 $ref: "#/components/schemas/AttachmentScanSweepSummary"
         "401":
           description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: ATTACHMENT_SCAN is off on this server
           content:
             application/json:
               schema:

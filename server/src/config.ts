@@ -65,7 +65,12 @@ const envSchema = z.object({
   /** Private GCS bucket for attachments (M6). Absent = attachments routes answer 503 ATTACHMENTS_NOT_CONFIGURED. */
   ATTACHMENTS_BUCKET: z.string().min(3).optional(),
   ATTACHMENTS_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
-  /** MUT-56: the ClamAV scanner's Cloud Run URL. Production and staging refuse a bucket without it. Unset in dev = the fake scanner. */
+  /**
+   * MUT-56: the malware scan of stored files. Off (the default) = files are served as before and nothing scans; on = every file
+   * must be scanned clean before it can be served, which needs the scanner service (Terraform) and its signature mirror first.
+   */
+  ATTACHMENT_SCAN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-56: the ClamAV scanner's Cloud Run URL. With ATTACHMENT_SCAN on, production and staging refuse a bucket without it. Unset in dev = the fake scanner. */
   SCANNER_URL: z.string().url().optional(),
   /** MUT-56 (D6): the bucket an infected object moves to. Production and staging refuse a bucket without it. */
   QUARANTINE_BUCKET: z.string().min(3).optional(),
@@ -755,7 +760,7 @@ function attachmentsConfig(config: z.infer<typeof envSchema>): { ATTACHMENTS_DIR
   }
   if (config.ATTACHMENTS_DRIVER === 'gcs' && !config.ATTACHMENTS_BUCKET) refuse('gcs needs ATTACHMENTS_BUCKET');
   // MUT-56 (D4): on a deployed service a bucket with no scanner would serve unchecked files, or nothing at all: refuse to start.
-  if (config.ATTACHMENTS_BUCKET && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
+  if (config.ATTACHMENT_SCAN && config.ATTACHMENTS_BUCKET && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     if (!config.SCANNER_URL) throw new ConfigError('Invalid configuration:\n  SCANNER_URL: ATTACHMENTS_BUCKET needs the scanner (MUT-56); no file is served unscanned');
     if (!config.QUARANTINE_BUCKET) throw new ConfigError('Invalid configuration:\n  QUARANTINE_BUCKET: ATTACHMENTS_BUCKET needs the quarantine bucket (MUT-56)');
   }

@@ -4,6 +4,7 @@ import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from '.
 import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
 import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
+import { runWithScanFlag } from './attachments/scan/flag.js';
 import { attachmentScanJobRoutes } from './routes/attachment-scan-jobs.js';
 import type { MalwareScanner } from './attachments/scan/scanner-client.js';
 import { OPERATOR_USAGE_ROUTES, operatorUsageRoutes } from './routes/operator-usage.js';
@@ -172,6 +173,12 @@ export interface AppDependencies {
   attachmentUrlTtlSeconds?: number;
   /** MUT-56: the malware scanner the sweep job calls. Null or absent = POST /jobs/v1/attachments/scan-sweep answers 503 and no file is ever CLEAN. */
   attachmentScanner?: MalwareScanner | null;
+  /**
+   * MUT-56: the malware scan (ATTACHMENT_SCAN). Off = files are served as before, `scanStatus` is never reported and the sweep job
+   * answers 404. Absent = on, so a test or caller that wires a scanner gets the whole scan; the server's index.ts always passes
+   * the configured value (default off).
+   */
+  attachmentScan?: boolean;
   /** MUT-56: how long one scan may take (SCAN_TIMEOUT_MS). */
   attachmentScanTimeoutMs?: number;
   /** argon2id hasher for user passwords (MUT-37). Defaults to the OWASP minimum profile; production passes the configured one. */
@@ -523,10 +530,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const malafatDelegation = deps.malafatDelegation ?? false;
   const accountantPlan = deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const partnerProgram = deps.partnerProgram ?? PARTNER_PROGRAM_OFF;
+  const scanOn = deps.attachmentScan ?? true;
   const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, accountantPlan, partnerProgram: partnerProgram.on });
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
+  // MUT-56: whether responses report `scanStatus` (the serializers read it from the request's context).
+  app.use('*', (_c, next) => runWithScanFlag(scanOn, next));
   app.use('*', async (c, next) => {
     c.header('X-Request-Id', c.get('requestId'));
     c.header('Cache-Control', 'no-store');
@@ -767,7 +777,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', profileEntriesRoutes(store));
   const portalRouteDeps: PortalRouteDependencies = {
     store,
-    attachments: { storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 },
+    attachments: { storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, scanning: scanOn },
     fxRates: deps.fxRates ?? null,
     terms,
     billing: true,
@@ -796,7 +806,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   };
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
-  app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, logger: deps.logger }));
+  app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger }));
   // MUT-314 (ADR-248): period downloads. The stream is public (the ticket is its credential); it re-checks access and
   // writes its audit row on the base store, and reads the rows through the guard.
   app.route(
@@ -807,6 +817,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       services: downloadServices,
       storage: deps.attachments ?? null,
+      scanning: scanOn,
       accountantAccess,
       accountantPlan,
       shareLinks: deps.shareLinks ?? false,
@@ -916,6 +927,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       '/',
       receiptRoutes(store, {
         storage: deps.attachments ?? null,
+        scanning: scanOn,
         urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
         uploadLimiter: receiptUploadLimiter,
         reading: receiptReader,
@@ -942,7 +954,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', accountantSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.accountantProvisioning ?? false, push: deps.push ?? DISABLED_PUSH }));
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
-  app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}) }));
+  app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}) }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
   // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
   app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));
@@ -1111,6 +1123,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       summaryLimiter: deps.shareLinkSummaryLimiter ?? new SlidingWindowRateLimiter(SHARE_LINK_SUMMARY_POLICY.perViewerPerMinute),
       maxPerProfile: deps.shareLinksPerProfileMax ?? SHARE_LINKS_PER_PROFILE_DEFAULT,
       storage: deps.attachments ?? null,
+      scanning: scanOn,
       urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
       downloads: downloadServices,
     }),
