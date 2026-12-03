@@ -117,7 +117,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-373: co-owners are added by the operator; a co-owner leaves, or the creator removes one, from their session (the
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'operator', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
+  // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -613,6 +615,22 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-763: `create` and `approvalOf` are the approved accountant's own session (create re-checks the approval inside
   // its transaction); the operator stamps the approval, and the claim step reads the origin and the setup link, all below the guards.
   provision: { create: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
+  /**
+   * MUT-306: an owner invites, resends, revokes and lists from their session (the route checks they are the firm's
+   * OWNER); the invitee lists theirs, accepts and declines from theirs. The public check and signup run on the store
+   * beneath the guard, so `findByDigest` and `signup` are refused to every principal.
+   */
+  firmInvitations: {
+    create: 'sessionOnly',
+    resend: 'sessionOnly',
+    revoke: 'sessionOnly',
+    listPending: 'sessionOnly',
+    listPendingForEmail: 'sessionOnly',
+    findById: 'sessionOnly',
+    decide: 'sessionOnly',
+    findByDigest: 'operator',
+    signup: 'operator',
+  },
   accountantGrants: {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',

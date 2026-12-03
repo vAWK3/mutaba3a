@@ -1,4 +1,5 @@
 import { ApiError } from '../errors.js';
+import { teamFeaturesOn } from '../firm.js';
 import type { LedgerStore, MembershipRecord, MembershipRole, Organization } from '../repositories/ports.js';
 import type { Access, Domain } from './writability.js';
 
@@ -57,7 +58,7 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
  */
 export function firmRoleOf(organization: Pick<Organization, 'firmEnabledAt' | 'memberSyncAt'>, membershipRole: MembershipRole | null): FirmRole | null {
   if (!membershipRole) return null;
-  return organization.firmEnabledAt !== null || organization.memberSyncAt !== null ? membershipRole : null;
+  return teamFeaturesOn(organization) ? membershipRole : null;
 }
 
 export function roleCell(domain: RoleDomain, role: FirmRole): RoleCell {

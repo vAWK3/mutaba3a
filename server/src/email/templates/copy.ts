@@ -591,6 +591,31 @@ const accountClosing: Copy<'account-closing'> = {
  * MUT-559 (ADR-245): an owner invites their accountant to read one profile. Who invited, which profile, that it is
  * read-only, and the last day the link works (ADR-245 override log: a calendar day, never a money date).
  */
+/** MUT-306 (D10): one line naming the firm and who invited, one button. */
+const firmInvite: Copy<'firm-invite'> = {
+  ar: ({ inviterName, firmName, link }) => ({
+    subject: `${inviterName} يدعوك إلى «${firmName}» في متابعة`,
+    preheader: `دعوة للانضمام إلى «${firmName}».`,
+    headline: `انضم إلى «${firmName}»`,
+    intro: [[`دعاك ${inviterName} للانضمام إلى «${firmName}» في متابعة.`]],
+    action: { label: 'عرض الدعوة', href: link },
+  }),
+  en: ({ inviterName, firmName, link }) => ({
+    subject: `${inviterName} invited you to “${firmName}” on MTB3A`,
+    preheader: `An invitation to join “${firmName}”.`,
+    headline: `Join “${firmName}”`,
+    intro: [[`${inviterName} invited you to join “${firmName}” on MTB3A.`]],
+    action: { label: 'View the invitation', href: link },
+  }),
+  he: ({ inviterName, firmName, link }) => ({
+    subject: `הזמנה מ-${inviterName} להצטרף ל«${firmName}» ב-MTB3A`,
+    preheader: `הזמנה להצטרף ל«${firmName}».`,
+    headline: `הצטרפות ל«${firmName}»`,
+    intro: [[`התקבלה מ-${inviterName} הזמנה להצטרף ל«${firmName}» ב-MTB3A.`]],
+    action: { label: 'לצפייה בהזמנה', href: link },
+  }),
+};
+
 const accountantInvite: Copy<'accountant-invite'> = {
   ar: ({ ownerName, profileName, link, expiresOn }) => ({
     subject: `${ownerName} يشاركك ملف «${profileName}» في متابعة`,
@@ -1804,6 +1829,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'card-failed-reminder': cardFailedReminder,
   'comeback-offer': comebackOffer,
   'accountant-invite': accountantInvite,
+  'firm-invite': firmInvite,
   'owner-invite': ownerInvite,
   'owner-invite-accepted': ownerInviteAccepted,
   'sign-in-code': signInCode,

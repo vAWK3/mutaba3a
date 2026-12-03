@@ -4242,6 +4242,669 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/members/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a person into this firm, with a role (MUT-306)
+         * @description The selected firm’s OWNER only. Mails a link to the address, and only to it, that works for 7 days. Always 202 with the same body, whether or not the address has an account or already belongs to the firm (D3); a second invite to an address with a pending one sends a new link (the old one stops working). Staff seats: bookkeepers, submitters and their pending invitations count against the plan’s `members` limit (Firm 5); owners never count. Over it: 409 PLAN_LIMIT { limit: members, used, cap }. Budgets: 10 an hour per owner, 20 a day per firm (429). Since 1.261.0-mut306.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FirmInviteRequest"];
+                };
+            };
+            responses: {
+                /** @description Sent (or nothing to send) */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmInviteSent"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/invitations/{invitationId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a pending invitation again, with a new link and 7 more days (MUT-306)
+         * @description The firm’s OWNER only. The old link stops working. An expired invitation takes its staff seat back, so it can answer 409 PLAN_LIMIT. Counts against the same budgets as an invite. Since 1.261.0-mut306.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmInviteSent"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No pending invitation with that id on this firm */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/invitations/{invitationId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a pending invitation (MUT-306)
+         * @description The firm’s OWNER only. Its link then answers 410 SETUP_LINK_UNUSABLE { state: revoked }, and its staff seat is free. Since 1.261.0-mut306.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Withdrawn */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No pending invitation with that id on this firm */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member from this firm (MUT-306)
+         * @description The firm’s OWNER only (yourself too, unless you are the last OWNER or the profile’s creator: 409 CONFLICT reason LAST_OWNER or CREATOR). Their records stay, attributed to them; every session of theirs loses the firm at its next request (404 PROFILE_NOT_FOUND). Audited as `member.removed` { role }. Since 1.261.0-mut306.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a member of this firm */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a member’s role (MUT-306)
+         * @description The firm’s OWNER only, so only an OWNER grants OWNER. A role change that would leave the firm without an OWNER: 409 CONFLICT reason LAST_OWNER; an owned profile’s creator stays OWNER: CREATOR. The same role again changes nothing. Audited as `member.role_changed` { from, to }. Since 1.261.0-mut306.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetMemberRoleRequest"];
+                };
+            };
+            responses: {
+                /** @description The member’s role now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberRole"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED { domain: members } */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a member of this firm */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason LAST_OWNER, CREATOR, NOT_FIRM or MANAGED_IN_MALAFAT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/invitations/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a firm invitation is for, before signing in or creating an account (MUT-306)
+         * @description The token from the link’s fragment, in the body. A dead link answers 410 SETUP_LINK_UNUSABLE with `details.state`: expired, used (accepted or declined), revoked, or invalid (unknown, or replaced by a resend). Since 1.261.0-mut306.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FirmInvitationTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The invitation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmInvitationCheck"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SETUP_LINK_UNUSABLE — details.state is expired, used, revoked or invalid */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account from a firm invitation (MUT-306)
+         * @description For an address with no account: the account takes the invited address, which the link proves (ACTIVE, verified, no free trial, its own personal profile in the firm’s currency and timezone unless given). Issues no session: sign in through POST /v1/sessions, then POST /v1/invitations/{invitationId}/accept. An address that has an account: 409 CONFLICT reason ACCOUNT_EXISTS (sign in as it and accept); its password is never set or reset here. Since 1.261.0-mut306.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FirmInvitationRedeemRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmInvitationRedeemed"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason ACCOUNT_EXISTS, or TERMS_VERSION_STALE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SETUP_LINK_UNUSABLE — details.state is expired, used, revoked or invalid */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed (the password is 12 to 128 characters) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a firm you were invited to (MUT-306)
+         * @description You become a member with the invited role; the firm is then among /v1/me `profiles`. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.261.0-mut306.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Joined */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmInvitationAccepted"];
+                    };
+                };
+                /** @description INVITE_EMAIL_MISMATCH */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such invitation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SETUP_LINK_UNUSABLE — details.state is expired, used or revoked */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invitations/{invitationId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a firm invitation (MUT-306)
+         * @description The invitation ends and its staff seat is free. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.261.0-mut306.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Declined */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description INVITE_EMAIL_MISMATCH */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such invitation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason NOT_FIRM or MANAGED_IN_MALAFAT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SETUP_LINK_UNUSABLE — details.state is expired, used or revoked */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/owner-invites": {
         parameters: {
             query?: never;
@@ -20766,8 +21429,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Who is on this profile, read-only (MUT-596)
-         * @description On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305).
+         * Who is on this profile (MUT-596); a firm owner also sees pending invitations (MUT-306)
+         * @description On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included).
          */
         get: {
             parameters: {
@@ -24102,7 +24765,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound mail for receipts@mtb3a.com, from the Cloudflare Email Worker (MUT-1073)
-         * @description Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.261.0-mut1073.
+         * @description Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073.
          */
         post: {
             parameters: {
@@ -24186,7 +24849,7 @@ export interface paths {
         put?: never;
         /**
          * File one stored inbound email (Cloud Tasks) (MUT-1073)
-         * @description Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.com under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.261.0-mut1073.
+         * @description Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.com under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.
          */
         post: {
             parameters: {
@@ -24247,7 +24910,7 @@ export interface paths {
         put?: never;
         /**
          * Receipts by email: daily upkeep (MUT-1073)
-         * @description Cloud Scheduler, daily (X-Job-Token). Files held emails oldest first while the payer has room (so they file on the 1st once the month turns), expires holds older than 31 days (their .eml deleted), retries emails stuck for 15 minutes, and drops rows with nothing added after 30 days. Additive since 1.261.0-mut1073.
+         * @description Cloud Scheduler, daily (X-Job-Token). Files held emails oldest first while the payer has room (so they file on the 1st once the month turns), expires holds older than 31 days (their .eml deleted), retries emails stuck for 15 minutes, and drops rows with nothing added after 30 days. Additive since 1.262.0-mut1073.
          */
         post: {
             parameters: {
@@ -34824,7 +35487,7 @@ export interface paths {
         };
         /**
          * Receipts by email: the emails you forwarded lately (MUT-1073)
-         * @description Your last forwarded emails (at most 20), newest first, from your verified addresses: what each added. Mail from an address that isn't verified is never kept, so it never shows here. Rows with nothing added are kept 30 days; a held email until it files or its hold ends (31 days). 404 where receipts by email is off for you. Additive since 1.261.0-mut1073.
+         * @description Your last forwarded emails (at most 20), newest first, from your verified addresses: what each added. Mail from an address that isn't verified is never kept, so it never shows here. Rows with nothing added are kept 30 days; a held email until it files or its hold ends (31 days). 404 where receipts by email is off for you. Additive since 1.262.0-mut1073.
          */
         get: {
             parameters: {
@@ -37502,6 +38165,7 @@ export interface components {
             billingStanding: "open" | "read-only" | "locked" | null;
             clients?: components["schemas"]["AccountantClient"][];
             clientBooks?: components["schemas"]["ClientBooksSummary"];
+            invitations?: components["schemas"]["MeFirmInvitation"][];
             plan?: {
                 /** @enum {string|null} */
                 current: "starter" | "solo" | "business" | "firm" | "freelancer" | null;
@@ -37684,6 +38348,16 @@ export interface components {
             /** Format: date-time */
             until: string | null;
             cancelAtPeriodEnd: boolean;
+        };
+        MeFirmInvitation: {
+            /** Format: uuid */
+            id: string;
+            firmName: string;
+            /** @enum {string} */
+            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+            invitedByName: string | null;
+            /** Format: date-time */
+            expiresAt: string;
         };
         ReceiptAi: {
             on: boolean;
@@ -38325,6 +38999,75 @@ export interface components {
         SetClientContactRequest: {
             /** @example +972 50 123 4567 */
             contactPhone: string;
+        };
+        /** @description The same body whether or not the address has an account or is already a member (D3). */
+        FirmInviteSent: {
+            /** @enum {string} */
+            status: "sent";
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        FirmInviteRequest: {
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+            locale?: components["schemas"]["UserLocale"];
+        };
+        MemberRole: {
+            /** Format: uuid */
+            userId: string;
+            /** @enum {string} */
+            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+        };
+        SetMemberRoleRequest: {
+            /** @enum {string} */
+            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+        };
+        FirmInvitationCheck: {
+            /** Format: uuid */
+            invitationId: string;
+            firmName: string;
+            inviterName: string | null;
+            /** @enum {string} */
+            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+            maskedEmail: string;
+            /** @enum {string} */
+            account: "new" | "existing";
+            /** Format: date-time */
+            expiresAt: string;
+            termsVersion: string;
+        };
+        FirmInvitationTokenRequest: {
+            token: string;
+        };
+        /** @description No session: sign in through POST /v1/sessions, then accept the invitation. */
+        FirmInvitationRedeemed: {
+            email: string;
+            /** @enum {string} */
+            status: "ACTIVE";
+            /** Format: uuid */
+            invitationId: string;
+        };
+        FirmInvitationRedeemRequest: {
+            token: string;
+            password: components["schemas"]["NewPassword"];
+            displayName?: string;
+            acceptedTermsVersion?: components["schemas"]["TermsVersion"];
+            termsLocale?: components["schemas"]["UserLocale"];
+            /**
+             * @description The client release that showed the terms, e.g. the portal’s `web-v<x>` tag (MUT-354). Stored as sent.
+             * @example web-v0.1.16
+             */
+            clientRelease?: string;
+            defaultCurrency?: components["schemas"]["Currency"];
+            timezone?: string;
+        };
+        FirmInvitationAccepted: {
+            /** Format: uuid */
+            profileId: string;
+            /** @enum {string} */
+            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
         };
         InviteOwnerRequest: {
             /** Format: email */
@@ -42380,7 +43123,7 @@ export interface components {
         };
         PlanLimitDetails: {
             /** @enum {string} */
-            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority";
+            limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members";
             plan: string;
             /** @enum {string|null} */
             nextPlan: "solo" | "business" | "firm" | null;
@@ -42562,18 +43305,27 @@ export interface components {
             items: components["schemas"]["ProfileMember"][];
         };
         ProfileMember: {
-            /** @description The person’s display name, or a pending seat’s email */
+            /** @description The person’s display name, or a pending seat’s or invitation’s email */
             name: string;
             /**
-             * @description The MTB3A role; null for a seat nobody has claimed yet
+             * @description The MTB3A role (an invitation’s: the role it offers); null for a seat nobody has claimed yet
              * @enum {string|null}
              */
             role: "OWNER" | "BOOKKEEPER" | "SUBMITTER" | null;
             /** @enum {string|null} */
             malafatRole: "PARTNER" | "BOOKKEEPER" | "OFFICE_ADMIN" | "ASSOCIATE" | "INTERN" | null;
-            /** @description Malafat lists them, but they have not signed in to MTB3A yet */
+            /** @description Malafat lists them but they have not signed in to MTB3A yet, or an invitation not yet accepted */
             pending: boolean;
             you: boolean;
+            /** @enum {string} */
+            kind?: "member" | "invitation";
+            /** Format: uuid */
+            userId?: string | null;
+            /** Format: uuid */
+            invitationId?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            expired?: boolean;
         };
         SignupChoiceRequest: {
             /** @enum {string} */
@@ -42912,7 +43664,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "members";
             from: number;
             to: number;
             /** @enum {string} */
@@ -42955,8 +43707,8 @@ export interface components {
             scansPerMonth: number;
             /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
             aiReadsPerMonth?: number;
-            /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
-            emailReceiptsPerMonth?: number;
+            /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
+            members?: number;
         };
         BillingPlanLaunch: {
             id: string;
@@ -43026,8 +43778,8 @@ export interface components {
                     scansPerMonth: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
-                    emailReceiptsPerMonth?: number;
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
+                    members?: number;
                 };
             }[];
         };
@@ -43214,7 +43966,7 @@ export interface components {
                 documentsPerMonth: number;
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
-                emailReceiptsPerMonth?: number;
+                members?: number;
             };
             offerEnds?: {
                 id: string;
@@ -43233,7 +43985,7 @@ export interface components {
                 documentsPerMonth: number;
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
-                emailReceiptsPerMonth?: number;
+                members?: number;
             };
             cap: number;
             businesses: {
@@ -43317,7 +44069,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "members";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -43884,10 +44636,6 @@ export interface components {
             role: components["schemas"]["MembershipRole"];
             /** Format: date-time */
             createdAt: string;
-        };
-        SetMemberRoleRequest: {
-            /** @enum {string} */
-            role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
         };
         /** @description MUT-255: how often people change what the receipt reader suggested. Counts only, across every profile. */
         ReceiptEditRates: {
@@ -44791,7 +45539,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "members";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -44802,7 +45550,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "members";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -44824,7 +45572,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "members";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -44849,7 +45597,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "members";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -44860,7 +45608,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "members";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -44883,8 +45631,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
-                    emailReceiptsPerMonth?: number;
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
+                    members?: number;
                 };
                 solo?: {
                     businesses?: number;
@@ -44893,8 +45641,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
-                    emailReceiptsPerMonth?: number;
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
+                    members?: number;
                 };
                 business?: {
                     businesses?: number;
@@ -44903,8 +45651,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
-                    emailReceiptsPerMonth?: number;
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
+                    members?: number;
                 };
                 firm?: {
                     businesses?: number;
@@ -44913,8 +45661,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
-                    emailReceiptsPerMonth?: number;
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
+                    members?: number;
                 };
             };
         };

@@ -142,7 +142,7 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
         'Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope ' +
         '(timestamp, MAIL FROM, RCPT TO, size, the Message-ID\'s SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off ' +
         `or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to ${INBOUND_WEBHOOK_POLICY.ipPerMinute} a minute per address. ` +
-        '202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.261.0-mut1073.',
+        '202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073.',
       security: [],
       responses: {
         202: { description: 'Stored and queued', content: { 'application/json': { schema: InboundEmailAcceptedSchema } } },
@@ -193,7 +193,7 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       summary: 'File one stored inbound email (Cloud Tasks) (MUT-1073)',
       description:
         'Who sent it (DMARC and Cloudflare\'s verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.com under the sender\'s signature), ' +
-        'then its PDF, JPEG and PNG attachments become To-review receipts under the month\'s cap; over the cap the email is held. Google OIDC only. Additive since 1.261.0-mut1073.',
+        'then its PDF, JPEG and PNG attachments become To-review receipts under the month\'s cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.',
       security: [{ googleOidc: [] }],
       request: { body: { required: true, content: { 'application/json': { schema: JobRequestSchema } } } },
       responses: {
@@ -220,7 +220,7 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       summary: 'Receipts by email: daily upkeep (MUT-1073)',
       description:
         'Cloud Scheduler, daily (X-Job-Token). Files held emails oldest first while the payer has room (so they file on the 1st once the month turns), expires holds older than 31 days ' +
-        '(their .eml deleted), retries emails stuck for 15 minutes, and drops rows with nothing added after 30 days. Additive since 1.261.0-mut1073.',
+        '(their .eml deleted), retries emails stuck for 15 minutes, and drops rows with nothing added after 30 days. Additive since 1.262.0-mut1073.',
       security: [{ jobToken: [] }],
       responses: {
         200: { description: 'What it did', content: { 'application/json': { schema: MaintenanceResultSchema } } },

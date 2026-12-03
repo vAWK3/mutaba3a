@@ -12,7 +12,7 @@ import { PLAN_LIMITS, type FreePlanName, type PlanLimits, type PlanName } from '
 export type LimitedPlan = PlanName | FreePlanName;
 export const LIMITED_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly LimitedPlan[];
 export type LimitField = keyof PlanLimits;
-export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth'] as const satisfies readonly LimitField[];
+export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'members'] as const satisfies readonly LimitField[];
 
 /** A sanity ceiling on any one limit. */
 export const LIMIT_MAX = 1_000_000;
@@ -73,7 +73,7 @@ function build(valueOf: (plan: LimitedPlan, field: LimitField) => number): Limit
       documentsPerMonth: valueOf(plan, 'documentsPerMonth'),
       scansPerMonth: valueOf(plan, 'scansPerMonth'),
       aiReadsPerMonth: valueOf(plan, 'aiReadsPerMonth'),
-      emailReceiptsPerMonth: valueOf(plan, 'emailReceiptsPerMonth'),
+      members: valueOf(plan, 'members'),
     };
   }
   return table;
@@ -115,7 +115,7 @@ export interface LimitProblem {
   reason: 'range' | 'order' | 'starter-partners' | 'starter-ai-reads' | 'starter-email-receipts';
 }
 
-const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0 };
+const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, members: 0 };
 
 /**
  * The rules a table must hold: whole numbers in range, each field non-decreasing up the plans, Starter with no partners

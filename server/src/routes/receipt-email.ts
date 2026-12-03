@@ -334,7 +334,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       summary: 'Receipts by email: the emails you forwarded lately (MUT-1073)',
       description:
         'Your last forwarded emails (at most 20), newest first, from your verified addresses: what each added. Mail from an address that isn\'t verified is never kept, so it never shows here. ' +
-        'Rows with nothing added are kept 30 days; a held email until it files or its hold ends (31 days). 404 where receipts by email is off for you. Additive since 1.261.0-mut1073.',
+        'Rows with nothing added are kept 30 days; a held email until it files or its hold ends (31 days). 404 where receipts by email is off for you. Additive since 1.262.0-mut1073.',
       security: PERSON,
       request: { query: ReceiptEmailArrivalsQuerySchema },
       responses: {

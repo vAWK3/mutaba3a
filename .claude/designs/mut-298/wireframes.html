@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firm books wireframes</title>
+<style>
+/* Tokens: src/styles/brand/mutaba3a-theme.css (portal --m-*) = MColors (phone). */
+:root {
+  --m-canvas:#FCF6ED; --m-surface:#FFFCF7; --m-line:#E6E2ED; --m-field-bg:#F4F2FB; --m-ink:#392F4B; --m-ink2:#564E68;
+  --m-primary:#795DBA; --m-on-primary:#FDF8F0; --m-focus:#866EC5;
+  --m-lavender:#E0D7FF; --m-lavender-ink:#4D387E; --m-mint:#BAEBD4; --m-mint-ink:#00513E;
+  --m-rose:#FFCED5; --m-rose-ink:#742B35; --m-butter:#F6E8B3; --m-butter-ink:#67450A; --m-peach:#FED4B9; --m-peach-ink:#723300;
+  --m-font-body:"Thmanyah Sans","IBM Plex Sans Arabic",system-ui,sans-serif; --m-font-num:"IBM Plex Mono",ui-monospace,monospace;
+  --m-radius-sm:12px; --m-radius-md:14px; --m-radius-lg:18px; --m-radius-pill:999px;
+  --t-micro:.6875rem; --t-label:.8125rem; --t-body:1rem; --t-head:1.25rem;
+  --shadow:0 1px 2px rgba(80,60,120,.06),0 12px 40px rgba(80,60,120,.08);
+  --note:#EDE7F9; --note-ink:#4D387E;
+}
+:root[data-theme="dark"] {
+  --m-canvas:#221B2D; --m-surface:#2E273C; --m-line:#4B435A; --m-field-bg:#3B334C; --m-ink:#F4EEE4; --m-ink2:#BAB3C8;
+  --m-primary:#BCA9F7; --m-on-primary:#2B1F3F; --m-focus:#B39EF2;
+  --m-lavender:#453A64; --m-lavender-ink:#DBCEFF; --m-mint:#134E39; --m-mint-ink:#A5E9CA;
+  --m-rose:#62313A; --m-rose-ink:#FFC2CB; --m-butter:#57451E; --m-butter-ink:#F0DE99; --m-peach:#5F371B; --m-peach-ink:#FFCAA5;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 40px rgba(0,0,0,.35); --note:#3A3150; --note-ink:#DBCEFF;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; }
+body { background:var(--m-canvas); color:var(--m-ink); font:var(--t-body)/1.5 var(--m-font-body); overflow-x:hidden; }
+button { font:inherit; color:inherit; }
+:focus-visible { outline:2px solid var(--m-focus); outline-offset:2px; }
+.num { font-family:var(--m-font-num); font-variant-numeric:tabular-nums; direction:ltr; unicode-bidi:isolate; }
+.top { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:10px 16px; background:var(--m-surface); border-block-end:1px solid var(--m-line); }
+.top h1 { font-size:1.05rem; margin:0; margin-inline-end:auto; }
+.seg { display:inline-flex; border:1px solid var(--m-line); border-radius:var(--m-radius-pill); overflow:hidden; background:var(--m-field-bg); }
+.seg button { border:0; background:transparent; padding:6px 12px; font-size:var(--t-label); cursor:pointer; min-height:34px; }
+.seg button[aria-pressed="true"] { background:var(--m-primary); color:var(--m-on-primary); font-weight:600; }
+.ctl { display:flex; gap:6px; align-items:center; font-size:var(--t-micro); color:var(--m-ink2); }
+select.sel { font:inherit; font-size:var(--t-label); padding:6px 10px; border-radius:var(--m-radius-pill); border:1px solid var(--m-line); background:var(--m-field-bg); color:var(--m-ink); min-height:34px; }
+main { max-width:1440px; margin:0 auto; padding:16px; display:grid; gap:20px; }
+.thesis { background:var(--note); color:var(--note-ink); border-radius:var(--m-radius-lg); padding:14px 16px; display:grid; gap:6px; font-size:var(--t-label); }
+.thesis h2 { margin:0; font-size:var(--t-head); }
+.thesis dl { margin:0; display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; }
+.thesis dt { font-weight:700; } .thesis dd { margin:0; }
+.stage { display:grid; grid-template-columns:minmax(0,1fr) 395px; gap:20px; align-items:start; }
+@media (max-width:1100px) { .stage { grid-template-columns:minmax(0,1fr); } .phone-wrap { justify-self:center; } }
+.cap { font-size:var(--t-micro); color:var(--m-ink2); margin:0 0 6px; }
+/* Desktop portal */
+.desk { background:var(--m-surface); border:1px solid var(--m-line); border-radius:var(--m-radius-lg); overflow:hidden; min-height:680px; display:grid; grid-template-rows:auto 1fr; }
+.bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 16px; border-block-end:1px solid var(--m-line); }
+.prof { font-weight:700; font-size:var(--t-label); margin-inline-end:8px; }
+.pill-nav { display:flex; flex-wrap:wrap; gap:2px; background:var(--m-field-bg); border-radius:var(--m-radius-pill); padding:3px; }
+.pill-nav button { border:0; background:transparent; border-radius:var(--m-radius-pill); padding:6px 14px; font-size:var(--t-label); cursor:pointer; min-height:34px; }
+.pill-nav button[aria-current="page"] { background:var(--m-surface); box-shadow:var(--shadow); font-weight:600; }
+.who { margin-inline-start:auto; font-size:var(--t-micro); color:var(--m-ink2); }
+.body { position:relative; padding:20px 24px 28px; display:grid; align-content:start; gap:16px; overflow:hidden; }
+.body h3 { margin:0; font-size:var(--t-head); }
+.tabs { display:flex; flex-wrap:wrap; gap:4px; border-block-end:1px solid var(--m-line); }
+.tabs button { border:0; background:transparent; padding:8px 12px; font-size:var(--t-label); border-block-end:2px solid transparent; cursor:pointer; min-height:40px; }
+.tabs button[aria-selected="true"] { border-color:var(--m-primary); font-weight:600; }
+.count { display:inline-block; min-width:20px; padding:0 6px; margin-inline-start:4px; border-radius:var(--m-radius-pill); background:var(--m-lavender); color:var(--m-lavender-ink); font-size:var(--t-micro); text-align:center; }
+.rows { display:grid; }
+.row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px; align-items:center; padding:12px 0; border-block-end:1px solid var(--m-line); }
+.row.click { cursor:pointer; } .row.click:hover { background:color-mix(in srgb,var(--m-field-bg) 60%,transparent); }
+.row .sub, .sub { font-size:var(--t-label); color:var(--m-ink2); }
+.pill { display:inline-block; padding:1px 9px; border-radius:var(--m-radius-pill); font-size:var(--t-micro); font-weight:600; white-space:nowrap; }
+.p-wait { background:var(--m-butter); color:var(--m-butter-ink); } .p-rej { background:var(--m-rose); color:var(--m-rose-ink); }
+.p-paid { background:var(--m-mint); color:var(--m-mint-ink); } .p-closed { background:var(--m-lavender); color:var(--m-lavender-ink); }
+.p-neutral { background:var(--m-field-bg); color:var(--m-ink2); }
+.btn { font-size:var(--t-label); min-height:44px; padding:0 16px; border-radius:var(--m-radius-md); border:1px solid var(--m-line); background:var(--m-surface); cursor:pointer; white-space:nowrap; }
+.btn.primary { background:var(--m-primary); border-color:var(--m-primary); color:var(--m-on-primary); font-weight:600; }
+.btn.link { border:0; background:transparent; color:var(--m-primary); padding:0 4px; min-height:32px; text-decoration:underline; text-underline-offset:3px; }
+.btn[disabled] { opacity:.45; cursor:not-allowed; }
+.btns { display:flex; flex-wrap:wrap; gap:8px; }
+.strips { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+.strip { border:1px solid var(--m-line); border-radius:var(--m-radius-lg); padding:14px 16px; display:grid; gap:8px; align-content:start; }
+.strip .lbl { font-size:var(--t-label); color:var(--m-ink2); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.strip .big { font-size:1.6rem; font-weight:700; }
+.figs { display:flex; flex-wrap:wrap; gap:8px 24px; }
+.fig .lbl { font-size:var(--t-micro); }
+.fig .v { font-size:1.15rem; font-weight:700; }
+.vatcols { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+.banner { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px; border-radius:var(--m-radius-sm); font-size:var(--t-label); }
+.banner.error { background:var(--m-rose); color:var(--m-rose-ink); } .banner.info { background:var(--m-lavender); color:var(--m-lavender-ink); }
+.banner.ok { background:var(--m-mint); color:var(--m-mint-ink); } .banner.warn { background:var(--m-butter); color:var(--m-butter-ink); }
+.banner .btn.link { color:inherit; }
+.empty { display:grid; justify-items:center; gap:10px; padding:32px 12px; text-align:center; color:var(--m-ink2); }
+.ph { width:120px; height:88px; border:1px dashed var(--m-line); border-radius:var(--m-radius-md); display:grid; place-items:center; font-size:var(--t-micro); color:var(--m-ink2); padding:6px; }
+.scrim { position:absolute; inset:0; background:rgba(30,20,50,.18); }
+.drawer { position:absolute; inset-block:0; inset-inline-end:0; width:min(440px,100%); background:var(--m-surface); border-inline-start:1px solid var(--m-line); box-shadow:var(--shadow); padding:20px; display:grid; align-content:start; gap:14px; overflow:auto; }
+.drawer h4 { margin:0; font-size:var(--t-head); display:flex; justify-content:space-between; gap:8px; align-items:center; }
+.x { border:0; background:var(--m-field-bg); border-radius:var(--m-radius-pill); min-width:36px; min-height:36px; cursor:pointer; }
+.field { display:grid; gap:4px; }
+.field > label, .field > .flabel { font-size:var(--t-label); font-weight:600; }
+.input { min-height:44px; display:flex; align-items:center; padding:0 12px; border-radius:var(--m-radius-sm); background:var(--m-field-bg); }
+.check { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; padding:10px 0; border-block-end:1px solid var(--m-line); font-size:var(--t-label); }
+.check input { width:20px; height:20px; accent-color:var(--m-primary); }
+.flash { position:absolute; inset-block-end:16px; inset-inline-start:24px; background:var(--m-mint); color:var(--m-mint-ink); border-radius:var(--m-radius-pill); padding:8px 16px; font-size:var(--t-label); font-weight:600; }
+table.t { width:100%; border-collapse:collapse; font-size:var(--t-label); }
+table.t th { text-align:start; font-weight:600; color:var(--m-ink2); padding:8px 6px; border-block-end:1px solid var(--m-line); }
+table.t td { padding:10px 6px; border-block-end:1px solid var(--m-line); }
+table.t td.n { text-align:end; }
+.step { display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:12px; align-items:start; padding:14px 0; border-block-end:1px solid var(--m-line); }
+.step .k { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:var(--m-field-bg); font-size:var(--t-label); font-weight:700; }
+.step.done .k { background:var(--m-mint); color:var(--m-mint-ink); }
+/* Phone (375pt, Flutter) */
+.phone { width:395px; /* 375pt screen + 2x10 bezel */ max-width:100%; height:760px; border:10px solid #1e1828; border-radius:44px; background:var(--m-canvas); display:grid; grid-template-rows:auto 1fr auto; overflow:hidden; position:relative; }
+.status { display:flex; justify-content:space-between; padding:10px 22px 4px; font-size:var(--t-micro); }
+.pscroll { overflow:auto; padding:6px 16px 16px; display:grid; align-content:start; gap:12px; }
+.ptitle { font-size:1.6rem; font-weight:700; margin:4px 0 0; }
+.chips { display:flex; gap:8px; flex-wrap:wrap; }
+.chip { border:1px solid var(--m-line); background:var(--m-surface); border-radius:var(--m-radius-pill); padding:6px 14px; font-size:var(--t-label); min-height:36px; cursor:pointer; }
+.chip[aria-pressed="true"] { background:var(--m-lavender); color:var(--m-lavender-ink); border-color:transparent; font-weight:600; }
+.card { background:var(--m-surface); border-radius:var(--m-radius-lg); padding:12px 14px; box-shadow:var(--shadow); }
+.prow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; padding:12px 0; border-block-end:1px solid var(--m-line); cursor:pointer; }
+.prow:last-child { border:0; }
+.tabbar { display:flex; justify-content:space-around; border-block-start:1px solid var(--m-line); background:var(--m-surface); padding:6px 8px 18px; }
+.tabbar button { border:0; background:transparent; font-size:var(--t-label); padding:8px 12px; min-height:44px; cursor:pointer; }
+.tabbar button[aria-current="page"] { color:var(--m-primary); font-weight:700; }
+.sheet { position:absolute; inset-inline:0; inset-block-end:0; max-height:88%; overflow:auto; background:var(--m-surface); border-radius:24px 24px 0 0; box-shadow:var(--shadow); padding:10px 16px 24px; display:grid; gap:12px; }
+.grab { width:40px; height:5px; border-radius:3px; background:var(--m-line); justify-self:center; }
+.psc { position:absolute; inset:0; background:rgba(20,10,40,.28); }
+.reco { background:var(--m-surface); border:1px solid var(--m-line); border-radius:var(--m-radius-lg); padding:16px; display:grid; gap:8px; }
+.reco h2 { margin:0; font-size:var(--t-head); }
+.reco p { margin:0; max-width:90ch; }
+.cmp { width:100%; border-collapse:collapse; font-size:var(--t-label); }
+.cmp th, .cmp td { text-align:start; padding:8px; border-block-end:1px solid var(--m-line); vertical-align:top; }
+@media (max-width:640px) { .body { padding:16px; } .row { grid-template-columns:minmax(0,1fr) auto; } .row > :nth-child(3) { grid-column:1 / -1; } .drawer { width:100%; } .phone { border-width:6px; } }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="ttl"></h1>
+  <div class="ctl"><span id="l-alt"></span><div class="seg" id="altSeg"></div></div>
+  <div class="ctl"><span id="l-role"></span><select class="sel" id="roleSel"></select></div>
+  <div class="ctl"><span id="l-mode"></span><select class="sel" id="modeSel"></select></div>
+  <div class="seg" id="langSeg"></div>
+  <div class="seg" id="themeSeg"></div>
+</header>
+<main>
+  <section class="thesis" id="thesis" aria-live="polite"></section>
+  <div class="stage">
+    <div><p class="cap" id="capDesk"></p><div class="desk" id="desk"></div></div>
+    <div class="phone-wrap"><p class="cap" id="capPhone"></p><div class="phone" id="phone"></div></div>
+  </div>
+  <section class="reco" id="reco"></section>
+</main>
+<script>
+(function () {
+'use strict';
+var S = { alt:'A', lang:'ar', theme:'light', role:'B', mode:'normal', screen:'spent', tab:'bills', side:'staff', firmTab:'members',
+  drawer:null, vatP:0, vatCur:'ILS', vatView:'purchases', repaid:{}, approved:{}, flash:'', live:'',
+  repayCur:null, unchecked:{}, invited:false, phone:'recent', pFilter:'all', pSheet:null, resub:false, closedNov:false, newRow:false };
+
+var MONTHS = { ar:['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'],
+  en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] };
+function L(o) { return typeof o === 'string' ? o : (o[S.lang] || o.en); }
+function day(iso, yr) { var p = iso.split('-'); return '<span><span class="num">' + (+p[2]) + '</span> ' + MONTHS[S.lang][+p[1]-1] + (yr ? ' <span class="num">' + p[0] + '</span>' : '') + '</span>'; }
+function money(cur, v) {
+  var d = cur === 'JOD' ? 3 : 2;
+  var s = v.toLocaleString('en-US', { minimumFractionDigits:d, maximumFractionDigits:d });
+  return '<bdi class="num">' + (cur === 'ILS' ? '₪' + s : 'JOD ' + s) + '</bdi>';
+}
+function n(x) { return '<span class="num">' + x + '</span>'; }
+
+var T = {
+  ttl:{ar:'دفاتر المكتب: الفريق والضريبة (MUT-298)',en:'Firm books: staff and VAT (MUT-298)'},
+  alt:{ar:'البديل',en:'Alternative'}, role:{ar:'الدور',en:'Role'}, mode:{ar:'الحالة',en:'State'},
+  capDesk:{ar:'البوابة على سطح المكتب · سامي/ريم/ليلى حسب الدور',en:'Portal, desktop · Sami / Reem / Layla by role'},
+  capPhone:{ar:'هاتف ليلى (مقدّمة مصاريف) · 375 نقطة',en:'Layla’s phone (submitter) · 375 pt'},
+  roles:{ O:{ar:'مالكة · ريم',en:'Owner · Reem'}, B:{ar:'مسؤول الحسابات · سامي',en:'Bookkeeper · Sami'}, S:{ar:'مقدّمة مصاريف · ليلى',en:'Submitter · Layla'} },
+  modes:{ normal:{ar:'عادي',en:'Normal'}, empty:{ar:'فارغ',en:'Empty'}, error:{ar:'خطأ في الاتصال',en:'Unreachable'}, offline:{ar:'الهاتف دون اتصال',en:'Phone offline'}, closed:{ar:'شهر مقفل',en:'Closed month'}, limit:{ar:'حد الأعضاء',en:'Seat limit'} },
+  firm:{ar:'مكتب الخطيب للمحاماة',en:'Al-Khatib Law Office'},
+  nav:{ home:{ar:'الرئيسية',en:'Home'}, owed:{ar:'المستحق',en:'Owed'}, paid:{ar:'المدفوع',en:'Paid'}, spent:{ar:'المصروف',en:'Spent'}, clients:{ar:'العملاء',en:'Clients'}, firm:{ar:'المكتب',en:'Firm'} },
+  tabs:{ expenses:{ar:'المصاريف',en:'Expenses'}, approve:{ar:'للموافقة',en:'To approve'}, groups:{ar:'المجموعات',en:'Groups'}, receipts:{ar:'الإيصالات',en:'Receipts'}, bills:{ar:'فواتير الموردين',en:'Bills'}, owedYou:{ar:'لك على المكتب',en:'Owed to you'} },
+  ftabs:{ members:{ar:'الأعضاء',en:'Members'}, staff:{ar:'الفريق',en:'Staff'}, vat:{ar:'الضريبة',en:'VAT'}, close:{ar:'إقفال الشهر',en:'Month close'}, pack:{ar:'حزمة المحاسب',en:'Accountant pack'} },
+  vendors:{ar:'الموردون',en:'Vendors'}, staff:{ar:'الفريق',en:'Staff'},
+  weOwe:{ar:'علينا',en:'We owe'}, owedUs:{ar:'لنا',en:'Owed to us'}, overdue:{ar:'المتأخر',en:'Overdue'}, credit:{ar:'رصيد لنا',en:'Our credit'},
+  ofStaff:{ar:'منها للفريق',en:'Of which staff'},
+  owedStaff:{ar:'للفريق علينا',en:'Owed to staff'}, repay:{ar:'سداد',en:'Repay'}, repayTo:{ar:'سداد لـ',en:'Repay '},
+  left:{ar:'غادر',en:'left'}, items:{ar:'مصاريف',en:'expenses'},
+  noOne:{ar:'لا مستحقات للفريق',en:'No one is owed'}, nothingYou:{ar:'لا شيء لك على المكتب',en:'Nothing owed to you'},
+  owedYou:{ar:'لك على المكتب',en:'Owed to you'}, paidByMe:{ar:'دفعتها أنا',en:'Paid by me'}, all:{ar:'الكل',en:'All'},
+  paidBy:{ar:'دفعها',en:'Paid by'}, theFirm:{ar:'المكتب',en:'The firm'}, me:{ar:'أنا',en:'Me'},
+  amount:{ar:'المبلغ',en:'Amount'}, date:{ar:'التاريخ',en:'Date'}, cash:{ar:'نقدًا',en:'Cash'}, bank:{ar:'تحويل بنكي',en:'Bank transfer'},
+  leftAfter:{ar:'المتبقي بعد هذا',en:'Left after this'}, repaid:{ar:'سُدِّد',en:'Repaid'}, repaidTo:{ar:'سُدِّد لـ',en:'Repaid '},
+  vatTitle:{ar:'ملخّص الضريبة للمحاسب',en:'VAT for your accountant'},
+  sales:{ar:'على المبيعات',en:'On sales'}, purchases:{ar:'على المشتريات',en:'On purchases'}, diff:{ar:'الفرق',en:'Difference'},
+  noVat:{ar:'دون ضريبة مسجّلة',en:'with no VAT recorded'}, noVatTab:{ar:'دون ضريبة',en:'No VAT recorded'},
+  waitingNotCounted:{ar:'بانتظار الموافقة',en:'waiting for approval'},
+  closed:{ar:'مقفل',en:'Closed'}, mayChange:{ar:'قد يتغيّر',en:'May still change'}, rowsLink:{ar:'القيود',en:'Rows'},
+  emptyVat:{ar:'لا ضريبة في هذه الفترة',en:'No VAT in this period'}, net:{ar:'الصافي',en:'Net'}, vat:{ar:'الضريبة',en:'VAT'}, matter:{ar:'الملف',en:'Matter'},
+  unreach:{ar:'تعذّر الوصول إلى الخادم.',en:'Couldn’t reach the server.'}, retry:{ar:'أعد المحاولة',en:'Retry'},
+  wait:{ar:'بانتظار الموافقة',en:'Waiting for approval'}, rej:{ar:'مرفوض',en:'Rejected'},
+  approve:{ar:'موافقة',en:'Approve'}, reject:{ar:'رفض',en:'Reject'}, nothingApprove:{ar:'لا شيء بانتظار الموافقة',en:'Nothing to approve'},
+  approvedLeft:{ar:'تمت الموافقة. بقي ',en:'Approved. Left: '},
+  lane:{ar:'بانتظارك',en:'Waiting for you'}, toApprove:{ar:'مصاريف بانتظار الموافقة',en:'Expenses to approve'},
+  billsDue:{ar:'فواتير مستحقة',en:'Bills due'}, staffRepay:{ar:'سداد للفريق',en:'Staff to repay'}, vatReady:{ar:'ملخّص الضريبة جاهز',en:'VAT summary ready'},
+  invite:{ar:'دعوة',en:'Invite'}, seats:{ar:'من',en:'of'}, manage:{ar:'إدارة',en:'Manage'}, resend:{ar:'إعادة الإرسال',en:'Resend'},
+  invitedExp:{ar:'مدعوّة · تنتهي',en:'Invited · expires'}, lastOwner:{ar:'آخر مالك',en:'Last owner'},
+  roleN:{ O:{ar:'مالك',en:'Owner'}, B:{ar:'مسؤول الحسابات',en:'Bookkeeper'}, S:{ar:'مقدّم مصاريف',en:'Submitter'} },
+  approvalSwitch:{ar:'الموافقة على مصاريف مقدّمي المصاريف',en:'Approve submitters’ expenses'},
+  email:{ar:'البريد الإلكتروني',en:'Email'}, roleL:{ar:'الدور',en:'Role'}, send:{ar:'أرسل الدعوة',en:'Send invitation'},
+  sentTo:{ar:'أُرسلت الدعوة إلى ',en:'Invitation sent to '},
+  limitT:{ar:'يشمل برنامج المؤسسة 5 أعضاء',en:'Firm includes 5 members'}, limitR:{ar:'بلغت الحد: 5 من 5',en:'Limit reached: 5 of 5'}, revokeOne:{ar:'اسحب دعوة',en:'Revoke an invite'},
+  closeM:{ar:'إقفال ',en:'Close '}, reopen:{ar:'إعادة فتح',en:'Reopen'}, review:{ar:'مراجعة',en:'Review'},
+  blocked:{ar:'بانتظار الموافقة',en:'waiting for approval'},
+  closedBanner:{ar:'تشرين الأول 2026 مقفل. اطلب من المالك إعادة فتحه.',en:'October 2026 is closed. Ask an owner to reopen it.'},
+  closedBannerO:{ar:'تشرين الأول 2026 مقفل.',en:'October 2026 is closed.'}, reopenOct:{ar:'إعادة فتح تشرين الأول',en:'Reopen October'},
+  beforeClose:{ar:'قبل إقفال تشرين الثاني',en:'Before closing November'}, open:{ar:'فتح',en:'Open'},
+  pack:{ar:'حزمة المحاسب (MUT-314)',en:'Accountant pack (MUT-314)'},
+  placeholder:{ar:'رسم الحالة الفارغة الحالي · لا حاجة لموجز جديد',en:'Existing empty-state art · no new brief'},
+  recent:{ar:'الأخيرة',en:'Recent'}, add:{ar:'إضافة',en:'Add'}, settings:{ar:'الإعدادات',en:'Settings'},
+  offline:{ar:'دون اتصال · 1 قيد الانتظار',en:'Offline · 1 waiting to send'}, waitingSend:{ar:'قيد الانتظار',en:'Waiting to send'},
+  resubmit:{ar:'إعادة الإرسال',en:'Resubmit'}, rejReason:{ar:'مرفوض: الإيصال غير واضح',en:'Rejected: the receipt isn’t readable'},
+  save:{ar:'حفظ',en:'Save'}, changeDate:{ar:'غيّر التاريخ',en:'Change date'}, del:{ar:'حذف',en:'Delete'},
+  phoneVat:{ar:'ملخّص الضريبة: على البوابة فقط',en:'VAT summary: portal only'},
+  updated:{ar:'حُدّث 08:40',en:'Updated 08:40'},
+  creditLine:{ar:'رصيد لنا عند مطبعة الأمل: ',en:'Credit with Al-Amal Press: '},
+  addBill:{ar:'إضافة فاتورة',en:'Add bill'}, profile:{ar:'الملف الشخصي',en:'Profile'}
+};
+function t(k) { return L(T[k]); }
+
+/* Seed: a Ramallah/Amman law office, December 3, 2026 */
+var STAFF = [
+  { id:'layla', name:{ar:'ليلى حدّاد',en:'Layla Haddad'}, items:[
+    { id:'e1', what:{ar:'رسوم محكمة صلح رام الله',en:'Ramallah Magistrates Court fee'}, date:'2026-11-18', cur:'ILS', amt:150, matter:'2026/114' },
+    { id:'e2', what:{ar:'تاكسي رام الله–نابلس',en:'Taxi Ramallah–Nablus'}, date:'2026-11-20', cur:'ILS', amt:120, matter:'2026/131' },
+    { id:'e3', what:{ar:'تصوير ملف القضية',en:'Copying the case file'}, date:'2026-11-24', cur:'ILS', amt:35, matter:'2026/114' } ] },
+  { id:'omar', name:{ar:'عمر عودة',en:'Omar Odeh'}, items:[
+    { id:'e4', what:{ar:'كاتب عدل عمّان',en:'Notary, Amman'}, date:'2026-11-12', cur:'JOD', amt:25, matter:'2026/098' },
+    { id:'e5', what:{ar:'مواصلات عمّان',en:'Transport, Amman'}, date:'2026-11-26', cur:'JOD', amt:8.5 },
+    { id:'e6', what:{ar:'بريد مسجّل',en:'Registered mail'}, date:'2026-11-27', cur:'ILS', amt:60 } ] },
+  { id:'nour', left:true, name:{ar:'نور سليمان',en:'Nour Suleiman'}, items:[
+    { id:'e7', what:{ar:'طوابع واردات',en:'Revenue stamps'}, date:'2026-10-29', cur:'ILS', amt:42 } ] }
+];
+var APPROVALS = [
+  { id:'a1', who:{ar:'ليلى',en:'Layla'}, what:{ar:'مواقف سيارات المحكمة',en:'Court parking'}, date:'2026-12-01', cur:'ILS', amt:15 },
+  { id:'a2', who:{ar:'عمر',en:'Omar'}, what:{ar:'ترجمة وكالة',en:'Power of attorney translation'}, date:'2026-11-29', cur:'JOD', amt:40 },
+  { id:'a3', who:{ar:'ليلى',en:'Layla'}, what:{ar:'غداء مع موكّل',en:'Lunch with a client'}, date:'2026-11-28', cur:'ILS', amt:95 }
+];
+var VENDORS = [
+  { v:{ar:'مطبعة الأمل',en:'Al-Amal Press'}, due:{ar:'متأخرة 4 أيام',en:'4 days late'}, tone:'p-rej', cur:'ILS', amt:1170, credit:200 },
+  { v:{ar:'شركة كهرباء محافظة القدس',en:'Jerusalem District Electricity'}, due:{ar:'تستحق بعد 3 أيام',en:'Due in 3 days'}, tone:'p-wait', cur:'ILS', amt:2250 },
+  { v:{ar:'جوال',en:'Jawwal'}, due:{ar:'تستحق 15 كانون الأول',en:'Due 15 Dec'}, tone:'', cur:'ILS', amt:430 },
+  { v:{ar:'مكتبة عمّان القانونية',en:'Amman Law Bookshop'}, due:{ar:'تستحق 20 كانون الأول',en:'Due 20 Dec'}, tone:'', cur:'JOD', amt:410 }
+];
+var PERIODS = [
+  { name:{ar:'أيلول–تشرين الأول 2026',en:'Sep–Oct 2026'}, closed:true, waiting:0,
+    ILS:{ s:7760, p:2516.40, nv:9, rows:{
+      sales:[['2026-10-28',{ar:'شركة النور للتجارة · #1051',en:'Al-Nour Trading · #1051'},'2026/131',16000,2560],['2026-10-07',{ar:'جمعية الإسكان التعاونية · #1047',en:'Cooperative Housing Society · #1047'},'2026/098',12500,2000],['2026-09-16',{ar:'د. سليم عابد · #1042',en:'Dr. Salim Abed · #1042'},'2026/114',20000,3200]],
+      purchases:[['2026-10-31',{ar:'جوال',en:'Jawwal'},'',452.56,72.41],['2026-10-15',{ar:'شركة كهرباء محافظة القدس',en:'Jerusalem District Electricity'},'',1939.63,310.34],['2026-10-02',{ar:'سيتي كمبيوتر · فاتورة',en:'City Computer · bill'},'',6912.88,1106.06],['2026-09-22',{ar:'مطبعة الأمل · فاتورة',en:'Al-Amal Press · bill'},'',6250,1000],['2026-09-09',{ar:'مكتبة الشروق',en:'Al-Shorouq Bookshop'},'2026/114',172.44,27.59]],
+      none:[['2026-10-01',{ar:'إيجار المكتب',en:'Office rent'},'',3500],['2026-09-01',{ar:'إيجار المكتب',en:'Office rent'},'',3500],['2026-10-21',{ar:'رسوم محكمة بداية رام الله',en:'Ramallah First Instance Court fee'},'2026/131',300],['2026-10-12',{ar:'تاكسي',en:'Taxi'},'',45],['2026-10-09',{ar:'قهوة وضيافة',en:'Coffee for guests'},'',68],['2026-09-30',{ar:'طوابع واردات',en:'Revenue stamps'},'2026/098',42],['2026-09-25',{ar:'بريد مسجّل',en:'Registered mail'},'',30],['2026-09-18',{ar:'تصوير مستندات',en:'Copying'},'2026/114',25],['2026-09-04',{ar:'مواقف',en:'Parking'},'',12]] } },
+    JOD:{ s:1280, p:96, nv:2, rows:{
+      sales:[['2026-10-19',{ar:'شركة البتراء للاستثمار · #1049',en:'Petra Investment Co. · #1049'},'2026/098',8000,1280]],
+      purchases:[['2026-10-05',{ar:'مكتبة عمّان القانونية · فاتورة',en:'Amman Law Bookshop · bill'},'',600,96]],
+      none:[['2026-10-14',{ar:'كاتب عدل عمّان',en:'Notary, Amman'},'2026/098',25],['2026-09-27',{ar:'مواصلات عمّان',en:'Transport, Amman'},'',9]] } } },
+  { name:{ar:'تشرين الثاني–كانون الأول 2026',en:'Nov–Dec 2026'}, closed:false, waiting:3,
+    ILS:{ s:3040, p:884.16, nv:4, rows:{
+      sales:[['2026-11-25',{ar:'شركة النور للتجارة · #1058',en:'Al-Nour Trading · #1058'},'2026/131',19000,3040]],
+      purchases:[['2026-11-30',{ar:'جوال',en:'Jawwal'},'',452.56,72.41],['2026-11-29',{ar:'مطبعة الأمل · فاتورة',en:'Al-Amal Press · bill'},'',5073.44,811.75]],
+      none:[['2026-11-18',{ar:'رسوم محكمة صلح رام الله',en:'Ramallah Magistrates Court fee'},'2026/114',150],['2026-11-20',{ar:'تاكسي رام الله–نابلس',en:'Taxi Ramallah–Nablus'},'2026/131',120],['2026-11-24',{ar:'تصوير ملف القضية',en:'Copying the case file'},'2026/114',35],['2026-11-01',{ar:'إيجار المكتب',en:'Office rent'},'',3500]] } },
+    JOD:{ s:480, p:32, nv:1, rows:{
+      sales:[['2026-11-22',{ar:'شركة البتراء للاستثمار · #1060',en:'Petra Investment Co. · #1060'},'2026/098',3000,480]],
+      purchases:[['2026-11-10',{ar:'مكتبة عمّان القانونية · فاتورة',en:'Amman Law Bookshop · bill'},'',200,32]],
+      none:[['2026-11-12',{ar:'كاتب عدل عمّان',en:'Notary, Amman'},'2026/098',25]] } } }
+];
+var ALTS = {
+  A:{ name:{ar:'أ · حيث المال أصلًا',en:'A · Where the money already is'},
+      thesis:{ar:'الفريق جانب من فواتير الموردين (فاتورة الموظف فاتورة)، والضريبة شريط ثالث في صفحة المستحق بجانب «لنا» و«علينا».',en:'Staff are a side of Spent › Bills (a staff bill is a bill); VAT is a third strip on the Owed page beside Owed to us and We owe.'},
+      best:{ar:'لا شيء جديد للبحث عنه؛ لوحة سداد واحدة للموردين والفريق؛ الأرخص بناءً (أجزاء MUT-309).',en:'Nothing new to find; one pay pane for vendors and staff; cheapest build (MUT-309 parts).'},
+      cost:{ar:'صفحة المستحق تكبر؛ تفاصيل الضريبة في درج أضيق من صفحة.',en:'The Owed page grows; VAT details sit in a drawer, narrower than a page.'},
+      learn:{ar:'Xero (الفواتير ومطالبات الموظفين في قائمة واحدة)، Wave (الضريبة بجانب المال).',en:'Xero (bills and expense claims in one Bills to pay list), Wave (sales tax beside the money).'},
+      start:{ screen:'spent', tab:'bills', side:'staff' } },
+  B:{ name:{ar:'ب · مكان لكل شيء',en:'B · A place for each'},
+      thesis:{ar:'تبويبان جديدان تحت المكتب: «الفريق» و«الضريبة»، بجانب الأعضاء وإقفال الشهر وحزمة المحاسب.',en:'Two new tabs under Firm: Staff and VAT, next to Members, Month close and Accountant pack.'},
+      best:{ar:'أوضح خريطة؛ صفحة الضريبة تستخدم العرض كاملًا (العملات أعمدة والقيود تحتها).',en:'Clearest map; the VAT page uses the full width (currencies as columns, rows below).'},
+      cost:{ar:'تبويبان إضافيان؛ ديون الفريق بعيدة عن «علينا»؛ سداد الموردين في مكان والفريق في آخر.',en:'Two more tabs; staff debts sit apart from We owe; vendors are paid in one place, staff in another.'},
+      learn:{ar:'Expensify وZoho Expense (تبويب السداد)، QuickBooks (تقارير الضريبة).',en:'Expensify / Zoho Expense (Reimbursements tab), QuickBooks (Reports › VAT).'},
+      start:{ screen:'firm', firmTab:'staff' } },
+  C:{ name:{ar:'ج · يأتيك في وقته',en:'C · It comes to you'},
+      thesis:{ar:'لا مكان جديد: «بانتظارك» في الرئيسية يقول «سداد للفريق» و«ملخّص الضريبة جاهز» (دون مبالغ)، وإقفال الشهر يصير قائمة قصيرة تضمّهما.',en:'No new place: Home’s lane says “Staff to repay” and “VAT summary ready” (no amounts), and Month close becomes a short checklist holding both.'},
+      best:{ar:'هادئ، ويبدأ عند لحظة الحاجة (يوم الرواتب، نهاية فترة الضريبة).',en:'Calm; starts at the moment of need (payday, the end of a VAT period).'},
+      cost:{ar:'لا مكان للبحث منتصف الشهر غير الرئيسية؛ المكتب الذي لا يقفل أشهره نادرًا ما يرى القائمة؛ أكثر بناءً (توقيت الصفوف).',en:'Nowhere to look things up mid-month but Home; a firm that doesn’t close months rarely meets the checklist; most build (lane timing).'},
+      learn:{ar:'قوائم إقفال آخر الشهر في Pilot وBench، و«Needs attention» في Ramp.',en:'Pilot / Bench month-end checklists, Ramp “Needs attention”.'},
+      start:{ screen:'home' } }
+};
+
+/* Derived */
+function owedList() {
+  if (S.mode === 'empty') return [];
+  return STAFF.map(function (m) {
+    var items = m.items.filter(function (i) { return !S.repaid[i.id]; });
+    return { m:m, items:items };
+  }).filter(function (x) { return x.items.length; });
+}
+function sums(items) { var o = {}; items.forEach(function (i) { o[i.cur] = (o[i.cur] || 0) + i.amt; }); return o; }
+function sumsHtml(o) { return Object.keys(o).sort().map(function (c) { return money(c, o[c]); }).join(' · '); }
+function staffTotals() { var all = []; owedList().forEach(function (x) { all = all.concat(x.items); }); return sums(all); }
+function pendingApprovals() { if (S.mode === 'empty') return []; return APPROVALS.filter(function (a) { return !S.approved[a.id]; }); }
+
+/* ---------- Desktop ---------- */
+function navItems() { return S.role === 'S' ? ['spent'] : ['home','owed','paid','spent','clients','firm']; }
+function go(screen, extra) { S.screen = screen; S.drawer = null; Object.assign(S, extra || {}); render(); }
+
+function errorBlock() {
+  return '<div class="banner error" role="alert">' + t('unreach') + ' <button class="btn link" data-act="retry">' + t('retry') + '</button></div>';
+}
+function emptyBlock(msgKey) {
+  return '<div class="empty"><div class="ph">' + t('placeholder') + '</div><div>' + t(msgKey) + '</div></div>';
+}
+
+function pageHome() {
+  var h = '<h3>' + t('lane') + '</h3><div class="rows">';
+  var pa = pendingApprovals().length;
+  if (pa) h += '<div class="row click" data-go="spent:approve"><div>' + t('toApprove') + ' · ' + n(pa) + '</div><span></span><span class="pill p-wait">' + t('wait') + '</span></div>';
+  h += '<div class="row click" data-go="spent:bills:vendors"><div>' + t('billsDue') + '<div class="sub">' + L(VENDORS[0].v) + ' · ' + L(VENDORS[0].due) + ' — ' + L(VENDORS[1].v) + ' · ' + L(VENDORS[1].due) + '</div></div><span></span><span class="pill p-rej">' + L(VENDORS[0].due) + '</span></div>';
+  if (S.alt === 'C') {
+    var ol = owedList();
+    if (ol.length) h += '<div class="row click" data-drawer="pick"><div>' + t('staffRepay') + '<div class="sub">' + ol.map(function (x) { return L(x.m.name); }).join('، ') + '</div></div><span></span><span></span></div>';
+    h += '<div class="row click" data-drawer="vat"><div>' + t('vatReady') + '<div class="sub">' + L(PERIODS[0].name) + '</div></div><span></span><span class="pill p-closed">' + t('closed') + '</span></div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function pageOwed() {
+  if (S.mode === 'error') return '<h3>' + L(T.nav.owed) + '</h3>' + errorBlock();
+  var st = staffTotals();
+  var staffLink = S.alt === 'A' ? 'data-go="spent:bills:staff"' : S.alt === 'B' ? 'data-go="firm:staff"' : 'data-drawer="pick"';
+  var h = '<h3>' + L(T.nav.owed) + '</h3><div class="strips">';
+  h += '<div class="strip"><div class="lbl">' + t('owedUs') + '</div><div class="big">' + money('ILS', 42300) + '</div><div class="sub">' + money('JOD', 3150) + '</div></div>';
+  var weIls = 3850 + (st.ILS || 0), weJod = 410 + (st.JOD || 0);
+  h += '<div class="strip"><div class="lbl">' + t('weOwe') + '</div><div class="big">' + money('ILS', weIls) + '</div><div class="sub">' + money('JOD', weJod) + '</div>' +
+       (Object.keys(st).length ? '<div class="sub">' + t('ofStaff') + ' ' + sumsHtml(st) + ' <button class="btn link" ' + staffLink + '>' + t('staff') + ' ›</button></div>' : '') + '</div>';
+  if (S.alt === 'A') h += vatStrip();
+  h += '</div>';
+  return h;
+}
+
+function vatFigs(cur, p, compact) {
+  var d = p[cur];
+  if (S.mode === 'empty') return '<div class="sub">' + t('emptyVat') + '</div>';
+  var dec = cur === 'JOD' ? 3 : 2;
+  var h = '<div class="figs">' +
+    '<div class="fig"><div class="lbl sub">' + t('sales') + '</div><div class="v">' + money(cur, d.s) + '</div></div>' +
+    '<div class="fig"><div class="lbl sub">' + t('purchases') + '</div><div class="v">' + money(cur, d.p) + '</div></div>' +
+    '<div class="fig"><div class="lbl sub">' + t('diff') + '</div><div class="v">' + money(cur, +(d.s - d.p).toFixed(dec)) + '</div></div></div>';
+  h += '<div class="sub"><button class="btn link" data-vatview="none" data-vatcur="' + cur + '">' + n(d.nv) + ' ' + t('noVat') + '</button>' +
+       (p.waiting ? ' · <button class="btn link" data-go="spent:approve">' + n(p.waiting) + ' ' + t('waitingNotCounted') + '</button>' : '') + '</div>';
+  return h;
+}
+function periodNav(p) {
+  return '<span class="btns" style="align-items:center"><button class="btn" style="min-height:36px" data-vatp="0" aria-label="prev"' + (S.vatP === 0 ? ' disabled' : '') + '>‹</button>' +
+    '<strong>' + L(p.name) + '</strong><button class="btn" style="min-height:36px" data-vatp="1" aria-label="next"' + (S.vatP === 1 ? ' disabled' : '') + '>›</button>' +
+    '<span class="pill ' + (p.closed ? 'p-closed' : 'p-wait') + '">' + (p.closed ? t('closed') : t('mayChange')) + '</span></span>';
+}
+function curSeg() {
+  return '<div class="seg">' + ['ILS','JOD'].map(function (c) { return '<button data-vatcur="' + c + '" aria-pressed="' + (S.vatCur === c) + '">' + (c === 'ILS' ? '₪ ILS' : 'JOD') + '</button>'; }).join('') + '</div>';
+}
+function vatStrip() {
+  var p = PERIODS[S.vatP];
+  return '<div class="strip" style="grid-column:1/-1"><div class="lbl"><strong>' + t('vatTitle') + '</strong>' + periodNav(p) + '<span style="margin-inline-start:auto">' + curSeg() + '</span></div>' +
+    vatFigs(S.vatCur, p) + '<div><button class="btn" data-drawer="vat">' + t('rowsLink') + ' ›</button></div></div>';
+}
+function vatRowsTable(cur, view) {
+  var p = PERIODS[S.vatP], rows = p[cur].rows[view] || [];
+  if (S.mode === 'empty' || !rows.length) return emptyBlock('emptyVat');
+  var h = '<table class="t"><thead><tr><th>' + t('date') + '</th><th>' + (view === 'sales' ? (S.lang === 'ar' ? 'العميل' : 'Client') : (S.lang === 'ar' ? 'المورّد / البند' : 'Vendor / item')) + '</th><th>' + t('matter') + '</th>' +
+    (view === 'none' ? '<th class="n">' + t('amount') + '</th>' : '<th class="n">' + t('net') + '</th><th class="n">' + t('vat') + '</th>') + '</tr></thead><tbody>';
+  rows.forEach(function (r) {
+    h += '<tr><td>' + day(r[0]) + '</td><td>' + L(r[1]) + '</td><td class="num">' + (r[2] || '—') + '</td>' +
+      (view === 'none' ? '<td class="n">' + money(cur, r[3]) + '</td>' : '<td class="n">' + money(cur, r[3]) + '</td><td class="n">' + money(cur, r[4]) + '</td>') + '</tr>';
+  });
+  return h + '</tbody></table>';
+}
+function vatViewTabs() {
+  return '<div class="tabs" role="tablist">' + [['sales','sales'],['purchases','purchases'],['none','noVatTab']].map(function (v) {
+    return '<button role="tab" data-vatview="' + v[0] + '" aria-selected="' + (S.vatView === v[0]) + '">' + t(v[1]) + '</button>'; }).join('') + '</div>';
+}
+
+function pageSpent() {
+  var tabs = S.role === 'S' ? ['expenses','receipts'].concat(S.alt === 'B' ? ['owedYou'] : []) : ['expenses','approve','groups','receipts','bills'];
+  if (tabs.indexOf(S.tab) < 0) S.tab = 'expenses';
+  var h = '<h3>' + L(T.nav.spent) + '</h3><div class="tabs" role="tablist">' + tabs.map(function (k) {
+    var c = k === 'approve' && pendingApprovals().length ? '<span class="count num">' + pendingApprovals().length + '</span>' : '';
+    return '<button role="tab" data-tab="' + k + '" aria-selected="' + (S.tab === k) + '">' + L(T.tabs[k]) + c + '</button>'; }).join('') + '</div>';
+  if (S.mode === 'error') return h + errorBlock();
+  if (S.tab === 'expenses') return h + spentExpenses();
+  if (S.tab === 'approve') return h + spentApprove();
+  if (S.tab === 'bills') return h + spentBills();
+  if (S.tab === 'owedYou') return h + owedYouPortal();
+  return h + '<p class="sub">—</p>';
+}
+function myOwed() { var m = STAFF[0]; return S.mode === 'empty' ? [] : m.items.filter(function (i) { return !S.repaid[i.id]; }); }
+function owedYouLine() {
+  var o = myOwed();
+  return '<div class="banner info">' + (o.length ? t('owedYou') + ': ' + sumsHtml(sums(o)) : t('nothingYou')) + '</div>';
+}
+function owedYouPortal() {
+  var o = myOwed(), h = '';
+  if (!o.length) h += emptyBlock('nothingYou'); else {
+    h += '<div class="strip"><div class="lbl">' + t('owedYou') + '</div><div class="big">' + sumsHtml(sums(o)) + '</div></div><div class="rows">';
+    o.forEach(function (i) { h += '<div class="row"><div>' + L(i.what) + '<div class="sub">' + day(i.date) + '</div></div>' + money(i.cur, i.amt) + '<span></span></div>'; });
+    h += '</div>';
+  }
+  STAFF[0].items.filter(function (i) { return S.repaid[i.id]; }).forEach(function (i) {
+    h += '<div class="row"><div>' + L(i.what) + '</div>' + money(i.cur, i.amt) + '<span class="pill p-paid">' + t('repaid') + '</span></div>'; });
+  return h;
+}
+function spentExpenses() {
+  var h = '';
+  if (S.role === 'S' && S.alt !== 'B') h += owedYouLine();
+  var rows = [];
+  STAFF[0].items.forEach(function (i) { rows.push({ what:i.what, sub:t('paidBy') + ' ' + (S.role === 'S' ? t('me') : L(STAFF[0].name)), cur:i.cur, amt:i.amt, pill:S.repaid[i.id] ? ['p-paid', t('repaid')] : null, id:i.id }); });
+  rows.push({ what:{ar:'قرطاسية',en:'Stationery'}, sub:t('paidBy') + ' ' + (S.role === 'S' ? t('me') : L(STAFF[0].name)), cur:'ILS', amt:48, pill:['p-rej', t('rej')], id:'rej' });
+  rows.push({ what:APPROVALS[0].what, sub:t('paidBy') + ' ' + (S.role === 'S' ? t('me') : L(STAFF[0].name)), cur:'ILS', amt:15, pill:S.approved.a1 ? null : ['p-wait', t('wait')], id:'a1' });
+  if (S.role !== 'S') rows.push({ what:{ar:'مطبعة الأمل · من فاتورة',en:'Al-Amal Press · from bill'}, sub:t('paidBy') + ' ' + t('theFirm'), cur:'ILS', amt:500, pill:null, id:'bill' });
+  h += '<div class="rows">' + rows.map(function (r) {
+    return '<div class="row click" data-drawer="exp:' + r.id + '"><div>' + L(r.what) + '<div class="sub">' + r.sub + '</div></div>' + money(r.cur, r.amt) + (r.pill ? '<span class="pill ' + r.pill[0] + '">' + r.pill[1] + '</span>' : '<span></span>') + '</div>'; }).join('') + '</div>';
+  return h;
+}
+function spentApprove() {
+  var p = pendingApprovals();
+  var h = S.live ? '<p class="sub" role="status">' + S.live + '</p>' : '<p class="sub" role="status"></p>';
+  if (!p.length) return h + emptyBlock('nothingApprove');
+  return h + '<div class="rows">' + p.map(function (a) {
+    return '<div class="row"><div>' + L(a.what) + ' · ' + L(a.who) + '<div class="sub">' + day(a.date) + '</div></div>' + money(a.cur, a.amt) +
+      '<div class="btns"><button class="btn primary" data-approve="' + a.id + '">' + t('approve') + '</button><button class="btn">' + t('reject') + '</button></div></div>'; }).join('') + '</div>';
+}
+function billsStrip() {
+  var st = staffTotals();
+  return '<div class="strips"><div class="strip"><div class="lbl">' + t('weOwe') + '</div><div class="big">' + money('ILS', 3850 + (S.alt === 'A' ? (st.ILS || 0) : 0)) + '</div><div class="sub">' + money('JOD', 410 + (S.alt === 'A' ? (st.JOD || 0) : 0)) + '</div></div>' +
+    '<div class="strip"><div class="lbl">' + t('overdue') + '</div><div class="big">' + money('ILS', 1170) + '</div></div>' +
+    '<div class="strip"><div class="lbl">' + t('credit') + ' <span class="pill p-neutral">MUT-798</span></div><div class="big">' + money('ILS', 200) + '</div><div class="sub">' + L(VENDORS[0].v) + '</div></div></div>';
+}
+function spentBills() {
+  var h = billsStrip();
+  if (S.alt === 'A') h += '<div class="seg" style="justify-self:start">' + [['vendors','vendors'],['staff','staff']].map(function (s) { return '<button data-side="' + s[0] + '" aria-pressed="' + (S.side === s[0]) + '">' + t(s[1]) + '</button>'; }).join('') + '</div>';
+  if (S.alt === 'A' && S.side === 'staff') return h + staffList();
+  h += '<div class="rows">' + VENDORS.map(function (b, i) {
+    return '<div class="row"><div>' + L(b.v) + '<div class="sub">' + L(b.due) + (b.credit ? ' · ' + t('creditLine') + money('ILS', b.credit) : '') + '</div></div>' + money(b.cur, b.amt) + (b.tone ? '<span class="pill ' + b.tone + '">' + L(b.due) + '</span>' : '<span></span>') + '</div>'; }).join('') + '</div>';
+  return h + '<div><button class="btn primary">' + t('addBill') + '</button></div>';
+}
+function itemsLabel(k) { if (S.lang === 'en') return n(k) + (k === 1 ? ' expense' : ' expenses'); return k === 1 ? 'مصروف واحد' : k === 2 ? 'مصروفان' : n(k) + ' مصاريف'; }
+function staffList() {
+  var ol = owedList();
+  if (!ol.length) return emptyBlock('noOne');
+  return '<div class="rows">' + ol.map(function (x) {
+    return '<div class="row"><div>' + L(x.m.name) + (x.m.left ? ' · ' + t('left') : '') + '<div class="sub">' + itemsLabel(x.items.length) + ' · ' + day(x.items[0].date) + '</div></div><span>' + sumsHtml(sums(x.items)) + '</span>' +
+      '<button class="btn primary" data-drawer="repay:' + x.m.id + '">' + t('repay') + '</button></div>'; }).join('') + '</div>';
+}
+
+function pageFirm() {
+  var tabs = ['members'].concat(S.alt === 'B' ? ['staff','vat'] : []).concat(['close','pack']);
+  if (tabs.indexOf(S.firmTab) < 0) S.firmTab = 'members';
+  var h = '<h3>' + L(T.nav.firm) + '</h3><div class="tabs" role="tablist">' + tabs.map(function (k) { return '<button role="tab" data-ftab="' + k + '" aria-selected="' + (S.firmTab === k) + '">' + L(T.ftabs[k]) + '</button>'; }).join('') + '</div>';
+  if (S.mode === 'error') return h + errorBlock();
+  if (S.firmTab === 'members') return h + firmMembers();
+  if (S.firmTab === 'staff') return h + '<h3 style="font-size:1rem">' + t('owedStaff') + '</h3>' + staffList();
+  if (S.firmTab === 'vat') return h + firmVat();
+  if (S.firmTab === 'close') return h + firmClose();
+  return h + '<p class="sub">' + t('pack') + '</p>';
+}
+function firmMembers() {
+  var full = S.mode === 'limit';
+  var rows = [
+    [{ar:'ريم الخطيب',en:'Reem Al-Khatib'}, 'O', S.lang === 'ar' ? 'آخر مالك' : 'Last owner', 'p-closed'],
+    [{ar:'سامي ناصر',en:'Sami Nasser'}, 'B', '', 'p-paid'],
+    [{ar:'ليلى حدّاد',en:'Layla Haddad'}, 'S', '', 'p-neutral'],
+    [{ar:'عمر عودة',en:'Omar Odeh'}, 'S', '', 'p-neutral']
+  ];
+  var h = '<div class="row"><div>' + t('approvalSwitch') + '</div><span></span><span class="pill p-paid">' + (S.lang === 'ar' ? 'مفعّل' : 'On') + '</span></div><div class="rows">';
+  rows.forEach(function (r) { h += '<div class="row"><div>' + L(r[0]) + (r[2] ? '<div class="sub">' + r[2] + '</div>' : '') + '</div><span class="pill ' + r[3] + '">' + L(T.roleN[r[1]]) + '</span><button class="btn"' + (S.role === 'B' ? ' disabled' : '') + '>' + t('manage') + '</button></div>'; });
+  h += '<div class="row"><div><span class="num">hala.saleh@gmail.com</span><div class="sub">' + t('invitedExp') + ' ' + day('2026-12-09') + '</div></div><span class="pill p-wait">' + (S.lang === 'ar' ? 'مدعوّة' : 'Invited') + '</span><button class="btn">' + t('resend') + '</button></div>';
+  if (full) h += '<div class="row"><div><span class="num">khaled.a@outlook.com</span><div class="sub">' + t('invitedExp') + ' ' + day('2026-12-08') + '</div></div><span class="pill p-wait">' + (S.lang === 'ar' ? 'مدعوّ' : 'Invited') + '</span><button class="btn">' + t('resend') + '</button></div>';
+  h += '</div><div class="btns" style="align-items:center"><button class="btn primary" data-drawer="invite"' + (S.role === 'B' ? ' disabled' : '') + '>' + t('invite') + '</button><span class="sub">' + n(full ? 5 : 4) + ' ' + t('seats') + ' ' + n(5) + '</span></div>';
+  return h;
+}
+function firmVat() {
+  var p = PERIODS[S.vatP];
+  var h = '<div class="btns" style="align-items:center"><strong>' + t('vatTitle') + '</strong>' + periodNav(p) + '</div><div class="vatcols">';
+  ['ILS','JOD'].forEach(function (c) { h += '<div class="strip"><div class="lbl"><strong>' + (c === 'ILS' ? '₪ ILS' : 'JOD') + '</strong></div>' + vatFigs(c, p) + '<div><button class="btn" data-vatcur="' + c + '">' + t('rowsLink') + ' ›</button></div></div>'; });
+  h += '</div><div class="btns" style="align-items:center"><strong>' + (S.vatCur === 'ILS' ? '₪ ILS' : 'JOD') + '</strong>' + curSeg() + '</div>' + vatViewTabs() + vatRowsTable(S.vatCur, S.vatView);
+  return h;
+}
+function firmClose() {
+  var pa = pendingApprovals().length, h = '';
+  if (S.alt === 'C') {
+    var ol = owedList();
+    h += '<h3 style="font-size:1rem">' + t('beforeClose') + '</h3>';
+    h += '<div class="step' + (pa ? '' : ' done') + '"><span class="k num">1</span><div>' + (pa ? n(pa) + ' ' + t('blocked') : t('nothingApprove')) + '</div>' + (pa ? '<button class="btn" data-go="spent:approve">' + t('review') + '</button>' : '<span></span>') + '</div>';
+    h += '<div class="step' + (ol.length ? '' : ' done') + '"><span class="k num">2</span><div>' + t('staffRepay') + (ol.length ? '<div class="sub">' + ol.map(function (x) { return L(x.m.name) + ' ' + sumsHtml(sums(x.items)); }).join(' · ') + '</div>' : '<div class="sub">' + t('noOne') + '</div>') + '</div>' + (ol.length ? '<button class="btn" data-drawer="pick">' + t('repay') + '</button>' : '<span></span>') + '</div>';
+    h += '<div class="step"><span class="k num">3</span><div>' + t('vatTitle') + '<div class="sub">' + L(PERIODS[0].name) + '</div></div><button class="btn" data-drawer="vat">' + t('open') + '</button></div>';
+  }
+  h += '<div class="rows">';
+  h += '<div class="row"><div>' + (S.lang === 'ar' ? 'تشرين الثاني 2026' : 'November 2026') + (pa && !S.closedNov ? '<div class="sub">' + n(pa) + ' ' + t('blocked') + ' · <button class="btn link" data-go="spent:approve">' + t('review') + '</button></div>' : '') + '</div><span></span>' +
+    (S.closedNov ? '<span class="pill p-closed">' + t('closed') + '</span>' : '<button class="btn primary" data-close="1"' + (pa ? ' disabled' : '') + '>' + t('closeM') + (S.lang === 'ar' ? 'تشرين الثاني' : 'November') + '</button>') + '</div>';
+  h += '<div class="row"><div>' + (S.lang === 'ar' ? 'تشرين الأول 2026' : 'October 2026') + '</div><span class="pill p-closed">' + t('closed') + '</span>' + (S.role === 'O' && !S.closedNov ? '<button class="btn">' + t('reopen') + '</button>' : '<span></span>') + '</div>';
+  h += '<div class="row"><div>' + (S.lang === 'ar' ? 'أيلول 2026' : 'September 2026') + '</div><span class="pill p-closed">' + t('closed') + '</span><span></span></div></div>';
+  return h;
+}
+
+/* Drawers */
+function drawerHtml() {
+  var d = S.drawer; if (!d) return '';
+  var h = '<div class="scrim" data-act="closeDrawer"></div><aside class="drawer" role="dialog" aria-modal="true">';
+  if (d.indexOf('repay:') === 0) h += drawerRepay(d.slice(6));
+  else if (d === 'pick') h += drawerPick();
+  else if (d === 'vat') h += drawerVat();
+  else if (d === 'invite') h += drawerInvite();
+  else if (d.indexOf('exp:') === 0) h += drawerExpense(d.slice(4));
+  return h + '</aside>';
+}
+function head(title) { return '<h4><span>' + title + '</span><button class="x" data-act="closeDrawer" aria-label="close">✕</button></h4>'; }
+function drawerPick() {
+  var ol = owedList();
+  if (!ol.length) return head(t('owedStaff')) + emptyBlock('noOne');
+  return head(t('owedStaff')) + staffList();
+}
+function drawerRepay(id) {
+  var m = STAFF.filter(function (x) { return x.id === id; })[0];
+  var items = m.items.filter(function (i) { return !S.repaid[i.id]; });
+  var curs = Object.keys(sums(items)).sort();
+  if (!S.repayCur || curs.indexOf(S.repayCur) < 0) S.repayCur = curs[0];
+  var list = items.filter(function (i) { return i.cur === S.repayCur; });
+  var sel = list.filter(function (i) { return !S.unchecked[i.id]; });
+  var total = sel.reduce(function (a, i) { return a + i.amt; }, 0), all = list.reduce(function (a, i) { return a + i.amt; }, 0);
+  var h = head(t('repayTo') + L(m.name));
+  if (curs.length > 1) h += '<div class="seg" style="justify-self:start">' + curs.map(function (c) { return '<button data-rcur="' + c + '" aria-pressed="' + (S.repayCur === c) + '">' + (c === 'ILS' ? '₪ ILS' : 'JOD') + '</button>'; }).join('') + '</div>';
+  h += '<div>' + list.map(function (i) { return '<label class="check"><input type="checkbox" data-chk="' + i.id + '"' + (S.unchecked[i.id] ? '' : ' checked') + '><span>' + L(i.what) + '<div class="sub">' + day(i.date) + (i.matter ? ' · ' + t('matter') + ' <span class="num">' + i.matter + '</span>' : '') + '</div></span>' + money(i.cur, i.amt) + '</label>'; }).join('') + '</div>';
+  if (S.mode === 'closed') h += '<div class="banner error" role="alert">' + (S.role === 'O' ? t('closedBannerO') + ' <button class="btn link">' + t('reopenOct') + '</button>' : t('closedBanner')) + '</div>';
+  h += '<div class="field"><label>' + t('amount') + '</label><div class="input">' + money(S.repayCur, total) + '</div><span class="sub">' + t('leftAfter') + ': ' + money(S.repayCur, all - total) + '</span></div>';
+  h += '<div class="field"><label>' + t('date') + '</label><div class="input">' + (S.mode === 'closed' ? day('2026-10-30', 1) : day('2026-12-03', 1)) + '</div></div>';
+  h += '<div class="field"><span class="flabel">' + (S.lang === 'ar' ? 'الطريقة' : 'Method') + '</span><div class="seg" style="justify-self:start"><button aria-pressed="false">' + t('cash') + '</button><button aria-pressed="true">' + t('bank') + '</button></div></div>';
+  h += '<div class="btns"><button class="btn primary" data-repay="' + id + '"' + (total <= 0 || S.mode === 'closed' ? ' disabled' : '') + '>' + t('repay') + ' ' + money(S.repayCur, total) + '</button></div>';
+  return h;
+}
+function drawerVat() {
+  var p = PERIODS[S.vatP];
+  return head(t('vatTitle')) + '<div>' + periodNav(p) + '</div>' + curSeg() + vatFigs(S.vatCur, p) + vatViewTabs() + vatRowsTable(S.vatCur, S.vatView);
+}
+function drawerInvite() {
+  var h = head(t('invite'));
+  if (S.mode === 'limit') return h + '<div class="banner warn" style="display:grid"><strong>' + t('limitT') + '</strong><span>' + t('limitR') + '</span></div><div><button class="btn">' + t('revokeOne') + '</button></div>';
+  if (S.invited) return h + '<div class="banner ok">' + t('sentTo') + '<bdi class="num">hala.saleh@gmail.com</bdi></div><p class="sub">' + t('invitedExp') + ' ' + day('2026-12-10') + '</p>';
+  h += '<div class="field"><label>' + t('email') + '</label><div class="input num">hala.saleh@gmail.com</div></div>';
+  h += '<div class="field"><span class="flabel">' + t('roleL') + '</span><div class="seg" style="justify-self:start">' + ['S','B'].concat(S.role === 'O' ? ['O'] : []).map(function (r, i) { return '<button aria-pressed="' + (i === 0) + '">' + L(T.roleN[r]) + '</button>'; }).join('') + '</div></div>';
+  return h + '<div class="btns"><button class="btn primary" data-act="send">' + t('send') + '</button></div>';
+}
+function drawerExpense(id) {
+  var rej = id === 'rej';
+  var item = STAFF[0].items.filter(function (i) { return i.id === id; })[0] || { what:rej ? {ar:'قرطاسية',en:'Stationery'} : {ar:'مصروف',en:'Expense'}, date:'2026-11-26', cur:'ILS', amt:rej ? 48 : 15 };
+  var h = head(L(item.what));
+  if (rej) h += '<div class="banner error">' + t('rejReason') + '</div>';
+  if (S.mode === 'closed' && !rej) h += '<div class="banner error" role="alert">' + (S.role === 'O' ? t('closedBannerO') + ' <button class="btn link">' + t('reopenOct') + '</button>' : t('closedBanner')) + '</div>';
+  h += '<div class="field"><label>' + t('amount') + '</label><div class="input">' + money(item.cur, item.amt) + '</div></div>';
+  h += '<div class="field"><label>' + t('date') + '</label><div class="input">' + day(S.mode === 'closed' && !rej ? '2026-10-30' : item.date) + '</div></div>';
+  var byMe = id !== 'bill';
+  h += '<div class="field"><span class="flabel">' + t('paidBy') + '</span><div class="seg" style="justify-self:start"><button aria-pressed="' + !byMe + '">' + t('theFirm') + '</button><button aria-pressed="' + byMe + '">' + (S.role === 'S' ? t('me') : L(STAFF[0].name)) + '</button></div>' +
+    (S.repaid[id] ? '<span class="sub">' + (S.lang === 'ar' ? 'سُدِّد. اعكس السداد أولًا.' : 'Repaid already. Reverse the repayment first.') + '</span>' : '') + '</div>';
+  h += '<div class="btns"><button class="btn primary">' + (rej ? t('resubmit') : t('save')) + '</button>' + (rej ? '<button class="btn">' + t('del') + '</button>' : '') + '</div>';
+  return h;
+}
+
+function renderDesk() {
+  var nav = navItems(); if (nav.indexOf(S.screen) < 0) S.screen = nav[0];
+  var roleWho = L(T.roles[S.role]);
+  var h = '<div class="bar"><span class="prof">' + t('firm') + '</span><nav class="pill-nav" aria-label="' + (S.lang === 'ar' ? 'الأقسام' : 'Sections') + '">' +
+    nav.map(function (k) { return '<button data-nav="' + k + '"' + (S.screen === k ? ' aria-current="page"' : '') + '>' + L(T.nav[k]) + '</button>'; }).join('') + '</nav><span class="who">' + roleWho + '</span></div><div class="body">';
+  var map = { home:pageHome, owed:pageOwed, spent:pageSpent, firm:pageFirm, paid:function () { return '<h3>' + L(T.nav.paid) + '</h3><p class="sub">—</p>'; }, clients:function () { return '<h3>' + L(T.nav.clients) + '</h3><p class="sub">—</p>'; } };
+  h += map[S.screen]();
+  h += drawerHtml();
+  if (S.flash) h += '<div class="flash" role="status">' + S.flash + '</div>';
+  return h + '</div>';
+}
+
+/* ---------- Phone (Layla, submitter) ---------- */
+function phoneRows() {
+  var r = [];
+  if (S.newRow) r.push({ what:{ar:'مواقف سيارات المحكمة',en:'Court parking'}, date:'2026-12-03', amt:15, pill:S.mode === 'offline' ? ['p-neutral', t('waitingSend')] : ['p-wait', t('wait')], me:true });
+  r.push({ what:{ar:'قرطاسية',en:'Stationery'}, date:'2026-11-26', amt:48, pill:S.resub ? (S.mode === 'offline' ? ['p-neutral', t('waitingSend')] : ['p-wait', t('wait')]) : ['p-rej', t('rej')], me:true, id:'rej' });
+  STAFF[0].items.slice().reverse().forEach(function (i) { r.push({ what:i.what, date:i.date, amt:i.amt, pill:S.repaid[i.id] ? ['p-paid', t('repaid')] : null, me:true }); });
+  r.push({ what:{ar:'غداء مع موكّل',en:'Lunch with a client'}, date:'2026-11-28', amt:95, pill:['p-wait', t('wait')], me:false });
+  r.push({ what:{ar:'وقود · بطاقة المكتب',en:'Fuel · firm card'}, date:'2026-11-22', amt:180, pill:null, me:false });
+  if (S.pFilter === 'mine') r = r.filter(function (x) { return x.me; });
+  return r;
+}
+function renderPhone() {
+  var h = '<div class="status"><span class="num">9:41</span><span>' + t('firm') + '</span></div><div class="pscroll">';
+  if (S.mode === 'offline') h += '<div class="banner warn">' + t('offline') + '</div>';
+  if (S.phone === 'recent') {
+    h += '<p class="ptitle">' + t('recent') + '</p>';
+    if (S.mode === 'closed') h += '<div class="card" style="display:grid;gap:8px"><strong>' + L({ar:'مواقف سيارات · ₪15.00',en:'Parking · ₪15.00'}) + '</strong><div class="banner error">' + t('closedBanner') + '</div><div class="btns"><button class="btn">' + t('changeDate') + '</button><button class="btn">' + t('del') + '</button></div></div>';
+    if (S.alt !== 'B') h += '<div class="chips"><button class="chip" data-pf="all" aria-pressed="' + (S.pFilter === 'all') + '">' + t('all') + '</button><button class="chip" data-pf="mine" aria-pressed="' + (S.pFilter === 'mine') + '">' + t('paidByMe') + '</button></div>';
+    if (S.pFilter === 'mine' && S.alt !== 'B') { var o = myOwed(); h += '<div class="card"><div class="sub">' + (o.length ? t('owedYou') : t('nothingYou')) + '</div>' + (o.length ? '<div style="font-size:1.4rem;font-weight:700">' + sumsHtml(sums(o)) + '</div>' : '') + (S.mode === 'offline' ? '<div class="sub">' + t('updated') + '</div>' : '') + '</div>'; }
+    if (S.mode === 'empty') h += emptyBlock('nothingYou');
+    else if (S.mode === 'error') h += errorBlock();
+    else h += '<div class="card">' + phoneRows().map(function (x) {
+      return '<div class="prow"' + (x.id ? ' data-psheet="' + x.id + '"' : '') + '><span>' + L(x.what) + '</span>' + money('ILS', x.amt) + '<span class="sub">' + day(x.date) + ' · ' + t('paidBy') + ' ' + (x.me ? t('me') : t('theFirm')) + '</span>' + (x.pill ? '<span class="pill ' + x.pill[0] + '" style="justify-self:end">' + x.pill[1] + '</span>' : '<span></span>') + '</div>'; }).join('') + '</div>';
+  } else if (S.phone === 'settings') {
+    h += '<p class="ptitle">' + t('settings') + '</p><div class="card">';
+    if (S.alt === 'B') h += '<div class="prow" data-pgo="owed"><span>' + t('owedYou') + '</span><span>›</span></div>';
+    h += '<div class="prow"><span>' + t('profile') + '</span><span>›</span></div><div class="prow"><span>' + (S.lang === 'ar' ? 'اللغة' : 'Language') + '</span><span>›</span></div></div><p class="sub">' + t('phoneVat') + '</p>';
+  } else if (S.phone === 'owed') {
+    var mo = myOwed();
+    h += '<button class="btn link" data-pgo="settings" style="justify-self:start">‹ ' + t('settings') + '</button><p class="ptitle">' + t('owedYou') + '</p>';
+    if (!mo.length) h += emptyBlock('nothingYou'); else h += '<div class="card"><div style="font-size:1.4rem;font-weight:700">' + sumsHtml(sums(mo)) + '</div>' + mo.map(function (i) { return '<div class="prow"><span>' + L(i.what) + '</span>' + money(i.cur, i.amt) + '<span class="sub">' + day(i.date) + '</span><span></span></div>'; }).join('') + '</div>';
+  }
+  h += '</div><nav class="tabbar">' + [['recent','recent'],['add','add'],['settings','settings']].map(function (b) { return '<button data-pgo="' + b[0] + '"' + (S.phone === b[0] || (b[0] === 'settings' && S.phone === 'owed') ? ' aria-current="page"' : '') + '>' + t(b[1]) + '</button>'; }).join('') + '</nav>';
+  if (S.pSheet) {
+    h += '<div class="psc" data-pclose="1"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>';
+    if (S.pSheet === 'rej') {
+      h += '<strong style="font-size:1.15rem">' + L({ar:'قرطاسية',en:'Stationery'}) + '</strong><div class="banner error">' + t('rejReason') + '</div>' +
+        '<div class="field"><label>' + t('amount') + '</label><div class="input">' + money('ILS', 48) + '</div></div>' +
+        '<div class="field"><label>' + t('date') + '</label><div class="input">' + day('2026-11-26') + '</div></div>' +
+        '<div class="ph" style="width:100%;height:90px">' + (S.lang === 'ar' ? 'صورة الإيصال (أعد التصوير)' : 'Receipt photo (retake)') + '</div>' +
+        '<div class="field"><span class="flabel">' + t('paidBy') + '</span><div class="seg"><button aria-pressed="false">' + t('theFirm') + '</button><button aria-pressed="true">' + t('me') + '</button></div></div>' +
+        '<button class="btn primary" data-act="resub" style="width:100%">' + t('resubmit') + '</button><button class="btn" style="width:100%">' + t('del') + '</button>';
+    } else {
+      h += '<strong style="font-size:1.15rem">' + t('add') + '</strong><div class="field"><label>' + t('amount') + '</label><div class="input">' + money('ILS', 15) + '</div></div>' +
+        '<div class="field"><label>' + t('date') + '</label><div class="input">' + day('2026-12-03') + '</div></div>' +
+        '<div class="field"><span class="flabel">' + t('paidBy') + '</span><div class="seg"><button aria-pressed="false">' + t('theFirm') + '</button><button aria-pressed="true">' + t('me') + '</button></div></div>' +
+        '<button class="btn primary" data-act="padd" style="width:100%">' + t('save') + '</button>';
+    }
+    h += '</div>';
+  }
+  return h;
+}
+
+/* ---------- Chrome ---------- */
+function renderChrome() {
+  var root = document.documentElement;
+  root.lang = S.lang; root.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; root.setAttribute('data-theme', S.theme);
+  document.getElementById('ttl').textContent = t('ttl');
+  document.getElementById('l-alt').textContent = t('alt');
+  document.getElementById('l-role').textContent = t('role');
+  document.getElementById('l-mode').textContent = t('mode');
+  document.getElementById('capDesk').textContent = t('capDesk');
+  document.getElementById('capPhone').textContent = t('capPhone');
+  document.getElementById('altSeg').innerHTML = ['A','B','C'].map(function (a) { return '<button data-alt="' + a + '" aria-pressed="' + (S.alt === a) + '">' + a + '</button>'; }).join('');
+  document.getElementById('langSeg').innerHTML = '<button data-lang="ar" aria-pressed="' + (S.lang === 'ar') + '">عربي</button><button data-lang="en" aria-pressed="' + (S.lang === 'en') + '">EN</button>';
+  document.getElementById('themeSeg').innerHTML = '<button data-theme="light" aria-pressed="' + (S.theme === 'light') + '">' + (S.lang === 'ar' ? 'فاتح' : 'Light') + '</button><button data-theme="dark" aria-pressed="' + (S.theme === 'dark') + '">' + (S.lang === 'ar' ? 'داكن' : 'Dark') + '</button>';
+  document.getElementById('roleSel').innerHTML = ['B','O','S'].map(function (r) { return '<option value="' + r + '"' + (S.role === r ? ' selected' : '') + '>' + L(T.roles[r]) + '</option>'; }).join('');
+  document.getElementById('modeSel').innerHTML = Object.keys(T.modes).map(function (m) { return '<option value="' + m + '"' + (S.mode === m ? ' selected' : '') + '>' + L(T.modes[m]) + '</option>'; }).join('');
+  var a = ALTS[S.alt];
+  var lab = S.lang === 'ar' ? ['الفكرة','أفضل في','الكلفة','يتعلّم من'] : ['Thesis','Best at','Costs','Learns from'];
+  document.getElementById('thesis').innerHTML = '<h2>' + L(a.name) + (S.alt === 'A' ? ' <span class="pill p-paid">' + (S.lang === 'ar' ? 'مُوصى به' : 'Recommended') + '</span>' : '') + '</h2><dl><dt>' + lab[0] + '</dt><dd>' + L(a.thesis) + '</dd><dt>' + lab[1] + '</dt><dd>' + L(a.best) + '</dd><dt>' + lab[2] + '</dt><dd>' + L(a.cost) + '</dd><dt>' + lab[3] + '</dt><dd>' + L(a.learn) + '</dd></dl>';
+  var ar = S.lang === 'ar';
+  document.getElementById('reco').innerHTML = '<h2>' + (ar ? 'التوصية: أ' : 'Recommendation: A') + '</h2><p>' + (ar
+    ? 'يبدأ من حيث هم أصلًا وبأقل قرارات: سامي يدفع فواتير الموردين أصلًا في المصروف › فواتير الموردين، وفاتورة الموظف فاتورة في النموذج، فالسداد هو اللوحة نفسها بمستفيد آخر. والضريبة تقع في الصفحة التي تجيب أصلًا عن «ما المستحق بيننا وبين العالم، لكل عملة». لا عنصر تنقّل جديد، ويعيد استخدام شريط MUT-309 ومبدّل العملة والدرج. صفّا البديل ج في الرئيسية يمكن إضافتهما لاحقًا بكلفة قليلة.'
+    : 'Starts where they already are, with the fewest decisions: Sami already pays vendor bills in Spent › Bills, and the model already makes a staff debt a bill, so Repay is the same pane with another payee. VAT lands on the page that already answers “what is owed between us and the world, per currency”. No new nav item; it reuses MUT-309’s strip, currency switch and drawer. C’s two Home rows can be added to A later at low cost.') + '</p>' +
+    '<table class="cmp"><thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead><tbody>' +
+    (ar ? '<tr><td>أماكن جديدة</td><td>0</td><td>2 تبويب</td><td>0 (صفوف وقائمة)</td></tr><tr><td>سداد الفريق</td><td>المصروف › فواتير الموردين › الفريق</td><td>المكتب › الفريق</td><td>الرئيسية / إقفال الشهر › درج</td></tr><tr><td>الضريبة</td><td>المستحق، شريط ثالث</td><td>المكتب › الضريبة، صفحة</td><td>الرئيسية / إقفال الشهر › درج</td></tr><tr><td>كلفة البناء</td><td>الأقل</td><td>متوسطة</td><td>الأعلى</td></tr>'
+        : '<tr><td>New places</td><td>0</td><td>2 tabs</td><td>0 (rows + checklist)</td></tr><tr><td>Staff repay</td><td>Spent › Bills › Staff</td><td>Firm › Staff</td><td>Home / Month close › drawer</td></tr><tr><td>VAT</td><td>Owed, third strip</td><td>Firm › VAT, a page</td><td>Home / Month close › drawer</td></tr><tr><td>Build</td><td>least</td><td>medium</td><td>most</td></tr>') +
+    '</tbody></table><p class="sub">' + (ar ? 'جرّب: الدور، والحالة (فارغ، خطأ، دون اتصال، شهر مقفل، حد الأعضاء). اضغط «سداد»، و«القيود»، و«دون ضريبة مسجّلة»، والصف المرفوض في الهاتف.' : 'Try: Role, and State (empty, unreachable, phone offline, closed month, seat limit). Click Repay, Rows, “with no VAT recorded”, and the rejected row on the phone.') + '</p>';
+}
+function render() {
+  renderChrome();
+  document.getElementById('desk').innerHTML = renderDesk();
+  document.getElementById('phone').innerHTML = renderPhone();
+}
+function flash(msg) { S.flash = msg; render(); setTimeout(function () { S.flash = ''; render(); }, 2600); }
+
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('button,[data-go],[data-drawer],[data-psheet],[data-pclose],[data-pgo],.scrim,input'); if (!el) return;
+  var d = el.dataset;
+  if (d.alt) { S.alt = d.alt; S.drawer = null; var st = ALTS[d.alt].start; S.screen = st.screen; if (st.tab) S.tab = st.tab; if (st.side) S.side = st.side; if (st.firmTab) S.firmTab = st.firmTab; if (S.role === 'S') S.screen = 'spent'; S.phone = 'recent'; return render(); }
+  if (d.lang) { S.lang = d.lang; return render(); }
+  if (d.theme) { S.theme = d.theme; return render(); }
+  if (d.nav) { return go(d.nav); }
+  if (d.go) { var p = d.go.split(':'); var ex = {}; if (p[0] === 'spent') { ex.tab = p[1] || 'expenses'; if (p[2]) ex.side = p[2]; } if (p[0] === 'firm') ex.firmTab = p[1]; return go(p[0], ex); }
+  if (d.tab) { S.tab = d.tab; S.live = ''; return render(); }
+  if (d.ftab) { S.firmTab = d.ftab; return render(); }
+  if (d.side) { S.side = d.side; return render(); }
+  if (d.drawer) { S.drawer = d.drawer; S.invited = false; S.unchecked = {}; S.repayCur = null; return render(); }
+  if (d.act === 'closeDrawer') { S.drawer = null; return render(); }
+  if (d.act === 'retry') { S.mode = 'normal'; return render(); }
+  if (d.act === 'send') { S.invited = true; return render(); }
+  if (d.vatp) { S.vatP = +d.vatp; return render(); }
+  if (d.vatcur && !d.vatview) { S.vatCur = d.vatcur; return render(); }
+  if (d.vatview) { S.vatView = d.vatview; if (d.vatcur) S.vatCur = d.vatcur; if (!S.drawer && !(S.screen === 'firm' && S.firmTab === 'vat')) S.drawer = 'vat'; return render(); }
+  if (d.rcur) { S.repayCur = d.rcur; return render(); }
+  if (d.chk) { S.unchecked[d.chk] = !el.checked; return render(); }
+  if (d.repay) {
+    var m = STAFF.filter(function (x) { return x.id === d.repay; })[0], paid = 0, cur = S.repayCur;
+    m.items.forEach(function (i) { if (i.cur === cur && !S.repaid[i.id] && !S.unchecked[i.id]) { S.repaid[i.id] = true; paid += i.amt; } });
+    S.drawer = null; S.unchecked = {};
+    return flash(t('repaidTo') + L(m.name) + ' · ' + money(cur, paid));
+  }
+  if (d.approve) { S.approved[d.approve] = true; var left = pendingApprovals().length; S.live = t('approvedLeft') + left; render(); var nb = document.querySelector('[data-approve]'); if (nb) nb.focus(); return; }
+  if (d.close) { S.closedNov = true; return flash(S.lang === 'ar' ? 'أُقفل تشرين الثاني' : 'November closed'); }
+  if (d.pf) { S.pFilter = d.pf; return render(); }
+  if (d.pgo) { if (d.pgo === 'add') { S.pSheet = 'add'; } else { S.phone = d.pgo; S.pSheet = null; } return render(); }
+  if (d.psheet) { S.pSheet = d.psheet; return render(); }
+  if (d.pclose) { S.pSheet = null; return render(); }
+  if (d.act === 'resub') { S.resub = true; S.pSheet = null; return render(); }
+  if (d.act === 'padd') { S.newRow = true; S.pSheet = null; return render(); }
+});
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'roleSel') { S.role = e.target.value; S.drawer = null; if (S.role === 'S') { S.screen = 'spent'; S.tab = 'expenses'; } return render(); }
+  if (e.target.id === 'modeSel') { S.mode = e.target.value; S.drawer = null; return render(); }
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && (S.drawer || S.pSheet)) { S.drawer = null; S.pSheet = null; render(); } });
+render();
+})();
+</script>
+</body>
+</html>

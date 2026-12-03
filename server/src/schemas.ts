@@ -667,18 +667,18 @@ const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ des
 /** MUT-1013: receipts the AI fallback may read a month (Starter 0). Additive since 1.232.0-mut1013. */
 const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013.' });
 
-/** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
-const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
+/** MUT-306: staff seats on a firm (bookkeepers, submitters and their pending invitations; owners never count). Additive since 1.261.0-mut306. */
+const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, members: MembersLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'members']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -784,7 +784,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, members: MembersLimitSchema }),
       }),
     ),
   })
@@ -1262,7 +1262,7 @@ export const TermsVersionSchema = z.string().regex(TERMS_VERSION_PATTERN, 'must 
  * MUT-354: the client release that showed the terms (`web-v<x>` from the portal), stored as sent with the acceptance.
  * Optional: a client from before the field still accepts.
  */
-const ClientReleaseSchema = z
+export const ClientReleaseSchema = z
   .string()
   .min(1)
   .max(CLIENT_RELEASE_MAX)
@@ -1911,6 +1911,24 @@ export const MeSchema = z
      * Additive since 1.108.0-mut565.
      */
     clientBooks: ClientBooksSummarySchema.optional(),
+    /**
+     * MUT-306 (DR12): live firm invitations to this person's address, oldest first, for "Invited" in the profile
+     * switchers (accept or decline through POST /v1/invitations/{id}/accept|decline). Absent from servers before it.
+     * Additive since 1.261.0-mut306.
+     */
+    invitations: z
+      .array(
+        z
+          .object({
+            id: z.string().uuid(),
+            firmName: z.string(),
+            role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']),
+            invitedByName: z.string().nullable(),
+            expiresAt: z.string().datetime(),
+          })
+          .openapi('MeFirmInvitation'),
+      )
+      .optional(),
     /**
      * MUT-731 (ADR-284): the person's plan as the portal's first screens need it. `current` is `currentPlan` (GET
      * /v1/billing). `businesses` is set while the person is on Starter and owns more businesses than it keeps active:
@@ -6662,7 +6680,7 @@ export const IssueDueRequestSchema = z
  */
 export const PlanLimitDetailsSchema = z
   .object({
-    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority']),
+    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members']),
     plan: z.string(),
     nextPlan: z.enum(['solo', 'business', 'firm']).nullable(),
     canUpgrade: z.boolean(),

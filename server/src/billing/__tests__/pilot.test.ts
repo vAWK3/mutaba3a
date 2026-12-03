@@ -162,7 +162,7 @@ describe('pilot prices', () => {
 
   it('pilot.plans carries each plan’s limits beside its Expected price', () => {
     expect(pilotPlansOf([{ plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 } }])).toEqual([
-      { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200 } },
+      { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, members: 0 } },
     ]);
   });
 

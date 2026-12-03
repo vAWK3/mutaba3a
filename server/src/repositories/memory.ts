@@ -102,6 +102,8 @@ import type {
   AgreementFilter,
   AccountantGrantRecord,
   AccountantGrantRepository,
+  FirmInvitationRecord,
+  FirmInvitationRepository,
   AcceptOwnerInviteResult,
   OwnerInviteRecord,
   OwnerInviteRepository,
@@ -299,8 +301,8 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
+import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChangedAudit, roleForNewMembership, setRoleRefusal } from '../firm.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
@@ -1056,6 +1058,112 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     countLiveForUser: async (userId, at) =>
       [...this.sessionsById.values()].filter((s) => s.userId === userId && !s.revokedAt && s.idleExpiresAt > at && s.absoluteExpiresAt > at).length,
+  };
+
+  /** MUT-306: firm invitations. Every method is synchronous inside, so each is one step, like the Postgres transaction under the firm's lock. */
+  private readonly firmInvitationMap = new Map<string, FirmInvitationRecord>();
+
+  /** The firm's staff seats in use at `at` (firm.ts `staffSeatsUsed`). */
+  private staffSeatsOf(organizationId: string, at: Date, exceptInvitationId: string | null = null): number {
+    const roles = [...this.members.values()].filter((m) => m.organizationId === organizationId).map((m) => m.role);
+    const invitations = [...this.firmInvitationMap.values()].filter((i) => i.organizationId === organizationId);
+    return staffSeatsUsed(roles, invitations, at, exceptInvitationId);
+  }
+
+  readonly firmInvitations: FirmInvitationRepository = {
+    create: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const holder = [...this.people.values()].find((u) => u.email === input.email);
+      if (holder && this.members.has(membershipKey(holder.id, input.organizationId))) return { kind: 'already_member' };
+      const onFirm = [...this.firmInvitationMap.values()].filter((i) => i.organizationId === input.organizationId && i.email === input.email && i.status === 'PENDING');
+      for (const i of onFirm) if (!isLiveInvitation(i, input.at)) Object.assign(i, { status: 'EXPIRED', decidedAt: input.at });
+      const live = onFirm.find((i) => i.status === 'PENDING') ?? null;
+      const seat = seatRefusal(input.role, this.staffSeatsOf(input.organizationId, input.at, live?.id ?? null), input.maxStaff);
+      if (seat) return seat;
+      if ([...this.firmInvitationMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('firm_invitations.tokenDigest');
+      if (live) {
+        Object.assign(live, { role: input.role, locale: input.locale, invitedByUserId: input.invitedByUserId, tokenDigest: input.tokenDigest, expiresAt: input.expiresAt });
+        this.pushEvents(input.auditFor({ ...live }), input.at);
+        return { kind: 'renewed', invitation: { ...live } };
+      }
+      const invitation: FirmInvitationRecord = {
+        id: randomUUID(), organizationId: input.organizationId, email: input.email, role: input.role, locale: input.locale, invitedByUserId: input.invitedByUserId,
+        tokenDigest: input.tokenDigest, status: 'PENDING', expiresAt: input.expiresAt, createdAt: input.at, decidedAt: null, decidedByUserId: null,
+      };
+      this.firmInvitationMap.set(invitation.id, invitation);
+      this.pushEvents(input.auditFor({ ...invitation }), input.at);
+      return { kind: 'created', invitation: { ...invitation } };
+    },
+    resend: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      const invitation = this.firmInvitationMap.get(input.invitationId);
+      if (!organization || !invitation || invitation.organizationId !== input.organizationId || invitation.status !== 'PENDING') return { kind: 'not_found' };
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const seat = seatRefusal(invitation.role, this.staffSeatsOf(input.organizationId, input.at, invitation.id), input.maxStaff);
+      if (seat) return seat;
+      if ([...this.firmInvitationMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('firm_invitations.tokenDigest');
+      Object.assign(invitation, { tokenDigest: input.tokenDigest, expiresAt: input.expiresAt });
+      this.pushEvents(input.auditFor({ ...invitation }), input.at);
+      return { kind: 'resent', invitation: { ...invitation } };
+    },
+    revoke: async ({ organizationId, invitationId, at, auditFor }) => {
+      const invitation = this.firmInvitationMap.get(invitationId);
+      if (!invitation || invitation.organizationId !== organizationId || invitation.status !== 'PENDING') return null;
+      Object.assign(invitation, { status: 'REVOKED', decidedAt: at });
+      this.pushEvents(auditFor({ ...invitation }), at);
+      return { ...invitation };
+    },
+    listPending: async (organizationId) =>
+      [...this.firmInvitationMap.values()].filter((i) => i.organizationId === organizationId && i.status === 'PENDING').sort(compareByCreatedAtThenId).map((i) => ({ ...i })),
+    listPendingForEmail: async (email, at) =>
+      [...this.firmInvitationMap.values()].filter((i) => i.email === email && isLiveInvitation(i, at)).sort(compareByCreatedAtThenId).map((i) => ({ ...i })),
+    findById: async (id) => clone(this.firmInvitationMap.get(id)),
+    findByDigest: async (tokenDigest) => clone([...this.firmInvitationMap.values()].find((i) => i.tokenDigest === tokenDigest)),
+    decide: async ({ invitationId, userId, decision, at, auditFor }) => {
+      const invitation = this.firmInvitationMap.get(invitationId);
+      const person = this.people.get(userId);
+      if (!invitation || !person) return { kind: 'not_found' };
+      if (person.email !== invitation.email) return { kind: 'email_mismatch' };
+      const dead = invitationDeadState(invitation, at);
+      if (dead) return { kind: 'unusable', state: dead };
+      const organization = this.orgs.get(invitation.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      if (decision === 'decline') {
+        Object.assign(invitation, { status: 'DECLINED', decidedAt: at, decidedByUserId: userId });
+        this.pushEvents(auditFor({ ...invitation }), at);
+        return { kind: 'declined', invitation: { ...invitation } };
+      }
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const key = membershipKey(userId, invitation.organizationId);
+      const membership = this.members.get(key) ?? { userId, organizationId: invitation.organizationId, role: invitation.role, createdAt: at };
+      this.members.set(key, membership);
+      Object.assign(invitation, { status: 'ACCEPTED', decidedAt: at, decidedByUserId: userId });
+      this.pushEvents(auditFor({ ...invitation }), at);
+      return { kind: 'accepted', invitation: { ...invitation }, membership: { ...membership } };
+    },
+    signup: async (input) => {
+      const invitation = [...this.firmInvitationMap.values()].find((i) => i.tokenDigest === input.tokenDigest);
+      if (!invitation || invitationDeadState(invitation, input.at)) return { kind: 'unusable' };
+      if ([...this.people.values()].some((u) => u.email === invitation.email)) return { kind: 'account_exists' };
+      const { user, personalOrganization } = this.insertPerson({
+        email: invitation.email,
+        displayName: input.displayName,
+        passwordHash: input.passwordHash,
+        locale: invitation.locale,
+        personal: input.personal,
+        at: input.at,
+        status: 'ACTIVE',
+        emailVerifiedAt: input.at,
+      });
+      this.recordTermsAcceptance(user.id, input.terms, input.at);
+      this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, invitation: { ...invitation } }), input.at);
+      return { kind: 'created', user, personalOrganization, invitation: { ...invitation } };
+    },
   };
 
   /** MUT-559 (ADR-245). Every method is synchronous inside, so each is one step, like a Prisma transaction. */
@@ -3435,6 +3543,19 @@ export class MemoryLedgerStore implements LedgerStore {
       this.members.set(key, membership);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
+    },
+    // MUT-306: single-threaded, like setRole, so the owner count can't change before the delete.
+    removeMember: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const key = membershipKey(input.userId, input.organizationId);
+      const existing = this.members.get(key) ?? null;
+      const owners = [...this.members.values()].filter((m) => m.organizationId === input.organizationId && m.role === 'OWNER').length;
+      const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners);
+      if (refusal) return refusal;
+      this.members.delete(key);
+      this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
+      return { kind: 'removed', role: existing!.role };
     },
     listOwnersOf: async (organizationIds) => {
       const wanted = new Set(organizationIds);
