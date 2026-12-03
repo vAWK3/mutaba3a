@@ -506,6 +506,11 @@ export interface FakeApiSeed {
   bills?: StubBill[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
+  /**
+   * MUT-604 (MUT-601): reminders on for the open Business profile: the rhythm (null = unset, the ask is due), the previous
+   * period as period-status sends it, whether an accountant is on MTB3A, and the person's reminder switches.
+   */
+  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number };
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
   /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
@@ -1031,6 +1036,7 @@ export class FakeApi {
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
@@ -1118,6 +1124,7 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
+    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
@@ -1613,6 +1620,28 @@ export class FakeApi {
         return json({ timesShown: 1, hiddenUntil: null, lastAnswer: this.featurePrompt.answer, stoppedAt: new Date().toISOString(), due: false });
       }
     }
+    // MUT-604 (MUT-601): the owner's period status, rhythm, its soft ask, Done on the status's period, and the reminder switches.
+    if (this.reminders && resource === 'profiles' && sub === 'period-status' && method === 'GET') return json(this.periodStatus(String(id)));
+    if (this.reminders && resource === 'profiles' && sub === 'reporting-rhythm' && method === 'PUT') {
+      const body = (e.body ?? {}) as { kind: string; recordsDueDay?: number };
+      this.reminders.rhythm = { kind: body.kind, recordsDueDay: body.recordsDueDay ?? 15, setBy: body.kind === 'UNSURE' ? 'OWNER_UNSURE' : 'OWNER' };
+      return json({ kind: body.kind, setBy: this.reminders.rhythm.setBy, recordsDueDay: this.reminders.rhythm.recordsDueDay, effectiveKind: body.kind === 'UNSURE' ? 'NONE' : body.kind, editable: true });
+    }
+    if (this.reminders && resource === 'profiles' && sub === 'prompts' && subId === 'rhythm' && method === 'POST') {
+      this.reminders.askAnswered = true;
+      return json({ timesShown: 1, hiddenUntil: null, lastAnswer: 'later', stoppedAt: null, due: false });
+    }
+    if (this.reminders?.previous && resource === 'profiles' && sub === 'vat-periods' && action === 'done' && method === 'POST') {
+      this.reminders.previous = { ...this.reminders.previous, state: 'CLIENT_DONE' };
+      return json({});
+    }
+    if (this.reminders && resource === 'me' && id === 'reminders' && !sub) {
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean };
+        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: patch.tips ?? this.reminders.prefs.tips };
+      }
+      return json(this.reminders.prefs);
+    }
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();
@@ -2062,6 +2091,23 @@ export class FakeApi {
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
+  /** MUT-604: GET /v1/profiles/{id}/period-status for the seeded reminders. */
+  private periodStatus(profileId: string) {
+    const state = this.reminders!;
+    const unset = state.rhythm === null;
+    return {
+      profileId,
+      rhythm: unset ? { kind: null, setBy: null, recordsDueDay: 15, effectiveKind: 'NONE', editable: true } : { ...state.rhythm, effectiveKind: state.rhythm!.kind === 'UNSURE' ? 'NONE' : state.rhythm!.kind, editable: state.rhythm!.setBy !== 'ACCOUNTANT' },
+      period: state.previous ? { previous: state.previous, current: null } : null,
+      counts: { unsorted: 0, receiptsToReview: 0, overdueClients: 0 },
+      countsAsOf: new Date().toISOString(),
+      accountant: { state: state.accountant },
+      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true } },
+      schedulesReminders: true,
+      reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: true } },
+    };
+  }
+
   private getStartedAnswer(method: string, sub: string | undefined) {
     const state = this.getStarted;
     if (!state) return notFound();

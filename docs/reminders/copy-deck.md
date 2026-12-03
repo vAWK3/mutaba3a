@@ -135,6 +135,7 @@ Lock-screen notifications (`reminders.notif.*`) carry only count, period, date, 
 | rhythm.row | موعد المحاسب | Accountant’s schedule |
 | rhythm.value | {rhythm} · بحلول {day} | {rhythm} · by the {day} |
 | rhythm.setBy | حدّده {accountant} | Set by {accountant} |
+| rhythm.accountant | محاسبك | your accountant |
 | rhythm.saveFailed | تعذّر الحفظ. حاول مرة أخرى. | Couldn’t save. Try again. |
 
 ## `period`

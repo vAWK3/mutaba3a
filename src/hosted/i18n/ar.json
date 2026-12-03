@@ -5446,7 +5446,8 @@
       "row": "موعد المحاسب",
       "value": "{rhythm} · بحلول {day}",
       "setBy": "حدّده {accountant}",
-      "saveFailed": "تعذّر الحفظ. حاول مرة أخرى."
+      "saveFailed": "تعذّر الحفظ. حاول مرة أخرى.",
+      "accountant": "محاسبك"
     },
     "period": {
       "closing": {

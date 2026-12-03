@@ -5128,7 +5128,8 @@
       "row": "לוח הזמנים של רואה החשבון",
       "value": "{rhythm} · עד ה-{day}",
       "setBy": "נקבע על ידי {accountant}",
-      "saveFailed": "השמירה נכשלה. נסו שוב."
+      "saveFailed": "השמירה נכשלה. נסו שוב.",
+      "accountant": "רואה החשבון שלכם"
     },
     "period": {
       "closing": {

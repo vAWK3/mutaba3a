@@ -5021,7 +5021,8 @@
       "row": "Accountant’s schedule",
       "value": "{rhythm} · by the {day}",
       "setBy": "Set by {accountant}",
-      "saveFailed": "Couldn’t save. Try again."
+      "saveFailed": "Couldn’t save. Try again.",
+      "accountant": "your accountant"
     },
     "period": {
       "closing": {
