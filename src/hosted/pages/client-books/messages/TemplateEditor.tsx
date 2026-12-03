@@ -10,6 +10,7 @@ import { useMessageTemplates, useSaveMessageTemplate } from '../../../data/accou
 import { formatInstant } from '../../../format/dates';
 import { BODY_MAX, bodiesOf, fromDisplay, insertAt, localesOffered, MESSAGE_LOCALES, toDisplay } from './messageRules';
 import { MessagePreview } from './MessagePreview';
+import { LangTextarea } from './LangTextarea';
 import { VariableChips } from './VariableChips';
 
 type Failure = 'save' | 'stale' | 'amount' | 'long' | null;
@@ -161,12 +162,11 @@ export function TemplateEditor({ id, onClose, onSaved }: { id: string | 'new'; o
             <label className="form-label" htmlFor={bodyId}>
               {t('hosted.msg.ed.body')}
             </label>
-            <textarea
+            <LangTextarea
               id={bodyId}
               ref={area}
               className="input hp-msg-body"
               rows={6}
-              dir={active === 'en' ? 'ltr' : 'rtl'}
               lang={active}
               value={texts[active]}
               onChange={(event) => {

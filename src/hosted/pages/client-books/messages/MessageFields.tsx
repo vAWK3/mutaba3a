@@ -3,6 +3,7 @@ import { useLanguage } from '../../../../lib/i18n/core';
 import { hebrewUiEnabled } from '../../../../lib/i18n/languages';
 import type { MessageLocale, MessageVariable } from '../../../api/client';
 import { BODY_MAX, fromDisplay, insertAt, localesOffered, toDisplay } from './messageRules';
+import { LangTextarea } from './LangTextarea';
 import { VariableChips } from './VariableChips';
 
 /**
@@ -42,7 +43,7 @@ export function MessageFields({ texts, onChange }: { texts: Record<MessageLocale
         <label className="form-label" htmlFor={id}>
           {t('hosted.msg.ed.body')}
         </label>
-        <textarea id={id} ref={area} className="input hp-msg-body" rows={6} lang={active} dir={active === 'en' ? 'ltr' : 'rtl'} maxLength={BODY_MAX} value={shown} onChange={(event) => onChange(active, fromDisplay(event.target.value, labelOf))} />
+        <LangTextarea id={id} ref={area} className="input hp-msg-body" rows={6} lang={active} maxLength={BODY_MAX} value={shown} onChange={(event) => onChange(active, fromDisplay(event.target.value, labelOf))} />
         <VariableChips onInsert={insert} />
       </div>
     </div>
