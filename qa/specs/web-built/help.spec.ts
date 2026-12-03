@@ -19,6 +19,8 @@ const EXPLAINER = read('what-is-an-allocation-number');
 const QA = read('allocation-number-not-issued');
 const NO_HEBREW = read('keep-receipts-for-your-accountant');
 const WHEN_REQUIRED = read('allocation-number-when-required');
+const WHICH_DOCUMENT = read('which-document-when');
+const CREDIT_NOTE = read('credit-note');
 
 async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -247,5 +249,41 @@ test('the allocation cluster: dated threshold, the how-to, English and Hebrew, t
     const link = page.locator('[data-part="help-sources"] a');
     await expect(link).toHaveAttribute('href', WHEN_REQUIRED.sources[0].url);
     await expect(link).toHaveAttribute('target', '_blank');
+  });
+});
+
+test('the documents cluster: which document, a document page, the how-to, English and Hebrew', { tag: '@web-built.help.documents-cluster' }, async ({ page, step }) => {
+  await step('Open "which document": the answer, the source and the support address', async () => {
+    await page.goto(`/help/${WHICH_DOCUMENT.slug}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHICH_DOCUMENT.title.ar);
+    await expect(page.locator('.help-lead')).toHaveText(WHICH_DOCUMENT.lead.ar);
+    await expect(page.locator('[data-part="help-sources"] a')).toHaveAttribute('href', WHICH_DOCUMENT.sources[0].url);
+    await expect(page.locator('[data-part="help-support"]')).toContainText(SUPPORT_EMAIL);
+    await attachScreenshot(page, 'which document ar');
+  });
+  await step('Open the credit note page from the topic list', async () => {
+    await page.locator('.help-rail').getByRole('link', { name: CREDIT_NOTE.title.ar }).click();
+    await expect(page).toHaveURL(/\/help\/credit-note$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.ar);
+    await expect(page.locator('main')).toContainText('إشعار دائن');
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    await attachScreenshot(page, 'credit note ar');
+  });
+  await step('Open the how-to for the first invoice from the topic list', async () => {
+    await page.locator('.help-rail a[href$="/help/issue-first-invoice"]').click();
+    await expect(page).toHaveURL(/\/help\/issue-first-invoice$/);
+    await expect(page.locator('[data-part="help-howto"] .help-steps li').first()).toBeVisible();
+    await page.goBack();
+  });
+  await step('Switch the credit note page to English, then to Hebrew', async () => {
+    await page.locator('.help-lang a[data-language="en"]').click();
+    await expect(page).toHaveURL(/\/en\/help\/credit-note$/);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.en);
+    await page.locator('.help-lang a[data-language="he"]').click();
+    await expect(page).toHaveURL(/\/he\/help\/credit-note$/);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.he);
+    await attachScreenshot(page, 'credit note he');
   });
 });
