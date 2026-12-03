@@ -1,4 +1,4 @@
-import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
+import { TokenBox } from '../jurisdictions/index.js';
 import type { GmailConfirmationRecord, ReceiptEmailSenderRecord } from '../repositories/ports.js';
 
 /**

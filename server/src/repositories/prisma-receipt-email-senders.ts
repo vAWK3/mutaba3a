@@ -46,6 +46,22 @@ const verifiedHolder = (tx: Tx | PrismaClient, emailKey: string, exceptId: strin
 
 export function prismaReceiptEmailSenders(client: () => PrismaClient): ReceiptEmailSenderRepository {
   return {
+    introSeenOf: async (userId) => (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailIntroSeenAt: true } }))?.receiptEmailIntroSeenAt ?? null,
+    markIntroSeen: async (userId, at) => {
+      // Conditional: two devices dismissing at once keep the first instant.
+      await client().user.updateMany({ where: { id: userId, receiptEmailIntroSeenAt: null }, data: { receiptEmailIntroSeenAt: at } });
+      return (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailIntroSeenAt: true } }))?.receiptEmailIntroSeenAt ?? null;
+    },
+
+    enabledOf: async (userId) => (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailOffAt: true } }))?.receiptEmailOffAt == null,
+    setEnabled: async (userId, enabled, at) => {
+      // Conditional, so a repeat keeps the first instant and two devices never disagree.
+      if (enabled) await client().user.updateMany({ where: { id: userId, receiptEmailOffAt: { not: null } }, data: { receiptEmailOffAt: null } });
+      else await client().user.updateMany({ where: { id: userId, receiptEmailOffAt: null }, data: { receiptEmailOffAt: at } });
+      return (await client().user.findUnique({ where: { id: userId }, select: { receiptEmailOffAt: true } }))?.receiptEmailOffAt == null;
+    },
+    markFirstEmailApproved: async (userId, at) => (await client().user.updateMany({ where: { id: userId, firstEmailReceiptApprovedAt: null }, data: { firstEmailReceiptApprovedAt: at } })).count === 1,
+
     listForUser: async (userId) => (await client().receiptEmailSender.findMany({ where: { userId }, orderBy: ORDER })).map(toReceiptEmailSender),
 
     listOthersForOrganizations: async (userId, organizationIds) => {

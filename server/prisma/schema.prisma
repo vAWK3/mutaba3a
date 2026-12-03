@@ -418,6 +418,12 @@ model User {
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?
+  /// MUT-1077: when the person dismissed the receipts-by-email first-run card; NULL = not yet. Shared by every device.
+  receiptEmailIntroSeenAt         DateTime?
+  /// MUT-1141: when the person turned receipts by email off for their account; NULL = on. Mail from their addresses is then refused, nothing stored.
+  receiptEmailOffAt               DateTime?
+  /// MUT-1142: when the first emailed receipt was approved, once per person; NULL = none yet. The approve answer flags that one approval.
+  firstEmailReceiptApprovedAt     DateTime?
   /// MUT-950: the person has seen every announced plan-limit change up to this instant (the notice and the
   /// congratulations show once). NULL = never; a new person starts at their creation time.
   planLimitsSeenAt                DateTime?

@@ -10,10 +10,13 @@ import { renderRecord, type FieldValue, type RecordCode } from './layout.js';
  * reads the documents and passes the clock and the primary id in.
  *
  * - BKMVDATA: A100, then per document its C100, its D110 lines (305, 320, 330) and its D120 payment (320, 400; D4),
- *   then Z900. Record numbers run from 1; Z900 counts every record, itself included.
- * - INI: A000, then one summary line per document record type present (spec §2.5 table: B100/B110/C100/D110/D120/M100;
+ *   then one B110 account per customer key the documents use, one M100 item per distinct line, then Z900. Record
+ *   numbers run from 1; Z900 counts every record, itself included.
+ * - INI: A000, then one summary line per record type present (spec §2.5 table: B100/B110/C100/D110/D120/M100;
  *   A100 and Z900 are counted in A000 1002, not summarised).
- * - No B100/B110/M100: MTB3A keeps no journal, so A000 1013 is 0, "not relevant" (D1).
+ * - MUT-1155: the simulator's structure checks want B110 and M100 even without a journal. B110 is the customer index
+ *   (balances zero until the B100 journal, MUT-1156); M100 is the item catalog the D110 lines point to through 1259,
+ *   with sold goods as outgoings and credited goods as incomings (services move no stock). No B100 yet: 1013 stays 0.
  * - Amounts are agorot; a C100's or a credit note's amounts are positive (the type carries the meaning), a discount is
  *   negative (spec §2.4 יב). D110 1265 is the unit price before VAT and 1266 its discount, so every line adds up.
  * - Times are Israel time; text goes through `toFileText` (format.ts).
@@ -33,6 +36,9 @@ const UNIT = 'יחידה';
 const CUSTOMER_KEY_WIDTH = 15;
 const BP = 10_000n;
 const MILLI = 1_000n;
+/** B110 1405/1406: the trial-balance group every customer account sits in. */
+const CUSTOMERS_GROUP = { code: '300', name: 'לקוחות' } as const;
+const SKU_WIDTH = 20;
 const TRANSACTION_SERVICE = 1;
 const TRANSACTION_SALE = 2;
 /** D120 1306: 1 cash, 2 cheque, 3 credit card, 4 bank transfer. */
@@ -130,6 +136,77 @@ function customerKey(doc: UniformFileDocument): string {
 
 const ceilDiv = (n: bigint, d: bigint) => (n + d - 1n) / d;
 
+type DocumentLine = UniformFileDocument['lines'][number];
+
+interface CatalogItem {
+  sku: string;
+  name: string;
+  /** Hundredths of a unit (M100's two implied decimals). */
+  inHundredths: bigint;
+  outHundredths: bigint;
+}
+
+/** FNV-1a, 32 bits: a short internal SKU that stays the same for the same line text across exports. */
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+const itemKey = (line: DocumentLine) => `${line.kind}|${line.description.trim()}`;
+
+/** One M100 item per distinct line (kind + description); D110 1259 carries its SKU (spec 1455: unique). */
+function buildCatalog(documents: readonly UniformFileDocument[]): Map<string, CatalogItem> {
+  const catalog = new Map<string, CatalogItem>();
+  const taken = new Set<string>();
+  for (const doc of documents) {
+    if (doc.docType === 'RECEIPT') continue;
+    for (const line of doc.lines) {
+      const key = itemKey(line);
+      let item = catalog.get(key);
+      if (!item) {
+        const base = `${line.kind === 'GOODS' ? 'G' : 'S'}${fnv1a(key)}`;
+        let sku = base;
+        for (let n = 2; taken.has(sku); n++) sku = `${base}-${n}`.slice(0, SKU_WIDTH);
+        taken.add(sku);
+        item = { sku, name: line.description.trim(), inHundredths: 0n, outHundredths: 0n };
+        catalog.set(key, item);
+      }
+      // Stock moves only for goods on documents that deliver or take them back; a payment request is not a sale.
+      if (line.kind !== 'GOODS' || doc.docType === 'PAYMENT_REQUEST') continue;
+      const hundredths = roundHalfUpDiv(line.quantityMilli, 10n);
+      if (doc.docType === 'CREDIT_NOTE') item.inHundredths += hundredths;
+      else item.outHundredths += hundredths;
+    }
+  }
+  return catalog;
+}
+
+interface CustomerAccount {
+  name: string;
+  address: string | null;
+  taxId: string | null;
+}
+
+/** One B110 per customer key, named and addressed as on the latest document that uses it. */
+function buildAccounts(documents: readonly UniformFileDocument[]): Map<string, CustomerAccount> {
+  const latest = new Map<string, UniformFileDocument>();
+  for (const doc of documents) {
+    const key = customerKey(doc);
+    const seen = latest.get(key);
+    if (!seen || doc.documentDate > seen.documentDate || (doc.documentDate === seen.documentDate && doc.issuedAt > seen.issuedAt)) latest.set(key, doc);
+  }
+  return new Map(
+    [...latest].map(([key, doc]) => [
+      key,
+      { name: text(doc.customer.name) ?? WALK_IN_NAME, address: text(doc.customer.address), taxId: nineDigits(doc.customer.taxId) },
+    ]),
+  );
+}
+
 /** The line's unit price before VAT, and the discount that makes quantity × price − discount its net, to the agora. */
 function lineFigures(line: UniformFileDocument['lines'][number]): { unitMinor: bigint; discountMinor: bigint } {
   // Rounded up: quantity × price then never falls below the net, and the spare agora lands in the discount (1266).
@@ -148,7 +225,7 @@ class Writer {
   }
 }
 
-function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFileInput): void {
+function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFileInput, catalog: ReadonlyMap<string, CatalogItem>): void {
   const vat = input.issuer.vatId;
   const type = DOC_TYPE_CODES[doc.docType];
   const number = String(doc.number);
@@ -175,7 +252,7 @@ function writeDocument(out: Writer, doc: UniformFileDocument, input: UniformFile
         {
           1250: 'D110', 1252: vat, 1253: type, 1254: number, 1255: line.index,
           1256: base ? DOC_TYPE_CODES[base.docType] : null, 1257: base ? String(base.number) : null,
-          1258: line.kind === 'GOODS' ? TRANSACTION_SALE : TRANSACTION_SERVICE, 1260: line.description, 1263: UNIT,
+          1258: line.kind === 'GOODS' ? TRANSACTION_SALE : TRANSACTION_SERVICE, 1259: catalog.get(itemKey(line))?.sku, 1260: line.description, 1263: UNIT,
           1264: line.quantityMilli, 1265: unitMinor, 1266: -discountMinor, 1267: line.netMinor, 1268: line.vatRateBasisPoints,
           1272: date,
         },
@@ -214,16 +291,37 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
   const produced = israelTime(input.producedAt);
   const folder = `OPENFRMT/${issuer.vatId.slice(0, 8)}.${produced.yy}/${produced.mmddhhmm}`;
   const documents = [...input.documents].sort(byCodeThenNumber);
+  const catalog = buildCatalog(documents);
 
   const out = new Writer();
   out.add('A100', { 1100: 'A100', 1102: issuer.vatId, 1103: primaryId, 1104: CONSTANT }, 1101);
   for (const doc of documents) {
     try {
-      writeDocument(out, doc, input);
+      writeDocument(out, doc, input, catalog);
     } catch (err) {
       if (err instanceof FieldOverflowError) throw new DocumentTooLargeError(doc.docType, doc.number);
       throw err;
     }
+  }
+  for (const [key, account] of [...buildAccounts(documents)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    out.add(
+      'B110',
+      {
+        1400: 'B110', 1402: issuer.vatId, 1403: key, 1404: account.name, 1405: CUSTOMERS_GROUP.code, 1406: CUSTOMERS_GROUP.name,
+        1407: account.address, 1414: 0n, 1415: 0n, 1416: 0n, 1419: account.taxId,
+      },
+      1401,
+    );
+  }
+  for (const item of catalog.values()) {
+    out.add(
+      'M100',
+      {
+        1450: 'M100', 1452: issuer.vatId, 1455: item.sku, 1456: item.name, 1459: UNIT,
+        1460: 0n, 1461: item.inHundredths, 1462: item.outHundredths,
+      },
+      1451,
+    );
   }
   const totalRecords = out.lines.length + 1;
   out.add('Z900', { 1150: 'Z900', 1152: issuer.vatId, 1153: primaryId, 1154: CONSTANT, 1155: totalRecords }, 1151);
@@ -237,7 +335,7 @@ export function buildUniformFile(input: UniformFileInput): UniformFile {
     1024: isoDate(input.range.from), 1025: isoDate(input.range.to), 1026: produced.date, 1027: produced.time,
     1028: LANGUAGE_HEBREW, 1029: CHARSET_ISO_8859_8, 1030: COMPRESSION, 1032: LEADING_CURRENCY, 1034: NO_BRANCHES,
   });
-  const summaryCodes: RecordCode[] = ['C100', 'D110', 'D120'];
+  const summaryCodes: RecordCode[] = ['B110', 'C100', 'D110', 'D120', 'M100'];
   const summary = summaryCodes.filter((c) => out.counts.has(c)).map((c) => renderRecord('INI_SUMMARY', { 1050: c, 1051: out.counts.get(c) }));
 
   const byType = ISSUED_DOC_TYPES.map((docType) => {

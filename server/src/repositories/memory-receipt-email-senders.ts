@@ -123,10 +123,42 @@ export class MemoryReceiptEmailSenders implements ReceiptEmailSenderRepository {
     return { ...row };
   };
 
+  readonly #introSeen = new Map<string, Date>();
+
+  introSeenOf: ReceiptEmailSenderRepository['introSeenOf'] = async (userId) => this.#introSeen.get(userId) ?? null;
+
+  markIntroSeen: ReceiptEmailSenderRepository['markIntroSeen'] = async (userId, at) => {
+    if (!this.#personExists(userId)) return null;
+    if (!this.#introSeen.has(userId)) this.#introSeen.set(userId, at);
+    return this.#introSeen.get(userId) ?? null;
+  };
+
+  readonly #off = new Set<string>();
+
+  enabledOf: ReceiptEmailSenderRepository['enabledOf'] = async (userId) => !this.#off.has(userId);
+
+  setEnabled: ReceiptEmailSenderRepository['setEnabled'] = async (userId, enabled) => {
+    if (!this.#personExists(userId)) return true;
+    if (enabled) this.#off.delete(userId);
+    else this.#off.add(userId);
+    return enabled;
+  };
+
+  readonly #firstApproved = new Set<string>();
+
+  markFirstEmailApproved: ReceiptEmailSenderRepository['markFirstEmailApproved'] = async (userId) => {
+    if (!this.#personExists(userId) || this.#firstApproved.has(userId)) return false;
+    this.#firstApproved.add(userId);
+    return true;
+  };
+
   remove: ReceiptEmailSenderRepository['remove'] = async (id) => this.#rows.delete(id);
 
   /** Account purge (MUT-333): what Postgres's ON DELETE CASCADE does for the person and the deleted profiles. */
   forget(userId: string, deletedOrganizationIds: ReadonlySet<string>): void {
+    this.#introSeen.delete(userId);
+    this.#off.delete(userId);
+    this.#firstApproved.delete(userId);
     for (const [id, row] of this.#rows) if (row.userId === userId || deletedOrganizationIds.has(row.organizationId)) this.#rows.delete(id);
   }
 }

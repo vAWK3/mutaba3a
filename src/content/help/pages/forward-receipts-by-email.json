@@ -1,0 +1,147 @@
+{
+  "slug": "forward-receipts-by-email",
+  "type": "explainer",
+  "cluster": "receipts",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "كيف أُعيد توجيه الإيصالات إلى «متابعة» بالبريد؟",
+    "en": "How do I forward receipts to MTB3A by email?",
+    "he": "איך מעבירים קבלות ל-MTB3A במייל?"
+  },
+  "description": {
+    "ar": "أعِد توجيه رسالة الإيصال إلى receipts@mtb3a.com فتصل إلى «للمراجعة» في ملفك. إضافة عنوان، وإعادة التوجيه التلقائية من Gmail، وما يظهر في «آخر الرسائل».",
+    "en": "Forward a receipt email to receipts@mtb3a.com and it lands in To review in your profile. Adding an address, automatic forwarding from Gmail, and what Recent emails shows.",
+    "he": "מעבירים מייל עם קבלה אל receipts@mtb3a.com והיא מגיעה אל «לבדיקה» בפרופיל. הוספת כתובת, העברה אוטומטית מ-Gmail, ומה מוצג ב«מיילים אחרונים»."
+  },
+  "lead": {
+    "ar": "أعِد توجيه رسالة الإيصال إلى receipts@mtb3a.com، فتصل إلى «للمراجعة» في ملفك.",
+    "en": "Forward a receipt email to receipts@mtb3a.com and it lands in To review in your profile.",
+    "he": "מעבירים מייל עם קבלה אל receipts@mtb3a.com, והיא מגיעה אל «לבדיקה» בפרופיל."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "إعادة توجيه رسالة",
+        "en": "Forward an email",
+        "he": "מעבירים מייל"
+      }
+    },
+    {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+        {
+          "ar": "افتح الرسالة التي فيها الإيصال وأعِد توجيهها إلى receipts@mtb3a.com من بريد حسابك أو من عنوان أضفتَه.",
+          "en": "Open the email with the receipt and forward it to receipts@mtb3a.com from your account email or an address you added.",
+          "he": "פותחים את המייל עם הקבלה ומעבירים אותו אל receipts@mtb3a.com ממייל החשבון או מכתובת שהוספתם."
+        },
+        {
+          "ar": "يصبح كل مرفق PDF أو JPEG أو PNG إيصالًا في «للمراجعة». والرسالة بلا مرفق تُحفظ إيصالًا واحدًا من نصها.",
+          "en": "Each PDF, JPEG or PNG attachment becomes one receipt in To review. An email with no attachment is saved as one receipt from its text.",
+          "he": "כל קובץ PDF, JPEG או PNG מצורף הופך לקבלה אחת ב«לבדיקה». מייל בלי קובץ מצורף נשמר כקבלה אחת מהטקסט שלו."
+        },
+        {
+          "ar": "افتح الإيصال وراجع المبلغ والتاريخ ثم اعتمده.",
+          "en": "Open the receipt, check the amount and date, and approve it.",
+          "he": "פותחים את הקבלה, בודקים את הסכום והתאריך ומאשרים."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "إضافة عنوان",
+        "en": "Add an address",
+        "he": "מוסיפים כתובת"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "لا يُقبل إلا ما يصل من عنوان وثّقتَه. بريد حسابك موثَّق من البداية. في «الإيصالات» اضغط الشريط ثم «أضف عنوانًا»، واكتب العنوان واضغط «أرسِل الرابط»، ثم افتح الرابط من ذلك البريد لتوثيقه. العنوان الواحد يخص حسابًا واحدًا.",
+        "en": "Only mail from an address you confirmed is accepted. Your account email is confirmed from the start. In Receipts, press the strip, then Add address, type the address and press Send link; open the link from that mailbox to confirm it. One address belongs to one account.",
+        "he": "מתקבל רק מייל מכתובת שאישרתם. מייל החשבון מאושר מההתחלה. ב«קבלות» לוחצים על הרצועה, אחר כך «הוספת כתובת», מקלידים את הכתובת ולוחצים «שליחת קישור», ופותחים את הקישור מתיבת הדואר הזו כדי לאשר. כתובת אחת שייכת לחשבון אחד."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "إعادة توجيه تلقائية من Gmail",
+        "en": "Forward automatically from Gmail",
+        "he": "העברה אוטומטית מ-Gmail"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "يمكن لقاعدة في Gmail أن تعيد توجيه إيصالات متجر ما إلى receipts@mtb3a.com. يطلب Gmail أولًا تأكيد عنوان إعادة التوجيه: تعرض «متابعة» الطلب على الشريط مع «أكِّد في Gmail». ما يصل بهذه الطريقة يحمل وسم «تلقائي». في Outlook أعِد توجيه كل رسالة يدويًا.",
+        "en": "A rule in Gmail can forward a shop's receipts to receipts@mtb3a.com. Gmail first asks you to confirm the forwarding address: MTB3A shows the request on the strip with Confirm in Gmail. What arrives this way is tagged Automatic. In Outlook, forward each email by hand.",
+        "he": "כלל ב-Gmail יכול להעביר קבלות של חנות אל receipts@mtb3a.com. Gmail מבקש קודם לאשר את כתובת ההעברה: MTB3A מציגה את הבקשה ברצועה עם «אישור ב-Gmail». מה שמגיע כך מסומן «אוטומטי». ב-Outlook מעבירים כל מייל ידנית."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "أين تصل الإيصالات",
+        "en": "What lands where",
+        "he": "מה מגיע לאן"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "تصل إلى «للمراجعة» في الملف الذي يشير إليه العنوان. يمكن تغيير الملف لكل عنوان.",
+          "en": "It lands in To review in the profile the address points to. You can change the profile for each address.",
+          "he": "מגיע אל «לבדיקה» בפרופיל שהכתובת מצביעה עליו. אפשר לשנות פרופיל לכל כתובת."
+        },
+        {
+          "ar": "«آخر الرسائل» تعرض ما أضافته كل رسالة: للمراجعة، أو موجود مسبقًا، أو بالانتظار، أو لا إيصال فيها.",
+          "en": "Recent emails shows what each email added: To review, Already here, Held, or No receipt in it.",
+          "he": "«מיילים אחרונים» מציג מה כל מייל הוסיף: לבדיקה, כבר קיימת, ממתין, או לא נמצאה קבלה."
+        },
+        {
+          "ar": "الرسالة نفسها لا تُضاف مرتين.",
+          "en": "The same email is never added twice.",
+          "he": "אותו מייל לא נוסף פעמיים."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "الحدّ الشهري",
+        "en": "The monthly limit",
+        "he": "המכסה החודשית"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "للإيصالات الواردة بالبريد حدّ شهري يختلف بحسب ما يشمله حسابك، ويظهر على الشريط. إذا اكتمل الحدّ تنتظر الرسائل التالية ولا تضيع: تُضاف في 1 من الشهر القادم، أو فور زيادة الحدّ.",
+        "en": "Emailed receipts have a monthly limit that depends on your account, shown on the strip. When it is reached, further emails wait and are not lost: they are added on the 1st of next month, or as soon as the limit grows.",
+        "he": "לקבלות שמגיעות במייל יש מכסה חודשית שתלויה בחשבון שלכם, והיא מוצגת ברצועה. כשהמכסה מתמלאת, מיילים נוספים ממתינים ולא הולכים לאיבוד: הם מתווספים ב-1 בחודש הבא, או ברגע שהמכסה גדלה."
+      }
+    },
+    {
+      "kind": "note",
+      "text": {
+        "ar": "تحتفظ «متابعة» بالرسالة الأصلية مع الإيصال. اسأل محاسبك إن كانت تكفي مستندًا ضريبيًا.",
+        "en": "MTB3A keeps the original email with the receipt. Ask your accountant whether it is enough as a tax document.",
+        "he": "MTB3A שומרת את המייל המקורי עם הקבלה. כדאי לשאול את רואה החשבון אם זה מספיק כמסמך לצורכי מס."
+      }
+    }
+  ],
+  "sources": [],
+  "citesRule": false,
+  "related": [
+    "scan-a-receipt",
+    "keep-receipts-for-your-accountant"
+  ]
+}
