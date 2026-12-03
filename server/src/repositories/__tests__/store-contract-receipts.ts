@@ -152,6 +152,28 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       expect((await store.expenses.list(w.a.id, {}, { limit: 10, cursor: null })).items).toHaveLength(1);
     });
 
+    it('MUT-1078: findApprovedByFingerprint returns the profile\'s latest approved live receipt with that sender and layout; setFingerprint never overwrites', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const hash = 'c'.repeat(64);
+      const first = await w.ready({}, 1);
+      const second = await w.ready({}, 2);
+      const other = await w.ready({}, 3);
+      await store.expenseReceipts.setFingerprint(first.id, { domain: 'shein.com', layoutHash: hash });
+      await store.expenseReceipts.setFingerprint(first.id, { domain: 'other.com', layoutHash: 'd'.repeat(64) });
+      await store.expenseReceipts.setFingerprint(second.id, { domain: 'shein.com', layoutHash: hash });
+      await store.expenseReceipts.setFingerprint(other.id, { domain: 'shein.com', layoutHash: hash });
+      expect(await store.expenseReceipts.findApprovedByFingerprint(w.a.id, 'shein.com', hash, other.id)).toBeNull();
+      await store.expenseReceipts.fileAsExpense({ organizationId: w.a.id, receiptId: first.id, userId: w.user.id, expense: w.expense(), approved: w.approved({ vendor: 'Shein', categoryId: null }) }, at(9));
+      expect(await store.expenseReceipts.findApprovedByFingerprint(w.a.id, 'shein.com', hash, other.id)).toMatchObject({ vendor: 'Shein', currency: 'ILS' });
+      expect(await store.expenseReceipts.findApprovedByFingerprint(w.a.id, 'shein.com', hash, first.id)).toBeNull();
+      expect(await store.expenseReceipts.findApprovedByFingerprint(w.a.id, 'other.com', hash, other.id)).toBeNull();
+      expect(await store.expenseReceipts.findApprovedByFingerprint(w.b.id, 'shein.com', hash, other.id)).toBeNull();
+      expect((await store.expenseReceipts.getForJob(first.id))).toMatchObject({ fingerprintDomain: 'shein.com', layoutHash: hash });
+      await store.expenseReceipts.softDelete(w.a.id, first.id, at(10));
+      expect(await store.expenseReceipts.findApprovedByFingerprint(w.a.id, 'shein.com', hash, other.id)).toBeNull();
+    });
+
     it('fills the upload-time suggestion with the one sent with the approval (MUT-441 R7: absent fields only)', async () => {
       const store = await makeStore();
       const w = await world(store);
@@ -456,7 +478,7 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
         fields: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } },
         amountAndDate: { suggested: 3, unedited: 1 },
         // MUT-1009: every suggested field here came from OCR, and nothing was re-checked by the AI.
-        bySource: { qr: none, 'pdf-text': none, ocr: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } }, vendor: none, ai: none },
+        bySource: { qr: none, 'pdf-text': none, ocr: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } }, vendor: none, ai: none, fingerprint: none },
         recheck: { replaced: { suggested: 0, edited: 0 }, agreed: { suggested: 0, edited: 0 }, aiEmpty: 0 },
       });
     });

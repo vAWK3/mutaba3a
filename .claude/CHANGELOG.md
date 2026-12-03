@@ -10,6 +10,11 @@
 - **API:** `GET /v1/period-downloads/ticket?type=documents` (same access, months rule and mint limit); the estimate adds `issued`; PERIOD_TOO_LARGE also over `PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments` (500). The share link's ticket stays `report|receipts`. `type=receipts` unchanged.
 - **Zip:** `period-pack/receipts-zip.ts` has one streaming writer for both zips; `documentsZip` adds `issued/` (kept signed original, else a signed copy made for the zip) and an index with Kind, Status and Original or copy (`columns.ts` `DOCUMENTS_INDEX_COLUMNS`, ar/en/he). `rows.ts` `collectIssued`. Store: `issuing.countInRange` (memory, Postgres, store guard).
 - **Tests:** `__tests__/routes-period-downloads-documents.test.ts` (both folders and the index, mixed originals and copies, signing outage, cap, no invoicing, invoicing off after the mint, accountant, share link refused, audit, read-only guard), `routes-delegated.test.ts` (delegated mint: no issued), `writability-routes.test.ts` (documents mint writes nothing, no cross-profile id), issuing store contract (`countInRange`).
+## 2026-12-04 — Fingerprints prefill the next receipt from the same sender and layout (MUT-1078, API 1.282.0-mut1078) — TESTED
+**Why:** the same shops send the same layout every month; what the person approved last time should fill the next one (epic MUT-1067).
+- Server: `receipts/fingerprint.ts` (layout hash of an HTML body or a PDF's first lines, digits removed; sender domain); `expense_receipts.fingerprintDomain` and `layoutHash` (migration `20261204120000_mut1078_receipt_fingerprints`); the reader fills only still-empty vendor, currency and category from the profile's latest approved, live receipt with the same pair, source `fingerprint`; a vendor known by registration number keeps its own category memory.
+- A fingerprint is the approved receipt itself, not a second table: deleted or moved receipts offer nothing, and every query is scoped to the profile. Edit rate by source lists `fingerprint`.
+- Tests: `receipts/__tests__/fingerprint.test.ts`.
 
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
