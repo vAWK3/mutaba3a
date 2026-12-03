@@ -77,7 +77,7 @@ test('Add income, Received: amount, client and method go to the server, and the 
   });
 
   await step('The payment is on the list, and focus is back on + Add income', async () => {
-    const row = page.getByRole('table', { name: 'Payments' }).getByRole('row', { name: /Client 1/ });
+    const row = page.getByRole('table', { name: 'Money in' }).getByRole('row', { name: /Client 1/ });
     await expect(row).toContainText('1,200.00');
     await expect(row).toContainText('Bank transfer');
     await expect(page.locator('[data-income-add]')).toBeFocused();
@@ -236,8 +236,8 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText('Client 1 · — · due Oct 30, 2026');
     await expect(amount).toHaveValue('500.00');
-    await expect(drawer.getByRole('status')).toHaveText('Paid in full');
-    await expect(drawer.getByLabel('Paid on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByRole('status')).toHaveText('Received in full');
+    await expect(drawer.getByLabel('Received on')).toHaveValue(todayInJerusalem());
   });
 
   await step('Type 700: more than is left, so it cannot be recorded', async () => {
@@ -344,7 +344,7 @@ test('A Received payment’s date is changed from Payments by its Received cell'
   const received = receivedEntry();
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, payments: [received] });
   const drawer = page.getByRole('dialog', { name: 'Change the received date' });
-  const row = () => page.getByRole('table', { name: 'Payments' }).getByRole('row', { name: /Client 1/ });
+  const row = () => page.getByRole('table', { name: 'Money in' }).getByRole('row', { name: /Client 1/ });
 
   await step('Open Payments and open the payment from its Received date', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
@@ -491,7 +491,7 @@ test('A Malafat-fed profile offers no date change on the Owed list or Payments, 
 
   await step('Open its Payments at ?payment=', async () => {
     await api.open(page, `/p/${FIRM}/payments?payment=${paid.id}`);
-    const table = page.getByRole('table', { name: 'Payments' });
+    const table = page.getByRole('table', { name: 'Money in' });
     await expect(table).toBeVisible();
     await expect(table.locator('button.row-link')).toHaveCount(0);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -708,7 +708,7 @@ test('A payment on the wrong job is reversed with a reason; the entry is owed ag
 
   await step('Open that payment from Payments and choose Reverse payment', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('table', { name: 'Payments' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
+    await page.getByRole('table', { name: 'Money in' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
     await paymentDrawer.getByRole('button', { name: 'Reverse payment' }).click();
     await expect(reverseDrawer).toBeVisible();
   });
@@ -724,7 +724,7 @@ test('A payment on the wrong job is reversed with a reason; the entry is owed ag
   });
 
   await step('The payment reads Reversed and says why; the entry is open again', async () => {
-    const row = page.getByRole('table', { name: 'Payments' }).getByRole('row', { name: /Client 1/ });
+    const row = page.getByRole('table', { name: 'Money in' }).getByRole('row', { name: /Client 1/ });
     await expect(row).toContainText('Reversed');
     await row.locator('button.row-link').click();
     const shown = page.getByRole('dialog', { name: 'Payment' });
@@ -753,7 +753,7 @@ test('A payment a receipt was issued for can\'t be reversed; the portal says to 
 
   await step('Open that payment from Payments, choose Reverse payment, give a reason and confirm', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('table', { name: 'Payments' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
+    await page.getByRole('table', { name: 'Money in' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
     await paymentDrawer.getByRole('button', { name: 'Reverse payment' }).click();
     await expect(reverseDrawer).toBeVisible();
     await reverseDrawer.getByLabel('Reason').fill('Applied to the wrong job');
@@ -763,7 +763,7 @@ test('A payment a receipt was issued for can\'t be reversed; the portal says to 
   await step('The toast says to issue a credit note first; the payment is not reversed', async () => {
     await expect(page.getByRole('alert')).toContainText('Issue a credit note first');
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    const row = page.getByRole('table', { name: 'Payments' }).getByRole('row', { name: /Client 1/ });
+    const row = page.getByRole('table', { name: 'Money in' }).getByRole('row', { name: /Client 1/ });
     await expect(row).toBeVisible();
     await expect(row).not.toContainText('Reversed');
   });
@@ -864,7 +864,7 @@ test('A Malafat-fed profile offers no correction, even from a deep link', { tag:
 
   await step('Open the firm’s Payments at ?payment=', async () => {
     await api.open(page, `/p/${FIRM}/payments?payment=${paid.id}`);
-    await expect(page.getByRole('table', { name: 'Payments' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Money in' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reverse payment' })).toHaveCount(0);
   });
@@ -915,13 +915,13 @@ test('Record payment on a client’s page pays three open entries oldest first; 
     for (const box of await drawer.getByTestId('settle-client-row').getByRole('checkbox').all()) await expect(box).toBeChecked();
     await expect(amount).toHaveValue('8000.00');
     await expect(drawer.getByRole('status')).toHaveText('Covers 3 entries');
-    await expect(drawer.getByLabel('Paid on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByLabel('Received on')).toHaveValue(todayInJerusalem());
     await expect(drawer.getByRole('radio', { name: 'Bank transfer' })).toHaveAttribute('aria-checked', 'true');
   });
 
   await step('Type 7,400', async () => {
     await amount.fill('7,400');
-    await expect(outcomes).toHaveText(['Paid in full', 'Paid in full', /2,400\.00.* now · .*600\.00.* still owed/]);
+    await expect(outcomes).toHaveText(['Received in full', 'Received in full', /2,400\.00.* now · .*600\.00.* still owed/]);
     await expect(drawer.getByRole('status')).toHaveText('Covers 3 entries');
   });
 
@@ -1022,9 +1022,9 @@ test('A client’s loose ₪1,500 is applied to the two oldest of three open ent
     await expect(drawer).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`applyPayment=${MONEY.id}`));
     await expect(drawer.getByTestId('settle-apply-amount')).toContainText(/1,500\.00.* · Received/);
-    await expect(drawer.getByLabel('Paid on')).toHaveCount(0);
+    await expect(drawer.getByLabel('Received on')).toHaveCount(0);
     await expect(drawer.getByTestId('settle-client-row')).toHaveText([/September fees/, /October fees/, /November fees/]);
-    await expect(drawer.getByTestId('settle-client-outcome')).toHaveText(['Paid in full', 'Paid in full', 'Not reached']);
+    await expect(drawer.getByTestId('settle-client-outcome')).toHaveText(['Received in full', 'Received in full', 'Not reached']);
   });
 
   await step('Choose Apply ₪1,500.00', async () => {

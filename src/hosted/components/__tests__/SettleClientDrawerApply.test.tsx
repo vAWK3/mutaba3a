@@ -136,9 +136,9 @@ describe('SettleClientDrawer, apply mode (MUT-412)', () => {
     expect(strip(screen.getByRole('heading', { level: 2 }).textContent)).toBe('Apply received money');
     expect(strip(screen.getByTestId('settle-apply-amount').textContent)).toBe('₪5,000.00 · Received Nov 28, 2026');
     expect(document.querySelector('input[type="text"]')).toBeNull();
-    expect(screen.queryByLabelText('Paid on')).toBeNull();
+    expect(screen.queryByLabelText('Received on')).toBeNull();
     expect(rows().map((r) => within(r).getByRole('checkbox').getAttribute('id'))).toEqual([A, B, C].map((id) => `hosted-settle-row-${id}`));
-    expect(outcomes()).toEqual(['Paid in full', 'Paid in full', 'Not reached']);
+    expect(outcomes()).toEqual(['Received in full', 'Received in full', 'Not reached']);
   });
 
   it('applies to the oldest entries and leaves the rest unapplied; the live line says so', async () => {
