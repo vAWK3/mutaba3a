@@ -417,6 +417,8 @@ export const STORE_ACCESS: StoreAccess = {
     setContentHash: 'operator',
     listUnhashed: 'operator',
     getForJob: 'operator',
+    // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).
+    existingContentHashes: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',
@@ -686,6 +688,20 @@ export const STORE_ACCESS: StoreAccess = {
     disable: 'sessionOnly',
     restore: 'sessionOnly',
     remove: 'sessionOnly',
+  },
+  // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
+  // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
+  inboundEmails: {
+    start: 'operator',
+    getById: 'operator',
+    file: 'operator',
+    settle: 'operator',
+    listForUser: 'sessionOnly',
+    listHeld: 'operator',
+    listHeldExpired: 'operator',
+    listStuck: 'operator',
+    deleteOutcomeRowsBefore: 'operator',
+    receiptIdsOf: 'sessionOnly',
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.

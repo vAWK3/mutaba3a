@@ -5,6 +5,22 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: the intake (MUT-1073, epic MUT-1067, API 1.261.0-mut1073, ADR-390) — PARTLY TESTED
+**Why:** a forward to receipts@mtb3a.com becomes To-review receipts in the right profile, once, safely; over the month's cap it is held and files itself later (Basel, 2026-12-02).
+- **API:** `POST /v1/email/inbound` (public, Worker HMAC over the envelope, 202; 401 + IP fail budget), `POST /jobs/v1/email/inbound` (Cloud Task, OIDC), `POST /jobs/v1/receipt-email/maintenance` (daily: retry stuck, release held, expire, prune), `GET /v1/receipt-email/arrivals` (Recent emails), `GET /v1/receipt-email` fills `lastReceivedAt`; dev-only `POST /admin/v1/dev-inbound?from=`. All dark with `EMAIL_RECEIPTS` off.
+- **Pipeline** (`server/src/email/inbound/`): mime, auth (DKIM/ARC/DMARC, Cloudflare's first A-R), attribute (D3), envelope, split, unwrap (en/ar/he forward blocks, message/rfc822), outcomes, body-pdf (interim body-only receipt), pipeline (process, release, expire, upkeep); `receipts/intake.ts` `intakeDocuments()`.
+- **Data:** `inbound_emails`; `expense_receipts.source` (UPLOAD default) and `inboundEmailId` (migration `20261203190000_mut1073_inbound_emails`). Store `inboundEmails` (memory + Prisma), `expenseReceipts.existingContentHashes`.
+- **Mail:** `receipt-email-cap-reached`, `receipt-email-no-plan` (ar/en/he, copy deck §9.4/9.5). Stripe sync: `onSubscriptionChanged` releases the payer's held mail.
+- **Worker:** `server/infrastructure/frontdoor/worker/inbound-mail.js` + `inbound-mail.test.mjs` (`npm run test:worker`); not deployed (MUT-1080).
+- **Tests.** Run without vitest (node test runner + a vitest shim, tsx from the main checkout's node_modules): `email/inbound/__tests__/{attribute,parse}.test.ts` (49), `routes-receipt-email-inbound.test.ts` (11), templates (en/ar/he), `route-security`, `no-self-registration`, the Worker's 7. Not run: vitest, tsc, lint, Prisma (`test:db`), the store contract on Postgres.
+, epic MUT-1067, API 1.245.0-mut1072) — UNTESTED
+**Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-380).
+- **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.
+- **Data:** `receipt_email_senders` (migration `20261203110000`), two partial unique indexes; usage meter `EMAIL_RECEIPTS`, plan-limit field `emailReceiptsPerMonth` (0/50/200/1000).
+- **Flags:** `EMAIL_RECEIPTS`, `EMAIL_RECEIPTS_ALL_PAID`, feature `email_receipts`.
+- **Files.** `server/src/{receipt-email/{senders,access}.ts,routes/receipt-email.ts,repositories/{ports,memory-receipt-email-senders,prisma-receipt-email-senders,memory,prisma,prisma-purge-tables}.ts,auth/store-guard.ts,usage/{kinds,caps}.ts,billing/{plans,plan-limits}.ts,email/{ports.ts,templates/{copy,look}.ts},schemas.ts,errors.ts,features.ts,config.ts,index.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`.
+- **Tests (not run).** `receipt-email/__tests__/senders.test.ts`, `routes-receipt-email.test.ts`, the senders store contract (memory + Prisma), updated pins (version, limits tables, meters, doors, templates).
+
 ## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.260.0-mut1072) — UNTESTED
 **Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-389).
 - **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.

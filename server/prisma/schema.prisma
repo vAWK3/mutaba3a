@@ -260,6 +260,8 @@ model Organization {
   bankStatementReads BankStatementRead[]
   /// MUT-1072: receipts-by-email senders pointing here (their owner's or an accountant's).
   receiptEmailSenders ReceiptEmailSender[]
+  /// MUT-1073: the emails forwarded into this profile (outcome rows, held mail, the originals of emailed receipts).
+  inboundEmails    InboundEmail[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills              Bill[]
   billPayments       BillPayment[]
@@ -454,6 +456,8 @@ model User {
   billPayments        BillPayment[]
   /// MUT-1072: the person's receipts-by-email senders (an accountant's include the ones for clients' profiles).
   receiptEmailSenders ReceiptEmailSender[]
+  /// MUT-1073: emails this person's senders forwarded.
+  inboundEmails       InboundEmail[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
   inboxEntries        InboxEntry[]
   /// MUT-131: this person's idempotency claims for organization-independent writes.
@@ -1909,7 +1913,12 @@ model ExpenseReceipt {
   contentSha256      String?             @db.Char(64)
   /// MUT-1092: one uuid per upload batch (a portal multi-drop, a phone scan batch, a multi-share), sent by the client.
   uploadBatchId      String?             @db.Uuid
-
+  /// MUT-1073 (epic MUT-1067): how the receipt arrived, UPLOAD | EMAIL (closed in code); existing rows UPLOAD.
+  source             String              @default("UPLOAD") @db.VarChar(8)
+  /// MUT-1073: the forwarded email it was filed from (its .eml is the original); NULL for an upload. SET NULL when the
+  /// email row goes (its outcome row is kept while any receipt points at it, so in practice with the profile).
+  inboundEmailId     String?             @db.Uuid
+  inboundEmail       InboundEmail?       @relation(fields: [inboundEmailId], references: [id], onDelete: SetNull)
   /// MUT-56: the malware scan (see Attachment). Served only when READY and CLEAN.
   scanStatus         ScanStatus          @default(PENDING)
   objectGeneration   String?
@@ -1926,6 +1935,7 @@ model ExpenseReceipt {
   @@index([organizationId, contentSha256])
   /// MUT-1092: the receipts of one upload batch.
   @@index([organizationId, uploadBatchId])
+  @@index([inboundEmailId])
   /// MUT-308: the receipts of one bill.
   @@index([billId])
   /// MUT-255: the library list and its counts.
@@ -3458,6 +3468,58 @@ model ReceiptEmailSender {
   @@index([organizationId])
   @@index([emailKey])
   @@map("receipt_email_senders")
+}
+
+/// MUT-1073 (epic MUT-1067, ADR-390): one email a verified sender forwarded to receipts@mtb3a.com. Unknown, spoofed and
+/// unattributable mail never gets a row (only a log count). One unique index lives in the migration only: a profile
+/// holds a Message-ID once among its non-duplicate rows (`dedupeKey`, NULL on a DUPLICATE row).
+model InboundEmail {
+  id                 String           @id @db.Uuid
+  /// The sender's owner: whose Recent emails shows it, and the receipts' uploader.
+  userId             String           @db.Uuid
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId     String           @db.Uuid
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The sender it was attributed to; NULL once that sender is removed.
+  senderId           String?          @db.Uuid
+  /// SHA-256 hex of the forward's Message-ID (the Worker's `x-mtb3a-mid`), never the Message-ID itself.
+  messageIdHash      String           @db.Char(64)
+  /// = messageIdHash, except NULL on a DUPLICATE row (the unique index skips NULLs).
+  dedupeKey          String?          @db.Char(64)
+  /// The payer's usage subject when it arrived (`user:<id>` / `org:<id>`): what an upgrade releases.
+  subjectKey         String           @db.VarChar(80)
+  /// RECEIVED | FILED | DUPLICATE | OVER_CAP | EXPIRED | NOT_A_PURCHASE | GMAIL_CONFIRMATION | NO_RECEIPT (closed in code).
+  outcome            String           @db.VarChar(20)
+  /// MANUAL | AUTO.
+  mode               String           @db.VarChar(6)
+  /// The original subject, one line, at most 80 characters (Recent emails). Never logged.
+  subject            String?          @db.VarChar(80)
+  /// The original email's date (unwrapped from the forward), when it parsed.
+  originalDate       DateTime?
+  receiptCount       Int              @default(0)
+  /// Attachments not filed (not PDF/JPEG/PNG, logos, over the per-email cap or over 10 MB).
+  ignoredCount       Int              @default(0)
+  /// The kept .eml (`org/<profile>/inbound-emails/<id>.eml`); NULL once deleted.
+  rawStorageKey      String?
+  /// OVER_CAP only: when a held email expires (31 days).
+  heldUntil          DateTime?
+  filedAt            DateTime?
+  /// MUT-1074: the shop and a hash of its order reference (body-only dedupe).
+  shop               String?          @db.VarChar(40)
+  orderRefHash       String?          @db.Char(64)
+  /// MUT-1088: Gmail's confirmation link, encrypted; with `expiresAt`.
+  gmailConfirmUrlEnc String?
+  expiresAt          DateTime?
+  receivedAt         DateTime
+  createdAt          DateTime
+  updatedAt          DateTime
+  receipts           ExpenseReceipt[]
+
+  @@index([userId, receivedAt])
+  @@index([organizationId])
+  @@index([outcome, heldUntil])
+  @@index([subjectKey, outcome])
+  @@map("inbound_emails")
 }
 
 /// MUT-1093 (epic MUT-1055, D6): the ECB's reference rate on a past day, kept for ever (a published rate never changes),

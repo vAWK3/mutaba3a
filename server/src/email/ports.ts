@@ -53,6 +53,8 @@ export const TEMPLATE_IDS = [
   'receipts-requested',
   'accountant-accepted',
   'daily-checkin',
+  'receipt-email-cap-reached',
+  'receipt-email-no-plan',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -247,6 +249,13 @@ export interface TemplateVars {
    * plan can send it to any address, so the route caps it per address per day too.
    */
   'receipt-sender-verify': { ownerName: string; email: string; profileName: string; link: string; hours: number };
+  /**
+   * MUT-1073 (copy deck §9.4): to the account email of the profile's payer, at most once a month, when a forwarded
+   * email is held over the month's cap: how many of how many, and the day held mail files itself (the 1st of next month).
+   */
+  'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
+  /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
+  'receipt-email-no-plan': { plansLink: string };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's

@@ -7585,6 +7585,39 @@ export const ReceiptEmailSchema = z
   })
   .openapi('ReceiptEmail');
 
+/**
+ * MUT-1073: one forwarded email as Recent emails shows it. `outcome` codes (copy deck §6): to_review (its receipts are in
+ * To review), duplicate (already here), held (over the month's limit; files itself on `releasesOn`), hold_ended (held
+ * past 31 days, not added), no_receipt (nothing to add), not_a_purchase (MUT-1074), processing (being added now).
+ */
+export const ReceiptEmailArrivalSchema = z
+  .object({
+    id: uuid,
+    receivedAt: z.string().datetime(),
+    /** The original subject, one line, at most 80 characters; null when it had none. */
+    subject: z.string().nullable(),
+    outcome: z.enum(['to_review', 'duplicate', 'held', 'hold_ended', 'no_receipt', 'not_a_purchase', 'processing']),
+    /** manual: forwarded by you; auto: a mail rule (MUT-1088). */
+    mode: z.enum(['manual', 'auto']),
+    profileId: uuid,
+    /** The receipts it added that are still there, oldest first. */
+    receiptIds: z.array(uuid),
+    /** Attachments not added (not a PDF, JPEG or PNG, a logo, over 10 MB or past 10 in one email). */
+    ignored: z.number().int().nonnegative(),
+    /** held only: the day it files itself if there is room (the 1st of next month); null otherwise. */
+    releasesOn: IsoDateSchema.nullable(),
+  })
+  .openapi('ReceiptEmailArrival');
+
+export const ReceiptEmailArrivalsSchema = z.object({ arrivals: z.array(ReceiptEmailArrivalSchema) }).openapi('ReceiptEmailArrivals');
+
+export const ReceiptEmailArrivalsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).optional().openapi({ param: { name: 'limit', in: 'query' }, description: 'At most 20 (the default).' }),
+});
+
+/** MUT-1073: the inbound webhook's answer (the work runs in a Cloud Task). */
+export const InboundEmailAcceptedSchema = z.object({ accepted: z.literal(true) }).openapi('InboundEmailAccepted');
+
 export const ReceiptEmailQuerySchema = z.object({
   /** One profile's view: yours, or a client's you hold an active accountant grant on (only your own addresses for it). Absent: your account's default. */
   profileId: z.string().uuid().optional().openapi({ param: { name: 'profileId', in: 'query' } }),

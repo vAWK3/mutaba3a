@@ -8,6 +8,7 @@ import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
 import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
+import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryConsents } from './memory-consents.js';
 import { paymentFactsOf } from '../partners/facts.js';
@@ -5432,6 +5433,14 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(id);
       return r ? { ...r } : null;
     },
+    existingContentHashes: async (organizationId, hashes, since) => {
+      const wanted = new Set(hashes);
+      const found = new Set<string>();
+      for (const r of this.expReceipts.values()) {
+        if (r.organizationId === organizationId && !r.deletedAt && r.createdAt >= since && r.contentSha256 && wanted.has(r.contentSha256)) found.add(r.contentSha256);
+      }
+      return found;
+    },
     listUnhashed: async (limit, afterId) =>
       [...this.expReceipts.values()]
         .filter((r) => !r.contentSha256 && r.status === 'READY' && !r.deletedAt && (!afterId || r.id > afterId))
@@ -5689,6 +5698,17 @@ export class MemoryLedgerStore implements LedgerStore {
     (userId) => this.people.has(userId),
     (organizationId) => this.orgs.has(organizationId),
   );
+
+  // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com ----
+  readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
+    personExists: (userId) => this.people.has(userId),
+    organizationExists: (organizationId) => this.orgs.has(organizationId),
+    usage: this.usage,
+    putReceipt: (record) => {
+      this.expReceipts.set(record.id, record);
+    },
+    receipts: () => this.expReceipts.values(),
+  });
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = new MemoryBillingInvoices();
@@ -5955,6 +5975,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.partners.forgetPerson(userId);
       // MUT-1072: the person's senders, and every sender pointing to a deleted profile.
       this.receiptEmailSenders.forget(userId, deleted);
+      // MUT-1073: their forwarded emails, and every one in a deleted profile.
+      this.inboundEmails.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.

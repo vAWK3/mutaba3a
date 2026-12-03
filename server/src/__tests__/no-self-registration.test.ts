@@ -146,6 +146,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-1044's create ask from the phone (a `partnerCode`, DEVICE_SIGNUP on), which mails an address with no account
       // the code that creates it; budgets, the sign-up domain screen and a server-wide mail cap stand in for Turnstile.
       'POST /v1/device-sign-in-codes',
+      // MUT-1073: the Cloudflare Email Worker's raw mail, HMAC-signed; files receipts for verified senders only, creates no account.
+      'POST /v1/email/inbound',
       'POST /v1/email/resend/webhook',
       // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
       'POST /v1/mail-preferences/category',
