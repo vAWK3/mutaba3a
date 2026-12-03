@@ -1047,6 +1047,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.organizationId === organizationId && (g.status === 'PENDING' || g.status === 'ACTIVE'))
         .sort(compareByCreatedAtThenId)
         .map((g) => ({ ...g })),
+    listLeft: async (organizationId, since) =>
+      [...this.accountantGrantMap.values()]
+        .filter((g) => g.organizationId === organizationId && g.status === 'LEFT' && g.revokedAt !== null && g.revokedAt >= since)
+        .sort((a, b) => (b.revokedAt?.getTime() ?? 0) - (a.revokedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .map((g) => ({ ...g })),
     findByDigest: async (tokenDigest) => {
       const grant = [...this.accountantGrantMap.values()].find((g) => g.tokenDigest === tokenDigest);
       return grant ? { ...grant } : null;

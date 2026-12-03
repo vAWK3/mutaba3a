@@ -2029,12 +2029,14 @@ export const AccountantGrantSchema = z
     /** The accountant's name once they have accepted; null while pending. */
     name: z.string().nullable(),
     /** `expired`: pending past its 14 days; invite again (the old invite is replaced). */
-    status: z.enum(['pending', 'expired', 'active']),
+    status: z.enum(['pending', 'expired', 'active', 'left']),
     invitedAt: z.string().datetime(),
     expiresAt: z.string().datetime(),
     acceptedAt: z.string().datetime().nullable(),
     /** Stamped at most once an hour. */
     lastViewedAt: z.string().datetime().nullable(),
+    /** MUT-612 (since 1.245.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
+    leftAt: z.string().datetime().nullable().optional(),
   })
   .openapi('AccountantGrant');
 

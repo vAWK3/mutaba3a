@@ -51,6 +51,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: 'https://portal.example.test/?billing=true' },
   'customer-setup': { accountantName: 'Dana', businessName: 'Sader Studio', link: LINK, validDays: 14, reminder: false },
   'customer-setup-cancelled': { accountantName: 'Dana', businessName: 'Sader Studio' },
+  'accountant-accepted': { accountantName: 'Sami Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/x/you/sharing', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
   'accountant-unclaimed-digest': { waiting: 2, removingSoon: 1, deskLink: 'https://portal.example.test/desk' },
   'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false },
   'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },

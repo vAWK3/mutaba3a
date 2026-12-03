@@ -1,4 +1,5 @@
 import type { UserLocale } from '../../repositories/ports.js';
+import { categoryOptOut } from './opt-out.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
@@ -635,6 +636,50 @@ const accountantInvite: Copy<'accountant-invite'> = {
     ],
     action: { label: 'אישור ההזמנה', href: link },
     outro: [['ניתן לאשר את ההזמנה בחשבון הקשור לכתובת דוא״ל זו, או ליצור חשבון חדש מההזמנה. אם ההזמנה לא צפויה, ניתן להתעלם מהודעה זו.']],
+  }),
+};
+
+/**
+ * MUT-612 (epic MUT-601, ADR-384): the owner hears once when their accountant accepts. Who, which profile, that the access is
+ * read-only and where to remove it; one button to Sharing. The accountant's name is fine in a mail, never on a lock screen.
+ * Deck: `mailPrefs.accepted.subject` (MUT-602). The footer is the accountant-notices category's own way out.
+ */
+const accountantAccepted: Copy<'accountant-accepted'> = {
+  ar: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `قبل ${accountantName} الدعوة`,
+    preheader: 'يطّلع على الملف دون تعديل.',
+    headline: `قبل ${accountantName} دعوتك`,
+    intro: [
+      [`قبل ${accountantName} دعوتك إلى ملف «${profileName}».`],
+      ['يطّلع على هذا الملف دون تعديل، ويمكنك إلغاء الوصول من «المشاركة».'],
+    ],
+    details: [{ label: 'الملف', value: profileName }],
+    action: { label: 'افتح المشاركة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `${accountantName} accepted your invite`,
+    preheader: 'They see this profile read-only.',
+    headline: `${accountantName} accepted your invite`,
+    intro: [
+      [`${accountantName} accepted your invite to “${profileName}”.`],
+      ['They see this profile read-only. You can remove access in Sharing.'],
+    ],
+    details: [{ label: 'Profile', value: profileName }],
+    action: { label: 'Open Sharing', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ accountantName, profileName, link, offLink }) => ({
+    subject: `${accountantName} אישר את ההזמנה`,
+    preheader: 'לקריאה בלבד.',
+    headline: `${accountantName} אישר את ההזמנה`,
+    intro: [
+      [`${accountantName} אישר את ההזמנה לפרופיל «${profileName}».`],
+      ['הוא רואה את הפרופיל לקריאה בלבד. ניתן להסיר את הגישה ב"שיתוף".'],
+    ],
+    details: [{ label: 'פרופיל', value: profileName }],
+    action: { label: 'פתיחת שיתוף', href: link },
+    optOut: categoryOptOut('he', offLink),
   }),
 };
 
@@ -1479,5 +1524,6 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'customer-setup-cancelled': customerSetupCancelled,
   'accountant-unclaimed-digest': accountantUnclaimedDigest,
   'vat-period-client': vatPeriodClient,
+  'accountant-accepted': accountantAccepted,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
 };

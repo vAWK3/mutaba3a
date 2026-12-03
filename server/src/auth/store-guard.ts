@@ -599,6 +599,7 @@ export const STORE_ACCESS: StoreAccess = {
   accountantGrants: {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',
+    listLeft: 'sessionOnly',
     findByDigest: 'sessionOnly',
     findActive: 'sessionOnly',
     listActiveByAccountant: 'sessionOnly',
