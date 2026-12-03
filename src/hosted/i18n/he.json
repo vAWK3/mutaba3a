@@ -2397,7 +2397,36 @@
         "firmsCount": "עסקים · {count}",
         "you": "ההגדרות שלי",
         "usage": "שימוש",
-        "partners": "שותפים"
+        "partners": "שותפים",
+        "pilotEnding": "פיילוטים שמסתיימים"
+      },
+      "pilotEnding": {
+        "listLabel": "פיילוטים שמסתיימים",
+        "empty": "אין פיילוטים שמסתיימים ב-30 הימים הקרובים",
+        "daysLeft": "נותרו {count} ימים",
+        "graceLeft": "תקופת חסד · נותרו {count} ימים",
+        "paid": "שולם",
+        "mail": "נשלח: {stage}",
+        "pending": {
+          "capped": "המייל ממתין",
+          "failed": "שליחת המייל נכשלה"
+        },
+        "plan": {
+          "solo": "עצמאי",
+          "business": "עסקי",
+          "firm": "עסק"
+        },
+        "transactions": "תנועות",
+        "allocations": "מספרי הקצאה",
+        "hours": "כ-{count} שעות",
+        "minutes": "כ-{count} דקות",
+        "noRecap": "לא נרשם דבר",
+        "lastSignIn": "התחברות אחרונה {time}",
+        "neverSignedIn": "טרם נכנס",
+        "coOwners": "שותפים",
+        "whatsapp": "וואטסאפ",
+        "copy": "העתקת ההודעה",
+        "copied": "הועתק"
       },
       "signups": {
         "listLabel": "הרשמות הממתינות לבדיקה",
@@ -5332,7 +5361,8 @@
         "accountantNotices": "הודעות מרואה החשבון",
         "periodNotices": "תקופות",
         "monthlySummary": "סיכום חודשי",
-        "dailyCheckin": "שאלה יומית"
+        "dailyCheckin": "שאלה יומית",
+        "pilotEnd": "סיום הפיילוט"
       },
       "unsubscribed": "הוסר מהרשימה",
       "turnBackOn": "הפעלה מחדש",

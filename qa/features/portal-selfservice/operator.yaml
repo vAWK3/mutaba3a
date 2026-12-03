@@ -486,4 +486,25 @@ features:
       - The panel says "Draft, not in force" with one action, Mark the partner terms final; GET /v1/partner-terms says DRAFT
       - The passkey sheet answers; the panel says "In force from <today>", "Accepted by 0" and offers Back to draft; GET /v1/partner-terms says FINAL with today's time
       - The panel says "Accepted by 1" and Back to draft is gone
+  # MUT-1108 (epic MUT-1101, ADR-388): Operator › Pilot ending. The QA API runs with PILOT_END on; the pilot is a Business grant
+  # ending in 6 days, made as `billing:grant --cohort` makes it. The account has no phone, so no WhatsApp link is checked here
+  # (the wa.me rule is a unit test: routes-operator-pilot-ending).
+  - id: pilot-ending
+    title: Operator › Pilot ending lists a tester whose pilot ends soon, with days left, the recap headline and a copyable message in their language
+    tickets: [MUT-1108]
+    paths:
+      - src/hosted/pages/operator/OperatorPilotEndingPage.tsx
+      - src/hosted/data/operatorPilotEndingQueries.ts
+      - server/src/routes/operator-pilot-ending.ts
+      - server/src/billing/pilot-ending.ts
+    steps:
+      - As the operator, open Operator › Pilot ending
+      - Read the row of the tester whose Business pilot ends in 6 days
+      - Look for the tester whose pilot ends in 90 days
+      - Press Copy message on the first row
+    expect:
+      - The Pilot ending tab is current
+      - The row shows 6 days left, Business and that nothing is recorded yet
+      - The 90-day tester is not listed
+      - The row says Copied, and the clipboard holds the short message in the tester's language
 

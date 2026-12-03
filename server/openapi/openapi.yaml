@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.288.0-mut1094
+  version: 1.289.0-mut1104
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -21041,6 +21041,143 @@ components:
         - to
         - routes
         - stepUpUntil
+    OperatorPilotEnding:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorPilotEndingRow"
+      required:
+        - items
+    OperatorPilotEndingRow:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        displayName:
+          type: string
+        locale:
+          type: string
+          enum:
+            - en
+            - ar
+            - he
+        cohort:
+          type: string
+        plan:
+          type: string
+          enum:
+            - solo
+            - business
+            - firm
+        state:
+          type: string
+          enum:
+            - running
+            - grace
+        endsAt:
+          type: string
+          format: date-time
+        graceEndsAt:
+          type: string
+          format: date-time
+        daysLeft:
+          type: integer
+          description: "Running: local days to the last day (0 on it). Grace: grace days left, counting today."
+        stage:
+          type: string
+          description: d30, d14, d7, d1, end or grace
+        mailReached:
+          type: string
+          nullable: true
+          enum:
+            - d30
+            - d14
+            - d7
+            - d1
+            - end
+            - grace_over
+            - null
+          description: The latest stage mailed to them
+        mailPending:
+          type: string
+          nullable: true
+          enum:
+            - capped
+            - failed
+            - null
+          description: The mail for the current stage did not go and waits for the next run
+        paid:
+          type: boolean
+        recap:
+          type: object
+          nullable: true
+          properties:
+            transactions:
+              type: integer
+            allocationNumbers:
+              type: integer
+            minutesSaved:
+              type: integer
+          required:
+            - transactions
+            - allocationNumbers
+            - minutesSaved
+        lastSignInAt:
+          type: string
+          nullable: true
+          format: date-time
+        coOwners:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+                format: uuid
+              displayName:
+                type: string
+              email:
+                type: string
+            required:
+              - userId
+              - displayName
+              - email
+        phone:
+          type: string
+          nullable: true
+        whatsapp:
+          type: string
+          nullable: true
+          description: wa.me link with the message, only when the phone is international
+        message:
+          type: string
+          description: The short message in the tester’s language
+      required:
+        - userId
+        - email
+        - displayName
+        - locale
+        - cohort
+        - plan
+        - state
+        - endsAt
+        - graceEndsAt
+        - daysLeft
+        - stage
+        - mailReached
+        - mailPending
+        - paid
+        - recap
+        - lastSignInAt
+        - coOwners
+        - phone
+        - whatsapp
+        - message
     OperatorConsents:
       type: object
       properties:
@@ -22726,6 +22863,166 @@ components:
       required:
         - dryRun
       additionalProperties: false
+    PilotEndMailSummary:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        checked:
+          type: integer
+          description: Creators with a pilot ending in the window
+        due:
+          type: integer
+          description: Mailed, or in a dry run would be
+        sent:
+          type: integer
+        duplicate:
+          type: integer
+        notSent:
+          type: integer
+          description: "Due but not sent: capped, provider failure, refused or suppressed"
+        skipped:
+          type: object
+          properties:
+            flag-off:
+              type: integer
+              description: "PILOT_END is off: the run mails nothing"
+            paid:
+              type: integer
+            revoked:
+              type: integer
+            covered:
+              type: integer
+            not-in-stage:
+              type: integer
+            already-sent:
+              type: integer
+            one-per-day:
+              type: integer
+            topic-off:
+              type: integer
+            suppressed:
+              type: integer
+            budget:
+              type: integer
+              description: "Over the run’s own budget (PILOT_END_MAIL_DAILY_BUDGET): tomorrow"
+            headroom:
+              type: integer
+              description: "The global mail cap’s room fell under PILOT_END_MAIL_HEADROOM: tomorrow"
+          required:
+            - flag-off
+            - paid
+            - revoked
+            - covered
+            - not-in-stage
+            - already-sent
+            - one-per-day
+            - topic-off
+            - suppressed
+            - budget
+            - headroom
+        incomplete:
+          type: boolean
+      required:
+        - dryRun
+        - checked
+        - due
+        - sent
+        - duplicate
+        - notSent
+        - skipped
+        - incomplete
+    PilotEndMailRun:
+      type: object
+      properties:
+        summary:
+          $ref: "#/components/schemas/PilotEndMailSummary"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/PilotEndMailRow"
+      required:
+        - summary
+        - rows
+    PilotEndMailRow:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        creatorUserId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        locale:
+          type: string
+          enum:
+            - en
+            - ar
+            - he
+        role:
+          type: string
+          enum:
+            - creator
+            - co-owner
+        grantId:
+          type: string
+        stage:
+          type: string
+          nullable: true
+          enum:
+            - d30
+            - d14
+            - d7
+            - d1
+            - end
+            - grace_over
+            - null
+        action:
+          type: string
+          enum:
+            - send
+            - skip
+        skip:
+          type: string
+          nullable: true
+          enum:
+            - flag-off
+            - paid
+            - revoked
+            - covered
+            - not-in-stage
+            - already-sent
+            - one-per-day
+            - topic-off
+            - suppressed
+            - budget
+            - headroom
+            - null
+        outcome:
+          type: string
+          nullable: true
+          enum:
+            - sent
+            - duplicate
+            - suppressed
+            - refused
+            - capped
+            - disabled
+            - failed
+            - null
+      required:
+        - userId
+        - creatorUserId
+        - email
+        - locale
+        - role
+        - grantId
+        - stage
+        - action
+        - skip
+        - outcome
     RenewalMailSummary:
       type: object
       properties:
@@ -23311,10 +23608,13 @@ components:
           $ref: "#/components/schemas/OfferMail"
         dailyCheckin:
           $ref: "#/components/schemas/OfferMail"
+        pilotEnd:
+          $ref: "#/components/schemas/OfferMail"
       required:
         - accountantNotices
         - periodNotices
         - dailyCheckin
+        - pilotEnd
     MailCategoryState:
       type: object
       properties:
@@ -23324,6 +23624,7 @@ components:
             - accountantNotices
             - periodNotices
             - dailyCheckin
+            - pilotEnd
         on:
           type: boolean
       required:
@@ -23338,6 +23639,7 @@ components:
             - accountantNotices
             - periodNotices
             - dailyCheckin
+            - pilotEnd
         on:
           type: boolean
       required:
@@ -23357,6 +23659,7 @@ components:
             - accountantNotices
             - periodNotices
             - dailyCheckin
+            - pilotEnd
         on:
           type: boolean
       required:
@@ -49143,6 +49446,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/pilot-ending:
+    get:
+      tags:
+        - Operator
+      summary: Pilot testers whose pilot ends within 30 days or is in its grace (MUT-1108)
+      description: "Each tester: days left (or grace days left), the stage the mail series reached, whether they pay, the recap’s headline, last sign-in, co-owners, and a wa.me link with a short message in their language when their phone is international. Soonest end first; paid testers last. Empty (not 404) with PILOT_END off."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPilotEnding"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/consents:
     get:
       tags:
@@ -50639,6 +50969,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/billing/pilot-end:
+    post:
+      tags:
+        - Billing
+      summary: Daily pilot-end mails (Cloud Scheduler)
+      description: "Mails each person told about a pilot that is ending (the creator and the owners of their businesses) the mail for the stage the pilot is in: 30, 14, 7 and 1 days before the end, on the last day, and when the 7-day grace runs out. Each stage once per person; a second run sends nothing new. Nothing after the creator pays or the pilot is revoked. Inside its own budget and headroom of the daily mail cap. Answers counts only; with PILOT_END off it mails nothing."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PilotEndMailSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/billing/pilot-end:
+    post:
+      tags:
+        - Admin
+      summary: Run the pilot-end mails now, or see who they would mail
+      description: "The same run as the daily job, for the operator, with one row per person: their stage, and whether they are mailed or why not (paid, revoked, covered, not-in-stage, already-sent, one-per-day, topic-off, suppressed, budget, headroom). `dryRun` mails and records nothing. In production a real run whose links would point at a local address is refused (409 LINK_ORIGIN_LOOPBACK)."
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrialMailRequest"
+      responses:
+        "200":
+          description: The run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PilotEndMailRun"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LINK_ORIGIN_LOOPBACK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/billing/renewal-mail:
     post:
       tags:
@@ -51203,6 +51599,7 @@ paths:
               - accountant-notices
               - period-notices
               - daily-checkin
+              - pilot-end
           required: true
           name: mail
           in: query

@@ -1982,9 +1982,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -2976,6 +2976,18 @@ export interface PilotEndNoticeInput {
   at: Date;
 }
 
+/**
+ * MUT-1104 (epic MUT-1101, ADR-388): a creator with a pilot grant that ends in the pilot-end window, with all their
+ * pilot grants (a cohort, not ACCOUNTANT; revoked and ended ones included) so the job can tell an extension from a revoke.
+ */
+export interface PilotEndCandidate {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  displayName: string;
+  grants: EntitlementGrantRecord[];
+}
+
 /** MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial's two dates. */
 export interface PaidTrialRecord {
   offeredAt: Date | null;
@@ -3239,6 +3251,11 @@ export interface BillingRepository {
    * ForeignKeyViolation on an unknown user or grant.
    */
   recordPilotEndNotice(input: PilotEndNoticeInput): Promise<{ notice: PilotEndNoticeRecord; changed: boolean }>;
+  /**
+   * MUT-1104: ACTIVE people (not closing their account) with a pilot grant whose expiry is in (endsAfter, endsUpTo], each with
+   * all their pilot grants, oldest expiry first. The pilot-end job's and the operator list's candidates.
+   */
+  pilotEndCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<PilotEndCandidate[]>;
   /** MUT-1102: every notice to these people, oldest first (the jobs' "already sent", the operator's "stage reached"). */
   pilotEndNoticesOf(userIds: readonly string[]): Promise<PilotEndNoticeRecord[]>;
   /**
@@ -3415,6 +3432,8 @@ export interface EmailRepository {
   finishDelivery(id: string, outcome: { providerId: string; at: Date } | { error: string; uncertain: boolean; at: Date }): Promise<void>;
   /** Deletes send-log rows created before `before`; returns how many. */
   pruneDeliveries(before: Date): Promise<number>;
+  /** MUT-1104: send-log rows created in [since, until] other than FAILED, the count the global cap uses (the pilot-end job's headroom). */
+  countDeliveries(window: { since: Date; until: Date }): Promise<number>;
 }
 
 // ---- MUT-333: the hard delete of a closed account (ADR-188) ----------------------------------------------------

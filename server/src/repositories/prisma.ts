@@ -5693,6 +5693,21 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return people.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, trialStartedAt: p.trialStartedAt! }));
     },
+    pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
+      const ending = await this.prisma.entitlementGrant.findMany({
+        where: { cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, userId: { not: null }, expiresAt: { gt: endsAfter, lte: endsUpTo }, user: { is: { status: 'ACTIVE', deleteAfter: null } } },
+        select: { userId: true },
+        distinct: ['userId'],
+      });
+      if (ending.length === 0) return [];
+      const people = await this.prisma.user.findMany({
+        where: { id: { in: ending.map((g) => g.userId!) } },
+        select: { id: true, email: true, locale: true, displayName: true, entitlementGrants: { where: { cohort: { not: null }, tier: { not: 'ACCOUNTANT' } }, orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }] } },
+      });
+      return people
+        .map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, displayName: p.displayName, grants: p.entitlementGrants }))
+        .sort((a, b) => (a.grants[0]?.expiresAt?.getTime() ?? 0) - (b.grants[0]?.expiresAt?.getTime() ?? 0) || a.userId.localeCompare(b.userId));
+    },
     offerRenewalCandidates: async ({ endsAfter, endsUpTo }) => {
       const subs = await this.prisma.billingSubscription.findMany({
         where: {
@@ -6266,6 +6281,7 @@ export class PrismaLedgerStore implements LedgerStore {
             : { status: outcome.uncertain ? 'UNCERTAIN' : 'FAILED', error: outcome.error.slice(0, 200), finishedAt: outcome.at },
       });
     },
+    countDeliveries: async ({ since, until }) => this.prisma.emailDelivery.count({ where: { createdAt: { gte: since, lte: until }, status: { not: 'FAILED' } } }),
     pruneDeliveries: async (before) => (await this.prisma.emailDelivery.deleteMany({ where: { createdAt: { lt: before } } })).count,
   };
 

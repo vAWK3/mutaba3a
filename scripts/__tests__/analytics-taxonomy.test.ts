@@ -82,6 +82,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.27.0': '5e59cf21427b70120c563808a3dc2fb7b757775cfffa52bf2459881d7a2cda27',
   // MUT-995 (epic MUT-989): payroll_* (employee added and ended, document uploaded, upload link made and revoked, payslip uploaded and bulk confirmed, payslip shared), before any code sends them.
   '2.28.0': '62bbdb12f5b784df065528698cf833641fa15a5138ce23a49dc40c3a6dba50ad',
+  // MUT-1109 (epic MUT-1101): the pilot-end funnel, before any code sends it: pilot_end_mail_opened, pilot_recap_viewed, pilot_checkout_started, pilot_converted, pilot_dropped_to_starter; a closed `cohort` list (ADR-388 amends ADR-298).
+  '2.29.0': '78b5b5ad968642d7faa3d87d40918f58733f3855eab6b0754ba25a7d00141728',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -329,6 +331,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       pilot_first_scan_saved: ['portal', 'ios', 'android'],
       pilot_first_invoice_issued: ['portal', 'ios', 'android'],
       pilot_usage_near_cap: ['portal', 'ios', 'android'],
+      // MUT-1109: the pilot-end funnel (mail landing, recap, checkout and conversion on the portal; the recap and the drop also on the phone).
+      pilot_end_mail_opened: ['portal'],
+      pilot_recap_viewed: ['portal', 'ios', 'android'],
+      pilot_checkout_started: ['portal'],
+      pilot_converted: ['portal'],
+      pilot_dropped_to_starter: ['portal', 'ios', 'android'],
       // MUT-674: a guide's drawer opened, and Done pressed at its foot (the portal only; the phone joins with MUT-677).
       guide_opened: ['portal'],
       guide_finished: ['portal'],
@@ -375,7 +383,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     });
   });
 
-  it('MUT-758: the pilot events carry only counts and a closed list, never the cohort', () => {
+  it('MUT-758: the pilot events carry only counts and a closed list, never a free-text cohort', () => {
     const shape = (event: string) =>
       Object.fromEntries(Object.entries(contract.events?.[event]?.properties ?? {}).map(([name, p]) => [name, p.type === 'enum' ? p.values : p.type]));
     expect(shape('pilot_billing_opened')).toEqual({ days_left: 'integer' });
@@ -384,6 +392,15 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_first_scan_saved')).toEqual({ hours_since_start: 'integer' });
     expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
     expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
+    // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
+    const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace_over'];
+    const cohorts = ['dec_2026', 'other'];
+    const offers = ['pilot', 'launch', 'none'];
+    expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });
+    expect(shape('pilot_recap_viewed')).toEqual({ place: ['banner', 'panel', 'phone'], stage: stages, cohort: cohorts });
+    expect(shape('pilot_checkout_started')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
+    expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
+    expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
     // MUT-674: a guide file's id with dashes as underscores (snake_case, like every enum value), one per portal guide.
     expect(shape('guide_opened')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
     expect(shape('guide_finished')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });

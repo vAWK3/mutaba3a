@@ -360,6 +360,8 @@ export interface PartnerReportQuery {
   source: ReferralSource | undefined;
 }
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
+export type OperatorPilotEnding = Schemas['OperatorPilotEnding'];
+export type OperatorPilotEndingRow = Schemas['OperatorPilotEndingRow'];
 export type UsageMeterView = Schemas['UsageMeterView'];
 export type UsagePlan = OperatorUsagePerson['plan'];
 export type UsagePeopleFilter = 'near' | 'capped' | 'over';
@@ -758,7 +760,7 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
@@ -854,6 +856,8 @@ export const api = {
   operatorPartnerTerms: (signal?: AbortSignal) => request<OperatorPartnerTerms>('GET', '/v1/operator/partner-terms', { signal }),
   /** MUT-1065: make the partner terms final or back to draft (needs a fresh step-up; 409 CONFLICT reason TERMS_ACCEPTED). */
   operatorSetPartnerTermsState: (state: PartnerTermsState) => request<OperatorPartnerTerms>('PUT', '/v1/operator/partner-terms/status', { body: { state } }),
+  /** MUT-1108: pilot testers whose pilot ends within 30 days or is in its grace. */
+  operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
   operatorUsageCsv: async (query: { view: UsageCsvView; month: string | undefined; filter: UsagePeopleFilter | undefined }) => {

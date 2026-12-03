@@ -475,7 +475,7 @@ npm run billing:grant -- --url "$URL" --email <tester> --tier BUSINESS --reason 
 The Welcome does not show again; the start date stays the first grant's.
 
 **End.** Nothing to do: at the expiry the person falls to Starter (`STARTER_PLAN` on) or read-only with download.
-No mail goes out before the end (TD-370), so tell the tester yourself in the last two weeks. To end early, revoke.
+With `PILOT_END` on (MUT-1101) the tester and their co-owners get a mail at 30, 14, 7 and 1 days, on the last day and when the 7-day grace ends (`npm run billing:pilot-end-mail -- --dry-run --url "$URL"` shows who would get what today and why others are skipped); nothing goes after they pay or you revoke. Before it is on, tell the tester yourself in the last two weeks. To end early, revoke.
 
 **Follow the cohort.** Console › Accounts › Pilot filter (`GET /v1/operator/accounts?pilot=1`): each tester with the
 end date, the accountant, and ticks for first scan and first invoice.
