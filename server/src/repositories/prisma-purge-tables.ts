@@ -51,6 +51,8 @@ export const PURGE_PROFILE_TABLES = [
   'receivable_counters',
   // MUT-559: accountants' access to the deleted profile (also ON DELETE CASCADE).
   'accountant_grants',
+  // MUT-306: invitations into the deleted firm (also ON DELETE CASCADE).
+  'firm_invitations',
   // MUT-1098: invites to own the deleted profile (also ON DELETE CASCADE).
   'owner_invites',
   // MUT-560: share links to the deleted profile (their viewers cascade; also ON DELETE CASCADE).
@@ -70,6 +72,8 @@ export const PURGE_PROFILE_TABLES = [
   'vat_period_settings',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
+  // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
+  'receipt_email_senders',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -135,6 +139,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
   'push_devices.userId': 'delete',
+  // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
+  'receipt_email_senders.userId': 'delete',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
   // MUT-1002: the daily check-in send log.
@@ -169,6 +175,9 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
+  // MUT-306: firm invitations the person sent or decided stay with the firm, without their name.
+  'firm_invitations.invitedByUserId': 'anonymize',
+  'firm_invitations.decidedByUserId': 'anonymize',
   // MUT-1098: owner invites on surviving profiles keep their history with no person named (SET NULL). A PENDING invite to
   // the person's address stays: it can only be accepted by a new account on that address, and it expires (plan T10).
   'owner_invites.invitedByUserId': 'anonymize',

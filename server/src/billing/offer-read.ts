@@ -1,7 +1,7 @@
 import type { CalendarDay, MailOffer } from '../email/ports.js';
 import type { Logger } from '../logger.js';
 import { ALL_GA_LOOKUP_KEYS, catalogFrom, planCatalogsFrom, type BillingInterval, type Catalog } from './checkout.js';
-import { LEGACY_OFFER_PLAN, resolveOffer, type Offer, type OfferCatalogs, type OfferEntry, type OfferPlan } from './offer.js';
+import { LEGACY_OFFER_PLAN, resolveOffer, resolvePilotOffer, type Offer, type OfferCatalogs, type OfferEntry, type OfferPlan, type PilotOfferWindow } from './offer.js';
 import { ALL_PLAN_LOOKUP_KEYS } from './plans.js';
 import type { CheckoutGateway } from './stripe/checkout-gateway.js';
 import { StripeGatewayError } from './stripe/gateway.js';
@@ -44,6 +44,34 @@ export async function launchOfferFor(
     const ids = { code: err.code, type: err.type, stripeRequestId: err.requestId, requestId, plan };
     if (fresh) logger.error(ids, 'launch offer coupon could not be read; this Checkout is at full price (check Read on Coupons)');
     else logger.warn(ids, 'launch offer unavailable; offer hidden');
+    return null;
+  }
+}
+
+/**
+ * MUT-1105 (ADR-388): the pilot offer on one plan and interval for a tester (`pilot`, their running pilot; null reads
+ * nothing). Failures as the launch offer's: no offer, and the tester's Checkout falls back to the launch or full price.
+ */
+export async function pilotOfferOrNothing(
+  checkout: CheckoutGateway,
+  offers: readonly OfferEntry[],
+  plan: OfferPlan,
+  interval: BillingInterval,
+  catalogs: OfferCatalogs,
+  pilot: PilotOfferWindow | null,
+  now: Date,
+  fresh: boolean,
+  logger: Pick<Logger, 'warn' | 'error'>,
+  requestId: string,
+): Promise<Offer | null> {
+  if (!pilot) return null;
+  try {
+    return await resolvePilotOffer(offers, plan, interval, (id) => checkout.couponById(id, { fresh }), catalogs, pilot, now);
+  } catch (err) {
+    if (!(err instanceof StripeGatewayError)) throw err;
+    const ids = { code: err.code, type: err.type, stripeRequestId: err.requestId, requestId, plan };
+    if (fresh) logger.error(ids, 'pilot offer coupon could not be read; this Checkout is without it (check the coupon and Read on Coupons)');
+    else logger.warn(ids, 'pilot offer unavailable; offer hidden');
     return null;
   }
 }

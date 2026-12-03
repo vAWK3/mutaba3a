@@ -597,8 +597,12 @@ export interface FakeApiSeed {
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
    */
   receiptAi?: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
-  /** MUT-615: GET|PUT /v1/me/mail-prefs and the monthly summary switch; absent = a server without them (the Email group stays hidden). */
-  mailPrefs?: { accountantNotices?: boolean; periodNotices?: boolean; dailyCheckin?: boolean; monthlySummary?: boolean };
+  /**
+   * MUT-611: the feature prompt (GET /v1/me/prompts/next?surface=portal). The scan prompt is offered while 5 or more of the
+   * seeded `expenses` stand without a receipt (the stub's expenses carry none) and until it is answered; `guideId` is the
+   * guide Show me how opens (null = none).
+   */
+  featurePrompt?: { guideId: string | null };
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -1025,8 +1029,11 @@ export class FakeApi {
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
+  /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
+  private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
@@ -1109,8 +1116,10 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
+    this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
+    this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
@@ -1591,15 +1600,17 @@ export class FakeApi {
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
-    // MUT-615: a reminder mail's mail-off page.
-    if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
-      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
-      if (change.token === 'dead.token') return notFound();
-      this.mailPrefs[change.category] = change.on;
-      return json({ category: change.category, on: change.on });
+    // MUT-611: the one feature prompt and its answer.
+    if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
+      if (method === 'GET' && sub === 'next') {
+        const due = this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+        return json({ prompt: due ? { id: 'scan', key: 'feature.scan', guideId: this.featurePrompt.guideId } : null });
+      }
+      if (method === 'POST' && sub === 'feature.scan') {
+        this.featurePrompt.answer = String((e.body as { answer?: unknown } | null)?.answer);
+        return json({ timesShown: 1, hiddenUntil: null, lastAnswer: this.featurePrompt.answer, stoppedAt: new Date().toISOString(), due: false });
+      }
     }
-    // MUT-615: the reminder mail categories and the monthly summary switch (You › Notifications' Email group).
-    if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();

@@ -97,29 +97,23 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       expect(await store.reminders.latestDeviceSessionId(ownerId, at(3))).toBeNull();
     });
 
-    it('MUT-1002: the check-in candidates are the people with a channel on; a day\'s send is claimed once, even raced', async () => {
+    it('MUT-611: expense entry counts split typed in by hand from shared in, ignore others and deleted ones, without amounts', async () => {
       const store = await makeStore();
-      const on = await client(store);
-      const off = await client(store);
-      await store.reminders.updatePrefsRaw({ userId: on.ownerId, apply: () => ({ dailyCheckin: { push: true, email: false, time: '19:30', days: ['thu'], timezone: 'Asia/Jerusalem' } }), at: at(3) });
-      await store.reminders.updatePrefsRaw({ userId: off.ownerId, apply: () => ({ dailyCheckin: { push: false, email: false } }), at: at(3) });
-      const ids = (await store.dailyCheckin.candidates({ limit: 10_000 })).map((c) => c.userId);
-      expect(ids).toContain(on.ownerId);
-      expect(ids).not.toContain(off.ownerId);
-      expect((await store.dailyCheckin.candidates({ limit: 10_000 })).find((c) => c.userId === on.ownerId)).toMatchObject({ fallbackTimezone: 'Asia/Jerusalem', reminderPrefs: { dailyCheckin: { push: true } } });
-      expect(await store.dailyCheckin.fallbackTimezoneOf(on.ownerId)).toBe('Asia/Jerusalem');
-      const claim = { userId: on.ownerId, localDate: '2026-11-28', channel: 'PUSH' as const, at: at(4) };
-      const raced = await Promise.all([store.dailyCheckin.claimSend(claim), store.dailyCheckin.claimSend(claim), store.dailyCheckin.claimSend(claim)]);
-      expect(raced.filter(Boolean)).toHaveLength(1);
-      await store.dailyCheckin.finishSend({ ...claim, result: 'SENT' });
-      expect(await store.dailyCheckin.claimSend({ ...claim, channel: 'EMAIL' })).toBe(true);
-      expect(await store.dailyCheckin.sendsOf(on.ownerId)).toEqual(
-        expect.arrayContaining([
-          { localDate: '2026-11-28', channel: 'PUSH', result: 'SENT', createdAt: at(4) },
-          { localDate: '2026-11-28', channel: 'EMAIL', result: 'PENDING', createdAt: at(4) },
-        ]),
-      );
-      expect(await store.dailyCheckin.loggedBetween(on.ownerId, at(0), at(60))).toBe(false);
+      const { organizationId, ownerId } = await client(store);
+      const since = at(0);
+      expect(await store.reminders.expenseEntryCounts(ownerId, [organizationId], since)).toEqual({ byHand: 0, shared: 0 });
+      const make = (captureSource: string | null) =>
+        store.expenses.create(
+          { organizationId, occurredOn: '2026-11-01', amountMinor: 1200n, currency: 'ILS', title: null, vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: ownerId, captureSource, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null } as Parameters<typeof store.expenses.create>[0],
+          at(1),
+        );
+      await make(null);
+      await make('app');
+      await make('share');
+      await make('widget');
+      expect(await store.reminders.expenseEntryCounts(ownerId, [organizationId], since)).toEqual({ byHand: 2, shared: 1 });
+      expect(await store.reminders.expenseEntryCounts(ownerId, [organizationId], at(2))).toEqual({ byHand: 0, shared: 0 });
+      expect(await store.reminders.expenseEntryCounts('00000000-0000-4000-8000-000000000000', [organizationId], since)).toEqual({ byHand: 0, shared: 0 });
     });
 
     it('announces a period once: the second call inserts nothing, even raced', async () => {

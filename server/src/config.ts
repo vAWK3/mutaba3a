@@ -362,6 +362,13 @@ const envSchema = z.object({
   PARTNER_ATTRIBUTE_PROVISIONED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** MUT-580 (D-1 = A): a pilot tester whose grant names a partner (MUT-751) is his referral. Only "false" turns it off. */
   PARTNER_ATTRIBUTE_PILOT: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /**
+   * MUT-1072 (epic MUT-1067): receipts by email. Off, every /v1/receipt-email route answers 404 (the server deploys
+   * dark). On, a person needs the operator's `email_receipts` grant (launch stage 2) unless EMAIL_RECEIPTS_ALL_PAID
+   * (stage 3) opens it to every account; adding an address still needs a paid plan. Only "true" turns either on.
+   */
+  EMAIL_RECEIPTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  EMAIL_RECEIPTS_ALL_PAID: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -473,6 +480,8 @@ const envSchema = z.object({
   /** MUT-534 (D9): QA only, the same rule for the come-back coupons (offers.json `comeback`), one per currency, set together. Refused where live. */
   BILLING_COMEBACK_COUPON_ID_ILS: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a Stripe coupon id').optional(),
   BILLING_COMEBACK_COUPON_ID_USD: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a Stripe coupon id').optional(),
+  /** MUT-1105 (ADR-388): QA only, the same rule for the pilot offer's coupon (offers.json `pilot`), read uncached. Refused where live. */
+  BILLING_PILOT_COUPON_ID: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a Stripe coupon id').optional(),
   /**
    * MUT-533 (D3): the length of Stripe's Smart Retries window, in days, as the dashboard sets it (7, 14, 21 or 28).
    * The failed-card reminder goes at its midpoint; 28 keeps every mail key inside the 30-day send log.
@@ -665,6 +674,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.BILLING_STAY_COUPON_ID && config.API_KEY_ENVIRONMENT === 'live') {
     throw new ConfigError('Invalid configuration:\n  BILLING_STAY_COUPON_ID: the QA coupon override is never set on a live server; the live offers are offers.json');
+  }
+  if (config.BILLING_PILOT_COUPON_ID && config.API_KEY_ENVIRONMENT === 'live') {
+    throw new ConfigError('Invalid configuration:\n  BILLING_PILOT_COUPON_ID: the QA coupon override is never set on a live server; the live offers are offers.json');
   }
   if (config.OPEN_SIGNUP && !config.STARTER_PLAN) {
     throw new ConfigError('Invalid configuration:\n  OPEN_SIGNUP: needs STARTER_PLAN, or every webmail address would open with a free 14-day trial');

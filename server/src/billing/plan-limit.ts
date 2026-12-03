@@ -7,12 +7,12 @@ import { nextPlanAbove, TIER_OF, type PlanName } from './plans.js';
  * gate's "plan ended"). Nothing was done, so the idempotency key is released (idempotency.ts) and the same request
  * succeeds after an upgrade or the monthly reset.
  *
- *   limit      documents | scans (monthly, with used, cap, resetsOn) · businesses | partners (stock, with cap) · taxAuthority
+ *   limit      documents | scans (monthly, with used, cap, resetsOn) · businesses | partners | members (stock, with cap) · taxAuthority
  *   plan       the payer's plan ("starter")
  *   nextPlan   the plan to upgrade to (solo); null above Firm
  *   canUpgrade a paid plan can be bought on this server now (Checkout configured); false = no Upgrade button
  */
-export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority';
+export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members';
 
 export interface PlanLimitDetails {
   limit: PlanLimitKind;
@@ -41,6 +41,7 @@ const MESSAGES: Readonly<Record<PlanLimitKind, string>> = {
   businesses: 'Your plan includes no more businesses',
   partners: 'Your plan includes no partners',
   taxAuthority: 'The Tax Authority connection is on Solo and above',
+  members: 'Your plan includes no more staff',
 };
 
 export function planLimitError(details: PlanLimitDetails): ApiError {

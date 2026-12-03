@@ -12,7 +12,7 @@ import { PLAN_LIMITS, type FreePlanName, type PlanLimits, type PlanName } from '
 export type LimitedPlan = PlanName | FreePlanName;
 export const LIMITED_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly LimitedPlan[];
 export type LimitField = keyof PlanLimits;
-export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth'] as const satisfies readonly LimitField[];
+export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'members'] as const satisfies readonly LimitField[];
 
 /** A sanity ceiling on any one limit. */
 export const LIMIT_MAX = 1_000_000;
@@ -73,6 +73,7 @@ function build(valueOf: (plan: LimitedPlan, field: LimitField) => number): Limit
       documentsPerMonth: valueOf(plan, 'documentsPerMonth'),
       scansPerMonth: valueOf(plan, 'scansPerMonth'),
       aiReadsPerMonth: valueOf(plan, 'aiReadsPerMonth'),
+      members: valueOf(plan, 'members'),
     };
   }
   return table;
@@ -111,10 +112,10 @@ export function applyPatch(table: LimitsTable, patch: PlanLimitsPatch): LimitsTa
 export interface LimitProblem {
   plan: LimitedPlan;
   field: LimitField;
-  reason: 'range' | 'order' | 'starter-partners' | 'starter-ai-reads';
+  reason: 'range' | 'order' | 'starter-partners' | 'starter-ai-reads' | 'starter-email-receipts';
 }
 
-const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0 };
+const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, members: 0 };
 
 /**
  * The rules a table must hold: whole numbers in range, each field non-decreasing up the plans, Starter with no partners
@@ -132,6 +133,8 @@ export function validateTable(table: LimitsTable): LimitProblem[] {
   }
   if (table.starter.partners !== 0) problems.push({ plan: 'starter', field: 'partners', reason: 'starter-partners' });
   if (table.starter.aiReadsPerMonth !== 0) problems.push({ plan: 'starter', field: 'aiReadsPerMonth', reason: 'starter-ai-reads' });
+  // MUT-1072 (Basel, 2026-12-02): Starter gets the settings row and See plans, never emailed receipts.
+  if (table.starter.emailReceiptsPerMonth !== 0) problems.push({ plan: 'starter', field: 'emailReceiptsPerMonth', reason: 'starter-email-receipts' });
   return problems;
 }
 

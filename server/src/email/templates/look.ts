@@ -103,6 +103,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'comeback-offer': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
   // MUT-559: an owner shares a profile with their accountant.
   'accountant-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-306: an owner invites a person into their firm (existing art).
+  'firm-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1098: the existing art only (no new pictures): an invite to own a profile, and its acceptance.
   'owner-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
   'owner-invite-accepted': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
@@ -121,6 +123,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'accountant-accepted': { mood: 'hello', header: 'spot-email', chip: 'success' },
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1072: confirm an address for receipts by email; the existing email art only (D3's header is MUT-1071's brief).
+  'receipt-sender-verify': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1002: the existing calendar art only (no new header drawn).
   'daily-checkin': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.

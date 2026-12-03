@@ -73,6 +73,11 @@ export interface PlanLimits {
    * Provisional = the plan's scans until MUT-1007's spike sets them.
    */
   aiReadsPerMonth: number;
+  /**
+   * MUT-306 (Basel, 2026-11-22: "owner + 5 staff" on the Firm plan): staff seats on a firm, bookkeepers and submitters
+   * plus their pending invitations. Owners and co-owners never count (they are `partners`).
+   */
+  members: number;
 }
 
 /**
@@ -80,10 +85,10 @@ export interface PlanLimits {
  * has no row on purpose: MUT-704 decides whether it keeps today's limits until MUT-707 moves it (plan §Part A 7).
  */
 export const PLAN_LIMITS: Readonly<Record<PlanName | FreePlanName, Readonly<PlanLimits>>> = {
-  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0 },
-  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100 },
-  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500 },
-  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000 },
+  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, members: 0 },
+  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, members: 0 },
+  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, members: 0 },
+  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, members: 5 },
 };
 
 /** What a plan includes beyond its limits. */

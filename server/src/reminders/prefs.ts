@@ -13,16 +13,19 @@ export interface ReminderPrefs {
   kinds: Record<ReminderKind, boolean>;
   bestTime: BestTime;
   daysOff: Weekday[];
+  /** MUT-611: the Tips switch: the one well-timed feature prompt (`prompts/feature-catalog.ts`). On until the person turns it off. */
+  tips: boolean;
 }
 
 export interface ReminderPrefsPatch {
   kinds?: { [K in ReminderKind]?: boolean | undefined } | undefined;
   bestTime?: BestTime | undefined;
   daysOff?: Weekday[] | undefined;
+  tips?: boolean | undefined;
 }
 
 export function defaultReminderPrefs(): ReminderPrefs {
-  return { kinds: Object.fromEntries(REMINDER_KINDS.map((k) => [k, true])) as Record<ReminderKind, boolean>, bestTime: 'learn', daysOff: [] };
+  return { kinds: Object.fromEntries(REMINDER_KINDS.map((k) => [k, true])) as Record<ReminderKind, boolean>, bestTime: 'learn', daysOff: [], tips: true };
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -36,6 +39,7 @@ export function resolveReminderPrefs(stored: unknown): ReminderPrefs {
   const kinds = record(value.kinds);
   for (const kind of REMINDER_KINDS) if (typeof kinds[kind] === 'boolean') out.kinds[kind] = kinds[kind];
   if (typeof value.bestTime === 'string' && (BEST_TIMES as readonly string[]).includes(value.bestTime)) out.bestTime = value.bestTime as BestTime;
+  if (typeof value.tips === 'boolean') out.tips = value.tips;
   if (Array.isArray(value.daysOff)) out.daysOff = WEEKDAYS.filter((d) => (value.daysOff as unknown[]).includes(d));
   return out;
 }
@@ -47,6 +51,7 @@ export function mergeReminderPrefs(stored: unknown, patch: ReminderPrefsPatch): 
     kinds: { ...current.kinds, ...Object.fromEntries(Object.entries(patch.kinds ?? {}).filter(([, v]) => typeof v === 'boolean')) },
     bestTime: patch.bestTime ?? current.bestTime,
     daysOff: patch.daysOff ? WEEKDAYS.filter((d) => patch.daysOff!.includes(d)) : current.daysOff,
+    tips: typeof patch.tips === 'boolean' ? patch.tips : current.tips,
   };
   return { ...record(stored), ...next };
 }

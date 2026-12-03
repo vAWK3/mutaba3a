@@ -2,6 +2,8 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { personSession, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import { promptPolicy, promptView, resolvePrompt } from '../prompts/policy.js';
+import { REMINDERS_OFF, type ReminderServerSettings } from '../reminders/settings.js';
 import { DEFAULT_CHECKIN_TIMEZONE, mergeDailyCheckin, resolveDailyCheckin } from '../reminders/daily-checkin.js';
 import { DailyCheckinPrefsSchema, ErrorEnvelopeSchema, UpdateDailyCheckinRequestSchema } from '../schemas.js';
 
@@ -20,9 +22,17 @@ export const ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<strin
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
-export function meDailyCheckinRoutes(options: { store: LedgerStore }): OpenAPIHono<AppEnv> {
+export function meDailyCheckinRoutes(options: { store: LedgerStore; reminders?: ReminderServerSettings }): OpenAPIHono<AppEnv> {
   const { store } = options;
+  const enabled = (options.reminders ?? REMINDERS_OFF).dailyCheckin;
   const app = new OpenAPIHono<AppEnv>();
+  /** MUT-1004: the portal's one-time offer: offered here, nothing on yet (either channel), the soft ask due, and 3 days with an expense. */
+  const offerDue = async (userId: string, prefs: { push: boolean; email: boolean }, now: Date): Promise<boolean> => {
+    if (!enabled || prefs.push || prefs.email) return false;
+    const policy = promptPolicy('dailyCheckin')!;
+    if (!promptView(resolvePrompt(await store.reminders.userPromptsOf(userId), 'dailyCheckin'), policy, now).due) return false;
+    return store.dailyCheckin.expenseDaysAtLeast(userId, 3);
+  };
   const fallbackOf = async (userId: string) => (await store.dailyCheckin.fallbackTimezoneOf(userId)) ?? DEFAULT_CHECKIN_TIMEZONE;
 
   app.openapi(
@@ -31,7 +41,7 @@ export function meDailyCheckinRoutes(options: { store: LedgerStore }): OpenAPIHo
       path: '/v1/me/reminders/daily-checkin',
       tags: ['Reminders'],
       summary: 'Your daily check-in (MUT-1002)',
-      description: 'Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002.',
+      description: 'Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002. MUT-1004 (since 1.255.0): also `enabled` (the operator’s DAILY_CHECKIN_ENABLED) and `phones` (live phones) and `offerDue` (show the portal\'s one-time offer).',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'The check-in', content: { 'application/json': { schema: DailyCheckinPrefsSchema } } },
@@ -40,7 +50,10 @@ export function meDailyCheckinRoutes(options: { store: LedgerStore }): OpenAPIHo
     }),
     async (c) => {
       const { user } = personSession(c);
-      return c.json(resolveDailyCheckin(await store.reminders.prefsOf(user.id), await fallbackOf(user.id)), 200);
+      const now = c.get('now')();
+      const phones = await store.pushDevices.countLive(user.id, now);
+      const prefs = resolveDailyCheckin(await store.reminders.prefsOf(user.id), await fallbackOf(user.id));
+      return c.json({ ...prefs, enabled, phones, offerDue: await offerDue(user.id, prefs, now) }, 200);
     },
   );
 
@@ -65,7 +78,9 @@ export function meDailyCheckinRoutes(options: { store: LedgerStore }): OpenAPIHo
       const fallback = await fallbackOf(user.id);
       const stored = await store.reminders.updatePrefsRaw({ userId: user.id, apply: (current) => mergeDailyCheckin(current, patch, fallback), at: c.get('now')() });
       if (!stored) throw new ApiError('NOT_FOUND', 'Not found');
-      return c.json(resolveDailyCheckin(stored, fallback), 200);
+      const phones = await store.pushDevices.countLive(user.id, c.get('now')());
+      const resolved = resolveDailyCheckin(stored, fallback);
+      return c.json({ ...resolved, enabled, phones, offerDue: await offerDue(user.id, resolved, c.get('now')()) }, 200);
     },
   );
 

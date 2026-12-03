@@ -1,3 +1,4 @@
+import { DailyCheckinGroup } from '../../components/DailyCheckinGroup';
 import { MailPrefsGroup } from '../../components/MailPrefsGroup';
 
 /**
@@ -8,6 +9,7 @@ export function YouNotifications() {
   return (
     <>
       <MailPrefsGroup />
+      <DailyCheckinGroup />
     </>
   );
 }

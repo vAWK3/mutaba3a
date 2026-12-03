@@ -5,7 +5,29 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.260.0-mut1072) — UNTESTED
+**Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-389).
+- **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.
+- **Data:** `receipt_email_senders` (migration `20261203110000`), two partial unique indexes; usage meter `EMAIL_RECEIPTS`, plan-limit field `emailReceiptsPerMonth` (0/50/200/1000).
+- **Flags:** `EMAIL_RECEIPTS`, `EMAIL_RECEIPTS_ALL_PAID`, feature `email_receipts`.
+- **Files.** `server/src/{receipt-email/{senders,access}.ts,routes/receipt-email.ts,repositories/{ports,memory-receipt-email-senders,prisma-receipt-email-senders,memory,prisma,prisma-purge-tables}.ts,auth/store-guard.ts,usage/{kinds,caps}.ts,billing/{plans,plan-limits}.ts,email/{ports.ts,templates/{copy,look}.ts},schemas.ts,errors.ts,features.ts,config.ts,index.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`.
+- **Tests (not run).** `receipt-email/__tests__/senders.test.ts`, `routes-receipt-email.test.ts`, the senders store contract (memory + Prisma), updated pins (version, limits tables, meters, doors, templates).
 ## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.255.0-mut1102, ADR-388) — UNTESTED
+## 2026-12-03 — The pilot recap: transactions, allocation numbers and time saved (MUT-1103, epic MUT-1101, API 1.257.0-mut1103, ADR-388) — UNTESTED, stacked on MUT-1102
+## 2026-12-03 — The launch offer stays open to each pilot tester until their pilot ends (MUT-1105, epic MUT-1101, API 1.258.0-mut1105, ADR-388) — UNTESTED, stacked on MUT-1103
+**Why:** the public launch coupon ends 21 Feb 2027, before every dec-2026 pilot ends (27 Feb – 3 Mar), so testers would miss the 50% first year.
+- **Offer:** offers.json kind `pilot` (`pilot-plans-2026`, coupon `mtb3a_pilot_yearly_plans_50`, yearly, Solo/Business/Firm); `offer.ts` `pilotOfferFor`, `resolvePilotOffer`, `oneOfferOf`; `offer-read.ts` `pilotOfferOrNothing`. Only the person's own running pilot, with `PILOT_END` on, until the pilot's end − 1 h; eligibility as the launch; one discount (the pilot's wins).
+- **API:** GET /v1/billing `plans[].pilotOffer {id, percentOff, endsAt}` (flag on), and `plans[].launch` / `offer` carry the pilot offer while it is open, so the Subscribe step shows it unchanged. POST /v1/billing/checkout-session applies the coupon (fresh read, this `now`); `expectedOffer: 'pilot-plans-2026'` after the window → 409 OFFER_ENDED. Renewal notice covers it; plan-change `offerEnds.kind` says `launch` for it.
+- **Stripe:** `COUPON_SPEC` row (50% once, `redeem_by` 2027-12-31 23:59 Jerusalem); QA override `BILLING_PILOT_COUPON_ID` (refused on live). No migration.
+- **Tests written, not run:** `billing/__tests__/pilot-offer.test.ts`, `__tests__/billing-pilot-offer.test.ts`, updates to `offer.test.ts` and `stripe-plans.test.ts`. A dependency-free node:test run of the pure logic passed. OpenAPI and `schema.d.ts` edited by hand: run `npm run openapi:generate` and `hosted:types` to confirm no diff.
+
+## 2026-12-03 — The pilot recap: transactions, allocation numbers and time saved (MUT-1103, epic MUT-1101, API 1.248.0-mut1103, ADR-388) — UNTESTED, stacked on MUT-1102
+**Why:** a tester about to drop to Starter has no picture of what MTB3A did for them; the mails, portal, phone and operator list need one set of numbers.
+- **API:** `pilotRecap` on GET /v1/billing, with `PILOT_END` on and while `pilot` or `pilotEnded` is shown: `{from, to, transactions, allocationNumbers, minutesSaved, rows[{key,count,savedSeconds}], starterDrops[{key,used,starterCap}]}`. Flag off: the response is byte for byte as before. (The ticket named `GET /v1/billing/pilot-recap`; it rides on the billing read as the epic's clients need it there, no new route.)
+- **Counting:** `store.billing.pilotRecapCounts` (memory and Prisma, one grouped read per model) over the profiles the person owns or co-owns, records created from the pilot's first grant to now or to its end; `billing/recap.ts` (pure formula), `billing/recap-read.ts` (gathers, cache 10 min per person and day), `billing/manual-minutes.json` + `manual-minutes.ts` (zod-checked at load).
+- **No migration.** Tests written, not run: `billing/__tests__/recap.test.ts`, `__tests__/billing-pilot-recap.test.ts`, a store contract case in `store-contract-billing.ts`. OpenAPI and `schema.d.ts` edited by hand: run `npm run openapi:generate` and `hosted:types` to confirm no diff.
+
+## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.246.0-mut1102, ADR-388) — UNTESTED
 **Why:** at a pilot grant's expiry the tester fell straight to Starter, with no grace and no record of where each tester stood; the first 30-day notices are due 28 Jan 2027.
 - **Entitlement:** a new rule after a covering subscription: a pilot that ended by expiry keeps its tier for 7 Asia/Jerusalem days (internal source `PILOT_GRACE`, on the wire `OPERATOR`). A revoke, a live grant or a subscription that took money means no grace. Co-owned businesses follow the creator.
 - **API:** `pilot.stage` (d30…end), `pilotEnded.graceEndsAt` and `.stage` (grace, grace_over) on GET /v1/billing, only with `PILOT_END` on; admin status `pilotGraceUntil`; `billing:status` prints `PILOT_GRACE until …`.
@@ -27,6 +49,14 @@
 - **Rules:** pure `shouldAsk` (`consent/rules.ts`) against `consent/__tests__/fixtures/reask-cases.json` (the phone copies both, MUT-1113).
 - **API:** `GET /v1/me/consents`, `PUT /v1/me/consents/{consentId}`, `consents` on `GET /v1/me`, `GET /v1/operator/consents` (counts under 5 hidden). Store `consents` (memory + Postgres, contract tests); purge drops answers, keeps counts.
 - **Deviations from the plan:** the notifications string ids are `desk.*` (copy deck keys `consentDesk*`), the usage ✓ list has 4 items (copy deck); a device-scope answer answers 202 `{id, counted}` rather than 204 (an Idempotency-Key replay returns JSON); the records file is unchanged and the portal adds `consents.json` to its zip (MUT-1115); ADR number 382 (380 and 381 taken).
+
+## 2026-12-03 — The opt-in daily check-in on the server (MUT-1002, epic MUT-601, API 1.249.0-mut1002, ADR-385) — targeted checks only; no QA run
+- **Why:** expenses logged days later lose their receipts; Basel asked for an opt-in end-of-day question (2026-12-02), outside the reminder cap.
+- **Server:** `GET/PUT /v1/me/reminders/daily-checkin` (push, email, time 17:00–20:30, days, timezone; both off by default); `POST /jobs/v1/daily-checkin/sweep` every 15 minutes (due in the last 15 minutes of the person's zone, skipped when they logged that day, never in 21:00–08:30, never late); send log `daily_checkin_sends` (no body; idempotency; cascades with the person); push `daily_checkin` (every live phone, ar/en/he from the MUT-602 deck); mail template `daily-checkin` behind the `DailyCheckinMail` port, unavailable until MUT-615's unsubscribe is wired; `DAILY_CHECKIN_ENABLED` (Terraform `daily_checkin`) and period-status `flags.dailyCheckin`; shared quiet-hours vectors `docs/reminders/quiet-hours-vectors.json`.
+- **Deviation:** no PostHog events from the server (ADR-090, MUT-1005): `daily_checkin_sent` / `daily_checkin_skipped` are log lines and the send log; the email channel is stacked behind MUT-615.
+- **Files:** `server/src/reminders/{daily-checkin,daily-checkin-run,daily-checkin-mail,local-time,quiet-hours}.ts`, `server/src/routes/{me-daily-checkin,daily-checkin-sweep}.ts`, push copy, mail template, repositories, store guard, purge lists, schema + migration `20261203140000_mut1002_daily_checkin`, Terraform, OpenAPI and `src/hosted/api/schema.d.ts`.
+
+## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.243.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
 ## 2026-12-03 — Past ECB rates for the books check (MUT-1093, epic MUT-1055, API 1.246.0-mut1093) — UNTESTED
 - `FxDailyRate` (migration `20261203100000_mut1093_fx_daily_rate`, additive): the ECB's USD and ILS per 1 EUR on a past day, kept for ever, with the day asked for and the day published (weekends, TARGET holidays); `fxDaily.get/put` on both stores.
 - `server/src/fx-history.ts`: `rateOn(deps, date, from, to)` (table first, else Frankfurter `/{date}`, JOD through its USD peg, null never a guess, today and yesterday not stored) and `prefetchRates(deps, pairs, {budgetMs})` (one call per day, 4 at a time, a time budget, never throws). Internal: no route; `/v1/fx-rates` is unchanged.
@@ -34,10 +64,24 @@
 
 ## 2026-12-03 — Receipt content hash and upload batch id (MUT-1092, epic MUT-1055, API 1.241.0-mut1092) — UNTESTED
 
+## 2026-12-03 — Firm invitations, members and roles on the server (MUT-306, epic MUT-298, API 1.261.0-mut306, ADR-099 amendment "invites") — targeted checks only; no QA run
+- **Why:** the Firm plan sells "owner + 5 staff"; an owner now adds their own staff with a role, changes roles and removes members.
+- **API:** `POST /v1/members/invitations` (always 202, D3; link only to the invitee, D10), `.../{invitationId}/resend|revoke`, `PATCH|DELETE /v1/members/{userId}`; `POST /v1/invitations/check|redeem` (public), `POST /v1/invitations/{invitationId}/accept|decline`. `GET /v1/members` adds `kind`, `userId`, `invitationId`, `expiresAt`, `expired` and, for the OWNER, pending invitations. `GET /v1/me` adds `invitations`. `PLAN_LIMITS.members` (firm 5), 409 `PLAN_LIMIT` `limit: members`. Mail `firm-invite` (ar/en/he).
+- **Data:** migration `20261203180000_mut306_firm_invitations` (additive: `FirmInvitationStatus`, `firm_invitations`). Purge: the table goes with the profile; inviter and decider are anonymized.
+- **Files:** `server/src/routes/firm-members.ts` (new), `routes/members.ts`, `routes/me.ts`, `firm.ts` (`teamFeaturesOn`, seats, invitation state), `auth/firm-roles.ts`, `auth/store-guard.ts`, `billing/{plans,plan-limits,plan-limit}.ts`, `email/{ports,templates/copy,templates/look}.ts`, repositories (ports, memory, prisma, purge tables), `schemas.ts`, `app.ts`, OpenAPI, `src/hosted/api/schema.d.ts`.
+- **Tests:** `routes-firm-members.test.ts` (every role, the seat limit and its race, enumeration, single use, email binding, dead links, removal, rate limits, a SUBMITTER's records export), store contract `store-contract-firm-invitations.ts` (memory and Postgres), `no-self-registration.test.ts` updated on purpose, route-security, store guard, mail and plan tests.
+
 ## 2026-12-03 — Receipt content hash and upload batch id (MUT-1092, epic MUT-1055, API 1.245.0-mut1092) — UNTESTED
 - `ExpenseReceipt.contentSha256` (shared with MUT-1067) and `uploadBatchId` (migration `20261203090000_mut1092_receipt_hash_batch`, additive). The server hashes the stored bytes in the read job's one download, or in a `phase: 'hash'` job for receipts no OCR read is coming for (also an expense's receipt on complete); never client-supplied, never on the wire or a log.
 - `POST /v1/receipts/uploads` takes an optional `batchId`; `ExpenseReceipt.uploadBatchId`. Store: `setContentHash` (once, no version bump), `getForJob`, `listUnhashed`. Backfill: `npm run receipts:hash-backfill`.
 - Built without an install: needs `prisma generate`, the affected tests and `openapi:generate` check.
+
+## 2026-12-03 — One well-timed feature prompt: server engine and the Home banner (MUT-611, epic MUT-601, API 1.259.0-mut611, ADR-384, events 2.22.0) — targeted checks only; no QA run
+- **Why:** one prompt about a feature the person would use, at a fitting time (Basel's pick of 2026-11-27: the page-notice banner, one line, Show me how and Not now).
+- **Server:** `GET /v1/me/prompts/next?surface=portal|phone` (ids only), `server/src/prompts/{feature-catalog,feature-facts}.ts`, the Tips switch `tips` on `GET/PUT /v1/me/reminders`, `reminders.expenseEntryCounts`. Catalog: scan, bankTexts, portal; the other six wait for copy.
+- **Portal:** `FeaturePromptBanner` on Home (under the setup notices), `featurePromptQueries.ts`, `prompt_shown` and `prompt_answered`. No Tips switch yet: the portal has no reminder settings page on this branch.
+- **QA:** `portal.guides.prompt-scan-banner` (spec compiles; not recorded).
+- **Files:** server (routes/prompts, schemas, repositories, store-guard, app), OpenAPI and `src/hosted/api/schema.d.ts`, `docs/analytics/events.json` + taxonomy pin, `qa/{features,specs,support}`.
 
 ## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.244.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
 
@@ -48,6 +92,7 @@
 - **Files:** `server/src/reminders/{daily-checkin,daily-checkin-run,daily-checkin-mail,local-time,quiet-hours}.ts`, `server/src/routes/{me-daily-checkin,daily-checkin-sweep}.ts`, push copy, mail template, repositories, store guard, purge lists, schema + migration `20261203140000_mut1002_daily_checkin`, Terraform, OpenAPI and `src/hosted/api/schema.d.ts`.
 
 ## 2026-12-03 — Reporting rhythm, period status, soft asks and reminder preferences on the server (MUT-603, epic MUT-601, API 1.243.0-mut603, ADR-382, ADR-383) — targeted checks only; no QA run
+
 - **Why:** the phone and the portal need one read to plan reminders from, and one place for the soft asks' limits (MUT-601).
 - **Server:** the owner's rhythm on `vat_period_settings` (`setBy`, `recordsDueDay`; the accountant's choice wins, 409 `SET_BY_ACCOUNTANT`), `PUT /v1/profiles/{id}/reporting-rhythm`; `GET /v1/profiles/{id}/period-status` (current and previous period, counts without amounts, accountant state, prompts, `schedulesReminders`, `reminderDefaults` from `REMINDERS_ENABLED`/`REMINDER_DEFAULT_SLOT`/`REMINDER_CAP_PER_*`); the prompt helper `server/src/prompts/` with `GET /v1/me/prompts`, `POST /v1/me/prompts/{key}/answer`, `POST /v1/profiles/{id}/prompts/{key}/answer`; `GET/PUT /v1/me/reminders`. The MUT-782 sweep also records periods for owner-set rhythms, without mail. The desk list reports `setBy` and `recordsDueDay`.
 - **Deviation from the ticket's AC:** no `reportingCadence` column (the plan's TD-1); `schedulesReminders` follows the newest phone sign-in, not last seen; period counts sit on each period, the profile-wide counts (unsorted, receipts to review, overdue clients) beside them.

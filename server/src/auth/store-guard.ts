@@ -117,7 +117,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-373: co-owners are added by the operator; a co-owner leaves, or the creator removes one, from their session (the
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'operator', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
+  // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -577,6 +579,8 @@ export const STORE_ACCESS: StoreAccess = {
     // (MUT-1108), all on the unguarded store.
     recordPilotEndNotice: 'operator',
     pilotEndNoticesOf: 'operator',
+    // MUT-1103 (ADR-388): the signed-in tester's own recap, read for GET /v1/billing (the route picks the profiles).
+    pilotRecapCounts: 'sessionOnly',
     // MUT-535: the monthly summary run only (a job on the unguarded store).
     monthlySummaryCandidates: 'operator',
     createGrant: 'operator',
@@ -609,6 +613,22 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-763: `create` and `approvalOf` are the approved accountant's own session (create re-checks the approval inside
   // its transaction); the operator stamps the approval, and the claim step reads the origin and the setup link, all below the guards.
   provision: { create: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
+  /**
+   * MUT-306: an owner invites, resends, revokes and lists from their session (the route checks they are the firm's
+   * OWNER); the invitee lists theirs, accepts and declines from theirs. The public check and signup run on the store
+   * beneath the guard, so `findByDigest` and `signup` are refused to every principal.
+   */
+  firmInvitations: {
+    create: 'sessionOnly',
+    resend: 'sessionOnly',
+    revoke: 'sessionOnly',
+    listPending: 'sessionOnly',
+    listPendingForEmail: 'sessionOnly',
+    findById: 'sessionOnly',
+    decide: 'sessionOnly',
+    findByDigest: 'operator',
+    signup: 'operator',
+  },
   accountantGrants: {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',
@@ -667,6 +687,23 @@ export const STORE_ACCESS: StoreAccess = {
     getPayment: { read: 'bills' },
     listPayments: { read: 'bills' },
     reversePayment: { write: 'bills' },
+  },
+  // MUT-1072 (epic MUT-1067): a person's own senders, from their session on the /v1/receipt-email routes (the routes
+  // check the profile: theirs to write, or a client's under an active grant). The public verify and the intake (MUT-1073)
+  // run on the store beneath the guard, so those reads are refused to every principal.
+  receiptEmailSenders: {
+    listForUser: 'sessionOnly',
+    listOthersForOrganizations: 'sessionOnly',
+    getById: 'sessionOnly',
+    findByTokenDigest: 'operator',
+    findVerifiedByKey: 'operator',
+    add: 'sessionOnly',
+    reissue: 'sessionOnly',
+    verify: 'operator',
+    setProfile: 'sessionOnly',
+    disable: 'sessionOnly',
+    restore: 'sessionOnly',
+    remove: 'sessionOnly',
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
@@ -765,13 +802,14 @@ export const STORE_ACCESS: StoreAccess = {
     updatePrefs: 'sessionOnly',
     updatePrefsRaw: 'sessionOnly',
     periodCounts: 'sessionOnly',
+    expenseEntryCounts: 'sessionOnly',
     unsortedCount: 'sessionOnly',
     overdueCustomerCount: 'sessionOnly',
     latestDeviceSessionId: 'sessionOnly',
   },
   // MUT-1002 (ADR-385): the sweep runs on the store beneath the guard; the prefs route reads the fallback zone.
-  dailyCheckin: { candidates: 'operator', fallbackTimezoneOf: 'sessionOnly', loggedBetween: 'operator', claimSend: 'operator', finishSend: 'operator', sendsOf: 'operator' },
-  pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
+  dailyCheckin: { candidates: 'operator', fallbackTimezoneOf: 'sessionOnly', loggedBetween: 'operator', expenseDaysAtLeast: 'sessionOnly', claimSend: 'operator', finishSend: 'operator', sendsOf: 'operator' },
+  pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', countLive: 'sessionOnly', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.
   bankStatementReads: {

@@ -75,6 +75,8 @@ import { comebackMailRoutes } from './routes/comeback-mail.js';
 import { MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, monthlySummaryMailRoutes } from './routes/monthly-summary-mail.js';
 import { GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, getStartedRoutes } from './routes/get-started.js';
 import { RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, receiptAiRoutes } from './routes/receipt-ai.js';
+import { EMAIL_RECEIPTS_OFF, RECEIPT_EMAIL_ENDPOINTS, RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, receiptEmailRoutes, type EmailReceiptsConfig } from './routes/receipt-email.js';
+import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/senders.js';
 import type { ReceiptAiRequester } from './receipts/ai/opt-in.js';
 import { renewalMailRoutes } from './routes/renewal-mail.js';
 import type { OfferEntry } from './billing/offer.js';
@@ -116,6 +118,8 @@ import { OWNER_INVITE_ENDPOINTS, OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, o
 import { OWNER_INVITE_POLICY } from './co-owner-invites.js';
 import { ACCOUNTANT_CUSTOMER_ENDPOINTS, ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, accountantCustomerRoutes } from './routes/accountant-customers.js';
 import { ACCOUNTANT_INVITE_POLICY, ACCOUNTANTS_PER_PROFILE_DEFAULT } from './accountants/grants.js';
+import { FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, firmMemberRoutes } from './routes/firm-members.js';
+import { FIRM_INVITE_POLICY } from './firm.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from './billing/accountant-plan.js';
 import { SHARE_LINK_ENDPOINTS, SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, shareLinkRoutes } from './routes/share-links.js';
 import { SHARE_LINK_CREATE_POLICY, SHARE_LINK_SUMMARY_POLICY, SHARE_LINK_VIEW_IP_POLICY, SHARE_LINK_VIEW_POLICY, SHARE_LINKS_PER_PROFILE_DEFAULT, shareLinkUnavailable } from './share-links/links.js';
@@ -402,6 +406,15 @@ export interface AppDependencies {
    */
   partnerProgram?: PartnerProgramConfig;
   /**
+   * MUT-1072 (EMAIL_RECEIPTS, EMAIL_RECEIPTS_ALL_PAID; epic MUT-1067): receipts by email. Absent = off: every
+   * /v1/receipt-email route answers 404 (the server deploys dark).
+   */
+  emailReceipts?: EmailReceiptsConfig;
+  /** MUT-1072: sender adds per account per hour. Defaults to SENDER_ADD_POLICY. */
+  receiptSenderAddLimiter?: RateLimiter;
+  /** MUT-1072: verification mails per address per day. Defaults to SENDER_VERIFY_MAIL_POLICY. */
+  receiptSenderVerifyMailLimiter?: RateLimiter;
+  /**
    * MUT-593 (MALAFAT_DELEGATION, ADR-254): Malafat acting as each person. Absent or false = delegated tokens are
    * refused, the token endpoint serves no confidential client, and Connected apps and the operator switch answer 404.
    */
@@ -416,6 +429,9 @@ export interface AppDependencies {
   accountantsPerProfileMax?: number;
   /** MUT-559: invites per owner per hour. Defaults to ACCOUNTANT_INVITE_POLICY. */
   accountantInviteLimiter?: RateLimiter;
+  /** MUT-306: firm invitations per owner per hour, and per firm per day. Default to FIRM_INVITE_POLICY. */
+  firmInviteOwnerLimiter?: RateLimiter;
+  firmInviteFirmLimiter?: RateLimiter;
   /** MUT-565 (ACCOUNTANT_PLAN, ADR-251): the client-books cap. Absent = off: no cap. */
   accountantPlan?: AccountantPlanConfig;
   /**
@@ -454,7 +470,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -541,7 +557,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.255.0-mut1102';
+export const API_VERSION = '1.261.0-mut306';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -556,6 +572,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const malafatDelegation = deps.malafatDelegation ?? false;
   const accountantPlan = deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const partnerProgram = deps.partnerProgram ?? PARTNER_PROGRAM_OFF;
+  const emailReceipts = deps.emailReceipts ?? EMAIL_RECEIPTS_OFF;
   const scanOn = deps.attachmentScan ?? false;
   const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, accountantPlan, partnerProgram: partnerProgram.on });
 
@@ -657,6 +674,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: MALAFAT_SIGN_IN_ENDPOINTS, on: Boolean(deps.malafatSignIn), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-580: the partner's page and the operator's partner routes (GET /v1/join answers {valid:false} instead).
     { endpoints: new Set([...PARTNER_ENDPOINTS, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_TERMS_ADMIN_ENDPOINTS]), on: partnerProgram.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1072: receipts by email (the senders; MUT-1073 adds the inbound webhook to the same switch).
+    { endpoints: RECEIPT_EMAIL_ENDPOINTS, on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
   ];
   const darkLaunchGate: MiddlewareHandler<AppEnv> = async (c, next) => {
     const endpoint = endpointKey(c);
@@ -786,6 +805,22 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       turnstile: selfService.turnstile,
     }),
   );
+  // MUT-306: a firm owner's invitations, roles and removals, and the invitee's check, account, accept and decline. The
+  // public pair shares the sign-in IP limiter under its own key.
+  app.route(
+    '/',
+    firmMemberRoutes({
+      store,
+      settings: sessions,
+      passwordHasher,
+      ipLimiter: signInIpLimiter,
+      ownerLimiter: deps.firmInviteOwnerLimiter ?? new SlidingWindowRateLimiter(FIRM_INVITE_POLICY.perOwnerPerHour, 3_600_000),
+      firmLimiter: deps.firmInviteFirmLimiter ?? new SlidingWindowRateLimiter(FIRM_INVITE_POLICY.perFirmPerDay, 86_400_000),
+      terms,
+      mailer,
+      logger: deps.logger,
+    }),
+  );
   // MUT-1098 (ADR-387): a main owner's co-owner invites, and the invite a partner accepts, declines or signs up from.
   // The public routes share the sign-in IP limiter under their own key, and signup's Turnstile check.
   app.route(
@@ -808,9 +843,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
-  app.route('/', promptRoutes({ store }));
+  app.route('/', promptRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
   app.route('/', meReminderRoutes({ store }));
-  app.route('/', meDailyCheckinRoutes({ store }));
+  app.route('/', meDailyCheckinRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
   app.route('/', integrationRoutes(store, deps.version));
   app.route('/', importRoutes(store));
   app.route('/', vatRoutes(store));
@@ -1131,6 +1166,22 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', getStartedRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
   // MUT-1013 (epic MUT-1006): the AI receipt reading switch and the review offer's "Not now", person-level. The person's
   // row on the guarded store; their receipts and the payers' plans on the unguarded one, like the reader's job.
+  // MUT-1072 (epic MUT-1067): receipts-by-email senders and the public confirm (the sign-in IP limiter, under its own key).
+  app.route(
+    '/',
+    receiptEmailRoutes({
+      store,
+      baseStore: deps.store,
+      settings: sessions,
+      config: emailReceipts,
+      accountantAccess,
+      mailer,
+      logger: deps.logger,
+      addLimiter: deps.receiptSenderAddLimiter ?? new SlidingWindowRateLimiter(SENDER_ADD_POLICY.perUserPerHour, 3_600_000),
+      verifyMailLimiter: deps.receiptSenderVerifyMailLimiter ?? new SlidingWindowRateLimiter(SENDER_VERIFY_MAIL_POLICY.perAddressPerDay, 24 * 3_600_000),
+      ipLimiter: signInIpLimiter,
+    }),
+  );
   // MUT-1112 (ADR-386): the person's consent answers (hosted only: the signed-out portal has no account to keep them with).
   app.route('/', consentRoutes(store));
   app.route('/', receiptAiRoutes({ sessionStore: store, store: deps.store, requester: deps.receiptAiRequester ?? receiptAiReader?.requester ?? null }));

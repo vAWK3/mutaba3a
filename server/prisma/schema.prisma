@@ -246,7 +246,9 @@ model Organization {
   entitlementGrants    EntitlementGrant[]
 
   /// MUT-559 (ADR-245): accountants invited to read this profile.
-  accountantGrants AccountantGrant[]
+  accountantGrants   AccountantGrant[]
+  /// MUT-306: staff invited to this firm (pending until accepted; the membership is created on accept).
+  firmInvitations    FirmInvitation[]
   /// MUT-1098 (ADR-387): invites to own this profile.
   ownerInvites     OwnerInvite[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
@@ -258,6 +260,8 @@ model Organization {
   vatPeriodRecords   VatPeriodRecord[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
+  /// MUT-1072: receipts-by-email senders pointing here (their owner's or an accountant's).
+  receiptEmailSenders ReceiptEmailSender[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills              Bill[]
   billPayments       BillPayment[]
@@ -450,6 +454,8 @@ model User {
   /// MUT-308: bills and bill payments this person entered (SET NULL when the account is deleted).
   bills               Bill[]
   billPayments        BillPayment[]
+  /// MUT-1072: the person's receipts-by-email senders (an accountant's include the ones for clients' profiles).
+  receiptEmailSenders ReceiptEmailSender[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
   inboxEntries        InboxEntry[]
   /// MUT-131: this person's idempotency claims for organization-independent writes.
@@ -494,8 +500,11 @@ model User {
   webauthnChallenges WebauthnChallenge[]
 
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
-  accountantGrants       AccountantGrant[]       @relation("AccountantGrants")
-  accountantInvitesSent  AccountantGrant[]       @relation("AccountantInvitesSent")
+  accountantGrants       AccountantGrant[]        @relation("AccountantGrants")
+  accountantInvitesSent  AccountantGrant[]        @relation("AccountantInvitesSent")
+  /// MUT-306: firm invitations this person sent as an owner, and those they accepted or declined.
+  firmInvitationsSent    FirmInvitation[]         @relation("FirmInvitationsSent")
+  firmInvitationsDecided FirmInvitation[]         @relation("FirmInvitationsDecided")
   /// MUT-1098 (ADR-387): owner invites this person sent as a main owner, accepted, or (MUT-834) was asked to take over by.
   ownerInvitesSent       OwnerInvite[]           @relation("OwnerInvitesSent")
   ownerInvitesAccepted   OwnerInvite[]           @relation("OwnerInvitesAccepted")
@@ -2648,6 +2657,50 @@ model AccountantGrant {
   @@map("accountant_grants")
 }
 
+/// MUT-306 (ADR-099 amendment "invites"): where a firm invitation stands. EXPIRED is written only when a new invite
+/// to the same address replaces an expired PENDING one; otherwise expiry is read from `expiresAt`.
+enum FirmInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
+}
+
+/// MUT-306 (firm-books D3, D10): an owner invites a person by email, with a role, into a firm. The invitation is the
+/// pending state: no Membership exists until the invitee accepts. The link (token in the fragment) is mailed only to
+/// `email`; only the token's HMAC digest is stored, and it stays on the row so a used or revoked link can say so. It
+/// never creates a setup or reset link: a new address creates its account through the invitation itself.
+model FirmInvitation {
+  id              String               @id @default(uuid()) @db.Uuid
+  organizationId  String               @db.Uuid
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Normalised (trim, NFKC, lower-case), like users.email.
+  email           String
+  role            MembershipRole
+  /// 'en' | 'ar' | 'he': the mail's language (the inviter's), and the account's when the invitee signs up from it.
+  locale          String               @db.VarChar(5)
+  /// The owner who invited; SET NULL when their account is deleted.
+  invitedByUserId String?              @db.Uuid
+  invitedBy       User?                @relation("FirmInvitationsSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  /// HMAC of the token with the session pepper (auth/sessions.ts sessionDigest). A resend replaces it.
+  tokenDigest     String               @unique @db.VarChar(64)
+  status          FirmInvitationStatus @default(PENDING)
+  /// createdAt (or the last resend) + 7 days.
+  expiresAt       DateTime
+  createdAt       DateTime
+  /// When it was accepted, declined, revoked or marked expired.
+  decidedAt       DateTime?
+  /// Who accepted or declined it; SET NULL when their account is deleted.
+  decidedByUserId String?              @db.Uuid
+  decidedBy       User?                @relation("FirmInvitationsDecided", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  /// One PENDING invitation per firm and address: a partial unique index in the migration (Prisma can't express it).
+  @@index([organizationId, status])
+  @@index([email, status])
+  @@map("firm_invitations")
+}
+
 /// MUT-1098 (ADR-387): what an owner invite is. HANDOVER is reserved for MUT-834 (a main owner hands the profile over).
 enum OwnerInviteKind {
   CO_OWNER
@@ -3419,6 +3472,41 @@ model PlanLimitChange {
 
   @@index([plan, field, effectiveFrom])
   @@map("plan_limit_changes")
+}
+
+/// MUT-1072 (epic MUT-1067): a receipts-by-email sender, an address a person verified by a mailed link, pointing to one
+/// profile its forwards file into (server/src/receipt-email/senders.ts). Two partial unique indexes live in the
+/// migration only (Prisma can't express them): a key is VERIFIED on at most one row ("one address belongs to one
+/// account"), and an account holds a key at most once among its live (not DISABLED) rows.
+model ReceiptEmailSender {
+  id              String       @id @default(uuid()) @db.Uuid
+  /// The account the address belongs to: its owner, or the accountant who added it for a client's profile.
+  userId          String       @db.Uuid
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// As typed, tidied (NFKC, trimmed, lower-case).
+  email           String       @db.VarChar(320)
+  /// The match key: Gmail's dots, +tags and googlemail.com folded (receipt-email/senders.ts senderEmailKey).
+  emailKey        String       @db.VarChar(320)
+  /// PENDING | VERIFIED | DISABLED (closed in code).
+  status          String       @db.VarChar(10)
+  /// NO_ACCESS | READ_ONLY while DISABLED; else NULL.
+  disabledReason  String?      @db.VarChar(16)
+  /// HMAC of the latest verification token with the session pepper (kept once verified, so a second open answers
+  /// "already confirmed"; only PENDING verifies); NULL for the account email.
+  tokenDigest     String?      @unique @db.VarChar(64)
+  tokenExpiresAt  DateTime?
+  verifiedAt      DateTime?
+  isAccountEmail  Boolean      @default(false)
+  locale          String       @db.VarChar(5)
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([emailKey])
+  @@map("receipt_email_senders")
 }
 
 /// MUT-1093 (epic MUT-1055, D6): the ECB's reference rate on a past day, kept for ever (a published rate never changes),

@@ -901,10 +901,21 @@ export const api = {
   /** MUT-787 (ADR-363): You › Account's business switch; only `business` (the accountant role is the operator's). */
   /** MUT-675/676 (ADR-344): the Get started steps that apply to the person, which are done, and whether they dismissed the card. */
   getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
+  /** MUT-611 (ADR-384): the one feature prompt to offer now on the portal, or null. */
+  nextPrompt: (signal?: AbortSignal) => request<Schemas['NextPromptResponse']>('GET', '/v1/me/prompts/next?surface=portal', { signal }),
+  /** MUT-611: Show me how = accept, Not now = stop; each ends the prompt for good, on every device. */
+  answerFeaturePrompt: (key: string, answer: 'accept' | 'stop') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
   /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),
   /** MUT-535 (D8): the mail's opt-out page; the token from the link's fragment, in the body. 404: the link no longer works. */
   mailPreference: (token: string, on: boolean) => request<Schemas['MonthlySummaryMail']>('POST', '/v1/mail-preferences/monthly-summary', { body: { token, on } }),
+  /** MUT-1004 (MUT-1002): the daily check-in: email, time, days, whether it is offered, live phones, whether to show the offer. */
+  dailyCheckin: (signal?: AbortSignal) => request<Schemas['DailyCheckinPrefs']>('GET', '/v1/me/reminders/daily-checkin', { signal }),
+  updateDailyCheckin: (body: Schemas['UpdateDailyCheckinRequest']) => request<Schemas['DailyCheckinPrefs']>('PUT', '/v1/me/reminders/daily-checkin', { body }),
+  /** MUT-1004: the person's soft asks (MUT-603) and whether each is due. */
+  userPrompts: (signal?: AbortSignal) => request<Schemas['UserPromptsResponse']>('GET', '/v1/me/prompts', { signal }),
+  /** MUT-1004: the check-in ask's soft answer (Not now hides it 14 days, at most 3; Turn on and stop end it). */
+  answerCheckinPrompt: (answer: 'later' | 'accept' | 'stop') => request<Schemas['PromptState']>('POST', '/v1/me/prompts/dailyCheckin/answer', { body: { answer } }),
   /** MUT-615: the reminder mail categories (You › Notifications' Email group). */
   mailPrefs: (signal?: AbortSignal) => request<Schemas['MailPrefs']>('GET', '/v1/me/mail-prefs', { signal }),
   setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),

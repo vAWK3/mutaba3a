@@ -1,4 +1,6 @@
+import { mailOffToken } from '../email/mail-off-token.js';
 import type { Mailer } from '../email/ports.js';
+import { unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { UserLocale } from '../repositories/ports.js';
 
 /**
@@ -10,6 +12,20 @@ import type { UserLocale } from '../repositories/ports.js';
  */
 export interface DailyCheckinUnsubscribe {
   linksFor(userId: string): { offLink: string; headers: Record<string, string> };
+}
+
+/**
+ * MUT-615 wired in (MUT-1004's branch, the follow-up the MUT-1002 note asked for): the page link of the `daily-checkin`
+ * category (`{portal}/mail-off?mail=daily-checkin#<token>`) and its RFC 8058 headers, signed with the session pepper.
+ */
+export function categoryCheckinUnsubscribe(deps: { pepper: string; origin: string }): DailyCheckinUnsubscribe {
+  const origin = deps.origin.replace(/\/+$/, '');
+  return {
+    linksFor: (userId) => ({
+      offLink: `${origin}/mail-off?mail=daily-checkin#${mailOffToken(deps.pepper, userId)}`,
+      headers: unsubscribeHeaders(origin, 'daily-checkin', deps.pepper, userId),
+    }),
+  };
 }
 
 export type CheckinMailOutcome = 'sent' | 'failed' | 'unavailable';

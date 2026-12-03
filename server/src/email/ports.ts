@@ -35,6 +35,7 @@ export const TEMPLATE_IDS = [
   'card-failed-reminder',
   'comeback-offer',
   'accountant-invite',
+  'firm-invite',
   'owner-invite',
   'owner-invite-accepted',
   'sign-in-code',
@@ -48,6 +49,7 @@ export const TEMPLATE_IDS = [
   'accountant-unclaimed-digest',
   'vat-period-client',
   'vat-period-accountant-digest',
+  'receipt-sender-verify',
   'period-ready',
   'receipts-requested',
   'accountant-accepted',
@@ -191,6 +193,12 @@ export interface TemplateVars {
    */
   'accountant-invite': { ownerName: string; profileName: string; link: string; expiresOn: CalendarDay };
   /**
+   * MUT-306 (firm-books D10): an owner invites a person into their firm. Mailed only to the invited address; `link` is
+   * `{portal}/firm-invite#{token}` (the token in the fragment). One line and one button. Not exempt from the
+   * per-recipient cap.
+   */
+  'firm-invite': { inviterName: string; firmName: string; link: string };
+  /**
    * MUT-1098 (ADR-387): a profile's main owner invites a partner to own it with them. `link` is
    * `{portal}/owner-invite#{token}` (the token in the fragment); `expiresOn` is the last day it works (14 days, in the
    * profile's zone; ADR-387 override log: a calendar day, never a money date). Only ever sent to the invitee; not exempt
@@ -239,6 +247,13 @@ export interface TemplateVars {
   'vat-period-accountant-digest': { ended: number; deskLink: string };
   /** MUT-1002: the opt-in daily check-in; `variant` picks the deck's wording (MUT-602), `offLink` turns it off (MUT-615). */
   'daily-checkin': { variant: 1 | 2 | 3; link: string; offLink: string };
+  /**
+   * MUT-1072 (epic MUT-1067): to an address someone added as a receipts sender: who added it, the profile its forwards
+   * file into, and the link (`{portal}/verify-sender#t={token}`, the token in the fragment) that works for `hours`.
+   * Sent only to the address being added (copy deck §9.1). Not exempt from the per-recipient cap: anyone with a paid
+   * plan can send it to any address, so the route caps it per address per day too.
+   */
+  'receipt-sender-verify': { ownerName: string; email: string; profileName: string; link: string; hours: number };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's

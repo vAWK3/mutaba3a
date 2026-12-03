@@ -40,6 +40,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
     subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t',
   },
   'accountant-invite': { ownerName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 11, day: 20 } },
+  'firm-invite': { inviterName: 'Dana', firmName: 'Saleh & Co', link: LINK },
   'owner-invite': { inviterName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Dana', profileName: 'Sader Studio', link: LINK },
   'sign-in-code': { code: '123456', validMinutes: 10 },
@@ -59,6 +60,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-unclaimed-digest': { waiting: 2, removingSoon: 1, deskLink: 'https://portal.example.test/desk' },
   'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false },
   'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },
+  'receipt-sender-verify': { ownerName: 'Dana', email: 'dana@studio.example', profileName: 'Sader Studio', link: LINK, hours: 72 },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
 };
 

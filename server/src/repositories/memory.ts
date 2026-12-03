@@ -7,6 +7,7 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
+import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryConsents } from './memory-consents.js';
 import { paymentFactsOf } from '../partners/facts.js';
@@ -100,6 +101,8 @@ import type {
   AgreementFilter,
   AccountantGrantRecord,
   AccountantGrantRepository,
+  FirmInvitationRecord,
+  FirmInvitationRepository,
   AcceptOwnerInviteResult,
   OwnerInviteRecord,
   OwnerInviteRepository,
@@ -297,8 +300,8 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
+import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChangedAudit, roleForNewMembership, setRoleRefusal } from '../firm.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
@@ -1056,6 +1059,112 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.sessionsById.values()].filter((s) => s.userId === userId && !s.revokedAt && s.idleExpiresAt > at && s.absoluteExpiresAt > at).length,
   };
 
+  /** MUT-306: firm invitations. Every method is synchronous inside, so each is one step, like the Postgres transaction under the firm's lock. */
+  private readonly firmInvitationMap = new Map<string, FirmInvitationRecord>();
+
+  /** The firm's staff seats in use at `at` (firm.ts `staffSeatsUsed`). */
+  private staffSeatsOf(organizationId: string, at: Date, exceptInvitationId: string | null = null): number {
+    const roles = [...this.members.values()].filter((m) => m.organizationId === organizationId).map((m) => m.role);
+    const invitations = [...this.firmInvitationMap.values()].filter((i) => i.organizationId === organizationId);
+    return staffSeatsUsed(roles, invitations, at, exceptInvitationId);
+  }
+
+  readonly firmInvitations: FirmInvitationRepository = {
+    create: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const holder = [...this.people.values()].find((u) => u.email === input.email);
+      if (holder && this.members.has(membershipKey(holder.id, input.organizationId))) return { kind: 'already_member' };
+      const onFirm = [...this.firmInvitationMap.values()].filter((i) => i.organizationId === input.organizationId && i.email === input.email && i.status === 'PENDING');
+      for (const i of onFirm) if (!isLiveInvitation(i, input.at)) Object.assign(i, { status: 'EXPIRED', decidedAt: input.at });
+      const live = onFirm.find((i) => i.status === 'PENDING') ?? null;
+      const seat = seatRefusal(input.role, this.staffSeatsOf(input.organizationId, input.at, live?.id ?? null), input.maxStaff);
+      if (seat) return seat;
+      if ([...this.firmInvitationMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('firm_invitations.tokenDigest');
+      if (live) {
+        Object.assign(live, { role: input.role, locale: input.locale, invitedByUserId: input.invitedByUserId, tokenDigest: input.tokenDigest, expiresAt: input.expiresAt });
+        this.pushEvents(input.auditFor({ ...live }), input.at);
+        return { kind: 'renewed', invitation: { ...live } };
+      }
+      const invitation: FirmInvitationRecord = {
+        id: randomUUID(), organizationId: input.organizationId, email: input.email, role: input.role, locale: input.locale, invitedByUserId: input.invitedByUserId,
+        tokenDigest: input.tokenDigest, status: 'PENDING', expiresAt: input.expiresAt, createdAt: input.at, decidedAt: null, decidedByUserId: null,
+      };
+      this.firmInvitationMap.set(invitation.id, invitation);
+      this.pushEvents(input.auditFor({ ...invitation }), input.at);
+      return { kind: 'created', invitation: { ...invitation } };
+    },
+    resend: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      const invitation = this.firmInvitationMap.get(input.invitationId);
+      if (!organization || !invitation || invitation.organizationId !== input.organizationId || invitation.status !== 'PENDING') return { kind: 'not_found' };
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const seat = seatRefusal(invitation.role, this.staffSeatsOf(input.organizationId, input.at, invitation.id), input.maxStaff);
+      if (seat) return seat;
+      if ([...this.firmInvitationMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('firm_invitations.tokenDigest');
+      Object.assign(invitation, { tokenDigest: input.tokenDigest, expiresAt: input.expiresAt });
+      this.pushEvents(input.auditFor({ ...invitation }), input.at);
+      return { kind: 'resent', invitation: { ...invitation } };
+    },
+    revoke: async ({ organizationId, invitationId, at, auditFor }) => {
+      const invitation = this.firmInvitationMap.get(invitationId);
+      if (!invitation || invitation.organizationId !== organizationId || invitation.status !== 'PENDING') return null;
+      Object.assign(invitation, { status: 'REVOKED', decidedAt: at });
+      this.pushEvents(auditFor({ ...invitation }), at);
+      return { ...invitation };
+    },
+    listPending: async (organizationId) =>
+      [...this.firmInvitationMap.values()].filter((i) => i.organizationId === organizationId && i.status === 'PENDING').sort(compareByCreatedAtThenId).map((i) => ({ ...i })),
+    listPendingForEmail: async (email, at) =>
+      [...this.firmInvitationMap.values()].filter((i) => i.email === email && isLiveInvitation(i, at)).sort(compareByCreatedAtThenId).map((i) => ({ ...i })),
+    findById: async (id) => clone(this.firmInvitationMap.get(id)),
+    findByDigest: async (tokenDigest) => clone([...this.firmInvitationMap.values()].find((i) => i.tokenDigest === tokenDigest)),
+    decide: async ({ invitationId, userId, decision, at, auditFor }) => {
+      const invitation = this.firmInvitationMap.get(invitationId);
+      const person = this.people.get(userId);
+      if (!invitation || !person) return { kind: 'not_found' };
+      if (person.email !== invitation.email) return { kind: 'email_mismatch' };
+      const dead = invitationDeadState(invitation, at);
+      if (dead) return { kind: 'unusable', state: dead };
+      const organization = this.orgs.get(invitation.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      if (decision === 'decline') {
+        Object.assign(invitation, { status: 'DECLINED', decidedAt: at, decidedByUserId: userId });
+        this.pushEvents(auditFor({ ...invitation }), at);
+        return { kind: 'declined', invitation: { ...invitation } };
+      }
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const key = membershipKey(userId, invitation.organizationId);
+      const membership = this.members.get(key) ?? { userId, organizationId: invitation.organizationId, role: invitation.role, createdAt: at };
+      this.members.set(key, membership);
+      Object.assign(invitation, { status: 'ACCEPTED', decidedAt: at, decidedByUserId: userId });
+      this.pushEvents(auditFor({ ...invitation }), at);
+      return { kind: 'accepted', invitation: { ...invitation }, membership: { ...membership } };
+    },
+    signup: async (input) => {
+      const invitation = [...this.firmInvitationMap.values()].find((i) => i.tokenDigest === input.tokenDigest);
+      if (!invitation || invitationDeadState(invitation, input.at)) return { kind: 'unusable' };
+      if ([...this.people.values()].some((u) => u.email === invitation.email)) return { kind: 'account_exists' };
+      const { user, personalOrganization } = this.insertPerson({
+        email: invitation.email,
+        displayName: input.displayName,
+        passwordHash: input.passwordHash,
+        locale: invitation.locale,
+        personal: input.personal,
+        at: input.at,
+        status: 'ACTIVE',
+        emailVerifiedAt: input.at,
+      });
+      this.recordTermsAcceptance(user.id, input.terms, input.at);
+      this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, invitation: { ...invitation } }), input.at);
+      return { kind: 'created', user, personalOrganization, invitation: { ...invitation } };
+    },
+  };
+
   /** MUT-559 (ADR-245). Every method is synchronous inside, so each is one step, like a Prisma transaction. */
   readonly accountantGrants: AccountantGrantRepository = {
     invite: async (input) => {
@@ -1507,6 +1616,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const inside = (d: Date) => d.getTime() >= from.getTime() && d.getTime() < to.getTime();
       return [...this.exps.values()].some((e) => e.createdByUserId === userId && inside(e.createdAt)) || [...this.inbox.values()].some((e) => e.userId === userId && e.kind === 'EXPENSE' && inside(e.createdAt));
     },
+    expenseDaysAtLeast: async (userId, min) => new Set([...this.exps.values()].filter((e) => e.createdByUserId === userId && !e.deletedAt).map((e) => e.occurredOn)).size >= min,
     claimSend: async ({ userId, localDate, channel, at }) => {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('daily_checkin_sends.userId');
       const key = `${userId}|${localDate}|${channel}`;
@@ -1564,6 +1674,14 @@ export class MemoryLedgerStore implements LedgerStore {
         const inside = live.filter((e) => e.occurredOn >= startDate && e.occurredOn <= endDate);
         return { expenses: inside.length, withReceipt: inside.filter((e) => filed.has(e.id)).length };
       });
+    },
+    expenseEntryCounts: async (userId, organizationIds, since) => {
+      const filed = new Set([...this.expReceipts.values()].filter((r) => r.expenseId !== null && r.status === 'READY' && !r.deletedAt).map((r) => r.expenseId!));
+      const mine = [...this.exps.values()].filter((e) => organizationIds.includes(e.organizationId) && !e.deletedAt && e.createdByUserId === userId && e.createdAt >= since);
+      return {
+        byHand: mine.filter((e) => (e.captureSource ?? 'app') === 'app' && !filed.has(e.id)).length,
+        shared: mine.filter((e) => e.captureSource === 'share').length,
+      };
     },
     unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
     overdueCustomerCount: async (organizationId, today) =>
@@ -3424,6 +3542,19 @@ export class MemoryLedgerStore implements LedgerStore {
       this.members.set(key, membership);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
+    },
+    // MUT-306: single-threaded, like setRole, so the owner count can't change before the delete.
+    removeMember: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const key = membershipKey(input.userId, input.organizationId);
+      const existing = this.members.get(key) ?? null;
+      const owners = [...this.members.values()].filter((m) => m.organizationId === input.organizationId && m.role === 'OWNER').length;
+      const refusal = removeMemberRefusal(organization, input.userId, existing?.role ?? null, owners);
+      if (refusal) return refusal;
+      this.members.delete(key);
+      this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
+      return { kind: 'removed', role: existing!.role };
     },
     listOwnersOf: async (organizationIds) => {
       const wanted = new Set(organizationIds);
@@ -5674,6 +5805,12 @@ export class MemoryLedgerStore implements LedgerStore {
     async (range) => this.partnerReportFacts(range),
   );
 
+  // ---- MUT-1072 (epic MUT-1067): receipts-by-email senders ----
+  readonly receiptEmailSenders: MemoryReceiptEmailSenders = new MemoryReceiptEmailSenders(
+    (userId) => this.people.has(userId),
+    (organizationId) => this.orgs.has(organizationId),
+  );
+
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = new MemoryBillingInvoices();
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
@@ -5737,6 +5874,11 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushDeviceBySession.set(input.sessionId, { id: randomUUID(), userId: input.userId, sessionId: input.sessionId, platform: input.platform, token: input.token, environment: input.environment, createdAt: input.at, updatedAt: input.at });
     },
     removeForSession: async (sessionId) => this.pushDeviceBySession.delete(sessionId),
+    countLive: async (userId, now) =>
+      [...this.pushDeviceBySession.values()].filter((d) => {
+        const s = this.sessionsById.get(d.sessionId);
+        return d.userId === userId && s !== undefined && s.revokedAt === null && s.idleExpiresAt.getTime() > now.getTime() && s.absoluteExpiresAt.getTime() > now.getTime();
+      }).length,
     listLive: async (userId, now) =>
       [...this.pushDeviceBySession.values()]
         .filter((d) => {
@@ -5932,6 +6074,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.usage.forgetPerson(userId, deleted);
       // MUT-580: their referral goes; the ones they made keep their key; their links go (setup links lose them).
       this.partners.forgetPerson(userId);
+      // MUT-1072: the person's senders, and every sender pointing to a deleted profile.
+      this.receiptEmailSenders.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.
@@ -6368,6 +6512,41 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((n) => wanted.has(n.userId))
         .sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id))
         .map((n) => ({ ...n }));
+    },
+    pilotRecapCounts: async ({ organizationIds, from, to }) => {
+      const orgs = new Set(organizationIds);
+      const inWindow = (d: Date) => d >= from && d <= to;
+      const quick = new Set(['siri', 'widget', 'quick_action', 'share']);
+      // Receipts (row 1, 2): live, filed, uploaded in the window; one row 1 per expense or bill they are filed to.
+      const receipts = [...this.expReceipts.values()].filter((r) => orgs.has(r.organizationId) && r.deletedAt === null && r.filingStatus === 'FILED' && inWindow(r.createdAt));
+      const owners = new Set(receipts.map((r) => (r.expenseId ? `e:${r.expenseId}` : r.billId ? `b:${r.billId}` : null)).filter((k): k is string => k !== null));
+      const withReceipt = new Set([...this.expReceipts.values()].filter((r) => r.deletedAt === null && r.expenseId && r.createdAt <= to).map((r) => r.expenseId as string));
+      // Entries (row 6, 7): expenses and captured payments with no receipt and no allocation.
+      const expenses = [...this.exps.values()].filter((e) => orgs.has(e.organizationId) && e.deletedAt === null && inWindow(e.createdAt));
+      const live = [...this.allocs.values()].filter((a) => !a.releasedAt);
+      const allocated = new Set(live.map((a) => a.paymentId));
+      const captured = [...this.pays.values()].filter((x) => orgs.has(x.organizationId) && x.origin === 'CAPTURE' && x.status === 'POSTED');
+      const bare = captured.filter((x) => inWindow(x.createdAt) && !allocated.has(x.id));
+      const bareExpenses = expenses.filter((e) => !withReceipt.has(e.id));
+      const documents = [...this.issuedDocMap.values()].filter(
+        (d) => orgs.has(d.organizationId) && inWindow(d.issuedAt) && d.originalId === null && (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT' || d.docType === 'RECEIPT'),
+      );
+      const capturedIds = new Set(captured.map((x) => x.id));
+      return {
+        receipts: owners.size,
+        ai_reads: receipts.filter((r) => r.aiReadStatus === 'DONE').length,
+        allocation_api: documents.filter((d) => d.allocationSource === 'API').length,
+        supplier_allocation: expenses.filter((e) => e.allocationNumber !== null).length,
+        documents: documents.length,
+        entries: bareExpenses.length + bare.length,
+        quick_capture: expenses.filter((e) => e.captureSource && quick.has(e.captureSource)).length + bare.filter((x) => x.captureSource && quick.has(x.captureSource)).length,
+        payment_matches: live.filter((a) => capturedIds.has(a.paymentId) && orgs.has(a.organizationId) && inWindow(a.createdAt)).length,
+        conversions: [...this.convs.values()].filter((c) => orgs.has(c.organizationId) && c.deletedAt === null && inWindow(c.createdAt)).length,
+        statements_read: [...this.statementReadMap.values()].filter((r) => orgs.has(r.organizationId) && r.status === 'DONE' && inWindow(r.createdAt)).length,
+        links_sent:
+          [...this.statementLinkMap.values()].filter((l) => orgs.has(l.organizationId) && inWindow(l.createdAt)).length +
+          [...this.shareLinkMap.values()].filter((l) => orgs.has(l.organizationId) && inWindow(l.createdAt)).length,
+      };
     },
     hasLivePilot: async (userId, at) =>
       [...this.grants.values()].some((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT' && !g.revokedAt && g.expiresAt !== null && g.expiresAt > at),

@@ -191,6 +191,9 @@ describe('STORE_ACCESS', () => {
       'features.grant',
       'features.holders',
       'features.revoke',
+      // MUT-306: a firm invitation's public check and the new address's account from it, unguarded like the accountant invite.
+      'firmInvitations.findByDigest',
+      'firmInvitations.signup',
       // MUT-1093: ECB rates by day, read and cached by the books check's server code only.
       'fxDaily.get',
       'fxDaily.put',
@@ -218,8 +221,6 @@ describe('STORE_ACCESS', () => {
       // MUT-373: co-owners are added by the operator only (the pilot path; invites are MUT-306).
       'memberships.grantOwner',
       'memberships.revoke',
-      // MUT-305: a firm member's role is changed by the operator only (the pilot path).
-      'memberships.setRole',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
       'oauth.claimAssertion',
       'oauth.cleanup',
@@ -279,6 +280,10 @@ describe('STORE_ACCESS', () => {
       // MUT-780: the sender's device read and its pruning of dead tokens run on the store beneath the guard.
       'pushDevices.listLive',
       'pushDevices.removeByIds',
+      // MUT-1072: the sender's public confirm and the intake's lookups (token or address in hand); no principal reaches them through the guard.
+      'receiptEmailSenders.findByTokenDigest',
+      'receiptEmailSenders.findVerifiedByKey',
+      'receiptEmailSenders.verify',
       // MUT-56: the malware scan sweep and the operator's rescan run on the unguarded store.
       'scans.applyVerdict',
       'scans.claimNext',
