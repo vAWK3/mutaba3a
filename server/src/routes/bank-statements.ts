@@ -197,6 +197,24 @@ const StatementReadSchema = z
   })
   .openapi('StatementRead');
 
+const StatementListItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    status: z.enum(['PENDING', 'DONE', 'FAILED', 'REVIEW', 'CONFIRMED']),
+    failReason: z.string().nullable(),
+    pagesTotal: z.number().int().nullable(),
+    pagesDone: z.number().int(),
+    kind: z.enum(['card', 'bank', 'unknown']).nullable(),
+    accountTail: z.string().nullable(),
+    statementDate: z.string().nullable(),
+    rows: z.number().int().nullable().openapi({ description: 'Rows to review (read and undecided), once the read is DONE.' }),
+    expiresAt: z.string().datetime(),
+    createdAt: z.string().datetime(),
+  })
+  .openapi('StatementListItem');
+const StatementListSchema = z.object({ items: z.array(StatementListItemSchema) }).openapi('StatementList');
+const LIST_MAX = 50;
+
 const ChoiceItemSchema = z
   .object({
     rowKey: z.string().min(1).max(64),
@@ -444,6 +462,43 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       await audit(c, 'bank_statement.uploaded', id);
       await options.reader.requested(created.record);
       return c.json(await present(c, created.record), 202);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bank-statements/reads',
+      tags: ['Bank statements'],
+      summary: 'The profile’s stored statement reads, newest first (MUT-793)',
+      description: 'At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: json('The reads', StatementListSchema), ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      assertStatementRole(c);
+      const now = c.get('now')();
+      const reads = (await store.bankStatementReads.listFor(organization.id, LIST_MAX)).filter((r) => r.expiresAt > now);
+      return c.json(
+        {
+          items: reads.map((r) => ({
+            id: r.id,
+            status: r.status,
+            failReason: r.failReason,
+            pagesTotal: r.pagesTotal,
+            pagesDone: r.pagesDone,
+            kind: r.result?.kind ?? null,
+            accountTail: r.result?.accountTail ?? null,
+            statementDate: r.result?.statementDate ?? null,
+            rows: r.result ? r.result.transactions.length + (r.result.undecided?.length ?? 0) : null,
+            expiresAt: r.expiresAt.toISOString(),
+            createdAt: r.createdAt.toISOString(),
+          })),
+        },
+        200,
+      );
     },
   );
 

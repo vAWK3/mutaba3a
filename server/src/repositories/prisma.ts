@@ -5602,6 +5602,8 @@ export class PrismaLedgerStore implements LedgerStore {
           take: limit,
         })
       ).map(toStatementRead),
+    listFor: async (organizationId, limit) =>
+      (await this.prisma.bankStatementRead.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toStatementRead),
     listExpired: async (at, limit) =>
       (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
     remove: async (organizationId, id) => {

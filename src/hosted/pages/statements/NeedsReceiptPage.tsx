@@ -1,0 +1,187 @@
+import { useRef } from 'react';
+import { Link } from '@tanstack/react-router';
+import { Button } from '../../../components/ui/Button';
+import { getLocale, useLanguage } from '../../../lib/i18n/core';
+import { trackStatementEvent } from '../../analytics/portalAnalytics';
+import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { SectionTabs } from '../../components/SectionTabs';
+import { useToast } from '../../components/Toast';
+import { needsCountOf, useAttachReceipt, useNeedsReceipt, useStatementsAvailability, useWaiveReceipt } from '../../data/bankStatementQueries';
+import { useExpenseCategories } from '../../data/expenseQueries';
+import { RECEIPT_MIME_TYPES, checkReceiptFile } from '../../data/receiptFileRules';
+import { useCustomerDirectory } from '../../data/queries';
+import { useOnline } from '../../data/useOnline';
+import { DecimalAmount } from '../../format/DecimalAmount';
+import { formatDay } from '../../format/dates';
+import type { Expense, NeedsInvoiceItem } from '../../api/client';
+import { useProfile, useWriteGate } from '../../session/me';
+import { useExpensesTabs } from '../views/ExpenseGroupsList';
+import { PageHeader } from '../views/shared';
+import { canWriteStatements } from './rules';
+import './statements.css';
+
+/**
+ * Spent › Needs receipt (MUT-794 F6): the expenses a statement made that still have no receipt, newest statement month
+ * first. Attach puts the file on the existing expense (never a new one); No receipt takes it off, with Undo. Where
+ * invoicing is off, the income from a statement with no invoice is listed below. No push per item, no amounts on Home.
+ */
+
+function monthName(yyyyMm: string, language: Parameters<typeof getLocale>[0]): string {
+  const [y, m] = yyyyMm.split('-').map(Number);
+  if (!y || !m) return yyyyMm;
+  return new Intl.DateTimeFormat(getLocale(language), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+export function NeedsReceiptPage() {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const tabs = useExpensesTabs();
+  const { availability } = useStatementsAvailability(profile.id);
+  return (
+    <>
+      <PageHeader title={t('hosted.destinations.spent')} />
+      <SectionTabs {...tabs} />
+      {availability === 'checking' && <Skeleton rows={3} />}
+      {availability === 'off' && <Empty title={t('hosted.receipts.unavailable.title')} />}
+      {availability === 'on' && <NeedsBody />}
+    </>
+  );
+}
+
+function NeedsBody() {
+  const profile = useProfile();
+  const { t, language } = useLanguage();
+  const showToast = useToast();
+  const needs = useNeedsReceipt(profile.id);
+  const categories = useExpenseCategories(profile.id);
+  const customers = useCustomerDirectory(profile.id);
+  const { writable: gateOpen } = useWriteGate();
+  const online = useOnline();
+  const canWrite = canWriteStatements(profile, gateOpen);
+  const attach = useAttachReceipt(profile.id);
+  const waive = useWaiveReceipt(profile.id);
+  const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
+
+  const onAttach = (expense: Expense, file: File) => {
+    const problem = checkReceiptFile(file);
+    if (problem) return showToast(t(`hosted.receipts.errors.${problem}`, { name: file.name }));
+    attach.mutate(
+      { expenseId: expense.id, file },
+      { onSuccess: () => showToast(t('hosted.statements.needs.attached'), { tone: 'info' }), onError: () => showToast(t('hosted.statements.needs.attachFailed', { name: file.name })) },
+    );
+  };
+  const onWaive = (expense: Expense) =>
+    waive.mutate(
+      { expenseId: expense.id, waived: true },
+      {
+        onSuccess: () => {
+          trackStatementEvent('needs_receipt_waived');
+          showToast(t('hosted.statements.needs.waived'), {
+            tone: 'info',
+            action: { label: t('hosted.statements.undo'), onAction: () => waive.mutate({ expenseId: expense.id, waived: false }) },
+          });
+        },
+        onError: () => showToast(t('hosted.statements.confirmFailed')),
+      },
+    );
+
+  return (
+    <QueryView
+      queries={[needs]}
+      data={needs.data}
+      loading={<Skeleton rows={3} />}
+      isEmpty={(page) => needsCountOf(page) === 0}
+      empty={<Empty title={t('hosted.statements.needs.empty')} />}
+    >
+      {(page) => (
+        <>
+          {page.groups.map((group) => (
+            <section key={group.statementMonth} className="hp-stmt-section" aria-label={monthName(group.statementMonth, language)}>
+              <h3>{monthName(group.statementMonth, language)}</h3>
+              <ul className="hp-stmt-needs-list" aria-label={t('hosted.statements.needs.listLabel')}>
+                {group.items.map((expense) => (
+                  <NeedsRow
+                    key={expense.id}
+                    expense={expense}
+                    category={expense.categoryId ? categoryName.get(expense.categoryId) : undefined}
+                    canAct={canWrite && online}
+                    busy={attach.isPending || waive.isPending}
+                    onAttach={(file) => onAttach(expense, file)}
+                    onWaive={() => onWaive(expense)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+          {page.needsInvoice && page.needsInvoice.length > 0 && (
+            <section className="hp-stmt-section" aria-label={t('hosted.statements.needs.invoiceTitle')} data-section="needs-invoice">
+              <h3>{t('hosted.statements.needs.invoiceTitle')}</h3>
+              <ul className="hp-stmt-needs-list">
+                {page.needsInvoice.map((income) => (
+                  <InvoiceRow key={income.id} income={income} client={income.customerId ? customers.data?.get(income.customerId)?.name : undefined} profileId={profile.id} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+    </QueryView>
+  );
+}
+
+function NeedsRow({ expense, category, canAct, busy, onAttach, onWaive }: { expense: Expense; category: string | undefined; canAct: boolean; busy: boolean; onAttach: (file: File) => void; onWaive: () => void }) {
+  const { t, language } = useLanguage();
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <li className="hp-stmt-needs-item" data-testid="needs-receipt-row">
+      <div className="hp-stmt-desc">
+        <bdi dir="auto" className="hp-stmt-title">
+          {expense.title ?? expense.vendor ?? '—'}
+        </bdi>
+        <span className="hp-stmt-sub">{formatDay(expense.occurredOn, language)}</span>
+        {category && <span className="hp-stmt-sub">{category}</span>}
+        <DecimalAmount value={`-${expense.amount.replace(/^-/, '')}`} currency={expense.currency} />
+      </div>
+      {canAct && (
+        <div className="hp-stmt-actions">
+          <Button variant="primary" size="sm" disabled={busy} onClick={() => input.current?.click()}>
+            {t('hosted.statements.needs.attach')}
+          </Button>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={onWaive}>
+            {t('hosted.statements.needs.noReceipt')}
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            accept={RECEIPT_MIME_TYPES.join(',')}
+            hidden
+            data-testid="needs-receipt-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) onAttach(file);
+            }}
+          />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function InvoiceRow({ income, client, profileId }: { income: NeedsInvoiceItem; client: string | undefined; profileId: string }) {
+  const { t, language } = useLanguage();
+  return (
+    <li className="hp-stmt-needs-item">
+      <div className="hp-stmt-desc">
+        <bdi dir="auto" className="hp-stmt-title">
+          {client ?? t('hosted.statements.noClient')}
+        </bdi>
+        <span className="hp-stmt-sub">{formatDay(income.occurredOn, language)}</span>
+        <DecimalAmount value={income.amount} currency={income.currency} />
+      </div>
+      <Link to={`/p/${profileId}/payments`} className="hp-stmt-needs-link">
+        {t('hosted.statements.needs.toReceived')}
+      </Link>
+    </li>
+  );
+}

@@ -1048,23 +1048,6 @@
     "usage": {
       "toggle": "Share usage counts"
     },
-    "consentAsk": {
-      "included": "Included",
-      "neverIncluded": "Never included",
-      "usage": {
-        "title": "Share usage counts?",
-        "taken1": "When you save something",
-        "taken2": "The entry's currency",
-        "taken3": "App version and language",
-        "taken4": "Device type and system",
-        "notTaken1": "Anything you type",
-        "notTaken2": "Amounts, names, contacts",
-        "notTaken3": "Your location",
-        "notTaken4": "Who you are",
-        "accept": "Share",
-        "decline": "Don't share"
-      }
-    },
     "receiptAi": {
       "toggle": "Read receipts with AI",
       "consent": "Receipts with missing fields go to Google Cloud Vertex AI (EU).",
@@ -3461,24 +3444,6 @@
       "signInAgain": "Sign in with Malafat again, then add your passkey.",
       "signInAgainPassword": "Sign in with Malafat again, then set your password."
     },
-    "guestUpload": {
-      "hello": "Hi {firstName}",
-      "progress": "{n} of {total}",
-      "takePhoto": "Take a photo",
-      "chooseFile": "Choose a file",
-      "next": "Next",
-      "sending": "Sending",
-      "done": "Sent",
-      "dead": "This link has expired",
-      "loading": "Loading",
-      "retry": "Try again",
-      "unreachable": "Could not connect",
-      "errors": {
-        "type": "PDF, JPG, PNG or HEIC only",
-        "size": "File over 15 MB",
-        "failed": "Not sent"
-      }
-    },
     "signInCode": {
       "link": "Email me a sign-in code",
       "title": "Check your email",
@@ -5441,6 +5406,352 @@
       "changePassword": "Change password",
       "itWasMe": "It was me"
     },
+    "statements": {
+      "tab": "Statements",
+      "title": "Statements",
+      "add": "Add statement",
+      "listLabel": "Statements",
+      "drop": "Drop a statement here",
+      "dropHint": "PDF · 20 pages max",
+      "chooseFile": "Choose file",
+      "uploading": "Uploading…",
+      "reading": "Reading…",
+      "pages": "{done} of {total} pages",
+      "kindCard": "Card ••{last4}",
+      "kindBank": "Account ••{last4}",
+      "untitled": "Statement",
+      "deletesOn": "Deleted on {date}",
+      "rowsToReview": {
+        "one": "{count} row to review",
+        "other": "{count} rows to review"
+      },
+      "confirmed": "Confirmed",
+      "failed": "Couldn't read",
+      "offline": "Offline",
+      "errors": {
+        "type": "{name} isn't a PDF",
+        "size": "{name} is over 10 MB",
+        "upload": "Couldn't upload {name}"
+      },
+      "sections": {
+        "decide": "To decide",
+        "add": "To add",
+        "inBooks": "Already in your books",
+        "skipped": "Skipped",
+        "unreadable": "Couldn't read"
+      },
+      "choice": {
+        "label": "Choice",
+        "expense": "Expense",
+        "income": "Income",
+        "link": "Link to existing",
+        "skip": "Skip"
+      },
+      "why": {
+        "sign": "In or out?",
+        "own": "Between your accounts",
+        "cardTotal": "Card total",
+        "dup": "Added from {month}'s statement",
+        "refund": "Refund",
+        "malafat": "Income comes from Malafat",
+        "match": "Same purchase"
+      },
+      "noClient": "No client",
+      "clientLabel": "Client",
+      "categoryLabel": "Category",
+      "noCategory": "No category",
+      "entryLabel": "Entry",
+      "descriptionLabel": "Description",
+      "dateLabel": "Date",
+      "moneyIn": "In",
+      "moneyOut": "Out",
+      "addByHand": "Add by hand",
+      "reviewLabel": "Statement rows",
+      "totalMismatch": "Rows read: {read} · Statement says {printed}",
+      "counts": "{e} expenses · {i} income · {l} linked · {s} skipped",
+      "confirm": "Confirm",
+      "confirmFailed": "Nothing was added. Try again.",
+      "doneTitle": "Done",
+      "fileDeleted": "The statement file is deleted.",
+      "undo": "Undo",
+      "undoTooLate": "Can't undo now",
+      "back": "Back to Statements",
+      "needsReceiptN": {
+        "one": "{count} needs a receipt",
+        "other": "{count} need a receipt"
+      },
+      "select": {
+        "all": "Select all",
+        "row": "Select row",
+        "count": "{count} selected"
+      },
+      "bulk": {
+        "choice": "Set choice",
+        "category": "Set category"
+      },
+      "failure": {
+        "title": "Couldn't read this statement",
+        "unreadable": "The file isn't clear",
+        "too_large": "More than 20 pages",
+        "too_many_rows": "More than 2,000 rows",
+        "generic": "Couldn't read the file",
+        "anotherFile": "Another file"
+      },
+      "gone": "Statement not found",
+      "homeToReview": {
+        "one": "Statement · {count} row to review",
+        "other": "Statement · {count} rows to review"
+      },
+      "needs": {
+        "tab": "Needs receipt",
+        "tabCount": "Needs receipt · {count}",
+        "title": "Needs receipt",
+        "empty": "Nothing needs a receipt.",
+        "invoiceTitle": "Needs invoice",
+        "attach": "Attach",
+        "noReceipt": "No receipt",
+        "attached": "Receipt attached",
+        "waived": "Marked No receipt",
+        "attachFailed": "Couldn't attach {name}",
+        "listLabel": "Entries from statements",
+        "fromStatement": "From statement",
+        "homeGroup": "Needs receipt · {count}",
+        "toReceived": "Open Received"
+      }
+    },
+    "consentAsk": {
+      "included": "Included",
+      "neverIncluded": "Never included",
+      "usage": {
+        "title": "Share usage counts?",
+        "taken1": "When you save something",
+        "taken2": "The entry's currency",
+        "taken3": "App version and language",
+        "taken4": "Device type and system",
+        "notTaken1": "Anything you type",
+        "notTaken2": "Amounts, names, contacts",
+        "notTaken3": "Your location",
+        "notTaken4": "Who you are",
+        "accept": "Share",
+        "decline": "Don't share"
+      }
+    },
+    "guestUpload": {
+      "hello": "Hi {firstName}",
+      "progress": "{n} of {total}",
+      "takePhoto": "Take a photo",
+      "chooseFile": "Choose a file",
+      "next": "Next",
+      "sending": "Sending",
+      "done": "Sent",
+      "dead": "This link has expired",
+      "loading": "Loading",
+      "retry": "Try again",
+      "unreachable": "Could not connect",
+      "errors": {
+        "type": "PDF, JPG, PNG or HEIC only",
+        "size": "File over 15 MB",
+        "failed": "Not sent"
+      }
+    },
+    "approval": {
+      "tab": "To approve",
+      "tabCount": "To approve · {count}",
+      "title": "To approve",
+      "waiting": "Waiting for approval",
+      "rejected": "Rejected",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Reason",
+      "saveRejection": "Save rejection",
+      "cancel": "Cancel",
+      "approvedLeft": {
+        "one": "Approved. {count} left.",
+        "other": "Approved. {count} left."
+      },
+      "rejectedLeft": {
+        "one": "Rejected. {count} left.",
+        "other": "Rejected. {count} left."
+      },
+      "empty": "Nothing to approve",
+      "rejectedBanner": "Rejected: {reason}",
+      "resubmit": "Resubmit",
+      "switch": "Approve submitters' expenses",
+      "refreshed": "Showing the latest",
+      "by": "{name}",
+      "home": {
+        "title": "Expenses to approve",
+        "seeAll": "expenses to approve",
+        "count": {
+          "one": "{count} expense",
+          "other": "{count} expenses"
+        }
+      },
+      "columns": {
+        "what": "What",
+        "who": "Who",
+        "date": "Date",
+        "amount": "Amount",
+        "actions": "Decision"
+      },
+      "reasonRequired": "Say why"
+    },
+    "close": {
+      "tab": "Month close",
+      "closeMonth": "Close {month}",
+      "closeAsk": "Close {month}?",
+      "closedFlash": "{month} closed",
+      "closed": "Closed",
+      "reopen": "Reopen",
+      "reason": "Reason",
+      "reopenMonth": "Reopen {month}",
+      "review": "Review",
+      "nothing": "Nothing to close yet",
+      "refused": "{month} is closed. Ask an owner to reopen it.",
+      "refusedOwner": "{month} is closed.",
+      "home": "{month} not closed",
+      "waiting": {
+        "one": "{count} waiting for approval",
+        "other": "{count} waiting for approval"
+      }
+    },
+    "employees": {
+      "title": "Employees",
+      "add": "Add employee",
+      "empty": "No employees yet",
+      "close": "Close",
+      "back": "Profiles",
+      "columns": {
+        "name": "Name",
+        "position": "Position",
+        "documents": "Documents",
+        "status": "Status"
+      },
+      "progress": "{n} of {total}",
+      "status": {
+        "active": "Active",
+        "left": "Left"
+      },
+      "newTitle": "New employee",
+      "parts": {
+        "label": "Employee parts",
+        "documents": "Documents",
+        "payslips": "Payslips",
+        "details": "Details"
+      },
+      "field": {
+        "firstName": "First name",
+        "lastName": "Last name",
+        "idNumber": "ID or passport number",
+        "position": "Position",
+        "startOn": "Start date",
+        "endOn": "End date"
+      },
+      "save": "Save",
+      "saved": "Saved",
+      "errors": {
+        "required": "Required",
+        "date": "Not a valid date",
+        "endBeforeStart": "Before the start date",
+        "idInvalid": "Not a valid number",
+        "idTaken": "Already used by another employee",
+        "unreachable": "Could not connect. Try again",
+        "refused": "Not saved",
+        "limit": "Employee limit reached",
+        "fileType": "PDF, JPG, PNG or HEIC only",
+        "fileSize": "File over 15 MB",
+        "payslipType": "PDF only",
+        "payslipSize": "File over 5 MB",
+        "payslipMonth": "Month not accepted"
+      },
+      "group": {
+        "start": "Start of job",
+        "leaving": "Leaving"
+      },
+      "item": {
+        "pending": "Missing",
+        "uploaded": "Received",
+        "confirmed": "Confirmed",
+        "na": "Not needed",
+        "checking": "Checking file",
+        "refused": "File refused",
+        "required": "Required"
+      },
+      "action": {
+        "upload": "Upload",
+        "replace": "Replace",
+        "view": "View",
+        "confirm": "Confirm",
+        "notNeeded": "Not needed",
+        "reopen": "Reopen"
+      },
+      "by": "Added by {name}",
+      "byAccountant": "Added by your accountant",
+      "link": {
+        "send": "Send upload link",
+        "new": "New link",
+        "field": "Upload link",
+        "share": "Share",
+        "live": "Link active until {date}",
+        "expired": "Link expired",
+        "revoke": "Revoke link",
+        "revoked": "Link revoked"
+      },
+      "payslips": {
+        "empty": "No payslips yet",
+        "download": "Download",
+        "checking": "Checking file",
+        "upload": "Upload payslip",
+        "withdraw": "Withdraw",
+        "month": "Month"
+      },
+      "payroll": {
+        "tab": "Payroll",
+        "month": "Month",
+        "monthPrev": "Previous month",
+        "monthNext": "Next month",
+        "count": "{n} of {total}",
+        "filed": "Filed",
+        "missing": "Missing",
+        "notActive": "Not employed",
+        "empty": "No employees yet"
+      }
+    },
+    "ownerInvite": {
+      "checking": "Opening the invitation…",
+      "invited": "{inviter} invited you to {profile}",
+      "handoverInvited": "{inviter} asks you to take over {profile}",
+      "forAddress": "For {masked} · ends {date}",
+      "signIn": "Sign in to accept",
+      "create": "Create an account",
+      "createJoin": "Create account and join",
+      "nameLabel": "Your name",
+      "passwordLabel": "Password",
+      "title": "Join {profile}?",
+      "handoverTitle": "Take over {profile}?",
+      "handoverFact": "Billing moves to you.",
+      "signedInAs": "Signed in as {email}.",
+      "accept": "Accept",
+      "takeOver": "Take over",
+      "decline": "Decline",
+      "accepting": "Accepting…",
+      "declined": "Invitation declined",
+      "mismatchTitle": "This invitation was sent to another address",
+      "mismatchBody": "Sent to {masked}. You're signed in as {email}.",
+      "signOut": "Sign out and use another account",
+      "back": "Back to MTB3A",
+      "alreadyTitle": "You already own {profile}",
+      "endedTitle": "This invitation has ended",
+      "goneTitle": "This invitation is no longer available",
+      "askAgain": "Ask {inviter} for a new one.",
+      "askAgainNoName": "Ask for a new one.",
+      "failed": "Couldn't open the invitation.",
+      "retry": "Try again",
+      "exists": "This address already has an account. Sign in to accept.",
+      "planLimit": "Your plan has room for {n} businesses.",
+      "plans": "Plans",
+      "profileLimit": "You already own as many profiles as one person can."
+    },
     "msg": {
       "title": "Messages",
       "tabs": {
@@ -5613,48 +5924,6 @@
         "broken": "This link no longer works"
       }
     },
-    "approval": {
-      "tab": "To approve",
-      "tabCount": "To approve · {count}",
-      "title": "To approve",
-      "waiting": "Waiting for approval",
-      "rejected": "Rejected",
-      "approve": "Approve",
-      "reject": "Reject",
-      "reason": "Reason",
-      "saveRejection": "Save rejection",
-      "cancel": "Cancel",
-      "approvedLeft": {
-        "one": "Approved. {count} left.",
-        "other": "Approved. {count} left."
-      },
-      "rejectedLeft": {
-        "one": "Rejected. {count} left.",
-        "other": "Rejected. {count} left."
-      },
-      "empty": "Nothing to approve",
-      "rejectedBanner": "Rejected: {reason}",
-      "resubmit": "Resubmit",
-      "switch": "Approve submitters' expenses",
-      "refreshed": "Showing the latest",
-      "by": "{name}",
-      "home": {
-        "title": "Expenses to approve",
-        "seeAll": "expenses to approve",
-        "count": {
-          "one": "{count} expense",
-          "other": "{count} expenses"
-        }
-      },
-      "columns": {
-        "what": "What",
-        "who": "Who",
-        "date": "Date",
-        "amount": "Amount",
-        "actions": "Decision"
-      },
-      "reasonRequired": "Say why"
-    },
     "vatSummary": {
       "tab": "VAT",
       "title": "VAT for your accountant",
@@ -5686,162 +5955,6 @@
       "sales": "Sales",
       "purchases": "Purchases",
       "noVatTab": "No VAT recorded"
-    },
-    "close": {
-      "tab": "Month close",
-      "closeMonth": "Close {month}",
-      "closeAsk": "Close {month}?",
-      "closedFlash": "{month} closed",
-      "closed": "Closed",
-      "reopen": "Reopen",
-      "reason": "Reason",
-      "reopenMonth": "Reopen {month}",
-      "review": "Review",
-      "nothing": "Nothing to close yet",
-      "refused": "{month} is closed. Ask an owner to reopen it.",
-      "refusedOwner": "{month} is closed.",
-      "home": "{month} not closed",
-      "waiting": {
-        "one": "{count} waiting for approval",
-        "other": "{count} waiting for approval"
-      }
-    },
-    "employees": {
-      "title": "Employees",
-      "add": "Add employee",
-      "empty": "No employees yet",
-      "close": "Close",
-      "back": "Profiles",
-      "columns": {
-        "name": "Name",
-        "position": "Position",
-        "documents": "Documents",
-        "status": "Status"
-      },
-      "progress": "{n} of {total}",
-      "status": {
-        "active": "Active",
-        "left": "Left"
-      },
-      "newTitle": "New employee",
-      "parts": {
-        "label": "Employee parts",
-        "documents": "Documents",
-        "payslips": "Payslips",
-        "details": "Details"
-      },
-      "field": {
-        "firstName": "First name",
-        "lastName": "Last name",
-        "idNumber": "ID or passport number",
-        "position": "Position",
-        "startOn": "Start date",
-        "endOn": "End date"
-      },
-      "save": "Save",
-      "saved": "Saved",
-      "errors": {
-        "required": "Required",
-        "date": "Not a valid date",
-        "endBeforeStart": "Before the start date",
-        "idInvalid": "Not a valid number",
-        "idTaken": "Already used by another employee",
-        "unreachable": "Could not connect. Try again",
-        "refused": "Not saved",
-        "limit": "Employee limit reached",
-        "fileType": "PDF, JPG, PNG or HEIC only",
-        "fileSize": "File over 15 MB",
-        "payslipType": "PDF only",
-        "payslipSize": "File over 5 MB",
-        "payslipMonth": "Month not accepted"
-      },
-      "group": {
-        "start": "Start of job",
-        "leaving": "Leaving"
-      },
-      "item": {
-        "pending": "Missing",
-        "uploaded": "Received",
-        "confirmed": "Confirmed",
-        "na": "Not needed",
-        "checking": "Checking file",
-        "refused": "File refused",
-        "required": "Required"
-      },
-      "action": {
-        "upload": "Upload",
-        "replace": "Replace",
-        "view": "View",
-        "confirm": "Confirm",
-        "notNeeded": "Not needed",
-        "reopen": "Reopen"
-      },
-      "by": "Added by {name}",
-      "byAccountant": "Added by your accountant",
-      "link": {
-        "send": "Send upload link",
-        "new": "New link",
-        "field": "Upload link",
-        "share": "Share",
-        "live": "Link active until {date}",
-        "expired": "Link expired",
-        "revoke": "Revoke link",
-        "revoked": "Link revoked"
-      },
-      "payslips": {
-        "empty": "No payslips yet",
-        "download": "Download",
-        "checking": "Checking file",
-        "upload": "Upload payslip",
-        "withdraw": "Withdraw",
-        "month": "Month"
-      },
-      "payroll": {
-        "tab": "Payroll",
-        "month": "Month",
-        "monthPrev": "Previous month",
-        "monthNext": "Next month",
-        "count": "{n} of {total}",
-        "filed": "Filed",
-        "missing": "Missing",
-        "notActive": "Not employed",
-        "empty": "No employees yet"
-      }
-    },
-    "ownerInvite": {
-      "checking": "Opening the invitation…",
-      "invited": "{inviter} invited you to {profile}",
-      "handoverInvited": "{inviter} asks you to take over {profile}",
-      "forAddress": "For {masked} · ends {date}",
-      "signIn": "Sign in to accept",
-      "create": "Create an account",
-      "createJoin": "Create account and join",
-      "nameLabel": "Your name",
-      "passwordLabel": "Password",
-      "title": "Join {profile}?",
-      "handoverTitle": "Take over {profile}?",
-      "handoverFact": "Billing moves to you.",
-      "signedInAs": "Signed in as {email}.",
-      "accept": "Accept",
-      "takeOver": "Take over",
-      "decline": "Decline",
-      "accepting": "Accepting…",
-      "declined": "Invitation declined",
-      "mismatchTitle": "This invitation was sent to another address",
-      "mismatchBody": "Sent to {masked}. You're signed in as {email}.",
-      "signOut": "Sign out and use another account",
-      "back": "Back to MTB3A",
-      "alreadyTitle": "You already own {profile}",
-      "endedTitle": "This invitation has ended",
-      "goneTitle": "This invitation is no longer available",
-      "askAgain": "Ask {inviter} for a new one.",
-      "askAgainNoName": "Ask for a new one.",
-      "failed": "Couldn't open the invitation.",
-      "retry": "Try again",
-      "exists": "This address already has an account. Sign in to accept.",
-      "planLimit": "Your plan has room for {n} businesses.",
-      "plans": "Plans",
-      "profileLimit": "You already own as many profiles as one person can."
     }
   }
 }

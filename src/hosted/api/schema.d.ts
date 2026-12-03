@@ -28070,7 +28070,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The profile’s stored statement reads, newest first (MUT-793)
+         * @description At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The reads */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         put?: never;
         /**
          * Upload a bank or card statement to be read into its transactions (MUT-791)
@@ -51614,6 +51664,28 @@ export interface components {
             /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+        };
+        StatementList: {
+            items: components["schemas"]["StatementListItem"][];
+        };
+        StatementListItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "DONE" | "FAILED" | "REVIEW" | "CONFIRMED";
+            failReason: string | null;
+            pagesTotal: number | null;
+            pagesDone: number;
+            /** @enum {string|null} */
+            kind: "card" | "bank" | "unknown" | null;
+            accountTail: string | null;
+            statementDate: string | null;
+            /** @description Rows to review (read and undecided), once the read is DONE. */
+            rows: number | null;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         StatementChoicesRequest: {
             choices: {
