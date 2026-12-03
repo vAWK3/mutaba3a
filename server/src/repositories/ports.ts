@@ -3905,6 +3905,8 @@ export interface AccountantGrantRepository {
   invite(input: InviteAccountantInput): Promise<InviteAccountantResult>;
   /** PENDING and ACTIVE grants on the profile (REVOKED and LEFT are history), oldest first. */
   listByOrganization(organizationId: string): Promise<AccountantGrantRecord[]>;
+  /** MUT-612: grants the accountant ended themselves (LEFT) at or after `since`, newest first: the owner's quiet "left" line. */
+  listLeft(organizationId: string, since: Date): Promise<AccountantGrantRecord[]>;
   findByDigest(tokenDigest: string): Promise<AccountantGrantRecord | null>;
   /** The accountant's ACTIVE grant on the profile, if any. selectProfile's one read after a membership miss. */
   findActive(accountantUserId: string, organizationId: string): Promise<AccountantGrantRecord | null>;
