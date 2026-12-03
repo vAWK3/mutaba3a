@@ -5,10 +5,11 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { entitlementsWithFactsFor, memberProfilesForBilling, serializeEntitlement } from '../billing/coverage.js';
+import type { Entitlement } from '../billing/entitlement.js';
 import { ACCOUNTANT_PLAN_OFF, clientBooksSummaryOf, clientCapOf, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { personStanding } from '../billing/gate.js';
 import type { BusinessCapState } from '../billing/business-cap.js';
-import { currentPlanOf, FREE_PLAN } from '../billing/plans.js';
+import { currentPlanOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ownerCapForPlan } from '../billing/owner-cap.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
@@ -66,7 +67,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -177,6 +178,8 @@ export async function buildMe(
   ownerInvitesOn = false,
   /** MUT-992 (PAYROLL): `payroll` in features for a person who owns a business profile or holds an ACTIVE grant. */
   payrollOn = false,
+  /** MUT-1060 (BOOKS_CHECK): `booksCheck` in Me; off = absent. */
+  booksCheckOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -288,6 +291,8 @@ export async function buildMe(
     billingStanding: entitlements && billingGate ? personStanding([...entitlements.values()].map((e) => e.state)) : null,
     ...(planView ? { plan: planView } : {}),
     ...(receiptAi ? { receiptAi } : {}),
+    // MUT-1060 (D10): from the same billing read: full when any of the person's profiles is covered by a paid plan.
+    ...(booksCheckOn ? { booksCheck: { access: booksCheckMeAccess(billingRead ? [...billingRead.entitlements.values()] : []) } } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.
@@ -312,6 +317,15 @@ async function invitationsFor(store: LedgerStore, user: UserRecord, at: Date) {
     }),
   );
   return rows.filter((r) => r !== null);
+}
+
+/**
+ * MUT-1060 (D9, D10): `full` when any profile the person is on is covered by a paid plan (a running trial is not paid;
+ * Malafat's tenants count as paid, never metered), else `counts`. Each profile's own access: GET /v1/books-check/latest.
+ */
+function booksCheckMeAccess(entitlements: readonly Entitlement[]): 'full' | 'counts' {
+  const paid = entitlements.some((e) => e.source === 'MALAFAT' || (e.source !== 'TRIAL' && (e.state === 'ACTIVE' || e.state === 'GRACE') && e.tier !== null && PLAN_FEATURES[planOfTier(e.tier)].booksCheck));
+  return paid ? 'full' : 'counts';
 }
 
 /** MUT-731: the pick-your-business state, only while there is something to pick. */

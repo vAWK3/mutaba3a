@@ -89,6 +89,11 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
   // are under the profile's prefix).
   'inbound_emails',
+  // MUT-1060: the books check's rows (findings before their Fix-all batches and runs; also ON DELETE CASCADE).
+  'books_check_findings',
+  'books_check_fix_alls',
+  'books_check_runs',
+  'books_check_dismissals',
   // MUT-981: the accountant messages the deleted profile's owners received (their deliveries go with them; also ON DELETE CASCADE).
   'accountant_messages',
 ] as const;
@@ -168,6 +173,11 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'accountant_message_mutes.accountantUserId': 'delete',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
   'receipt_email_senders.userId': 'delete',
+  // MUT-1060: who ran a books check, applied or dismissed a finding: the rows stay with their profile, naming no one (SET NULL).
+  'books_check_runs.requestedByUserId': 'anonymize',
+  'books_check_findings.appliedByUserId': 'anonymize',
+  'books_check_dismissals.dismissedByUserId': 'anonymize',
+  'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
   // MUT-1002: the daily check-in send log.

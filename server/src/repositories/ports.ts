@@ -26,6 +26,7 @@ import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
 import type { SenderDisabledReason, SenderStatus } from '../receipt-email/senders.js';
 import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
+import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -3621,6 +3622,8 @@ export interface LedgerStore {
   planLimits: PlanLimitsRepository;
   /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
   fxDaily: FxDailyRateRepository;
+  /** MUT-1060 (ADR-422): books-check runs, their findings and the dismissals. */
+  booksCheck: BooksCheckRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
@@ -7727,6 +7730,96 @@ export interface FxDailyRateRepository {
   get(date: string, base: string, quote: string): Promise<FxDailyRateRecord | null>;
   /** Insert or replace one (date, base, quote); the same published rate written twice changes nothing. */
   put(record: FxDailyRateRecord): Promise<void>;
+}
+
+// ---- MUT-1060 (epic MUT-1055, ADR-422): the books check ----
+
+/** What one run reads of a profile (plan D2); snapshot.ts turns it into the engine's pure `Snapshot`. */
+export interface BooksCheckSnapshotRows {
+  /**
+   * Live READY receipts: every To-review one, every one created at or after `receiptsCreatedSince` (copies and pairs),
+   * and every one on an expense in the window (so an expense's receipts are all known).
+   */
+  receipts: ExpenseReceiptRecord[];
+  /** Live expenses dated on or after `expensesFrom`. */
+  expenses: ExpenseRecord[];
+  /** Live conversions dated on or after `conversionsFrom`. */
+  conversions: ConversionRecord[];
+  /** The profile's vendors, each with its names' keys. */
+  vendors: Array<{ id: string; registrationKey: string | null; lastCategoryId: string | null; nameKeys: string[] }>;
+}
+
+export interface BooksCheckSnapshotBounds {
+  expensesFrom: IsoDate;
+  conversionsFrom: IsoDate;
+  receiptsCreatedSince: Date;
+}
+
+export interface BooksCheckRunRecord {
+  id: string;
+  organizationId: string;
+  trigger: RunTrigger;
+  uploadBatchId: string | null;
+  status: RunStatus;
+  engineVersion: number;
+  /** Null while RUNNING, and on a FAILED run. */
+  counts: RunCounts | null;
+  startedAt: Date;
+  finishedAt: Date | null;
+  requestedByUserId: string | null;
+}
+
+export interface BooksCheckFindingRecord {
+  id: string;
+  runId: string;
+  organizationId: string;
+  rule: Rule;
+  confidence: Confidence;
+  subjectKey: string;
+  dataFingerprint: string;
+  subjectOn: IsoDate | null;
+  refs: FindingRefs;
+  action: FindingAction;
+  actionArgs: Finding['actionArgs'];
+  status: FindingStatus;
+  appliedAt: Date | null;
+  appliedByUserId: string | null;
+  fixAllId: string | null;
+}
+
+export interface StartBooksCheckRunInput {
+  organizationId: string;
+  trigger: RunTrigger;
+  uploadBatchId: string | null;
+  engineVersion: number;
+  requestedByUserId: string | null;
+  startedAt: Date;
+}
+
+export interface BooksCheckRepository {
+  /** One profile's rows for a run, in a few indexed reads (no row per row). */
+  snapshot(organizationId: string, bounds: BooksCheckSnapshotBounds): Promise<BooksCheckSnapshotRows>;
+  /** The profile's dismissed subjects and the fingerprint each was dismissed at. */
+  dismissals(organizationId: string): Promise<Array<{ subjectKey: string; dataFingerprint: string }>>;
+  /**
+   * Begin a run, one at a time per profile (under the profile's advisory lock in Postgres): a RUNNING run started after
+   * `staleBefore` is returned as it is (`created: false`); an older RUNNING one is a run that died and becomes FAILED. With
+   * `uploadBatchId`, a run that batch already has (any status) is returned instead (one run per batch, unique index).
+   */
+  startRun(input: StartBooksCheckRunInput, staleBefore: Date): Promise<{ run: BooksCheckRunRecord; created: boolean }>;
+  /**
+   * In one transaction: the run's findings are inserted OPEN, the OPEN findings of the profile's earlier runs become
+   * STALE, and the run becomes DONE with its counts. Null when the run is not RUNNING (it was given up on meanwhile).
+   */
+  finishRun(runId: string, findings: readonly Finding[], counts: RunCounts, finishedAt: Date): Promise<BooksCheckRunRecord | null>;
+  /** RUNNING → FAILED; the profile's earlier findings stay as they were. */
+  failRun(runId: string, finishedAt: Date): Promise<void>;
+  /** The newest DONE run and its OPEN findings (by rule, then subjectKey); null before the first one. */
+  latest(organizationId: string): Promise<{ run: BooksCheckRunRecord; findings: BooksCheckFindingRecord[] } | null>;
+  /** The newest run of the profile in any status (a RUNNING one included), for "is one running". */
+  newestRun(organizationId: string): Promise<BooksCheckRunRecord | null>;
+  /** OPEN findings of the newest DONE run that name any of these receipts (the receipts' `checks`). */
+  openFindingsForReceipts(organizationId: string, receiptIds: readonly string[]): Promise<BooksCheckFindingRecord[]>;
 }
 
 // ---- MUT-1073 (epic MUT-1067, ADR-390): receipts by email, the intake ----

@@ -1,0 +1,163 @@
+import type { IsoDate } from '../dates.js';
+
+/**
+ * MUT-1060 (epic MUT-1055, ADR-422): the books check's shapes. The engine reads a `Snapshot` (plain data, no Prisma) and
+ * returns `Finding`s; the run layer (run.ts) stores them. Plan: `.claude/designs/mut-1055/plan.md` D1–D5.
+ */
+
+/** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
+export const ENGINE_VERSION = 1;
+
+export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'] as const;
+export type Rule = (typeof RULES)[number];
+
+/** Plan D3: EXACT only when nothing else could be meant; everything else is SUGGESTED, one at a time. */
+export type Confidence = 'EXACT' | 'SUGGESTED';
+
+export type FindingAction =
+  /** R1: delete the other copies of one file (`keepReceiptId`, `deleteReceiptIds`). */
+  | 'DELETE_COPY'
+  /** R2: file the receipts of one payment onto one expense (`expenseId` null: file both when one is approved). */
+  | 'FILE_TOGETHER'
+  /** R3: open the receipt's review. */
+  | 'REVIEW'
+  /** R4: attach a receipt to the expense. */
+  | 'ADD_RECEIPT'
+  /** R5: file the receipt onto the expense. */
+  | 'FILE_ONTO'
+  /** R6: delete the extra expense of a pair (`keepExpenseId`, `deleteExpenseId`). */
+  | 'DELETE_EXTRA'
+  /** R7: set one field of an expense (`field`, `value`). */
+  | 'SET_FIELD'
+  /** R7: open the expense (nothing to suggest for the field). */
+  | 'OPEN_EXPENSE';
+
+export const FINDING_STATUSES = ['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE'] as const;
+export type FindingStatus = (typeof FINDING_STATUSES)[number];
+
+export const RUN_TRIGGERS = ['BATCH', 'ON_DEMAND', 'MONTH_CLOSE'] as const;
+export type RunTrigger = (typeof RUN_TRIGGERS)[number];
+export type RunStatus = 'RUNNING' | 'DONE' | 'FAILED';
+
+/** How an amount matched (plan D3): the first three can be EXACT, the last two never. */
+export type AmountMatch = 'exact' | 'conversion' | 'notes' | 'slip' | 'fx';
+
+export interface Candidate {
+  expenseId: string;
+  /** Higher is better (amount kind, then date distance, then vendor). Rounded to 3 places so runs compare equal. */
+  score: number;
+  amountMatch: AmountMatch;
+}
+
+export interface FindingRefs {
+  receiptIds: string[];
+  expenseIds: string[];
+  candidates: Candidate[];
+}
+
+export interface Finding {
+  rule: Rule;
+  confidence: Confidence;
+  /** Stable across runs: `R5:r:<receiptId>:e:<expenseId>`, `R1:<sha>`… */
+  subjectKey: string;
+  /** sha256 of the involved records' `id:version` list (fingerprint.ts). */
+  dataFingerprint: string;
+  /** The day the finding is about (the receipt's date, else its upload day; the expense's date), for the month counts. */
+  subjectOn: IsoDate | null;
+  refs: FindingRefs;
+  action: FindingAction;
+  /** Ids and field values only; read by apply (MUT-1094). Never logged. */
+  actionArgs: Record<string, string | number | string[] | null>;
+}
+
+/** What the engine reads of a receipt: `approved ?? suggested`, a blank field is unknown, never a mismatch (plan D2). */
+export interface SnapReceipt {
+  id: string;
+  version: number;
+  filingStatus: 'TO_REVIEW' | 'FILED';
+  expenseId: string | null;
+  /** Filed to a bill (MUT-308): never a probe, never a candidate's receipt. */
+  billId: string | null;
+  receivedOn: IsoDate;
+  /** ISO timestamp, for "keep the oldest". */
+  createdAt: string;
+  contentSha256: string | null;
+  date: IsoDate | null;
+  time: string | null;
+  totalMinor: bigint | null;
+  currency: string | null;
+  vendorName: string | null;
+  registrationNo: string | null;
+  documentNumber: string | null;
+  vatMinor: bigint | null;
+  vatRateBasisPoints: number | null;
+}
+
+export interface SnapExpense {
+  id: string;
+  version: number;
+  occurredOn: IsoDate;
+  occurredTime: string | null;
+  amountMinor: bigint;
+  currency: string;
+  vendor: string | null;
+  vendorId: string | null;
+  categoryId: string | null;
+  notes: string | null;
+  vatTreatment: string | null;
+  /** MUT-308: posted by a bill payment, read-only (excluded from R4–R7). */
+  billPosted: boolean;
+  /** MUT-1135: marked "No receipt" (excluded from R4). */
+  receiptWaived: boolean;
+  /** Live READY receipts on it. */
+  receiptIds: string[];
+  createdAt: string;
+}
+
+export interface SnapConversion {
+  id: string;
+  version: number;
+  occurredOn: IsoDate;
+  amountMinor: bigint;
+  currency: string;
+  toAmountMinor: bigint;
+  toCurrency: string;
+}
+
+export interface SnapVendor {
+  id: string;
+  registrationKey: string | null;
+  /** `vendorNameKey` of the canonical name and every alias. */
+  nameKeys: string[];
+  lastCategoryId: string | null;
+}
+
+export interface Snapshot {
+  organizationId: string;
+  /** R4 and R7's VAT check run on business profiles only. */
+  business: boolean;
+  /** Today in the profile's timezone. */
+  today: IsoDate;
+  receipts: SnapReceipt[];
+  expenses: SnapExpense[];
+  conversions: SnapConversion[];
+  vendors: SnapVendor[];
+  /** Units of `to` per 1 `from` on a day, keyed `date|from|to` (fx-history.ts `fxPairKey`), fetched before the run. */
+  fxRates: ReadonlyMap<string, number>;
+  /** Dismissed subjects with the fingerprint they were dismissed at. */
+  dismissals: ReadonlyMap<string, string>;
+}
+
+export interface EngineResult {
+  findings: Finding[];
+  /** Findings a dismissal suppressed (same subject, same fingerprint). */
+  suppressed: number;
+}
+
+export interface RunCounts {
+  byRule: Record<Rule, number>;
+  exact: number;
+  suggested: number;
+  /** FX pairs with no rate in hand (fetch failed or the budget ran out): their FX candidates were skipped. */
+  fxSkipped: number;
+}

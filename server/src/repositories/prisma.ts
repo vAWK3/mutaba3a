@@ -15,6 +15,7 @@ import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
+import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
@@ -1325,6 +1326,9 @@ export class PrismaLedgerStore implements LedgerStore {
    */
   /** MUT-950 (AC7): the rows, read at most once a minute; this process's own change drops the cache at once. */
   private readonly planLimitRows: CachedRows;
+
+  /** MUT-1060 (ADR-422): books-check runs, findings and dismissals. */
+  readonly booksCheck = prismaBooksCheck(() => this.prisma);
 
   /** MUT-1093: past ECB rates; `rate` leaves as the canonical 8-decimal string, never a float. */
   readonly fxDaily: FxDailyRateRepository = {

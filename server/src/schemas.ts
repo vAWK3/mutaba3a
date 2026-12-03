@@ -1975,6 +1975,13 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
+    /**
+     * MUT-1060 (epic MUT-1055, D10): the books check, present only while this server has it (BOOKS_CHECK). `full`: some
+     * profile of the person's is on a paid plan (Solo, Business, Firm; a running trial is not paid), so its findings and
+     * fixes open; `counts`: counts and the upgrade teaser only. Each profile's own access is in GET
+     * /v1/books-check/latest. Views show no books-check entry point while this is absent. Additive since 1.282.0-mut1060.
+     */
+    booksCheck: z.object({ access: z.enum(['full', 'counts']) }).optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
     /**
@@ -5248,7 +5255,35 @@ export const VendorSuggestionSchema = z
 export const VendorSuggestionListSchema = z.object({ items: z.array(VendorSuggestionSchema) }).openapi('VendorSuggestionList');
 
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
+// ---- MUT-1060 (epic MUT-1055, ADR-422): the books check ----
+
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality',
+});
+export const BooksCheckActionSchema = z
+  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE'])
+  .openapi('BooksCheckAction');
+export const BooksCheckCandidateSchema = z
+  .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
+  .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT.' });
+
+/** What a receipt carries of the latest report: the full finding with full access, the rule alone with counts access. */
+export const ReceiptCheckSchema = z
+  .object({
+    rule: BooksCheckRuleSchema,
+    findingId: z.string().uuid().optional(),
+    confidence: z.enum(['EXACT', 'SUGGESTED']).optional(),
+    action: BooksCheckActionSchema.optional(),
+    candidates: z.array(BooksCheckCandidateSchema).optional(),
+  })
+  .openapi('ReceiptCheck', { description: 'MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only.' });
+
+const receiptChecks = {
+  checks: z.array(ReceiptCheckSchema).optional().openapi({ description: 'MUT-1060: the latest books check\'s open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.282.0-mut1060.' }),
+};
+
 export const ReceiptDetailSchema = ExpenseReceiptSchema.extend({
+  ...receiptChecks,
   vendorDefaults: ReceiptVendorDefaultsSchema.nullable(),
   allocationNumberExpected: z.boolean().openapi({
     description: 'MUT-557: on a profile with firm features, what was read is an ILS invoice with VAT at or above the allocation threshold and no allocation number was read: a client marks the field as needed. Since 1.106.0-mut557.',
@@ -5439,6 +5474,7 @@ export const LinkedExpenseSummarySchema = z
   .openapi('LinkedExpenseSummary');
 
 export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
+  ...receiptChecks,
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
 }).openapi('ReceiptListItem');
 

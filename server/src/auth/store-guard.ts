@@ -827,6 +827,19 @@ export const STORE_ACCESS: StoreAccess = {
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
   fxDaily: { get: 'operator', put: 'operator' },
+  // MUT-1060 (ADR-422): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
+  // bookkeeping, not ledger data, so starting and finishing a run is `control` (an accountant may run a client's check;
+  // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
+  booksCheck: {
+    snapshot: { read: 'expenses' },
+    dismissals: { read: 'expenses' },
+    startRun: 'control',
+    finishRun: 'control',
+    failRun: 'control',
+    latest: { read: 'expenses' },
+    newestRun: { read: 'expenses' },
+    openFindingsForReceipts: { read: 'expenses' },
+  },
   planLimits: {
     rows: 'read',
     apply: 'operator',
