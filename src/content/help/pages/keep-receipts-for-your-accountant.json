@@ -32,16 +32,16 @@
       "ordered": true,
       "items": [
         {
-          "ar": "صوّر الإيصال حين تتسلمه. تمسحه «متابعة» بالهاتف ويُحفظ مع المصروف. راجع «كيف أمسح إيصالًا بالهاتف؟».",
-          "en": "Photograph the receipt when you get it. MTB3A scans it on your phone and saves it with the expense. See \"How do I scan a receipt with my phone?\""
+          "ar": "صوّر الإيصال حين تتسلمه. تمسحه «متابعة» بالهاتف ويُحفظ مع المصروف.",
+          "en": "Photograph the receipt when you get it. MTB3A scans it on your phone and saves it with the expense."
         },
         {
-          "ar": "سجّل المصروف الذي لا إيصال له. رسالة البنك تكفي لبدء المصروف. راجع «كيف أسجل مصروفًا من رسالة البنك؟».",
-          "en": "Log the expense that has no receipt. A bank text is enough to start one. See \"How do I log an expense from a bank text?\""
+          "ar": "سجّل المصروف الذي لا إيصال له. رسالة البنك تكفي لبدء المصروف.",
+          "en": "Log the expense that has no receipt. A bank text is enough to start one."
         },
         {
-          "ar": "أرسل الفترة لمحاسبك دفعة واحدة. تقرير بالمصاريف والدخل وملخص، وإيصالات الفترة في ملف مضغوط. راجع «كيف أرسل تقرير الفترة إلى محاسبي؟».",
-          "en": "Send the period to your accountant in one go. A report with expenses, income and a summary, and the period's receipts in one zip. See \"How do I send a period to my accountant?\""
+          "ar": "أرسل الفترة لمحاسبك دفعة واحدة: تقرير بالمصاريف والدخل وملخص، وإيصالات الفترة في ملف مضغوط.",
+          "en": "Send the period to your accountant in one go: a report with expenses, income and a summary, and the period's receipts in one zip."
         }
       ]
     },

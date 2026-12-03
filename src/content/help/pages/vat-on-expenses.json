@@ -12,14 +12,73 @@
     "en": "VAT on expenses: what proves it?"
   },
   "description": {
-    "ar": "ما تسجله «متابعة» عن ضريبة القيمة المضافة في المصروف، وأي مستند يُحفظ معه، ومتى يلزم رقم التخصيص.",
-    "en": "What MTB3A records about VAT on an expense, which document to keep with it, and when an allocation number is needed."
+    "ar": "ما الذي تحتفظ به لتثبت ضريبة القيمة المضافة على مصروف، وكيف تسجّلها في «متابعة».",
+    "en": "What to keep to support the VAT on an expense, and how to record it in MTB3A."
   },
   "lead": {
-    "ar": "لتثبت ضريبة المدخلات على مصروف يلزمك مستند من المورّد يبيّن الضريبة. وقد يلزم أن تحمل الفاتورة الضريبية رقم تخصيص. شروط الخصم تحددها سلطة الضرائب، ويؤكدها لك محاسبك.",
-    "en": "To support input VAT on an expense you need a document from the supplier that shows the VAT. A tax invoice may also need to carry an allocation number. The conditions for the deduction are set by the Tax Authority; your accountant confirms them."
+    "ar": "لتثبت ضريبة القيمة المضافة على مصروف تحتاج إلى المستند الصادر من المورّد، وفي بعض الحالات إلى رقم تخصيص عليه.",
+    "en": "To support the VAT on an expense you need the document the vendor issued, and in some cases an allocation number on it."
   },
   "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما تحتفظ به",
+        "en": "What to keep"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "الفاتورة الضريبية أو الإيصال الذي سلّمه لك المورّد، كاملًا وواضحًا.",
+          "en": "The tax invoice or receipt the vendor gave you, complete and legible."
+        },
+        {
+          "ar": "رقم التخصيص على الفاتورة حين تتطلبه سلطة الضرائب. دونه قد لا تستطيع استرداد الضريبة.",
+          "en": "The allocation number on the invoice when the Tax Authority requires one. Without it you may not be able to claim the VAT back."
+        }
+      ]
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "متى يلزم رقم التخصيص ومن أي مبلغ تحدده سلطة الضرائب. راجع «متى يلزم رقم التخصيص؟».",
+        "en": "When an allocation number is required, and from what amount, is set by the Tax Authority. See \"When is an allocation number required?\""
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "كيف تسجّلها في «متابعة»",
+        "en": "How to record it in MTB3A"
+      }
+    },
+    {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+        {
+          "ar": "افتح المصروف وأضِف ضريبة القيمة المضافة: اختر المعاملة الضريبية ثم المبلغ قبل الضريبة والضريبة.",
+          "en": "Open the expense and add VAT: choose the treatment, then the net amount and the VAT."
+        },
+        {
+          "ar": "أدخل رقم التخصيص إن كان على الفاتورة. يقبل «متابعة» تسع خانات فقط.",
+          "en": "Enter the allocation number if the invoice has one. MTB3A accepts nine digits only."
+        },
+        {
+          "ar": "إن ظهرت علامة «لا يوجد رقم تخصيص» فالمصروف يحتاج إلى رقم: اطلبه من المورّد وأضِفه.",
+          "en": "If the No allocation number tag shows, the expense needs one: ask the vendor for it and add it."
+        }
+      ]
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "هذه الصفحة لا تغني عن محاسبك: هو من يقرر ما يُخصم.",
+        "en": "This page doesn't replace your accountant: they decide what is deducted."
+      }
+    },
     {
       "kind": "h2",
       "text": {
@@ -61,25 +120,11 @@
         "ar": "إن احتاجت فاتورة المورّد رقم تخصيص ولم يكن مسجلًا، يعرض «متابعة» تنبيه «لا يوجد رقم تخصيص. قد لا تتمكّن من استرداد ضريبة القيمة المضافة بدونه». يتكوّن الرقم من تسع خانات. وللحد وتاريخه راجع «متى يلزم رقم التخصيص؟».",
         "en": "If the supplier's invoice needs an allocation number and none is recorded, MTB3A shows \"No allocation number. You may not be able to claim back the VAT without it.\" The number has nine digits. For the threshold and its date, see \"When is an allocation number required?\""
       }
-    },
-    {
-      "kind": "h2",
-      "text": {
-        "ar": "الاحتفاظ",
-        "en": "Keeping it"
-      }
-    },
-    {
-      "kind": "p",
-      "text": {
-        "ar": "احتفظ بصورة المستند مع المصروف حين تتسلمه. راجع «كيف أحفظ الإيصالات لمحاسبي؟».",
-        "en": "Keep the photo of the document with the expense when you receive it. See \"How do I keep receipts for my accountant?\""
-      }
     }
   ],
   "sources": [
     {
-      "url": "https://www.gov.il/en/service/request-assignment-number-for-tax-invoice",
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
       "label": {
         "ar": "صفحة سلطة الضرائب",
         "en": "The Tax Authority's page"
@@ -90,6 +135,7 @@
   "citesRule": true,
   "related": [
     "keep-receipts-for-your-accountant",
+    "accountant-access",
     "allocation-number-when-required"
   ]
 }

@@ -44,8 +44,8 @@
         "he": "האם הפרופיל מחובר לרשות המסים?"
       },
       "a": {
-        "ar": "إن احتاجت الفاتورة رقمًا ولم يكن الملف مرتبطًا، يتعذّر الطلب التلقائي. اربط الملف، أو اطلب الرقم من موقع السلطة وأدخله. الخطوات في «الربط بسلطة الضرائب».",
-        "en": "If the invoice needs a number and the profile isn't connected, the automatic request can't run. Connect the profile, or request the number on the Authority's site and enter it. The steps are in \"Connect to the Tax Authority\"",
+        "ar": "إن احتاجت الفاتورة رقمًا ولم يكن الملف مرتبطًا، يتعذّر الطلب التلقائي. اربط الملف، أو اطلب الرقم من موقع السلطة وأدخله.",
+        "en": "If the invoice needs a number and the profile isn't connected, the automatic request can't run. Connect the profile, or request the number on the Authority's site and enter it.",
         "he": "אם החשבונית זקוקה למספר והפרופיל אינו מחובר, הבקשה האוטומטית אינה יכולה לפעול. מחברים את הפרופיל, או מבקשים את המספר באתר הרשות ומזינים אותו."
       }
     },
@@ -68,8 +68,8 @@
         "he": "האם מספר החשבונית השתנה?"
       },
       "a": {
-        "ar": "إن أصدرتَ فاتورة أخرى بعد أن طلبتَ الرقم يدويًا، قد يتغير رقم فاتورتك. يظهر في هذه الحالة «اطلب رقم التخصيص من جديد لرقم الفاتورة …». اطلبه من جديد لرقم الفاتورة الجديد وأدخله.",
-        "en": "If another document was issued after you requested the number by hand, your invoice's number can change. MTB3A then says \"Request the allocation number again for invoice number …\". Request it again for the new invoice number and enter it.",
+        "ar": "إن أصدرتَ فاتورة أخرى بعد أن طلبتَ الرقم يدويًا، قد يتغير رقم فاتورتك. اطلب الرقم من جديد لرقم الفاتورة الجديد وأدخله.",
+        "en": "If another document was issued after you requested the number by hand, your invoice's number can change. Request it again for the new invoice number and enter it.",
         "he": "אם הוצא מסמך אחר אחרי שהמספר התבקש ידנית, מספר החשבונית עשוי להשתנות. יש לבקש מספר הקצאה מחדש עבור מספר החשבונית החדש ולהזין אותו."
       }
     },
@@ -100,7 +100,7 @@
   ],
   "sources": [
     {
-      "url": "https://www.gov.il/en/service/request-assignment-number-for-tax-invoice",
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
       "label": {
         "ar": "صفحة سلطة الضرائب",
         "en": "The Tax Authority's page",
@@ -113,6 +113,7 @@
   "related": [
     "allocation-number-when-required",
     "tax-authority",
-    "which-document-when"
+    "which-document-when",
+    "what-is-an-allocation-number"
   ]
 }
