@@ -45,6 +45,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: 'https://portal.example.test/client-books' },
   'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: 'https://portal.example.test/sign-in', reminder: false },
   'vat-period-accountant-digest': { ended: 4, deskLink: 'https://portal.example.test/client-books' },
+  'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: 'https://portal.example.test/verify-sender#t=tok_ABCdef', hours: 72 },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   // MUT-618: a sign-in code, typed, never a link.
   'sign-in-code': { code: '482913', validMinutes: 10 },
@@ -103,6 +104,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   // MUT-782: the period's months and the filing day (a calendar day, never a money date), and the digest's count.
   'vat-period-client': [mailDay({ year: 2026, month: 11, day: 15 }, 'en'), mailDay({ year: 2026, month: 11, day: 15 }, 'ar'), '2026'],
   'vat-period-accountant-digest': ['4'],
+  // MUT-1072: how many hours the verification link works.
+  'receipt-sender-verify': ['72'],
   // MUT-618 (ADR-256 D8): the code itself and its ten minutes; a code, never an amount or a date.
   'sign-in-code': ['482913', '10'],
   // MUT-710 (ADR-274 D5): the same as the sign-in code.
@@ -345,6 +348,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'accountant-unclaimed-digest': { en: '7 clients haven’t claimed their MTB3A accounts', ar: '7 من عملائك لم يستلموا حساباتهم في متابعة بعد' },
   'vat-period-client': { en: 'All receipts for September – October 2026 sent?', ar: 'هل أُرسلت كل إيصالات أيلول – تشرين الأول 2026؟' },
   'vat-period-accountant-digest': { en: 'VAT periods ended for 4 clients', ar: 'انتهت فترة ضريبة القيمة المضافة لـ4 من عملائك' },
+  'receipt-sender-verify': { en: 'Confirm basel@studio.example for MTB3A receipts', ar: 'أكِّد basel@studio.example لإيصالات متابعة' },
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
 };
 const tagsOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => m[0]);
@@ -471,7 +475,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify')) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });

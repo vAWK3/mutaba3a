@@ -413,7 +413,14 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
-## MUT-306: firm invitations, members and roles (API 1.260.0-mut306, ADR-099 amendment "invites")
+## MUT-1072: receipts-by-email senders (API 1.260.0-mut1072, epic MUT-1067)
+
+- Migration `20261203180000_mut1072_receipt_email_senders` (one new table, additive). Runs with the server deploy.
+- `EMAIL_RECEIPTS` stays unset (off) in production until MUT-1080 stage 1; with it off every `/v1/receipt-email` route answers 404. `EMAIL_RECEIPTS_ALL_PAID` is stage 3 only.
+- New plan-limit field `emailReceiptsPerMonth` (code defaults Starter 0, Solo 50, Business 200, Firm 1000); the operator console's plan-limits table needs its label (portal follow-up with MUT-1075).
+- No DNS, Cloudflare or mail-route change here: those are MUT-1073 / MUT-1080, on Basel's go.
+
+## MUT-306: firm invitations, members and roles (API 1.261.0-mut306, ADR-099 amendment "invites")
 - **Migration** `20261203180000_mut306_firm_invitations` (additive: enum `FirmInvitationStatus`, table `firm_invitations`). Deploys with the API; an old revision never reads it.
 - **Portal route** `/firm-invite#<token>` is the invite mail's link; the page is MUT-1130. Until it ships, a mailed invite opens the portal's not-found page: ship the server and MUT-1130 together, or invite nobody before it.
 - **No flag, no env var.** `PLAN_LIMITS.members` (firm 5) is the code default; the operator can change it in Plan limits.

@@ -134,6 +134,8 @@ const selfService = {
   starterPlan: config.STARTER_PLAN,
   // MUT-737 (ADR-289): every verified sign-up opens at once; the review and its digest are retired.
   openSignup: config.OPEN_SIGNUP,
+  // MUT-1072: the doors say receipts by email is open to every paid account (stage 3).
+  emailReceipts: config.EMAIL_RECEIPTS && config.EMAIL_RECEIPTS_ALL_PAID,
   // MUT-1044 (ADR-378): the phone's Create an account; its per-day limiters are built here so the timer below prunes them.
   deviceSignup: config.DEVICE_SIGNUP,
   // MUT-1045 (ADR-378 §9): the create ask's Turnstile check; config refuses it without DEVICE_SIGNUP and a secret.
@@ -291,6 +293,8 @@ const app = createApp({
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
+  // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
+  emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
   reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },
   partnerProgram: { on: config.PARTNER_PROGRAM, attributeProvisioned: config.PARTNER_ATTRIBUTE_PROVISIONED, attributePilot: config.PARTNER_ATTRIBUTE_PILOT },
   malafatDelegation: config.MALAFAT_DELEGATION,

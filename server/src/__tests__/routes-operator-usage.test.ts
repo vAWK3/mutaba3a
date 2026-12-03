@@ -56,7 +56,7 @@ describe('Operator › Usage (MUT-735)', () => {
     const { h, op, near, capped } = await seeded();
     const nearBody = await read(await get(h, '/v1/operator/usage/people?filter=near', op.token));
     expect(nearBody.items).toEqual([
-      { subjectKey: `user:${near.id}`, userId: near.id, email: near.email, name: 'Basel Sader', plan: 'solo', meters: [{ meter: 'documents', used: 41, limit: 50, level: 'near' }, { meter: 'scans', used: 0, limit: 100, level: 'ok' }, { meter: 'ai_reads', used: 0, limit: 100, level: 'ok' }] },
+      { subjectKey: `user:${near.id}`, userId: near.id, email: near.email, name: 'Basel Sader', plan: 'solo', meters: [{ meter: 'documents', used: 41, limit: 50, level: 'near' }, { meter: 'scans', used: 0, limit: 100, level: 'ok' }, { meter: 'ai_reads', used: 0, limit: 100, level: 'ok' }, { meter: 'email_receipts', used: 0, limit: 50, level: 'ok' }] },
     ]);
     const cappedBody = await read(await get(h, '/v1/operator/usage/people?filter=capped&plan=solo', op.token));
     expect(cappedBody.items.map((i: { userId: string }) => i.userId)).toEqual([capped.id]);
@@ -73,8 +73,8 @@ describe('Operator › Usage (MUT-735)', () => {
     await record(h, `user:${near.id}`, 2, { organizationId: profile, kind: 'SCAN', detail: 'EXPENSE' });
     const body = await read(await get(h, `/v1/operator/accounts/${near.id}/usage`, op.token));
     expect(body.months.map((m: { month: string }) => m.month)).toEqual(['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10']);
-    expect(body.months[5]).toEqual({ month: '2026-10', plan: 'solo', meters: [{ meter: 'documents', used: 41, limit: 50, level: 'near' }, { meter: 'scans', used: 2, limit: 100, level: 'ok' }, { meter: 'ai_reads', used: 0, limit: 100, level: 'ok' }] });
-    expect(body.months[0]).toEqual({ month: '2026-05', plan: 'none', meters: [{ meter: 'documents', used: 0, limit: null, level: 'ok' }, { meter: 'scans', used: 0, limit: null, level: 'ok' }, { meter: 'ai_reads', used: 0, limit: null, level: 'ok' }] });
+    expect(body.months[5]).toEqual({ month: '2026-10', plan: 'solo', meters: [{ meter: 'documents', used: 41, limit: 50, level: 'near' }, { meter: 'scans', used: 2, limit: 100, level: 'ok' }, { meter: 'ai_reads', used: 0, limit: 100, level: 'ok' }, { meter: 'email_receipts', used: 0, limit: 50, level: 'ok' }] });
+    expect(body.months[0]).toEqual({ month: '2026-05', plan: 'none', meters: [{ meter: 'documents', used: 0, limit: null, level: 'ok' }, { meter: 'scans', used: 0, limit: null, level: 'ok' }, { meter: 'ai_reads', used: 0, limit: null, level: 'ok' }, { meter: 'email_receipts', used: 0, limit: null, level: 'ok' }] });
     const own = body.profiles.find((p: { organizationId: string | null }) => p.organizationId === profile);
     expect(own.name).toBeTruthy();
     expect(own.months[5]).toEqual({ month: '2026-10', documents: 0, scans: 2, other: 0 });

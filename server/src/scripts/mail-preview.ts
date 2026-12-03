@@ -57,6 +57,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
   'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: SAMPLE_SIGN_IN, reminder: false },
   'vat-period-accountant-digest': { ended: 4, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
+  'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/verify-sender#t=sample`, hours: 72 },
   'daily-checkin': { variant: 1, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/capture`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off#tok` },
   // MUT-618
   'sign-in-code': { code: '482913', validMinutes: 10 },

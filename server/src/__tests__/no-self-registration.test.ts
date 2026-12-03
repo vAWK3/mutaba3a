@@ -185,6 +185,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/passkey-challenges',
       // MUT-314 (ADR-248): a period download's stream; its credential is the ticket in the body. Creates no account.
       'POST /v1/period-downloads/stream',
+      // MUT-1072: a receipts-by-email sender's confirm link (the token in the body, 72 h, single use). Creates no account.
+      'POST /v1/receipt-email/verify',
       'POST /v1/sessions',
       'POST /v1/sessions/code',
       'POST /v1/sessions/passkey',

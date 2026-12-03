@@ -4253,7 +4253,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a person into this firm, with a role (MUT-306)
-         * @description The selected firm’s OWNER only. Mails a link to the address, and only to it, that works for 7 days. Always 202 with the same body, whether or not the address has an account or already belongs to the firm (D3); a second invite to an address with a pending one sends a new link (the old one stops working). Staff seats: bookkeepers, submitters and their pending invitations count against the plan’s `members` limit (Firm 5); owners never count. Over it: 409 PLAN_LIMIT { limit: members, used, cap }. Budgets: 10 an hour per owner, 20 a day per firm (429). Since 1.260.0-mut306.
+         * @description The selected firm’s OWNER only. Mails a link to the address, and only to it, that works for 7 days. Always 202 with the same body, whether or not the address has an account or already belongs to the firm (D3); a second invite to an address with a pending one sends a new link (the old one stops working). Staff seats: bookkeepers, submitters and their pending invitations count against the plan’s `members` limit (Firm 5); owners never count. Over it: 409 PLAN_LIMIT { limit: members, used, cap }. Budgets: 10 an hour per owner, 20 a day per firm (429). Since 1.261.0-mut306.
          */
         post: {
             parameters: {
@@ -4332,7 +4332,7 @@ export interface paths {
         put?: never;
         /**
          * Send a pending invitation again, with a new link and 7 more days (MUT-306)
-         * @description The firm’s OWNER only. The old link stops working. An expired invitation takes its staff seat back, so it can answer 409 PLAN_LIMIT. Counts against the same budgets as an invite. Since 1.260.0-mut306.
+         * @description The firm’s OWNER only. The old link stops working. An expired invitation takes its staff seat back, so it can answer 409 PLAN_LIMIT. Counts against the same budgets as an invite. Since 1.261.0-mut306.
          */
         post: {
             parameters: {
@@ -4409,7 +4409,7 @@ export interface paths {
         put?: never;
         /**
          * Withdraw a pending invitation (MUT-306)
-         * @description The firm’s OWNER only. Its link then answers 410 SETUP_LINK_UNUSABLE { state: revoked }, and its staff seat is free. Since 1.260.0-mut306.
+         * @description The firm’s OWNER only. Its link then answers 410 SETUP_LINK_UNUSABLE { state: revoked }, and its staff seat is free. Since 1.261.0-mut306.
          */
         post: {
             parameters: {
@@ -4476,7 +4476,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a member from this firm (MUT-306)
-         * @description The firm’s OWNER only (yourself too, unless you are the last OWNER or the profile’s creator: 409 CONFLICT reason LAST_OWNER or CREATOR). Their records stay, attributed to them; every session of theirs loses the firm at its next request (404 PROFILE_NOT_FOUND). Audited as `member.removed` { role }. Since 1.260.0-mut306.
+         * @description The firm’s OWNER only (yourself too, unless you are the last OWNER or the profile’s creator: 409 CONFLICT reason LAST_OWNER or CREATOR). Their records stay, attributed to them; every session of theirs loses the firm at its next request (404 PROFILE_NOT_FOUND). Audited as `member.removed` { role }. Since 1.261.0-mut306.
          */
         delete: {
             parameters: {
@@ -4529,7 +4529,7 @@ export interface paths {
         head?: never;
         /**
          * Change a member’s role (MUT-306)
-         * @description The firm’s OWNER only, so only an OWNER grants OWNER. A role change that would leave the firm without an OWNER: 409 CONFLICT reason LAST_OWNER; an owned profile’s creator stays OWNER: CREATOR. The same role again changes nothing. Audited as `member.role_changed` { from, to }. Since 1.260.0-mut306.
+         * @description The firm’s OWNER only, so only an OWNER grants OWNER. A role change that would leave the firm without an OWNER: 409 CONFLICT reason LAST_OWNER; an owned profile’s creator stays OWNER: CREATOR. The same role again changes nothing. Audited as `member.role_changed` { from, to }. Since 1.261.0-mut306.
          */
         patch: {
             parameters: {
@@ -4597,7 +4597,7 @@ export interface paths {
         put?: never;
         /**
          * What a firm invitation is for, before signing in or creating an account (MUT-306)
-         * @description The token from the link’s fragment, in the body. A dead link answers 410 SETUP_LINK_UNUSABLE with `details.state`: expired, used (accepted or declined), revoked, or invalid (unknown, or replaced by a resend). Since 1.260.0-mut306.
+         * @description The token from the link’s fragment, in the body. A dead link answers 410 SETUP_LINK_UNUSABLE with `details.state`: expired, used (accepted or declined), revoked, or invalid (unknown, or replaced by a resend). Since 1.261.0-mut306.
          */
         post: {
             parameters: {
@@ -4676,7 +4676,7 @@ export interface paths {
         put?: never;
         /**
          * Create an account from a firm invitation (MUT-306)
-         * @description For an address with no account: the account takes the invited address, which the link proves (ACTIVE, verified, no free trial, its own personal profile in the firm’s currency and timezone unless given). Issues no session: sign in through POST /v1/sessions, then POST /v1/invitations/{invitationId}/accept. An address that has an account: 409 CONFLICT reason ACCOUNT_EXISTS (sign in as it and accept); its password is never set or reset here. Since 1.260.0-mut306.
+         * @description For an address with no account: the account takes the invited address, which the link proves (ACTIVE, verified, no free trial, its own personal profile in the firm’s currency and timezone unless given). Issues no session: sign in through POST /v1/sessions, then POST /v1/invitations/{invitationId}/accept. An address that has an account: 409 CONFLICT reason ACCOUNT_EXISTS (sign in as it and accept); its password is never set or reset here. Since 1.261.0-mut306.
          */
         post: {
             parameters: {
@@ -4764,7 +4764,7 @@ export interface paths {
         put?: never;
         /**
          * Join a firm you were invited to (MUT-306)
-         * @description You become a member with the invited role; the firm is then among /v1/me `profiles`. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.260.0-mut306.
+         * @description You become a member with the invited role; the firm is then among /v1/me `profiles`. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.261.0-mut306.
          */
         post: {
             parameters: {
@@ -4841,7 +4841,7 @@ export interface paths {
         put?: never;
         /**
          * Decline a firm invitation (MUT-306)
-         * @description The invitation ends and its staff seat is free. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.260.0-mut306.
+         * @description The invitation ends and its staff seat is free. Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.261.0-mut306.
          */
         post: {
             parameters: {
@@ -35208,6 +35208,458 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipt-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipts by email: the address, your addresses and this month’s count (MUT-1072)
+         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    profileId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Receipts by email */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmail"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off for you, or `profileId` is not a profile you can reach */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipt-email/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an address that may forward receipts (MUT-1072)
+         * @description Mails the address a link that works for 72 hours; nothing it forwards files until it is confirmed. The profile must be one you can add receipts to, or a client’s you hold an active accountant grant on (its receipts land in the owner’s To review). One address belongs to one account: 409 SENDER_TAKEN when another account receives from it (Gmail addresses match without dots or +tags). 422 SENDER_ADDRESS_REFUSED for a disposable, relay or MTB3A address; 422 SENDER_LIMIT past 10 addresses. Adding an address you already have answers it as it is (200). At most 5 adds an hour (429). 403 PLAN_REQUIRED unless the profile’s payer is on Solo, Business or Firm. Additive since 1.260.0-mut1072.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddReceiptEmailSenderRequest"];
+                };
+            };
+            responses: {
+                /** @description Already yours, as it is */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Added, waiting for confirmation */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_REQUIRED, READ_ONLY_PROFILE or PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off for you, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SENDER_TAKEN: the address sends receipts to another account */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, SENDER_ADDRESS_REFUSED or SENDER_LIMIT */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many adds this hour */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipt-email/senders/{senderId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a fresh confirmation link (MUT-1072)
+         * @description For an address waiting for confirmation or whose link expired: a new link for 72 hours (the old one stops working). At most 3 mails a day per address (429). 409 CONFLICT when it is confirmed or paused. Additive since 1.260.0-mut1072.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    senderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such address of yours, or receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: details.reason NOT_PENDING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: three links a day per address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipt-email/senders/{senderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an address (MUT-1072)
+         * @description Your own address, or one your accountant added for a profile you own. Nothing it forwards files after this; receipts it filed stay. The account email can’t be removed (409 CONFLICT, details.reason ACCOUNT_EMAIL): point it elsewhere instead. Additive since 1.260.0-mut1072.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    senderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such address for you, or receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: details.reason ACCOUNT_EMAIL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Point an address at another profile (MUT-1072)
+         * @description Any of your addresses, the account email included. A paused address points at a profile you can write to and resumes (409 SENDER_TAKEN if another account confirmed it meanwhile). Idempotent. Additive since 1.260.0-mut1072.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    senderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PatchReceiptEmailSenderRequest"];
+                };
+            };
+            responses: {
+                /** @description The address now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_REQUIRED or READ_ONLY_PROFILE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such address of yours or profile for you, or receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SENDER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/receipt-email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an address from its link (public) (MUT-1072)
+         * @description The token from the link’s #fragment, in the body (MUT-559 D3), from the portal’s /verify-sender page, signed in or out. One tap: `confirmed`; again: `already`; past 72 hours: `expired`; another account confirmed the address first: `in_use`. An unknown, replaced or removed link answers 404. Same-origin only; a per-address budget (429). Additive since 1.260.0-mut1072.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyReceiptEmailSenderRequest"];
+                };
+            };
+            responses: {
+                /** @description What the link did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VerifyReceiptEmailSenderResponse"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such link, or receipts by email is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/consents": {
         parameters: {
             query?: never;
@@ -38008,6 +38460,7 @@ export interface components {
             signInCode: boolean;
             starterPlan: boolean;
             openSignup: boolean;
+            emailReceipts?: boolean;
             deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {
@@ -42983,7 +43436,7 @@ export interface components {
             scansPerMonth: number;
             /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
             aiReadsPerMonth?: number;
-            /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.260.0-mut306. */
+            /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
         };
         BillingPlanLaunch: {
@@ -43054,7 +43507,7 @@ export interface components {
                     scansPerMonth: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.260.0-mut306. */
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
             }[];
@@ -44473,7 +44926,7 @@ export interface components {
         };
         UsageMeterView: {
             /** @enum {string} */
-            meter: "documents" | "scans" | "ai_reads";
+            meter: "documents" | "scans" | "ai_reads" | "email_receipts";
             used: number;
             limit: number | null;
             /** @enum {string} */
@@ -44885,7 +45338,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.260.0-mut306. */
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
                 solo?: {
@@ -44895,7 +45348,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.260.0-mut306. */
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
                 business?: {
@@ -44905,7 +45358,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.260.0-mut306. */
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
                 firm?: {
@@ -44915,7 +45368,7 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
-                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.260.0-mut306. */
+                    /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
                 };
             };
@@ -45350,6 +45803,65 @@ export interface components {
             /** @enum {string} */
             id: "client" | "expense" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
             done: boolean;
+        };
+        ReceiptEmail: {
+            address: string;
+            senders: components["schemas"]["ReceiptEmailSender"][];
+            maxSenders: number;
+            available: boolean;
+            month: {
+                used: number;
+                cap: number;
+                resetsOn: string;
+            };
+            /** Format: date-time */
+            lastReceivedAt: string | null;
+            gmailConfirmations: {
+                email: string;
+                code: string;
+                /** Format: uri */
+                url: string;
+                /** Format: date-time */
+                expiresAt: string;
+            }[];
+        };
+        ReceiptEmailSender: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            /** Format: uuid */
+            profileId: string;
+            /** @enum {string} */
+            status: "pending" | "expired" | "verified" | "paused";
+            /** @enum {string|null} */
+            pausedReason: "no_access" | "read_only" | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            isAccountEmail: boolean;
+            mine: boolean;
+            addedBy: {
+                name: string;
+            } | null;
+        };
+        AddReceiptEmailSenderRequest: {
+            /** Format: email */
+            email: string;
+            /** Format: uuid */
+            profileId: string;
+            locale?: components["schemas"]["UserLocale"];
+        };
+        PatchReceiptEmailSenderRequest: {
+            /** Format: uuid */
+            profileId: string;
+        };
+        VerifyReceiptEmailSenderResponse: {
+            /** @enum {string} */
+            state: "confirmed" | "already" | "expired" | "in_use";
+            email: string | null;
+            profileName: string | null;
+        };
+        VerifyReceiptEmailSenderRequest: {
+            token: string;
         };
         ConsentList: {
             consents: components["schemas"]["ConsentState"][];

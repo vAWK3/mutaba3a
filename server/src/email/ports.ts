@@ -49,6 +49,7 @@ export const TEMPLATE_IDS = [
   'accountant-unclaimed-digest',
   'vat-period-client',
   'vat-period-accountant-digest',
+  'receipt-sender-verify',
   'period-ready',
   'receipts-requested',
   'accountant-accepted',
@@ -246,6 +247,13 @@ export interface TemplateVars {
   'vat-period-accountant-digest': { ended: number; deskLink: string };
   /** MUT-1002: the opt-in daily check-in; `variant` picks the deck's wording (MUT-602), `offLink` turns it off (MUT-615). */
   'daily-checkin': { variant: 1 | 2 | 3; link: string; offLink: string };
+  /**
+   * MUT-1072 (epic MUT-1067): to an address someone added as a receipts sender: who added it, the profile its forwards
+   * file into, and the link (`{portal}/verify-sender#t={token}`, the token in the fragment) that works for `hours`.
+   * Sent only to the address being added (copy deck §9.1). Not exempt from the per-recipient cap: anyone with a paid
+   * plan can send it to any address, so the route caps it per address per day too.
+   */
+  'receipt-sender-verify': { ownerName: string; email: string; profileName: string; link: string; hours: number };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's

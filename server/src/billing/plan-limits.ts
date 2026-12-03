@@ -112,7 +112,7 @@ export function applyPatch(table: LimitsTable, patch: PlanLimitsPatch): LimitsTa
 export interface LimitProblem {
   plan: LimitedPlan;
   field: LimitField;
-  reason: 'range' | 'order' | 'starter-partners' | 'starter-ai-reads';
+  reason: 'range' | 'order' | 'starter-partners' | 'starter-ai-reads' | 'starter-email-receipts';
 }
 
 const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, members: 0 };
@@ -133,6 +133,8 @@ export function validateTable(table: LimitsTable): LimitProblem[] {
   }
   if (table.starter.partners !== 0) problems.push({ plan: 'starter', field: 'partners', reason: 'starter-partners' });
   if (table.starter.aiReadsPerMonth !== 0) problems.push({ plan: 'starter', field: 'aiReadsPerMonth', reason: 'starter-ai-reads' });
+  // MUT-1072 (Basel, 2026-12-02): Starter gets the settings row and See plans, never emailed receipts.
+  if (table.starter.emailReceiptsPerMonth !== 0) problems.push({ plan: 'starter', field: 'emailReceiptsPerMonth', reason: 'starter-email-receipts' });
   return problems;
 }
 
