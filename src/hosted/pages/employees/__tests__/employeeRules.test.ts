@@ -46,8 +46,8 @@ describe('the page search and the upload link', () => {
     expect(parseEmployeesSearch({})).toEqual({});
   });
   it('puts the token in the fragment, never a path or a query', () => {
-    const url = uploadLinkUrl('https://app.mtb3a.com', 'tok_abc');
-    expect(url).toBe('https://app.mtb3a.com/u#tok_abc');
+    const url = uploadLinkUrl('https://portal.example.test', 'tok_abc');
+    expect(url).toBe('https://portal.example.test/u#tok_abc');
     expect(new URL(url).search).toBe('');
     expect(new URL(url).pathname).toBe('/u');
   });
