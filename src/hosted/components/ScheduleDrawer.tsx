@@ -13,7 +13,7 @@ export function ScheduleDrawer({ profileId, onClose }: { profileId: string; onCl
   const t = useT();
   const label = useRhythmLabel();
   const status = usePeriodStatus(profileId, true);
-  const save = useSetRhythm(profileId);
+  const save = useSetRhythm(profileId, 'portal_settings');
   return (
     <Drawer title={t('hosted.rhythm.row')} onClose={onClose} closeLabel={t('common.close')}>
       <QueryView queries={[status]} data={status.data ?? undefined}>

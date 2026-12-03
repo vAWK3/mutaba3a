@@ -9,7 +9,7 @@ import { RhythmForm } from '../../components/RhythmForm';
  */
 export function RhythmCard({ profileId }: { profileId: string }) {
   const t = useT();
-  const save = useSetRhythm(profileId);
+  const save = useSetRhythm(profileId, 'portal_card');
   const answer = useAnswerProfilePrompt(profileId);
   return (
     <section className="hp-home-group hp-rhythm-card" aria-label={t('hosted.rhythm.title')}>

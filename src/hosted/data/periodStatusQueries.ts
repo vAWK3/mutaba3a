@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type Schemas } from '../api/client';
+import { trackPortal } from '../analytics/portalAnalytics';
 import { profileKey } from '../session/me';
 
 /**
@@ -31,13 +32,14 @@ export function usePeriodStatus(profileId: string, enabled: boolean) {
 }
 
 /** Save the rhythm (the owner's); the status is read again so the card, the drawer and the settings agree. */
-export function useSetRhythm(profileId: string) {
+export function useSetRhythm(profileId: string, place: 'portal_card' | 'portal_settings') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: Schemas['SetReportingRhythmRequest']) => {
       const rhythm = await api.setReportingRhythm(profileId, body);
       // The ask ends with the answer, whichever the kind (Not sure included).
       await api.answerProfilePrompt(profileId, 'rhythm', 'accept').catch(() => undefined);
+      void trackPortal('reporting_rhythm_set', { cadence: (body.kind ?? 'UNSURE').toLowerCase() as 'monthly' | 'bimonthly' | 'yearly' | 'unsure', place });
       return rhythm;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: periodStatusKey(profileId) }),
