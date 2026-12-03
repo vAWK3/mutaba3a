@@ -82,7 +82,7 @@ test('With nothing to review a paid person sees their receipts address under the
   const api = new ReceiptEmailApi({ emptyList: true });
   await step('Open Receipts with nothing to review', async () => {
     await api.open(page, RECEIPTS);
-    await expect(page.getByText('Nothing to review')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nothing to review' })).toBeVisible();
     await expect(page.getByLabel('Receipts address').last()).toHaveValue(ADDRESS);
   });
 });
