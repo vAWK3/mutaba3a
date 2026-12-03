@@ -11,7 +11,7 @@ import { r7Findings } from './rules/r7-quality.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type Snapshot } from './types.js';
 
 /**
- * MUT-1060 (epic MUT-1055, ADR-422, plan D1): the books check. Pure and deterministic: the same snapshot gives the same
+ * MUT-1060 (epic MUT-1055, ADR-432, plan D1): the books check. Pure and deterministic: the same snapshot gives the same
  * findings in the same order (by rule, then subjectKey), whatever order its rows came in. No I/O, no clock, no LLM, no
  * third-party call: FX rates arrive in the snapshot (fetched before, snapshot.ts).
  *

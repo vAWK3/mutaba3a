@@ -16,6 +16,8 @@ import type { Language } from '../../lib/i18n/types';
 
 export type Schemas = components['schemas'];
 export type Me = Schemas['Me'];
+/** MUT-1115: one consent as /v1/me carries it: the version, the person's answer, and whether to ask now. */
+export type ConsentState = Schemas['ConsentState'];
 /** MUT-1075 (epic MUT-1067): receipts by email. */
 export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
@@ -38,6 +40,14 @@ export type AccountantClientWithStats = Schemas['AccountantClientWithStats'];
 export type AccountantInviteCheck = Schemas['AccountantInviteCheck'];
 export type AccountantInviteSignupRequest = Schemas['AccountantInviteSignupRequest'];
 export type AccountantInviteSignup = Schemas['AccountantInviteSignup'];
+/** MUT-1099 (MUT-1098/834's routes): co-owner invites and handover. */
+export type OwnerInvite = Schemas['OwnerInvite'];
+export type OwnerInviteCheck = Schemas['OwnerInviteCheck'];
+export type OwnerInviteAccepted = Schemas['OwnerInviteAccepted'];
+export type OwnerInviteSignupRequest = Schemas['OwnerInviteSignupRequest'];
+export type OwnerInviteSignup = Schemas['OwnerInviteSignup'];
+export type HandoverOffer = Schemas['HandoverOffer'];
+export type HandoverAnswer = Schemas['HandoverAnswer'];
 /** MUT-562 (MUT-575): one row of a profile's money-date feed (GET /v1/profile-entries), the /v1/entries shape. */
 export type Entry = Schemas['Entry'];
 export type EntryPage = Schemas['EntryPage'];
@@ -50,7 +60,8 @@ export type ShareLinkReceiptList = Schemas['ShareLinkReceiptList'];
 export type ShareLinkEntriesRequest = Schemas['ShareLinkEntriesRequest'];
 /** MUT-562 (MUT-314's routes): a period download's ticket, minted per file, posted to the stream by a form. */
 export type PeriodDownloadTicket = Schemas['PeriodDownloadTicket'];
-export type PeriodDownloadType = PeriodDownloadTicket['type'];
+/** The downloads the portal offers; MUT-1170's `documents` zip comes to the portal with MUT-1173. */
+export type PeriodDownloadType = Exclude<PeriodDownloadTicket['type'], 'documents'>;
 /**
  * MUT-562 (MUT-565's contract, ADR-251, not merged here yet): read defensively, so every Accountant-plan surface shows
  * only when the server sends these fields. They become generated types when MUT-565 merges.
@@ -923,6 +934,8 @@ export const api = {
   changeMalafatSuggestions: (body: MalafatSuggestionsChange) => request<MalafatSuggestions>('PATCH', '/v1/me/malafat-suggestions', { body }),
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
+  /** MUT-1115 (MUT-1112): one answer to a person-scope consent, kept with the account; answers the consent as /v1/me shows it. */
+  answerConsent: (consentId: string, body: Schemas['AnswerConsentRequest']) => request<Schemas['ConsentState']>('PUT', `/v1/me/consents/${consentId}`, { body }),
   /** MUT-1013: AI receipt reading on or off; `readFirst` (the review offer) names the To-review receipt to read first. */
   setReceiptAi: (body: { on: boolean; readFirst?: string }) => request<Schemas['ReceiptAi']>('PUT', '/v1/me/receipt-ai', { body }),
   /** MUT-1013: "Not now" on the review's offer, answered once for every device. */
@@ -960,6 +973,16 @@ export const api = {
   userPrompts: (signal?: AbortSignal) => request<Schemas['UserPromptsResponse']>('GET', '/v1/me/prompts', { signal }),
   /** MUT-1004: the check-in ask's soft answer (Not now hides it 14 days, at most 3; Turn on and stop end it). */
   answerCheckinPrompt: (answer: 'later' | 'accept' | 'stop') => request<Schemas['PromptState']>('POST', '/v1/me/prompts/dailyCheckin/answer', { body: { answer } }),
+  /** MUT-604 (MUT-603): the profile's rhythm, current and previous period, counts, accountant state and soft asks. */
+  periodStatus: (profileId: string, signal?: AbortSignal) => request<Schemas['PeriodStatusResponse']>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/period-status`, { signal }),
+  /** MUT-604: the owner says how often the accountant wants the records; 409 SET_BY_ACCOUNTANT when the accountant chose it. */
+  setReportingRhythm: (profileId: string, body: Schemas['SetReportingRhythmRequest']) => request<Schemas['ReportingRhythm']>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/reporting-rhythm`, { body }),
+  /** MUT-604: a profile's soft ask (`rhythm`, `inviteAccountant`): Later hides it 30 days (at most 3), Save/Not sure end it. */
+  answerProfilePrompt: (profileId: string, key: 'rhythm' | 'inviteAccountant', answer: 'later' | 'accept' | 'stop') =>
+    request<Schemas['PromptState']>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/prompts/${key}/answer`, { body: { answer } }),
+  /** MUT-604: the person's reminder kinds, best time and days off (mirrors the phone). */
+  reminderPrefs: (signal?: AbortSignal) => request<Schemas['ReminderPrefs']>('GET', '/v1/me/reminders', { signal }),
+  updateReminderPrefs: (body: Schemas['UpdateReminderPrefsRequest']) => request<Schemas['ReminderPrefs']>('PUT', '/v1/me/reminders', { body }),
   /** MUT-615: the reminder mail categories (You › Notifications' Email group). */
   mailPrefs: (signal?: AbortSignal) => request<Schemas['MailPrefs']>('GET', '/v1/me/mail-prefs', { signal }),
   setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
@@ -1279,6 +1302,19 @@ export const api = {
   // MUT-373: yourself to leave a profile you co-own, a co-owner to remove them (the creator only); attempt-scoped key.
   removeProfileOwner: (profileId: string, userId: string, idempotencyKey: string) =>
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
+  // MUT-1099 (MUT-1098, ADR-387): the main owner invites a partner, and cancels a pending invite or dismisses a declined
+  // or ended one (the same DELETE). Session routes, attempt-scoped keys; 404 while OWNER_INVITES is off.
+  inviteOwner: (profileId: string, email: string, idempotencyKey: string) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email }, idempotencyKey }),
+  endOwnerInvite: (profileId: string, inviteId: string, idempotencyKey: string) =>
+    request<Schemas['EndOwnerInviteResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites/${encodeURIComponent(inviteId)}`, { idempotencyKey }),
+  // MUT-834 (Q2 = B): the main owner asks a co-owner to take over, or cancels; the co-owner answers in the app.
+  requestHandover: (profileId: string, toUserId: string, idempotencyKey: string) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/handover`, { body: { toUserId }, idempotencyKey }),
+  cancelHandover: (profileId: string, idempotencyKey: string) =>
+    request<Schemas['CancelHandoverResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/handover`, { idempotencyKey }),
+  answerHandover: (inviteId: string, answer: 'accept' | 'decline', idempotencyKey: string) =>
+    request<HandoverAnswer>('POST', `/v1/owner-invites/${encodeURIComponent(inviteId)}/${answer}-handover`, { idempotencyKey }),
   // MUT-561 (MUT-559, ADR-245): the owner's accountants on one profile; session routes, no profile header. A 404 is a
   // profile that isn't theirs or a server with accountant access off; 403 NOT_OWNER a profile they belong to only.
   listAccountants: (profileId: string, signal?: AbortSignal) =>
@@ -1335,6 +1371,11 @@ export const api = {
   acceptAccountantInvite: (token: string) => request<AccountantClient>('POST', '/v1/accountant-invites/accept', { body: { token } }),
   signupFromAccountantInvite: (body: AccountantInviteSignupRequest) =>
     request<AccountantInviteSignup>('POST', '/v1/accountant-invites/signup', { body }),
+  // MUT-1099: an owner invite's page (public check, decline and signup; accept signed in). The token rides in the body.
+  checkOwnerInvite: (token: string, signal?: AbortSignal) => request<OwnerInviteCheck>('POST', '/v1/owner-invites/check', { body: { token }, signal }),
+  acceptOwnerInvite: (token: string, idempotencyKey: string) => request<OwnerInviteAccepted>('POST', '/v1/owner-invites/accept', { body: { token }, idempotencyKey }),
+  declineOwnerInvite: (token: string) => request<void>('POST', '/v1/owner-invites/decline', { body: { token } }),
+  signupFromOwnerInvite: (body: OwnerInviteSignupRequest) => request<OwnerInviteSignup>('POST', '/v1/owner-invites/signup', { body }),
   // MUT-562 (MUT-575, ADR-249): the accountant's client books, with this month's stats; DELETE removes an ended one.
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),

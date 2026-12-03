@@ -37,6 +37,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: 'https://portal.example.test/firm-invite#tok_ABC123def' },
   'owner-invite': { inviterName: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
+  'owner-handover': { name: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
   'customer-setup': { accountantName: 'Hadi Khatib', businessName: 'Café Nour', link: LINK, validDays: 14 },
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: 'https://portal.example.test/client-books/x?from=2026-09&to=2026-10', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
@@ -100,6 +102,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   'accountant-invite': [mailDay({ year: 2026, month: 11, day: 20 }, 'en'), mailDay({ year: 2026, month: 11, day: 20 }, 'ar')],
   // MUT-1098 (ADR-387): the last day an owner invite works, a calendar day, never a money date.
   'owner-invite': [mailDay({ year: 2026, month: 12, day: 17 }, 'en'), mailDay({ year: 2026, month: 12, day: 17 }, 'ar')],
+  // MUT-834: the last day a handover request works.
+  'owner-handover': [mailDay({ year: 2026, month: 12, day: 17 }, 'en'), mailDay({ year: 2026, month: 12, day: 17 }, 'ar')],
   'customer-setup': ['14'],
   // MUT-613: the period's name and two counts (never an amount).
   'period-ready': ['2026', '41', '38'],
@@ -341,6 +345,8 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'firm-invite': { en: 'Rana Saleh invited you to “Saleh & Co” on MTB3A', ar: 'Rana Saleh يدعوك إلى «Saleh & Co» في متابعة' },
   'owner-invite': { en: 'Basel Sader invited you to Sader Studio on MTB3A', ar: 'دعاك Basel Sader إلى «Sader Studio» على متابعة' },
   'owner-invite-accepted': { en: 'Lina Haddad joined Sader Studio', ar: 'انضم Lina Haddad إلى «Sader Studio»' },
+  'owner-handover': { en: 'Basel Sader asks you to take over Sader Studio', ar: 'يطلب Basel Sader نقل ملكية «Sader Studio» إليك' },
+  'owner-handed-over': { en: 'Lina Haddad is now the main owner of Sader Studio', ar: 'أصبح Lina Haddad المالك الرئيسي لـ «Sader Studio»' },
   'sign-in-code': { en: '482913 is your MTB3A sign-in code', ar: 'رمز تسجيل الدخول إلى متابعة: 482913' },
   'monthly-summary': { en: 'Your November in MTB3A', ar: 'تشرين الثاني في متابعة' },
   'two-factor-code': { en: '482913 is your MTB3A two-step code', ar: 'رمز التحقق بخطوتين في متابعة: 482913' },

@@ -4,7 +4,7 @@ import { vendorNameKey } from '../../vendors/keys.js';
 import type { CreateExpenseInput, LedgerStore } from '../ports.js';
 
 /**
- * MUT-1060 storage contract (ADR-422): what a run reads (live READY receipts To review or recent or on an expense in the
+ * MUT-1060 storage contract (ADR-432): what a run reads (live READY receipts To review or recent or on an expense in the
  * window, live expenses and conversions in the window, vendors with their name keys) and how runs are kept: one RUNNING
  * run per profile (a stale one is given up on), one run per upload batch, findings land with DONE and stale the earlier
  * run's open ones, `latest` and the receipts' open findings read the newest DONE run only. Run against both stores.

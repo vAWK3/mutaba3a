@@ -278,7 +278,7 @@ model Organization {
   accountantMessages AccountantMessage[]
   /// MUT-1073: the emails forwarded into this profile (outcome rows, held mail, the originals of emailed receipts).
   inboundEmails    InboundEmail[]
-  /// MUT-1060 (epic MUT-1055, ADR-422): the books check's runs, findings, dismissals and Fix-all batches.
+  /// MUT-1060 (epic MUT-1055, ADR-432): the books check's runs, findings, dismissals and Fix-all batches.
   booksCheckRuns       BooksCheckRun[]
   booksCheckFindings   BooksCheckFinding[]
   booksCheckDismissals BooksCheckDismissal[]
@@ -570,7 +570,7 @@ model User {
   billingInvoices        BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers         ConsentAnswer[]
-  /// MUT-1060 (ADR-422): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
+  /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested BooksCheckRun[]       @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied BooksCheckFinding[] @relation("BooksCheckFindingAppliedBy")
   booksCheckDismissals    BooksCheckDismissal[] @relation("BooksCheckDismissedBy")
@@ -1982,6 +1982,9 @@ model ExpenseReceipt {
   /// MUT-1092 (epic MUT-1055; the same column MUT-1067 plans): SHA-256 of the stored bytes, lowercase hex. Computed by the
   /// server (the read job, or its hash-only phase), never taken from a client; null until then. Never on the wire or a log.
   contentSha256      String?             @db.Char(64)
+  /// MUT-1078 (epic MUT-1067): the layout fingerprint of the receipt: the original sender's domain (`upload` for a file the person sent) and a hash of the layout with text and digits removed. An approved receipt's (domain, hash) prefills the next one from the same shop, within this profile only. Never on the wire.
+  fingerprintDomain  String?             @db.VarChar(120)
+  layoutHash         String?             @db.Char(64)
   /// MUT-1092: one uuid per upload batch (a portal multi-drop, a phone scan batch, a multi-share), sent by the client.
   uploadBatchId      String?             @db.Uuid
   /// MUT-1073 (epic MUT-1067): how the receipt arrived, UPLOAD | EMAIL (closed in code); existing rows UPLOAD.
@@ -2004,6 +2007,7 @@ model ExpenseReceipt {
   @@index([organizationId, expenseId, createdAt])
   /// MUT-1092: copies of one file within a profile (the books check's R1).
   @@index([organizationId, contentSha256])
+  @@index([organizationId, fingerprintDomain, layoutHash])
   /// MUT-1092: the receipts of one upload batch.
   @@index([organizationId, uploadBatchId])
   @@index([inboundEmailId])
@@ -4110,7 +4114,7 @@ model Payslip {
   @@map("payslips")
 }
 
-/// MUT-1060 (epic MUT-1055, ADR-422): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE,
+/// MUT-1060 (epic MUT-1055, ADR-432): one books-check run over one profile. `trigger` BATCH | ON_DEMAND | MONTH_CLOSE,
 /// `status` RUNNING | DONE | FAILED (closed in code). `counts` = `{ byRule, exact, suggested, fxSkipped }`: numbers only,
 /// never amounts or names. One run per upload batch: the partial unique index on (organizationId, uploadBatchId) WHERE
 /// uploadBatchId IS NOT NULL is raw SQL in the migration (Prisma can't express a partial index).
@@ -4136,7 +4140,7 @@ model BooksCheckRun {
   @@map("books_check_runs")
 }
 
-/// MUT-1060 (ADR-422): one finding of a run. `rule` R1..R7, `confidence` EXACT | SUGGESTED, `status` OPEN | APPLIED |
+/// MUT-1060 (ADR-432): one finding of a run. `rule` R1..R7, `confidence` EXACT | SUGGESTED, `status` OPEN | APPLIED |
 /// DISMISSED | STALE | UNDONE (closed in code). `subjectKey` is stable across runs; `dataFingerprint` is the sha256 of the
 /// involved records' `id:version` list. `refs` = `{ receiptIds, expenseIds, candidates: [{ expenseId, score }] }`.
 /// `subjectOn` is the day the finding is about (the receipt's or expense's date), for the month counts.
@@ -4169,7 +4173,7 @@ model BooksCheckFinding {
   @@map("books_check_findings")
 }
 
-/// MUT-1060 (ADR-422): a dismissed finding stays dismissed while the data it was about is unchanged (same fingerprint).
+/// MUT-1060 (ADR-432): a dismissed finding stays dismissed while the data it was about is unchanged (same fingerprint).
 model BooksCheckDismissal {
   organizationId    String       @db.Uuid
   organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -4183,7 +4187,7 @@ model BooksCheckDismissal {
   @@map("books_check_dismissals")
 }
 
-/// MUT-1060 (ADR-422; used by MUT-1094): one "Fix all exact" over a run, undone as one.
+/// MUT-1060 (ADR-432; used by MUT-1094): one "Fix all exact" over a run, undone as one.
 model BooksCheckFixAll {
   id              String        @id @default(uuid()) @db.Uuid
   runId           String        @db.Uuid

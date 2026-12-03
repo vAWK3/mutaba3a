@@ -1,8 +1,8 @@
 import type { ChecklistTemplate } from './types.js';
 
 /**
- * MUT-992 (epic MUT-989): Israel's employee document checklist, version 1. The keys are final; the names are drafts
- * (ux.md §6) until MUT-991's sign-off replaces them (names only: the rows store keys).
+ * MUT-992 (epic MUT-989): Israel's employee document checklist, version 1. Keys, groups, required marks and the ar/en/he names
+ * are final: signed off by Basel on 2026-12-03 (MUT-991). A change is a new version added beside this one, never an edit.
  */
 export const IL_CHECKLIST_V1: ChecklistTemplate = {
   jurisdiction: 'IL',

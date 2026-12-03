@@ -27,6 +27,7 @@ import type { StatementReading, StatementWindow } from '../bank-statements/types
 import type { SenderDisabledReason, SenderStatus } from '../receipt-email/senders.js';
 import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
 import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
+import type { HandoverRefusal } from '../co-owners.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -2323,13 +2324,30 @@ export interface RemoveOwnerInput {
   requestId: string | null;
 }
 
+/** MUT-834: an immediate handover (the operator's). */
+export interface HandOverInput {
+  organizationId: string;
+  /** The main owner handing over; null = whoever is the main owner now (the operator). */
+  fromUserId: string | null;
+  toUserId: string;
+  /** The owned-profile cap the receiver is checked against (`ownedProfileCap`). */
+  maxOwnedProfiles: number;
+  /** The receiver's plan's business cap where one is enforced (`businessCapFor`), else null. */
+  businessCap: number | null;
+  reason: 'handover' | 'operator';
+  at: Date;
+  actor: { actorType: AuditActorType; actorId: string | null; requestId: string | null };
+}
+
+export type HandOverResult = { kind: 'handed_over'; organization: Organization; fromUserId: string } | { kind: 'not_found' } | HandoverRefusal;
+
 export type RemoveOwnerResult =
   | { kind: 'removed'; reason: 'left' | 'removed' }
   /** The caller can't see the profile, or the person named isn't a co-owner of it. */
   | { kind: 'not_found' }
   /** The caller is a member but not an owner. */
   | { kind: 'not_owner' }
-  /** The creator stays: there is no ownership transfer in v1 (eng review D3). */
+  /** The main owner can't leave while they are the main owner: they hand over first (MUT-834), then leave. */
   | { kind: 'creator_cannot_leave' }
   /** Only the creator removes someone else. */
   | { kind: 'not_creator' };
@@ -2393,6 +2411,14 @@ export interface MembershipRepository {
    * metadata.reason left|removed) in the same transaction (eng review A6).
    */
   removeOwner(input: RemoveOwnerInput): Promise<RemoveOwnerResult>;
+  /**
+   * MUT-834 (ADR-387 amendment): the main owner hands the profile over to a co-owner, at once (the operator's
+   * `transfer-owner`; a requested handover's accept runs the same writes through `ownerInvites.answerHandover`). One
+   * transaction under the organization's row lock: `handoverRefusal` on rows read there (the receiver's owned count
+   * included), then `ownerUserId` moves, the old main owner keeps (or gets) an OWNER membership, any pending handover
+   * request on the profile is cancelled, and `organization.owner_transferred` commits with it.
+   */
+  handOver(input: HandOverInput): Promise<HandOverResult>;
   /**
    * MUT-305 (§2.9, operator): changes a member's role where roles apply, under the organization's row lock, so two
    * changes can never leave a firm without an OWNER. Rules in firm.ts `setRoleRefusal`, shared by both stores.
@@ -3622,7 +3648,7 @@ export interface LedgerStore {
   planLimits: PlanLimitsRepository;
   /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
   fxDaily: FxDailyRateRepository;
-  /** MUT-1060 (ADR-422): books-check runs, their findings and the dismissals. */
+  /** MUT-1060 (ADR-432): books-check runs, their findings and the dismissals. */
   booksCheck: BooksCheckRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
@@ -4444,7 +4470,61 @@ export interface OwnerInviteRepository {
    * a DECLINED or ended one is dismissed. Anything else (accepted, cancelled, dismissed, another profile's) is not_found.
    */
   end(input: { organizationId: string; inviteId: string; actorId: string; at: Date; requestId: string | null }): Promise<EndOwnerInviteResult>;
+  /**
+   * MUT-834 (Q2 = B): the main owner asks a co-owner to take the profile over. Under the row lock: an expired request
+   * is closed first (the partial unique index allows one PENDING handover per profile), `handoverRequestRefusal`
+   * decides, then a PENDING HANDOVER invite (the receiver's address, `targetUserId`) is written with
+   * `owner_invite.invited` {kind HANDOVER}. Caps are checked at accept.
+   */
+  requestHandover(input: RequestHandoverInput): Promise<RequestHandoverResult>;
+  /**
+   * MUT-834: the receiver takes over or declines, by the invite id (signed in, in the app) or the mailed token. Under
+   * the row lock: only the target (`not_target`), only a PENDING, unexpired request whose sender is still the main
+   * owner (else `unusable` cancelled); an accept then runs `handoverRefusal` with the caps and the handover's writes
+   * (`organization.owner_transferred` reason handover, `owner_invite.accepted`); a decline marks it DECLINED.
+   */
+  answerHandover(input: AnswerHandoverInput): Promise<AnswerHandoverResult>;
 }
+
+/** MUT-834: a handover request (Q2 = B). */
+export interface RequestHandoverInput {
+  organizationId: string;
+  /** The main owner asking. */
+  actorId: string;
+  toUserId: string;
+  /** The receiver's app language: the request mail's. */
+  locale: UserLocale;
+  tokenDigest: string;
+  at: Date;
+  expiresAt: Date;
+  requestId: string | null;
+}
+
+export type RequestHandoverResult =
+  | { kind: 'created'; invite: OwnerInviteRecord }
+  | { kind: 'not_found' }
+  | { kind: 'handover_pending' }
+  | Extract<HandoverRefusal, { kind: 'managed_in_malafat' | 'not_co_ownable' | 'not_creator' | 'not_co_owner' }>;
+
+export interface AnswerHandoverInput {
+  by: { inviteId: string } | { tokenDigest: string };
+  userId: string;
+  answer: 'accept' | 'decline';
+  at: Date;
+  maxOwnedProfiles: number;
+  businessCap: number | null;
+  requestId: string | null;
+}
+
+export type AnswerHandoverResult =
+  | { kind: 'accepted'; invite: OwnerInviteRecord; organization: Organization; fromUserId: string }
+  /** The receiver already took this very request over: a retry answers as the first accept did. */
+  | { kind: 'already_accepted'; invite: OwnerInviteRecord }
+  | { kind: 'declined'; invite: OwnerInviteRecord }
+  /** Signed in as someone other than the co-owner asked. */
+  | { kind: 'not_target'; inviteEmail: string }
+  | OwnerInviteUnusable
+  | HandoverRefusal;
 
 // ---- MUT-433: per-user feature flags (ADR-196) -----------------------------
 
@@ -5552,7 +5632,8 @@ export type ReceiptFilingStatus = 'TO_REVIEW' | 'FILED';
 
 /** Firm-books brief §6.1: one field a device's reader suggests, with where it came from and how sure it is. */
 /** MUT-1009: `ai`, a field the AI fallback read (Claude on Vertex AI, for an opted-in person). */
-export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai';
+/** MUT-1078: `fingerprint` is a field filled from the profile's last approved receipt of the same sender and layout. */
+export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'fingerprint';
 export interface SuggestedField<T> {
   value: T;
   source: SuggestionSource;
@@ -5666,6 +5747,9 @@ export interface ReceiptReadState {
   aiRecheck?: AiRecheck | null;
   /** MUT-1092: SHA-256 (lowercase hex) of the stored bytes, set by the server's read job; null before. Never on the wire. */
   contentSha256?: string | null;
+  /** MUT-1078: the original sender's domain (`upload` for a file the person sent) and the layout hash; null until known. Never on the wire. */
+  fingerprintDomain?: string | null;
+  layoutHash?: string | null;
   /** MUT-1092: the client's upload batch id; null for an upload sent without one. */
   uploadBatchId?: string | null;
   /** MUT-1073: how it arrived; absent = UPLOAD (a local-mode record keeps the local records format). */
@@ -5862,6 +5946,10 @@ export interface ExpenseReceiptRepository {
    * so a re-read never rewrites it). Never bumps `version` (a person's open edit stays current). True when written.
    */
   setContentHash(id: string, sha256: string): Promise<boolean>;
+  /** MUT-1078: stores the fingerprint's parts that are not set yet (a domain or a layout hash already there stays). */
+  setFingerprint(id: string, parts: { domain?: string | null; layoutHash?: string | null }): Promise<void>;
+  /** MUT-1078: what the profile's latest approved, live receipt (not `exceptId`) with this fingerprint was approved with; null when none. Scoped to the profile. */
+  findApprovedByFingerprint(organizationId: string, domain: string, layoutHash: string, exceptId: string): Promise<ApprovedReceiptFields | null>;
   /** MUT-1092: one receipt by id on any profile (a job, not a person's request); a soft-deleted one is returned with its `deletedAt`. */
   getForJob(id: string): Promise<ExpenseReceiptRecord | null>;
   /**
@@ -6694,6 +6782,8 @@ export interface IssuingRepository {
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
+  /** MUT-1170: how many documents are dated `from`…`to` (both inclusive) and were issued at or before `issuedBy` (a period download's estimate). */
+  countInRange(organizationId: string, from: IsoDate, to: IsoDate, issuedBy: Date): Promise<number>;
   /** Records one produced copy and returns its index (0 = original); null for an unknown document. */
   recordCopy(organizationId: string, documentId: string, copy: { producedByUserId: string; channel: string; requestKey?: string | null }, at: Date): Promise<{ copyIndex: number } | null>;
   /** MUT-641: the signed original, or null until it was first produced. */
@@ -7732,7 +7822,7 @@ export interface FxDailyRateRepository {
   put(record: FxDailyRateRecord): Promise<void>;
 }
 
-// ---- MUT-1060 (epic MUT-1055, ADR-422): the books check ----
+// ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
 /** What one run reads of a profile (plan D2); snapshot.ts turns it into the engine's pure `Snapshot`. */
 export interface BooksCheckSnapshotRows {

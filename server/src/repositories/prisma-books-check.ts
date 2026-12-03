@@ -5,7 +5,7 @@ import type { BooksCheckFindingRecord, BooksCheckRepository, BooksCheckRunRecord
 import { toExpenseReceipt } from './prisma.js';
 
 /**
- * MUT-1060 (ADR-422): the books check on Postgres. A run starts under the profile's advisory lock (one at a time per
+ * MUT-1060 (ADR-432): the books check on Postgres. A run starts under the profile's advisory lock (one at a time per
  * profile); its findings, the earlier runs' STALE marks and its DONE land in one transaction.
  */
 export function toBooksCheckRun(row: BooksCheckRun): BooksCheckRunRecord {

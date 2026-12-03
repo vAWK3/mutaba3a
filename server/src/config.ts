@@ -392,7 +392,7 @@ const envSchema = z.object({
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1060 (epic MUT-1055, ADR-422): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
+   * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */
   BOOKS_CHECK: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

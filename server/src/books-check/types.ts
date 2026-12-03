@@ -1,7 +1,7 @@
 import type { IsoDate } from '../dates.js';
 
 /**
- * MUT-1060 (epic MUT-1055, ADR-422): the books check's shapes. The engine reads a `Snapshot` (plain data, no Prisma) and
+ * MUT-1060 (epic MUT-1055, ADR-432): the books check's shapes. The engine reads a `Snapshot` (plain data, no Prisma) and
  * returns `Finding`s; the run layer (run.ts) stores them. Plan: `.claude/designs/mut-1055/plan.md` D1–D5.
  */
 

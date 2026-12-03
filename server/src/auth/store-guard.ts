@@ -119,7 +119,7 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -442,6 +442,9 @@ export const STORE_ACCESS: StoreAccess = {
     getForJob: 'operator',
     // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).
     existingContentHashes: 'operator',
+    // MUT-1078: the fingerprint of a receipt, written and looked up by the read job and the email intake (jobs, not a person).
+    setFingerprint: 'operator',
+    findApprovedByFingerprint: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',
@@ -522,6 +525,7 @@ export const STORE_ACCESS: StoreAccess = {
     invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
+    countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
     // MUT-641: the signed original, kept once.
     getOriginalPdf: { read: 'issuing' },
@@ -685,6 +689,9 @@ export const STORE_ACCESS: StoreAccess = {
     end: 'sessionOnly',
     signupAndAccept: 'operator',
     decline: 'operator',
+    // MUT-834: the main owner asks, and the receiver takes over or declines, from their own session (the routes check who).
+    requestHandover: 'sessionOnly',
+    answerHandover: 'sessionOnly',
   },
   /**
    * MUT-782 (ADR-343): VAT periods. The client's Done and reads go through their own session (the route checks they own the
@@ -827,7 +834,7 @@ export const STORE_ACCESS: StoreAccess = {
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
   fxDaily: { get: 'operator', put: 'operator' },
-  // MUT-1060 (ADR-422): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
+  // MUT-1060 (ADR-432): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
   // bookkeeping, not ledger data, so starting and finishing a run is `control` (an accountant may run a client's check;
   // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
   booksCheck: {

@@ -12,6 +12,13 @@ const glossary = loadGlossary();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'glossary-'));
 const write = (name, body) => { const f = path.join(tmp, name); fs.writeFileSync(f, body); return f; };
 
+test('"בעלות" (ownership) is not the ruled-out "עלות" (cost)', () => {
+  const f = write('own.json', JSON.stringify({ a: 'להעביר אליך את הבעלות על הפרופיל', b: 'עלות החודש' }));
+  const p = lintFile(f, glossary);
+  assert.equal(p.length, 1);
+  assert.match(p[0], /\.b|: b:/);
+});
+
 test('clean Hebrew passes', () => {
   const f = write('ok.json', JSON.stringify({ a: 'הוספת הוצאה', b: 'נסו שוב', c: 'חשבונית מס קבלה', d: 'את החשבונית נשלח' }));
   assert.deepEqual(lintFile(f, glossary), []);

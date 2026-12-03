@@ -184,8 +184,8 @@ describe('turning it off', () => {
     await syncPortalUsage(ME);
     await choosePortalUsage('off', 'first_run');
     expect(calls).toEqual([]);
-    // Declining the first-run question is not kept: it is asked again next time
-    expect(record()).toBeNull();
+    // MUT-1115: a decline is an answer, kept (and sent to the server) like any other
+    expect(record()).toEqual({ owner: ME, choice: 'off' });
     expect(usePortalUsage.getState().choice).toBe('off');
   });
 

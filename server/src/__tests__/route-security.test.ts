@@ -86,7 +86,7 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
   'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
-  // MUT-1060 (ADR-422): the books check reads the person's own expenses and receipts: sessions only, never an API key.
+  // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
   'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts'];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
@@ -188,6 +188,11 @@ const PROFILE_OPERATIONS = [
   'POST /v1/profiles/{profileId}/owner-invites',
   'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
   'POST /v1/owner-invites/accept',
+  // MUT-834: the handover request, its cancel, and the co-owner's in-app answer.
+  'POST /v1/profiles/{profileId}/handover',
+  'DELETE /v1/profiles/{profileId}/handover',
+  'POST /v1/owner-invites/{inviteId}/accept-handover',
+  'POST /v1/owner-invites/{inviteId}/decline-handover',
 ];
 
 /** MUT-559 (ADR-245): an owner's accountants, and an accountant accepting or leaving — session-only, no X-Mutaba3a-Profile. */

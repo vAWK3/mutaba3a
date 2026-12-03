@@ -1,4 +1,4 @@
--- MUT-1060 (epic MUT-1055, ADR-422): the books check's runs, findings, dismissals and Fix-all batches. Additive: four new
+-- MUT-1060 (epic MUT-1055, ADR-432): the books check's runs, findings, dismissals and Fix-all batches. Additive: four new
 -- tables; old code ignores them.
 -- Rollback: DROP TABLE "books_check_findings"; DROP TABLE "books_check_fix_alls"; DROP TABLE "books_check_dismissals"; DROP TABLE "books_check_runs";
 

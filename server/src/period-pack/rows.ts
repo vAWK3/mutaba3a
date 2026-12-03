@@ -2,7 +2,8 @@ import { displayCategoryNames } from '../expenses/presets.js';
 import { invoiceStatusOf, type InvoiceStatus } from '../income/invoice-class.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { moneyDateOf } from '../entries/merge.js';
-import type { EntryRow, ExpenseRecord, IncomeContextRecord, LedgerStore, Organization, PaymentRecord, PeriodBounds, PeriodReceiptRecord, RefundRecord } from '../repositories/ports.js';
+import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
+import type { EntryRow, ExpenseRecord, IncomeContextRecord, IssuedDocumentRecord, LedgerStore, Organization, PaymentRecord, PeriodBounds, PeriodReceiptRecord, RefundRecord } from '../repositories/ports.js';
 import { addDays } from '../dates.js';
 import type { Lang } from './columns.js';
 import type { PeriodRange } from './range.js';
@@ -56,7 +57,8 @@ export interface IncomeLine {
  * expenses and vendor names only. A link's files leave out who logged a row and every id (`forLink`).
  */
 export interface CollectOptions {
-  scope: 'report' | 'receipts';
+  /** MUT-1170: `documents` collects what `receipts` does; its issued documents come from collectIssued. */
+  scope: 'report' | 'receipts' | 'documents';
   forLink: boolean;
   /** MUT-736: the server's INVOICING_FOR_ALL; with the owner's grant, whether the Income sheet carries invoice status. */
   invoicingForAll: boolean;
@@ -101,6 +103,41 @@ export function receiptExtension(mimeType: string): string {
 
 export function refOf(prefix: 'E' | 'I' | 'R', index: number): string {
   return `${prefix}${String(index + 1).padStart(4, '0')}`;
+}
+
+/** MUT-1170: no document predates this (the issuing core shipped in 2026); a range from the first record starts here. */
+const EARLIEST_ISSUED = '2000-01-01';
+
+/** MUT-1170: an issued document in the documents zip, `issued/<type>-<number>.pdf` in the download's language. */
+export interface IssuedLine {
+  document: IssuedDocumentRecord;
+  /** `Tax invoice 1042`, `Payment request PR-0007`: the index's Ref. */
+  ref: string;
+  /** `issued/Tax-invoice-1042.pdf` */
+  path: string;
+  /** The client printed on it, or null (a receipt to no one). */
+  client: string | null;
+}
+
+/** MUT-1170: the documents' first and last day for a range (both inclusive). */
+export function issuedBoundsOf(range: PeriodRange): { from: string; to: string } {
+  return { from: range.from ?? EARLIEST_ISSUED, to: range.to };
+}
+
+/**
+ * MUT-1170: every document dated in the range and issued by `asOf` (tax invoices, invoice-receipts, receipts, credit
+ * notes, payment requests, cancelled ones too), by type code then number, as the uniform file orders them. The caller
+ * decides whether the downloader may read them (the stream's access check); this only collects.
+ */
+export async function collectIssued(store: LedgerStore, organizationId: string, range: PeriodRange, asOf: Date, lang: Lang): Promise<IssuedLine[]> {
+  const { from, to } = issuedBoundsOf(range);
+  const documents = (await store.issuing.inRange(organizationId, from, to)).filter((d) => d.issuedAt.getTime() <= asOf.getTime());
+  return documents.map((document) => {
+    const title = DOC_TYPE_TITLES[lang][document.docType];
+    const number = documentNumberLabel(document.docType, document.number);
+    const name = typeof document.customer.name === 'string' ? document.customer.name : null;
+    return { document, ref: `${title} ${number}`, path: `issued/${title.replace(/\s+/g, '-')}-${number}.pdf`, client: name };
+  });
 }
 
 /** The entries feed's bounds for a range. */

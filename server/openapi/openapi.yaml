@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.282.0-mut1060
+  version: 1.286.0-mut1060
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -377,6 +377,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AccountantClient"
+        handoverOffers:
+          type: array
+          items:
+            $ref: "#/components/schemas/HandoverOffer"
         clientBooks:
           $ref: "#/components/schemas/ClientBooksSummary"
         invitations:
@@ -895,6 +899,33 @@ components:
         - endedReason
         - endedAt
         - needsPlan
+    HandoverOffer:
+      type: object
+      properties:
+        inviteId:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+        fromName:
+          type: string
+          nullable: true
+        fromEmail:
+          type: string
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - inviteId
+        - profileId
+        - profileName
+        - fromName
+        - fromEmail
+        - expiresAt
     ClientBooksSummary:
       type: object
       properties:
@@ -2984,6 +3015,40 @@ components:
         - token
         - password
         - turnstileToken
+    HandoverRequest:
+      type: object
+      properties:
+        toUserId:
+          type: string
+          format: uuid
+      required:
+        - toUserId
+    CancelHandoverResult:
+      type: object
+      properties:
+        result:
+          type: string
+          enum:
+            - cancelled
+      required:
+        - result
+    HandoverAnswer:
+      type: object
+      properties:
+        result:
+          type: string
+          enum:
+            - accepted
+            - declined
+        profileId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+      required:
+        - result
+        - profileId
+        - profileName
     ProvisionExistingAddress:
       type: object
       properties:
@@ -11769,6 +11834,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11791,6 +11857,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11813,6 +11880,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11835,6 +11903,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11858,6 +11927,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11881,6 +11951,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11904,6 +11975,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11927,6 +11999,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11950,6 +12023,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11972,6 +12046,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -11994,6 +12069,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -12016,6 +12092,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -12039,6 +12116,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -12062,6 +12140,7 @@ components:
                 - ocr
                 - vendor
                 - ai
+                - fingerprint
             confidence:
               type: number
               minimum: 0
@@ -15097,7 +15176,8 @@ components:
           enum:
             - report
             - receipts
-          description: "`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv."
+            - documents
+          description: "`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know."
         ticket:
           type: string
           description: POST it (with a share link’s viewer token) to /v1/period-downloads/stream within 120 seconds. Never put it in a URL.
@@ -15119,11 +15199,15 @@ components:
             receiptBytes:
               type: integer
               description: The receipts zip is about this size.
+            issued:
+              type: integer
+              description: "Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can't read them or a profile that doesn't issue."
           required:
             - expenses
             - income
             - receipts
             - receiptBytes
+            - issued
           description: What the period holds, as of `asOf`.
       required:
         - type
@@ -18427,7 +18511,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ReceiptCheck"
-              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.282.0-mut1060."
+              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
             expense:
               $ref: "#/components/schemas/LinkedExpenseSummary"
           required:
@@ -18506,7 +18590,7 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ReceiptCheck"
-              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.282.0-mut1060."
+              description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
             vendorDefaults:
               $ref: "#/components/schemas/ReceiptVendorDefaults"
             allocationNumberExpected:
@@ -19205,12 +19289,61 @@ components:
                 - amount
                 - currency
                 - vendor
+            fingerprint:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
           required:
             - qr
             - pdf-text
             - ocr
             - vendor
             - ai
+            - fingerprint
           description: "MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009)."
         recheck:
           type: object
@@ -19559,6 +19692,30 @@ components:
             - OWNER
       required:
         - organizationId
+    AdminHandover:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        fromUserId:
+          type: string
+          format: uuid
+        toUserId:
+          type: string
+          format: uuid
+      required:
+        - organizationId
+        - fromUserId
+        - toUserId
+    AdminHandoverRequest:
+      type: object
+      properties:
+        toUserId:
+          type: string
+          format: uuid
+      required:
+        - toUserId
     RemoveMembershipResponse:
       type: object
       properties:
@@ -28356,7 +28513,7 @@ paths:
       tags:
         - Sessions
       summary: Accept an owner invite as the signed-in person
-      description: MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.
+      description: "MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). MUT-834: a handover request’s token (check says kind HANDOVER) makes the signed-in co-owner asked the main owner, as POST /v1/owner-invites/{inviteId}/accept-handover does (same refusals: 409 PROFILE_LIMIT, 409 PLAN_LIMIT, 403 INVITE_EMAIL_MISMATCH for anyone else). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail."
       security:
         - session: []
         - deviceSession: []
@@ -28487,6 +28644,187 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/handover:
+    post:
+      tags:
+        - Profiles
+      summary: Ask a co-owner to take this profile over as its main owner
+      description: "MUT-834 (ADR-387 amendment). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR), to a current co-owner (404 NOT_FOUND, details.reason NOT_CO_OWNER). Writes a pending request (`ownerInvites` row, kind HANDOVER, `targetUserId`) that the co-owner accepts within 14 days, and mails them a link (`/owner-invite#token`). The main owner keeps every right until then. One at a time (409 CONFLICT HANDOVER_PENDING). The receiver’s caps are checked when they accept: 409 PROFILE_LIMIT, or 409 PLAN_LIMIT (limit businesses). On accept, the receiver becomes the main owner and billing follows them; the old main owner stays a co-owner and may leave. Since 1.284.0-mut834."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HandoverRequest"
+      responses:
+        "201":
+          description: Requested (pending)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerInvite"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile for you, the person is not one of its co-owners (details.reason NOT_CO_OWNER), or owner invites are off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: details.reason HANDOVER_PENDING or NOT_CO_OWNABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Profiles
+      summary: Cancel the pending handover request
+      description: MUT-834. The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). The request’s link stops working and it leaves the Owners section. 404 when no request is pending (an ended or declined one is dismissed with DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelHandoverResult"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile, no pending handover, or owner invites are off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/owner-invites/{inviteId}/accept-handover:
+    post:
+      tags:
+        - Profiles
+      summary: Take a profile over as its main owner (the co-owner asked)
+      description: "MUT-834. Signed in as the co-owner the request names (`handoverOffers` on /v1/me); anyone else gets 404. Under the profile’s row lock: you become the main owner (billing follows you), the old main owner stays a co-owner. Refused while your caps have no room: 409 CONFLICT PROFILE_LIMIT {limit}, or 409 PLAN_LIMIT (limit businesses, plan, nextPlan, cap); the request stays open. A used, cancelled, declined or expired request answers 404 with its details.reason. A retry after your own accept answers 200 again. The old main owner gets one mail."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: inviteId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: You are the main owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandoverAnswer"
+        "404":
+          description: "NOT_FOUND: not your request, or details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED (or owner invites are off)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason PROFILE_LIMIT, NOT_CO_OWNER or NOT_CO_OWNABLE; or PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/owner-invites/{inviteId}/decline-handover:
+    post:
+      tags:
+        - Profiles
+      summary: Decline taking a profile over (the co-owner asked)
+      description: MUT-834. Signed in as the co-owner the request names; anyone else gets 404. The main owner sees it as declined and may ask again. A request that can’t be used answers 404 with its details.reason.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: inviteId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Declined
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HandoverAnswer"
+        "404":
+          description: "NOT_FOUND: not your request, or details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED (or owner invites are off)"
           content:
             application/json:
               schema:
@@ -33349,7 +33687,7 @@ paths:
       tags:
         - Books check
       summary: Run the books check on this profile now (MUT-1060)
-      description: "Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.282.0-mut1060."
+      description: "Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060."
       security:
         - session: []
         - deviceSession: []
@@ -33389,7 +33727,7 @@ paths:
       tags:
         - Books check
       summary: The latest books-check report (MUT-1060)
-      description: "`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.282.0-mut1060."
+      description: "`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060."
       security:
         - session: []
         - deviceSession: []
@@ -33423,7 +33761,7 @@ paths:
       tags:
         - Books check
       summary: One month’s open books-check findings per rule (MUT-1060, for MUT-971)
-      description: Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.282.0-mut1060.
+      description: Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.
       security:
         - session: []
         - deviceSession: []
@@ -39958,7 +40296,7 @@ paths:
       tags:
         - Issuing
       summary: Download the uniform file (מבנה אחיד 1.31) for a date range
-      description: "MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents only (C100, D110, D120); no journal records. `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts."
+      description: "MUT-569 (ADR-272): every document dated `from`…`to` (inclusive; `to` no later than today) as the Tax Authority’s uniform file: a zip with `OPENFRMT/<vat>.<YY>/<MMDDhhmm>/INI.TXT` and `BKMVDATA.zip`, and `report.html` (the printable summary, in `lang`). Documents (C100, D110, D120) and, MUT-1156, the double-entry journal on a cash basis (B100, B110 balances; the report carries the trial balance). `X-Uniform-File-Documents` and `X-Uniform-File-Records` carry the counts."
       security:
         - session: []
         - deviceSession: []
@@ -40990,7 +41328,7 @@ paths:
       tags:
         - Profiles
       summary: Leave a profile you co-own, or remove a co-owner from one you created
-      description: "MUT-373 (ADR-163). Naming yourself leaves the profile; naming someone else removes them, and only the profile’s creator may (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR). Their membership ends; everything they recorded stays, attributed to them. The creator can’t leave (409 CONFLICT, details.reason CREATOR_CANNOT_LEAVE): there is no ownership transfer yet. 404 when the caller can’t see the profile or the person isn’t one of its co-owners. A retry with the same Idempotency-Key replays the first answer; a new key after success answers 404."
+      description: "MUT-373 (ADR-163). Naming yourself leaves the profile; naming someone else removes them, and only the profile’s creator may (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR). Their membership ends; everything they recorded stays, attributed to them. The main owner can’t leave (409 CONFLICT, details.reason CREATOR_CANNOT_LEAVE): MUT-834, they hand the profile over to a co-owner first (POST /v1/profiles/{profileId}/handover), then leave like any co-owner. Removing a co-owner, or a co-owner leaving, ends a pending handover to them. 404 when the caller can’t see the profile or the person isn’t one of its co-owners. A retry with the same Idempotency-Key replays the first answer; a new key after success answers 404."
       security:
         - session: []
         - deviceSession: []
@@ -41337,7 +41675,7 @@ paths:
       tags:
         - Your data
       summary: "Start a period download: its size, and a ticket for the stream"
-      description: "MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Over 30 starts an hour: 429. Over the report's row cap or the zip's byte cap: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads."
+      description: "MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads."
       security:
         - session: []
         - deviceSession: []
@@ -41348,9 +41686,10 @@ paths:
             enum:
               - report
               - receipts
-            description: "`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv."
+              - documents
+            description: "`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know."
           required: true
-          description: "`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv."
+          description: "`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know."
           name: type
           in: query
         - schema:
@@ -45931,6 +46270,58 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "Without `role`: the organization is a profile another user owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE). With `role: OWNER` (MUT-373): PERSONAL_PROFILE, NOT_BUSINESS (an owned Personal profile), NOT_CO_OWNABLE (not an owned profile), OWNER_LIMIT, ROLE_CHANGE_NOT_SUPPORTED (already a member with another role), or USER_DISABLED (the account is disabled). Either way, USER_PENDING_REVIEW for a signup waiting for review (MUT-367)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/organizations/{organizationId}/handover:
+    post:
+      tags:
+        - Admin
+      summary: Hand a co-owned profile over to one of its co-owners, at once (MUT-834)
+      description: "The operator’s `users transfer-owner`: the co-owner becomes the main owner (billing follows them), the old main owner stays a co-owner, and any pending handover request ends. The same store primitive and refusals as a co-owner’s accept: 404 NOT_CO_OWNER (not a co-owner), 409 PROFILE_LIMIT, 409 PLAN_LIMIT (limit businesses), 409 NOT_CO_OWNABLE, 403 MANAGED_IN_MALAFAT. Audited `organization.owner_transferred` {fromUserId, toUserId, reason operator}. Not behind OWNER_INVITES: it replaces a manual change."
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminHandoverRequest"
+      responses:
+        "200":
+          description: Handed over
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminHandover"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason MANAGED_IN_MALAFAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown user or organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT (details.reason PROFILE_LIMIT or NOT_CO_OWNABLE) or PLAN_LIMIT
           content:
             application/json:
               schema:

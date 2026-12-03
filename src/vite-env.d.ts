@@ -2,7 +2,7 @@
 
 // Vite environment variables
 interface ImportMetaEnv {
-  /** MUT-686: "true" shows Hebrew in the portal (picker, link, stored and account choices); unset in production until MUT-1033. */
+  /** MUT-686: "true" shows Hebrew in the portal (picker, link, stored and account choices); the production portal build sets it (MUT-1033). */
   readonly VITE_HEBREW_UI?: string;
 }
 

@@ -23,7 +23,7 @@ export interface MemoryBooksCheckSources {
 
 const byRuleThenKey = (a: BooksCheckFindingRecord, b: BooksCheckFindingRecord) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey);
 
-/** MUT-1060 (ADR-422): the books check in memory, one definition with the Postgres one (store-contract-books-check.ts). */
+/** MUT-1060 (ADR-432): the books check in memory, one definition with the Postgres one (store-contract-books-check.ts). */
 export class MemoryBooksCheck implements BooksCheckRepository {
   readonly #runs = new Map<string, BooksCheckRunRecord>();
   readonly #findings = new Map<string, BooksCheckFindingRecord>();

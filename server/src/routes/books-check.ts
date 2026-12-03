@@ -15,7 +15,7 @@ import { PERSON } from './security.js';
 import { errorResponses, validationResponse } from './shared.js';
 
 /**
- * MUT-1060 (epic MUT-1055, ADR-422): the books check's report.
+ * MUT-1060 (epic MUT-1055, ADR-432): the books check's report.
  *
  *   POST /v1/books-check/runs     run it now (201); one already running is returned as it is (202)
  *   GET  /v1/books-check/latest   the latest report: `full` access lists findings, `counts` only counts per rule
@@ -131,7 +131,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       summary: 'Run the books check on this profile now (MUT-1060)',
       description:
         'Checks the profile and stores its report (201). When a run is already going, that run is returned (202) and no second one starts. Free and trial plans run too: their report is counts only. ' +
-        '403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.282.0-mut1060.',
+        '403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       responses: {
@@ -156,7 +156,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       summary: 'The latest books-check report (MUT-1060)',
       description:
         '`full` access (Solo, Business, Firm; never a running trial) lists the open findings. `counts` access gets the counts per rule and `nextPlan`, never a finding. ' +
-        '403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.282.0-mut1060.',
+        '403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       responses: { 200: { description: 'The report', content: { 'application/json': { schema: LatestSchema } } }, ...forbidden, ...errorResponses },
@@ -183,7 +183,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       path: '/v1/books-check/counts',
       tags: ['Books check'],
       summary: 'One month’s open books-check findings per rule (MUT-1060, for MUT-971)',
-      description: 'Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.282.0-mut1060.',
+      description: 'Counts of the latest run’s open findings whose day is in `month`. Every access gets them. 403 ROLE_NOT_PERMITTED for a firm’s submitter. Since 1.286.0-mut1060.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: CountsQuerySchema },

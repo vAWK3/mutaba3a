@@ -423,7 +423,7 @@ export interface AppDependencies {
    */
   payroll?: { vault: IdNumberVault } | null;
   /**
-   * MUT-1060 (BOOKS_CHECK, epic MUT-1055, ADR-422): the books check. Absent = off: its routes answer 404, /v1/me has no
+   * MUT-1060 (BOOKS_CHECK, epic MUT-1055, ADR-432): the books check. Absent = off: its routes answer 404, /v1/me has no
    * `booksCheck` and receipts carry no `checks`. `fx` is the historical-rate provider (FX_RATES_URL); null = no FX matches.
    */
   booksCheck?: { fx: { url: string; timeoutMs: number } | null } | null;
@@ -620,7 +620,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.282.0-mut1060';
+export const API_VERSION = '1.286.0-mut1060';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1005,6 +1005,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantAccess,
       accountantPlan,
       shareLinks: deps.shareLinks ?? false,
+      // MUT-1170: the documents zip's signed copies, the same renderer and signer as the issuing routes.
+      issuedPdf: portalRouteDeps.issuedPdf ?? null,
       logger: deps.logger,
     }),
   );
