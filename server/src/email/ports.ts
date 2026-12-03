@@ -42,6 +42,7 @@ export const TEMPLATE_IDS = [
   'monthly-summary',
   'two-factor-code',
   'two-factor-changed',
+  'security-alert',
   'tax-authority-reconnect',
   'plan-change-scheduled',
   'customer-setup',
@@ -78,6 +79,9 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   // MUT-710 (D8): the takeover notice is gated by the password and the second step (or the operator); never capped
   // away. The two-step code itself is not exempt (D5).
   'two-factor-changed',
+  // MUT-1151 (ADR-420): an attack alert must reach the mailbox owner even when strangers have spent the address's cap
+  // (a flood of failed sign-ins is the attack itself). At most one per kind per hour per person (security_alerts).
+  'security-alert',
   'account-ready',
   'account-declined',
   'review-digest',
@@ -154,6 +158,17 @@ export interface TemplateVars {
    * `method` is the method now on (enabled, switched) or the one that was on (disabled, reset).
    */
   'two-factor-changed': { change: 'enabled' | 'switched' | 'disabled' | 'recovery_codes' | 'reset'; method: 'totp' | 'email'; signInLink: string };
+  /**
+   * MUT-1151 (ADR-420, SHAAM appendix §20): an attack or impersonation attempt on the account or a profile's Tax
+   * Authority connection, told as it happens (no time in the mail, ADR-159 §5). `device`: the new device's label;
+   * `profileName`: the profile a Tax Authority alert is about; `link`: set a new password, or the profile's invoicing.
+   */
+  'security-alert': {
+    kind: 'locked_out' | 'two_factor_failed' | 'new_device' | 'two_factor_off' | 'two_factor_reset' | 'tax_authority_connected' | 'tax_authority_disconnected' | 'tax_authority_refresh_refused';
+    device: string | null;
+    profileName: string | null;
+    link: string;
+  };
   /**
    * MUT-525 (DD8): ~30 days before a launch-offer subscription's first renewal. `listAmount` is the subscription's own
    * price in minor units of `currency` (not the current catalog's); `manageLink` opens Billing.

@@ -60,7 +60,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
+const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -78,6 +78,9 @@ const USAGE = [
   '  enable  --email <email>',
   '  revoke-sessions --email <email>',
   '  two-factor-reset --email <email>   (MUT-710: after checking who they are; turns two-step sign-in off, signs them out, mails a notice)',
+  '  two-factor-coverage   (MUT-1151: npm run two-factor:coverage; owners of issuing profiles with two-step sign-in off; must print nobody before the issuing gate goes on)',
+  '  security-incidents [--open]   (MUT-1151: npm run security:incidents; the incident register, newest first)',
+  '  security-incident-close --id <uuid> --note <what was found and done>   (MUT-1151: npm run security:incident-close; closes one; docs/operations/incident-procedure.md)',
   '  terms   lists every user with the terms version they last accepted and the client release that showed it, flagging who is behind the current terms',
   '  firm-requests   (pending requests for firm features, oldest first)',
   '  firm-enable  --organization-id <uuid> [--owner <email>[,<email>]]',
@@ -173,6 +176,10 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         accountant: { type: 'string' },
         'create-limit': { type: 'string' },
         'lookup-limit': { type: 'string' },
+        // MUT-1151: the incident register.
+        open: { type: 'boolean' },
+        id: { type: 'string' },
+        note: { type: 'string' },
       },
     }).values;
   } catch (e) {
@@ -641,6 +648,20 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
     const user = await client.userByEmail(need('email'));
     const { revoked } = await client.call<{ revoked: number }>('POST', `/admin/v1/users/${user.id}/sessions/revoke`);
     out(`${user.email}: ${revoked} ${revoked === 1 ? 'session' : 'sessions'} revoked`);
+  },
+  'two-factor-coverage': async ({ client, out }) => {
+    const { people } = await client.call<{ people: { userId: string; email: string }[] }>('GET', '/admin/v1/two-factor/coverage');
+    if (people.length === 0) out('every owner of an issuing profile has two-step sign-in on');
+    for (const p of people) out(`${p.userId}  ${p.email}`);
+  },
+  'security-incidents': async ({ client, flag, out }) => {
+    const { incidents } = await client.call<{ incidents: { id: string; kind: string; severity: string; openedAt: string; closedAt: string | null; details: Record<string, unknown> }[] }>('GET', `/admin/v1/security-incidents${flag('open') ? '?open=true' : ''}`);
+    if (incidents.length === 0) out(flag('open') ? 'no open incidents' : 'no incidents');
+    for (const i of incidents) out(`${i.id}  ${i.severity.padEnd(6)}  ${i.kind}  opened ${i.openedAt}${i.closedAt ? `  closed ${i.closedAt}` : '  OPEN'}  ${JSON.stringify(i.details)}`);
+  },
+  'security-incident-close': async ({ client, need, out }) => {
+    const closed = await client.call<{ id: string; closedAt: string }>('POST', `/admin/v1/security-incidents/${need('id')}/close`, { note: need('note') });
+    out(`${closed.id}: closed ${closed.closedAt}`);
   },
   'two-factor-reset': async ({ client, need, out }) => {
     const user = await client.userByEmail(need('email'));

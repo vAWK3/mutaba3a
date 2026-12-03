@@ -958,6 +958,82 @@ const TWO_FACTOR_HE = {
   reset: { subject: 'האימות הדו-שלבי אופס בחשבון ב-MTB3A', headline: 'האימות הדו-שלבי אופס', body: 'לבקשתכם, צוות התמיכה כיבה את האימות הדו-שלבי בחשבון ב-MTB3A ובוצעה התנתקות מכל המכשירים.' },
 } as const;
 
+type SecurityAlertKind = TemplateVars['security-alert']['kind'];
+type SecurityLine = { subject: string; headline: string; body: string };
+const isTaxAuthorityAlert = (kind: SecurityAlertKind) => kind.startsWith('tax_authority_');
+
+/** MUT-1151 (ADR-420, SHAAM appendix §20): what happened, in a line; `p` is the profile's name. */
+const SECURITY_EN = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
+  locked_out: { subject: 'Your MTB3A account was locked', headline: 'Account locked', body: 'Several wrong sign-in tries locked your MTB3A account.' },
+  two_factor_failed: { subject: 'Wrong two-step codes on your MTB3A account', headline: 'Wrong two-step codes', body: 'Your password was entered, followed by several wrong two-step codes.' },
+  new_device: { subject: 'New sign-in to your MTB3A account', headline: 'New sign-in', body: 'Your MTB3A account was just signed in on a new device.' },
+  two_factor_off: { subject: 'Two-step sign-in is off for your MTB3A account', headline: 'Two-step sign-in is off', body: 'Two-step sign-in was just turned off for your MTB3A account.' },
+  two_factor_reset: { subject: 'Two-step sign-in was reset on your MTB3A account', headline: 'Two-step sign-in was reset', body: 'Two-step sign-in was reset on your MTB3A account.' },
+  tax_authority_connected: { subject: `${p} was connected to the Tax Authority`, headline: 'Connected to the Tax Authority', body: `${p} was just connected to the Tax Authority.` },
+  tax_authority_disconnected: { subject: `${p} was disconnected from the Tax Authority`, headline: 'Disconnected from the Tax Authority', body: `${p} was just disconnected from the Tax Authority.` },
+  tax_authority_refresh_refused: { subject: `The Tax Authority refused ${p}’s connection`, headline: 'Tax Authority connection refused', body: `The Tax Authority refused ${p}’s connection. Connect again from Invoicing.` },
+});
+const SECURITY_AR = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
+  locked_out: { subject: 'قُفل حسابك في متابعة', headline: 'الحساب مقفل', body: 'قُفل حسابك في متابعة بعد عدة محاولات دخول خاطئة.' },
+  two_factor_failed: { subject: 'رموز خاطئة للتحقق بخطوتين في حسابك في متابعة', headline: 'رموز تحقق خاطئة', body: 'أُدخلت كلمة مرورك، ثم عدة رموز خاطئة للتحقق بخطوتين.' },
+  new_device: { subject: 'تسجيل دخول جديد إلى حسابك في متابعة', headline: 'تسجيل دخول جديد', body: 'تم للتو تسجيل الدخول إلى حسابك في متابعة من جهاز جديد.' },
+  two_factor_off: { subject: 'تم إيقاف التحقق بخطوتين لحسابك في متابعة', headline: 'التحقق بخطوتين متوقف', body: 'تم للتو إيقاف التحقق بخطوتين لحسابك في متابعة.' },
+  two_factor_reset: { subject: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة', headline: 'أُعيد ضبط التحقق بخطوتين', body: 'أُعيد ضبط التحقق بخطوتين لحسابك في متابعة.' },
+  tax_authority_connected: { subject: `رُبط ${p} بسلطة الضرائب`, headline: 'الربط بسلطة الضرائب', body: `تم للتو ربط ${p} بسلطة الضرائب.` },
+  tax_authority_disconnected: { subject: `أُلغي ربط ${p} بسلطة الضرائب`, headline: 'إلغاء الربط بسلطة الضرائب', body: `تم للتو إلغاء ربط ${p} بسلطة الضرائب.` },
+  tax_authority_refresh_refused: { subject: `رفضت سلطة الضرائب ربط ${p}`, headline: 'رُفض الربط بسلطة الضرائب', body: `رفضت سلطة الضرائب ربط ${p}. اربطه من جديد من صفحة الفواتير.` },
+});
+const SECURITY_HE = (p: string): Record<SecurityAlertKind, SecurityLine> => ({
+  locked_out: { subject: 'החשבון ב-MTB3A ננעל', headline: 'החשבון ננעל', body: 'החשבון ב-MTB3A ננעל לאחר כמה ניסיונות התחברות שגויים.' },
+  two_factor_failed: { subject: 'קודי אימות דו-שלבי שגויים בחשבון ב-MTB3A', headline: 'קודי אימות שגויים', body: 'הסיסמה הוזנה, ואחריה כמה קודי אימות דו-שלבי שגויים.' },
+  new_device: { subject: 'התחברות חדשה לחשבון ב-MTB3A', headline: 'התחברות חדשה', body: 'בוצעה זה עתה התחברות לחשבון ב-MTB3A ממכשיר חדש.' },
+  two_factor_off: { subject: 'האימות הדו-שלבי כבוי בחשבון ב-MTB3A', headline: 'האימות הדו-שלבי כבוי', body: 'האימות הדו-שלבי כובה זה עתה בחשבון ב-MTB3A.' },
+  two_factor_reset: { subject: 'האימות הדו-שלבי אופס בחשבון ב-MTB3A', headline: 'האימות הדו-שלבי אופס', body: 'האימות הדו-שלבי אופס בחשבון ב-MTB3A.' },
+  tax_authority_connected: { subject: `${p} חובר לרשות המסים`, headline: 'חיבור לרשות המסים', body: `${p} חובר זה עתה לרשות המסים.` },
+  tax_authority_disconnected: { subject: `החיבור של ${p} לרשות המסים נותק`, headline: 'ניתוק מרשות המסים', body: `החיבור של ${p} לרשות המסים נותק זה עתה.` },
+  tax_authority_refresh_refused: { subject: `רשות המסים דחתה את החיבור של ${p}`, headline: 'רשות המסים דחתה את החיבור', body: `רשות המסים דחתה את החיבור של ${p}. יש להתחבר מחדש מעמוד החשבוניות.` },
+});
+
+/** MUT-1151 (ADR-420): an attack alert. One line, the device when there is one, one action. */
+const securityAlert: Copy<'security-alert'> = {
+  en: ({ kind, device, profileName, link }) => {
+    const line = SECURITY_EN(profileName ?? 'Your business')[kind];
+    return {
+      subject: line.subject,
+      preheader: line.body,
+      headline: line.headline,
+      intro: [[line.body]],
+      ...(device ? { details: [{ label: 'Device', value: device }] } : {}),
+      action: isTaxAuthorityAlert(kind) ? { label: 'Open Invoicing', href: link } : { label: 'Set a new password', href: link },
+      outro: [[isTaxAuthorityAlert(kind) ? 'Not you? Reply to this email.' : 'Not you? Set a new password now, then reply to this email.']],
+    };
+  },
+  ar: ({ kind, device, profileName, link }) => {
+    const line = SECURITY_AR(profileName ?? 'عملك')[kind];
+    return {
+      subject: line.subject,
+      preheader: line.body,
+      headline: line.headline,
+      intro: [[line.body]],
+      ...(device ? { details: [{ label: 'الجهاز', value: device }] } : {}),
+      action: isTaxAuthorityAlert(kind) ? { label: 'فتح الفواتير', href: link } : { label: 'تعيين كلمة مرور جديدة', href: link },
+      outro: [[isTaxAuthorityAlert(kind) ? 'لست أنت؟ ردّ على هذه الرسالة.' : 'لست أنت؟ عيّن كلمة مرور جديدة الآن، ثم ردّ على هذه الرسالة.']],
+    };
+  },
+  he: ({ kind, device, profileName, link }) => {
+    const line = SECURITY_HE(profileName ?? 'העסק')[kind];
+    return {
+      subject: line.subject,
+      preheader: line.body,
+      headline: line.headline,
+      intro: [[line.body]],
+      ...(device ? { details: [{ label: 'מכשיר', value: device }] } : {}),
+      action: isTaxAuthorityAlert(kind) ? { label: 'פתיחת החשבוניות', href: link } : { label: 'הגדרת סיסמה חדשה', href: link },
+      outro: [[isTaxAuthorityAlert(kind) ? 'פעולה לא מוכרת? השיבו להודעה זו.' : 'פעולה לא מוכרת? הגדירו סיסמה חדשה עכשיו, ואז השיבו להודעה זו.']],
+    };
+  },
+};
+
 /** MUT-710 (D8, D9): two-step sign-in changed on the account. */
 const twoFactorChanged: Copy<'two-factor-changed'> = {
   en: ({ change, method, signInLink }) => ({
@@ -1900,6 +1976,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'sign-in-code': signInCode,
   'two-factor-code': twoFactorCode,
   'two-factor-changed': twoFactorChanged,
+  'security-alert': securityAlert,
   'monthly-summary': monthlySummary,
   'tax-authority-reconnect': taxAuthorityReconnect,
   'plan-change-scheduled': planChangeScheduled,

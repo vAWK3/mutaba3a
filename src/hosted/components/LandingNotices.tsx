@@ -3,6 +3,7 @@ import { FeaturePromptBanner } from './FeaturePromptBanner';
 import { FirmOnBanner } from './FirmOnBanner';
 import { MalafatCreatedNote } from './MalafatPortal';
 import { PasskeySuggestion } from './PasskeySuggestion';
+import { SecurityAlertNotice } from './SecurityAlertNotice';
 import { SecondWayIn } from './SecondWayIn';
 import { TrialBanner } from './TrialBanner';
 import { UsageNotice } from './UsageNotice';
@@ -15,6 +16,8 @@ import { UsageNotice } from './UsageNotice';
 export function LandingNotices({ heading }: { heading: RefObject<HTMLHeadingElement | null> }) {
   return (
     <>
+      {/* MUT-1152 (MUT-1151, SHAAM appendix §20): an attack or impersonation attempt comes before every other notice */}
+      <SecurityAlertNotice />
       {/* MUT-731 (wireframe 7): Starter's fuller meter, from 80% (a quiet line), 90% (a banner) and at the limit */}
       <UsageNotice />
       {/* MUT-418: the free trial's days left, until a card is on file */}

@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.273.0-mut994
+  version: 1.281.0-mut835
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -429,6 +429,10 @@ components:
           $ref: "#/components/schemas/ReceiptAi"
         unreadAccountantMessages:
           type: integer
+        securityAlerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityAlert"
         consents:
           type: array
           items:
@@ -1001,6 +1005,36 @@ components:
         - available
         - offer
         - cap
+    SecurityAlert:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          example: new_device
+          description: locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused
+        at:
+          type: string
+          format: date-time
+        device:
+          type: string
+          nullable: true
+        profileId:
+          type: string
+          nullable: true
+          format: uuid
+        profileName:
+          type: string
+          nullable: true
+      required:
+        - id
+        - kind
+        - at
+        - device
+        - profileId
+        - profileName
     ConsentState:
       type: object
       properties:
@@ -1080,7 +1114,6 @@ components:
                 - TWO_FACTOR_TOO_MANY_TRIES
                 - TWO_FACTOR_SETUP_REQUIRED
                 - TWO_FACTOR_USE_PASSWORD
-                - TWO_FACTOR_LINK_UNAVAILABLE
                 - TWO_FACTOR_REQUIRED_FOR_ISSUING
                 - PASSKEY_LIMIT
                 - SUBSCRIPTION_LAPSED
@@ -2336,6 +2369,26 @@ components:
             - response
       required:
         - ticket
+    MalafatLinkTwoFactorRequest:
+      type: object
+      properties:
+        ticket:
+          type: string
+          minLength: 1
+          maxLength: 128
+        challengeToken:
+          type: string
+          minLength: 1
+          maxLength: 128
+        code:
+          type: string
+          maxLength: 16
+        recoveryCode:
+          type: string
+          maxLength: 32
+      required:
+        - ticket
+        - challengeToken
     MalafatConsentRequest:
       type: object
       properties:
@@ -14758,6 +14811,14 @@ components:
       required:
         - phone
       additionalProperties: false
+    SecurityAlertsSeenRequest:
+      type: object
+      properties:
+        through:
+          type: string
+          format: date-time
+      required:
+        - through
     RecordsFile:
       type: object
       properties:
@@ -19407,6 +19468,88 @@ components:
       required:
         - reset
         - revoked
+    SecurityIncidentList:
+      type: object
+      properties:
+        incidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityIncident"
+      required:
+        - incidents
+    SecurityIncident:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        severity:
+          type: string
+          enum:
+            - low
+            - medium
+            - high
+        subjectUserId:
+          type: string
+          nullable: true
+          format: uuid
+        profileId:
+          type: string
+          nullable: true
+          format: uuid
+        details:
+          type: object
+          additionalProperties:
+            nullable: true
+        openedAt:
+          type: string
+          format: date-time
+        closedAt:
+          type: string
+          nullable: true
+          format: date-time
+        closedNote:
+          type: string
+          nullable: true
+      required:
+        - id
+        - kind
+        - severity
+        - subjectUserId
+        - profileId
+        - details
+        - openedAt
+        - closedAt
+        - closedNote
+    SecurityIncidentCloseRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+        - note
+    TwoFactorCoverage:
+      type: object
+      properties:
+        people:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+                format: uuid
+              email:
+                type: string
+            required:
+              - userId
+              - email
+      required:
+        - people
     SignupReviewList:
       type: object
       properties:
@@ -26908,7 +27051,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
-          description: TWO_FACTOR_LINK_UNAVAILABLE — the account has two-step sign-in on (MUT-710 D6)
+          description: "TWO_FACTOR_REQUIRED { challengeToken, method, expiresAt, emailHint? } — the account has two-step sign-in on: finish with POST /v1/auth/malafat/link/two-factor (MUT-835)"
           content:
             application/json:
               schema:
@@ -26921,6 +27064,44 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/auth/malafat/link/two-factor:
+    post:
+      tags:
+        - Sign in with Malafat
+      summary: The second step of proving the account to link (MUT-835)
+      description: "ADR-421: after /link answered TWO_FACTOR_REQUIRED. The code (or a recovery code) is checked on the challenge bound to this attempt, counted and locked like a sign-in’s second step; then the link is proven and consent follows. Writes nothing else (R8)."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MalafatLinkTwoFactorRequest"
+      responses:
+        "200":
+          description: "Proven: consent next"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MalafatSignInState"
+        "403":
+          description: TWO_FACTOR_CODE_WRONG { triesLeft }, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_CHALLENGE_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND reason MALAFAT_TICKET_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED (the second step is locked)
           content:
             application/json:
               schema:
@@ -26946,7 +27127,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MalafatSignInState"
         "403":
-          description: TWO_FACTOR_LINK_UNAVAILABLE — the account turned on two-step sign-in after /link (MUT-710 D6)
+          description: "TWO_FACTOR_CHALLENGE_EXPIRED — the account turned on two-step sign-in after its link was proven without it: start again (MUT-835)"
           content:
             application/json:
               schema:
@@ -40616,6 +40797,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/security-alerts/seen:
+    post:
+      tags:
+        - Sessions
+      summary: Mark your security alerts seen (MUT-1151)
+      description: "ADR-420: every unseen alert created at or before `through` (send the newest shown alert’s `at` from GET /v1/me `securityAlerts`) is marked seen and leaves Me. Idempotent, so no Idempotency-Key. Not open to a delegated token."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecurityAlertsSeenRequest"
+      responses:
+        "204":
+          description: Marked seen
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `through` is not a date-time"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/records-export:
     get:
       tags:
@@ -45838,6 +46055,103 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: CONFLICT reason TWO_FACTOR_OFF
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/security-incidents:
+    get:
+      tags:
+        - Admin
+      summary: The security incident register, newest first (MUT-1151)
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          required: false
+          name: open
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: Incidents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentList"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/security-incidents/{incidentId}/close:
+    post:
+      tags:
+        - Admin
+      summary: Close a security incident with what was done (MUT-1151)
+      description: Closing an already closed incident answers it as it stands. The note is what was found and done; it names no person.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: incidentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SecurityIncidentCloseRequest"
+      responses:
+        "200":
+          description: Closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncident"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown incident
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/two-factor/coverage:
+    get:
+      tags:
+        - Admin
+      summary: Owners of issuing profiles who have two-step sign-in off (MUT-1151, MUT-710)
+      description: "Must be empty before TWO_FACTOR_ISSUING_GATE_ENABLED goes on: each one listed would get 403 TWO_FACTOR_SETUP_REQUIRED on their next issue."
+      security:
+        - adminToken: []
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorCoverage"
+        "401":
+          description: Missing or invalid admin token
           content:
             application/json:
               schema:

@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
+**Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
+- Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.
+- Portal: `MalafatReturnPage` shows `TwoFactorStep` in the link step; `api.malafatLinkTwoFactor`; the old error copy removed.
+- Tests: `routes-malafat-sign-in.test.ts` (asks, wrong code counted, recovery code, the challenge can't finish a sign-in, consent without a second ask and `twoFactorAt`, turned on after proof), `store-malafat-link-second-step.test.ts` (memory + Postgres), `MalafatPages.test.tsx`; release-qa `portal-selfservice.malafat-delegation.link-two-step`.
+## 2026-12-04 — Portal: the security alert line on Home (MUT-1152, MUT-1151) — TESTED (unit; QA spec written, not run)
+**Why:** SHAAM security appendix §20: the person sees an attack or impersonation attempt in the app, not only by mail.
+- `src/hosted/components/SecurityAlertNotice.tsx`, first in `LandingNotices`; `api.securityAlertsSeen`; `hosted.securityAlert.*` in ar/en (Hebrew follows the Hebrew portal epic, MUT-682); `schema.d.ts` regenerated. No new layout: the page-notice banner, warning tone.
+- Tests: `components/__tests__/SecurityAlertNotice.test.tsx`; release-qa `portal-selfservice.security.alert-notice` (`qa/specs/portal-selfservice/security.spec.ts`).
+
+## 2026-12-04 — Attack alerts to customers, the incident register, auth-log gaps (MUT-1151, MUT-858, MUT-710 gaps 2–4, API 1.280.0-mut710, ADR-420) — TESTED (server)
+**Why:** the SHAAM security appendix §20 (tell the customer at once about an attack or impersonation attempt) and §9–11 (incident records), before Narabnd signs it (MUT-638).
+- **Alerts:** `server/src/security/{attack-alerts,device}.ts`; hooks in `auth/sign-in.ts` (failure, session), `auth/two-factor-flow.ts` (wrong second step), `routes/two-factor.ts` (off), `routes/admin-users.ts` (reset), `routes/tax-authority.ts` (connect, disconnect), `jurisdictions/il/tax-authority/service.ts` (refused refresh). Mail `security-alert` (ar/en/he, cap-exempt). Me `securityAlerts` (additive), `POST /v1/me/security-alerts/seen`.
+- **Bursts and incidents:** `auth_failure_windows`, `security_incidents`; `ATTACK_IP_FAILURES` / `ATTACK_SITE_FAILURES` (30 / 200); `security.attack_suspected` auth_event; admin `GET /admin/v1/security-incidents`, `POST …/{id}/close`, `GET /admin/v1/two-factor/coverage`; CLI `security:incidents`, `security:incident-close`, `two-factor:coverage`.
+- **Auth log (MUT-710 a):** refused refreshes log the Tax Authority's OAuth error or status (`TaxAuthorityError.oauthError`); refreshes and refused refreshes are audited too (MUT-858); tests for every Tax Authority line; `auth_log.tftest.hcl` asserts the sink is enabled.
+- **Terraform:** `monitoring.tf` `google_monitoring_alert_policy.security` (attack, refused refresh), `tests/security_alerts.tftest.hcl`.
+- **Data:** migration `20261204100000_mut710_security_alerts` (additive: `security_alerts`, `sign_in_devices`, `auth_failure_windows`, `security_incidents`); purge catalog, store guard, memory store.
+- **Tests:** `__tests__/routes-security-alerts.test.ts`, `security/__tests__/device.test.ts`, `tax-authority/__tests__/service-auth-log.test.ts`, security store contract (memory + Postgres), template maps, store-guard and route-security lists, Terraform (22 runs).
+
+## 2026-12-03 — Receipts by email: Gmail automatic forwards and Gmail's forwarding confirmation (MUT-1088, epic MUT-1067, API 1.268.0-mut1075) — TESTED (server)
 ## 2026-12-03 — Payroll, server: payslips for each employee and month, and the desk's month status (MUT-994, epic MUT-989, API 1.273.0-mut994, ADR-395, ADR-396) — dark, `PAYROLL`
 **Why:** the accountant files each employee's monthly payslip once, the owner reads it, and the desk shows at a glance which clients still lack one.
 - **API:** `…/payroll/employees/{id}/payslips` under both doors: `GET` (live rows, newest month first) and `GET …/{payslipId}/download` (60-second link, READY and CLEAN only, audited); `POST` (start: PDF ≤ 5 MB, a month the employee was active in and not after the current one), `POST …/{payslipId}/complete` (replaces the month's live payslip in the same transaction), `DELETE …/{payslipId}` (withdraw) are the accountant's (the owner's door answers 403 `READ_ONLY_PROFILE`, reason `NOT_ACCOUNTANT_ACTION`). The payslip id is the file id the start answers. `GET /v1/clients/payroll/month-status?month=` → `{month, items:[{profileId, active, withPayslip}]}` in two grouped queries (default month: the previous one until the 15th, Asia/Jerusalem). `POST /v1/clients/{id}/payroll/match-ids` (MUT-997): ≤ 500 candidates of ≤ 20 characters in, `{matches:[{candidate, employeeId}]}` out, this client's employees only; body never logged (`candidates` is redacted).

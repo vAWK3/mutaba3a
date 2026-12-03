@@ -1720,6 +1720,23 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
 
+/** MUT-1151 (ADR-420, SHAAM appendix §20): an attack or impersonation attempt told to the person. */
+export const SecurityAlertSchema = z
+  .object({
+    id: z.string().uuid(),
+    /** Plain string so a client never rejects a kind a newer server adds; clients show the kinds they know. */
+    kind: z.string().openapi({ example: 'new_device', description: 'locked_out, two_factor_failed, new_device, two_factor_off, two_factor_reset, tax_authority_connected, tax_authority_disconnected, tax_authority_refresh_refused' }),
+    at: z.string().datetime(),
+    /** new_device: the device's label ("Safari · macOS"); else null. */
+    device: z.string().nullable(),
+    /** A Tax Authority alert: the profile and its name; else null. */
+    profileId: z.string().uuid().nullable(),
+    profileName: z.string().nullable(),
+  })
+  .openapi('SecurityAlert');
+
+export const SecurityAlertsSeenRequestSchema = z.object({ through: z.string().datetime() }).openapi('SecurityAlertsSeenRequest');
+
 /** MUT-710 (D8): the person's two-step sign-in, in Me and GET /v1/me/two-factor. */
 export const TwoFactorStateSchema = z
   .object({
@@ -1960,6 +1977,11 @@ export const MeSchema = z
     receiptAi: ReceiptAiSchema.optional(),
     /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
+    /**
+     * MUT-1151 (ADR-420): the newest unseen security alerts (at most 3, newest first); absent when there are none and in
+     * a delegated Me. POST /v1/me/security-alerts/seen marks them seen. Additive since 1.280.0-mut710.
+     */
+    securityAlerts: z.array(SecurityAlertSchema).optional(),
     /**
      * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
      * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive

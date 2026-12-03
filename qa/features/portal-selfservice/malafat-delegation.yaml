@@ -43,6 +43,21 @@ features:
     expect:
       - Asked to sign in to MTB3A once; never linked by email alone
       - The same account now shows the office's profile beside its own
+  - id: link-two-step
+    title: A lawyer whose MTB3A account has two-step sign-in on proves it with the password and the code, then Malafat signs them in
+    tier: core
+    tickets: [MUT-835, MUT-710]
+    paths:
+      - src/hosted/twoFactor/TwoFactorStep.tsx
+    steps:
+      - Sign in with Malafat with an email whose MTB3A account has two-step sign-in on (authenticator app)
+      - Type that account's MTB3A password and press Connect the accounts
+      - Type the code the app shows and press Continue
+      - Press Connect and continue
+    expect:
+      - The second step is asked after the password, before anything is connected
+      - Connect and continue signs in without asking the code again
+      - The same account now shows the office's profile beside its own
   - id: declined
     title: Declining in Malafat changes nothing and says so
     tier: secondary

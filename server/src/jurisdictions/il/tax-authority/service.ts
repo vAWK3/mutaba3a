@@ -3,8 +3,9 @@ import type { ComposedDocument } from '../../../issuing/compose.js';
 import type { IssuedDocType } from '../../../issuing/types.js';
 import type { AllocationOutcome, LedgerStore, TaxAuthorityConnectionRecord } from '../../../repositories/ports.js';
 import { aboveAllocationThreshold, ALLOCATION_NUMBER_DIGITS } from '../allocation-number.js';
-import type { ApprovalItem, ApprovalRequest, TaxAuthorityClient, TaxAuthorityTokens } from './client.js';
+import { TaxAuthorityError, type ApprovalItem, type ApprovalRequest, type TaxAuthorityClient, type TaxAuthorityTokens } from './client.js';
 import { authLog, type AuthLogSink } from '../../../observability/auth-log.js';
+import type { SecurityAlerts } from '../../../security/attack-alerts.js';
 import type { TokenBox } from './token-box.js';
 
 /**
@@ -31,6 +32,8 @@ export interface TaxAuthorityDeps {
   accountingSoftwareNumber: number;
   /** MUT-710 (ADR-274 D12): token issue, refresh and disconnects go to the 12-month authentication log. Absent = nowhere. */
   authLog?: AuthLogSink;
+  /** MUT-1151 (ADR-420): connects, disconnects and refused refreshes told to the profile's owners. Absent = nobody. */
+  alerts?: SecurityAlerts;
 }
 
 /** MUT-710 (D12): one auth_event line for a Tax Authority event (never a token). */
@@ -104,7 +107,9 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
   const quick = await deps.store.issuing.getTaxConnection(organizationId);
   if (statusOf(quick, deps.client.environment, now).state !== 'connected') return null;
   if (quick && quick.accessExpiresAt.getTime() - EXPIRY_MARGIN_MS > now.getTime()) return deps.box.open(quick.accessTokenSealed);
-  return deps.store.issuing.withTaxConnectionLock(organizationId, async (current) => {
+  let refreshed: 'ok' | 'failed' | null = null;
+  let refusedOutcome = 'network';
+  const token = await deps.store.issuing.withTaxConnectionLock(organizationId, async (current) => {
     if (!current || statusOf(current, deps.client.environment, now).state !== 'connected') return { update: null, result: null };
     // Another caller may have refreshed while this one waited: its token is good, and the old refresh token is spent.
     if (current.accessExpiresAt.getTime() - EXPIRY_MARGIN_MS > now.getTime()) return { update: null, result: deps.box.open(current.accessTokenSealed) };
@@ -114,12 +119,44 @@ export async function accessTokenFor(deps: TaxAuthorityDeps, organizationId: str
       const tokens = await deps.client.refresh(refreshToken);
       const update = connectionFrom(deps, tokens, current, now);
       logTaxAuthority(deps, 'tax_authority.token_refreshed', { userId: null, organizationId });
+      refreshed = 'ok';
       return { update, result: tokens.accessToken };
     } catch (err) {
-      logTaxAuthority(deps, 'tax_authority.token_refresh_failed', { userId: null, organizationId, outcome: err instanceof Error ? err.name : 'error' });
+      refusedOutcome = refreshOutcomeOf(err);
+      logTaxAuthority(deps, 'tax_authority.token_refresh_failed', { userId: null, organizationId, outcome: refusedOutcome });
+      refreshed = 'failed';
       return { update: null, result: null };
     }
   });
+  // MUT-858 (TD-327): every refresh and refused refresh is audited too, after the lock (SYSTEM actor). MUT-1151: a
+  // refusal is told to the profile's owners at once. Neither may cost the caller its answer.
+  if (refreshed !== null) {
+    try {
+      await deps.store.audit.append({
+        organizationId,
+        actorType: 'SYSTEM',
+        actorId: null,
+        action: refreshed === 'ok' ? 'tax_authority.token_refreshed' : 'tax_authority.token_refresh_failed',
+        entityType: 'issuer_details',
+        entityId: organizationId,
+        requestId: null,
+        ...(refreshed === 'failed' ? { metadata: { outcome: refusedOutcome } } : {}),
+      });
+    } catch {
+      // The authentication log above already has the line; the audit row is the second record.
+    }
+    if (refreshed === 'failed') await deps.alerts?.taxAuthority(null, 'refresh_refused', organizationId, refusedOutcome);
+  }
+  return token;
+}
+
+/**
+ * MUT-1151 (MUT-710 a): what the Tax Authority answered a refresh with, for the log and the alert: its OAuth error
+ * (`invalid_grant`: the consent is gone or the token was misused), else its HTTP status, else `network`.
+ */
+export function refreshOutcomeOf(err: unknown): string {
+  if (err instanceof TaxAuthorityError) return err.oauthError ?? (err.status === null ? 'network' : String(err.status));
+  return 'error';
 }
 
 /** MUT-572: does this document need an allocation number? A 305/320 to a customer with a VAT number, at or over the threshold. */

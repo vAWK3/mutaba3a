@@ -263,9 +263,17 @@ export async function recordSignInFailure(c: Context<AppEnv>, deps: SignInDeps, 
   const logged = { method: audit.method, sessionKind: audit.sessionKind, emailKey: authEmailKey(deps.pepper, key) };
   deps.twoFactor.log(c, 'sign_in.failed', user?.id ?? null, logged);
   if (lockUntil) deps.twoFactor.log(c, 'sign_in.locked_out', user?.id ?? null, logged);
+  // MUT-1151 (ADR-420): bursts per IP and site-wide, and a lockout told to the person.
+  await deps.twoFactor.alerts?.signInFailed(c, { user, lockedUntil: lockUntil ?? null, method: audit.method });
   if (!user) return;
   await deps.store.users.recordFailedSignIn(user.id, now, lockUntil);
   if (lockUntil) await auditToMembers(c, deps.store, user, 'user.locked_out', audit);
+}
+
+/** MUT-835: a second step the same attempt passed earlier (the Malafat link's proof), with when. */
+export interface PassedSecondStep {
+  used: SecondStepUsed;
+  at: Date;
 }
 
 /**
@@ -275,12 +283,18 @@ export async function recordSignInFailure(c: Context<AppEnv>, deps: SignInDeps, 
  * session. D6: with the email method an emailed sign-in code is one factor twice, so it is refused (said only to the
  * person who just proved the mailbox).
  */
-export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime): Promise<SignInResult> {
+export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: UserRecord, audit: SignInAudit, lifetime: SignInLifetime, passed?: PassedSecondStep): Promise<SignInResult> {
   if (user.passwordHash === null) throw invalidCredentials();
   const state = await deps.twoFactor.stateOf(deps.store, user.id);
   if (!state) {
     deps.throttle.clear(normalizeEmail(user.email));
     return issueSession(c, deps, user, audit, lifetime);
+  }
+  // MUT-835 (ADR-421): this same attempt already passed the person's second step (Malafat's link proof), so the
+  // session carries it instead of asking again.
+  if (passed) {
+    deps.throttle.clear(normalizeEmail(user.email));
+    return issueSession(c, deps, user, { ...audit, twoFactor: passed.used }, lifetime, passed.at);
   }
   if (audit.method === 'email-code' && state.method === 'email') {
     throw new ApiError('TWO_FACTOR_USE_PASSWORD', 'Sign in with your password; your second step is a code by email');
@@ -346,6 +360,8 @@ async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserReco
   const signedIn = (await store.users.recordSignIn(user.id, now)) ?? user;
   await auditToMembers(c, store, signedIn, 'user.signed_in', audit);
   deps.twoFactor.log(c, 'sign_in.succeeded', user.id, { method: audit.method, sessionKind: audit.sessionKind, ...(audit.twoFactor ? { outcome: `two_factor:${audit.twoFactor}` } : {}) });
+  // MUT-1151 (ADR-420): a device this account hasn't used before is told to the person.
+  await deps.twoFactor.alerts?.signedIn(c, user, audit.sessionKind);
   return { user: signedIn, token, session };
 }
 
