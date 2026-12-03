@@ -64,7 +64,7 @@ export function recommendedPlanOf<P extends { plan: string; limits: { businesses
   return ranked.find((p) => p.limits.businesses >= ownedBusinesses) ?? ranked[ranked.length - 1] ?? null;
 }
 
-export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority';
+export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members';
 
 /** A 409 PLAN_LIMIT's details (server billing/plan-limit.ts), or the same built from the usage the portal holds. */
 export interface PlanLimit {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DESTINATIONS } from '../../shell/destinations';
-import { destinationsFor, isSubmitter, mayExportRecords, mayMoveReceiptsFrom, mayOpenPath, maySeeExpenseGroups, maySeeMembers, roleLandingPath } from '../roleAccess';
+import { destinationsFor, isSubmitter, mayExportRecords, mayManageMembers, mayMoveReceiptsFrom, mayOpenPath, maySeeExpenseGroups, maySeeFirmPage, maySeeMembers, roleLandingPath } from '../roleAccess';
 import { profile } from '../../__tests__/harness';
 
 /**
@@ -12,7 +12,7 @@ const submitter = profile({ firm: true, role: 'SUBMITTER' });
 const bookkeeper = profile({ firm: true, role: 'BOOKKEEPER' });
 const owner = profile({ firm: true, role: 'OWNER' });
 const plain = profile();
-const ALL = DESTINATIONS.map((d) => d.key);
+const ALL = DESTINATIONS.map((d) => d.key).filter((key) => key !== 'firm');
 
 describe('isSubmitter', () => {
   it('is the SUBMITTER role only', () => {
@@ -26,8 +26,14 @@ describe('destinationsFor (DR2: a submitter’s nav is Expenses only)', () => {
     expect(destinationsFor(submitter).map((d) => d.key)).toEqual(['spent']);
   });
 
-  it('leaves every other role, and profiles without roles, with all five', () => {
-    for (const p of [bookkeeper, owner, plain]) expect(destinationsFor(p).map((d) => d.key)).toEqual(ALL);
+  it('leaves a profile without roles with the five, and gives an owner and a bookkeeper Firm as the sixth (MUT-1130)', () => {
+    expect(destinationsFor(plain).map((d) => d.key)).toEqual(ALL);
+    for (const p of [bookkeeper, owner]) expect(destinationsFor(p).map((d) => d.key)).toEqual([...ALL, 'firm']);
+  });
+
+  it('only an owner manages members; an owner and a bookkeeper see the Firm page', () => {
+    expect([submitter, bookkeeper, owner, plain].map(mayManageMembers)).toEqual([false, false, true, false]);
+    expect([submitter, bookkeeper, owner, plain].map(maySeeFirmPage)).toEqual([false, true, true, false]);
   });
 });
 

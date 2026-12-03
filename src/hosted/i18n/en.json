@@ -250,7 +250,8 @@
       "owed": "Owed",
       "paid": "Paid",
       "spent": "Spent",
-      "clients": "Clients"
+      "clients": "Clients",
+      "firm": "Firm"
     },
     "deeper": {
       "label": "More in {destination}",
@@ -3056,6 +3057,29 @@
         "body": "Write to {email} and we'll add more."
       }
     },
+    "firmInvite": {
+      "title": "Join {firm}?",
+      "line": "As {role} · invited by {name}",
+      "lineNoName": "As {role}",
+      "join": "Join",
+      "notNow": "Not now",
+      "decline": "Decline",
+      "signIn": "Sign in",
+      "name": "Name",
+      "password": "Password",
+      "continue": "Continue",
+      "checking": "Checking the invitation…",
+      "wrongEmail": "This invitation is for {masked}.",
+      "signOut": "Sign out and continue",
+      "gone": {
+        "expired": "This invitation has expired. Ask for a new one.",
+        "used": "This invitation was already used.",
+        "revoked": "This invitation was withdrawn.",
+        "invalid": "This invitation isn't valid. Ask for a new one."
+      },
+      "full": "{firm} is full. Ask {name}.",
+      "fullNoName": "{firm} is full."
+    },
     "accountantPlan": {
       "name": "Accountant plan · unlimited client books",
       "price": "{price} a month",
@@ -3285,6 +3309,42 @@
         "OWNER": "owner",
         "BOOKKEEPER": "keeps the books",
         "SUBMITTER": "submits expenses"
+      },
+      "firmRole": {
+        "OWNER": "Owner",
+        "BOOKKEEPER": "Bookkeeper",
+        "SUBMITTER": "Submitter"
+      },
+      "invited": "Invited",
+      "invite": "Invite",
+      "email": "Email",
+      "roleLabel": "Role",
+      "send": "Send invitation",
+      "sent": "Invitation sent to {email}",
+      "expires": "Expires {date}",
+      "done": "Done",
+      "seats": "{n} of {max}",
+      "invitedUntil": "Invited · expires {date}",
+      "invitedExpired": "Invited · expired",
+      "resend": "Resend",
+      "revoke": "Revoke",
+      "revokeAsk": "Revoke the invitation to {name}?",
+      "remove": "Remove",
+      "removeAsk": "Remove {name}?",
+      "leave": "Leave firm",
+      "leaveAsk": "Leave this firm?",
+      "lastOwner": "Last owner",
+      "saved": "Saved",
+      "undo": "Undo",
+      "failed": "Couldn't reach MTB3A. Check your connection and try again.",
+      "rateLimited": {
+        "one": "Too many invitations. Try again in {count} minute.",
+        "other": "Too many invitations. Try again in {count} minutes."
+      },
+      "limit": {
+        "title": "Firm includes {max} members",
+        "line": "Limit reached: {n} of {max}",
+        "revoke": "Revoke an invite"
       }
     },
     "viaMalafat": "via {malafat}",
