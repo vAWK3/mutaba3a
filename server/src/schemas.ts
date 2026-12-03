@@ -670,15 +670,18 @@ const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'M
 /** MUT-306: staff seats on a firm (bookkeepers, submitters and their pending invitations; owners never count). Additive since 1.261.0-mut306. */
 const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
 
+/** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
+const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
+
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, members: MembersLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, members: MembersLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'members']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'members']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -784,7 +787,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, members: MembersLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, members: MembersLimitSchema }),
       }),
     ),
   })
