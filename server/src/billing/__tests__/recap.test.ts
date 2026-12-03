@@ -23,7 +23,7 @@ describe('manual-minutes.json', () => {
   it('refuses a missing row, an unknown row, and a saving above the manual time', () => {
     const rows = Object.fromEntries(RECAP_ROW_KEYS.map((k) => [k, { ...MANUAL_MINUTES[k] }]));
     expect(() => parseManualMinutes({ rows })).not.toThrow();
-    const { receipts: _gone, ...missing } = rows;
+    const missing = Object.fromEntries(Object.entries(rows).filter(([k]) => k !== 'receipts'));
     expect(() => parseManualMinutes({ rows: missing })).toThrow();
     expect(() => parseManualMinutes({ rows: { ...rows, invented: { ...MANUAL_MINUTES.receipts } } })).toThrow();
     expect(() => parseManualMinutes({ rows: { ...rows, receipts: { ...MANUAL_MINUTES.receipts, savedSeconds: MANUAL_MINUTES.receipts.manualSeconds + 1 } } })).toThrow();
