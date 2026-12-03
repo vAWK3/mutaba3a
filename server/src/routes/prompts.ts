@@ -121,7 +121,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       tags: ['Reminders'],
       summary: 'Answer one of your soft asks (MUT-603)',
       description:
-        'notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
+        'notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: PromptKeyParamSchema, body: { required: true, content: { 'application/json': { schema: AnswerPromptRequestSchema } } } },
       responses: {

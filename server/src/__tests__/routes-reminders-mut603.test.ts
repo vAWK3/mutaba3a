@@ -169,11 +169,20 @@ describe('soft asks', () => {
 describe('/v1/me/reminders', () => {
   it('defaults, then a partial change keeps the rest', async () => {
     const { h, owner } = await setup();
-    expect(await read(await call(h, 'GET', '/v1/me/reminders', owner))).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [], tips: true });
+    expect(await read(await call(h, 'GET', '/v1/me/reminders', owner))).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true });
     const put = await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { owed: false }, daysOff: ['sat', 'fri'] });
     expect(put.status).toBe(200);
-    expect(await read(put)).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: false }, bestTime: 'learn', daysOff: ['fri', 'sat'], tips: true });
+    expect(await read(put)).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: false, streak: true }, bestTime: 'learn', daysOff: ['fri', 'sat'], tips: true });
     expect(await read(await call(h, 'PUT', '/v1/me/reminders', owner, { bestTime: 'evening' }))).toMatchObject({ kinds: { owed: false }, bestTime: 'evening', daysOff: ['fri', 'sat'] });
     expect((await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { lunch: true } })).status).toBe(422);
+  });
+
+  it('MUT-1193: the streak switch is on by default, changes alone, and its back-off key is valid', async () => {
+    const { h, owner } = await setup();
+    expect((await read(await call(h, 'GET', '/v1/me/reminders', owner))).kinds.streak).toBe(true);
+    const off = await read(await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { streak: false } }));
+    expect(off.kinds).toEqual({ period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: false });
+    expect((await read(await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { owed: false } }))).kinds.streak).toBe(false);
+    expect((await call(h, 'POST', '/v1/me/prompts/backoff.streak/answer', owner, { answer: 'fewer' })).status).toBe(200);
   });
 });

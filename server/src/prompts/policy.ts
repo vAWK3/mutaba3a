@@ -25,7 +25,7 @@ export interface PromptPolicy {
   stops: readonly PromptAnswer[];
 }
 
-export const REMINDER_KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed'] as const;
+export const REMINDER_KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed', 'streak'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 const FIXED: Readonly<Record<string, PromptPolicy>> = {
