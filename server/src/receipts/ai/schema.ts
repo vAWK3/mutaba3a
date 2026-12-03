@@ -14,7 +14,7 @@ import { dateWindow } from '../extract/dates.js';
 
 export const RECORD_RECEIPT_TOOL = 'record_receipt';
 
-const CONFIDENCE_KEYS = ['date', 'total', 'currency', 'vat', 'vatRateBasisPoints', 'vendorName', 'categoryId'] as const;
+const CONFIDENCE_KEYS = ['date', 'total', 'currency', 'vat', 'vatRateBasisPoints', 'vendorName', 'categoryId', 'time', 'documentNumber'] as const;
 
 /** The tool's JSON Schema, as the model sees it. Every field optional: an empty one is better than a guess. */
 export const RECORD_RECEIPT_INPUT_SCHEMA = {
@@ -27,6 +27,8 @@ export const RECORD_RECEIPT_INPUT_SCHEMA = {
     vat: { type: 'string', description: 'The VAT amount included in the total, same format as total. Omit if not printed.' },
     vatRateBasisPoints: { type: 'integer', minimum: 0, maximum: 10000, description: 'The VAT rate in basis points (18% = 1800). Omit if not printed.' },
     vendorName: { type: 'string', description: 'The business that issued the receipt, as its name is printed (not the buyer, not an item). Omit if unclear.' },
+    time: { type: 'string', description: 'The time printed beside the purchase date, 24-hour HH:MM (convert am/pm). Omit if no time is printed next to the date, and never take opening hours, durations or phone numbers for it.' },
+    documentNumber: { type: 'string', description: "The receipt's or invoice's own number as printed beside its label (מס' קבלה, מספר חשבונית, رقم الفاتورة, Receipt No., Invoice #), letters and digits only. Not the allocation number, the business registration number, a customer number or a phone. Omit if unclear." },
     categoryId: { type: 'string', description: 'The id of the best matching category from the list given, if one clearly fits. Omit otherwise.' },
     confidence: {
       type: 'object',
@@ -73,6 +75,8 @@ const DECIMAL = z
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d);
 const CODE = z.string().trim().toUpperCase().pipe(z.string().regex(/^[A-Z]{3}$/));
 const VENDOR = z.string().trim().min(1).max(200);
+const TIME = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const DOCUMENT_NUMBER = z.string().trim().min(2).max(40).regex(/^(?=.*\d)[\p{L}\p{N}\-/_.]+$/u);
 const RATE = z.number().int().min(0).max(10_000);
 const UUID = z.string().uuid();
 const CONFIDENCE = z.number().min(0).max(1);
@@ -101,6 +105,9 @@ export function parseRecordReceipt(raw: unknown, ctx: AiParseContext): AiRead | 
   const date = pick(DATE, input.date);
   fields.date = sure('date', date !== undefined && (!window || (date >= window.from && date <= window.to)) ? date : undefined);
   fields.vendorName = sure('vendorName', pick(VENDOR, input.vendorName));
+  // MUT-1059: a time only beside a date that was read, and the document's own number.
+  fields.time = fields.date ? sure('time', pick(TIME, input.time)) : undefined;
+  fields.documentNumber = sure('documentNumber', pick(DOCUMENT_NUMBER, input.documentNumber));
 
   const code = pick(CODE, input.currency);
   const supported = code !== undefined && isSupportedCurrency(code) ? code : undefined;

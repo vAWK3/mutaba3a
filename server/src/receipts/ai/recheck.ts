@@ -20,7 +20,7 @@ export const RECEIPT_AI_RECHECK_THRESHOLD = 0.85;
 export const AI_FILL_FIELDS = ['date', 'totalMinor', 'vendorName'] as const satisfies readonly SuggestionField[];
 
 /** The fields the AI may write. MUT-1010: the category too, which the reader checks is a live one of the profile before it merges. */
-const AI_FIELDS: ReadonlySet<SuggestionField> = new Set(['date', 'totalMinor', 'currency', 'vatMinor', 'vatRateBasisPoints', 'vendorName', 'unsupportedCurrency', 'categoryId']);
+const AI_FIELDS: ReadonlySet<SuggestionField> = new Set(['date', 'totalMinor', 'currency', 'vatMinor', 'vatRateBasisPoints', 'vendorName', 'unsupportedCurrency', 'categoryId', 'time', 'documentNumber']);
 
 /** Any of date, total or vendor absent. */
 export function missesFillField(suggestion: ReceiptSuggestion | null | undefined): boolean {
