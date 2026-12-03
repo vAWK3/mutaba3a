@@ -8440,3 +8440,39 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 **Consequences.** One extra row write per failed sign-in and one upsert per successful one. A second phone with the same app build isn't a "new device" until the app names its platform in its User-Agent (tech debt filed). The register is the start of the procedure; Jira `security-incident` issues are opened by the operator for medium and high rows.
 
+## ADR-395: Payroll Is an Area an Accountant Can Write: His Payroll Reads and Writes Live Under /v1/clients/{id}/payroll, Never Under a Profile (MUT-990, epic MUT-989; overrides ADR-245 decision 3 for `payroll` only, follows ADR-343)
+
+**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §3). Accepted by MUT-1000. Drafted as ADR-392; renumbered ADR-395 by the MUT-992 builder (MUT-981 took ADR-392..394 on mac-main). Built for the server by MUT-992 (API 1.271.0-mut992).
+
+**Context:** Basel, 2026-11-30: every active accountant grant includes payroll (read employee documents, upload payslips). ADR-245 d3 refuses every non-GET from an accountant on a profile route. ADR-343 already gave the accountant two writes under `/v1/clients`.
+
+**Decision:**
+1. Payroll is session only; API keys, MCP agents and Malafat's keys never reach it. *As built (MUT-992):* not a row of the writability matrix and no `payroll:*` scope: the routes name their profile in the path (organization-independent, like ADR-343's), so `requireScope` cannot apply, and the matrix's every row is also a signed-out ("device") domain, which payroll is not. Instead: route security declares sessions only (an API key is `PRINCIPAL_NOT_ACCEPTED`), and every `payroll` store method is `sessionOnly` (the agent guard and every read-only guard refuse it below the routes). `payroll` therefore can't be in `ACCOUNTANT_DOMAINS` (a test pins it).
+2. Owners and co-owners use `/v1/profiles/{profileId}/payroll/...` (OWNER role). Bookkeepers and submitters are refused (403) until Basel decides otherwise.
+3. The accountant uses `/v1/clients/{profileId}/payroll/...`: an ACTIVE grant, `assertClientReadable` (ADR-343 d12), and the same service as the owner. `payroll` is **not** in `ACCOUNTANT_DOMAINS`, so no profile route opens through the derived allowlist, and ADR-245 d3 is untouched on every profile route.
+4. Every row and audit event records the accountant's user id as the writer; the owner's screens show "Added by {name}".
+5. A REVOKED or LEFT grant loses payroll at once (the grant check is per request, as everywhere).
+6. Business profiles only (`personalOwnerUserId` null); a personal profile answers 404.
+7. Dark launch: `PAYROLL` (default false); off, every payroll route answers 404 before authentication.
+
+**Override log (ADR-245 d3):** *Why:* Basel's 2026-11-30 decision. *What replaces it:* writes through the `/v1/clients` door only, for `payroll` only. *Date:* 2026-12-03.
+
+**What the owner sees on the invite:** the accountant invite drawer and mail gain one line in the access list ("Employees and payslips"), set by MUT-995's copy; no new consent step.
+
+**Alternatives:** adding `payroll` to ACCOUNTANT_DOMAINS and lifting d3 per domain (opens every profile route's derived GETs and weakens the one-rule refusal); a membership role (ADR-245 rejected it).
+
+## ADR-396: Employee Personal Data: Sealed ID Numbers, No Salary or Bank Fields, Audited Reads, 60-Second Links (MUT-990, epic MUT-989)
+
+**Status:** Proposed (2026-12-03, planner plan-mut-989-mac2; `.claude/designs/mut-989/plan.md` §4). Retention (d7) and the export's content (d6) wait for Basel. Accepted by MUT-1000. Drafted as ADR-393; renumbered ADR-396 by the MUT-992 builder. *As built (MUT-992):* d3's files are rows of `attachments` with `employeeId` set, keyed `org/{profileId}/payroll/{fileId}` (under the profile's prefix, so the purge's prefix delete takes them; the plan's `payroll/{organizationId}/…` would have escaped it), and `attachments`' own repository never reads, lists, completes or deletes the payroll kinds. d5: request bodies already never reach Sentry (the scrub drops `request.data`); logs redact `idNumber`, `candidates`, `firstName`, `lastName`, `filename` at every depth.
+
+**Decision:**
+1. **Least data.** An employee is first and last name, an optional ID or passport number, position, start and end day. No salary, bank account, address, phone or tax field. Bank letters and payslips are files only.
+2. **ID numbers** are sealed with `TokenBox` (`PAYROLL_PII_KEY`, context `mutaba3a/payroll-pii/v1`); an HMAC digest serves uniqueness per profile and bulk matching; lists show the last 4 digits. The full number is returned only by the single-employee read, which is audited once per user, employee and day.
+3. **Files** go through the attachments pipeline (kinds `EMPLOYEE_DOCUMENT`, `PAYSLIP`), the MUT-56 scan, a private bucket with default encryption at rest, and v4 signed download links of 60 seconds.
+4. **Audit:** every upload, view, download, status change, link creation, link use, payslip replace and withdraw writes an `AuditEvent` with ids and item keys only; guest uploads are actor `GUEST_LINK` with the link id.
+5. **Never in logs, Sentry, analytics, push or mail:** names, ID numbers, file names, file text. Log redaction paths and Sentry body stripping on payroll and upload-link routes. No payroll push or mail in v1.
+6. **Closure and export:** the profile purge deletes every payroll row and object. The records export includes the employee list with the last 4 digits and the files *(pending Basel)*.
+7. **Retention after leaving:** *(pending Basel; recommendation: deleted 7 years after the end day, by a daily sweep)*.
+8. **Bulk matching** reads files on the device (ADR-099); only the candidate ID numbers found leave the device, in a request body that is never logged.
+9. **Upload links (MUT-993, as built):** a 32-byte token answered once, its HMAC digest stored (`upload-link` context, session pepper); one live link per employee (a partial unique index, and the create revokes the others in its transaction); 14 days; public routes take the token in the body only, same origin, 60 requests an hour per address and 30 per link; one 404 `LINK_NOT_USABLE` for every refusal; the holder sees the first name and the items as PENDING or DONE and can add a file to an item still PENDING or UPLOADED (a CONFIRMED or NOT_APPLICABLE one is the owner's, 409 `ITEM_CLOSED`); each upload audited `payroll.link.used`, actor `GUEST_LINK` = the link id.
+10. **Payslips (MUT-994, as built):** one payslip per employee and month, the file only (no amount stored). The accountant files, replaces and withdraws through the client door; the owner's door has the same routes and answers 403 `NOT_ACCOUNTANT_ACTION` (ADR-395: the owner reads). The payslip id is its file's id (complete is idempotent on it). A replacement supersedes the earlier row in the same transaction under the employee's row lock, with the partial unique index as the backstop (`409 PAYSLIP_CONCURRENT` if it ever trips); the earlier file stays, reachable only through the audit trail. Month status counts active employees (`startOn ≤ month end`, `endOn` null or `≥ month start`) and their live payslips in two grouped reads; the desk's default month is the previous one until the 15th, Asia/Jerusalem. `match-ids` compares HMAC digests inside the profile and never echoes anything but the candidates the caller sent.

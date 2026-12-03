@@ -26,6 +26,9 @@ export const USAGE_KINDS = [
   'EMAIL_RECEIPT',
   // MUT-981 (epic MUT-977): one client book an accountant's message went to (counted at dispatch; capped).
   'ACCOUNTANT_MESSAGE',
+  // MUT-992 (epic MUT-989): a file on an employee's checklist; MUT-994's payslips (reserved here). Metered, never capped.
+  'EMPLOYEE_DOCUMENT_UPLOADED',
+  'PAYSLIP_UPLOADED',
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
@@ -74,6 +77,10 @@ export const DETAIL_VOCABULARY: Readonly<Record<UsageKind, readonly string[] | n
   // MUT-1072: MANUAL = forwarded by the person; AUTO = a Gmail filter forward (MUT-1088).
   EMAIL_RECEIPT: ['MANUAL', 'AUTO'],
   ACCOUNTANT_MESSAGE: null,
+  // MUT-992: who uploaded: the owner, the accountant, or the employee through an upload link (MUT-993).
+  EMPLOYEE_DOCUMENT_UPLOADED: ['OWNER', 'ACCOUNTANT', 'LINK'],
+  // MUT-994/997: one payslip, or one of a bulk upload.
+  PAYSLIP_UPLOADED: ['SINGLE', 'BULK'],
 };
 
 /** Throws on a detail outside the kind's vocabulary (a programming error, never a person's input). */
