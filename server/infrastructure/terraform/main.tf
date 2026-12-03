@@ -820,6 +820,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-1102 (ADR-381): the pilot's end (7-day grace, stages, and the pilot-end series); off = today's straight drop.
+        dynamic "env" {
+          for_each = var.pilot_end ? { PILOT_END = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
         # MUT-734 (ADR-291): the paid plans' business counts enforced; off = Starter's only.
         dynamic "env" {
           for_each = var.paid_business_caps ? { PAID_BUSINESS_CAPS = "true" } : {}

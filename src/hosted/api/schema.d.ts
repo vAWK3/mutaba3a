@@ -20851,7 +20851,7 @@ export interface paths {
         };
         /**
          * The signed-in person's subscription, trial, prices and country rules
-         * @description One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), else the expected prices (`pricesExpected` true); null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise.
+         * @description One read for Settings › Billing. `catalog` holds the GA list prices from Stripe (lookup keys `freelancer_list_{monthly|yearly}_{ils|usd}`), cached for 10 minutes; a currency without both sellable prices is null, and a Stripe failure here makes both null rather than failing the read. `coveredProfileIds`: the profiles a payment would cover (the ones the person created). Person-level: no X-Mutaba3a-Profile. `offer` (MUT-525): the launch offer while its Stripe coupon runs, with the first year per currency and whether this person gets it (never had a subscription); null when there is none or Stripe could not be asked. Its `endsAt` is an hour before the coupon’s own end. `comeback` (MUT-534): once the come-back mail has offered it and the person still may have it, what the first month and first year back cost per currency (the list prices less the come-back coupon), and the list prices after them; null otherwise. MUT-703 (PLAN_CHECKOUT on): `offer` describes the plans’ launch offer (its `firstYear` is Solo’s, for older portals) and each `plans[]` item carries its own `launch` (first year per currency while the coupon runs) and `comeback` (while it is open to this person: the first month back on that plan, monthly only); `comeback` names the plan the mail offered (`plan`, the lapsed plan, Solo for a legacy Freelancer lapse) and its `percentOff`; `yearlySwitch.plan` is the subscription’s plan, whose saving it shows. `currentPlan` (MUT-702): solo, business, firm or the legacy freelancer, the best plan covering any profile the person created (an operator grant, a subscription, or the running trial, which is business); null when nothing covers them. `pilot` (MUT-752): the free pilot (an operator grant with a cohort) while it runs and the person doesn’t pay: its end, whether the Welcome was closed, and the plans with their monthly prices before VAT and limits: the catalog `plans[]` sells while plans are on sale (`pricesExpected` false, MUT-761), else the expected prices (`pricesExpected` true); null otherwise. `pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person and they don’t pay; null otherwise. MUT-1102 (ADR-381, PILOT_END on): `pilot.stage` is the countdown (d30, d14, d7, d1, end, on Asia/Jerusalem days); a pilot that ended by expiry keeps its tier for 7 days (`billing.source` still says OPERATOR) and `pilotEnded` adds `graceEndsAt` and `stage` (grace, grace_over).
          */
         get: {
             parameters: {
@@ -40198,6 +40198,7 @@ export interface components {
             /** Format: date-time */
             watchConsentAt?: string | null;
             pricesExpected: boolean;
+            stage?: components["schemas"]["PilotStage"];
             plans: {
                 /** @enum {string} */
                 plan: "solo" | "business" | "firm";
@@ -40215,10 +40216,15 @@ export interface components {
                 };
             }[];
         };
+        /** @enum {string|null} */
+        PilotStage: "d30" | "d14" | "d7" | "d1" | "end" | "grace" | "grace_over" | null;
         BillingPilotEnded: {
             cohort: string;
             /** Format: date-time */
             endedAt: string;
+            /** Format: date-time */
+            graceEndsAt?: string;
+            stage?: components["schemas"]["PilotStage"];
         };
         BillingRedirect: {
             /** Format: uri */
@@ -42078,6 +42084,8 @@ export interface components {
                 name: string;
                 billing: components["schemas"]["BillingEntitlement"];
                 billingWithoutGrants: components["schemas"]["BillingEntitlement"];
+                /** Format: date-time */
+                pilotGraceUntil?: string | null;
             }[];
             countryCheck: {
                 stripeCustomerId: string;

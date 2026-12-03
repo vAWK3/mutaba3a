@@ -45,6 +45,8 @@ if (!url) {
     'billing_retention_events',
     // MUT-734: a person's plan changes go with them (PURGE_USER_COLUMNS, also ON DELETE CASCADE).
     'billing_plan_changes',
+    // MUT-1102: a person's pilot-end notices go with them and with their pilot grant (PURGE_USER_COLUMNS, ON DELETE CASCADE).
+    'pilot_end_notices',
     // MUT-560: a share link's viewers name no person and no profile; they cascade with their link (share_links).
     'share_link_viewers',
     // MUT-950: the operator's plan-limit changes are product-wide; they name no person (createdBy is a label) and no profile.

@@ -7,6 +7,8 @@
  *   1 MALAFAT   CONNECTED Malafat integration          → ACTIVE (Malafat's add-on pays, MAL-870)
  *   2 OPERATOR  an unrevoked, unexpired grant           → ACTIVE
  *   3 STRIPE    a covering subscription, active/past_due → ACTIVE / GRACE (until its period end + 7 days, MUT-360)
+ *   3b PILOT_GRACE (MUT-1102, ADR-381, PILOT_END on) the owner's own pilot grant ended by expiry within the grace
+ *               (7 local days), no live grant, never paid   → ACTIVE, the grant's tier, until the grace ends
  *   4 TRIAL     trialStartedAt + 14 days > now          → ACTIVE
  *   5 STRIPE    a pause running now (MUT-532)           → READ_ONLY until it resumes, `paused`
  *     STRIPE    a covering subscription that lapsed, or  → READ_ONLY, for good (a payer is never LOCKED)
@@ -20,9 +22,13 @@
  *               cancel after paying, with no Starter choice since
  *     NONE      no owner (an operator firm)               → READ_ONLY
  *
+ * PILOT_GRACE is internal: the wire says OPERATOR (`wireSource`), so phones in the field that parse unknown sources as
+ * null keep working; GET /v1/billing `pilotEnded.graceEndsAt` tells the grace apart.
+ *
  * MUT-361 enforces it at the door (billing/gate.ts, ADR-181).
  * MUT-702 (ADR-275): tiers rank by plans.ts `RANK` (Firm > Business > Solo = legacy Freelancer); a trial is Business.
  */
+import { inPilotGrace, pilotGraceEndsAtOf } from './pilot-end.js';
 import { RANK, type ProfilePlanTier } from './plans.js';
 
 /**
@@ -35,7 +41,22 @@ export type ProfileBillingTier = ProfilePlanTier;
 /** MUT-702 (ADR-275): what a running trial, and the trial's read-only and locked ends, resolve to. */
 export const TRIAL_TIER: ProfileBillingTier = 'BUSINESS';
 export type EntitlementState = 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED';
-export type EntitlementSource = 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'STARTER' | 'NONE';
+export type EntitlementSource = 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'STARTER' | 'NONE' | 'PILOT_GRACE';
+/** The sources the API sends (EntitlementSourceSchema): PILOT_GRACE is never sent. */
+export type WireEntitlementSource = Exclude<EntitlementSource, 'PILOT_GRACE'>;
+
+/**
+ * MUT-1102 (plan T3): what `billing.source` says on the wire. The pilot grace is an operator grant's tier kept for a
+ * week, and phones in the field parse an unknown source as null, so it goes out as OPERATOR.
+ */
+export function wireSource(source: EntitlementSource): WireEntitlementSource {
+  return source === 'PILOT_GRACE' ? 'OPERATOR' : source;
+}
+
+/** MUT-1102: an operator grant covers the profile, live or in its pilot grace (the readers that mean "a grant covers"). */
+export function grantSource(source: EntitlementSource | undefined): boolean {
+  return source === 'OPERATOR' || source === 'PILOT_GRACE';
+}
 
 export interface Entitlement {
   state: EntitlementState;
@@ -116,6 +137,8 @@ export interface GrantFact {
   tier: BillingTier;
   expiresAt: Date | null;
   revokedAt: Date | null;
+  /** MUT-752 (ADR-296): set = a pilot grant. Absent reads as null (MUT-1102's grace needs it; older doubles omit it). */
+  cohort?: string | null;
 }
 
 export interface BillingFacts {
@@ -130,6 +153,8 @@ export interface BillingFacts {
 /** MUT-731 (ADR-284): the server's STARTER_PLAN. Off resolves exactly as before Starter existed. */
 export interface ResolveOptions {
   starter: boolean;
+  /** MUT-1102 (ADR-381, plan T16): the server's PILOT_END. Off (or absent) resolves exactly as before the pilot grace. */
+  pilotEnd?: boolean;
 }
 
 /** MUT-731: Stripe ends a trial cancelled at its end seconds after `trial_end`; within a day it never was paid for. */
@@ -176,6 +201,10 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   const subscriptions = facts.subscriptions.filter((s) => subscriptionCovers(s, profile));
   const covering = bestSubscription(subscriptions.filter((s) => coveringState(s) !== undefined && !periodOver(s, now) && !pausedNow(s, now)));
   if (covering) return { state: coveringState(covering)!, source: 'STRIPE', tier: covering.tier, until: covering.currentPeriodEnd };
+
+  // MUT-1102 (ADR-381, plan T1): after a paid plan, before the trial and the lapse rows.
+  const grace = options.pilotEnd === true ? pilotGraceGrant(profile, facts.grants, facts.subscriptions, now) : undefined;
+  if (grace) return { state: 'ACTIVE', source: 'PILOT_GRACE', tier: grace.tier, until: pilotGraceEndsAtOf(grace.expiresAt) };
 
   const trialStartedAt = profile.ownerUserId ? (facts.trialStarts.get(profile.ownerUserId) ?? null) : null;
   const trialEnd = trialStartedAt && trialTimelineOf(trialStartedAt).endsAt;
@@ -236,6 +265,51 @@ function deliberateCancelAfterPaying(s: SubscriptionFact): boolean {
   const trialEnd = s.trialEnd ?? null;
   if (trialEnd && s.endedAt && s.endedAt.getTime() <= addDays(trialEnd, TRIAL_END_TOLERANCE_DAYS).getTime()) return false;
   return true;
+}
+
+/**
+ * MUT-1102 (ADR-381, plan T1, T7): the pilot grant whose grace covers the profile now, if any. Only the owner's own
+ * pilot grants count (a person-grant with a cohort; ACCOUNTANT is already left out), so co-owned profiles follow their
+ * creator (ADR-163). The grant whose end is the latest decides: it must have ended by expiry, never be revoked (a revoke
+ * ends the pilot at once, also one made during the grace or a revoked extension after an expired grant) and be inside
+ * its grace. No grace for an owner who has ever had
+ * a subscription that took money (Stripe's own 7-day period grace never stacks with this one), and none while any grant
+ * covering the profile is live (rule 2 already won then).
+ */
+function pilotGraceGrant(
+  profile: ProfileFacts,
+  grants: readonly ProfileGrantFact[],
+  subscriptions: readonly ProfileSubscriptionFact[],
+  now: Date,
+): (ProfileGrantFact & { expiresAt: Date }) | undefined {
+  const owner = profile.ownerUserId;
+  if (owner === null) return undefined;
+  if (subscriptions.some((s) => s.userId === owner && tookMoney(s))) return undefined;
+  const pilots = grants.filter((g) => g.userId === owner && g.organizationId === null && (g.cohort ?? null) !== null);
+  const latest = [...pilots].sort((a, b) => grantEndTime(b) - grantEndTime(a))[0];
+  if (!latest || latest.expiresAt === null) return undefined;
+  // AC: revoking ends the grace at once, also a revoke made during the grace.
+  if (latest.revokedAt !== null && latest.revokedAt <= now) return undefined;
+  if (!inPilotGrace(latest.expiresAt, now)) return undefined;
+  return latest as ProfileGrantFact & { expiresAt: Date };
+}
+
+/** A grant's end: the revoke, else the expiry, whichever came first; never-ending grants sort last-ending. */
+function grantEndTime(g: Pick<GrantFact, 'expiresAt' | 'revokedAt'>): number {
+  const expires = g.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
+  return g.revokedAt ? Math.min(g.revokedAt.getTime(), expires) : expires;
+}
+
+/**
+ * MUT-1102: whether a subscription took money (or still may: a running one counts). Mirrors offer.ts `tookMoney`
+ * (MUT-703 §13 Q6), kept here so this pure module imports nothing from checkout: one that never paid, or a trial
+ * cancelled at or before its end, doesn't count.
+ */
+function tookMoney(s: SubscriptionFact): boolean {
+  if (NEVER_PAID_STATUSES.has(s.status)) return false;
+  const trialEnd = s.trialEnd ?? null;
+  const endedAt = s.endedAt ?? null;
+  return !(s.status === 'canceled' && trialEnd && endedAt && endedAt.getTime() <= trialEnd.getTime());
 }
 
 function grantCovers(grant: GrantFact, profile: ProfileFacts): boolean {

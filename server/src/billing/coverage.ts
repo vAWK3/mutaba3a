@@ -3,7 +3,7 @@ import type { BillingFactsRecord, LedgerStore, MembershipRecord, Organization } 
 import { applyBusinessCap, enforcedBusinessCapOf, type BusinessCapState } from './business-cap.js';
 import { enforcedBusinessCapsOf } from './plans.js';
 import { highWaterLimitsOf } from './plan-limits-store.js';
-import { resolveEntitlement, type Entitlement } from './entitlement.js';
+import { resolveEntitlement, wireSource, type Entitlement, type ResolveOptions } from './entitlement.js';
 import { personStanding, type Standing } from './gate.js';
 
 /**
@@ -38,16 +38,21 @@ export async function entitlementsWithFactsFor(
   personUserId?: string,
 ): Promise<{ entitlements: Map<string, Entitlement>; facts: BillingFactsRecord; businessCaps: Map<string, BusinessCapState> }> {
   const facts = await factsOf(store, profiles, personUserId);
-  const starter = starterOn(store);
-  const entitlements = new Map(profiles.map((profile) => [profile.organization.id, resolve(profile, facts, now, starter)]));
+  const options = resolveOptionsOf(store);
+  const entitlements = new Map(profiles.map((profile) => [profile.organization.id, resolve(profile, facts, now, options)]));
   const paidCaps = store.billing.paidBusinessCaps === true;
-  const businessCaps = starter || paidCaps ? await applyStarterBusinessCap(store, profiles, entitlements, facts, now, enforcedBusinessCapsOf(paidCaps)) : new Map<string, BusinessCapState>();
+  const businessCaps = options.starter || paidCaps ? await applyStarterBusinessCap(store, profiles, entitlements, facts, now, enforcedBusinessCapsOf(paidCaps)) : new Map<string, BusinessCapState>();
   return { entitlements, facts, businessCaps };
 }
 
 /** MUT-731 (ADR-284): the server's STARTER_PLAN, as the store was built with it. */
 function starterOn(store: Pick<LedgerStore, 'billing'>): boolean {
   return store.billing.starterPlan === true;
+}
+
+/** MUT-731 STARTER_PLAN and MUT-1102 PILOT_END (ADR-381), as the store was built with them: every reader agrees. */
+function resolveOptionsOf(store: Pick<LedgerStore, 'billing'>): ResolveOptions {
+  return { starter: starterOn(store), pilotEnd: store.billing.pilotEnd === true };
 }
 
 /**
@@ -78,7 +83,7 @@ async function applyStarterBusinessCap(
   const all = new Map(entitlements);
   if (missing.length > 0) {
     const more = await store.billing.factsFor({ ownerUserIds: [...owners], organizationIds: missing.map((b) => b.organization.id) });
-    for (const b of missing) all.set(b.organization.id, resolve({ organization: b.organization, malafatConnected: b.malafatConnected }, more, now, starterOn(store)));
+    for (const b of missing) all.set(b.organization.id, resolve({ organization: b.organization, malafatConnected: b.malafatConnected }, more, now, resolveOptionsOf(store)));
   }
   const states = applyBusinessCap(all, owned.map((b) => ({ organizationId: b.organization.id, ownerUserId: b.ownerUserId })), facts.activeBusinesses ?? new Map(), enforced, table);
   for (const id of entitlements.keys()) entitlements.set(id, all.get(id)!);
@@ -124,10 +129,10 @@ export async function standingOfPerson(
 export async function billingStatusOf(store: Pick<LedgerStore, 'billing'>, profiles: readonly ProfileForBilling[], now: Date) {
   const { entitlements: current, facts } = await entitlementsWithFactsFor(store, profiles, now);
   const withoutGrants = { ...facts, grants: [] };
-  const starter = starterOn(store);
+  const options = resolveOptionsOf(store);
   return {
     subscriptions: facts.subscriptions,
-    entitlements: new Map(profiles.map((profile) => [profile.organization.id, { current: current.get(profile.organization.id)!, withoutGrants: resolve(profile, withoutGrants, now, starter) }])),
+    entitlements: new Map(profiles.map((profile) => [profile.organization.id, { current: current.get(profile.organization.id)!, withoutGrants: resolve(profile, withoutGrants, now, options) }])),
   };
 }
 
@@ -140,15 +145,15 @@ async function factsOf(store: Pick<LedgerStore, 'billing'>, profiles: readonly P
   return store.billing.factsFor({ ownerUserIds: [...owners], organizationIds: profiles.map((p) => p.organization.id) });
 }
 
-function resolve({ organization, malafatConnected }: ProfileForBilling, facts: BillingFactsRecord, now: Date, starter = false): Entitlement {
-  return resolveEntitlement({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected }, facts, now, { starter });
+function resolve({ organization, malafatConnected }: ProfileForBilling, facts: BillingFactsRecord, now: Date, options: ResolveOptions = { starter: false }): Entitlement {
+  return resolveEntitlement({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected }, facts, now, options);
 }
 
-/** The wire shape on `/v1/me` (BillingEntitlementSchema): ISO timestamps. */
+/** The wire shape on `/v1/me` (BillingEntitlementSchema): ISO timestamps. MUT-1102: the pilot grace goes out as OPERATOR. */
 export function serializeEntitlement(entitlement: Entitlement) {
   return {
     state: entitlement.state,
-    source: entitlement.source,
+    source: wireSource(entitlement.source),
     tier: entitlement.tier,
     until: entitlement.until?.toISOString() ?? null,
     paused: entitlement.paused === true,

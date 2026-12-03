@@ -455,6 +455,8 @@ model User {
   entitlementGrants   EntitlementGrant[]      @relation("GrantCovers")
   /// MUT-752 (ADR-296): pilot grants this person (an accountant) referred.
   referredPilotGrants EntitlementGrant[]      @relation("PilotReferrals")
+  /// MUT-1102 (ADR-381): the pilot-end notices sent (or not) to this person.
+  pilotEndNotices     PilotEndNotice[]
   retentionEvents     BillingRetentionEvent[]
   planChanges         BillingPlanChange[]
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
@@ -2231,10 +2233,38 @@ model EntitlementGrant {
   grantedBy        String        @db.VarChar(64)
   createdAt        DateTime      @default(now())
   revokedAt        DateTime?
+  /// MUT-1102 (ADR-381): the pilot-end series of this pilot grant.
+  pilotEndNotices  PilotEndNotice[]
 
   @@index([userId])
   @@index([organizationId])
   @@map("entitlement_grants")
+}
+
+/// MUT-1102 (epic MUT-1101, ADR-381, plan T5): one pilot-end notice per recipient, pilot grant, stage and channel, so
+/// each stage reaches a person at most once (co-owners have their own rows). Written by the pilot-end jobs (MUT-1104
+/// mail, MUT-1107 push), read by the operator's Pilot ending list (MUT-1108) and the dry runs. `sent` is final; other
+/// outcomes are replaced by a later run. stage/channel/outcome are CHECKed text (the migration), so a new value is a
+/// CHECK change, not an enum migration.
+model PilotEndNotice {
+  id      String           @id @db.Uuid
+  userId  String           @db.Uuid
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grantId String           @db.Uuid
+  grant   EntitlementGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  /// d30 | d14 | d7 | d1 | end | grace_over
+  stage   String           @db.VarChar(16)
+  /// MAIL | PUSH
+  channel String           @db.VarChar(8)
+  /// sent | skipped | capped | failed | suppressed
+  outcome String           @db.VarChar(16)
+  /// Why it wasn't sent (superseded, paid, revoked, topic-off, budget, …); null when sent.
+  reason  String?          @db.VarChar(64)
+  at      DateTime
+
+  @@unique([userId, grantId, stage, channel])
+  @@index([grantId])
+  @@map("pilot_end_notices")
 }
 
 /// MUT-433 (ADR-196): a per-user feature flag the operator turned on. One row per person and feature: a grant after a

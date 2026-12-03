@@ -443,7 +443,7 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
       user: { id: string; email: string };
       accounts: { stripeCustomerId: string; currency: string; country: string | null }[];
       subscriptions: { stripeSubscriptionId: string; tier: string; status: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean; priceLookupKey: string | null; payerUserId: string | null }[];
-      profiles: { name: string; billing: Entitlement; billingWithoutGrants: Entitlement }[];
+      profiles: { name: string; billing: Entitlement; billingWithoutGrants: Entitlement; pilotGraceUntil?: string | null }[];
       countryCheck: { stripeCustomerId: string; country: string | null; taxIds: number | null; flagged: boolean | null }[];
     }>('GET', `/admin/v1/billing/status?${query}`);
     out(`${s.user.email} (${s.user.id})`);
@@ -454,7 +454,9 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
       const extras = [sub.cancelAtPeriodEnd ? 'cancels at period end' : null, sub.priceLookupKey, sub.payerUserId === null ? 'payer not linked' : sub.payerUserId !== s.user.id ? 'paid by someone else' : null].filter(Boolean);
       out(`  subscription ${sub.stripeSubscriptionId} ${sub.tier} ${sub.status} until ${sub.currentPeriodEnd.slice(0, 10)}${extras.length > 0 ? ` (${extras.join(', ')})` : ''}`);
     }
-    for (const p of s.profiles) out(`  profile ${p.name}: now ${p.billing.state} ${p.billing.source} · without grants ${p.billingWithoutGrants.state} ${p.billingWithoutGrants.source}`);
+    // MUT-1102 (ADR-381): the pilot grace goes out as OPERATOR; name it here, with the day it ends.
+    const sourceOf = (p: (typeof s.profiles)[number]) => (p.pilotGraceUntil ? `PILOT_GRACE until ${p.pilotGraceUntil}` : p.billing.source);
+    for (const p of s.profiles) out(`  profile ${p.name}: now ${p.billing.state} ${sourceOf(p)} · without grants ${p.billingWithoutGrants.state} ${p.billingWithoutGrants.source}`);
     // MUT-362 (eng review D9): a consumer may have paid from a country not open to consumers.
     for (const check of s.countryCheck) {
       if (check.flagged) out(`  CHECK ${check.stripeCustomerId}: billed in ${check.country}, not open to consumers, and no tax ID — confirm it is a business`);

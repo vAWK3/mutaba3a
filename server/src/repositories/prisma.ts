@@ -254,6 +254,10 @@ import type {
   BillPaymentView,
   BillRecord,
   BillRepository,
+  PilotEndNoticeChannel,
+  PilotEndNoticeOutcome,
+  PilotEndNoticeRecord,
+  PilotEndNoticeStage,
 } from './ports.js';
 import { CAPTURE_UNDO_REASON, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
@@ -299,15 +303,16 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(
     private readonly prisma: PrismaClient,
-    options: { starterPlan?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {},
+    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {},
   ) {
     this.planLimitRows = cachedRows(async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow), options.onPlanLimitsError ? { onError: options.onPlanLimitsError } : {});
     (this.billing as { starterPlan: boolean }).starterPlan = options.starterPlan === true;
+    (this.billing as { pilotEnd: boolean }).pilotEnd = options.pilotEnd === true;
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = options.paidBusinessCaps === true;
     (this.billing as { paidHardCaps: boolean }).paidHardCaps = options.paidHardCaps === true;
   }
 
-  static connect(databaseUrl: string, options: { starterPlan?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {}): PrismaLedgerStore {
+  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
     return new PrismaLedgerStore(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat }), options);
   }
@@ -4713,6 +4718,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly billing: BillingRepository = {
     // MUT-731: set by the constructor (field initializers run before it).
     starterPlan: false,
+    pilotEnd: false,
     paidBusinessCaps: false,
     paidHardCaps: false,
     overCapGiftOf: async (userId) => {
@@ -4771,6 +4777,27 @@ export class PrismaLedgerStore implements LedgerStore {
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return true;
       }),
+    recordPilotEndNotice: async (input) => {
+      const key = { userId: input.userId, grantId: input.grantId, stage: input.stage, channel: input.channel };
+      const read = async () => this.prisma.pilotEndNotice.findUnique({ where: { userId_grantId_stage_channel: key } });
+      // Replace an outcome that isn't final; a `sent` row is never touched (the WHERE).
+      const { count } = await this.prisma.pilotEndNotice.updateMany({ where: { ...key, outcome: { not: 'sent' } }, data: { outcome: input.outcome, reason: input.reason, at: input.at } });
+      if (count > 0) return { notice: toPilotEndNotice((await read())!), changed: true };
+      const existing = await read();
+      if (existing) return { notice: toPilotEndNotice(existing), changed: false };
+      try {
+        return { notice: toPilotEndNotice(await this.prisma.pilotEndNotice.create({ data: { id: input.id, ...key, outcome: input.outcome, reason: input.reason, at: input.at } })), changed: true };
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') throw new ForeignKeyViolation('pilot_end_notices.userId/grantId');
+        // Two runs inserting one key at once: the loser reads the winner's row.
+        if (isUniqueViolation(err)) return { notice: toPilotEndNotice((await read())!), changed: false };
+        throw err;
+      }
+    },
+    pilotEndNoticesOf: async (userIds) =>
+      userIds.length === 0
+        ? []
+        : (await this.prisma.pilotEndNotice.findMany({ where: { userId: { in: [...userIds] } }, orderBy: [{ at: 'asc' }, { id: 'asc' }] })).map(toPilotEndNotice),
     hasLivePilot: async (userId, at) =>
       (await this.prisma.entitlementGrant.count({ where: { userId, cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, revokedAt: null, expiresAt: { gt: at } }, take: 1 })) > 0,
     pilotWelcomeSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotWelcomeSeenAt: true } }))?.pilotWelcomeSeenAt ?? null,
@@ -6855,6 +6882,20 @@ function toMembership(row: Prisma.MembershipGetPayload<object>): MembershipRecor
 
 function mapNullable<A, B>(value: A | null, fn: (a: A) => B): B | null {
   return value === null ? null : fn(value);
+}
+
+/** MUT-1102: a pilot_end_notices row; stage, channel and outcome are CHECKed text (the migration). */
+function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEndNoticeRecord {
+  return {
+    id: row.id,
+    userId: row.userId,
+    grantId: row.grantId,
+    stage: row.stage as PilotEndNoticeStage,
+    channel: row.channel as PilotEndNoticeChannel,
+    outcome: row.outcome as PilotEndNoticeOutcome,
+    reason: row.reason,
+    at: row.at,
+  };
 }
 
 function isUniqueViolation(err: unknown): err is Prisma.PrismaClientKnownRequestError {
