@@ -50,6 +50,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: 'https://portal.example.test/expenses/receipts' },
+  'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
   // MUT-618: a sign-in code, typed, never a link.
   'sign-in-code': { code: '482913', validMinutes: 10 },
   'two-factor-code': { code: '482913', validMinutes: 10 },
@@ -358,6 +359,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
+  'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
 };
 const tagsOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => m[0]);
 const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];

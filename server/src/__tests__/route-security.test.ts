@@ -82,7 +82,9 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 
 /** MUT-161: logged currency conversions — session-only. MUT-194 (ADR-075) adds PATCH and DELETE. */
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
-const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices'];
+const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
+  // MUT-1135: Confirm, Undo and Needs receipt.
+  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived'];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
@@ -221,6 +223,18 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/message-settings',
   'PUT /v1/clients/message-settings',
   'POST /v1/clients/messages/preview',
+  // MUT-981 (epic MUT-977): sending, the client's own messages and the mutes (session-only, no profile).
+  'POST /v1/clients/messages/recipients',
+  'POST /v1/clients/messages',
+  'GET /v1/clients/messages',
+  'GET /v1/clients/messages/{id}',
+  'POST /v1/clients/messages/{id}/cancel',
+  'POST /v1/clients/messages/{id}/messages/{messageId}/retry',
+  'GET /v1/me/accountant-messages',
+  'GET /v1/me/accountant-messages/{id}',
+  'POST /v1/me/accountant-messages/{id}/read',
+  'GET /v1/me/accountant-message-mutes',
+  'PUT /v1/me/accountant-message-mutes/{accountantUserId}',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
@@ -525,6 +539,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/sessions/two-factor', 'POST /v1/device-sessions/two-factor', 'POST /v1/two-factor/email-code', 'POST /v1/account-setup/two-factor',
   // MUT-765: a provisioned link's claim code (the link token in the body).
   'POST /v1/account-setup/claim-code',
+  // MUT-981: an accountant message's mute page and its one-click unsubscribe (the signed token is the credential).
+  'POST /v1/mail-preferences/accountant-messages', 'POST /v1/mail-preferences/accountant-messages/unsubscribe',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
   // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).

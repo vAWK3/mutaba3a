@@ -45,6 +45,24 @@ export class MemoryUsage implements UsageRepository {
     return { kind: 'recorded', count: used + 1 };
   }
 
+  /**
+   * MUT-981: several events of one metered kind, all or none: the ones not recorded before, then the counter moves by
+   * their number only while `count + n <= cap`. At the cap nothing is written. The events share one subject, month and kind.
+   */
+  recordManyNow(events: readonly UsageEventInput[], cap: number | null): { kind: 'recorded'; added: number; count: number | null } | { kind: 'cap_reached'; used: number; cap: number } {
+    const fresh = events.filter((e, i) => !this.events.has(`${e.kind}:${e.entityKey}`) && events.findIndex((o) => o.kind === e.kind && o.entityKey === e.entityKey) === i);
+    const first = fresh[0];
+    if (!first) return { kind: 'recorded', added: 0, count: null };
+    const meter = meterOf(first.kind);
+    const counterKey = meter ? `${first.subjectKey}:${first.month}:${meter}` : null;
+    const used = counterKey ? (this.counters.get(counterKey)?.count ?? 0) : 0;
+    if (meter && cap !== null && used + fresh.length > cap) return { kind: 'cap_reached', used, cap };
+    for (const e of fresh) this.events.set(`${e.kind}:${e.entityKey}`, { ...e });
+    if (!meter || !counterKey) return { kind: 'recorded', added: fresh.length, count: null };
+    this.counters.set(counterKey, { subjectKey: first.subjectKey, month: first.month, meter, count: used + fresh.length, plan: first.plan });
+    return { kind: 'recorded', added: fresh.length, count: used + fresh.length };
+  }
+
   /** MUT-731: a counter's value now (0 when none), for the memory store's refusal before it writes anything. */
   countNow(subjectKey: string, month: string, meter: UsageMeter): number {
     return this.counters.get(`${subjectKey}:${month}:${meter}`)?.count ?? 0;

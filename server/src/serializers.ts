@@ -5,13 +5,13 @@ import { firmRoleOf } from './auth/firm-roles.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
 import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
-import { canCoOwn, ownsProfile, profileTypeOf } from './personal-profile.js';
+import { canCoOwn, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
 import type { IsoDate } from './dates.js';
 import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
 import { itemStatus, type ItemStatus } from './agreements/status.js';
 import type { RetainerTerms } from './retainers/terms.js';
-import type { CaptureSource, MadeIn, StoredCaptureSource } from './schemas.js';
+import type { MadeIn, StoredCaptureSource } from './schemas.js';
 import { DELEGATED_CAPTURE_SOURCE } from './auth/delegation.js';
 import { allocationStateOf, incomeStatusOf } from './payments/allocation-state.js';
 import { defaultPack } from './jurisdictions/index.js';
@@ -112,6 +112,8 @@ export function hostedProfileFor(
   hasLogo: boolean,
   /** MUT-1098: `ownerInvites.listFor` for this profile (or more), read for owned profiles only; null while OWNER_INVITES is off. */
   invites: { rows: readonly OwnerInviteRecord[]; at: Date } | null = null,
+  /** MUT-704: the caller's own plan cap on owners (`ownerCapForPlan`); null = the legacy cap. Used for profiles the caller created. */
+  planOwnerCap: number | null = null,
 ) {
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
   // MUT-305 (R1): the role that applies here (firm features on, or members synced by Malafat), else null.
@@ -142,7 +144,8 @@ export function hostedProfileFor(
     // MUT-1098 (ux A1): every owner sees the invites (the main owner acts on them); null off a profile you own, on one
     // that can't be co-owned, and while OWNER_INVITES is off (clients hide Invite then).
     ownerInvites: owned && invites && canCoOwn(organization) ? ownerInvitesOf(organization.id, invites.rows, invites.at) : null,
-    ownerLimit: ownerCapOf(organization),
+    // MUT-704: the creator's plan decides how many owners their business may have; a profile someone else created keeps the legacy value (only its creator invites).
+    ownerLimit: ownerCapOf(organization, profileOwnerOf(organization) === userId ? planOwnerCap : null),
     type: profileTypeOf(organization),
     version: organization.version,
     // MUT-300: firm features are on in place (eng review D4), so an owned profile can be a firm too. The role only
@@ -460,7 +463,7 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     projectId: p.projectId,
     origin: paymentOriginWire(p.origin),
     madeIn: madeInOf({ kind: 'payment', origin: p.origin, captureSource: p.captureSource ?? null }),
-    captureSource: p.captureSource as CaptureSource | null,
+    captureSource: p.captureSource as StoredCaptureSource | null,
     capturedBy,
     currency: p.currency as Currency,
     amount: amt(p.amountMinor, p.currency),

@@ -1598,6 +1598,8 @@ export interface PaymentRecord {
   updatedAt: Date;
   /** MUT-709: the recording request's key (`paymentRequestKey`); absent or null when it had none. */
   clientRequestKey?: string | null;
+  /** MUT-1135 (epic MUT-790): the statement Confirm that recorded it (captureSource 'statement'); absent or null otherwise. */
+  statementConfirmId?: string | null;
 }
 
 export interface AllocationRecord {
@@ -1642,6 +1644,8 @@ export interface CreatePaymentInput {
   allocations: AllocationInput[];
   /** MUT-709: `paymentRequestKey` of the request that records it; unique per organization. */
   clientRequestKey?: string | null;
+  /** MUT-1135: set only by a statement Confirm. */
+  statementConfirmId?: string | null;
 }
 
 /**
@@ -1664,10 +1668,15 @@ export interface CaptureReceivedInput {
   captureSource: string | null;
   /** MUT-709: as on CreatePaymentInput. */
   clientRequestKey?: string | null;
+  /** MUT-1135: set only by a statement Confirm. */
+  statementConfirmId?: string | null;
 }
 
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
 export const CAPTURE_UNDO_REASON = 'capture_undo';
+
+/** MUT-1135: the capture source of an entry a statement Confirm made. */
+export const STATEMENT_CAPTURE_SOURCE = 'statement';
 
 /**
  * MUT-367 (D9): the statuses a person's own setup link (SETUP, RESET) works for: a PENDING_REVIEW person owns the
@@ -1768,6 +1777,11 @@ export interface PaymentRepository {
    * InsufficientCapacity / LockConflict as `create` does. Null when no such payment.
    */
   correct(organizationId: string, paymentId: string, input: CorrectPaymentInput, at: Date): Promise<{ reversed: PaymentRecord; payment: PaymentRecord; allocations: AllocationRecord[] } | null>;
+  /**
+   * MUT-1135: Needs invoice, where invoicing is off: POSTED Received a statement Confirm recorded with no live invoice
+   * issued elsewhere attached (MUT-647); newest first, at most `limit`, each with its statement's month.
+   */
+  statementIncomeWithoutInvoice(organizationId: string, limit: number): Promise<Array<{ payment: PaymentRecord; statementMonth: string }>>;
   /** MUT-709: the payment an earlier attempt of the same request recorded (any status), if any. */
   findByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<PaymentRecord | null>;
   /** The POSTED payment that names this one as replacesPaymentId, if any. */
@@ -3488,6 +3502,8 @@ export interface LedgerStore {
   receiptEmailSenders: ReceiptEmailSenderRepository;
   /** MUT-980 (epic MUT-977): the accountant's message templates, their versions and languages, and the office name. */
   accountantMessageTemplates: AccountantMessageTemplateRepository;
+  /** MUT-981 (epic MUT-977): the accountant's sends, the messages each client reads, their deliveries and the clients' mutes. */
+  accountantMessages: AccountantMessageRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
@@ -4235,6 +4251,8 @@ export interface CreateOwnerInviteInput {
   tokenDigest: string;
   at: Date;
   expiresAt: Date;
+  /** MUT-704: the most owners the creator's plan allows (`ownerCapForPlan`); absent or null is the legacy cap. */
+  planCap?: number | null | undefined;
   /** Written in the invite's transaction. */
   auditFor(invite: OwnerInviteRecord): AuditEventInput[];
 }
@@ -4962,6 +4980,14 @@ export interface ExpenseRecord {
    */
   billPaymentId?: string | null;
   billId?: string | null;
+  /**
+   * MUT-1135 (epic MUT-790): the statement Confirm that made it (captureSource 'statement'), and the one that matched it
+   * to a statement row (LINK). Optional like the bill fields: a device's records never carry them.
+   */
+  statementConfirmId?: string | null;
+  statementLinkConfirmId?: string | null;
+  /** MUT-1135: "No receipt" (it leaves Needs receipt). Optional: absent reads false. */
+  receiptWaived?: boolean;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -4993,6 +5019,8 @@ export interface CreateExpenseInput {
   allocationNumber: string | null;
   /** MUT-1059: `HH:MM` (24h), null/absent = none recorded. */
   occurredTime?: string | null;
+  /** MUT-1135: set only by a statement Confirm (`bankStatementReads.confirm`). */
+  statementConfirmId?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
@@ -5230,6 +5258,27 @@ export interface ExpenseRepository {
    * `audit` is appended.
    */
   moveToProfile(params: MoveExpenseParams): Promise<MoveExpenseResult>;
+  /**
+   * MUT-1135 (epic MUT-790): Needs receipt. Live expenses a statement Confirm made, with no live receipt and not marked
+   * "No receipt"; by statement month (newest first), then date (newest first), then id. A receipt attached or matched
+   * later takes the row off by this query alone.
+   */
+  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  /** MUT-1135: sets or clears "No receipt" on a live expense; the version moves only when it changes. Null when there is no such live expense. */
+  setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
+}
+
+/** MUT-1135: where a Needs receipt page ends. */
+export interface NeedsReceiptCursor {
+  statementMonth: string;
+  occurredOn: IsoDate;
+  id: string;
+}
+
+/** MUT-1135: one Needs receipt row: the expense and the month of the statement it came from. */
+export interface NeedsReceiptItem {
+  expense: ExpenseRecord;
+  statementMonth: string;
 }
 
 // ---- MUT-267: expense groups (ADR-094) --------------------------------------
@@ -7247,6 +7296,9 @@ export interface BankStatementReadRecord {
   version: number;
   createdAt: Date;
   updatedAt: Date;
+  /** MUT-1135: the Confirm that wrote it to the books, while CONFIRMED. Optional: absent reads null. */
+  confirmId?: string | null;
+  confirmedAt?: Date | null;
 }
 
 /** A window as stored: the OCR lines, with the page each was read on. */
@@ -7311,7 +7363,109 @@ export interface StatementRowKeyRecord {
   entryKind: 'expense' | 'income' | 'link' | 'skip';
 }
 
+/** MUT-1135: what one Confirm did, counted. Counts only: never an amount or a description. */
+export interface StatementConfirmCounts {
+  addedExpense: number;
+  addedIncome: number;
+  linked: number;
+  /** Every row skipped, duplicates included. */
+  skipped: number;
+  /** Rows skipped because an earlier statement already took them. */
+  duplicates: number;
+}
+
+/** MUT-1135: one Confirm of a statement read; outlives the read. */
+export interface StatementConfirmRecord {
+  id: string;
+  organizationId: string;
+  readId: string | null;
+  /** YYYY-MM of the statement. */
+  statementMonth: string;
+  /** The request's key (a hash), so a retry of the same Confirm answers the same counts. */
+  requestKey: string | null;
+  counts: StatementConfirmCounts;
+  confirmedByUserId: string | null;
+  confirmedAt: Date;
+  undoneAt: Date | null;
+}
+
+/** MUT-1135: what Confirm writes for one row. The store adds the profile, the person, the capture source and the Confirm's id. */
+export type StatementConfirmEntry =
+  | { kind: 'expense'; rowKeySha256: string; expense: Omit<CreateExpenseInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId'> }
+  | { kind: 'income'; rowKeySha256: string; income: Omit<CaptureReceivedInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId' | 'clientRequestKey'> }
+  | { kind: 'link'; rowKeySha256: string; expenseId: string }
+  | { kind: 'skip'; rowKeySha256: string };
+
+/** What a Confirm made, for its audit rows. */
+export interface StatementConfirmMade {
+  confirmId: string;
+  expenseIds: string[];
+  paymentIds: string[];
+  linkedExpenseIds: string[];
+}
+
+export interface ConfirmStatementInput {
+  organizationId: string;
+  readId: string;
+  /** The read's version the entries were worked out from; another one is `stale` and nothing is written. */
+  expectedVersion: number;
+  confirmId: string;
+  statementMonth: string;
+  requestKey: string | null;
+  userId: string;
+  at: Date;
+  entries: readonly StatementConfirmEntry[];
+  counts: StatementConfirmCounts;
+  /** Written in the same transaction. */
+  audit: (made: StatementConfirmMade) => AuditEventInput[];
+}
+
+export type ConfirmStatementResult =
+  | { kind: 'confirmed'; record: BankStatementReadRecord; confirm: StatementConfirmRecord; made: StatementConfirmMade }
+  /** The read is CONFIRMED already: its Confirm, so the caller can tell a retry of the same request from another. */
+  | { kind: 'already_confirmed'; record: BankStatementReadRecord; confirm: StatementConfirmRecord | null }
+  /** Still reading, or failed. */
+  | { kind: 'not_ready'; record: BankStatementReadRecord }
+  /** The read moved (a choice was saved meanwhile). */
+  | { kind: 'stale'; record: BankStatementReadRecord }
+  /** A LINK's expense is no longer a live expense of the profile. */
+  | { kind: 'link_gone'; expenseId: string }
+  | { kind: 'not_found' };
+
+export interface UndoStatementConfirmInput {
+  organizationId: string;
+  readId: string;
+  at: Date;
+  /** Written in the same transaction. */
+  audit: (undone: StatementConfirmMade) => AuditEventInput[];
+}
+
+export type UndoStatementConfirmResult =
+  | { kind: 'undone'; record: BankStatementReadRecord; confirm: StatementConfirmRecord; made: StatementConfirmMade }
+  /** An entry the Confirm made was edited, deleted, waived, given a receipt, an invoice or an allocation: nothing changes. */
+  | { kind: 'too_late'; record: BankStatementReadRecord }
+  | { kind: 'not_confirmed'; record: BankStatementReadRecord }
+  | { kind: 'not_found' };
+
 export interface BankStatementReadRepository {
+  /**
+   * MUT-1135: Confirm, one transaction under the read's row lock. Only while the read is DONE or REVIEW at
+   * `expectedVersion`. Creates each expense (captureSource 'statement') and Received (origin CAPTURE, captureSource
+   * 'statement'), marks each LINK's expense, records every row's key that isn't recorded yet (with this Confirm's id),
+   * stores the Confirm, moves the read to CONFIRMED, and appends `audit`. Anything failing writes nothing.
+   */
+  confirm(input: ConfirmStatementInput): Promise<ConfirmStatementResult>;
+  /** MUT-1135: the profile's Confirm, or null. */
+  confirmOf(organizationId: string, confirmId: string): Promise<StatementConfirmRecord | null>;
+  /**
+   * MUT-1135: Undo, one transaction under the read's row lock, only while every entry the Confirm made is untouched:
+   * the expenses live at version 1, not waived, with no receipt; the Received POSTED at version 1, unallocated, with no
+   * invoice attached. Then the expenses are deleted, the Received reversed as an undone capture (`capture_undo`: gone from every list, as MUT-61's Undo), the LINK marks and the
+   * Confirm's own row keys removed, the Confirm marked undone, the read back to REVIEW with its choices; `audit` appended.
+   */
+  undoConfirm(input: UndoStatementConfirmInput): Promise<UndoStatementConfirmResult>;
+  /** MUT-1135: the read's file was removed (Confirm deletes it at once): forget its key, only if it is still that one. */
+  fileRemoved(organizationId: string, id: string, storageKey: string): Promise<void>;
   /** MUT-792: the read's stored choices, one per row the person changed. */
   choices(readId: string): Promise<StatementChoiceRecord[]>;
   /**
@@ -7676,4 +7830,214 @@ export interface AccountantMessageTemplateRepository {
   archive(input: { accountantUserId: string; id: string; at: Date }): Promise<boolean>;
   getOfficeName(accountantUserId: string): Promise<string | null>;
   setOfficeName(input: { accountantUserId: string; officeName: string | null; at: Date }): Promise<void>;
+}
+
+// ---- MUT-981 (epic MUT-977): accountant messages: sends, what each client reads, deliveries, mutes ----
+
+export type AccountantMessageSendStatus = 'SCHEDULED' | 'SENDING' | 'SENT' | 'CANCELLED' | 'FAILED';
+export type AccountantMessageChannel = 'APP' | 'PUSH' | 'EMAIL' | 'WHATSAPP';
+export type AccountantMessageDeliveryStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
+/** The closed list of delivery reasons (accountant-messages/channels.ts decides them). */
+export type AccountantMessageDeliveryReason =
+  | 'MUTED'
+  | 'NO_DEVICE'
+  | 'NO_EMAIL'
+  | 'HAS_PUSH'
+  | 'MAIL_OFF'
+  | 'INACTIVE'
+  | 'GRANT_ENDED'
+  | 'SUPPRESSED'
+  | 'PROVIDER_ERROR'
+  | 'INTERRUPTED'
+  | 'QUIET_HOURS_DEFERRED';
+export type AccountantMessageMuteSource = 'SETTINGS' | 'EMAIL';
+
+/** The Who choice, stored with the send as given. */
+export type AccountantMessageFilter =
+  | { kind: 'all' }
+  | { kind: 'pick'; profileIds: string[] }
+  | { kind: 'vatPeriod'; periodKind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY' }
+  | { kind: 'noReceipts' };
+
+export interface AccountantMessageSendRecord {
+  id: string;
+  accountantUserId: string;
+  templateId: string | null;
+  templateVersion: number | null;
+  /** The text with its tokens, per language. Never logged. */
+  bodies: AccountantMessageBodies;
+  filter: AccountantMessageFilter;
+  status: AccountantMessageSendStatus;
+  failedReason: 'CAPPED' | null;
+  scheduledFor: Date;
+  whatsapp: boolean;
+  /** The client books the accountant confirmed, in order. */
+  recipientProfileIds: string[];
+  recipientCount: number;
+  claimedAt: Date | null;
+  materializedAt: Date | null;
+  createdAt: Date;
+  sentAt: Date | null;
+  cancelledAt: Date | null;
+}
+
+export interface NewAccountantMessageSend {
+  id: string;
+  accountantUserId: string;
+  templateId: string | null;
+  templateVersion: number | null;
+  bodies: AccountantMessageBodies;
+  filter: AccountantMessageFilter;
+  scheduledFor: Date;
+  whatsapp: boolean;
+  recipientProfileIds: string[];
+  idempotencyKeyDigest: string;
+  at: Date;
+}
+
+/** The limits a new send is checked against, all under one lock per accountant (no two sends pass the same room). */
+export interface AccountantMessageSendLimits {
+  /** The usage subject (the accountant, `user:<id>`), the meter's month, and the cap (null = none). */
+  subjectKey: string;
+  month: string;
+  /** [from, to) of that Asia/Jerusalem month: scheduled sends inside it count against the cap. */
+  monthFrom: Date;
+  monthTo: Date;
+  cap: number | null;
+  /** At most this many sends created in [dayFrom, dayTo) (the abuse cap). */
+  dailySends: number;
+  dayFrom: Date;
+  dayTo: Date;
+  /** Cadence: per client book at most `perDay` sends in the day and `perWeek` in the week of `scheduledFor`. */
+  cadence: { perDay: number; perWeek: number; dayFrom: Date; dayTo: Date; weekFrom: Date; weekTo: Date };
+}
+
+export type CreateAccountantMessageSendResult =
+  | { kind: 'created'; send: AccountantMessageSendRecord }
+  /** The same Idempotency-Key was used before: that send, nothing new written. */
+  | { kind: 'duplicate'; send: AccountantMessageSendRecord }
+  | { kind: 'daily_cap'; sendsToday: number }
+  | { kind: 'over_cap'; used: number; scheduled: number; cap: number }
+  /** Client books that another send already fills for that day or week (raced since the preview). */
+  | { kind: 'cadence'; profileIds: string[] };
+
+/** One message the dispatcher writes: what one owner of one client book reads, with its channels decided. */
+export interface NewAccountantMessage {
+  id: string;
+  organizationId: string;
+  recipientUserId: string;
+  accountantName: string;
+  locale: AccountantMessageLocale;
+  body: string;
+  missingVars: string[];
+  deliveries: { channel: AccountantMessageChannel; status: AccountantMessageDeliveryStatus; reason: AccountantMessageDeliveryReason | null; notBefore: Date | null }[];
+}
+
+export type MaterializeAccountantMessagesResult =
+  | { kind: 'materialized'; messages: number; pending: number }
+  /** Written by an earlier run: nothing new. */
+  | { kind: 'already' }
+  /** The send is not SENDING any more (cancelled, or another run finished it). */
+  | { kind: 'not_sending' }
+  /** The monthly cap would be passed: nothing written, the send is FAILED (CAPPED). */
+  | { kind: 'capped'; used: number; cap: number };
+
+/** A PENDING delivery the dispatcher holds, with what it needs to send it. Never logged as a whole (the body). */
+export interface ClaimedAccountantMessageDelivery {
+  messageId: string;
+  channel: Exclude<AccountantMessageChannel, 'APP'>;
+  attempts: number;
+  leaseUntil: Date;
+  sendId: string | null;
+  organizationId: string;
+  recipientUserId: string;
+  accountantUserId: string | null;
+  accountantName: string;
+  locale: AccountantMessageLocale;
+  body: string;
+}
+
+export interface AccountantMessageDeliveryRecord {
+  channel: AccountantMessageChannel;
+  status: AccountantMessageDeliveryStatus;
+  reason: AccountantMessageDeliveryReason | null;
+  notBefore: Date | null;
+  attempts: number;
+  updatedAt: Date;
+}
+
+/** One client book's row in the accountant's view of a send. */
+export interface AccountantMessageSendRow {
+  messageId: string;
+  organizationId: string;
+  recipientUserId: string;
+  locale: AccountantMessageLocale;
+  missingVars: string[];
+  readAt: Date | null;
+  deliveries: AccountantMessageDeliveryRecord[];
+}
+
+/** A message as its reader sees it: nothing about any other recipient. */
+export interface ReceivedAccountantMessage {
+  id: string;
+  accountantUserId: string | null;
+  accountantName: string;
+  organizationId: string;
+  body: string;
+  createdAt: Date;
+  readAt: Date | null;
+}
+
+export interface AccountantMessageMuteRecord {
+  accountantUserId: string;
+  source: AccountantMessageMuteSource;
+  createdAt: Date;
+}
+
+export interface AccountantMessageRepository {
+  /**
+   * Writes a SCHEDULED send under the accountant's lock, after checking (in this order) the Idempotency-Key digest, the
+   * daily send cap, the cadence of each client book, and the monthly cap: `used + scheduled this month + n <= cap`.
+   */
+  createSend(input: NewAccountantMessageSend, limits: AccountantMessageSendLimits): Promise<CreateAccountantMessageSendResult>;
+  getSend(accountantUserId: string, id: string): Promise<AccountantMessageSendRecord | null>;
+  /** The accountant's sends: `scheduled` = SCHEDULED, soonest first; `sent` = everything else, newest first. Keyset by id. */
+  listSends(input: { accountantUserId: string; state: 'scheduled' | 'sent'; limit: number; after: string | null }): Promise<{ items: AccountantMessageSendRecord[]; nextAfter: string | null }>;
+  /** The rows of one send (one per client book and owner), with their deliveries. */
+  rowsOf(sendId: string): Promise<AccountantMessageSendRow[]>;
+  /** SCHEDULED -> CANCELLED, guarded. */
+  cancel(input: { accountantUserId: string; id: string; at: Date }): Promise<'cancelled' | 'not_found' | 'not_scheduled'>;
+  /** Client books messaged by the accountant's live sends (not CANCELLED or FAILED) in each window: per book, the day's and the week's count. */
+  cadenceOf(accountantUserId: string, organizationIds: readonly string[], window: { dayFrom: Date; dayTo: Date; weekFrom: Date; weekTo: Date }): Promise<Map<string, { day: number; week: number }>>;
+  /** Client books still to be sent this month by SCHEDULED sends (the cap's `scheduled`), and sends created in [dayFrom, dayTo). */
+  pendingOf(accountantUserId: string, window: { monthFrom: Date; monthTo: Date; dayFrom: Date; dayTo: Date }): Promise<{ scheduledThisMonth: number; sendsToday: number }>;
+  /**
+   * The dispatcher's claim: SCHEDULED sends due by `now`, and SENDING ones claimed before `staleBefore`, become SENDING
+   * with `claimedAt = now`. Two dispatchers never take the same send.
+   */
+  claimDue(input: { now: Date; staleBefore: Date; limit: number }): Promise<AccountantMessageSendRecord[]>;
+  /**
+   * Once per send, in one transaction: the usage events (one per client book, `entityKey` = `<send>:<book>`) and the
+   * counter's conditional `count + n <= cap`, the messages and their deliveries. A send whose messages were written
+   * already answers `already`; one with nothing PENDING goes to SENT.
+   */
+  materialize(input: { sendId: string; messages: NewAccountantMessage[]; usage: { stamp: UsageStamp; cap: number | null; organizationIds: string[] }; at: Date }): Promise<MaterializeAccountantMessagesResult>;
+  /** PENDING deliveries due by `now` whose hold is free, held until `leaseUntil` (attempts + 1). Two dispatchers never hold the same one. */
+  claimDeliveries(input: { now: Date; leaseUntil: Date; limit: number }): Promise<ClaimedAccountantMessageDelivery[]>;
+  /** Ends a held delivery (only while this hold is still its own); then a send with nothing PENDING goes to SENT. */
+  finishDelivery(input: { messageId: string; channel: AccountantMessageChannel; leaseUntil: Date; status: 'SENT' | 'FAILED' | 'SKIPPED'; reason: AccountantMessageDeliveryReason | null; providerRef: string | null; at: Date }): Promise<boolean>;
+  /** FAILED (retryable) deliveries of one message of the accountant's send back to PENDING. */
+  retry(input: { accountantUserId: string; sendId: string; messageId: string; notBefore: Date | null; at: Date }): Promise<'retried' | 'not_found' | 'nothing_to_retry'>;
+  /** The reader's own messages, newest first, keyset by (createdAt, id). */
+  listReceived(input: { recipientUserId: string; limit: number; before: { createdAt: Date; id: string } | null }): Promise<ReceivedAccountantMessage[]>;
+  getReceived(recipientUserId: string, id: string): Promise<ReceivedAccountantMessage | null>;
+  /** True when it is the reader's; the first read stamps `readAt`, a repeat keeps it. */
+  markRead(input: { recipientUserId: string; id: string; at: Date }): Promise<boolean>;
+  unreadCount(recipientUserId: string): Promise<number>;
+  listMutes(recipientUserId: string): Promise<AccountantMessageMuteRecord[]>;
+  setMute(input: { recipientUserId: string; accountantUserId: string; muted: boolean; source: AccountantMessageMuteSource; at: Date }): Promise<void>;
+  /** Of these readers, the ones who muted this accountant. */
+  mutedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
+  /** Sends created before `before`, and deliveries last changed before it (13 months, the daily usage prune). */
+  prune(before: Date): Promise<{ sends: number; deliveries: number }>;
 }

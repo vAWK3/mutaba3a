@@ -2862,12 +2862,14 @@
           "PERIOD_DOWNLOAD": "تنزيلات الفترات",
           "UNIFORM_FILE": "ملفات موحّدة",
           "MCP_TOOL_CALL": "طلبات الوكلاء",
-          "MAIL_SENT": "رسائل بريد"
+          "MAIL_SENT": "رسائل بريد",
+          "ACCOUNTANT_MESSAGE": "رسائل المحاسب"
         },
         "meter": {
           "documents": "المستندات",
           "scans": "المسح",
-          "ai_reads": "قراءات الذكاء الاصطناعي"
+          "ai_reads": "قراءات الذكاء الاصطناعي",
+          "acct_messages": "رسائل المحاسب"
         },
         "level": {
           "ok": "جيد",

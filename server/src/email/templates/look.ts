@@ -132,6 +132,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'receipt-email-no-plan': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1088: Gmail's forwarding request; the existing email art only.
   'receipt-email-gmail-confirm': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-981: a message from the person's accountant; the existing email art only.
+  'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.
