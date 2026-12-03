@@ -5102,6 +5102,7 @@ export class MemoryLedgerStore implements LedgerStore {
         deletedAt: null,
         // MUT-441: server-only, so only when sent: a local-mode record keeps the local records format (MUT-436's pattern).
         ...(input.captureHint ? { captureHint: input.captureHint } : {}),
+        ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
       };
       this.expReceipts.set(record.id, record);
       return { ...record };
@@ -5150,6 +5151,22 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.expReceipts.get(id);
       if (r && r.readStatus === 'PENDING') r.readLeaseUntil = null;
     },
+    setContentHash: async (id, sha256) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.contentSha256) return false;
+      r.contentSha256 = sha256;
+      return true;
+    },
+    getForJob: async (id) => {
+      const r = this.expReceipts.get(id);
+      return r ? { ...r } : null;
+    },
+    listUnhashed: async (limit, afterId) =>
+      [...this.expReceipts.values()]
+        .filter((r) => !r.contentSha256 && r.status === 'READY' && !r.deletedAt && (!afterId || r.id > afterId))
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
     releaseMovedRead: async (id, claimedKey) => {
       const r = this.expReceipts.get(id);
       if (!r || r.readStatus !== 'PENDING' || r.storageKey === claimedKey) return false;

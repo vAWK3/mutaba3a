@@ -241,6 +241,8 @@ export async function completeExpenseReceipt(deps: ReceiptDeps, actor: ReceiptAc
   if (result.kind === 'receipt_not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
   if (result.kind === 'too_many_receipts') throw tooManyReceipts();
   if (result.kind === 'completed') await actor.audit('expense_receipt.added', 'expense_receipt', result.receipt.id, { expenseId, filename: result.receipt.filename, sizeBytes: result.receipt.sizeBytes, ...auditMetadata });
+  // MUT-1092: an expense's receipt is never read, but it still gets its content hash (a job of its own).
+  if (result.kind === 'completed') await deps.reading?.requested(result.receipt, actor.now);
   return result.receipt;
 }
 
@@ -252,7 +254,7 @@ const CAPTURE_HINT: Record<ReceiptCapture, ReceiptCaptureHint> = { scanned: 'SCA
 export async function startLibraryReceipt(
   deps: ReceiptDeps & { uploadLimiter: RateLimiter },
   actor: ReceiptActor,
-  file: ReceiptFile & { suggested?: ReceiptSuggestion | null | undefined; capture?: ReceiptCapture | undefined },
+  file: ReceiptFile & { suggested?: ReceiptSuggestion | null | undefined; capture?: ReceiptCapture | undefined; batchId?: string | undefined },
 ): Promise<{ receipt: ExpenseReceiptRecord; upload: SignedReceiptUpload }> {
   requireStorage(deps);
   assertFile(file);
@@ -272,6 +274,7 @@ export async function startLibraryReceipt(
       uploadedByUserId: actor.userId,
       requestId: actor.requestId,
       ...(file.capture ? { captureHint: CAPTURE_HINT[file.capture] } : {}),
+      ...(file.batchId ? { uploadBatchId: file.batchId } : {}),
     },
     now,
   );

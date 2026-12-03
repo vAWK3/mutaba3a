@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.244.0-mut603
+  version: 1.245.0-mut1092
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -10047,6 +10047,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        uploadBatchId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
       required:
@@ -10066,6 +10071,7 @@ components:
         - uploadedByUserId
         - createdAt
         - completedAt
+        - uploadBatchId
         - reading
     ReceiptFilingStatus:
       type: string
@@ -15260,7 +15266,8 @@ components:
           enum:
             - ocr
             - ai
-          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); absent or 'ocr' the OCR read."
+            - hash
+          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read."
       required:
         - receiptId
     StatementRead:
@@ -16073,6 +16080,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
             - description: What the device already read, when it read before uploading
+        batchId:
+          type: string
+          format: uuid
+          description: "MUT-1092: one uuid per upload batch (a multi-drop, a scan batch, a multi-share); every receipt of the batch carries the same one. Since 1.245.0-mut1092."
         capture:
           $ref: "#/components/schemas/ReceiptCapture"
       required:
