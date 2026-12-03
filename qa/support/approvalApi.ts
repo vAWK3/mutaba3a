@@ -1,5 +1,6 @@
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
+import { category } from './portalApi';
 
 /**
  * MUT-307 (firm-books §5): an in-memory API for expense approval: a firm's expenses with their approval state, the
@@ -12,6 +13,9 @@ import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
 export const FIRM = OFFICE_A;
 export const RANA_ID = '11111111-aaaa-4aaa-8aaa-000000000001';
 export const SAMI_ID = '11111111-aaaa-4aaa-8aaa-000000000002';
+
+/** The expense drawer requires a category, so every row carries this one and the list answers it. */
+const CATEGORY = category(1, 'Office');
 
 type Approval = 'APPROVED' | 'PENDING' | 'REJECTED';
 type Role = 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
@@ -81,7 +85,7 @@ export class ApprovalApi {
 
   private wire(e: StubApprovalExpense) {
     return {
-      id: e.id, occurredOn: e.occurredOn, occurredTime: null, amount: e.amount, currency: 'ILS', title: e.title, vendor: null, vendorId: null, categoryId: null, customerId: null, projectId: null, notes: null,
+      id: e.id, occurredOn: e.occurredOn, occurredTime: null, amount: e.amount, currency: 'ILS', title: e.title, vendor: null, vendorId: null, categoryId: CATEGORY.id, customerId: null, projectId: null, notes: null,
       createdByUserId: e.createdByUserId, madeIn: 'MTB3A', captureSource: null, vat: null, allocationNumber: null, allocationNumberMissing: false, postedBy: null,
       approval: e.approval, rejectionReason: e.rejectionReason, decidedAt: e.approval === 'PENDING' ? null : STAMP, version: e.version, createdAt: STAMP, updatedAt: STAMP,
     };
@@ -109,6 +113,7 @@ export class ApprovalApi {
   }
 
   private answer(method: string, path: string, body: Record<string, unknown> | null, url: URL, ifMatch: string) {
+    if (method === 'GET' && path === '/v1/expense-categories') return json({ items: [{ ...CATEGORY, expenseCount: this.expenses.length }] });
     if (method === 'GET' && path === '/v1/expenses') {
       const state = url.searchParams.get('approval');
       const rows = this.visible().filter((e) => !state || e.approval === state).sort((a, b) => (a.occurredOn < b.occurredOn ? 1 : -1));
