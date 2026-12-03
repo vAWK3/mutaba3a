@@ -6185,6 +6185,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if ((r.status !== 'DONE' && r.status !== 'REVIEW') || !r.result) return { kind: 'not_ready', record: this.statementReadCopy(r) };
       if (r.version !== input.expectedVersion) return { kind: 'stale', record: this.statementReadCopy(r) };
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('bank_statement_confirms.organizationId');
+      // MUT-1200: an expense row dated in a closed month refuses the whole Confirm, before any write (income, links and skips are never locked, D11).
+      this.assertOpenMonths(organizationId, input.entries.flatMap((e) => (e.kind === 'expense' ? [e.expense.occurredOn] : [])));
       for (const entry of input.entries) {
         if (entry.kind === 'expense') {
           // The Postgres foreign keys.

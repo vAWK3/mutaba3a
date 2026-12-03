@@ -11,6 +11,8 @@ import { ApiError, apiErrorReason, type StatementConfirmResult, type StatementRe
 import { trackStatementEvent } from '../../analytics/portalAnalytics';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
+import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
+import { closedMonthOf } from '../../data/closeRules';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { SectionTabs } from '../../components/SectionTabs';
 import {
@@ -261,8 +263,12 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
         });
         onConfirmed(result);
       },
-      onError: () => showToast(t('hosted.statements.confirmFailed')),
+      // MUT-1200: a closed month is named inline (ClosedMonthNotice), not toasted.
+      onError: (error) => !closedMonthOf(error) && showToast(t('hosted.statements.confirmFailed')),
     });
+  const closedThrough = profile.closedThroughMonth ?? null;
+  const isClosedRow = (row: ReviewRow) => closedThrough !== null && effectiveChoice(row) === 'EXPENSE' && (row.choice?.occurredOn ?? row.date).slice(0, 7) <= closedThrough;
+  const refusedMonth = closedMonthOf(confirm.error);
 
   const toggle = (key: string) =>
     setSelected((old) => {
@@ -330,7 +336,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       cell: (row) => {
         const choice = effectiveChoice(row);
         const editableRow = editable && (choice === 'EXPENSE' || choice === 'INCOME');
-        return editableRow ? (
+        const dateCell = editableRow ? (
           <DateInput
             className="input hp-stmt-date"
             aria-label={t('hosted.statements.dateLabel')}
@@ -339,6 +345,16 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
           />
         ) : (
           <span>{formatDay(row.choice?.occurredOn ?? row.date, language)}</span>
+        );
+        return isClosedRow(row) ? (
+          <div className="hp-stmt-date-cell">
+            {dateCell}
+            <Badge variant="neutral" size="sm" className="hp-pill-closed" data-testid="statement-row-closed">
+              {t('hosted.close.closed')}
+            </Badge>
+          </div>
+        ) : (
+          dateCell
         );
       },
     },
@@ -476,6 +492,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
           })}
         </p>
       )}
+      {refusedMonth && <ClosedMonthNotice month={refusedMonth} profile={profile} />}
       {editable && selected.size > 0 && (
         <div className="hp-stmt-bulk" role="group" aria-label={t('hosted.statements.select.count', { count: selected.size })}>
           <span>{t('hosted.statements.select.count', { count: selected.size })}</span>
