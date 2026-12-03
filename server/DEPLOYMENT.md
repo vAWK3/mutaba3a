@@ -1577,6 +1577,15 @@ npm --prefix server run signups:review -- --decline rana@gmail.com   # deletes t
 - `enable:user` / `disable:user` refuse a waiting account; decide it instead.
 - Moving a webmail provider to instant signup is a recorded decision plus an edit to `free-webmail.txt`, not code.
 
+#### Pilot-end mails (MUT-1104, ADR-388)
+
+A daily Cloud Scheduler job (`mutaba3a-pilot-end`, 09:30 Asia/Jerusalem, before the 10:00 jobs) posts to `/jobs/v1/billing/pilot-end` with the job token. Terraform creates it only when `mailer = "resend"`, `stripe_enabled` and `pilot_end` are all on. Each person told about a pilot that is ending (the creator and the owners of their businesses) gets the mail for the stage once: 30, 14, 7 and 1 days before the end, the last day, and when the 7-day grace runs out. Nothing goes after the creator pays or the pilot is revoked. The run has its own budget inside `MAIL_DAILY_CAP` (`PILOT_END_MAIL_DAILY_BUDGET` 30 a run; it stops when the cap's room falls under `PILOT_END_MAIL_HEADROOM` 20; the rest go the next day).
+
+```bash
+npm --prefix server run billing:pilot-end-mail -- --dry-run --url "$URL"   # who would get what today, and why others are skipped
+npm --prefix server run billing:pilot-end-mail -- --url "$URL"             # send today's now (the same run as the job)
+```
+
 ### 6g. Closing accounts and the hourly hard delete (MUT-333, ADR-188)
 
 A person closes their own account from the portal's You › Account (`POST /v1/me/closure`, the password again). The account is then **closing** for 30 days: it signs in only to keep it (`DELETE /v1/me/closure`) or sign out, and every other request answers 403 `ACCOUNT_CLOSING`. After that it no longer signs in, and the hourly job deletes it.

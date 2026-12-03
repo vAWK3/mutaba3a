@@ -1,3 +1,4 @@
+import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { HTTPException } from 'hono/http-exception';
@@ -27,6 +28,8 @@ export interface ApiShellDependencies {
   ownerInvites?: boolean;
   /** MUT-992 (PAYROLL): whether /v1/me may name `payroll` in features. Absent = off (the portal's local mode). */
   payroll?: boolean;
+  /** MUT-1060 (BOOKS_CHECK): whether /v1/me carries `booksCheck`. Absent = off (the portal's local mode). */
+  booksCheck?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;
   /** MUT-710 (D10, TWO_FACTOR_ISSUING_GATE_ENABLED): whether issuing needs two-step sign-in. Absent = off. */
@@ -93,6 +96,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('accountantAccess', deps.accountantAccess ?? false);
     c.set('ownerInvites', deps.ownerInvites ?? false);
     c.set('payroll', deps.payroll ?? false);
+    c.set('booksCheck', deps.booksCheck ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it
     // leaves a trace even where the reporter is a no-op (local mode, tests).
@@ -107,6 +111,11 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     const requestId = c.get('requestId') ?? 'unknown';
     // ADR-091: reported exactly where it is logged as an error; `routePath` is the template, never the raw path.
     const report = () => reporter.captureException(err, { requestId, route: c.req.routePath });
+    // MUT-312: a store write refused by the month close (close/period.ts).
+    if (err instanceof PeriodClosed) {
+      const closed = new ApiError('PERIOD_CLOSED', `${err.month} is closed`, { month: err.month, closedThrough: err.closedThrough });
+      return c.json(closed.toEnvelope(requestId), closed.status);
+    }
     if (err instanceof ApiError) {
       if (err.status >= SENTRY_RULES.serverReportsStatusAtLeast) {
         logger.error({ requestId, err }, err.message);

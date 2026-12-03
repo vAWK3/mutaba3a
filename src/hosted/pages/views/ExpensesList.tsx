@@ -50,6 +50,10 @@ interface ExpenseRow {
   allocationNumberMissing: boolean;
   /** MUT-309 (S10): a bill payment posted it (read-only, "From bill"). */
   postedByBill: boolean;
+  /** MUT-307 (DR7): waiting or rejected gets a pill; approved has none. */
+  approval: Expense['approval'];
+  /** MUT-312: dated in a closed month (a lavender Closed pill). */
+  closed: boolean;
   madeIn: Expense['madeIn'];
 }
 
@@ -58,6 +62,7 @@ function shape(
   categories: Map<string, { name: string }>,
   customers: Map<string, Customer>,
   language: Language,
+  closedThrough: string | null,
 ): ExpenseRow[] {
   return items.map((e) => ({
     id: e.id,
@@ -69,6 +74,8 @@ function shape(
     amount: e.amount,
     allocationNumberMissing: e.allocationNumberMissing === true,
     postedByBill: Boolean(e.postedBy),
+    approval: e.approval ?? 'APPROVED',
+    closed: closedThrough !== null && e.occurredOn.slice(0, 7) <= closedThrough,
     madeIn: e.madeIn,
   }));
 }
@@ -101,8 +108,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   );
 
   const rows = useMemo(
-    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language) : undefined),
-    [list.data, categoriesQuery.data, customers.data, categoriesById, language],
+    () => (list.data && categoriesQuery.data && customers.data ? shape(list.data, categoriesById, customers.data, language, profile.closedThroughMonth ?? null) : undefined),
+    [list.data, categoriesQuery.data, customers.data, categoriesById, language, profile.closedThroughMonth],
   );
 
   // After-save (MUT-91): the list claims a save once every query it renders
@@ -142,6 +149,22 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
                 {' '}
                 <Badge variant="neutral" size="sm" data-testid="expense-from-bill">
                   {t('hosted.bills.posted.badge')}
+                </Badge>
+              </>
+            )}
+            {r.approval !== 'APPROVED' && (
+              <>
+                {' '}
+                <Badge variant={r.approval === 'REJECTED' ? 'overdue' : 'unpaid'} size="sm" data-testid={`expense-approval-${r.approval.toLowerCase()}`}>
+                  {t(r.approval === 'REJECTED' ? 'hosted.approval.rejected' : 'hosted.approval.waiting')}
+                </Badge>
+              </>
+            )}
+            {r.closed && (
+              <>
+                {' '}
+                <Badge variant="neutral" size="sm" className="hp-pill-closed" data-testid="expense-month-closed">
+                  {t('hosted.close.closed')}
                 </Badge>
               </>
             )}
@@ -239,6 +262,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           readOnly={!writable}
           onCreated={(id) => setFilters({ ...filters, expense: id, newExpense: undefined })}
           firm={profile.firm}
+          submitter={profile.role === 'SUBMITTER'}
+          approvalOn={profile.requireApproval}
           defaultCurrency={profile.defaultCurrency}
           onMove={canMove ? openMove : undefined}
         />

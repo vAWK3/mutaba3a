@@ -16,7 +16,7 @@ const isRead = (access: MethodAccess) => access === 'read' || (typeof access ===
 
 describe('accountantScopes (MUT-559)', () => {
   it('holds only the read scopes of the shared domains: never a write, agreements, audit or integration', () => {
-    expect([...accountantScopes()].sort()).toEqual(['attachments:read', 'conversions:read', 'customers:read', 'expenses:read', 'issuing:read', 'payments:read', 'projects:read', 'summaries:read']);
+    expect([...accountantScopes()].sort()).toEqual(['attachments:read', 'bills:read', 'conversions:read', 'customers:read', 'expenses:read', 'issuing:read', 'payments:read', 'projects:read', 'summaries:read']);
   });
 
   it('allows a GET only when it names at least one scope and every one is the accountant’s (D1)', () => {

@@ -11,6 +11,7 @@ import { FEATURES } from '../features.js';
  *   npm run provision:user  -- --url https://<portal origin> --email nour@firm.ps --name "Nour Haddad" --organization-id <uuid> [--locale en] [--valid-hours 72]  (Arabic by default, MUT-209)
  *   npm run provision:user  -- --email solo@me.ps --name "Solo" --currency ILS --timezone Asia/Jerusalem   (no firm; MUT-120)
  *   npm run grant:user      -- --email nour@firm.ps --organization-id <uuid> [--role owner]   (MUT-373: a co-owner)
+ *   npm run transfer:owner  -- --organization-id <uuid> --to nour@firm.ps   (MUT-834: hand a profile over to a co-owner)
  *   npm run revoke:user     -- --email nour@firm.ps --organization-id <uuid>
  *   npm run rotate:password -- --email nour@firm.ps [--valid-hours 72] [--lock]
  *   npm run disable:user    -- --email nour@firm.ps
@@ -60,7 +61,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
+const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -69,6 +70,7 @@ const USAGE = [
   '          (every user gets a personal profile; with no --organization-id, --currency and --timezone are required)',
   '          prints a one-time setup link (72 hours unless --valid-hours) through which the person sets their own password',
   '  grant   --email <email> --organization-id <uuid> [--role owner]',
+  '  transfer-owner --organization-id <uuid> --to <email>   (MUT-834: the co-owner becomes the main owner, at once)',
   `          --role owner: a co-owner of a Business profile someone created (MUT-373; at most ${MAX_PROFILE_OWNERS} owners); prints the note for both partners`,
   '  revoke  --email <email> --organization-id <uuid>',
   '  rotate  --email <email> [--valid-hours <1-720>] [--lock]',
@@ -99,6 +101,7 @@ const USAGE = [
   '  billing-status   --email <email> | --user-id <uuid>   (their Stripe mirror, and each profile with and without grants)',
   '  billing-uncovered  (MUT-361: profiles the lapse gate holds read-only or locked, with their active people; run before turning BILLING_GATE on)',
   '  billing-trial-mail [--dry-run]   (MUT-419: npm run billing:trial-mail; the daily job does the same)',
+  '  billing-pilot-end-mail [--dry-run]   (MUT-1104: npm run billing:pilot-end-mail; the daily job does the same)',
   '  billing-renewal-mail [--dry-run] (MUT-525: npm run billing:renewal-mail; the daily job does the same)',
   '  billing-card-failed-mail [--dry-run] (MUT-533: npm run billing:card-failed-mail; the hourly job does the same)',
   '  billing-comeback-mail [--dry-run] (MUT-534: npm run billing:comeback-mail; the daily job does the same)',
@@ -161,6 +164,7 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         lock: { type: 'boolean' },
         owner: { type: 'string' },
         role: { type: 'string' },
+        to: { type: 'string' },
         tier: { type: 'string' },
         reason: { type: 'string' },
         expires: { type: 'string' },
@@ -499,6 +503,17 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
     if (s.incomplete) out('Stopped at its time budget; run it again to continue.');
     out(dryRun ? `Dry run: ${s.due} would be mailed; ${skipped}` : `Sent ${s.sent}, already sent ${s.duplicate}, not sent ${s.notSent}; ${skipped}`);
   },
+  // MUT-1104: today's pilot-end mails, or (--dry-run) who they would mail and why the others are skipped.
+  'billing-pilot-end-mail': async ({ client, flag, out }) => {
+    const dryRun = flag('dry-run');
+    type Row = { email: string; role: string; stage: string | null; action: 'send' | 'skip'; skip: string | null; outcome: string | null };
+    type Summary = { due: number; sent: number; duplicate: number; notSent: number; incomplete: boolean; skipped: Record<string, number> };
+    const { summary: s, rows } = await client.call<{ summary: Summary; rows: Row[] }>('POST', '/admin/v1/billing/pilot-end', { dryRun });
+    for (const r of rows) out(`${r.action === 'skip' ? `skip (${r.skip})` : dryRun ? 'would send' : r.outcome}  ${r.stage ?? '-'}  ${r.role}  ${r.email}`);
+    const skipped = `skipped ${Object.entries(s.skipped).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}.`;
+    if (s.incomplete) out('Stopped at its time budget; run it again to continue.');
+    out(dryRun ? `Dry run: ${s.due} would be mailed; ${skipped}` : `Sent ${s.sent}, already sent ${s.duplicate}, not sent ${s.notSent}; ${skipped}`);
+  },
   // MUT-525 (DD8): today's launch-offer renewal notices, or (--dry-run) who they would mail and why the others are skipped.
   'billing-renewal-mail': async ({ client, flag, out }) => {
     const dryRun = flag('dry-run');
@@ -610,6 +625,13 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
       const { organization } = await client.call<{ organization: { name: string } }>('GET', `/admin/v1/organizations/${organizationId}`);
       for (const line of partnerNote(organization.name)) out(line);
     }
+  },
+  // MUT-834: the main owner leaves or is gone; the co-owner takes the profile (and its billing) over at once.
+  'transfer-owner': async ({ client, need, out }) => {
+    const organizationId = need('organization-id');
+    const user = await client.userByEmail(need('to'));
+    const { fromUserId } = await client.call<{ fromUserId: string }>('POST', `/admin/v1/organizations/${organizationId}/handover`, { toUserId: user.id });
+    out(`${organizationId}: ${user.email} is now the main owner (was ${fromUserId}; they stay a co-owner and may leave)`);
   },
   revoke: async ({ client, need, out }) => {
     const user = await client.userByEmail(need('email'));

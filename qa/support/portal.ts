@@ -21,6 +21,17 @@ export const NEW_PROFILE = '44444444-4444-4444-8444-444444444444';
 export const QA_USER_ID = '99999999-9999-4999-8999-999999999999';
 
 /** MUT-373: one owner of an owned profile, as /v1/me lists it. */
+/** MUT-1099 (MUT-1098, MUT-834): one row of a profile's `ownerInvites`. */
+export interface StubOwnerInvite {
+  id: string;
+  email: string;
+  kind: 'CO_OWNER' | 'HANDOVER';
+  state: 'pending' | 'declined' | 'ended';
+  invitedAt: string;
+  expiresAt: string;
+  targetUserId: string | null;
+}
+
 export interface StubOwner {
   userId: string;
   name: string | null;
@@ -43,12 +54,18 @@ export interface StubProfile {
   firmRequestedAt?: string | null;
   /** MUT-373: who owns it, creator first; an owned profile defaults to the signed-in person alone. */
   owners?: StubOwner[];
+  /** MUT-1099: the profile's owner invitations (OWNER_INVITES on); absent = off (`ownerInvites: null`). */
+  ownerInvites?: StubOwnerInvite[];
   /** MUT-373: the person's built-in personal profile. */
   personalDefault?: boolean;
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
   billing?: { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'SOLO' | 'BUSINESS' | 'FIRM' | 'FREELANCER' | null; until: string | null };
   /** MUT-646/MUT-788: the profile has an issuer logo (/v1/me `hasLogo`); FakeApi (`invoicing` on) serves the picture. */
   hasLogo?: boolean;
+  /** MUT-307: the firm requires approval of submitters' expenses. */
+  requireApproval?: boolean;
+  /** MUT-312: the firm's months are closed through this one (YYYY-MM). */
+  closedThroughMonth?: string | null;
 }
 
 /** MUT-787: the account roles /v1/me carries: `business` is the person's own choice, `accountant` is the operator's. */
@@ -94,13 +111,15 @@ export function hostedProfile(p: StubProfile) {
     owned: p.owned,
     owners: p.owned ? (p.owners ?? [{ userId: QA_USER_ID, name: 'Nour Haddad', email: 'nour@office.ps', creator: true }]) : null,
     firmRequestedBy: null,
-    // MUT-1098: owner invites are off in the stub until MUT-1099's flows turn them on.
-    ownerInvites: null,
+    // MUT-1099: owner invites are off in the stub unless a spec seeds them (an array, even empty, turns them on).
+    ownerInvites: p.ownerInvites ?? null,
     ownerLimit: 3,
     type: p.type,
     version: 1,
     firm: p.firm ?? false,
     role: p.firm ? (p.role ?? 'OWNER') : null,
+    requireApproval: Boolean(p.firm && p.requireApproval),
+    closedThroughMonth: p.closedThroughMonth ?? null,
     firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
     ...(p.billing ? { billing: p.billing } : {}),
     ...(p.hasLogo ? { hasLogo: true } : {}),

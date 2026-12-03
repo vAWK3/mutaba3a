@@ -414,7 +414,7 @@ describe('11. estimates and caps (MUT-314)', () => {
     await receiptOn(h, p, profileId, a.id, PNG);
     await receiptOn(h, p, profileId, a.id, PDF, 'application/pdf');
     const minted = await mintOk(h, p, profileId, { type: 'receipts' });
-    expect(minted.estimate).toEqual({ expenses: 1, income: 1, receipts: 2, receiptBytes: PNG.byteLength + PDF.byteLength });
+    expect(minted.estimate).toEqual({ expenses: 1, income: 1, receipts: 2, receiptBytes: PNG.byteLength + PDF.byteLength, issued: 0 });
     expect(minted).toMatchObject({ type: 'receipts', filename: 'mutaba3a-Personal-2026-10-receipts.zip' });
     expect(new Date(minted.expiresAt).getTime()).toBe(T0.getTime() + 120_000);
   });
