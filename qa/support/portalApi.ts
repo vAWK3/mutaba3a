@@ -1609,6 +1609,19 @@ export class FakeApi {
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
+    // MUT-1004: the daily check-in (GET|PUT); restored here, an earlier merge dropped it. Without a seed the server has none: no group.
+    if (resource === 'me' && id === 'reminders' && sub === 'daily-checkin') {
+      const c = this.checkin;
+      if (!c) return notFound();
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { email?: boolean; time?: string; days?: string[] };
+        if (patch.email !== undefined) c.email = patch.email;
+        if (patch.time !== undefined) c.time = patch.time;
+        if (patch.days !== undefined) c.days = patch.days;
+        if (c.email) c.offerDue = false;
+      }
+      return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
+    }
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {
@@ -1635,6 +1648,8 @@ export class FakeApi {
       this.reminders.previous = { ...this.reminders.previous, state: 'CLIENT_DONE' };
       return json({});
     }
+    // no reminders seed: a server without them answers 404 (no Phone reminders group)
+    if (!this.reminders && resource === 'me' && id === 'reminders' && !sub) return notFound();
     if (this.reminders && resource === 'me' && id === 'reminders' && !sub) {
       if (method === 'PUT') {
         const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean };
@@ -1642,6 +1657,26 @@ export class FakeApi {
       }
       return json(this.reminders.prefs);
     }
+    // MUT-1004: the check-in's soft ask (restored; an earlier merge dropped it). A server without a seed has none.
+    if (resource === 'me' && id === 'prompts' && !this.featurePrompt) {
+      const c = this.checkin;
+      if (!c) return notFound();
+      if (method === 'POST' && sub === 'dailyCheckin') {
+        c.timesShown += 1;
+        c.offerDue = false;
+        return json({ timesShown: c.timesShown, hiddenUntil: null, lastAnswer: ((e.body ?? {}) as { answer?: string }).answer ?? 'later', stoppedAt: null, due: false });
+      }
+      return json({ prompts: { dailyCheckin: { timesShown: c.timesShown, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: c.offerDue } } });
+    }
+    // MUT-615: a reminder mail's mail-off page (restored).
+    if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      if (change.token === 'dead.token') return notFound();
+      this.mailPrefs[change.category] = change.on;
+      return json({ category: change.category, on: change.on });
+    }
+    // MUT-615: the reminder mail categories and the monthly summary switch (restored).
+    if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();

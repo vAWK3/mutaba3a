@@ -56,7 +56,7 @@ test('An ended period shows as a card, and Send is the existing Done', { tag: '@
 });
 
 test('You › Notifications mirrors the phone switches', { tag: '@portal.reminders.phone-reminders' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'استوديو نور')], reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' } } });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'استوديو نور')], mailPrefs: {}, reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' } } });
 
   await step('Open You › Notifications', async () => {
     await api.open(page, `${HOME}/you/notifications`, 'en');
