@@ -19,6 +19,13 @@
 - **Email copy:** the Hebrew "period sent" mail (`server/src/email/templates/copy.ts`) no longer says «שלח» (ruled out by the glossary lint): «התקופה … התקבלה מ-…».
 - **Tests:** `src/hosted/i18n/__tests__/parity.test.ts` unskips he/en parity and adds a no-English-left guard; `npm run i18n:glossary` clean.
 
+## 2026-12-03 — Receipts by email switchable in production through Terraform (MUT-1080, epic MUT-1067) — TESTED (terraform test)
+**Why:** the intake (MUT-1072/1073/1088/1139/1140/1148) is merged but had no Terraform wiring, so it could not go on in the 2026-12-04 release.
+- `server/infrastructure/terraform/email_receipts.tf` (new): the generated `mutaba3a-api-inbound-hmac-secret` (prevent_destroy, the API's accessor role) and the daily Scheduler job `POST /jobs/v1/receipt-email/maintenance` (00:10 Asia/Jerusalem, X-Job-Token), only while on.
+- `variables.tf`: `email_receipts` (false), `email_receipts_all_paid` (false), `email_receipts_auto_forward` (true; false sets the kill switch). `main.tf`: the env, `INBOUND_HMAC_SECRET` mounted only while on, preconditions (`email_receipts` needs `server_ocr_enabled`, so config.ts gets READ_QUEUE, API_ORIGIN, READ_INVOKER_SA; `email_receipts_all_paid` needs `email_receipts`).
+- `docs/operations/before-release.md` MUT-1080: Basel's go-live order, the Cloudflare Worker (`wrangler`), Email Routing rule and catch-all, apex MX/SPF, the turn-off, and the 25 MiB `dev-inbound` check.
+- Tests: `tests/email_receipts.tftest.hcl` (off by default, on, stage 3 and kill switch, both preconditions).
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.

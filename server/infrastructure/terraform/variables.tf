@@ -704,6 +704,24 @@ variable "daily_checkin" {
   default     = false
 }
 
+variable "email_receipts" {
+  description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, Email Routing rule and apex MX/SPF are live (docs/operations/before-release.md, MUT-1080)."
+  type        = bool
+  default     = false
+}
+
+variable "email_receipts_all_paid" {
+  description = "MUT-1072: sets EMAIL_RECEIPTS_ALL_PAID=true: every paid plan gets receipts by email without the operator's grant (launch stage 3). Needs email_receipts. false (default) = only granted people."
+  type        = bool
+  default     = false
+}
+
+variable "email_receipts_auto_forward" {
+  description = "MUT-1088: Gmail automatic forwards file as AUTO under EMAIL_RECEIPTS. true (default) leaves the API's own default (on); false sets EMAIL_RECEIPTS_AUTO_FORWARD=false, the kill switch."
+  type        = bool
+  default     = true
+}
+
 variable "malafat_sign_in" {
   description = "MUT-595 (ADR-254 D1): sets MALAFAT_SIGN_IN=true: Sign in with Malafat (GET /v1/self-service says malafatSignIn: true; the portal and phone doors show). false (default) = its routes answer 404. Turn on only after Malafat lists this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS and releases it (MAL-1539)."
   type        = bool
