@@ -14,6 +14,29 @@
 - **Files.** `server/src/{bank-statements/{suggest,read,types,job}.ts,routes/bank-statements.ts,repositories/{ports,memory,prisma,prisma-purge-tables}.ts,auth/{store-guard,firm-roles}.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`.
 - **Tests:** `bank-statements/__tests__/suggest.test.ts`, `read.test.ts`, `__tests__/routes-bank-statement-choices.test.ts`, the choices store contract (memory and Postgres), purge catalog, route-security list, version pins.
 
+## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
+**Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
+- **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.
+- **Fixture files regenerated** (Narabnd 517108775 as the software house): 2,579 records, 839 documents (52 of them 300), 928 KB; `report.html` lists the 300 row. No product code changed.
+- **Files.** `server/src/__tests__/uniform-file-fixture.test.ts`, `docs/operations/tax-authority/uniform-file/{README.md,fixture/*}`, `.claude/TEST_PLAN.md`.
+- **Tests.** The fixture test passes; ESLint clean on the file.
+
+## 2026-12-03 — Receipts by email: the intake (MUT-1073, epic MUT-1067, API 1.262.0-mut1073, ADR-390) — PARTLY TESTED
+**Why:** a forward to receipts@mtb3a.com becomes To-review receipts in the right profile, once, safely; over the month's cap it is held and files itself later (Basel, 2026-12-02).
+- **API:** `POST /v1/email/inbound` (public, Worker HMAC over the envelope, 202; 401 + IP fail budget), `POST /jobs/v1/email/inbound` (Cloud Task, OIDC), `POST /jobs/v1/receipt-email/maintenance` (daily: retry stuck, release held, expire, prune), `GET /v1/receipt-email/arrivals` (Recent emails), `GET /v1/receipt-email` fills `lastReceivedAt`; dev-only `POST /admin/v1/dev-inbound?from=`. All dark with `EMAIL_RECEIPTS` off.
+- **Pipeline** (`server/src/email/inbound/`): mime, auth (DKIM/ARC/DMARC, Cloudflare's first A-R), attribute (D3), envelope, split, unwrap (en/ar/he forward blocks, message/rfc822), outcomes, body-pdf (interim body-only receipt), pipeline (process, release, expire, upkeep); `receipts/intake.ts` `intakeDocuments()`.
+- **Data:** `inbound_emails`; `expense_receipts.source` (UPLOAD default) and `inboundEmailId` (migration `20261203190000_mut1073_inbound_emails`). Store `inboundEmails` (memory + Prisma), `expenseReceipts.existingContentHashes`.
+- **Mail:** `receipt-email-cap-reached`, `receipt-email-no-plan` (ar/en/he, copy deck §9.4/9.5). Stripe sync: `onSubscriptionChanged` releases the payer's held mail.
+- **Worker:** `server/infrastructure/frontdoor/worker/inbound-mail.js` + `inbound-mail.test.mjs` (`npm run test:worker`); not deployed (MUT-1080).
+- **Tests.** Run without vitest (node test runner + a vitest shim, tsx from the main checkout's node_modules): `email/inbound/__tests__/{attribute,parse}.test.ts` (49), `routes-receipt-email-inbound.test.ts` (11), templates (en/ar/he), `route-security`, `no-self-registration`, the Worker's 7. Not run: vitest, tsc, lint, Prisma (`test:db`), the store contract on Postgres.
+, epic MUT-1067, API 1.245.0-mut1072) — UNTESTED
+**Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-380).
+- **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.
+- **Data:** `receipt_email_senders` (migration `20261203110000`), two partial unique indexes; usage meter `EMAIL_RECEIPTS`, plan-limit field `emailReceiptsPerMonth` (0/50/200/1000).
+- **Flags:** `EMAIL_RECEIPTS`, `EMAIL_RECEIPTS_ALL_PAID`, feature `email_receipts`.
+- **Files.** `server/src/{receipt-email/{senders,access}.ts,routes/receipt-email.ts,repositories/{ports,memory-receipt-email-senders,prisma-receipt-email-senders,memory,prisma,prisma-purge-tables}.ts,auth/store-guard.ts,usage/{kinds,caps}.ts,billing/{plans,plan-limits}.ts,email/{ports.ts,templates/{copy,look}.ts},schemas.ts,errors.ts,features.ts,config.ts,index.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`.
+- **Tests (not run).** `receipt-email/__tests__/senders.test.ts`, `routes-receipt-email.test.ts`, the senders store contract (memory + Prisma), updated pins (version, limits tables, meters, doors, templates).
+
 ## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.260.0-mut1072) — UNTESTED
 **Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-389).
 - **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.
@@ -74,6 +97,15 @@
 ## 2026-12-03 — Receipt content hash and upload batch id (MUT-1092, epic MUT-1055, API 1.241.0-mut1092) — UNTESTED
 
 ## 2026-12-03 — Firm invitations, members and roles on the server (MUT-306, epic MUT-298, API 1.261.0-mut306, ADR-099 amendment "invites") — targeted checks only; no QA run
+
+## 2026-12-03 — Portal: Firm › Members and the "Join {firm}?" page (MUT-1130, epic MUT-298; stacked on MUT-306) — targeted checks only; no QA run
+- **Why:** an owner invites, re-roles and removes staff on the portal; an invitee sets a password and joins on a full page (MUT-306's routes).
+- **Portal:** `/p/$profileId/firm` (Members: owner acts, bookkeeper reads; Firm is the pill's sixth item for those two roles), invite drawer (role, seat limit through `PlanLimitNotice` `members`, Resend when already invited), role select with Undo, in-place Remove / Revoke / Leave firm, last owner kept; `/firm-invite#token` (and `?id=` from You › Profiles' "Invited" row): new address sets a password, then Join / Not now / Decline; expired, used and withdrawn links.
+- **Contract:** analytics 2.23.0 (`member_invited {role}`, `invite_accepted {days_to_accept}`, plan limit `members`). `/v1/invitations/*` is always-remote.
+- **Copy:** `hosted.members.*`, `hosted.firmInvite.*`, `hosted.destinations.firm` (ar, en); the bookkeeper's Arabic label is the recommended مسؤول الحسابات while Basel's answer is pending (`hosted.members.firmRole.BOOKKEEPER`).
+- **Files:** `src/hosted/pages/members/**`, `pages/firm-invite/**`, `data/memberQueries.ts`, `data/roleAccess.ts`, `shell/destinations.ts`, `components/PlanLimitNotice.tsx`, `pages/you/YouProfiles.tsx`, `router.tsx`, `api/client.ts`, `qa/features/portal/members.yaml`, `qa/specs/portal/members.spec.ts`, `qa/support/membersApi.ts`.
+
+## 2026-12-03 — Firm invitations, members and roles on the server (MUT-306, epic MUT-298, API 1.251.0-mut306, ADR-099 amendment "invites") — targeted checks only; no QA run
 - **Why:** the Firm plan sells "owner + 5 staff"; an owner now adds their own staff with a role, changes roles and removes members.
 - **API:** `POST /v1/members/invitations` (always 202, D3; link only to the invitee, D10), `.../{invitationId}/resend|revoke`, `PATCH|DELETE /v1/members/{userId}`; `POST /v1/invitations/check|redeem` (public), `POST /v1/invitations/{invitationId}/accept|decline`. `GET /v1/members` adds `kind`, `userId`, `invitationId`, `expiresAt`, `expired` and, for the OWNER, pending invitations. `GET /v1/me` adds `invitations`. `PLAN_LIMITS.members` (firm 5), 409 `PLAN_LIMIT` `limit: members`. Mail `firm-invite` (ar/en/he).
 - **Data:** migration `20261203180000_mut306_firm_invitations` (additive: `FirmInvitationStatus`, `firm_invitations`). Purge: the table goes with the profile; inviter and decider are anonymized.

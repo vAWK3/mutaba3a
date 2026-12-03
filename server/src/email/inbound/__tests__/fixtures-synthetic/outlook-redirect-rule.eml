@@ -1,0 +1,17 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=outlook.com; dmarc=pass header.from=shop.example; arc=pass
+ARC-Seal: i=1; a=rsa-sha256; t=1764633600; cv=none; d=microsoft.com; s=arcselector10001; b=dPV7Quybng5Sqnxrit8P5hsMCZLRfxgKAUQVhIrwG1PByMS7LjrbKGhR6Bg6Devc0gssPwkSJFsLcDRXugFFiw3cGcUhk0cpPnlQIF0rxkTvNEO4TIT2vfXEMxlifPePXhscHldqtrsWcsJkWxs+Tq86ufG9mRjj43KQjQ3CtD+POYXclh8pKd/D1G9qsWajD0k8l+dkB2N2jPrhBA7+ZCKPp6FE/ixGhFgL7wOiq87slIFSOzl+QsW6t+IwSlmbkli/4ofzgEyVRrEIDzPtkFCmwNz4IMEogASuv1dRQwOxdAlnXvaDnj61RcBOghMj6X0SA+SIFJJ0nDmaR4DgbA==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=microsoft.com; s=arcselector10001; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=2cSo4Xwo8ebP3xyDfNW3+edHhB17hQmKS4x0eVyel2gnNHCM5XMgjEJk5xH9LWU6bg0bN62g25K6Feu8nhH11++o8dz1TXjRa71ir1cqKPhYMlt5m9z9UdhUbmPswjTK+QHH0V+iN5IdDx2PVcmvTTgri22L209OgB//QSf7T4w+dPYbf3/oRQgJNIB4Bol2nn+gcW/Q1GWqUFVOAJLhFp7grv4ha0VwsggKJtrWDDoZCdBZedbLbw4rPCWFXA4Dp/muakbX7H1NDdGn3Di6qN/LMZ4zSmSfRUz5QI3aOGkzQMPulJe4V+4bTLXl/clQio4wVne1KrcHgsohwvY5ug==
+ARC-Authentication-Results: i=1; mx.microsoft.com 1; spf=pass smtp.mailfrom=shop.example; dkim=pass header.d=shop.example; dmarc=pass header.from=shop.example
+X-MS-Exchange-Inbox-Rules-Loop: bob@outlook.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=ebsSFPqvJHC/GJdnRaLDHSyBZUmjIgX8rjirz/+2L2UsDPCfN337Y+vtBpDPYNym0v+9x/vn3t3NxPsKhruAwg+iNV47MJZ5lr+qqI4hTwBkSoYAiDv+WB8MPpH0cgRhDyG69mfXOYT7eA+ySHf8XyS4akyYu2J7sspClSI8PxKlozsRPl9Xjqw0v39mxLvRnvE2QHw7iXDBD/VPVgHN082gKXQZyk329ooeZ4dyGedXaBV2C2HnB/7k4eUKtmr0epE3ArUflBrP7P/hT8MDkELsfrRgppGpRa6ye/FS0lvhIZmNm/peDrPBHh11x4GM+W0+jYEf6hU01FmnArxT5Q==
+From: Shop <orders@shop.example>
+To: alice@gmail.com
+Subject: Your order #A1234 is confirmed
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <9021643a-3377-4ff9-89e0-506fa407de03@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Order A1234
+Total: 129.90 ILS
+

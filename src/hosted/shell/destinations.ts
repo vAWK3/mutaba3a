@@ -14,6 +14,8 @@ export const DESTINATIONS = [
   { key: 'paid', path: '/payments' },
   { key: 'spent', path: '/expenses' },
   { key: 'clients', path: '/clients' },
+  // MUT-1130 (MUT-298 DR1): a firm's owner and bookkeeper only (data/roleAccess.ts `destinationsFor`)
+  { key: 'firm', path: '/firm' },
 ] as const;
 
 export type Destination = (typeof DESTINATIONS)[number]['key'];
@@ -28,6 +30,7 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   expenses: 'spent',
   clients: 'clients',
   documents: 'clients',
+  firm: 'firm',
 };
 
 /**

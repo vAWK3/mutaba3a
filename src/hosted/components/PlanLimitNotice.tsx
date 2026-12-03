@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { useLanguage, useT } from '../../lib/i18n/core';
@@ -27,6 +27,7 @@ export function PlanLimitNotice({
   withUpgrade = true,
   onContinue,
   continuing = false,
+  children,
 }: {
   limit: PlanLimit;
   onByHand?: () => void;
@@ -34,9 +35,32 @@ export function PlanLimitNotice({
   /** MUT-733: the gift's Continue, inside the notice where the drawer has no footer of its own (the receipt upload). */
   onContinue?: () => void;
   continuing?: boolean;
+  /** MUT-1130: the members limit's own action ("Revoke an invite"), in the actions slot. */
+  children?: ReactNode;
 }) {
   if (limit.gift) return <GiftNotice limit={limit} onContinue={onContinue} continuing={continuing} />;
+  if (limit.limit === 'members') return <MembersLimitNotice limit={limit}>{children}</MembersLimitNotice>;
   return <LimitNotice limit={limit} onByHand={onByHand} withUpgrade={withUpgrade} />;
+}
+
+/**
+ * MUT-1130 (MUT-298 ux §3.1): a firm's staff seats are full. The same banner as the others; the top plan has nothing to
+ * upgrade to, so the only action is the page's own (Revoke an invite, when one is pending).
+ */
+function MembersLimitNotice({ limit, children }: { limit: PlanLimit; children?: ReactNode }) {
+  const t = useT();
+  const vars = { max: String(limit.cap ?? ''), n: String(limit.used ?? limit.cap ?? '') };
+  useEffect(() => trackPlanEvent('plan_cap_reached', { limit: 'members', plan: 'firm' }), []);
+  return (
+    <section className="hp-banner hp-banner-warning hp-lapse-banner" role="alert" data-testid="plan-limit-notice" data-limit="members">
+      <AlertIcon />
+      <div className="hp-lapse-banner-body">
+        <p className="hp-lapse-banner-title">{t('hosted.members.limit.title', vars)}</p>
+        <p>{t('hosted.members.limit.line', vars)}</p>
+        {children && <div className="hp-lapse-banner-actions">{children}</div>}
+      </div>
+    </section>
+  );
 }
 
 function LimitNotice({ limit, onByHand, withUpgrade }: { limit: PlanLimit; onByHand?: () => void; withUpgrade: boolean }) {

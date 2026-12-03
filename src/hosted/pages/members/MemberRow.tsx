@@ -1,0 +1,107 @@
+import { useState } from 'react';
+import { useLanguage } from '../../../lib/i18n/core';
+import type { FirmRole, ProfileMember } from '../../api/client';
+import { InPlaceConfirm, useConfirmStep } from '../../components/InPlaceConfirm';
+import { AlertIcon } from '../../components/Icons';
+import { inviteEnds } from '../accountant-invite/inviteState';
+import { FIRM_ROLES, isExpired, isInvitation, type MemberFailure } from './memberRules';
+
+/**
+ * MUT-1130 (MUT-298 DR7, ux §3.1): one row of Firm › Members, a member or a pending invitation. A member: name, the role
+ * (a select for an owner, who saves on change; plain text for a bookkeeper) and Remove, an in-place confirm. An
+ * invitation: the address, "Invited · expires {date}", Resend and Revoke (an in-place confirm). The last owner's row
+ * says "Last owner" and keeps role and Remove off. No sentence explains a role (U9).
+ */
+
+export interface MemberRowProps {
+  member: ProfileMember;
+  /** An owner on a firm Malafat doesn't manage: the select and the actions. */
+  editable: boolean;
+  lastOwner: boolean;
+  failure: MemberFailure | null;
+  onRole: (member: ProfileMember, role: FirmRole) => void;
+  onRemove: (member: ProfileMember) => Promise<boolean>;
+  onResend: (member: ProfileMember) => void;
+  onRevoke: (member: ProfileMember) => Promise<boolean>;
+}
+
+export function MemberRow({ member, editable, lastOwner, failure, onRole, onRemove, onResend, onRevoke }: MemberRowProps) {
+  const { t, language } = useLanguage();
+  const { open, ask, cancel, triggerRef } = useConfirmStep();
+  const [busy, setBusy] = useState(false);
+  const invited = isInvitation(member);
+  const roleLabel = (role: FirmRole) => t(`hosted.members.firmRole.${role}`);
+
+  async function confirmed() {
+    setBusy(true);
+    const done = await (invited ? onRevoke(member) : onRemove(member));
+    setBusy(false);
+    if (!done) cancel();
+  }
+
+  const expires = member.expiresAt ? inviteEnds(member.expiresAt, language) : '';
+  const name = member.name;
+
+  return (
+    <li className="hp-passkey-row hp-member-row" data-testid={invited ? 'member-invitation' : 'member-row'} data-role={member.role ?? undefined}>
+      <div className="hp-passkey-text">
+        <span className="hp-passkey-name" dir="auto">
+          {name}
+          {member.you && <span className="hp-pill-open hp-member-you">{t('hosted.members.you')}</span>}
+        </span>
+        {invited && <span className="hp-option-sub">{isExpired(member) ? t('hosted.members.invitedExpired') : t('hosted.members.invitedUntil', { date: expires })}</span>}
+        {lastOwner && <span className="hp-option-sub">{t('hosted.members.lastOwner')}</span>}
+      </div>
+      {!open && (
+        <div className="hp-passkey-actions">
+          {member.role && (
+            editable && !invited ? (
+              <select
+                className="input hp-member-role"
+                aria-label={t('hosted.members.roleLabel')}
+                value={member.role}
+                disabled={lastOwner}
+                onChange={(event) => onRole(member, event.target.value as FirmRole)}
+              >
+                {FIRM_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {roleLabel(role)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="hp-pill-open">{roleLabel(member.role)}</span>
+            )
+          )}
+          {editable && invited && (
+            <button type="button" className="hp-link-button" onClick={() => onResend(member)}>
+              {t('hosted.members.resend')}
+            </button>
+          )}
+          {editable && !lastOwner && (
+            <button ref={triggerRef} type="button" className="hp-link-button hp-danger" onClick={ask}>
+              {invited ? t('hosted.members.revoke') : member.you ? t('hosted.members.leave') : t('hosted.members.remove')}
+            </button>
+          )}
+        </div>
+      )}
+      {open && (
+        <InPlaceConfirm
+          appearance="row"
+          message={invited ? t('hosted.members.revokeAsk', { name }) : member.you ? t('hosted.members.leaveAsk') : t('hosted.members.removeAsk', { name })}
+          cancelLabel={t('common.cancel')}
+          confirmLabel={invited ? t('hosted.members.revoke') : member.you ? t('hosted.members.leave') : t('hosted.members.remove')}
+          busy={busy}
+          onCancel={cancel}
+          onConfirm={() => void confirmed()}
+        />
+      )}
+      {failure && (
+        <p className="hp-field-error hp-member-error" role="alert">
+          <AlertIcon />
+          <span>{t(failure.kind === 'lastOwner' ? 'hosted.members.lastOwner' : 'hosted.members.failed')}</span>
+        </p>
+      )}
+    </li>
+  );
+}
