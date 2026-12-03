@@ -1678,7 +1678,9 @@ export class FakeApi {
       return true;
     }
     const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current';
-    if (!this.signedIn && !isSession) {
+    // MUT-1099: the owner invitation's check, decline and signup are public (the page opens signed out); the in-app handover answers need a session.
+    const isPublicInvite = /^\/v1\/owner-invites\/(check|accept|decline|signup)$/.test(entry.path);
+    if (!this.signedIn && !isSession && !isPublicInvite) {
       await route.fulfill(json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }, 401));
       return true;
     }
