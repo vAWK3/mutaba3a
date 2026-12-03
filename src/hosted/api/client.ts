@@ -1304,6 +1304,9 @@ export const api = {
   clientVatPeriods: (signal?: AbortSignal) => request<Schemas['ClientVatPeriodsResponse']>('GET', '/v1/clients/vat-periods', { signal }),
   setClientVatPeriod: (profileId: string, kind: Schemas['VatPeriodKind']) =>
     request<Schemas['SetVatPeriodKindResponse']>('PUT', `/v1/clients/${encodeURIComponent(profileId)}/vat-period`, { body: { kind } }),
+  /** MUT-614: how many of the client's expenses in the period lack a receipt: Ask for missing receipts' default. */
+  missingReceipts: (profileId: string, periodKey: string, signal?: AbortSignal) =>
+    request<Schemas['MissingReceipts']>('GET', `/v1/clients/${encodeURIComponent(profileId)}/vat-periods/${encodeURIComponent(periodKey)}/missing-receipts`, { signal }),
   reviewVatPeriod: (profileId: string, periodKey: string, body: Schemas['ReviewVatPeriodRequest']) =>
     request<Schemas['VatPeriodView']>('POST', `/v1/clients/${encodeURIComponent(profileId)}/vat-periods/${encodeURIComponent(periodKey)}/review`, { body }),
   // MUT-768 (accountant channel): the accounts an approved accountant created for customers. No profile header: the

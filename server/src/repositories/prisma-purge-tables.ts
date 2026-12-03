@@ -51,6 +51,8 @@ export const PURGE_PROFILE_TABLES = [
   'receivable_counters',
   // MUT-559: accountants' access to the deleted profile (also ON DELETE CASCADE).
   'accountant_grants',
+  // MUT-1098: invites to own the deleted profile (also ON DELETE CASCADE).
+  'owner_invites',
   // MUT-560: share links to the deleted profile (their viewers cascade; also ON DELETE CASCADE).
   'share_links',
   // MUT-594: the firm's Malafat seats (also ON DELETE CASCADE).
@@ -131,6 +133,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
   'push_devices.userId': 'delete',
+  // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
+  'consent_answers.userId': 'delete',
   // MUT-1002: the daily check-in send log.
   'daily_checkin_sends.userId': 'delete',
   'sessions.userId': 'delete',
@@ -163,6 +167,11 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-559: the person's grants as an accountant go with them; invites they sent as an owner lose their name.
   'accountant_grants.accountantUserId': 'delete',
   'accountant_grants.invitedByUserId': 'anonymize',
+  // MUT-1098: owner invites on surviving profiles keep their history with no person named (SET NULL). A PENDING invite to
+  // the person's address stays: it can only be accepted by a new account on that address, and it expires (plan T10).
+  'owner_invites.invitedByUserId': 'anonymize',
+  'owner_invites.acceptedUserId': 'anonymize',
+  'owner_invites.targetUserId': 'anonymize',
   // MUT-665: a statement link the person made on a profile that survives stays, revocable by the remaining owners.
   'statement_links.createdByUserId': 'anonymize',
   // MUT-763: accounts an accountant provisioned for customers stay, with no accountant on record (SET NULL).

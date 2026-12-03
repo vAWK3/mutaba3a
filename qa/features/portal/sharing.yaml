@@ -44,6 +44,20 @@ features:
       - maya@ledger.co is Pending, "Sent … · ends …", with Cancel
       - h.audit@firm.com is Expired, with Invite again
       - No Links column while share links are off (the list answers 404)
+  - id: accountant-left
+    title: An accountant who left shows as a quiet line with the day and no action, for 30 days
+    tier: secondary
+    tickets: [MUT-612]
+    paths:
+      - src/hosted/pages/sharing/AccountantsColumn.tsx
+      - src/hosted/pages/sharing/sharingRules.ts
+      - server/src/routes/accountants.ts
+    steps:
+      - Open Sharing on Studio, which has an active accountant and one who left two days ago
+      - Open it in Arabic
+    expect:
+      - The one who left reads Left with the day and has no button; the active accountant keeps Stop
+      - Arabic reads right to left with no horizontal scroll
   - id: invite
     title: Invite an accountant by email, in the portal's language, with every refusal in its place
     tier: core

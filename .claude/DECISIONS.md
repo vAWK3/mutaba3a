@@ -8132,6 +8132,35 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 
 **Alternatives considered:** Vite SSR with `hydrateRoot` (every landing component SSR-safe first; real regression risk on the signup pages); static HTML for help pages only (leaves the Arabic home unrendered).
 
+## ADR-387: Co-Owner Invites — the Main Owner Invites Partners by Email; a Pending Invite Holds a Seat (MUT-1098, epic MUT-1097; amends ADR-163 D3)
+
+**Date:** 2026-12-03
+**Status:** Accepted (plan of epic MUT-1097, `.claude/designs/mut-1097/plan.md` T1–T10, T12–T13, taken as technical by the planner; Basel's product questions Q1–Q3 open, none blocking the server).
+**Number:** ADR-380 and ADR-381 are claimed by work in flight (feature/mut-1072-email-inbound, mut-1073 and the plans of MUT-1055/1067/1101/1110); 382 was the next number no branch, worktree or plan used on 2026-12-03.
+
+**Override log:**
+- **What changes:** ADR-163 D3 ("only the operator adds a co-owner", `grant:user --role owner`). A Business profile's main owner (its creator, `profileOwnerOf`) now invites partners by email themselves.
+- **Why:** most clients have partners (Basel, 2026-12-03); asking us for every partner doesn't scale.
+- **What replaces it:** the decisions below. The operator grant stays.
+- **Date / who:** 2026-12-03, Basel's epic MUT-1097, planner's technical plan.
+
+**Decisions:**
+1. **A table of its own, `owner_invites`** (kind `CO_OWNER`, `HANDOVER` reserved for MUT-834; status PENDING / ACCEPTED / DECLINED / CANCELLED; 14-day computed expiry, no sweep). Never a pending Membership (every membership reader would have to learn to skip it) and never an `AccountantGrant` (a read-only grant has another life and other refusals). The helpers are shared with MUT-559 instead: `publicInviteGuard` and `calendarDayOf` (`routes/invite-shared.ts`), `maskEmail`, `isRefusedInviteDomain`.
+2. **A pending invite holds a seat.** Owners plus PENDING, unexpired CO_OWNER invites never pass `ownerCapOf(organization)` (today `MAX_PROFILE_OWNERS` = 3; MUT-704 makes it per plan in that one function). The invite, the operator grant (`memberships.grantOwner`, which now counts held seats too, the grantee's own invite excepted) and the accept all run under the organization's row lock (`lockOrganization`). An accept counts the owners only: its invite already holds its seat, so an accept at a full table succeeds, and where a table is over-subscribed the first accept takes the last seat and the next is refused (409 OWNER_LIMIT). Declined, ended, cancelled and accepted invites hold no seat.
+3. **Exact address only** at accept (403 INVITE_EMAIL_MISMATCH with the masked address). No colleague-domain rule (ADR-245 D4 is for read-only accountants; ownership is stronger).
+4. **Routes** (`routes/owner-invites.ts`): `POST /v1/profiles/{id}/owner-invites`, `DELETE …/owner-invites/{inviteId}` (cancel a pending invite, dismiss a declined or ended one; answers `{result}` so an Idempotency-Key replay has a body), `POST /v1/owner-invites/check|accept|decline|signup` (the token in the body, link `/owner-invite#token`). Only the main owner invites, cancels or dismisses (403 READ_ONLY_PROFILE NOT_CREATOR); a Malafat-synced firm answers 403 READ_ONLY_PROFILE MANAGED_IN_MALAFAT, as the profile routes already do (the plan said 409). Decline needs no sign-in (the token proves the mail arrived). Signup is portal-only (Turnstile + terms, ACTIVE at once); the phone signs up with its own emailed code (ADR-378) and then calls accept. Session writes take an Idempotency-Key; the public pair has no identity to key by and its token is single-use. Never reachable by Malafat's delegated token.
+5. **A used link says why.** The token's digest is kept after the invite ends (the plan cleared it), so accept, decline and signup answer 404 with `details.reason` INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED, and check answers an expired invite as 200 `state: expired`. Only a PENDING, unexpired invite does anything.
+6. **Listing.** `ownerInvites` on `/v1/me` and the profile responses, for every owner (the main owner acts), with `state: pending | declined | ended`; declined and ended rows stay until dismissed; `ownerLimit` beside it. Null off a profile you own, on one that can't be co-owned, and while OWNER_INVITES is off. No list route.
+7. **Mail.** `owner-invite` to the invitee only (never a link the creator sees) and `owner-invite-accepted` to the main owner once, both in the inviter's app language at send time (en/ar/he, ux.md §8). ADR-159 §5 override: `owner-invite` names the last day the link works, a calendar day, never a money date. A failed send leaves the invite PENDING.
+8. **An accountant who becomes an owner** stops being the profile's accountant in the accept's transaction (grant LEFT, audit `accountant.left` reason `became_owner`).
+9. **Account closure** (MUT-333) cancels the person's pending invites in the closure's transaction. The purge deletes a deleted profile's invites (cascade) and nulls the person on surviving ones; a PENDING invite to a deleted person's address stays and expires.
+10. **Signup trial (MUT-1097 Q3, open with Basel).** Built as recommended: the same free trial as any new self-service account (none while Starter is on), behind `OWNER_INVITE_SIGNUP_TRIAL` in `co-owner-invites.ts`.
+11. **Dark launch.** `OWNER_INVITES` (default off; dev `.env.example` on; Terraform `owner_invites_enabled`, default false, set true at the release of MUT-1099/1100). Off, every new route answers 404 before authentication. The AASA lists `/owner-invite*` now; Apple's CDN caches it ~1 day, so the API deploys before the phone release that opens the link.
+12. **Audit.** `owner_invite.invited|accepted|declined|cancelled` (entity `owner_invite`, metadata `kind`, never the address or token), and `membership.granted` {role OWNER, via invite} with each accept.
+
+**Consequences:** API 1.253.0-mut1098 (1.241–1.247 are taken by branches in flight); migration `20261203160000_mut1098_owner_invites` (two enums, one table, two partial unique indexes). TD-194 (the creator can't leave) is closed by MUT-834's handover, which reuses this table.
+
+**Alternatives rejected:** a pending Membership row (every reader would need a status filter: the default-deny we keep for accountants); reusing `accountant_grants` (different life and refusals); a sweep job for expiry (computed is enough); a GET list route (`/v1/me` already carries it).
 ## ADR-381: Every Stored File Is Scanned for Malware Before It Can Be Served: ClamAV on Cloud Run, a 1-Minute Sweep, a Separate `scanStatus` (MUT-56, epic MUT-25; supersedes ADR-028 item 4)
 
 Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Basel; built 2026-12-03). Design brief: `.claude/designs/mut-56-attachment-malware-scan.md`.
@@ -8150,6 +8179,30 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 
 **Consequences:** the release order is terraform apply (Basel), then the server (migration; every existing file reads "Checking" until the sweep drains), then the report. Costs are estimates (about $2 a month at pilot volume, $10-40 at GA; scale to zero) and must be confirmed against the project's region price sheet at the first apply. The CMEK key (MUT-381) is untouched: the scanner holds no key access. Malafat's side is MAL-939: it ignores the field until it ships and its Download answers 422 meanwhile.
 
+## ADR-386: One Consent Engine, a Versioned Catalog, Answers Kept With the Account (MUT-1112, epic MUT-1110)
+
+Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per person across phone and portal) is pending Basel, built as recommended (A). Plan: `.claude/designs/mut-1110/plan.md`, draft `adr-draft.md`. Numbered 382: ADR-380 is claimed by four branches (MUT-1072, plan/mut-1055, plan/mut-1101, plan/mut-1110's draft) and ADR-381 by MUT-56 (merged) and MUT-1073/MUT-1102 in flight.
+
+**Context.** Every consent or permission ask was one-off text (MUT-155 portal banner, MUT-157 phone sheet, MUT-780 notifications sheet). New users didn't understand «مجهولة». Answers lived on the device only: the phone forgot them at sign-out, phone and portal asked separately, and a decline sent nothing, so the yes rate was unknowable. AI receipt reading (MUT-1013) already keeps a versioned consent on the person.
+
+1. **One catalog** `server/src/consent/catalog.json`: each ask's id, integer version, version history, scope (`person` | `device`), surfaces, illustration and motif keys, string ids for a title, 3–4 "taken" and 3–4 "never taken" items, accept and decline, and a re-ask rule. Validated at boot. The portal imports it; Flutter keeps a byte-identical copy pinned by sha256 (`scripts/__tests__/consent-catalog.test.ts`, the events.json pattern). How to add or change an ask: `docs/consent/README.md`.
+2. **One engine per client** renders any entry: illustration, title, ✓ list, ✗ list, two buttons of equal weight; only an answer closes a blocking ask. Consent screens are the one exception to the minimal-copy rule: lists of up to 4 words, never paragraphs (Basel 2026-12-03).
+3. **Person-scope answers are kept on the server** (`consent_answers`, the latest answer per person and consent: version, choice, source, surface, server time). The devices cache it; a device decides whether to ask only from the server's copy (`/v1/me` `consents`). Sign-out still resets the analytics install ID (ADR-090 rule 3); it no longer forgets the answer. No answer history is kept: the latest answer with its version and time is the consent record. Rows go with the person (cascade and the purge).
+4. **Anonymous counts** (`consent_counts`: consent, version, surface, choice, count; no person, no time), incremented in the same transaction as a prompt answer, and only when the person's answer is new or changed; device-scope answers count once per `Idempotency-Key`. Operator › Consents (`GET /v1/operator/consents`) reads the yes rate per version and surface; a count under 5 is hidden, and so is the rate whenever either count is. No PostHog event is added; the ask's own view is never counted.
+5. **Re-ask rules** (`shouldAsk`, `server/src/consent/rules.ts`, pure; its Dart twin is held to the same case table `__tests__/fixtures/reask-cases.json`): a yes is never asked again; a no under the current version is final; a no from Settings or You is final under any version; a no from the prompt, or a legacy device answer, under a version in `history` is asked once more when `declinedOlderVersion: once`.
+6. **Device-scope asks** (OS permissions: notifications) keep their answer on the device; the server stores nothing about the person and only counts prompt answers.
+7. **Legacy**: a v1 answer found on a device is uploaded once as `source: legacy`; stored only when the person has none, never counted. A v1 Keychain value can't tell Settings from the prompt, so a legacy "no" is treated as a prompt decline (asked once at v2).
+8. **API** (additive, 1.250.0-mut1112): `GET /v1/me/consents`, `PUT /v1/me/consents/{consentId}` (200 with the consent's state for person scope; 202 `{id, counted}` for device scope; 404 unknown id; 422 version not current nor in history, surface not listed, legacy on a device ask), and `consents` on `GET /v1/me` (absent under a delegated token). PERSON security only: never Malafat's delegated token, an API key or an MCP agent. The billing lapse gate never blocks them (a consent is never a paid feature).
+
+**Consequences.**
+- The privacy policy must say the answer is kept with the account (MUT-1116) before this API deploys to production (`docs/operations/before-release.md`).
+- Deploy order: the server before any client that sends v2; a client keeps an answer in its outbox on a 422 and retries next launch.
+- An old app (pre-engine) never answers the server; until its legacy upload runs, the portal may ask a phone-yes person once.
+- The person's data download: the portal adds their answers (`GET /v1/me/consents`) beside the records file in its zip (MUT-1115); the records file itself is a per-profile restore format and does not change.
+- Later asks (MUT-1003, MUT-606, pilot sessions, receipt AI) become catalog entries.
+- The v1 yes rate has no denominator; the baseline proxy is PostHog first-run `analytics_opted_in` (23 in production, 2026-11-03..12-02) over new accounts in the same window (Operator › Usage).
+
+**Alternatives rejected.** A catalog fetched from the server (the phone must ask offline on first run); counting the screen's view in PostHog (breaks "nothing before a yes"); an answer history table (adds data without a use).
 
 ## ADR-382: The Owner's Reporting Rhythm Lives on `VatPeriodSetting`; Owner-Set Rhythms Get Period Records Without Mail (MUT-603, epic MUT-601; amends ADR-343)
 
@@ -8176,6 +8229,19 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 
 **Consequences.** New asks add a policy row, not a column. Reminder preferences (`users.reminderPrefs`, `GET/PUT /v1/me/reminders`) sit beside them on the person; open rates and the learned slot stay on the phone (MUT-606).
 
+## ADR-384: Mail Categories and One-Click Unsubscribe for the Reminder Mail: Three Categories on `User.mailPrefs`, the Existing Opt-Out Machinery Extended (MUT-615, epic MUT-601; extends ADR-279)
+
+**Status:** Accepted (2026-12-03; planner's technical decision TD-9, taken by the builder per RULES §3).
+
+**Decision:**
+1. `User.mailPrefs Json?` holds the categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`; absent = on. Three categories because the accountant notices (accepted, period ready, receipts requested) are transactional-class and stop only with their own switch (the plan's D-16): turning off period notices or the check-in never stops them. The monthly summary (MUT-535 `monthlySummaryMail`) and promotional mail (ADR-279 `offerMail`) keep their own columns and routes; You › Notifications shows the monthly summary's existing switch beside the three. Account, security and billing mail are in no category and carry no unsubscribe.
+2. ADR-279's machinery is extended, not replaced: `OPT_OUT_MAILS` gains `accountant-notices`, `period-notices`, `daily-checkin`, each with its own per-mail HMAC token for the one-click `List-Unsubscribe` URL (`POST /v1/mail-preferences/unsubscribe?mail=…&token=…`, RFC 8058; the token can only turn that mail off). The mail-off page takes the person-level mail-off token and one new door, `POST /v1/mail-preferences/category` `{ token, category, on }`, same-origin and rate-limited like the others; `/mail-off?mail=<mail>` asks first (a link scanner changes nothing), confirms what was turned off and offers to turn it back on.
+3. A sender checks `mailWanted(user.mailPrefs, category)` before it sends and passes `unsubscribeHeaders(origin, MAIL_OF[category], pepper, userId)` and the visible footer `categoryOptOut(locale, href)` (deck line «لا أريد هذه الرسائل» / "Stop these emails"). The accountant-notice, period and check-in mails (MUT-612, 613, 614, 1002) use these; nothing sends one yet.
+4. `GET|PUT /v1/me/mail-prefs` (a session, organization-independent) back You › Notifications' Email group on the portal. No audit row (a preference, like the monthly summary's).
+5. No analytics event is sent from the server (ADR-090); the portal's switch sends `mail_prefs_changed` (contract 2.21.0, MUT-1005) when telemetry is on.
+
+**Why:** the new owner and accountant notices are not account-critical, people must be able to stop them in one click, and ADR-279 already holds the signed-token, same-origin and rate-limit rules. **Reversible:** yes (additive column and routes). **Cost:** none.
+
 ## ADR-385: Opt-In Reminders Sit Outside the MUT-601 Cap; the Daily Check-In Is a Server Sweep Every 15 Minutes (MUT-1002, epic MUT-601)
 
 **Status:** Active · **Date:** 2026-12-03
@@ -8192,7 +8258,9 @@ Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Bas
 7. The server sends no analytics (ADR-090, MUT-1005): `daily_checkin_sent` / `daily_checkin_skipped` are structured log lines, and the dashboard's send counts come from the send log.
 8. `DAILY_CHECKIN_ENABLED` (Terraform `daily_checkin`, default off until MUT-616) turns the job on and sets period-status `reminderDefaults.flags.dailyCheckin`.
 
-**Consequences.** Candidates are read with a JSON-path filter on `users.reminderPrefs` (fine at pilot scale; an index or a column if opted-in people grow into the tens of thousands). API 1.245.0-mut1002, migration `20261203140000_mut1002_daily_checkin`.
+**Consequences.** Candidates are read with a JSON-path filter on `users.reminderPrefs` (fine at pilot scale; an index or a column if opted-in people grow into the tens of thousands). API 1.249.0-mut1002, migration `20261203140000_mut1002_daily_checkin`.
+
+**Consequences.** Candidates are read with a JSON-path filter on `users.reminderPrefs` (fine at pilot scale; an index or a column if opted-in people grow into the tens of thousands). API 1.249.0-mut1002, migration `20261203140000_mut1002_daily_checkin`.
 ## ADR-384: Mail Categories and One-Click Unsubscribe for the Reminder Mail: Three Categories on `User.mailPrefs`, the Existing Opt-Out Machinery Extended (MUT-615, epic MUT-601; extends ADR-279)
 
 **Status:** Accepted (2026-12-03; planner's technical decision TD-9, taken by the builder per RULES §3).

@@ -1,4 +1,6 @@
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
+import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
+import type { ConsentSurface } from '../consent/catalog.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -21,6 +23,7 @@ import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
+import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -3396,10 +3399,14 @@ export interface LedgerStore {
   partners: PartnerRepository;
   /** MUT-581 (ADR-375): the paid-invoice mirror. Written by the Stripe webhook and the backfill; read by the operator's report. */
   billingInvoices: BillingInvoiceRepository;
+  /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
+  consents: ConsentRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
   accountantGrants: AccountantGrantRepository;
+  /** MUT-1098 (ADR-387): invites to own a profile; the main owner invites and cancels, the invitee accepts or declines. */
+  ownerInvites: OwnerInviteRepository;
   /** MUT-763: an approved accountant creates a customer's account (own guard class `provision`). */
   provision: ProvisionRepository;
   /** MUT-782 (ADR-343): a client's VAT period, each period's reminder and its "all receipts sent" state. */
@@ -3901,6 +3908,8 @@ export interface AccountantGrantRepository {
   invite(input: InviteAccountantInput): Promise<InviteAccountantResult>;
   /** PENDING and ACTIVE grants on the profile (REVOKED and LEFT are history), oldest first. */
   listByOrganization(organizationId: string): Promise<AccountantGrantRecord[]>;
+  /** MUT-612: grants the accountant ended themselves (LEFT) at or after `since`, newest first: the owner's quiet "left" line. */
+  listLeft(organizationId: string, since: Date): Promise<AccountantGrantRecord[]>;
   findByDigest(tokenDigest: string): Promise<AccountantGrantRecord | null>;
   /** The accountant's ACTIVE grant on the profile, if any. selectProfile's one read after a membership miss. */
   findActive(accountantUserId: string, organizationId: string): Promise<AccountantGrantRecord | null>;
@@ -3944,6 +3953,145 @@ export interface AccountantGrantRepository {
   dismiss(input: { organizationId: string; accountantUserId: string; at: Date }): Promise<number>;
   /** Stamps lastViewedAt and appends `audit` (the caller throttles); only on an ACTIVE grant, else nothing is written. */
   touchViewed(input: { grantId: string; at: Date; audit: AuditEventInput[] }): Promise<void>;
+}
+
+// ---- MUT-1098 (ADR-387): owner invites (co-owners; HANDOVER reserved for MUT-834) ------------------------------------
+
+export type OwnerInviteKind = 'CO_OWNER' | 'HANDOVER';
+export type OwnerInviteStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+
+/** One invite to own a profile. Expiry is computed (`expiresAt`), never stored: a PENDING row past it is "ended". */
+export interface OwnerInviteRecord {
+  id: string;
+  organizationId: string;
+  kind: OwnerInviteKind;
+  /** Normalised (normalizeEmail). */
+  inviteEmail: string;
+  /** The inviter's app language at send time: the invite mail's, the accepted note's and a signup's. */
+  locale: UserLocale;
+  /** The main owner who invited; null once their account is deleted. */
+  invitedByUserId: string | null;
+  /** HANDOVER only (MUT-834): the co-owner asked to take over. */
+  targetUserId: string | null;
+  status: OwnerInviteStatus;
+  /**
+   * HMAC of the invite token (sessionDigest). Kept after the invite ends, so a used, declined or cancelled link answers
+   * with its own reason (AC6); no state but PENDING lets it do anything.
+   */
+  tokenDigest: string | null;
+  expiresAt: Date;
+  acceptedUserId: string | null;
+  /** When it was accepted, declined or cancelled. */
+  endedAt: Date | null;
+  /** When the main owner dismissed a declined or ended row (ux A1); null = still listed. */
+  dismissedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface CreateOwnerInviteInput {
+  organizationId: string;
+  /** The main owner inviting (re-checked under the row lock: `ownerInviteRefusal`). */
+  actorId: string;
+  actorEmail: string;
+  /** Normalised. */
+  inviteEmail: string;
+  locale: UserLocale;
+  tokenDigest: string;
+  at: Date;
+  expiresAt: Date;
+  /** Written in the invite's transaction. */
+  auditFor(invite: OwnerInviteRecord): AuditEventInput[];
+}
+
+export type CreateOwnerInviteResult = { kind: 'created'; invite: OwnerInviteRecord } | { kind: 'not_found' } | OwnerInviteRefusal;
+
+/** Why an accept, a signup or a decline can't use its token (AC6). */
+export type OwnerInviteUnusable = { kind: 'unusable'; reason: UnusableReason };
+
+/** Refusals at accept beyond the token itself (the grantOwner rules, checked under the row lock). */
+export type OwnerInviteAcceptRefusal =
+  | { kind: 'email_mismatch'; inviteEmail: string }
+  | { kind: 'already_owner' }
+  | { kind: 'role_conflict'; role: MembershipRole }
+  | { kind: 'personal_profile' }
+  | { kind: 'not_business' }
+  | { kind: 'not_co_ownable' }
+  | { kind: 'limit'; count: number };
+
+export interface AcceptOwnerInviteInput {
+  tokenDigest: string;
+  userId: string;
+  /** The accepter's address: only the exact invited address may accept (AC5). */
+  userEmail: string;
+  at: Date;
+  requestId: string | null;
+}
+
+export type AcceptOwnerInviteResult =
+  | { kind: 'accepted'; invite: OwnerInviteRecord; membership: MembershipRecord; endedAccountantGrantId: string | null }
+  /** This person already accepted this very invite: a retry answers as the first accept did. */
+  | { kind: 'already_accepted'; invite: OwnerInviteRecord }
+  | OwnerInviteUnusable
+  | OwnerInviteAcceptRefusal;
+
+export interface SignupOwnerInviteInput {
+  tokenDigest: string;
+  at: Date;
+  passwordHash: string;
+  displayName: string;
+  personal: CreateUserInput['personal'];
+  terms: TermsAcceptanceInput;
+  /** OWNER_INVITE_SIGNUP_TRIAL (MUT-1097 Q3): when the new account's trial starts; null = no trial. */
+  trialStartsAt: Date | null;
+  requestId: string | null;
+}
+
+export type SignupOwnerInviteResult =
+  | { kind: 'created'; user: UserRecord; personalOrganization: Organization; invite: OwnerInviteRecord }
+  | { kind: 'account_exists' }
+  | OwnerInviteUnusable
+  | { kind: 'personal_profile' }
+  | { kind: 'not_business' }
+  | { kind: 'not_co_ownable' }
+  | { kind: 'limit'; count: number };
+
+export type DeclineOwnerInviteResult = { kind: 'declined'; invite: OwnerInviteRecord } | OwnerInviteUnusable;
+
+export type EndOwnerInviteResult = { kind: 'cancelled'; invite: OwnerInviteRecord } | { kind: 'dismissed'; invite: OwnerInviteRecord } | { kind: 'not_found' };
+
+export interface OwnerInviteRepository {
+  /**
+   * One transaction under the organization's row lock (AC2): the profile, its owners, the address's account and role,
+   * and the profile's invites are read, `ownerInviteRefusal` decides, then an expired PENDING invite to the same
+   * address is closed (CANCELLED and dismissed: the new row replaces it) and a PENDING invite is written with
+   * `auditFor`. The partial unique index backs `already_invited` against a race.
+   */
+  invite(input: CreateOwnerInviteInput): Promise<CreateOwnerInviteResult>;
+  findByDigest(tokenDigest: string): Promise<OwnerInviteRecord | null>;
+  /** The listed rows of these profiles (PENDING or DECLINED, not dismissed), one read; state is computed by the caller. */
+  listFor(organizationIds: readonly string[]): Promise<OwnerInviteRecord[]>;
+  /**
+   * One transaction under the organization's row lock (AC5): a PENDING, unexpired CO_OWNER invite for this digest,
+   * the exact address, then the grantOwner rules counting owners only (the invite already holds its seat, so an accept
+   * at a full table succeeds); then the OWNER membership, the invite ACCEPTED, an ACTIVE accountant grant of the person on the
+   * profile LEFT, and the audit rows (`membership.granted` via invite, `owner_invite.accepted`, `accountant.left`).
+   * Of two accepts at the last seat, one wins (the lock queues them; the second sees the seat taken). A retry by the
+   * person who already accepted answers `already_accepted`.
+   */
+  accept(input: AcceptOwnerInviteInput): Promise<AcceptOwnerInviteResult>;
+  /**
+   * One transaction, serialised per address and under the organization's row lock: no account may hold the address
+   * (`account_exists`); the invite is claimed as `accept` claims it; the user (ACTIVE, email verified, no signup
+   * review, the trial `trialStartsAt` says), their personal profile, the terms and the OWNER membership are written.
+   */
+  signupAndAccept(input: SignupOwnerInviteInput): Promise<SignupOwnerInviteResult>;
+  /** The invitee says no, signed in or not (the token proves the mail arrived): DECLINED, audited. */
+  decline(input: { tokenDigest: string; at: Date; requestId: string | null }): Promise<DeclineOwnerInviteResult>;
+  /**
+   * The main owner's DELETE (the route checks who asks): a live PENDING invite is CANCELLED (`owner_invite.cancelled`);
+   * a DECLINED or ended one is dismissed. Anything else (accepted, cancelled, dismissed, another profile's) is not_found.
+   */
+  end(input: { organizationId: string; inviteId: string; actorId: string; at: Date; requestId: string | null }): Promise<EndOwnerInviteResult>;
 }
 
 // ---- MUT-433: per-user feature flags (ADR-196) -----------------------------
@@ -4137,6 +4285,45 @@ export interface PartnerRepository {
    * account with no referral at all (the organic baseline). One read each, no per-person queries.
    */
   reportFacts(range: { from: Date; to: Date }): Promise<{ referrals: ReferralFact[]; organic: PaymentFacts[] }>;
+}
+
+/**
+ * MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent). One row
+ * per (person, consent); the answer's version, choice, where it came from and on which surface, at the server's time.
+ */
+export interface ConsentAnswerRecord {
+  userId: string;
+  consentId: string;
+  version: number;
+  choice: ConsentChoice;
+  source: ConsentSource;
+  surface: ConsentSurface;
+  answeredAt: Date;
+}
+
+/** MUT-1112: one anonymous counter: how many prompt answers of one choice a consent version had on one surface. */
+export interface ConsentCountRecord {
+  consentId: string;
+  version: number;
+  surface: ConsentSurface;
+  choice: ConsentChoice;
+  count: number;
+}
+
+export interface ConsentRepository {
+  /** The person's answers, one per consent they answered. */
+  answersOf(userId: string): Promise<ConsentAnswerRecord[]>;
+  /**
+   * One transaction. A `legacy` answer is stored only when the person has none for that consent (else nothing
+   * changes). Any other answer replaces the row unless it carries the same version, choice and source (a retry:
+   * nothing changes). When `source` is `prompt` and the row was created or its version or choice changed, the
+   * matching counter goes up by one in the same transaction (`counted`). `answeredAt` is kept on an unchanged row.
+   */
+  recordAnswer(answer: ConsentAnswerRecord): Promise<{ answer: ConsentAnswerRecord; changed: boolean; counted: boolean }>;
+  /** A device-scope prompt answer: the counter only, no person (the route's Idempotency-Key keeps a retry from counting twice). */
+  countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
+  /** Every counter (the operator's read). */
+  counts(): Promise<ConsentCountRecord[]>;
 }
 
 /** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */
@@ -6398,6 +6585,9 @@ export interface VatPeriodRecord {
   reviewedByUserId: string | null;
   /** The accountant's note on Ask for more, at most 200 characters. */
   note: string | null;
+  /** MUT-614: asks made on this period (at most 2), and the receipts the last one named. */
+  askedCount: number;
+  missingCount: number | null;
 }
 
 /** A person the sweep writes to: an owner of the client profile, or an accountant who reads it. */
@@ -6452,7 +6642,9 @@ export interface VatRhythm {
 export type SetOwnerRhythmResult = 'ok' | 'set_by_accountant';
 
 export type VatDoneResult = 'done' | 'unchanged' | 'not_found' | 'state';
-export type VatReviewResult = 'ok' | 'not_found' | 'state';
+/** MUT-614: the most times an accountant may ask one client for more on one period. */
+export const VAT_ASKS_PER_PERIOD = 2;
+export type VatReviewResult = 'ok' | 'not_found' | 'state' | 'limit';
 
 export interface VatPeriodRepository {
   /** The accountant's chosen period kind for this profile; null when none was chosen. */
@@ -6480,7 +6672,7 @@ export interface VatPeriodRepository {
   /** The client says all receipts are sent: OPEN or MORE_NEEDED becomes CLIENT_DONE; CLIENT_DONE again is `unchanged`; CONFIRMED is `state`. */
   markDone(input: { organizationId: string; periodKey: string; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<VatDoneResult>;
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
-  review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
+  review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; missingCount?: number | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
 }
 

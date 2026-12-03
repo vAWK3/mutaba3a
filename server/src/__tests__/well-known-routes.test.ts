@@ -13,7 +13,7 @@ const config: AppAssociationConfig = {
 };
 
 // MUT-575: the accountant invite opens in the app; existing paths unchanged, in order.
-const ALLOWED_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*'];
+const ALLOWED_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*', '/owner-invite*'];
 
 describe('wellKnownRoutes (MUT-111)', () => {
   const app = wellKnownRoutes(config);
@@ -46,8 +46,10 @@ describe('wellKnownRoutes (MUT-111)', () => {
       const paths: string[] = body.applinks.details[0].paths;
       const literal = (part: string) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
       const claims = (pattern: string, path: string) => new RegExp(`^${pattern.split('*').map(literal).join('.*')}$`).test(path);
-      expect(paths).toEqual(['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*']);
+      expect(paths).toEqual(['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*', '/owner-invite*']);
       expect(paths.filter((pattern) => claims(pattern, '/accountant-invite'))).toEqual(['/accountant-invite*']);
+      // MUT-1098: the co-owner invite link opens in the app, and claims nothing else.
+      expect(paths.filter((pattern) => claims(pattern, '/owner-invite'))).toEqual(['/owner-invite*']);
       // MUT-580: a partner's /join/<code> link opens Create an account in the app; a bare /join does not.
       expect(paths.filter((pattern) => claims(pattern, '/join/7K3QW9XH2M'))).toEqual(['/join/*']);
       expect(paths.filter((pattern) => claims(pattern, '/join'))).toEqual([]);

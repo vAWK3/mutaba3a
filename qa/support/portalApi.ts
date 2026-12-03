@@ -699,11 +699,13 @@ export interface StubGrant {
   id: string;
   email: string;
   name: string | null;
-  status: 'pending' | 'expired' | 'active';
+  status: 'pending' | 'expired' | 'active' | 'left';
   invitedAt: string;
   expiresAt: string;
   acceptedAt: string | null;
   lastViewedAt: string | null;
+  /** MUT-612: when the accountant left, on a `left` row. */
+  leftAt?: string | null;
 }
 
 /** The most pending and active accountants one profile may have (the server's default). */

@@ -4242,6 +4242,479 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/profiles/{profileId}/owner-invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a partner to own this Business profile with you
+         * @description MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.253.0-mut1098.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InviteOwnerRequest"];
+                };
+            };
+            responses: {
+                /** @description Invited (pending) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerInvite"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile for you, or owner invites are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: not an address, or details.reason SELF_INVITE or INVITE_ADDRESS_REFUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many invites this hour */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/owner-invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a pending owner invite, or dismiss a declined or ended one
+         * @description MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). Answers `result: cancelled` or `dismissed`. A pending invite is cancelled (its seat frees and its link stops working); a declined or ended one leaves the Owners section. 404 for an invite that is neither (accepted, cancelled, dismissed, or on another profile).
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    profileId: string;
+                    inviteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cancelled, or dismissed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EndOwnerInviteResult"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile or invite, or owner invites are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner-invites/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an owner invite is for, before signing in or up
+         * @description MUT-1098 (ADR-387): the token from the link’s fragment, in the body. An expired invite answers 200 with `state: expired`; one that can’t be used answers 404 with details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (the token is the secret, so naming its state tells nothing new). The phone app may call it without a browser origin.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OwnerInviteTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description The invite */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerInviteCheck"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED or INVITE_DECLINED (or owner invites are off) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner-invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an owner invite as the signed-in person
+         * @description MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OwnerInviteTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted: the profile is now among your own on /v1/me */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerInviteAccepted"];
+                    };
+                };
+                /** @description INVITE_EMAIL_MISMATCH */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED, OWNER_LIMIT, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner-invites/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an owner invite, signed in or not
+         * @description MUT-1098 (ADR-387). The token proves the mail arrived, so no sign-in is needed. The main owner sees the invite as declined until they dismiss it; its seat frees. A link that can’t be used answers 404 with its details.reason. The phone app may call it without a browser origin.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OwnerInviteTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description Declined */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/owner-invites/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an account from an owner invite, and accept it
+         * @description MUT-1098 (ADR-387). The account takes the invited address, which the link proves: ACTIVE at once (no signup review), with its own personal profile (the shared profile’s currency and timezone unless given), the same free trial as any new account (none while Starter is on), and an owner of the shared profile, which needs no plan of theirs. Issues no session: sign in through POST /v1/sessions with the email and password. 409 CONFLICT ACCOUNT_EXISTS when the address already has an account (sign in and accept instead). The Turnstile check is the signup one (403 CHECK_FAILED). The phone signs up with its own emailed code and then calls accept.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OwnerInviteSignupRequest"];
+                };
+            };
+            responses: {
+                /** @description Created and accepted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnerInviteSignup"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST or CHECK_FAILED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT (ACCOUNT_EXISTS or OWNER_LIMIT), or TERMS_VERSION_STALE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed (the password is 12 to 128 characters) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accountant/customers": {
         parameters: {
             query?: never;
@@ -4620,7 +5093,7 @@ export interface paths {
         put?: never;
         /**
          * All receipts for this period are sent
-         * @description MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. MUT-613 (since 1.247.0): this is the owner's "Send to my accountant": every accountant with an ACTIVE grant gets one mail (counts only, no amounts), at most one per period per day, unless they turned accountant notices off; a repeat the same day mails no one again, a repeat on a later day (after edits) does. With no ACTIVE accountant: 409 CONFLICT, details.reason NO_ACCOUNTANT, and nothing changes. Additive since 1.215.0-mut782.
          */
         post: {
             parameters: {
@@ -4661,7 +5134,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VAT_PERIOD_STATE: the period is confirmed */
+                /** @description VAT_PERIOD_STATE: the period is confirmed; or CONFLICT with details.reason NO_ACCOUNTANT (MUT-613) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4789,6 +5262,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many of this client’s expenses in the period lack a receipt
+         * @description MUT-614 (since 1.249.0): the number Ask for missing receipts starts from, so the desk can preview exactly what the owner will receive. A count, never an expense or an amount. An ACTIVE grant on the profile, else 404.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    periodKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The count */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissingReceipts"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such period, or VAT period reminders are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/vat-periods/{periodKey}/review": {
         parameters: {
             query?: never;
@@ -4800,7 +5333,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm that the receipts are all in, or ask the client for more
-         * @description MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. MUT-614 (since 1.249.0): Ask for more is "Ask for missing receipts": `missingCount` names how many (default: the period's expenses without a receipt), at most two asks per period (409 CONFLICT, details.reason ASK_LIMIT on the third), and every owner of the profile gets one mail from the accountant's name (counts only, no amounts) unless they turned accountant notices off. Additive since 1.215.0-mut782.
          */
         post: {
             parameters: {
@@ -4845,7 +5378,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VAT_PERIOD_STATE: the period is already confirmed */
+                /** @description VAT_PERIOD_STATE: the period is already confirmed; or CONFLICT with details.reason ASK_LIMIT (MUT-614) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5297,7 +5830,7 @@ export interface paths {
         };
         /**
          * Your daily check-in (MUT-1002)
-         * @description Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.245.0-mut1002. MUT-1004 (since 1.250.0): also `enabled` (the operator’s DAILY_CHECKIN_ENABLED) and `phones` (live phones) and `offerDue` (show the portal's one-time offer).
+         * @description Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.249.0-mut1002. MUT-1004 (since 1.250.0): also `enabled` (the operator’s DAILY_CHECKIN_ENABLED) and `phones` (live phones) and `offerDue` (show the portal's one-time offer).
          */
         get: {
             parameters: {
@@ -5330,7 +5863,7 @@ export interface paths {
         };
         /**
          * Change your daily check-in (MUT-1002)
-         * @description Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.245.0-mut1002.
+         * @description Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.249.0-mut1002.
          */
         put: {
             parameters: {
@@ -30235,6 +30768,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consent answers per consent, version and surface: yes, no and the yes rate (MUT-1112)
+         * @description Cumulative answers to each consent ask since it was counted, one row per consent, answerable version (newest first) and surface, zeros included. A count under 5 is null (show "<5"), and so is the yes rate whenever either count is. No person and no time is stored. Additive since 1.250.0-mut1112.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorConsents"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/accounts/{userId}/accountant-provisioning": {
         parameters: {
             query?: never;
@@ -31480,7 +32079,7 @@ export interface paths {
         put?: never;
         /**
          * Every 15 minutes: send the daily check-ins that are due (Cloud Scheduler)
-         * @description For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.245.0-mut1002.
+         * @description For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.249.0-mut1002.
          */
         post: {
             parameters: {
@@ -33882,6 +34481,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your consents: each one’s current version, your answer and whether to ask you (MUT-1112)
+         * @description Every person-scope consent of the catalog, in catalog order. `answer` is your latest answer under any version (null when never answered); `ask` says whether a client asks you now. A yes is never asked again; a "no" given to the ask under an older version is asked once more; a "no" from Settings or You, or under the current version, is final. GET /v1/me carries the same list as `consents`. Additive since 1.250.0-mut1112.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your consents */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/consents/{consentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer a consent (MUT-1112)
+         * @description Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Required for a device-scope consent. */
+                    "idempotency-key"?: string;
+                };
+                path: {
+                    consentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnswerConsentRequest"];
+                };
+            };
+            responses: {
+                /** @description The consent now (person scope) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentState"];
+                    };
+                };
+                /** @description Taken in (device scope): nothing about you is kept */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentCounted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: no such consent */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description OPERATION_IN_PROGRESS: the same Idempotency-Key is still running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, IDEMPOTENCY_KEY_REQUIRED or IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/receipt-ai": {
         parameters: {
             query?: never;
@@ -35884,6 +36642,8 @@ export interface components {
             announcedAt: string;
             /** Format: date-time */
             doneAt: string | null;
+            askedCount?: number;
+            missingCount?: number | null;
         };
         /** @enum {string} */
         VatPeriodState: "OPEN" | "CLIENT_DONE" | "CONFIRMED" | "MORE_NEEDED";
@@ -35967,6 +36727,7 @@ export interface components {
                 soloTrialOffer: boolean;
             };
             receiptAi?: components["schemas"]["ReceiptAi"];
+            consents?: components["schemas"]["ConsentState"][];
         };
         /** @enum {string} */
         UserLocale: "en" | "ar" | "he";
@@ -36030,6 +36791,8 @@ export interface components {
             isPersonalDefault: boolean;
             owned: boolean;
             owners: components["schemas"]["ProfileOwner"][] | null;
+            ownerInvites: components["schemas"]["OwnerInvite"][] | null;
+            ownerLimit: number;
             /** @enum {string|null} */
             type: "PERSONAL" | "BUSINESS" | null;
             version: number;
@@ -36080,6 +36843,21 @@ export interface components {
             name: string | null;
             email: string;
             creator: boolean;
+        };
+        OwnerInvite: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            /** @enum {string} */
+            kind: "CO_OWNER" | "HANDOVER";
+            /** @enum {string} */
+            state: "pending" | "declined" | "ended";
+            /** Format: date-time */
+            invitedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            targetUserId: string | null;
         };
         /** @enum {string|null} */
         MembershipRole: "OWNER" | "BOOKKEEPER" | "SUBMITTER" | null;
@@ -36135,6 +36913,19 @@ export interface components {
                  */
                 resetsOn: string;
             } | null;
+        };
+        ConsentState: {
+            /** @example usage_analytics */
+            id: string;
+            version: number;
+            answer: {
+                version: number;
+                /** @enum {string} */
+                choice: "yes" | "no";
+                /** Format: date-time */
+                answeredAt: string;
+            } | null;
+            ask: boolean;
         };
         ErrorEnvelope: {
             error: {
@@ -36646,7 +37437,7 @@ export interface components {
             email: string;
             name: string | null;
             /** @enum {string} */
-            status: "pending" | "expired" | "active";
+            status: "pending" | "expired" | "active" | "left";
             /** Format: date-time */
             invitedAt: string;
             /** Format: date-time */
@@ -36655,6 +37446,8 @@ export interface components {
             acceptedAt: string | null;
             /** Format: date-time */
             lastViewedAt: string | null;
+            /** Format: date-time */
+            leftAt?: string | null;
         };
         InviteAccountantRequest: {
             /** Format: email */
@@ -36744,6 +37537,58 @@ export interface components {
         SetClientContactRequest: {
             /** @example +972 50 123 4567 */
             contactPhone: string;
+        };
+        InviteOwnerRequest: {
+            /** Format: email */
+            email: string;
+            locale?: components["schemas"]["UserLocale"];
+        };
+        EndOwnerInviteResult: {
+            /** @enum {string} */
+            result: "cancelled" | "dismissed";
+        };
+        OwnerInviteCheck: {
+            /** @enum {string} */
+            kind: "CO_OWNER" | "HANDOVER";
+            profileName: string;
+            inviterName: string | null;
+            maskedEmail: string;
+            /** @enum {string} */
+            state: "open" | "expired";
+            /** Format: date-time */
+            expiresAt: string;
+            termsVersion: string;
+        };
+        OwnerInviteTokenRequest: {
+            token: string;
+        };
+        OwnerInviteAccepted: {
+            /** Format: uuid */
+            profileId: string;
+            profileName: string;
+        };
+        OwnerInviteSignup: {
+            email: string;
+            /** @enum {string} */
+            status: "ACTIVE";
+            /** Format: uuid */
+            profileId: string;
+            profileName: string;
+        };
+        OwnerInviteSignupRequest: {
+            token: string;
+            password: components["schemas"]["NewPassword"];
+            displayName?: string;
+            acceptedTermsVersion?: components["schemas"]["TermsVersion"];
+            termsLocale?: components["schemas"]["UserLocale"];
+            /**
+             * @description The client release that showed the terms, e.g. the portal’s `web-v<x>` tag (MUT-354). Stored as sent.
+             * @example web-v0.1.16
+             */
+            clientRelease?: string;
+            turnstileToken: string;
+            defaultCurrency?: components["schemas"]["Currency"];
+            timezone?: string;
         };
         ProvisionExistingAddress: {
             /** @enum {string} */
@@ -36838,10 +37683,14 @@ export interface components {
         SetVatPeriodKindRequest: {
             kind: components["schemas"]["VatPeriodKind"];
         };
+        MissingReceipts: {
+            count: number;
+        };
         ReviewVatPeriodRequest: {
             /** @enum {string} */
             decision: "CONFIRMED" | "MORE_NEEDED";
             note?: string;
+            missingCount?: number;
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
@@ -36900,6 +37749,7 @@ export interface components {
             state: components["schemas"]["VatPeriodState"] & unknown;
             note: string | null;
             askedCount: number;
+            missingCount: number | null;
             counts: {
                 expenses: number;
                 withReceipt: number;
@@ -42796,6 +43646,19 @@ export interface components {
             /** Format: date-time */
             stepUpUntil: string | null;
         };
+        OperatorConsents: {
+            minShown: number;
+            rows: {
+                consentId: string;
+                version: number;
+                current: boolean;
+                /** @enum {string} */
+                surface: "ios" | "android" | "portal";
+                yes: number | null;
+                no: number | null;
+                yesRate: number | null;
+            }[];
+        };
         OperatorProvisionedAccounts: {
             items: {
                 /** Format: uuid */
@@ -43605,6 +44468,22 @@ export interface components {
             /** @enum {string} */
             id: "client" | "expense" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
             done: boolean;
+        };
+        ConsentList: {
+            consents: components["schemas"]["ConsentState"][];
+        };
+        ConsentCounted: {
+            id: string;
+            counted: boolean;
+        };
+        AnswerConsentRequest: {
+            version: number;
+            /** @enum {string} */
+            choice: "yes" | "no";
+            /** @enum {string} */
+            source: "prompt" | "settings" | "legacy";
+            /** @enum {string} */
+            surface: "ios" | "android" | "portal";
         };
         SetReceiptAiRequest: {
             on: boolean;

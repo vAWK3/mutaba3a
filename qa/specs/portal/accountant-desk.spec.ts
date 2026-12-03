@@ -315,7 +315,7 @@ test('The desk puts the client who needs the accountant first, with the counts s
     await expect(deskRow(page, 'Late Co')).toContainText('Late 5d');
     await expect(deskRow(page, 'Soon Co')).toContainText('Due in 3d');
     await expect(deskRow(page, 'Soon Co')).toContainText("2 can't claim");
-    await expect(deskRow(page, 'Sent Co')).toContainText('Client sent everything');
+    await expect(deskRow(page, 'Sent Co')).toContainText('Ready');
     await expect(deskRow(page, 'Filed Co')).toContainText('Jul – Aug 2026');
     await expect(deskRow(page, 'Filed Co')).toContainText('Filed');
   });

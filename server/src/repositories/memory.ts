@@ -8,6 +8,7 @@ import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
+import { MemoryConsents } from './memory-consents.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import { cantClaimCount } from '../accountants/desk-counts.js';
@@ -99,6 +100,9 @@ import type {
   AgreementFilter,
   AccountantGrantRecord,
   AccountantGrantRepository,
+  AcceptOwnerInviteResult,
+  OwnerInviteRecord,
+  OwnerInviteRepository,
   ProvisionApproval,
   ProvisionRepository,
   ProvisionedSetupLink,
@@ -284,7 +288,7 @@ import type {
   ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
-import { CAPTURE_UNDO_REASON, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
@@ -292,6 +296,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
+import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChangedAudit, roleForNewMembership, setRoleRefusal } from '../firm.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
@@ -498,6 +503,8 @@ export class MemoryLedgerStore implements LedgerStore {
    * has one person and no one to share with.
    */
   private readonly accountantGrantMap = new Map<string, AccountantGrantRecord>();
+  /** MUT-1098 (ADR-387): owner invites by id. Outside snapshot()/restore() like grants: signed out, there is no one to invite. */
+  private readonly ownerInviteMap = new Map<string, OwnerInviteRecord>();
   /** MUT-763: an accountant's operator approval, who created each provisioned account, and each provisioned setup link's claim state. Outside the snapshot, like grants. */
   private readonly provisionApprovals = new Map<string, ProvisionApproval>();
   private readonly provisionOrigins = new Map<string, { accountantUserId: string | null; provisionedAt: Date }>();
@@ -962,6 +969,12 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(u, { closure, updatedAt: input.at });
       this.revokeSessionsOf(u.id, 'account_closing', input.at, input.exceptSessionId);
       for (const event of input.audit) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
+      // MUT-1098 (AC8): a closing person's live owner invites are cancelled with the closure.
+      for (const invite of this.ownerInviteMap.values()) {
+        if (invite.invitedByUserId !== u.id || ownerInviteStateOf(invite, input.at) !== 'pending') continue;
+        Object.assign(invite, { status: 'CANCELLED', endedAt: input.at });
+        this.pushEvents([ownerInviteAudit(invite, 'owner_invite.cancelled', u.id, null, { reason: 'account_closing' })], input.at);
+      }
       return { ...u };
     },
     cancelClosure: async ({ userId, at, audit }) => {
@@ -1055,6 +1068,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.organizationId === organizationId && (g.status === 'PENDING' || g.status === 'ACTIVE'))
         .sort(compareByCreatedAtThenId)
         .map((g) => ({ ...g })),
+    listLeft: async (organizationId, since) =>
+      [...this.accountantGrantMap.values()]
+        .filter((g) => g.organizationId === organizationId && g.status === 'LEFT' && g.revokedAt !== null && g.revokedAt >= since)
+        .sort((a, b) => (b.revokedAt?.getTime() ?? 0) - (a.revokedAt?.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .map((g) => ({ ...g })),
     findByDigest: async (tokenDigest) => {
       const grant = [...this.accountantGrantMap.values()].find((g) => g.tokenDigest === tokenDigest);
       return grant ? { ...grant } : null;
@@ -1143,6 +1161,160 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushEvents(audit, at);
     },
   };
+
+  /**
+   * MUT-1098 (ADR-387): owner invites. Each method checks everything before its first write and never awaits between
+   * its reads and writes, so it is the in-memory stand-in for the Postgres transaction under the organization's row
+   * lock: two accepts at the last seat run one after the other, and the second sees the seat taken.
+   */
+  readonly ownerInvites: OwnerInviteRepository = {
+    invite: async (input) => {
+      const organization = this.orgs.get(input.organizationId);
+      if (!organization) return { kind: 'not_found' };
+      const members = [...this.members.values()].filter((m) => m.organizationId === input.organizationId);
+      const person = [...this.people.values()].find((u) => u.email === input.inviteEmail) ?? null;
+      const onProfile = this.ownerInvitesOn(input.organizationId);
+      const refusal = ownerInviteRefusal({
+        organization,
+        actorId: input.actorId,
+        actorEmail: input.actorEmail,
+        inviteEmail: input.inviteEmail,
+        invitee: person ? { id: person.id, status: person.status, role: this.members.get(membershipKey(person.id, input.organizationId))?.role ?? null } : null,
+        ownerCount: ownerIdsOf(organization, members).length,
+        invites: onProfile,
+        at: input.at,
+      });
+      if (refusal) return refusal;
+      if ([...this.ownerInviteMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('owner_invites.tokenDigest');
+      // An expired invite to the same address is closed and dismissed: the new one replaces it in the list.
+      for (const i of onProfile) {
+        if (i.kind === 'CO_OWNER' && i.status === 'PENDING' && i.inviteEmail === input.inviteEmail) Object.assign(i, { status: 'CANCELLED', endedAt: input.at, dismissedAt: input.at });
+      }
+      const invite: OwnerInviteRecord = {
+        id: randomUUID(), organizationId: input.organizationId, kind: 'CO_OWNER', inviteEmail: input.inviteEmail, locale: input.locale, invitedByUserId: input.actorId, targetUserId: null,
+        status: 'PENDING', tokenDigest: input.tokenDigest, expiresAt: input.expiresAt, acceptedUserId: null, endedAt: null, dismissedAt: null, createdAt: input.at,
+      };
+      this.ownerInviteMap.set(invite.id, invite);
+      this.pushEvents(input.auditFor({ ...invite }), input.at);
+      return { kind: 'created', invite: { ...invite } };
+    },
+    findByDigest: async (tokenDigest) => {
+      const invite = [...this.ownerInviteMap.values()].find((i) => i.tokenDigest === tokenDigest);
+      return invite ? { ...invite } : null;
+    },
+    listFor: async (organizationIds) => {
+      const ids = new Set(organizationIds);
+      return [...this.ownerInviteMap.values()]
+        .filter((i) => ids.has(i.organizationId) && (i.status === 'PENDING' || i.status === 'DECLINED') && i.dismissedAt === null)
+        .sort(compareByCreatedAtThenId)
+        .map((i) => ({ ...i }));
+    },
+    accept: async (input) => {
+      if (!this.people.has(input.userId)) throw new ForeignKeyViolation('memberships.userId');
+      const invite = [...this.ownerInviteMap.values()].find((i) => i.tokenDigest === input.tokenDigest && i.kind === 'CO_OWNER') ?? null;
+      if (invite && invite.status === 'ACCEPTED' && invite.acceptedUserId === input.userId) return { kind: 'already_accepted', invite: { ...invite } };
+      const reason = unusableReasonOf(invite, input.at);
+      if (reason || !invite) return { kind: 'unusable', reason: reason ?? 'not_found' };
+      if (!isInvitedAddress(input.userEmail, invite.inviteEmail)) return { kind: 'email_mismatch', inviteEmail: invite.inviteEmail };
+      const refusal = this.ownerSeatRefusal(invite, input.userId);
+      if (refusal) return refusal;
+      const { membership, endedAccountantGrantId } = this.acceptOwnerInvite(invite, input.userId, input.at, input.requestId);
+      return { kind: 'accepted', invite: { ...invite }, membership, endedAccountantGrantId };
+    },
+    signupAndAccept: async (input) => {
+      const found = [...this.ownerInviteMap.values()].find((i) => i.tokenDigest === input.tokenDigest && i.kind === 'CO_OWNER') ?? null;
+      if (found && [...this.people.values()].some((u) => u.email === found.inviteEmail)) return { kind: 'account_exists' };
+      const reason = unusableReasonOf(found, input.at);
+      if (reason || !found) return { kind: 'unusable', reason: reason ?? 'not_found' };
+      // A new account holds no role on the profile, so only the profile's own rules (and the seat count) can refuse.
+      const organization = this.orgs.get(found.organizationId);
+      if (!organization) return { kind: 'unusable', reason: 'not_found' };
+      const members = [...this.members.values()].filter((m) => m.organizationId === found.organizationId);
+      const refusal = grantOwnerRefusal(organization, null, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+      if (refusal) return refusal.kind === 'role_conflict' ? { kind: 'unusable', reason: 'not_found' } : refusal;
+      const { user, personalOrganization } = this.insertPerson({
+        email: found.inviteEmail,
+        displayName: input.displayName,
+        passwordHash: input.passwordHash,
+        locale: found.locale,
+        personal: input.personal,
+        at: input.at,
+        status: 'ACTIVE',
+        emailVerifiedAt: input.at,
+      });
+      if (input.trialStartsAt) this.trialStarts.set(user.id, input.trialStartsAt);
+      this.recordTermsAcceptance(user.id, input.terms, input.at);
+      this.pushEvents(
+        [
+          { organizationId: personalOrganization.id, actorType: 'USER', actorId: user.id, action: 'organization.created', entityType: 'organization', entityId: personalOrganization.id, metadata: { personal: true, ownerUserId: user.id }, requestId: input.requestId },
+          { organizationId: personalOrganization.id, actorType: 'USER', actorId: user.id, action: 'user.signed_up', entityType: 'user', entityId: user.id, metadata: { via: 'owner-invite', locale: found.locale, status: 'ACTIVE' }, requestId: input.requestId },
+        ],
+        input.at,
+      );
+      this.acceptOwnerInvite(found, user.id, input.at, input.requestId);
+      return { kind: 'created', user, personalOrganization, invite: { ...found } };
+    },
+    decline: async ({ tokenDigest, at, requestId }) => {
+      const invite = [...this.ownerInviteMap.values()].find((i) => i.tokenDigest === tokenDigest) ?? null;
+      const reason = unusableReasonOf(invite, at);
+      if (reason || !invite) return { kind: 'unusable', reason: reason ?? 'not_found' };
+      Object.assign(invite, { status: 'DECLINED', endedAt: at });
+      this.pushEvents([ownerInviteAudit(invite, 'owner_invite.declined', null, requestId)], at);
+      return { kind: 'declined', invite: { ...invite } };
+    },
+    end: async ({ organizationId, inviteId, actorId, at, requestId }) => {
+      const invite = this.ownerInviteMap.get(inviteId);
+      if (!invite || invite.organizationId !== organizationId) return { kind: 'not_found' };
+      const state = ownerInviteStateOf(invite, at);
+      if (state === 'pending') {
+        Object.assign(invite, { status: 'CANCELLED', endedAt: at });
+        this.pushEvents([ownerInviteAudit(invite, 'owner_invite.cancelled', actorId, requestId)], at);
+        return { kind: 'cancelled', invite: { ...invite } };
+      }
+      if (state === 'declined' || state === 'ended') {
+        // An ended (expired) PENDING row is closed too, so it never blocks a later invite to the address.
+        Object.assign(invite, { dismissedAt: at, ...(state === 'ended' ? { status: 'CANCELLED', endedAt: at } : {}) });
+        return { kind: 'dismissed', invite: { ...invite } };
+      }
+      return { kind: 'not_found' };
+    },
+  };
+
+  private ownerInvitesOn(organizationId: string): OwnerInviteRecord[] {
+    return [...this.ownerInviteMap.values()].filter((i) => i.organizationId === organizationId);
+  }
+
+  /**
+   * MUT-1098: the grantOwner rules at accept. The invite already holds its seat, so only the owners themselves count: an
+   * accept at a full table succeeds, and where a table is over-subscribed (an operator grant beside live invites) the
+   * first accept takes the last seat and the next is refused.
+   */
+  private ownerSeatRefusal(invite: OwnerInviteRecord, userId: string): Exclude<AcceptOwnerInviteResult, { kind: 'accepted' | 'already_accepted' | 'unusable' | 'email_mismatch' }> | null {
+    const organization = this.orgs.get(invite.organizationId);
+    if (!organization) return { kind: 'not_co_ownable' };
+    const members = [...this.members.values()].filter((m) => m.organizationId === invite.organizationId);
+    const role = this.members.get(membershipKey(userId, invite.organizationId))?.role ?? null;
+    if (role === 'OWNER' || profileOwnerOf(organization) === userId) return { kind: 'already_owner' };
+    return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+  }
+
+  /** MUT-1098: the writes of an accept (refusals already checked): membership, invite, the accountant grant it ends, audits. */
+  private acceptOwnerInvite(invite: OwnerInviteRecord, userId: string, at: Date, requestId: string | null): { membership: MembershipRecord; endedAccountantGrantId: string | null } {
+    const membership: MembershipRecord = { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at };
+    this.members.set(membershipKey(userId, invite.organizationId), membership);
+    Object.assign(invite, { status: 'ACCEPTED', acceptedUserId: userId, endedAt: at });
+    const grant = [...this.accountantGrantMap.values()].find((g) => g.status === 'ACTIVE' && g.accountantUserId === userId && g.organizationId === invite.organizationId) ?? null;
+    if (grant) Object.assign(grant, { status: 'LEFT', revokedAt: at });
+    this.pushEvents(
+      [
+        ownerGrantedViaInviteAudit(invite.organizationId, userId, invite.id, requestId),
+        ownerInviteAudit(invite, 'owner_invite.accepted', userId, requestId),
+        ...(grant ? [accountantLeftAsOwnerAudit(invite.organizationId, grant.id, userId, requestId)] : []),
+      ],
+      at,
+    );
+    return { membership: { ...membership }, endedAccountantGrantId: grant?.id ?? null };
+  }
 
   /**
    * MUT-763: an approved accountant creates a customer's account. Every check runs before the first write (the in-memory
@@ -1244,7 +1416,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('vat_period_records.organizationId');
       const id = `${organizationId}|${periodKey}`;
       if (this.vatRecords.has(id)) return false;
-      this.vatRecords.set(id, { organizationId, periodKey, state: 'OPEN', announcedAt: at, followUpDueAt, followUpSentAt: null, doneAt: null, doneByUserId: null, reviewedAt: null, reviewedByUserId: null, note: null });
+      this.vatRecords.set(id, { organizationId, periodKey, state: 'OPEN', announcedAt: at, followUpDueAt, followUpSentAt: null, doneAt: null, doneByUserId: null, reviewedAt: null, reviewedByUserId: null, note: null, askedCount: 0, missingCount: null });
       this.pushEvents(audit ?? [], at);
       return true;
     },
@@ -1287,11 +1459,13 @@ export class MemoryLedgerStore implements LedgerStore {
       this.pushEvents(audit ?? [], at);
       return 'done';
     },
-    review: async ({ organizationId, periodKey, userId, decision, note, at, followUpDueAt, audit }) => {
+    review: async ({ organizationId, periodKey, userId, decision, note, missingCount, at, followUpDueAt, audit }) => {
       const r = this.vatRecords.get(`${organizationId}|${periodKey}`);
       if (!r) return 'not_found';
       if (r.state === 'CONFIRMED') return 'state';
-      Object.assign(r, { state: decision, reviewedAt: at, reviewedByUserId: userId, note: decision === 'MORE_NEEDED' ? note : null, followUpDueAt: decision === 'CONFIRMED' ? null : followUpDueAt, followUpSentAt: null });
+      const asking = decision === 'MORE_NEEDED';
+      if (asking && r.askedCount >= VAT_ASKS_PER_PERIOD) return 'limit';
+      Object.assign(r, { state: decision, reviewedAt: at, reviewedByUserId: userId, note: asking ? note : null, followUpDueAt: decision === 'CONFIRMED' ? null : followUpDueAt, followUpSentAt: null, ...(asking ? { askedCount: r.askedCount + 1, missingCount: missingCount ?? null } : {}) });
       this.pushEvents(audit ?? [], at);
       return 'ok';
     },
@@ -3194,7 +3368,10 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('memberships.userId');
       const members = [...this.members.values()].filter((m) => m.organizationId === organizationId);
       const existing = this.members.get(membershipKey(userId, organizationId)) ?? null;
-      const refusal = grantOwnerRefusal(organization, existing?.role ?? null, ownerIdsOf(organization, members).length, maxOwners);
+      // MUT-1098 (AC2): live invites hold their seats; the person's own invite (an operator adding someone already invited) doesn't count twice.
+      const email = this.people.get(userId)!.email;
+      const invites = this.ownerInvitesOn(organizationId).filter((i) => i.inviteEmail !== email);
+      const refusal = grantOwnerRefusal(organization, existing?.role ?? null, seatsUsed(ownerIdsOf(organization, members).length, invites, at), maxOwners);
       if (refusal) return refusal;
       const record = () => this.events.push({ id: randomUUID(), createdAt: at, ...audit });
       if (existing) {
@@ -5486,6 +5663,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = new MemoryBillingInvoices();
+  /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
+  readonly consents = new MemoryConsents();
 
   /** MUT-581: the report's facts, from the same maps the Postgres query joins (contract-tested together). */
   private partnerReportFacts(range: { from: Date; to: Date }): { referrals: ReferralFact[]; organic: PaymentFacts[] } {
@@ -5747,6 +5926,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.partners.forgetPerson(userId);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
       this.billingInvoices.forgetPerson(userId);
+      // MUT-1112: their consent answers go; the anonymous counters stay.
+      this.consents.forgetPerson(userId);
       for (const link of this.setupLinks.values()) if (link.purpose === 'SIGNUP' && link.partnerLinkId && !this.partners.hasLink(link.partnerLinkId)) link.partnerLinkId = null;
       for (const event of purgeAuditRows(userId, decision)) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       this.dropPerson(u);
@@ -5911,6 +6092,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);
+    // MUT-1098: ON DELETE CASCADE, as in Postgres.
+    for (const [key, invite] of this.ownerInviteMap) if (deleted.has(invite.organizationId)) this.ownerInviteMap.delete(key);
     // MUT-782: ON DELETE CASCADE, the profile's VAT period choice and records.
     for (const organizationId of deleted) {
       this.vatKinds.delete(organizationId);
@@ -5979,6 +6162,12 @@ export class MemoryLedgerStore implements LedgerStore {
       // Only an invite still PENDING to the address: one a colleague accepted is theirs, and stays (review C).
       if (grant.accountantUserId === id || (grant.status === 'PENDING' && grant.inviteEmail === person.email)) this.accountantGrantMap.delete(key);
       else if (grant.invitedByUserId === id) grant.invitedByUserId = null;
+    }
+    // MUT-1098: owner invites on profiles that survive keep their history with no person named (SET NULL).
+    for (const invite of this.ownerInviteMap.values()) {
+      if (invite.invitedByUserId === id) invite.invitedByUserId = null;
+      if (invite.acceptedUserId === id) invite.acceptedUserId = null;
+      if (invite.targetUserId === id) invite.targetUserId = null;
     }
     // MUT-782: who said Done or reviewed a VAT period on a profile that survives loses the name (PURGE_UNKEYED_USER_COLUMNS).
     for (const record of this.vatRecords.values()) {

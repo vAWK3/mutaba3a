@@ -246,7 +246,9 @@ model Organization {
   entitlementGrants    EntitlementGrant[]
 
   /// MUT-559 (ADR-245): accountants invited to read this profile.
-  accountantGrants   AccountantGrant[]
+  accountantGrants AccountantGrant[]
+  /// MUT-1098 (ADR-387): invites to own this profile.
+  ownerInvites     OwnerInvite[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
   shareLinks         ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
@@ -490,8 +492,12 @@ model User {
   webauthnChallenges WebauthnChallenge[]
 
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
-  accountantGrants       AccountantGrant[]        @relation("AccountantGrants")
-  accountantInvitesSent  AccountantGrant[]        @relation("AccountantInvitesSent")
+  accountantGrants       AccountantGrant[]       @relation("AccountantGrants")
+  accountantInvitesSent  AccountantGrant[]       @relation("AccountantInvitesSent")
+  /// MUT-1098 (ADR-387): owner invites this person sent as a main owner, accepted, or (MUT-834) was asked to take over by.
+  ownerInvitesSent       OwnerInvite[]           @relation("OwnerInvitesSent")
+  ownerInvitesAccepted   OwnerInvite[]           @relation("OwnerInvitesAccepted")
+  ownerHandoverOffers    OwnerInvite[]           @relation("OwnerHandoverOffers")
   /// MUT-560 (ADR-247): the share links this person created as an owner.
   shareLinksCreated      ShareLink[]              @relation("ShareLinksCreated")
   /// MUT-665: the statement links this person created as an owner.
@@ -510,6 +516,8 @@ model User {
   partnerTerms           PartnerTermsAcceptance[]
   /// MUT-581: the person's paid invoices (the mirror keeps the row, without them, when they are deleted).
   billingInvoices        BillingInvoice[]
+  /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
+  consentAnswers         ConsentAnswer[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -2610,6 +2618,53 @@ model AccountantGrant {
   @@map("accountant_grants")
 }
 
+/// MUT-1098 (ADR-387): what an owner invite is. HANDOVER is reserved for MUT-834 (a main owner hands the profile over).
+enum OwnerInviteKind {
+  CO_OWNER
+  HANDOVER
+}
+
+enum OwnerInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// MUT-1098 (ADR-387): an invite to own a Business profile (epic MUT-1097). Never a pending Membership: accept makes
+/// one under the organization's row lock. A PENDING, unexpired CO_OWNER invite holds an owner seat (co-owner-invites.ts).
+model OwnerInvite {
+  id              String            @id @default(uuid()) @db.Uuid
+  organizationId  String            @db.Uuid
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind            OwnerInviteKind   @default(CO_OWNER)
+  /// Normalised (trim, NFKC, lower-case), like users.email.
+  inviteEmail     String
+  /// 'en' | 'ar' | 'he': the inviter's app language at send time.
+  locale          String            @db.VarChar(5)
+  /// SET NULL when the main owner's account is deleted.
+  invitedByUserId String?           @db.Uuid
+  invitedBy       User?             @relation("OwnerInvitesSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  /// HANDOVER only (MUT-834): the co-owner asked to take over.
+  targetUserId    String?           @db.Uuid
+  target          User?             @relation("OwnerHandoverOffers", fields: [targetUserId], references: [id], onDelete: SetNull)
+  status          OwnerInviteStatus @default(PENDING)
+  /// HMAC of the invite token (sessionDigest); kept after the invite ends so a stale link says why (AC6).
+  tokenDigest     String?           @unique @db.VarChar(64)
+  /// createdAt + 14 days. Expiry is computed, never swept.
+  expiresAt       DateTime
+  acceptedUserId  String?           @db.Uuid
+  acceptedUser    User?             @relation("OwnerInvitesAccepted", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+  /// Accepted, declined or cancelled at.
+  endedAt         DateTime?
+  /// The main owner removed a declined or ended row from the Owners section.
+  dismissedAt     DateTime?
+  createdAt       DateTime
+
+  @@index([organizationId, status])
+  @@map("owner_invites")
+}
+
 /// MUT-560 (ADR-247): which money dates a share link shows. Resolved once at creation into periodFrom/periodTo
 /// (share-links/period.ts): the last 1-3 complete calendar months before the creation day, or everything up to it.
 enum ShareLinkPeriod {
@@ -3261,6 +3316,9 @@ model VatPeriodRecord {
   reviewedByUserId String?        @db.Uuid
   /// The accountant's note on Ask for more.
   note             String?        @db.VarChar(200)
+  /// MUT-614: how many times the accountant asked on this period (at most 2), and how many receipts the last ask named.
+  askedCount       Int            @default(0)
+  missingCount     Int?
 
   @@unique([organizationId, periodKey])
   @@index([state, followUpDueAt])
@@ -3350,4 +3408,40 @@ model FxDailyRate {
 
   @@id([date, base, quote])
   @@map("fx_daily_rates")
+}
+
+/// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
+/// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
+/// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
+/// Deleted with the person (cascade, and the purge).
+model ConsentAnswer {
+  userId     String        @db.Uuid
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentId  String        @db.VarChar(48)
+  version    Int
+  choice     ConsentChoice
+  source     String        @db.VarChar(16)
+  surface    String        @db.VarChar(16)
+  answeredAt DateTime
+
+  @@id([userId, consentId])
+  @@map("consent_answers")
+}
+
+/// MUT-1112 (ADR-386): anonymous answer counts to the consent screens: no person, no time. Only prompt answers count,
+/// once per new or changed answer (person scope) or per Idempotency-Key (device scope). Kept when an account closes.
+model ConsentCount {
+  consentId String        @db.VarChar(48)
+  version   Int
+  surface   String        @db.VarChar(16)
+  choice    ConsentChoice
+  count     Int           @default(0)
+
+  @@id([consentId, version, surface, choice])
+  @@map("consent_counts")
+}
+
+enum ConsentChoice {
+  YES
+  NO
 }

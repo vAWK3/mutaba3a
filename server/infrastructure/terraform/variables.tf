@@ -119,6 +119,12 @@ variable "accountant_access_enabled" {
   default     = true
 }
 
+variable "owner_invites_enabled" {
+  description = "MUT-1098 (ADR-387, epic MUT-1097): sets OWNER_INVITES=true, the switch for co-owner invites (a Business profile's main owner invites partners by email; /owner-invite links; `ownerInvites` on the profile responses). false (default) until the release that ships the portal and phone screens (MUT-1099/1100): every owner-invite route answers 404 and clients hide Invite. Deploy the API at least a day before the phone release that opens /owner-invite links (Apple's AASA cache)."
+  type        = bool
+  default     = false
+}
+
 variable "share_links_enabled" {
   description = "MUT-560/MUT-558 (ADR-247; MUT-577/579): sets SHARE_LINKS=true, the global switch for one-time PIN share links. true (default): on, gated per owner by the same `accountant_access` grant. false = the kill switch: every share-link route answers 404 and live links stop opening."
   type        = bool

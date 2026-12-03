@@ -184,6 +184,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-581 (ADR-375): the paid-invoice mirror: the Stripe webhook and the backfill write it, the operator's report reads it.
   billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
+  // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
+  // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
+  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
   // MUT-434: the consent page and Connected apps act through a session; the protocol endpoints (/oauth/*, outside /v1)
   // and agent authentication run on the raw store like sign-in, so no principal reaches those methods through a guard.
   oauth: {
@@ -603,6 +606,7 @@ export const STORE_ACCESS: StoreAccess = {
   accountantGrants: {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',
+    listLeft: 'sessionOnly',
     findByDigest: 'sessionOnly',
     findActive: 'sessionOnly',
     listActiveByAccountant: 'sessionOnly',
@@ -617,6 +621,21 @@ export const STORE_ACCESS: StoreAccess = {
     revoke: 'sessionOnly',
     leave: 'sessionOnly',
     touchViewed: 'operator',
+  },
+  /**
+   * MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their own session (the routes
+   * check who may). /v1/me and the profile responses list a profile's invites. The public pair (decline, signup from
+   * the link) runs on the store beneath the guard, so those methods are refused to every principal.
+   */
+  ownerInvites: {
+    invite: 'sessionOnly',
+    findByDigest: 'sessionOnly',
+    // Read like memberships.listOwnersOf: GET /v1/me builds it for every principal that may read /v1/me.
+    listFor: 'read',
+    accept: 'sessionOnly',
+    end: 'sessionOnly',
+    signupAndAccept: 'operator',
+    decline: 'operator',
   },
   /**
    * MUT-782 (ADR-343): VAT periods. The client's Done and reads go through their own session (the route checks they own the
