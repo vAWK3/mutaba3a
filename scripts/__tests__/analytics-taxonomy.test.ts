@@ -78,6 +78,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.25.0': '6603399d2abe120d798e6a74e74003e5d9b30b34c07141aef534f95f75dc5e36',
   // MUT-307: expense_decided (portal only).
   '2.26.0': 'ddb7958fdf6afb1b5789babf6f4dd4aa9ea7af01d4b7f674d11d4ff0e86cf3a3',
+  // MUT-312: month_closed, month_reopened (portal only).
+  '2.27.0': '12711bd5d661b15a551585aa6e9a46d44e74f0e654ebd27b41e4c1e2c1d6e414',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -262,6 +264,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_recorded: ['portal', 'ios', 'android'],
       // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
       expense_decided: ['portal'],
+      // MUT-312: the month close (portal only).
+      month_closed: ['portal'],
+      month_reopened: ['portal'],
       payment_recorded: ['portal', 'ios', 'android'],
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],

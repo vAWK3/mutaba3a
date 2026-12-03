@@ -1323,7 +1323,9 @@
       "banner": {
         "text": "תכונות העסק מופעלות לפרופיל {profile}.",
         "dismiss": "סגירה"
-      }
+      },
+      "title": "משרד",
+      "sectionsLabel": "מחלקות המשרד"
     },
     "local": {
       "continueLead": "או שמירת הרשומות בדפדפן הזה, בלי חשבון.",
@@ -5425,6 +5427,26 @@
         "actions": "החלטה"
       },
       "reasonRequired": "ציינו סיבה"
+    },
+    "close": {
+      "tab": "סגירת חודש",
+      "closeMonth": "סגירת {month}",
+      "closeAsk": "לסגור את {month}?",
+      "closedFlash": "{month} נסגר",
+      "closed": "סגור",
+      "reopen": "פתיחה מחדש",
+      "reason": "סיבה",
+      "reopenMonth": "פתיחה מחדש של {month}",
+      "review": "בדיקה",
+      "nothing": "אין עדיין חודש לסגירה",
+      "refused": "{month} סגור. בקשו מבעלים לפתוח אותו מחדש.",
+      "refusedOwner": "{month} סגור.",
+      "home": "{month} לא נסגר",
+      "waiting": {
+        "one": "{count} ממתין לאישור",
+        "two": "{count} ממתינים לאישור",
+        "other": "{count} ממתינים לאישור"
+      }
     }
   }
 }

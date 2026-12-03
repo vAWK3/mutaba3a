@@ -482,6 +482,10 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - New plan-limit field `emailReceiptsPerMonth` (code defaults Starter 0, Solo 50, Business 200, Firm 1000); the operator console's plan-limits table needs its label (portal follow-up with MUT-1075).
 - No DNS, Cloudflare or mail-route change here: those are MUT-1073 / MUT-1080, on Basel's go.
 
+## MUT-312: month close (API 1.285.0-mut312, ADR-099 amendment "close")
+- **Migration** `20261205100000_mut312_month_close` (additive: nullable `organizations.closedThroughMonth` and a shape CHECK). Nothing is closed until someone closes a month. Deploys with the API, after MUT-307's.
+- **New error code `PERIOD_CLOSED` (409)**: tell Malafat (its error mapping) and the phone (outbox sentence, Flutter follow-up). No flag, no env. Analytics contract 2.27.0.
+
 ## MUT-307: expense approval (API 1.284.0-mut307, ADR-099 amendment "approval")
 - **Migration** `20261205090000_mut307_expense_approval` (additive: enum `ExpenseApproval`, four `expenses` columns with a CHECK, `organizations.requireApproval` default false, one index). Every existing row reads APPROVED and every firm starts with approval off, so totals don't move. Deploys with the API.
 - **No flag, no env.** An owner turns it on per firm (Firm › Members). Analytics contract 2.26.0 (`expense_decided`, portal).

@@ -6,6 +6,8 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, type Expense, type HostedProfile } from '../../api/client';
 import { AlertIcon } from '../../components/Icons';
+import { ClosedMonthNotice } from '../../components/ClosedMonthNotice';
+import { closedMonthOf } from '../../data/closeRules';
 import { Empty, QueryView } from '../../components/QueryView';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useDecideExpense, usePendingExpenses } from '../../data/approvalQueries';
@@ -42,6 +44,8 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
   const [refreshed, setRefreshed] = useState(false);
+  // MUT-312 (O6, DR4): a decision on a row dated in a closed month is refused; the queue names the month.
+  const [closed, setClosed] = useState<string | null>(null);
   const approveButtons = useRef(new Map<string, HTMLButtonElement>());
   const heading = useRef<HTMLHeadingElement | null>(null);
 
@@ -57,6 +61,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
 
   async function onDecide(expense: Expense, decision: 'APPROVED' | 'REJECTED', reason?: string) {
     setRefreshed(false);
+    setClosed(null);
     try {
       await decide.mutateAsync({ expense, decision, ...(reason !== undefined ? { reason } : {}) });
       const left = rows.length - 1;
@@ -65,7 +70,9 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
       focusAfter(expense.id);
     } catch (error) {
       // Someone changed or decided it meanwhile: the queue reads the server again and says so.
-      if (error instanceof ApiError && error.code === 'CONFLICT') setRefreshed(true);
+      const month = closedMonthOf(error);
+      if (month) setClosed(month);
+      else if (error instanceof ApiError && error.code === 'CONFLICT') setRefreshed(true);
       else throw error;
     }
   }
@@ -77,6 +84,7 @@ function ApprovalQueue({ profile }: { profile: HostedProfile }) {
       <p className="sr-only" role="status" aria-live="polite">
         {announce}
       </p>
+      {closed && <ClosedMonthNotice month={closed} profile={profile} />}
       {refreshed && (
         <div className="hp-banner hp-banner-info" role="status">
           <AlertIcon />

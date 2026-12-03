@@ -1,0 +1,36 @@
+app: portal
+area: close
+title: Month close on a firm (MUT-312)
+tier: secondary
+# MUT-312 (firm-books §9, DR4, DR10; MUT-298 ux §3.3): Firm › Month close, the closed-month refusal in the expense drawer
+# with the owner's reopen link, Home's "{Month} not closed". In-memory API (qa/support/approvalApi.ts). The phone outbox
+# sentence is the Flutter follow-up's.
+paths:
+  - src/hosted/pages/members/MonthClosePage.tsx
+  - src/hosted/pages/members/firmTabs.ts
+  - src/hosted/pages/home/NotClosedGroup.tsx
+  - src/hosted/components/ClosedMonthNotice.tsx
+  - src/hosted/data/closeQueries.ts
+features:
+  - id: refuse-and-reopen
+    title: An owner closes October; an October edit is refused naming the month; reopening with a reason lets it save
+    tier: secondary
+    tickets: [MUT-312]
+    steps:
+      - As the firm owner, open Firm › Month close and close October
+      - Open an October expense on Spent and change its title
+      - Follow "Reopen October 2026", give a reason and reopen
+      - Save the change again
+    expect:
+      - The close is asked in place, then October reads Closed with a lavender pill
+      - The refusal stays in the open drawer, names October 2026 and links to reopen; the typed title is kept
+      - After reopening the save goes through
+      - Arabic reads right to left at 375 px with no horizontal overflow
+  - id: blocked-pending
+    title: A month with waiting expenses can't be closed; the Close tab lists them with Review
+    tier: secondary
+    tickets: [MUT-312]
+    steps:
+      - As the bookkeeper, open Firm › Month close with an October expense waiting for approval
+    expect:
+      - October shows "1 waiting for approval" with Review, and Close October is off

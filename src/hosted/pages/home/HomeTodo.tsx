@@ -26,6 +26,8 @@ import { useBillsDue } from '../../data/billQueries';
 import { billsVisible, homeBillsDue } from '../../data/billRules';
 import { todayInZone } from '../../format/dates';
 import { ToApproveGroup } from './ToApproveGroup';
+import { NotClosedGroup } from './NotClosedGroup';
+import { monthNotClosed } from '../../data/closeRules';
 import { usePendingExpenses } from '../../data/approvalQueries';
 import { mayApproveExpenses } from '../../data/roleAccess';
 
@@ -103,15 +105,18 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const billsShown = homeBillsDue(billsDue, today, billsDue.length).length > 0;
   // MUT-307 (DR3): submitters' expenses waiting for an owner or a bookkeeper; never asked on this device or of others.
   const toApprove = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
+  // MUT-312 (U6): the month waiting to be closed, for the people who close it.
+  const notClosed = mayApproveExpenses(profile) && !local ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && toApprove === 0) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && toApprove === 0 && !notClosed) body = <CalmLine />;
   else
     body = (
       <>
         {toApprove > 0 && <ToApproveGroup profileId={profile.id} count={toApprove} />}
+        {notClosed && <NotClosedGroup profileId={profile.id} month={notClosed} />}
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
         {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}

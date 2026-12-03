@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-05 — Month close on a firm (MUT-312, epic MUT-298, API 1.285.0-mut312, ADR-099 amendment "close") — NOT YET QA'd
+**Why:** a firm locks a month once its accountant has it; fixing one means reopening it (D2).
+- Server: migration `20261205100000_mut312_month_close`; `close/period.ts`; `routes/month-close.ts` (`GET/POST /v1/close`, `POST /v1/close/reopen`); new error code `PERIOD_CLOSED`; every expense write in both stores checks the watermark inside its transaction (FOR SHARE on the firm's row in Postgres).
+- Portal: Firm › Month close (`pages/members/MonthClosePage.tsx`, Members · Month close tabs), `ClosedMonthNotice` in the expense drawer and the To approve queue (owner: Reopen {month}), Home "{Month} not closed" from the 5th, a Closed pill on expenses in closed months. Analytics contract 2.27.0 (`month_closed`, `month_reopened`).
+- Tests: `routes-month-close.test.ts`, `store-contract-month-close.ts` (memory + Postgres) and the Postgres lock test; QA `qa/features/portal/close.yaml`, `qa/specs/portal/close.spec.ts`.
+
 ## 2026-12-05 — Expense approval on a firm (MUT-307, epic MUT-298, API 1.284.0-mut307, ADR-099 amendment "approval") — NOT YET QA'd
 **Why:** firms want staff spending checked before it counts (D7); Basel lifted the pilot gate on 2026-12-03.
 - Server: migration `20261205090000_mut307_expense_approval`; `expenses/approval.ts`; `POST /v1/expenses/{id}/decision`, `PUT /v1/firm/approval`, `GET /v1/expenses?approval=`; `approval`, `rejectionReason`, `decidedAt` on Expense and `requireApproval` on the hosted profile; every money total counts approved rows only; a submitter's approved row is read-only while approval is on; rejected → edit → waiting (DR9).

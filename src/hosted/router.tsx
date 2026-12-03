@@ -49,6 +49,7 @@ import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
+import { MonthClosePage } from './pages/members/MonthClosePage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
 import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
@@ -551,6 +552,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-312 (ux §3.3): Firm › Month close, for an owner and a bookkeeper. */
+  const firmCloseRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/firm/close',
+    component: function FirmClose() {
+      return <MonthClosePage profile={useProfile()} />;
+    },
+  });
+
   /** MUT-646: the open profile's invoicing setup, from You › Profiles (a business profile whose owner issues documents). */
   const invoicingRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -732,6 +743,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         sharingRoute,
         invoicingRoute,
         firmRoute,
+        firmCloseRoute,
       ]),
     ]),
   ]);

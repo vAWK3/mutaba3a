@@ -13,6 +13,8 @@ import { useIsLocalMode } from '../../session/mode';
 import { destinationPath } from '../../shell/destinations';
 import { PageHeader } from '../views/shared';
 import { InviteDrawer } from './InviteDrawer';
+import { useFirmTabs } from './firmTabs';
+import { SectionTabs } from '../../components/SectionTabs';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
 import { useSetFirmApproval } from '../../data/approvalQueries';
 import { MemberRow } from './MemberRow';
@@ -37,6 +39,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const showToast = useToast();
   const { writable } = useWriteGate();
   const local = useIsLocalMode();
+  const firmTabs = useFirmTabs(profile);
   const members = useMembers(profile.id);
   const cap = useSeatCap(mayManageMembers(profile));
   const changeRole = useChangeRole(profile.id);
@@ -118,6 +121,8 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
           </div>
         )}
       </PageHeader>
+      {/* MUT-312: Members · Month close */}
+      {!managed && <SectionTabs {...firmTabs} />}
       {!writable && <ReadOnlyNotice profile={profile} />}
       {/* MUT-307 (ux §1.2): the owner's one approval switch, at the top of Members */}
       {mayManageMembers(profile) && !local && <ApprovalSwitch profile={profile} writable={writable} />}

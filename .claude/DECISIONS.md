@@ -4129,6 +4129,13 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **Own rows.** While the switch is on, a SUBMITTER can't change or delete an APPROVED row (§4.2 "own"); with it off nothing changes (AC1). A SUBMITTER's save of their REJECTED row resubmits it (DR9: PENDING, reason cleared). Turning the switch off decides nothing (§5.3).
 - **Closed months.** `PERIOD_CLOSED` on decisions arrives with MUT-312.
 
+**MUT-312 amendment "close" (2026-12-05; `.claude/designs/mut-298/plan.md` §3; D13 lifted 2026-12-03)**:
+- **Watermark.** `Organization.closedThroughMonth` (VARCHAR(7), CHECK YYYY-MM): every month up to and including it is closed. A close advances it to the next month that has ended (before the first close, any ended month, which closes the months before it too); an owner's reopen of the latest closed month lowers it by one, with a reason (audit `period.reopened`); `period.closed` audited.
+- **The check is behind the port** (`close/period.ts` `assertOpenPeriod`, thrown as `PeriodClosed`, answered 409 `PERIOD_CLOSED { month, closedThrough }` by the app's error handler). Prisma: each expense write (create, update with the old and the new date, soft delete, move on both profiles, receipt approve, inbox filing) is one transaction that first reads the watermark under `SELECT … FOR SHARE` on the organization row; close and reopen take `lockOrganization` (FOR NO KEY UPDATE) and UPDATE the row, so they wait for in-flight writes. The row lock is taken only on a team (or a profile with a watermark): other profiles read nothing more. The org row is always the first lock in those transactions. A `test:db` test holds a FOR SHARE and proves the close waits.
+- **Covered** (§9.2): expense writes and approval decisions (a decision is an `expenses.update`). Bills and bill payments: MUT-800. Statement confirm writes are not checked yet (Bookkeeper/owner only; follow-up). Income, payments, receivables, conversions: never (D11).
+- **DR10.** A close is refused while an expense in the months it takes is PENDING (409 CONFLICT `PENDING_EXPENSES`, ids ≤ 50), counted under the lock. `CLOSE_MOVED` when another close or a reopen landed between the read and the write.
+- **Routes.** `GET /v1/close`, `POST /v1/close`, `POST /v1/close/reopen`; `/v1/me` profiles carry `closedThroughMonth`. Role checks by role (`close` cell; reopen OWNER), not a `close:write` scope (as MUT-307).
+
 ---
 
 ## ADR-100: How the Portal Chooses Local or Remote, and Where the Local Backend Shows (MUT-286 Phase C; Amends ADR-097 §9)

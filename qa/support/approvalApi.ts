@@ -4,8 +4,9 @@ import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
 /**
  * MUT-307 (firm-books §5): an in-memory API for expense approval: a firm's expenses with their approval state, the
  * To approve queue (GET /v1/expenses?approval=PENDING), a decision, a submitter's resubmit (PATCH), the owner's switch
- * and the members list (names on the queue). It answers as the server does (a reason to reject, NOT_PENDING, the
- * version check) and logs every /v1 call. Nothing reaches a real server.
+ * and the members list (names on the queue); MUT-312 adds the month close (GET/POST /v1/close, reopen) and answers
+ * PERIOD_CLOSED to an expense write in a closed month. It answers as the server does (a reason to reject, NOT_PENDING,
+ * the version check, PENDING_EXPENSES) and logs every /v1 call. Nothing reaches a real server.
  */
 
 export const FIRM = OFFICE_A;
@@ -44,10 +45,26 @@ export class ApprovalApi {
   readonly log: Logged[] = [];
   expenses: StubApprovalExpense[];
   requireApproval: boolean;
+  closedThrough: string | null;
+  /** The last month that has ended, as the server would read it today (QA's fixed date). */
+  readonly lastEnded: string;
 
-  constructor(private readonly options: { viewer?: Role; expenses?: StubApprovalExpense[]; requireApproval?: boolean } = {}) {
+  constructor(private readonly options: { viewer?: Role; expenses?: StubApprovalExpense[]; requireApproval?: boolean; closedThrough?: string | null; lastEnded?: string } = {}) {
     this.expenses = (options.expenses ?? []).map((e) => ({ ...e }));
     this.requireApproval = options.requireApproval ?? true;
+    this.closedThrough = options.closedThrough ?? null;
+    this.lastEnded = options.lastEnded ?? '2026-10';
+  }
+
+  private next(): string | null {
+    if (!this.closedThrough) return this.lastEnded;
+    const [y, m] = this.closedThrough.split('-').map(Number) as [number, number];
+    const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+    return next <= this.lastEnded ? next : null;
+  }
+
+  private closedDate(date: string): boolean {
+    return this.closedThrough !== null && date.slice(0, 7) <= this.closedThrough;
   }
 
   calls(method: string, path: string): Logged[] {
@@ -55,7 +72,7 @@ export class ApprovalApi {
   }
 
   private profiles(): StubProfile[] {
-    return [{ id: FIRM, name: 'Haddad & Partners', type: 'BUSINESS', owned: false, writerOfRecord: null, firm: true, role: this.options.viewer ?? 'BOOKKEEPER', requireApproval: this.requireApproval }];
+    return [{ id: FIRM, name: 'Haddad & Partners', type: 'BUSINESS', owned: false, writerOfRecord: null, firm: true, role: this.options.viewer ?? 'BOOKKEEPER', requireApproval: this.requireApproval, closedThroughMonth: this.closedThrough }];
   }
 
   async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {
@@ -108,11 +125,33 @@ export class ApprovalApi {
       this.requireApproval = body?.requireApproval === true;
       return json({ requireApproval: this.requireApproval });
     }
+    if (method === 'GET' && path === '/v1/close') {
+      const next = this.next();
+      const waiting = next ? this.expenses.filter((e) => e.approval === 'PENDING' && e.occurredOn.slice(0, 7) <= next && !this.closedDate(e.occurredOn)) : [];
+      return json({ closedThrough: this.closedThrough, next, lastEnded: this.lastEnded, pending: { count: waiting.length, more: false, ids: waiting.map((e) => e.id) } });
+    }
+    if (method === 'POST' && path === '/v1/close') {
+      const month = String(body?.month ?? '');
+      if (month !== this.next()) return error(409, 'CONFLICT', { reason: 'NOT_NEXT', closedThrough: this.closedThrough });
+      const waiting = this.expenses.filter((e) => e.approval === 'PENDING' && e.occurredOn.slice(0, 7) <= month && !this.closedDate(e.occurredOn));
+      if (waiting.length) return error(409, 'CONFLICT', { reason: 'PENDING_EXPENSES', count: waiting.length, ids: waiting.map((e) => e.id) });
+      this.closedThrough = month;
+      return json({ closedThrough: month });
+    }
+    if (method === 'POST' && path === '/v1/close/reopen') {
+      if (this.options.viewer !== 'OWNER') return error(403, 'ROLE_NOT_PERMITTED', { action: 'close:reopen', role: this.options.viewer });
+      if (body?.month !== this.closedThrough || !String(body?.reason ?? '').trim()) return error(409, 'CONFLICT', { reason: 'NOT_LATEST' });
+      const [y, m] = String(body.month).split('-').map(Number) as [number, number];
+      this.closedThrough = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+      return json({ closedThrough: this.closedThrough });
+    }
     const one = /^\/v1\/expenses\/([^/]+)(\/decision)?$/.exec(path);
     if (!one) return null;
     const e = this.visible().find((x) => x.id === one[1]);
     if (!e) return error(404, 'NOT_FOUND');
     if (method === 'GET' && !one[2]) return json({ ...this.wire(e), receipts: [] });
+    // MUT-312: any write on a row dated in a closed month.
+    if (this.closedDate(e.occurredOn)) return error(409, 'PERIOD_CLOSED', { month: e.occurredOn.slice(0, 7), closedThrough: this.closedThrough });
     const version = Number(ifMatch.replace(/"/g, ''));
     if (version !== e.version) return error(409, 'CONFLICT', { reason: 'VERSION_MISMATCH', currentVersion: e.version });
     if (method === 'POST' && one[2]) {

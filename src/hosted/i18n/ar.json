@@ -1365,7 +1365,9 @@
       "banner": {
         "text": "ميزات المكتب مفعّلة لملف {profile}.",
         "dismiss": "إغلاق"
-      }
+      },
+      "title": "المكتب",
+      "sectionsLabel": "أقسام المكتب"
     },
     "local": {
       "continueLead": "أو احتفظ بسجلاتك في هذا المتصفح، بدون حساب.",
@@ -5764,6 +5766,29 @@
         "actions": "القرار"
       },
       "reasonRequired": "اذكر السبب"
+    },
+    "close": {
+      "tab": "إقفال الشهر",
+      "closeMonth": "إقفال {month}",
+      "closeAsk": "إقفال {month}؟",
+      "closedFlash": "أُقفل {month}",
+      "closed": "مقفل",
+      "reopen": "إعادة فتح",
+      "reason": "السبب",
+      "reopenMonth": "إعادة فتح {month}",
+      "review": "مراجعة",
+      "nothing": "لا شهر للإقفال بعد",
+      "refused": "{month} مقفل. اطلب من المالك إعادة فتحه.",
+      "refusedOwner": "{month} مقفل.",
+      "home": "لم يُقفل {month}",
+      "waiting": {
+        "zero": "{count} بانتظار الموافقة",
+        "one": "{count} بانتظار الموافقة",
+        "two": "{count} بانتظار الموافقة",
+        "few": "{count} بانتظار الموافقة",
+        "many": "{count} بانتظار الموافقة",
+        "other": "{count} بانتظار الموافقة"
+      }
     }
   }
 }

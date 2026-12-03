@@ -24,6 +24,9 @@ import { InGroupsLine } from './groups/InGroupsLine';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 import { PostedByBillNote } from './bills/PostedByBillNote';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
+import { useOptionalProfile } from '../session/me';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -109,6 +112,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const saving = useRef(false);
   // MUT-277: "changed elsewhere" is a bar in the drawer above the footer buttons, never a toast over them. It stays until the next Save.
   const [conflict, setConflict] = useState(false);
+  // MUT-312 (DR4): the month a save or delete was refused for; the drawer keeps every field and says so inline.
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
+  const profile = useOptionalProfile();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -145,6 +151,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     if (saving.current) return;
     saving.current = true;
     setConflict(false);
+    setClosedMonth(null);
     try {
       if (mode === 'edit' && existingExpense) {
         // MUT-277: amount and currency go together, only when one changed (the API takes a currency only with its
@@ -192,6 +199,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         setConflict(true);
         return;
       }
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       applyExpenseApiError(error, setError, errorLabels, showToast);
     } finally {
       saving.current = false;
@@ -209,6 +221,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       else onClose();
     } catch (error) {
       closeDelete();
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       applyExpenseApiError(error, setError, errorLabels, showToast);
     }
   };
@@ -251,6 +268,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         ) : (
         <>
+          {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
               <AlertIcon />

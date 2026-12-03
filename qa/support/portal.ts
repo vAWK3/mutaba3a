@@ -51,6 +51,8 @@ export interface StubProfile {
   hasLogo?: boolean;
   /** MUT-307: the firm requires approval of submitters' expenses. */
   requireApproval?: boolean;
+  /** MUT-312: the firm's months are closed through this one (YYYY-MM). */
+  closedThroughMonth?: string | null;
 }
 
 /** MUT-787: the account roles /v1/me carries: `business` is the person's own choice, `accountant` is the operator's. */
@@ -104,6 +106,7 @@ export function hostedProfile(p: StubProfile) {
     firm: p.firm ?? false,
     role: p.firm ? (p.role ?? 'OWNER') : null,
     requireApproval: Boolean(p.firm && p.requireApproval),
+    closedThroughMonth: p.closedThroughMonth ?? null,
     firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
     ...(p.billing ? { billing: p.billing } : {}),
     ...(p.hasLogo ? { hasLogo: true } : {}),
