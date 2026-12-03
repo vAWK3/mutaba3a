@@ -49,6 +49,7 @@ import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { LimitedPlan, LimitField, PlanLimitRow } from '../billing/plan-limits.js';
 import { cachedRows, type CachedRows } from '../billing/plan-limits-cache.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
+import { NO_RECAP_COUNTS } from '../billing/recap.js';
 import type {
   VatClientView,
   FxDailyRateRepository,
@@ -5158,6 +5159,47 @@ export class PrismaLedgerStore implements LedgerStore {
       userIds.length === 0
         ? []
         : (await this.prisma.pilotEndNotice.findMany({ where: { userId: { in: [...userIds] } }, orderBy: [{ at: 'asc' }, { id: 'asc' }] })).map(toPilotEndNotice),
+    pilotRecapCounts: async ({ organizationIds, from, to }) => {
+      if (organizationIds.length === 0) return { ...NO_RECAP_COUNTS };
+      const organizationId = { in: [...organizationIds] };
+      const created = { gte: from, lte: to };
+      const quick = ['siri', 'widget', 'quick_action', 'share'];
+      const liveReceipt = { deletedAt: null, createdAt: { lte: to } };
+      const documents = { organizationId, issuedAt: created, originalId: null, docType: { in: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT'] as IssuedDocType[] } };
+      const capturedPayment = { origin: 'CAPTURE' as const, status: 'POSTED' as const };
+      const [receipts, aiReads, allocationApi, supplierAllocation, documentCount, bareExpenses, bareExpenseQuick, receiptExpenseQuick, barePayments, barePaymentQuick, matches, conversions, statements, statementLinks, shareLinks] = await Promise.all([
+        // Row 1 counts the expense or bill a receipt is filed to, once: the rows are read (a window's worth) and deduplicated here.
+        this.prisma.expenseReceipt.findMany({ where: { organizationId, deletedAt: null, filingStatus: 'FILED', createdAt: created }, select: { expenseId: true, billId: true } }),
+        this.prisma.expenseReceipt.count({ where: { organizationId, deletedAt: null, filingStatus: 'FILED', createdAt: created, aiReadStatus: 'DONE' } }),
+        this.prisma.issuedDocument.count({ where: { ...documents, allocationSource: 'API' } }),
+        this.prisma.expense.count({ where: { organizationId, deletedAt: null, createdAt: created, allocationNumber: { not: null } } }),
+        this.prisma.issuedDocument.count({ where: documents }),
+        this.prisma.expense.count({ where: { organizationId, deletedAt: null, createdAt: created, receipts: { none: liveReceipt } } }),
+        this.prisma.expense.count({ where: { organizationId, deletedAt: null, createdAt: created, receipts: { none: liveReceipt }, captureSource: { in: quick } } }),
+        this.prisma.expense.count({ where: { organizationId, deletedAt: null, createdAt: created, receipts: { some: liveReceipt }, captureSource: { in: quick } } }),
+        this.prisma.payment.count({ where: { organizationId, ...capturedPayment, createdAt: created, allocations: { none: { releasedAt: null } } } }),
+        this.prisma.payment.count({ where: { organizationId, ...capturedPayment, createdAt: created, allocations: { none: { releasedAt: null } }, captureSource: { in: quick } } }),
+        this.prisma.paymentAllocation.count({ where: { organizationId, releasedAt: null, createdAt: created, payment: capturedPayment } }),
+        this.prisma.conversion.count({ where: { organizationId, deletedAt: null, createdAt: created } }),
+        this.prisma.bankStatementRead.count({ where: { organizationId, status: 'DONE', createdAt: created } }),
+        this.prisma.statementLink.count({ where: { organizationId, createdAt: created } }),
+        this.prisma.shareLink.count({ where: { organizationId, createdAt: created } }),
+      ]);
+      const owners = new Set(receipts.map((r) => (r.expenseId ? `e:${r.expenseId}` : r.billId ? `b:${r.billId}` : null)).filter((k): k is string => k !== null));
+      return {
+        receipts: owners.size,
+        ai_reads: aiReads,
+        allocation_api: allocationApi,
+        supplier_allocation: supplierAllocation,
+        documents: documentCount,
+        entries: bareExpenses + barePayments,
+        quick_capture: bareExpenseQuick + receiptExpenseQuick + barePaymentQuick,
+        payment_matches: matches,
+        conversions,
+        statements_read: statements,
+        links_sent: statementLinks + shareLinks,
+      };
+    },
     hasLivePilot: async (userId, at) =>
       (await this.prisma.entitlementGrant.count({ where: { userId, cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, revokedAt: null, expiresAt: { gt: at } }, take: 1 })) > 0,
     pilotWelcomeSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotWelcomeSeenAt: true } }))?.pilotWelcomeSeenAt ?? null,

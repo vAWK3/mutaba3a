@@ -32,6 +32,8 @@ import {
 } from '../billing/checkout.js';
 import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
+import { pilotRecapFor, recapView } from '../billing/recap-read.js';
+import { pilotWindowOf } from '../billing/recap.js';
 import { pilotEndedOf, pilotGraceEndsAtOf, pilotOf, pilotPlansOf, pilotPricesOf, pilotStageOf } from '../billing/pilot.js';
 import { giftAvailable, giftCovers, giftUntil, NO_GIFT } from '../usage/gift.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
@@ -211,6 +213,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
           pilotEnded: pilotEndedView(user.id, owned, now, store.billing.pilotEnd),
+          // MUT-1103 (ADR-388): the recap of the pilot, with PILOT_END on only (off: the shape of before, byte for byte).
+          ...(store.billing.pilotEnd ? { pilotRecap: await pilotRecapView(store, user.id, owned, now) } : {}),
           // MUT-734 (ADR-291): the scheduled change and where the person may move (only while plans are on sale).
           ...(provider ? planChangeView(shown, await store.billing.planChangesOf(user.id)) : { scheduledChange: null, pendingChange: null, planChange: { canUpgradeTo: [], canDowngradeTo: [] } }),
         },
@@ -597,6 +601,15 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
     // MUT-1102 (ADR-388, plan T4): the countdown stage, with PILOT_END on only (off: the shape of before, byte for byte).
     ...(store.billing.pilotEnd ? { stage: pilotStageOf({ createdAt: pilot.grantCreatedAt, endsAt: pilot.endsAt }, now) } : {}),
   };
+}
+
+/**
+ * MUT-1103 (ADR-388): GET /v1/billing's `pilotRecap`: what the tester recorded from their pilot's start to now (or to
+ * its end), exactly while `pilot` or `pilotEnded` is shown; null otherwise.
+ */
+async function pilotRecapView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
+  const window = pilotWindowOf(pilotFactsOf(userId, owned), now);
+  return window ? recapView(await pilotRecapFor(store, userId, owned.profiles, window, now)) : null;
 }
 
 function pilotFactsOf(userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>) {

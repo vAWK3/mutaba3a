@@ -17,6 +17,7 @@ import type { DealerType, IssuedDocType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
 import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
+import type { RecapCounts } from '../billing/recap.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
@@ -3091,6 +3092,15 @@ export interface BillingRepository {
   recordPilotEndNotice(input: PilotEndNoticeInput): Promise<{ notice: PilotEndNoticeRecord; changed: boolean }>;
   /** MUT-1102: every notice to these people, oldest first (the jobs' "already sent", the operator's "stage reached"). */
   pilotEndNoticesOf(userIds: readonly string[]): Promise<PilotEndNoticeRecord[]>;
+  /**
+   * MUT-1103 (ADR-388, plan T11): what these profiles recorded in [from, to] (both inclusive, by each record's own
+   * creation instant), counted once per the recap's rows (billing/recap.ts): a receipt's expense is a `receipts` row and
+   * never an `entries` one; `ai_reads` and `quick_capture` count only records that are also a `receipts` or `entries`
+   * row; documents are invoices and receipts (no credit notes or payment requests); a payment an issued document posted
+   * is that document's, not a payment match or entry. Soft-deleted, reversed and released records are left out. Every key
+   * is present. A bank statement read is counted while its row exists (reads expire, ADR-232).
+   */
+  pilotRecapCounts(input: { organizationIds: readonly string[]; from: Date; to: Date }): Promise<RecapCounts>;
   /** MUT-731 (Basel Q7): the one-time Solo trial's dates; null for an unknown user. */
   paidTrialOf(userId: string): Promise<PaidTrialRecord | null>;
   /** MUT-752 (ADR-296 P6): the person holds an unrevoked, unexpired pilot grant (a cohort, not ACCOUNTANT) at `at`. */

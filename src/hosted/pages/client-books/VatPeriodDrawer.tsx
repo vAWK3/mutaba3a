@@ -36,7 +36,7 @@ export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId:
   const period = item?.period ?? null;
   const missing = useMissingReceipts(profileId, period?.periodKey ?? null, asking);
   const shownCount = typedCount ?? (missing.data ? String(missing.data.count) : '');
-  const count = /^\d{1,4}$/.test(shownCount) ? Number(shownCount) : null;
+  const count = /^\d{1,4}$/.test(shownCount) ? parseInt(shownCount, 10) : null;
   const asksLeft = period ? (period.askedCount ?? 0) < 2 : true;
 
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
