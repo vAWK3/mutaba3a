@@ -1,0 +1,18 @@
+Authentication-Results: mx.cloudflare.net; dkim=none; spf=pass smtp.mailfrom=evil.example; dmarc=fail header.from=google.com
+From: Gmail Team <forwarding-noreply@google.com>
+To: receipts@mtb3a.com
+Subject: (#123456789) Gmail Forwarding Confirmation - Receive Mail from alice@gmail.com
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <471b186a-d720-404e-b372-af611b1ea54e@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+alice@gmail.com has requested to automatically forward mail to your email
+address receipts@mtb3a.com.
+Confirmation code: 123456789
+
+To allow alice@gmail.com to automatically forward mail to your address,
+please click the link below to confirm the request:
+
+https://mail-settings.google.com.evil.example/mail/vf-%5BANGjdJ_EXAMPLE%5D-abc123
+

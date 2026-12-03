@@ -15,9 +15,23 @@ export function isSubmitter(profile: RoleProfile): boolean {
   return profile.role === 'SUBMITTER';
 }
 
-/** DR2: a submitter's nav is Expenses only. */
+/**
+ * DR2: a submitter's nav is Expenses only. MUT-1130 (DR1): Firm is the owner's and the bookkeeper's, on a profile where
+ * roles apply; everywhere else the pill is as it was.
+ */
 export function destinationsFor(profile: RoleProfile): ReadonlyArray<(typeof DESTINATIONS)[number]> {
-  return isSubmitter(profile) ? DESTINATIONS.filter((d) => d.key === 'spent') : DESTINATIONS;
+  if (isSubmitter(profile)) return DESTINATIONS.filter((d) => d.key === 'spent');
+  return maySeeFirmPage(profile) ? DESTINATIONS : DESTINATIONS.filter((d) => d.key !== 'firm');
+}
+
+/** MUT-1130: the Firm page (Members) is for an owner, and read-only for a bookkeeper. The server's role, never a list here. */
+export function maySeeFirmPage(profile: RoleProfile): boolean {
+  return profile.role === 'OWNER' || profile.role === 'BOOKKEEPER';
+}
+
+/** MUT-1130: only an owner invites, re-roles and removes (the server answers 403 ROLE_NOT_PERMITTED to anyone else). */
+export function mayManageMembers(profile: RoleProfile): boolean {
+  return profile.role === 'OWNER';
 }
 
 /** The pages a submitter may open: their Expenses (and its Receipts), and the You page. Not Groups (firm-wide totals). */

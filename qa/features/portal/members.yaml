@@ -1,0 +1,67 @@
+app: portal
+area: members
+title: Firm members and joining a firm (MUT-1130)
+tier: secondary
+# MUT-1130 (MUT-298, MUT-306's routes; ux §3.1): Firm › Members for the owner and the bookkeeper, the invite drawer, and the
+# "Join {firm}?" page the invitation's mail opens. In-memory API (qa/support/membersApi.ts).
+paths:
+  - src/hosted/pages/members/**
+  - src/hosted/pages/firm-invite/**
+  - src/hosted/data/memberQueries.ts
+  - src/hosted/data/roleAccess.ts
+  - src/hosted/shell/destinations.ts
+  - src/hosted/components/PlanLimitNotice.tsx
+features:
+  - id: invite
+    title: An owner invites a submitter; the pending row shows its expiry, Resend and Revoke
+    tier: secondary
+    tickets: [MUT-1130]
+    steps:
+      - As a firm owner, open Firm and press Invite
+      - Type an address, leave the role on Submitter and press Send invitation
+      - Close the drawer
+    expect:
+      - The drawer answers "Invitation sent to" the address
+      - The pending row reads "Invited · expires" a date, with Resend and Revoke
+      - Arabic opens right to left with no horizontal overflow at 375 px
+  - id: accept
+    title: An invitee sets a password, sees "Join {firm}?", and joins on Expenses; a dead link says why
+    tier: secondary
+    tickets: [MUT-1130]
+    steps:
+      - Open the invitation's link with a new address, set a password and continue
+      - Press Join
+      - Open an expired, a used and a withdrawn link
+    expect:
+      - The page asks "Join Haddad & Partners?" before the app
+      - Joining lands a submitter on Expenses in the firm
+      - Each dead link shows its own sentence and no Join button
+  - id: role-change
+    title: A role changes on select with Undo; Remove asks in place
+    tier: secondary
+    tickets: [MUT-1130]
+    steps:
+      - As a firm owner, change a submitter to Bookkeeper
+      - Press Undo
+      - Press Remove on a member and confirm
+    expect:
+      - The change is saved at once and Undo puts the old role back
+      - The row asks "Remove" in place and is gone after the confirm
+  - id: seat-limit
+    title: At 5 staff the invite is refused with the plan-limit notice
+    tier: secondary
+    tickets: [MUT-1130]
+    steps:
+      - As a firm owner with 5 staff (members and pending invitations), press Invite
+    expect:
+      - The drawer shows "Firm includes 5 members" and "Limit reached: 5 of 5", not the form
+  - id: last-owner
+    title: The last owner's role and Remove are off, and a bookkeeper reads the list without controls
+    tier: secondary
+    tickets: [MUT-1130]
+    steps:
+      - As the only owner, open Firm
+      - As a bookkeeper, open Firm
+    expect:
+      - The owner's row reads "Last owner" with the role select disabled and no Remove
+      - The bookkeeper sees the list with no Invite, role select or Remove

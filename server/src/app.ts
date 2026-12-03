@@ -77,6 +77,10 @@ import { GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, getStartedRoutes } from '.
 import { RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, receiptAiRoutes } from './routes/receipt-ai.js';
 import { EMAIL_RECEIPTS_OFF, RECEIPT_EMAIL_ENDPOINTS, RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, receiptEmailRoutes, type EmailReceiptsConfig } from './routes/receipt-email.js';
 import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/senders.js';
+import { DEV_INBOUND_PATH, INBOUND_ENDPOINTS, INBOUND_JOB_PATH, INBOUND_WEBHOOK_POLICY, receiptEmailInboundRoutes, type InboundDispatcher } from './routes/receipt-email-inbound.js';
+import { systemResolver, type ResolveTxt } from './email/inbound/auth.js';
+import { releaseHeldEmails, type InboundPipelineDeps } from './email/inbound/pipeline.js';
+import { userSubjectKey } from './usage/subject.js';
 import type { ReceiptAiRequester } from './receipts/ai/opt-in.js';
 import { renewalMailRoutes } from './routes/renewal-mail.js';
 import type { OfferEntry } from './billing/offer.js';
@@ -410,6 +414,27 @@ export interface AppDependencies {
    * /v1/receipt-email route answers 404 (the server deploys dark).
    */
   emailReceipts?: EmailReceiptsConfig;
+  /**
+   * MUT-1073 (ADR-390): the intake for receipts@mtb3a.com. Absent = the webhook and its jobs answer 503 (and 404 while
+   * EMAIL_RECEIPTS is off). `secret` is INBOUND_HMAC_SECRET (the Worker's); `verifier` the task's Google OIDC check
+   * (defaults to receiptReadVerifier: the same queue service account).
+   */
+  inboundEmail?: {
+    secret: string | null;
+    dispatcher: InboundDispatcher | null;
+    verifier?: ReadJobVerifier | null;
+    /** MUT-1088: Gmail automatic forwards. Default off. */
+    autoForward?: boolean;
+    /** Default: the system resolver with a 5 s deadline. Tests pin keys. */
+    resolveTxt?: ResolveTxt;
+    /** Production: dev-inbound is never mounted. */
+    production: boolean;
+    ipLimiter?: RateLimiter;
+    /** Default `<PORTAL_ORIGIN>/plans`. */
+    plansLink?: string;
+    /** Test seam for the body-only PDF. */
+    renderBody?: (subject: string | null, text: string) => Promise<Uint8Array>;
+  };
   /** MUT-1072: sender adds per account per hour. Defaults to SENDER_ADD_POLICY. */
   receiptSenderAddLimiter?: RateLimiter;
   /** MUT-1072: verification mails per address per day. Defaults to SENDER_VERIFY_MAIL_POLICY. */
@@ -557,7 +582,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.262.0-mut792';
+export const API_VERSION = '1.263.0-mut792';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -675,7 +700,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-580: the partner's page and the operator's partner routes (GET /v1/join answers {valid:false} instead).
     { endpoints: new Set([...PARTNER_ENDPOINTS, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_TERMS_ADMIN_ENDPOINTS]), on: partnerProgram.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1072: receipts by email (the senders; MUT-1073 adds the inbound webhook to the same switch).
-    { endpoints: RECEIPT_EMAIL_ENDPOINTS, on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1073: the inbound webhook, its task and its upkeep, on the same switch (dev-inbound too).
+    { endpoints: new Set([...RECEIPT_EMAIL_ENDPOINTS, ...INBOUND_ENDPOINTS, `POST ${DEV_INBOUND_PATH}`]), on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
   ];
   const darkLaunchGate: MiddlewareHandler<AppEnv> = async (c, next) => {
     const endpoint = endpointKey(c);
@@ -707,7 +733,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
   const sharedJobAuth = jobAuth(deps.jobToken ?? null);
   // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
-  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH ? next() : sharedJobAuth(c, next)));
+  // MUT-1073: the inbound email task is a Cloud Task too (Google OIDC on its own route).
+  app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH || c.req.path === INBOUND_JOB_PATH ? next() : sharedJobAuth(c, next)));
 
   // MUT-61: register CaptureSource as itself before any route references it. The generator otherwise takes the first
   // use it meets as the component; Payment's nullable response field made the shared component nullable, and every
@@ -993,6 +1020,41 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       : null;
   if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id, phase) => (phase === 'ai' ? receiptReader.readAi(id) : phase === 'hash' ? receiptReader.readHash(id) : receiptReader.readOne(id)));
   app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
+  // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.com's intake, on the unguarded store (a job acts for no principal).
+  // Always mounted, like the Resend webhook: unconfigured, the webhook and its jobs answer 503 (404 while the flag is off).
+  const inbound = deps.inboundEmail ?? { secret: null, dispatcher: null, production: true };
+  const inboundPipeline: Omit<InboundPipelineDeps, 'storage'> = {
+    store: deps.store,
+    resolveTxt: inbound.resolveTxt ?? systemResolver(),
+    config: emailReceipts,
+    accountantAccess,
+    autoForward: inbound.autoForward ?? false,
+    reading: receiptReader,
+    mailer,
+    plansLink: inbound.plansLink ?? (sessions.portalOrigin ? `${sessions.portalOrigin.replace(/\/+$/, '')}/plans` : null),
+    logger: deps.logger,
+    reportError: (err) => reporter.captureException(err),
+    now,
+    ...(inbound.renderBody ? { renderBody: inbound.renderBody } : {}),
+  };
+  /** MUT-1073: an upgrade files the payer's held mail at once (the Stripe sync's plan-change path). */
+  const releaseHeldFor = async (payerUserId: string) => (deps.attachments && emailReceipts.on ? releaseHeldEmails({ ...inboundPipeline, storage: deps.attachments }, { subjectKey: userSubjectKey(payerUserId) }) : null);
+  app.route(
+    '/',
+    receiptEmailInboundRoutes({
+      secret: inbound.secret,
+      storage: deps.attachments ?? null,
+      dispatcher: inbound.dispatcher,
+      verifier: inbound.verifier ?? deps.receiptReadVerifier ?? null,
+      pipeline: inboundPipeline,
+      ipLimiter: inbound.ipLimiter ?? new SlidingWindowRateLimiter(INBOUND_WEBHOOK_POLICY.ipPerMinute),
+      trustedProxyHops: sessions.trustedProxyHops,
+      ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}),
+      ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
+      production: inbound.production,
+      logger: deps.logger,
+    }),
+  );
   // MUT-791: statements, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (deps.bankStatements && deps.receiptReading && deps.attachments) {
     const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now });
@@ -1074,7 +1136,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const stripe = deps.stripe
     ? {
         webhookGateway: deps.stripe.webhookGateway,
-        sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), logger: deps.logger, now }),
+        sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: releaseHeldFor, logger: deps.logger, now }),
       }
     : null;
   app.route(

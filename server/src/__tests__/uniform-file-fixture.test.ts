@@ -64,6 +64,7 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
     };
 
     const open: string[] = [];
+    const requests: { id: string; customerId: string }[] = [];
     let n = 0;
     for (let d = 0; d < DAYS; d += 1) {
       const documentDate = day(d);
@@ -86,6 +87,16 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
       if (d % 4 === 1 && open.length > 1) {
         await issue({ docType: 'CREDIT_NOTE', documentDate, customerId, originalId: open[open.length - 1], lines: [{ description: d % 8 === 1 ? 'خصم متفق عليه' : 'זיכוי מוסכם', kind: 'SERVICE', quantity: '1', unitPrice: '20.00' }] });
       }
+      // MUT-662: a payment request (300) every week; every other one is paid a week later by an invoice-receipt that
+      // points back to it (appliesToDocumentId), the rest stay unpaid.
+      if (d % 7 === 2) {
+        const last = requests.at(-1);
+        if (last && requests.length % 2 === 1) {
+          await issue({ docType: 'TAX_INVOICE_RECEIPT', documentDate, customerId: last.customerId, appliesToDocumentId: last.id, payment: { method: 'BANK', receivedOn: documentDate }, lines: [{ description: d % 2 ? 'دفعة على طلب الدفع' : 'תשלום על דרישת תשלום', kind: 'SERVICE', quantity: '1', unitPrice: '150.00' }] });
+        }
+        const request = await issue({ docType: 'PAYMENT_REQUEST', documentDate, customerId, dueDate: day(d + 14), lines: [line(n++), line(n++)] });
+        requests.push({ id: request.id, customerId });
+      }
     }
 
     const res = await h.app.request(`/v1/issuing/uniform-file?from=${day(0)}&to=${day(DAYS - 1)}&lang=ar`, { headers: on });
@@ -102,7 +113,7 @@ describe('uniform file simulator fixture (MUT-569, AC1)', () => {
     expect(records.length).toBeGreaterThanOrEqual(2_000);
     expect(bkmv.length).toBeLessThan(4 * 1024 * 1024);
     expect([...codes].sort()).toEqual(['A100', 'C100', 'D110', 'D120', 'Z900']);
-    expect([...types].sort()).toEqual(['305', '320', '330', '400']);
+    expect([...types].sort()).toEqual(['300', '305', '320', '330', '400']);
     // Hebrew letters (0xE0–0xFA) in the names and lines, Arabic ones written in them.
     expect([...bkmv].some((b) => b >= 0xe0 && b <= 0xfa)).toBe(true);
     expect(Number(res.headers.get('x-uniform-file-records'))).toBe(records.length);

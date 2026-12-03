@@ -4816,7 +4816,7 @@ No release-qa flow: MUT-568 has no user-visible screen; MUT-570 (portal) and MUT
 | Package | `…/__tests__/package.test.ts` | the zip's OPENFRMT folder, inner BKMVDATA.zip and report; the report in ar/en, escaped, empty case |
 | Routes | `server/src/__tests__/routes-uniform-file.test.ts` | every type in range with headers and audit; out of range and another profile left out; AC3 empty; reversed, future and malformed ranges 422; accountant 200; personal and feature-off 404 |
 | Store | `store-contract-issuing.ts` | `inRange` inclusive bounds, order, lines, per profile (memory locally; Prisma in CI, TD-323) |
-| Fixture | `server/src/__tests__/uniform-file-fixture.test.ts` | AC1 ≥ 2,000 records (2,345), < 4 MB, every type, Hebrew and Arabic; writes the simulator files with `UNIFORM_FILE_FIXTURE_OUT` |
+| Fixture | `server/src/__tests__/uniform-file-fixture.test.ts` | AC1 ≥ 2,000 records (2,579), < 4 MB, every type (300, 305, 320, 330, 400; 300s added 2026-12-03 for MUT-567), Hebrew and Arabic; writes the simulator files with `UNIFORM_FILE_FIXTURE_OUT` |
 | Portal | `src/hosted/pages/invoicing/__tests__/UniformFileExport.test.tsx` | last year by default, download call and counts, empty, reversed dates refused, failure toast and retry, reader copy |
 | Release QA | `qa/specs/portal/invoicing.spec.ts` | `@portal.invoicing.uniform-file`, `@portal.invoicing.uniform-file-empty` |
 

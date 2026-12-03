@@ -94,6 +94,11 @@ export interface StripeSyncDependencies {
   now: () => Date;
   /** Defaults to RECONCILE_TIME_BUDGET_MS; tests pass a small one. */
   reconcileTimeBudgetMs?: number;
+  /**
+   * MUT-1073 (Basel, 2026-12-02): a payer's subscription was created or changed (an upgrade among them): their held
+   * emailed receipts file now, oldest first, up to the new cap. Best effort: a failure is logged, never the sync's.
+   */
+  onSubscriptionChanged?: (payerUserId: string) => Promise<unknown>;
 }
 
 export interface StripeSync {
@@ -271,6 +276,9 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
     // MUT-702 Part B: the one-time Solo trial is used once its subscription exists (an abandoned Checkout keeps it).
     if (payer !== null && sub.metadata?.[TRIAL_METADATA_KEY] === 'solo') await store.billing.markPaidTrialUsed(payer, now());
     if (payer !== null) await settlePlanChanges(payer, sub.id, fields.tier, fields.status);
+    if (payer !== null && (outcome === 'created' || outcome === 'changed') && deps.onSubscriptionChanged) {
+      await deps.onSubscriptionChanged(payer).catch((err: unknown) => logger.error({ err, subscriptionId: sub.id, code: 'held_email_release_failed' }, 'held emailed receipts not released; the daily upkeep will'));
+    }
     return { subscriptionId: sub.id, outcome, codes, reachesNobody: profileIds.length === 0, blocked: false };
   }
 
