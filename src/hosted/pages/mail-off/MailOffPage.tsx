@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type MailCategory } from '../../api/client';
 import { AlertIcon } from '../../components/Icons';
+import { AccountantMessageMailOff } from './AccountantMessageMailOff';
 import { AuthLayout } from '../auth/AuthLayout';
 import { tokenFromHash } from '../auth/setupLink';
 
@@ -18,7 +19,7 @@ const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 
  * once (`replace`, as /setup does). A link that no longer works (the server's 404) points at You › Account.
  * ADR-279: `?mail=offers` is the come-back offer's unsubscribe: the same page, its own words and its own switch.
  */
-export function MailOffPage() {
+function MailOffGeneric() {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
@@ -92,4 +93,11 @@ export function MailOffPage() {
       </section>
     </AuthLayout>
   );
+}
+
+/** MUT-984: `?mail=accountant-messages` is one accountant's message mail, with its own words and its own switch. */
+export function MailOffPage() {
+  const location = useLocation();
+  const asked = (location.search as Record<string, unknown> | undefined)?.mail;
+  return asked === 'accountant-messages' ? <AccountantMessageMailOff /> : <MailOffGeneric />;
 }

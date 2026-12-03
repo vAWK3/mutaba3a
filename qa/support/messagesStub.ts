@@ -205,13 +205,24 @@ export class MessagesStub {
           missing: r.missing,
           deliveries: scheduled
             ? []
-            : r.channels.map((channel) => ({ channel, status: channel === 'email' && failed ? 'FAILED' : 'SENT', reason: channel === 'email' && failed ? 'PROVIDER_ERROR' : null })),
+            : r.channels.map((channel) => {
+                if (channel === 'email' && this.muted.has(ACCOUNTANT_ID)) return { channel, status: 'SKIPPED', reason: 'MUTED' };
+                return { channel, status: channel === 'email' && failed ? 'FAILED' : 'SENT', reason: channel === 'email' && failed ? 'PROVIDER_ERROR' : null };
+              }),
         };
       }),
     };
     this.sends.unshift(send);
+    for (const r of going) this.receive(fill(Object.values(bodies)[0] ?? '', VALUES[r.profileId] ?? {}).text);
     if (!scheduled) this.cap.used += going.length;
     return json(this.sendBody(send), 201);
+  }
+
+  /** POST /v1/mail-preferences/accountant-messages (the email's link): reads the accountant, or sets the mute. */
+  byLink(body: Record<string, unknown> | null): Answer {
+    if (!body?.token) return error(404, 'NOT_FOUND');
+    if (typeof body.muted === 'boolean') this.setMute(ACCOUNTANT_ID, body.muted);
+    return json({ accountantName: 'Sami Khoury', muted: this.muted.has(ACCOUNTANT_ID) });
   }
 
   /** The routes with an id or a query that `answer` can't see by key alone. */

@@ -5421,6 +5421,25 @@
         "PROVIDER_ERROR": "Send error",
         "INTERRUPTED": "Interrupted",
         "QUIET_HOURS_DEFERRED": "At 08:30"
+      },
+      "client": {
+        "title": "From your accountant",
+        "empty": "No messages from your accountant",
+        "unread": "Unread",
+        "more": "More",
+        "back": "Messages",
+        "mute": "Email and WhatsApp",
+        "mutes": "Accountant messages",
+        "loadFailed": "Couldn't load",
+        "gone": "Message not found"
+      },
+      "mailOff": {
+        "ask": "Stop emails from {name}?",
+        "stop": "Stop these emails",
+        "done": "Emails from {name} stopped",
+        "on": "Turn back on",
+        "onDone": "Emails from {name} are back on",
+        "broken": "This link no longer works"
       }
     }
   }

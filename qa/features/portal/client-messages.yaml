@@ -1,0 +1,52 @@
+app: portal
+area: client-messages
+title: Accountant messages, the client's side (MUT-984; epic MUT-977)
+tier: secondary
+# The client reads "From your accountant" on the portal: the You row, the list, a message, its email link and the mute.
+# In-memory API: qa/support/clientBooksApi.ts with `messages: new MessagesStub()`. The sign-in redirect the email's link
+# goes through first is AuthGate's own, covered with the sign-in flows.
+paths:
+  - src/hosted/pages/you/AccountantMessagesPage.tsx
+  - src/hosted/pages/you/YouPage.tsx
+  - src/hosted/pages/you/YouNotifications.tsx
+  - src/hosted/components/AccountantMessageMutes.tsx
+  - src/hosted/components/YouAccountantMessagesRow.tsx
+  - src/hosted/pages/mail-off/AccountantMessageMailOff.tsx
+  - src/hosted/pages/mail-off/MailOffPage.tsx
+features:
+  - id: read-from-list
+    title: The You row opens the list, an unread message opens and is marked read
+    tier: secondary
+    tickets: [MUT-984]
+    steps:
+      - With two messages, one unread, open You and press From your accountant
+      - Press the unread message
+    expect:
+      - The row shows Unread · 1 and the list has an unread dot on the newest
+      - The message shows as text with its line breaks, with no reply box, and its dot is gone
+  - id: email-deep-link
+    title: A message's own link opens that message
+    tier: secondary
+    tickets: [MUT-984]
+    steps:
+      - Open /messages/<id> as the email links it
+    expect:
+      - That message is shown and marked read, beside the list
+  - id: mute-stops-email
+    title: Muting one accountant in You › Notifications skips their next email and keeps the app message
+    tier: secondary
+    tickets: [MUT-984]
+    steps:
+      - Turn off the switch for the accountant under You › Notifications
+      - The accountant sends a message to a client with email, and opens the send in Sent
+    expect:
+      - The email shows Skipped · Muted, and the message is in the client's list
+  - id: one-click-unsubscribe
+    title: The email's Stop these emails link asks first, then mutes that accountant
+    tier: secondary
+    tickets: [MUT-984]
+    steps:
+      - Open /mail-off?mail=accountant-messages with a token
+      - Press Stop these emails
+    expect:
+      - The page names the accountant and asks, and after the press says the emails stopped

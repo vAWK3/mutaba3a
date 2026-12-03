@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type MessageBodies, type MessageSendDetail, type Schemas } from '../api/client';
+import { ME_KEY } from '../session/me';
 
 /**
  * MUT-982/983/984 (epic MUT-977): accountant messages. The server answers 404 on every route while ACCOUNTANT_MESSAGES
@@ -117,5 +118,61 @@ export function useRetryMessage(sendId: string) {
   return useMutation({
     mutationFn: (messageId: string) => api.retryMessage(sendId, messageId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [...MESSAGES_KEY, 'send', sendId] }),
+  });
+}
+
+/**
+ * MUT-984: what the signed-in person reads from their accountants. One page of the newest (the list is short); a 404 means
+ * the switch is off, and then the You row and the page show nothing.
+ */
+export function useReceivedMessages() {
+  return useQuery({
+    queryKey: [...MESSAGES_KEY, 'received'],
+    staleTime: 30_000,
+    queryFn: async ({ signal }): Promise<Schemas['ReceivedMessageList'] | null> => {
+      try {
+        return await api.receivedMessages(undefined, signal);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+  });
+}
+
+export function useReceivedMessage(id: string | null) {
+  return useQuery({ queryKey: [...MESSAGES_KEY, 'received', id], enabled: id !== null, queryFn: ({ signal }) => api.receivedMessage(id!, signal) });
+}
+
+/** Opening a message marks it read; the list and the unread count in /v1/me follow. */
+export function useMarkMessageRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.markMessageRead(id),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: [...MESSAGES_KEY, 'received'] }), queryClient.invalidateQueries({ queryKey: ME_KEY })]),
+  });
+}
+
+export function useMessageMutes() {
+  return useQuery({
+    queryKey: [...MESSAGES_KEY, 'mutes'],
+    staleTime: 30_000,
+    queryFn: async ({ signal }): Promise<Schemas['MessageMuteList'] | null> => {
+      try {
+        return await api.messageMutes(signal);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+  });
+}
+
+export function useSetMessageMute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ accountantUserId, muted }: { accountantUserId: string; muted: boolean }) => api.setMessageMute(accountantUserId, muted),
+    onSuccess: (answer) =>
+      queryClient.setQueryData<Schemas['MessageMuteList'] | null>([...MESSAGES_KEY, 'mutes'], (old) => (old ? { items: old.items.map((item) => (item.accountantUserId === answer.accountantUserId ? answer : item)) } : old)),
   });
 }

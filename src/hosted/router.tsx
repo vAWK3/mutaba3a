@@ -54,6 +54,7 @@ import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
+import { AccountantMessagesPage } from './pages/you/AccountantMessagesPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { DeskPill } from './pages/client-books/DeskPill';
 import { parseClientBookSearch, type ClientBookSearch } from './pages/client-books/clientBooksRules';
@@ -498,6 +499,30 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ),
   });
 
+  /** MUT-984: the client's "From your accountant": the list at `/messages`, one message at `/messages/<id>` (the email's link). Person level, no profile. */
+  const messagesRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/messages',
+    component: () => (
+      <HostedShell profile={null}>
+        <AccountantMessagesPage id={null} />
+      </HostedShell>
+    ),
+  });
+  const messageRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/messages/$id',
+    component: function MessageOne() {
+      return (
+        <HostedShell profile={null}>
+          <AccountantMessagesPage id={messageRoute.useParams().id} />
+        </HostedShell>
+      );
+    },
+  });
+
   const clientBookRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -688,6 +713,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       glanceRoute,
       clientBooksRoute,
       clientBookRoute,
+      messagesRoute,
+      messageRoute,
       operatorRoute,
       operatorUsageRoute,
       operatorPartnersRoute,

@@ -296,6 +296,8 @@ export class ClientBooksApi {
       this.signedIn = true;
       return json(this.me(language));
     }
+    // MUT-984: the email's mute page (public); 404 while no stub is mounted
+    if (key === 'POST /v1/mail-preferences/accountant-messages') return this.options.messages ? this.options.messages.byLink(body) : error(404, 'NOT_FOUND');
     // MUT-982/983/984: accountant messages; 404 while no stub is mounted (ACCOUNTANT_MESSAGES off)
     if (path.startsWith('/v1/clients/message') || path.startsWith('/v1/me/accountant-message') || path === '/v1/clients/messages' || path.startsWith('/v1/clients/messages/')) {
       const stub = this.options.messages;
