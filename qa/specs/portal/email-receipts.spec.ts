@@ -158,6 +158,7 @@ test('Adding an address sends a link and shows it waiting; an address on another
     await expect(drawer.getByText('Link sent to new@example.com')).toBeVisible();
     expect(api.calls('POST', '/v1/receipt-email/senders')[0]!.body).toMatchObject({ email: 'new@example.com', profileId: PROFILE });
     await expect(drawer.getByText('Waiting for confirmation')).toBeVisible();
+    await expect(drawer.getByText('Verify this address first, then resend from Gmail.')).toBeVisible();
   });
 
   await step('An address another account already receives from is refused', async () => {

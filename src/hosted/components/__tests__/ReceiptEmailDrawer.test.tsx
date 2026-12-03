@@ -110,6 +110,7 @@ describe('ReceiptEmailDrawer', () => {
     expect(screen.getByText('nour@firm.ps')).toBeInTheDocument();
     expect(screen.getByText('Account email')).toBeInTheDocument();
     expect(screen.getByText('Waiting for confirmation')).toBeInTheDocument();
+    expect(screen.getAllByText('Verify this address first, then resend from Gmail.')).toHaveLength(1);
     expect(await screen.findByText('Your order')).toBeInTheDocument();
     expect(screen.getByText('To review')).toBeInTheDocument();
     expect(screen.getByText(/Held until/)).toBeInTheDocument();

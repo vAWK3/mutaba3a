@@ -60,13 +60,13 @@ features:
   - id: add-sender
     title: Adding an address sends a link and shows it waiting; an address on another account is refused without naming it
     tier: secondary
-    tickets: [MUT-1075]
+    tickets: [MUT-1075, MUT-1149]
     steps:
       - Open You › Account › Receipts by email and press Add address
       - Type a new address and press Send link
       - Add an address that another account already receives from
     expect:
-      - "\"Link sent to {address}\" shows and the row reads Waiting for confirmation; the add was POSTed with the profile"
+      - "\"Link sent to {address}\" shows and the row reads Waiting for confirmation; the add was POSTed with the profile; the pending row says \"Verify this address first, then resend from Gmail.\""
       - The second address is refused with "This address is already on another account." and nobody is named
   - id: remove-undo
     title: Removing an address waits for Undo; Undo keeps it; the account email has no Remove

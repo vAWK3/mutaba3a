@@ -5640,6 +5640,7 @@
       "accountEmail": "بريد الحساب",
       "verified": "موثَّق",
       "pending": "بانتظار التأكيد",
+      "pendingHint": "وثّق هذا العنوان أولًا، ثم أعد الإرسال من Gmail.",
       "expired": "انتهت صلاحية الرابط",
       "paused": "متوقّف",
       "pausedReadOnly": "«{profile}» للقراءة فقط",
