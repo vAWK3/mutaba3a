@@ -264,6 +264,8 @@ model Organization {
   bankStatementRowKeys BankStatementRowKey[]
   /// MUT-1072: receipts-by-email senders pointing here (their owner's or an accountant's).
   receiptEmailSenders ReceiptEmailSender[]
+  /// MUT-981 (epic MUT-977): the accountant messages this client book received.
+  accountantMessages AccountantMessage[]
   /// MUT-1073: the emails forwarded into this profile (outcome rows, held mail, the originals of emailed receipts).
   inboundEmails    InboundEmail[]
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
@@ -463,6 +465,12 @@ model User {
   /// MUT-980 (epic MUT-977): the accountant's own message templates and their one setting (the office name).
   accountantMessageTemplates AccountantMessageTemplate[]
   accountantMessageSettings  AccountantMessageSettings?
+  /// MUT-981 (epic MUT-977): the sends an accountant made, the messages they wrote and received, and the mutes on both sides.
+  accountantMessageSends     AccountantMessageSend[]
+  accountantMessagesWritten  AccountantMessage[]     @relation("AccountantMessageAuthor")
+  accountantMessagesReceived AccountantMessage[]     @relation("AccountantMessageRecipient")
+  accountantMessageMutes     AccountantMessageMute[] @relation("AccountantMessageMuteRecipient")
+  accountantMessageMutedBy   AccountantMessageMute[] @relation("AccountantMessageMuteAccountant")
   /// MUT-1073: emails this person's senders forwarded.
   inboundEmails       InboundEmail[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
@@ -3522,7 +3530,8 @@ model BankStatementRowKey {
 model PlanLimitChange {
   id            String    @id @default(uuid()) @db.Uuid
   plan          String    @db.VarChar(16)
-  field         String    @db.VarChar(24)
+  /// MUT-981: widened from 24 for `accountantMessagesPerMonth` (26).
+  field         String    @db.VarChar(40)
   value         Int
   previousValue Int
   effectiveFrom DateTime
@@ -3720,4 +3729,105 @@ model AccountantMessageSettings {
   updatedAt        DateTime
 
   @@map("accountant_message_settings")
+}
+
+/// MUT-981 (epic MUT-977): one accountant's send (now or scheduled) to a list of client books. The bodies are a snapshot
+/// with tokens (never logged); `recipientProfileIds` is the list the accountant confirmed. The dispatcher (every minute)
+/// claims a due send (SCHEDULED -> SENDING), writes one AccountantMessage per client book and owner, then delivers.
+model AccountantMessageSend {
+  id                   String              @id @db.Uuid
+  accountantUserId     String              @db.Uuid
+  accountant           User                @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  templateId           String?             @db.Uuid
+  templateVersion      Int?
+  bodies               Json
+  /// The Who choice as the accountant gave it (all | pick | vatPeriod | noReceipts).
+  filter               Json
+  /// SCHEDULED | SENDING | SENT | CANCELLED | FAILED (CHECK)
+  status               String              @db.VarChar(16)
+  /// FAILED only: CAPPED (the monthly cap was reached at dispatch).
+  failedReason         String?             @db.VarChar(32)
+  scheduledFor         DateTime
+  whatsapp             Boolean             @default(false)
+  recipientProfileIds  String[]            @db.Uuid
+  recipientCount       Int
+  idempotencyKeyDigest String              @unique @db.VarChar(64)
+  /// When the dispatcher took it (a SENDING send older than 10 minutes is taken again).
+  claimedAt            DateTime?
+  /// When its messages were written (the dispatcher writes them once).
+  materializedAt       DateTime?
+  createdAt            DateTime
+  sentAt               DateTime?
+  cancelledAt          DateTime?
+  messages             AccountantMessage[]
+
+  @@index([status, scheduledFor])
+  @@index([accountantUserId, createdAt])
+  @@map("accountant_message_sends")
+}
+
+/// MUT-981: what one owner of one client book reads. Kept after the send is pruned (13 months) and after the grant
+/// ends: it was received. Only the recipient ever reads it (cross-client privacy).
+model AccountantMessage {
+  id               String                      @id @db.Uuid
+  sendId           String?                     @db.Uuid
+  send             AccountantMessageSend?      @relation(fields: [sendId], references: [id], onDelete: SetNull)
+  organizationId   String                      @db.Uuid
+  organization     Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  recipientUserId  String                      @db.Uuid
+  recipient        User                        @relation("AccountantMessageRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  /// Null once the accountant's account is deleted (the message stays with its reader).
+  accountantUserId String?                     @db.Uuid
+  accountant       User?                       @relation("AccountantMessageAuthor", fields: [accountantUserId], references: [id], onDelete: SetNull)
+  /// The accountant's name when it was sent, for the reader's list.
+  accountantName   String                      @db.VarChar(120)
+  locale           String                      @db.VarChar(5)
+  /// The filled text. Never logged.
+  body             String                      @db.VarChar(1200)
+  missingVars      String[]
+  readAt           DateTime?
+  createdAt        DateTime
+  deliveries       AccountantMessageDelivery[]
+
+  @@unique([sendId, organizationId, recipientUserId])
+  @@index([recipientUserId, createdAt])
+  @@index([accountantUserId, organizationId, createdAt])
+  @@map("accountant_messages")
+}
+
+/// MUT-981: one channel of one message. APP is SENT when the message is written; PUSH and EMAIL wait as PENDING
+/// (after `notBefore` in quiet hours) for the dispatcher. One row per (message, channel): a delivery is never doubled.
+model AccountantMessageDelivery {
+  messageId   String            @db.Uuid
+  message     AccountantMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  /// APP | PUSH | EMAIL | WHATSAPP (CHECK)
+  channel     String            @db.VarChar(10)
+  /// PENDING | SENT | FAILED | SKIPPED (CHECK)
+  status      String            @db.VarChar(10)
+  /// A closed list (accountant-messages/channels.ts).
+  reason      String?           @db.VarChar(32)
+  notBefore   DateTime?
+  /// The dispatcher's hold on a PENDING row while it sends (a crashed run's hold runs out).
+  leaseUntil  DateTime?
+  attempts    Int               @default(0)
+  providerRef String?           @db.VarChar(128)
+  updatedAt   DateTime
+
+  @@id([messageId, channel])
+  @@index([status, notBefore])
+  @@map("accountant_message_deliveries")
+}
+
+/// MUT-981: a client (a person) muted one accountant's messages on email (and WhatsApp, MUT-988). The app always gets them.
+model AccountantMessageMute {
+  recipientUserId  String   @db.Uuid
+  recipient        User     @relation("AccountantMessageMuteRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  accountantUserId String   @db.Uuid
+  accountant       User     @relation("AccountantMessageMuteAccountant", fields: [accountantUserId], references: [id], onDelete: Cascade)
+  /// SETTINGS | EMAIL (the one-click link)
+  source           String   @db.VarChar(16)
+  createdAt        DateTime
+
+  @@id([recipientUserId, accountantUserId])
+  @@map("accountant_message_mutes")
 }

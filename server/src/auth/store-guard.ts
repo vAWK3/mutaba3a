@@ -718,6 +718,32 @@ export const STORE_ACCESS: StoreAccess = {
     getOfficeName: 'sessionOnly',
     setOfficeName: 'sessionOnly',
   },
+  // MUT-981 (epic MUT-977): accountant messages. The accountant's sends and the client's own messages and mutes go through
+  // their own session, each call keyed by the caller's id (someone else's reads as not found). The dispatcher (a job)
+  // and the retention prune run on the store beneath the guard. GET /v1/me reads the unread count for any principal
+  // that may read /v1/me, keyed by the person's own id.
+  accountantMessages: {
+    createSend: 'sessionOnly',
+    getSend: 'sessionOnly',
+    listSends: 'sessionOnly',
+    rowsOf: 'sessionOnly',
+    cancel: 'sessionOnly',
+    cadenceOf: 'sessionOnly',
+    pendingOf: 'sessionOnly',
+    claimDue: 'operator',
+    materialize: 'operator',
+    claimDeliveries: 'operator',
+    finishDelivery: 'operator',
+    retry: 'sessionOnly',
+    listReceived: 'sessionOnly',
+    getReceived: 'sessionOnly',
+    markRead: 'sessionOnly',
+    unreadCount: 'read',
+    listMutes: 'sessionOnly',
+    setMute: 'sessionOnly',
+    mutedAmong: 'sessionOnly',
+    prune: 'operator',
+  },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
   inboundEmails: {

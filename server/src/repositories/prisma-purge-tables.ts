@@ -79,6 +79,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
   // are under the profile's prefix).
   'inbound_emails',
+  // MUT-981: the accountant messages the deleted profile's owners received (their deliveries go with them; also ON DELETE CASCADE).
+  'accountant_messages',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -147,6 +149,13 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-980: the accountant's message templates and their office name (also ON DELETE CASCADE; the bodies go with their template).
   'accountant_message_templates.accountantUserId': 'delete',
   'accountant_message_settings.accountantUserId': 'delete',
+  // MUT-981: the accountant's sends and both sides of a mute go with the person; the messages they received go with them;
+  // messages they wrote stay with their readers, without the accountant's id (SET NULL; the name sent with it stays).
+  'accountant_message_sends.accountantUserId': 'delete',
+  'accountant_messages.recipientUserId': 'delete',
+  'accountant_messages.accountantUserId': 'anonymize',
+  'accountant_message_mutes.recipientUserId': 'delete',
+  'accountant_message_mutes.accountantUserId': 'delete',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
   'receipt_email_senders.userId': 'delete',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
