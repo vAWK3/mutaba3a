@@ -5085,7 +5085,7 @@
       },
       "portal": {
         "title": "Two months are easier on a big screen",
-        "body": "Your books are at app.mtb3a.com"
+        "body": "Your books are at {host}"
       },
       "showMe": "Show me how",
       "notNow": "Not now"

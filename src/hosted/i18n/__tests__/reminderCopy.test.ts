@@ -17,11 +17,11 @@ const SAMPLES: Record<string, Record<string, string>> = {
   ar: {
     count: '100', period: 'كانون الأول–كانون الثاني', date: '15 تشرين الثاني', day: 'الخميس', since: '3 تشرين الأول',
     oldest: '100 يومًا', accountant: 'استوديو نور للمحاسبة', profile: 'استوديو نور للتصميم', withReceipt: '100', expenses: '100',
-    note: 'x', rhythm: 'كل شهرين',
+    note: 'x', rhythm: 'كل شهرين', host: 'portal.example.test',
   },
   en: {
     count: '100', period: 'Dec–Jan', date: '15 Nov', day: 'Thursday', since: '3 Oct', oldest: '100 days',
-    accountant: 'Nour Accounting Studio', profile: 'Nour Design Studio', withReceipt: '100', expenses: '100', note: 'x', rhythm: 'Every two months',
+    accountant: 'Nour Accounting Studio', profile: 'Nour Design Studio', withReceipt: '100', expenses: '100', note: 'x', rhythm: 'Every two months', host: 'portal.example.test',
   },
 };
 

@@ -264,6 +264,6 @@ Lock-screen notifications (`reminders.notif.*`) carry only count, period, date, 
 | tips.bankTexts.title | دفعات البطاقة بلا كتابة | Card payments, without typing |
 | tips.bankTexts.body | شارك رسالة البنك مع متابعة | Share a bank text with MTB3A |
 | tips.portal.title | مراجعة شهرين أسهل على شاشة كبيرة | Two months are easier on a big screen |
-| tips.portal.body | دفاترك على app.mtb3a.com | Your books are at app.mtb3a.com |
+| tips.portal.body | دفاترك على {host} | Your books are at {host} |
 | tips.showMe | أرني كيف | Show me how |
 | tips.notNow | ليس الآن | Not now |
