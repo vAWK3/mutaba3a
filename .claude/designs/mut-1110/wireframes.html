@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consent Ask Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens: MColors / MColorsDark (mutaba3a_theme.dart) = mutaba3a.tokens.json */
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--fieldBg:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--onPrimary:#FDF8F0;--focus:#866EC5;--lavender:#E0D7FF;--lavenderInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--butter:#F6E8B3;--butterInk:#67450A;--scrim:rgba(34,27,45,.42);--page:#EFE9F5;--chrome:#2b2438}
+:root[data-theme=dark]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;--scrim:rgba(0,0,0,.55);--page:#16111e;--chrome:#0e0b13}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 "IBM Plex Sans","IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif}
+.app-ar{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
+.app-he{font-family:"IBM Plex Sans Hebrew",system-ui,sans-serif}
+.app-he .ttl{font-family:"Frank Ruhl Libre",serif}
+header.ctl{position:sticky;top:0;z-index:50;background:var(--chrome);color:#f4eee4;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header.ctl h1{font-size:15px;margin:0 8px 0 0;font-weight:700}
+.grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.grp>span{font-size:11px;opacity:.7;margin-inline-end:4px;text-transform:uppercase;letter-spacing:.04em}
+.grp button{font:inherit;font-size:13px;border:1px solid #5a5070;background:transparent;color:#f4eee4;border-radius:8px;padding:4px 10px;cursor:pointer}
+.grp button[aria-pressed=true]{background:#BCA9F7;color:#221B2D;border-color:#BCA9F7}
+main.wrap{padding:20px 16px 60px;max-width:1500px;margin:0 auto}
+section.surface{margin-bottom:36px}
+section.surface>h2{font-size:18px;margin:0 0 4px}
+.alts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 16px}
+.alt{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;cursor:pointer}
+.alt[aria-pressed=true]{outline:2px solid var(--primary)}
+.alt b{display:block;font-size:14px}
+.alt .rec{display:inline-block;background:var(--mint);color:var(--mintInk);border-radius:6px;padding:0 6px;font-size:11px;margin-inline-start:6px}
+.alt dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
+.alt dt{color:var(--ink2);font-weight:500}.alt dd{margin:0}
+.note{font-size:13px;background:var(--butter);color:var(--butterInk);border-radius:10px;padding:8px 12px;margin:0 0 12px}
+.frames{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.fcap{font-size:12px;color:var(--ink2);margin:0 0 6px}
+/* Phone */
+.phone{position:relative;border-radius:44px;border:10px solid #120e18;background:var(--canvas);overflow:hidden;color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.phone.p390{width:410px;height:864px}.phone.pse{width:395px;height:687px;border-radius:30px}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:500 14px "IBM Plex Mono",monospace;flex:none}
+.pse .sb{height:22px;font-size:12px}
+.cap-top{display:flex;justify-content:space-between;align-items:center;padding:6px 16px}
+.chip{background:var(--fieldBg);border-radius:999px;padding:6px 12px;font-size:14px}
+.amt{text-align:center;padding:24px 0 10px}
+.amt small{display:block;color:var(--ink2);font-size:13px}
+.amt .fig{font:500 46px "IBM Plex Mono",monospace;letter-spacing:-.8px;direction:ltr;unicode-bidi:isolate}
+.cats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 16px 12px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px;margin-top:auto;direction:ltr}
+.keys div{height:58px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font:500 24px "IBM Plex Mono",monospace}
+.pse .keys div{height:44px}
+.savebar{padding:12px 16px 26px}
+.savebar div{height:52px;border-radius:14px;background:var(--primary);color:var(--onPrimary);display:grid;place-items:center;font-weight:700}
+.list{padding:4px 16px}
+.list h3{font-size:24px;margin:8px 0 12px}
+.row{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.tag{font-size:12px;border-radius:6px;padding:1px 8px;background:var(--peach);color:var(--peachInk)}
+.tog{width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff}
+.tog.on{background:var(--mintInk)}.tog.on::after{inset-inline-start:21px}
+.sub{display:block;font-size:12px;color:var(--ink2)}
+/* Ask parts (shared engine) */
+.ph{border:1.5px dashed var(--primary);border-radius:16px;display:grid;place-items:center;text-align:center;color:var(--lavenderInk);background:color-mix(in srgb,var(--lavender) 45%,transparent);font:500 12px "IBM Plex Mono",monospace;padding:4px}
+.ttl{font-weight:700;font-size:24px;line-height:1.25;margin:0;letter-spacing:-.01em}
+.ul{list-style:none;margin:0;padding:0}
+.ul li{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:16px;line-height:1.35}
+.mk{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:13px;font-weight:700}
+.yes .mk{background:var(--mint);color:var(--mintInk)}
+.no .mk{background:var(--rose);color:var(--roseInk)}
+.noblk{display:flex;gap:12px;align-items:flex-start;background:var(--fieldBg);border-radius:16px;padding:10px 12px}
+.noblk .ph{width:52px;height:52px;flex:none;font-size:9px}
+.btns{display:flex;gap:10px}
+.btns.stack{flex-direction:column}
+.eq{flex:1;min-height:50px;border-radius:14px;border:1.5px solid var(--primary);background:var(--surface);color:var(--lavenderInk);font:inherit;font-weight:700;font-size:16px;cursor:pointer;padding:8px 12px;transition:transform 120ms}
+.eq:active{transform:scale(.96)}
+:root[data-theme=dark] .eq{color:var(--primary)}
+.eq:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+/* Phone A sheet */
+.sheetA{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;display:flex;flex-direction:column;max-height:88%;animation:up 420ms cubic-bezier(.32,.72,0,1)}
+.sheetA .body{overflow:auto;padding:22px 22px 8px;display:flex;flex-direction:column;gap:12px}
+.sheetA .foot,.fsB .foot,.cardC .foot{padding:12px 22px 28px;border-top:1px solid var(--line)}
+/* Phone B full screen */
+.fsB{position:absolute;inset:0;background:var(--canvas);display:flex;flex-direction:column;animation:fade 300ms}
+.fsB .body{overflow:auto;padding:16px 22px;display:flex;flex-direction:column;gap:14px;flex:1}
+.fsB .ttl{font-size:30px}
+.card2{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 14px}
+.hd{font-size:12px;font-weight:700;color:var(--ink2);margin:0 0 2px;text-transform:none}
+/* Phone C compact card */
+.cardC{position:absolute;inset-inline:16px;top:50%;transform:translateY(-50%);background:var(--surface);border-radius:24px;display:flex;flex-direction:column;max-height:86%;animation:fade 250ms}
+.cardC .body{overflow:auto;padding:18px 18px 6px;display:flex;flex-direction:column;gap:10px}
+.cardC .head{display:flex;gap:12px;align-items:center}
+.cardC .head .ph{width:72px;height:72px;flex:none}
+.cardC .ttl{font-size:20px}
+.xrow{display:flex;align-items:center;gap:10px;background:var(--fieldBg);border-radius:14px;padding:8px 10px;border:0;font:inherit;color:inherit;cursor:pointer;width:100%;text-align:start}
+.xrow .ph{width:36px;height:36px;font-size:8px}
+.xrow .chev{margin-inline-start:auto}
+.cardC .foot{padding:10px 18px 18px}
+/* Large text (iPhone SE, AX) */
+.lg .ttl{font-size:34px}.lg .ul li{font-size:25px}.lg .eq{font-size:24px;min-height:64px}
+.lg .hideLg{display:none!important}
+.lg .fsB .ttl{font-size:38px}
+/* system dialog */
+.sys{position:absolute;inset:0;background:rgba(0,0,0,.3);display:grid;place-items:center}
+.sys>div{width:270px;background:rgba(242,242,247,.96);color:#000;border-radius:14px;text-align:center;font-family:-apple-system,system-ui,sans-serif;overflow:hidden}
+.sys p{margin:0;padding:18px 16px;font-size:15px;font-weight:600}
+.sys .sb2{display:flex;border-top:1px solid #c6c6c8}.sys button{flex:1;border:0;background:none;padding:12px;font-size:16px;color:#007aff;cursor:pointer}
+.sys button+button{border-inline-start:1px solid #c6c6c8}
+.toast{position:absolute;inset-inline:16px;bottom:110px;background:var(--ink);color:var(--canvas);border-radius:12px;padding:8px 12px;font-size:12px;text-align:center}
+.reset{font:inherit;font-size:12px;margin-top:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:3px 10px;cursor:pointer}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes side{from{transform:translateX(var(--from))}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.sheetA,.fsB,.cardC,.drawerB,.cardA{animation:fade 200ms!important}}
+/* Portal */
+.desk{width:1120px;max-width:100%;overflow:auto;border-radius:12px;border:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.12)}
+.pf{position:relative;background:var(--canvas);color:var(--ink);min-height:640px;overflow:hidden}
+.pf.w375{width:375px;min-height:720px;border-radius:12px;border:1px solid var(--line)}
+.pchrome{display:flex;align-items:center;gap:14px;padding:14px 24px}
+.brand{font-weight:700;font-size:18px}
+.pill{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;margin-inline:auto}
+.pill span{padding:6px 14px;border-radius:999px;font-size:14px}.pill span.on{background:var(--lavender);color:var(--lavenderInk)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--peach);color:var(--peachInk);display:grid;place-items:center;font-weight:700}
+.w375 .pill{display:none}.w375 .pchrome{padding:12px 16px}
+.phome{padding:8px 32px 32px}.w375 .phome{padding:8px 16px}
+.phome h1{font-size:30px;margin:6px 0 18px}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:18px}.w375 .lanes{grid-template-columns:1fr}
+.lane{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px}
+.lane h2{font-size:15px;margin:0 0 4px;color:var(--ink2)}
+.lane .big{font:500 30px "IBM Plex Mono",monospace;margin-bottom:8px}
+.lr{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.num{font-family:"IBM Plex Mono",monospace;direction:ltr;unicode-bidi:isolate}
+.cardA{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:470px;max-width:calc(100% - 32px);background:var(--surface);border-radius:24px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;max-height:92%;animation:fade 250ms}
+.w375 .cardA{top:auto;bottom:16px;transform:translateX(-50%)}
+.pbody{overflow:auto;padding:24px;display:flex;flex-direction:column;gap:14px}
+.pfoot{padding:14px 24px 22px;border-top:1px solid var(--line)}
+.drawerB{position:absolute;top:0;bottom:0;inset-inline-end:0;width:390px;background:var(--surface);border-inline-start:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.10);display:flex;flex-direction:column;--from:100%;animation:side 420ms cubic-bezier(.32,.72,0,1)}
+[dir=rtl] .drawerB{--from:-100%}
+.w375 .drawerB{top:auto;width:auto;inset-inline-start:0;max-height:85%;border-radius:24px 24px 0 0;border-inline-start:0;border-top:1px solid var(--line);animation:up 420ms cubic-bezier(.32,.72,0,1)}
+.withDrawer .phome{margin-inline-end:390px}.w375.withDrawer .phome{margin-inline-end:0}
+.stepC{max-width:720px;margin:10px auto 40px;background:var(--surface);border:1px solid var(--line);border-radius:28px;display:flex;flex-direction:column}
+.w375 .stepC{margin:8px 12px;border-radius:22px}
+.stepC .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}.w375 .stepC .cols{grid-template-columns:1fr}
+.stepC .ttl{font-size:32px}
+.ann{font-size:12px;color:var(--ink2);max-width:420px}
+.ann b{color:var(--ink)}
+.youp{max-width:420px;margin:20px auto}
+@media (max-width:900px){.alts{grid-template-columns:1fr}}
+@media (max-width:440px){.phone.p390,.phone.pse{transform:scale(.86);transform-origin:top left;margin-bottom:-110px}}
+</style>
+</head>
+<body>
+<header class="ctl" id="ctl"></header>
+<main class="wrap">
+  <p class="note" id="intro"></p>
+  <section class="surface">
+    <h2>Phone</h2>
+    <div class="alts" id="palts"></div>
+    <div class="frames" id="pframes"></div>
+  </section>
+  <section class="surface">
+    <h2>Portal</h2>
+    <div class="alts" id="walts"></div>
+    <div id="wframes"></div>
+  </section>
+</main>
+<script>
+const S={pa:'A',wa:'B',ask:'usage',lang:'ar',theme:'light',st:'first',ans:{},xopen:false,sys:null};
+const C={
+en:{usage:{title:'Share usage counts?',t:['When you save something','The entry’s currency','App version and language','Device type and system'],n:['Anything you type','Amounts, names, contacts','Your location','Who you are'],acc:'Share',dec:'Don’t share'},
+desk:{title:'Alerts about unclaimed accounts?',t:['This phone’s alert address','At most once daily','How many clients wait'],n:['Client names','Amounts','Ads or offers'],acc:'Turn on alerts',dec:'No alerts'},
+inc:'Included',never:'Never included',items:'items',
+bg:{prof:'Haddad Accounting',exp:'Expense',cats:['Fuel','Coffee','Office','Parking'],save:'Save',clients:'Clients',unc:'Not claimed yet',cl:['Sami Khoury','Nour Bakery','Lina Haddad'],settings:'Settings',privacy:'Privacy',usageTog:'Share usage counts',deskTog:'Unclaimed-account alerts',off:'Off',on:'On',pending:'Waiting for connection',nav:['Home','Payments','Expenses','Clients','Reports'],hi:'Good morning, Rania',owed:'Owed to you',issue:'To issue',rows:[['Sami Khoury','1,200','2 Dec'],['Nazareth Print House','380','29 Nov'],['Lina Haddad','2,770','24 Nov']],irows:[['Nour Bakery','640'],['Abu Salem Garage','1,150']],app:'App',sysT:'“MTB3A” Would Like to Send You Notifications',sysN:'Don’t Allow',sysY:'Allow',ans:'Answered',brand:'MTB3A'}},
+ar:{usage:{title:'هل تشارك إحصاءات الاستخدام؟',t:['متى تحفظ قيدًا','عملة القيد','إصدار التطبيق ولغته','نوع الجهاز ونظامه'],n:['أي شيء تكتبه','المبالغ والأسماء وجهات الاتصال','موقعك','هويتك'],acc:'مشاركة',dec:'عدم المشاركة'},
+desk:{title:'هل نُعلمك بالحسابات غير المستلَمة؟',t:['عنوان التنبيهات لهذا الجهاز','مرة يوميًا كحدّ أقصى','عدد العملاء المنتظرين'],n:['أسماء العملاء','المبالغ','إعلانات أو عروض'],acc:'تفعيل التنبيهات',dec:'بدون تنبيهات'},
+inc:'يشمل',never:'لا يشمل أبدًا',items:'عناصر',
+bg:{prof:'مكتب حداد للمحاسبة',exp:'مصروف',cats:['وقود','قهوة','مكتب','موقف'],save:'حفظ',clients:'العملاء',unc:'لم يستلم بعد',cl:['سامي خوري','مخبز نور','لينا حداد'],settings:'الإعدادات',privacy:'الخصوصية',usageTog:'مشاركة إحصاءات الاستخدام',deskTog:'تنبيهات الحسابات غير المستلَمة',off:'متوقفة',on:'مفعّلة',pending:'بانتظار الاتصال',nav:['الرئيسية','الدفعات','المصروفات','العملاء','التقارير'],hi:'صباح الخير، رانية',owed:'مستحق لك',issue:'للإصدار',rows:[['سامي خوري','1,200','2 كانون الأول'],['مطبعة الناصرة','380','29 تشرين الثاني'],['لينا حداد','2,770','24 تشرين الثاني']],irows:[['مخبز نور','640'],['كراج أبو سالم','1,150']],app:'التطبيق',sysT:'يود «متابعة» إرسال إشعارات إليك',sysN:'عدم السماح',sysY:'السماح',ans:'تمت الإجابة',brand:'متابعة'}},
+he:{usage:{title:'לשתף נתוני שימוש?',t:['מתי נשמרת רשומה','מטבע הרשומה','גרסת האפליקציה והשפה','סוג המכשיר ומערכת ההפעלה'],n:['כל מה שמקלידים','סכומים, שמות ואנשי קשר','המיקום','הזהות שלכם'],acc:'שיתוף',dec:'לא לשתף'},
+desk:{title:'התראות על חשבונות שטרם נתקבלו?',t:['כתובת ההתראות של המכשיר','פעם ביום לכל היותר','כמה לקוחות ממתינים'],n:['שמות לקוחות','סכומים','פרסומות או מבצעים'],acc:'הפעלת התראות',dec:'בלי התראות'},
+inc:'כולל',never:'לעולם לא כולל',items:'פריטים',
+bg:{prof:'חדאד הנהלת חשבונות',exp:'הוצאה',cats:['דלק','קפה','משרד','חניה'],save:'שמירה',clients:'לקוחות',unc:'טרם נתקבל',cl:["סאמי ח'ורי",'מאפיית נור','לינא חדאד'],settings:'הגדרות',privacy:'פרטיות',usageTog:'שיתוף נתוני שימוש',deskTog:'התראות על חשבונות שטרם נתקבלו',off:'כבוי',on:'פעיל',pending:'ממתין לחיבור',nav:['בית','תשלומים','הוצאות','לקוחות','דוחות'],hi:'בוקר טוב, ראניה',owed:'חייבים לך',issue:'להפקה',rows:[["סאמי ח'ורי",'1,200','2 בדצמ׳'],['דפוס נצרת','380','29 בנוב׳'],['לינא חדאד','2,770','24 בנוב׳']],irows:[['מאפיית נור','640'],["מוסך אבו סאלם",'1,150']],app:'אפליקציה',sysT:'‏"MTB3A" מבקשת לשלוח אליך עדכונים',sysN:'אל תאפשר',sysY:'אפשר',ans:'נענה',brand:'MTB3A'}}};
+const PALT={A:{n:'A · Sheet with both lists',rec:1,th:'Today’s place and rule (sheet over Capture, only an answer closes it), now with picture, ✓ list, ✗ block with the motif, two equal buttons pinned.',best:'Keypad stays in sight; same pattern as App Lock’s nudge; scrolls at AX sizes.',cost:'Tight on SE with the picture (hidden at large text).',from:'Apple Analytics screen + App Store privacy labels'},
+B:{n:'B · Full-screen step',th:'The ask is its own page between sign-in and Capture: big picture, display title, lists in two cards.',best:'Most room at the largest text; calm onboarding feel.',cost:'Hides Capture, the reason they came; a small question looks big; one more first-run screen.',from:'Monzo / Signal permission pre-prompts'},
+C:{n:'C · Compact card, ✗ behind a row',th:'A centred card: small picture beside the title, ✓ list, one row with the motif that expands the ✗ list in place.',best:'Smallest footprint; fits SE without scrolling at default text.',cost:'The reassurance (✗) is one tap away: the thing that failed when hidden in a body; expanding is an extra decision.',from:'WhatsApp’s encryption row'}};
+const WALT={A:{n:'A · Centered card',th:'A modal dialog over Home with a scrim.',best:'Unmistakable, the familiar consent form; clean focus trap.',cost:'Reverses B1; Esc can’t close it (no default answer); Home blocked while open.',from:'iOS ATT sheet; cookie dialogs'},
+B:{n:'B · Drawer',rec:1,th:'A non-modal panel from the inline-end edge (left in ar/he), no scrim; Home stays usable; stays until answered.',best:'Keeps B1’s spirit (never blocks); room for both lists; no focus trap, a labelled region.',cost:'Easier to leave unanswered while working; on 375 px it becomes a bottom panel.',from:'GOV.UK cookie banner (equal, non-blocking) + Apple privacy labels'},
+C:{n:'C · Full-page step',th:'A page between sign-in and Home: picture, title, the two lists side by side.',best:'No layout conflict; best at 200% zoom; lists side by side read fastest.',cost:'An extra step on the way to work; feels like a gate (deep links bypass it).',from:'Monzo onboarding steps'}};
+const STATES={first:'First ask',reask:'Re-ask v2',offline:'Offline answer pending',large:'Largest text, iPhone SE'};
+const L=()=>C[S.lang];const dir=()=>S.lang==='en'?'ltr':'rtl';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function ctl(){const g=(lab,key,opts)=>`<div class="grp" role="group" aria-label="${lab}"><span>${lab}</span>${Object.entries(opts).map(([v,t])=>`<button aria-pressed="${S[key]===v}" data-k="${key}" data-v="${v}">${t}</button>`).join('')}</div>`;
+document.getElementById('ctl').innerHTML=`<h1>MUT-1110 consent asks</h1>`+g('Phone','pa',{A:'A',B:'B',C:'C'})+g('Portal','wa',{A:'A',B:'B',C:'C'})+g('Ask','ask',{usage:'Usage',desk:'Notifications'})+g('Lang','lang',{ar:'عربي',en:'EN',he:'עב'})+g('Theme','theme',{light:'Light',dark:'Dark'})+g('State','st',STATES);}
+function altCards(id,A,key){document.getElementById(id).innerHTML=Object.entries(A).map(([k,a])=>`<div class="alt" role="button" tabindex="0" aria-pressed="${S[key]===k}" data-k="${key}" data-v="${k}"><b>${a.n}${a.rec?'<span class="rec">Recommended</span>':''}</b>${a.th}<dl><dt>Best at</dt><dd>${a.best}</dd><dt>Costs</dt><dd>${a.cost}</dd><dt>Learns from</dt><dd>${a.from}</dd></dl></div>`).join('');}
+function lists(q,opt={}){const l=L();const li=(arr,cls,m)=>`<ul class="ul ${cls}" aria-label="${l[cls==='yes'?'inc':'never']}${S.lang==='ar'?'، ':', '}${arr.length} ${l.items}">${arr.map(x=>`<li><span class="mk" aria-hidden="true">${m}</span>${esc(x)}</li>`).join('')}</ul>`;
+const yes=li(q.t,'yes','✓'),no=li(q.n,'no','✕');
+if(opt.cards)return `<div class="${opt.cols?'cols':''}" style="display:${opt.cols?'grid':'flex'};flex-direction:column;gap:12px"><div class="card2">${yes}</div><div class="card2 noblk" style="background:var(--fieldBg)"><div class="ph hideLg" aria-hidden="true">CD-3<br>never-taken motif</div>${no}</div></div>`;
+if(opt.collapse)return yes+`<button class="xrow" data-x="1" aria-expanded="${S.xopen}"><span class="ph" aria-hidden="true">CD-3</span><span>${l.never} · ${q.n.length}</span><span class="chev" aria-hidden="true">${S.xopen?'▴':'▾'}</span></button>`+(S.xopen?`<div class="noblk">${no}</div>`:'');
+return yes+`<div class="noblk"><div class="ph hideLg" aria-hidden="true">CD-3<br>never-taken motif</div>${no}</div>`;}
+function btns(q,stack,where){return `<div class="btns ${stack?'stack':''}"><button class="eq" data-ans="acc" data-w="${where}">${esc(q.acc)}</button><button class="eq" data-ans="dec" data-w="${where}">${esc(q.dec)}</button></div>`;}
+function illo(h,w){return `<div class="ph hideLg" style="height:${h}px;${w?'width:'+w+'px;':''}" aria-hidden="true">${S.ask==='usage'?'CD-1 usage':'CD-2 notifications'}<br>illustration</div>`;}
+function phoneBg(){const b=L().bg;
+if(S.st==='offline'){return `<div class="list"><h3>${b.settings}</h3><div class="hd" style="padding:0 4px 6px">${b.privacy}</div>${S.ask==='usage'?`<div class="row"><span>${b.usageTog}<span class="sub">${b.pending}</span></span><span class="tog on"></span></div>`:`<div class="row"><span>${b.deskTog}<span class="sub">${b.pending}</span></span><span>${b.on} ›</span></div>`}</div>`;}
+if(S.ask==='desk'){return `<div class="list"><h3>${b.clients}</h3>${b.cl.map((n,i)=>`<div class="row"><span>${n}</span>${i===0?`<span class="tag">${b.unc}</span>`:''}</div>`).join('')}</div>`;}
+return `<div class="cap-top"><span class="chip">${b.prof} ▾</span><span class="chip">☰</span></div><div class="amt"><small>${b.exp}</small><span class="fig">₪ 0</span></div><div class="cats">${b.cats.map(c=>`<span class="chip">${c}</span>`).join('')}</div><div class="keys">${['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(k=>`<div>${k}</div>`).join('')}</div><div class="savebar"><div>${b.save}</div></div>`;}
+function phoneAsk(id,lg){const q=L()[S.ask];const a=S.pa;const stack=lg||(S.lang!=='en'&&S.ask==='desk'&&id==='se');
+if(a==='A')return `<div class="scrim"></div><div class="sheetA" role="dialog" aria-modal="true" aria-labelledby="t-${id}"><div class="body">${illo(lg?0:120)}<h2 class="ttl" id="t-${id}">${esc(q.title)}</h2>${lists(q)}</div><div class="foot">${btns(q,stack,id)}</div></div>`;
+if(a==='B')return `<div class="fsB" role="dialog" aria-labelledby="t-${id}"><div class="sb"><span>9:41</span><span>●●● 100</span></div><div class="body">${illo(id==='se'?150:220)}<h2 class="ttl" id="t-${id}">${esc(q.title)}</h2>${lists(q,{cards:1})}</div><div class="foot">${btns(q,stack,id)}</div></div>`;
+return `<div class="scrim"></div><div class="cardC" role="dialog" aria-modal="true" aria-labelledby="t-${id}"><div class="body"><div class="head">${illo(72,72)}<h2 class="ttl" id="t-${id}">${esc(q.title)}</h2></div>${lists(q,{collapse:1})}</div><div class="foot">${btns(q,true,id)}</div></div>`;}
+function sysDlg(id){const b=L().bg;return `<div class="sys"><div><p>${b.sysT}</p><div class="sb2"><button data-sys="n" data-w="${id}">${b.sysN}</button><button data-sys="y" data-w="${id}">${b.sysY}</button></div></div></div>`;}
+function phone(id,cls,lg){const b=L().bg;let over='';
+const showAsk=S.st!=='offline'&&!(S.st==='reask'&&S.ask==='desk')&&!S.ans[id];
+if(showAsk)over=phoneAsk(id,lg);else if(S.sys===id)over=sysDlg(id);else if(S.ans[id])over=`<div class="toast">${b.ans}: ${esc(S.ans[id])}</div>`;
+return `<div><p class="fcap">${cls==='p390'?'iPhone 16 · 390×844':'iPhone SE · 375×667'}${lg?' · largest accessibility text':''}</p><div class="phone ${cls} ${lg?'lg':''} app-${S.lang}" dir="${dir()}" lang="${S.lang}"><div class="scr"><div class="sb"><span>9:41</span><span>●●● 100</span></div>${phoneBg()}</div>${over}</div>${S.ans[id]||S.sys===id?`<button class="reset" data-reset="${id}">Show the ask again</button>`:''}</div>`;}
+function phoneNote(){const st=S.st,a=S.ask;
+if(st==='reask'&&a==='desk')return 'Notifications are never re-asked: a decline or a system denial is final on this device. Background shown without an ask.';
+if(st==='reask')return 'Re-ask v2 is the same screen and copy as the first ask (no “we changed this” line). Shown once to a prompt or legacy v1 “no”; a v1 yes or a deliberate Settings/You “off” never sees it.';
+if(st==='offline')return 'Answered offline: the ask closed at once, as online. Only Settings shows the status until the answer reaches the server. No banner on Capture.';
+if(st==='large')return 'iPhone SE at the largest accessibility size: illustration and motif hidden (decorative), lists scroll inside, buttons stacked in the same style and pinned. The 390 frame stays at default size for comparison.';
+return a==='usage'?'First ask over Capture, after App Lock’s nudge and before the passkey suggestion. Tap an answer to see it close.':'Accountant’s first client sheet just closed. “Turn on alerts” then shows the system dialog.';}
+function portal(w){const b=L().bg;const q=L().usage;const narrow=w===375;const id='w'+w;
+let main=`<div class="phome"><h1>${b.hi}</h1><div class="lanes"><div class="lane"><h2>${b.owed}</h2><div class="big num">₪ 4,350</div>${b.rows.map(r=>`<div class="lr"><span>${r[0]}<span class="sub">${r[2]}</span></span><span class="num">₪ ${r[1]}</span></div>`).join('')}</div><div class="lane"><h2>${b.issue}</h2>${b.irows.map(r=>`<div class="lr"><span>${r[0]}</span><span class="num">₪ ${r[1]}</span></div>`).join('')}</div></div></div>`;
+let over='',cls='';
+const showAsk=S.ask==='usage'&&S.st!=='offline'&&!S.ans[id];
+if(S.ask==='usage'&&S.st==='offline'){main=`<div class="youp"><div class="lane"><h2>${b.app}</h2><div class="lr" style="border:0;align-items:center"><span>${b.usageTog}<span class="sub">${b.pending}</span></span><span class="tog on"></span></div></div></div>`;}
+if(showAsk){const stack=narrow||S.st==='large';
+if(S.wa==='A')over=`<div class="scrim"></div><div class="cardA" role="dialog" aria-modal="true" aria-labelledby="t-${id}"><div class="pbody">${illo(narrow?110:140)}<h2 class="ttl" id="t-${id}">${esc(q.title)}</h2>${lists(q)}</div><div class="pfoot">${btns(q,stack,id)}</div></div>`;
+if(S.wa==='B'){cls='withDrawer';over=`<aside class="drawerB" aria-labelledby="t-${id}"><div class="pbody">${illo(narrow?110:170)}<h2 class="ttl" id="t-${id}">${esc(q.title)}</h2>${lists(q)}</div><div class="pfoot">${btns(q,stack,id)}</div></aside>`;}
+if(S.wa==='C')main=`<div class="stepC" role="main" aria-labelledby="t-${id}"><div class="pbody">${illo(narrow?130:200)}<h1 class="ttl" id="t-${id}">${esc(q.title)}</h1>${lists(q,{cards:1,cols:!narrow})}</div><div class="pfoot">${btns(q,stack,id)}</div></div>`;}
+const nav=`<div class="pchrome"><span class="brand">${b.brand}</span><div class="pill">${b.nav.map((n,i)=>`<span class="${i===0&&!(showAsk&&S.wa==='C')?'on':''}">${n}</span>`).join('')}</div><span class="av">ر</span></div>`;
+const z=narrow&&S.st==='large'?'style="font-size:130%"':'';
+return `<div class="pf ${narrow?'w375':''} ${cls} app-${S.lang} ${narrow&&S.st==='large'?'lg':''}" dir="${dir()}" lang="${S.lang}" ${z}>${nav}${main}${over}${S.ans[id]?`<div class="toast">${b.ans}: ${esc(S.ans[id])}</div>`:''}</div>${S.ans[id]?`<button class="reset" data-reset="${id}">Show the ask again</button>`:''}`;}
+function portalNote(){if(S.ask==='desk')return 'Notifications are phone only (device scope, no web push): the portal shows no ask. Home shown as is.';
+if(S.st==='offline')return 'Answered offline: the ask closed; You › App shows the toggle with “Waiting for connection” until it reaches the server.';
+if(S.st==='reask')return 'Re-ask v2: identical to the first ask, shown once to a prompt or legacy v1 “no”. A deliberate “off” on You › App is final.';
+if(S.st==='large')return '375 px view at 130% text: buttons stacked, same style; no horizontal scroll.';
+return 'Shown on Home only, the first Home after sign-in. A deep link (e.g. /clients/…) opens with no ask; it waits for the next Home. '+(S.wa==='A'?'Focus trapped; Esc does nothing.':S.wa==='B'?'No scrim, no focus trap: a labelled region; Home stays usable.':'A page, not an overlay; Home follows the answer.');}
+function render(){document.documentElement.dataset.theme=S.theme;ctl();altCards('palts',PALT,'pa');altCards('walts',WALT,'wa');
+document.getElementById('intro').innerHTML=`<b>Pending Basel:</b> pick a phone alternative (Q2) and a portal alternative (Q3). Both buttons are the same component in every alternative (B2). Illustration slots are placeholders for Claude Design (CD-1 usage, CD-2 notifications, CD-3 never-taken motif). Fonts are stand-ins (IBM Plex) for Thmanyah. State: <b>${STATES[S.st]}</b>.`;
+document.getElementById('pframes').innerHTML=phone('p390','p390',false)+phone('se','pse',S.st==='large')+`<p class="ann"><b>${STATES[S.st]}.</b> ${phoneNote()}</p>`;
+document.getElementById('wframes').innerHTML=`<p class="ann" style="max-width:none;margin-bottom:8px"><b>${STATES[S.st]}.</b> ${portalNote()}</p><div class="frames"><div><p class="fcap">Desktop · 1120 px</p><div class="desk">${portal(1120)}</div></div><div><p class="fcap">375 px</p>${portal(375)}</div></div>`;}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-k],[data-ans],[data-reset],[data-x],[data-sys]');if(!t)return;
+if(t.dataset.k){S[t.dataset.k]=t.dataset.v;S.ans={};S.sys=null;S.xopen=false;}
+else if(t.dataset.x){S.xopen=!S.xopen;}
+else if(t.dataset.ans){const w=t.dataset.w;const q=L()[w.startsWith('w')?'usage':S.ask];const lab=t.dataset.ans==='acc'?q.acc:q.dec;
+if(S.ask==='desk'&&t.dataset.ans==='acc'&&!w.startsWith('w')){S.ans[w]=lab;S.sys=w;}
+else S.ans[w]=lab;}
+else if(t.dataset.sys){const b=L().bg;S.ans[t.dataset.w]=(t.dataset.sys==='y'?b.sysY:b.sysN)+' · '+b.deskTog+': '+(t.dataset.sys==='y'?b.on:b.off);S.sys=null;}
+else if(t.dataset.reset){delete S.ans[t.dataset.reset];S.sys=null;}
+render();});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('alt')){e.preventDefault();e.target.click();}});
+render();
+</script>
+</body>
+</html>

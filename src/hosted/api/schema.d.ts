@@ -30235,6 +30235,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consent answers per consent, version and surface: yes, no and the yes rate (MUT-1112)
+         * @description Cumulative answers to each consent ask since it was counted, one row per consent, answerable version (newest first) and surface, zeros included. A count under 5 is null (show "<5"), and so is the yes rate whenever either count is. No person and no time is stored. Additive since 1.250.0-mut1112.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorConsents"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/accounts/{userId}/accountant-provisioning": {
         parameters: {
             query?: never;
@@ -33882,6 +33948,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your consents: each one’s current version, your answer and whether to ask you (MUT-1112)
+         * @description Every person-scope consent of the catalog, in catalog order. `answer` is your latest answer under any version (null when never answered); `ask` says whether a client asks you now. A yes is never asked again; a "no" given to the ask under an older version is asked once more; a "no" from Settings or You, or under the current version, is final. GET /v1/me carries the same list as `consents`. Additive since 1.250.0-mut1112.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your consents */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/consents/{consentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer a consent (MUT-1112)
+         * @description Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Required for a device-scope consent. */
+                    "idempotency-key"?: string;
+                };
+                path: {
+                    consentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnswerConsentRequest"];
+                };
+            };
+            responses: {
+                /** @description The consent now (person scope) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentState"];
+                    };
+                };
+                /** @description Taken in (device scope): nothing about you is kept */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConsentCounted"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: no such consent */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description OPERATION_IN_PROGRESS: the same Idempotency-Key is still running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, IDEMPOTENCY_KEY_REQUIRED or IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/receipt-ai": {
         parameters: {
             query?: never;
@@ -35967,6 +36192,7 @@ export interface components {
                 soloTrialOffer: boolean;
             };
             receiptAi?: components["schemas"]["ReceiptAi"];
+            consents?: components["schemas"]["ConsentState"][];
         };
         /** @enum {string} */
         UserLocale: "en" | "ar" | "he";
@@ -36135,6 +36361,19 @@ export interface components {
                  */
                 resetsOn: string;
             } | null;
+        };
+        ConsentState: {
+            /** @example usage_analytics */
+            id: string;
+            version: number;
+            answer: {
+                version: number;
+                /** @enum {string} */
+                choice: "yes" | "no";
+                /** Format: date-time */
+                answeredAt: string;
+            } | null;
+            ask: boolean;
         };
         ErrorEnvelope: {
             error: {
@@ -42795,6 +43034,19 @@ export interface components {
             /** Format: date-time */
             stepUpUntil: string | null;
         };
+        OperatorConsents: {
+            minShown: number;
+            rows: {
+                consentId: string;
+                version: number;
+                current: boolean;
+                /** @enum {string} */
+                surface: "ios" | "android" | "portal";
+                yes: number | null;
+                no: number | null;
+                yesRate: number | null;
+            }[];
+        };
         OperatorProvisionedAccounts: {
             items: {
                 /** Format: uuid */
@@ -43604,6 +43856,22 @@ export interface components {
             /** @enum {string} */
             id: "client" | "expense" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
             done: boolean;
+        };
+        ConsentList: {
+            consents: components["schemas"]["ConsentState"][];
+        };
+        ConsentCounted: {
+            id: string;
+            counted: boolean;
+        };
+        AnswerConsentRequest: {
+            version: number;
+            /** @enum {string} */
+            choice: "yes" | "no";
+            /** @enum {string} */
+            source: "prompt" | "settings" | "legacy";
+            /** @enum {string} */
+            surface: "ios" | "android" | "portal";
         };
         SetReceiptAiRequest: {
             on: boolean;

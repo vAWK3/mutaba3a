@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.250.0-mut612
+  version: 1.251.0-mut612
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -418,6 +418,10 @@ components:
             - soloTrialOffer
         receiptAi:
           $ref: "#/components/schemas/ReceiptAi"
+        consents:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsentState"
       required:
         - user
         - profiles
@@ -913,6 +917,43 @@ components:
         - available
         - offer
         - cap
+    ConsentState:
+      type: object
+      properties:
+        id:
+          type: string
+          example: usage_analytics
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        answer:
+          type: object
+          nullable: true
+          properties:
+            version:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+            choice:
+              type: string
+              enum:
+                - yes
+                - no
+            answeredAt:
+              type: string
+              format: date-time
+          required:
+            - version
+            - choice
+            - answeredAt
+        ask:
+          type: boolean
+      required:
+        - id
+        - version
+        - answer
+        - ask
     ErrorEnvelope:
       type: object
       properties:
@@ -18445,6 +18486,56 @@ components:
         - to
         - routes
         - stepUpUntil
+    OperatorConsents:
+      type: object
+      properties:
+        minShown:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              consentId:
+                type: string
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+              current:
+                type: boolean
+              surface:
+                type: string
+                enum:
+                  - ios
+                  - android
+                  - portal
+              yes:
+                type: integer
+                nullable: true
+                minimum: 0
+              no:
+                type: integer
+                nullable: true
+                minimum: 0
+              yesRate:
+                type: number
+                nullable: true
+                minimum: 0
+                maximum: 1
+            required:
+              - consentId
+              - version
+              - current
+              - surface
+              - yes
+              - no
+              - yesRate
+      required:
+        - minShown
+        - rows
     OperatorProvisionedAccounts:
       type: object
       properties:
@@ -20673,6 +20764,55 @@ components:
       required:
         - id
         - done
+    ConsentList:
+      type: object
+      properties:
+        consents:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConsentState"
+      required:
+        - consents
+    ConsentCounted:
+      type: object
+      properties:
+        id:
+          type: string
+        counted:
+          type: boolean
+      required:
+        - id
+        - counted
+    AnswerConsentRequest:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        choice:
+          type: string
+          enum:
+            - yes
+            - no
+        source:
+          type: string
+          enum:
+            - prompt
+            - settings
+            - legacy
+        surface:
+          type: string
+          enum:
+            - ios
+            - android
+            - portal
+      required:
+        - version
+        - choice
+        - source
+        - surface
+      additionalProperties: false
     SetReceiptAiRequest:
       type: object
       properties:
@@ -42408,6 +42548,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/consents:
+    get:
+      tags:
+        - Operator
+      summary: "Consent answers per consent, version and surface: yes, no and the yes rate (MUT-1112)"
+      description: Cumulative answers to each consent ask since it was counted, one row per consent, answerable version (newest first) and surface, zeros included. A count under 5 is null (show "<5"), and so is the yes rate whenever either count is. No person and no time is stored. Additive since 1.250.0-mut1112.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorConsents"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/accounts/{userId}/accountant-provisioning:
     get:
       tags:
@@ -44522,6 +44695,110 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/consents:
+    get:
+      tags:
+        - Sessions
+      summary: "Your consents: each one’s current version, your answer and whether to ask you (MUT-1112)"
+      description: Every person-scope consent of the catalog, in catalog order. `answer` is your latest answer under any version (null when never answered); `ask` says whether a client asks you now. A yes is never asked again; a "no" given to the ask under an older version is asked once more; a "no" from Settings or You, or under the current version, is final. GET /v1/me carries the same list as `consents`. Additive since 1.250.0-mut1112.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Your consents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentList"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/consents/{consentId}:
+    put:
+      tags:
+        - Sessions
+      summary: Answer a consent (MUT-1112)
+      description: "Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 48
+            example: usage_analytics
+          required: true
+          name: consentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Required for a device-scope consent.
+          required: false
+          description: Required for a device-scope consent.
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerConsentRequest"
+      responses:
+        "200":
+          description: The consent now (person scope)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentState"
+        "202":
+          description: "Taken in (device scope): nothing about you is kept"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsentCounted"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: no such consent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "OPERATION_IN_PROGRESS: the same Idempotency-Key is still running"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, IDEMPOTENCY_KEY_REQUIRED or IDEMPOTENCY_KEY_REUSED
           content:
             application/json:
               schema:

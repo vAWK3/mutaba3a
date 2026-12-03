@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-03 — Consent engine, server half: versioned consent catalog, answers kept with the account, anonymous counts (MUT-1112, epic MUT-1110, API 1.250.0-mut1112, ADR-386) — UNTESTED (no vitest run; pure-module checks only)
+**Why:** every consent ask was one-off text and its answer lived only on the device, so phone and portal asked separately, sign-out forgot it and the yes rate was unknowable. **Migration `20261203150000_mut1112_consent`** (additive: enum `ConsentChoice`, tables `consent_answers` and `consent_counts`). **Production deploy waits for MUT-1116** (privacy policy wording).
+- **Catalog:** `server/src/consent/catalog.json` (usage_analytics v2, history [1], person; notifications_desk v1, device), validated at boot (`catalog.ts`); sha256 pinned in `scripts/__tests__/consent-catalog.test.ts` with the shared re-ask case table. `docs/consent/README.md`.
+- **Rules:** pure `shouldAsk` (`consent/rules.ts`) against `consent/__tests__/fixtures/reask-cases.json` (the phone copies both, MUT-1113).
+- **API:** `GET /v1/me/consents`, `PUT /v1/me/consents/{consentId}`, `consents` on `GET /v1/me`, `GET /v1/operator/consents` (counts under 5 hidden). Store `consents` (memory + Postgres, contract tests); purge drops answers, keeps counts.
+- **Deviations from the plan:** the notifications string ids are `desk.*` (copy deck keys `consentDesk*`), the usage ✓ list has 4 items (copy deck); a device-scope answer answers 202 `{id, counted}` rather than 204 (an Idempotency-Key replay returns JSON); the records file is unchanged and the portal adds `consents.json` to its zip (MUT-1115); ADR number 382 (380 and 381 taken).
 ## 2026-12-03 — Past ECB rates for the books check (MUT-1093, epic MUT-1055, API 1.246.0-mut1093) — UNTESTED
 - `FxDailyRate` (migration `20261203100000_mut1093_fx_daily_rate`, additive): the ECB's USD and ILS per 1 EUR on a past day, kept for ever, with the day asked for and the day published (weekends, TARGET holidays); `fxDaily.get/put` on both stores.
 - `server/src/fx-history.ts`: `rateOn(deps, date, from, to)` (table first, else Frankfurter `/{date}`, JOD through its USD peg, null never a guess, today and yesterday not stored) and `prefetchRates(deps, pairs, {budgetMs})` (one call per day, 4 at a time, a time budget, never throws). Internal: no route; `/v1/fx-rates` is unchanged.

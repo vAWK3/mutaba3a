@@ -1642,6 +1642,64 @@ export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 
  * consent version, own cap not reached). `cap`: their own AI reads this Asia/Jerusalem month against their own plan's
  * cap; null without a paid plan of their own.
  */
+/**
+ * MUT-1112 (epic MUT-1110, ADR-386): one person-scope consent of the catalog, as the person stands with it. `version`
+ * is the catalog's current version; `answer` the person's latest (any version), null when never answered; `ask` whether
+ * a client asks it now (the re-ask rules: a yes is never asked again; a prompt "no" under an older version is asked
+ * once more; a no from Settings or You, or under the current version, is final).
+ */
+export const ConsentStateSchema = z
+  .object({
+    id: z.string().openapi({ example: 'usage_analytics' }),
+    version: z.number().int().positive(),
+    answer: z
+      .object({
+        version: z.number().int().positive(),
+        choice: z.enum(['yes', 'no']),
+        answeredAt: z.string().datetime(),
+      })
+      .nullable(),
+    ask: z.boolean(),
+  })
+  .openapi('ConsentState');
+
+export const ConsentListSchema = z.object({ consents: z.array(ConsentStateSchema) }).openapi('ConsentList');
+
+/** MUT-1112: a device-scope answer, taken in with no person kept: whether it was counted (a prompt answer is; Settings is not). */
+export const ConsentCountedSchema = z.object({ id: z.string(), counted: z.boolean() }).openapi('ConsentCounted');
+
+/** MUT-1112: one answer to a consent ask. `legacy` is a version-1 answer a device kept from before the engine, sent once. */
+export const AnswerConsentRequestSchema = z
+  .object({
+    version: z.number().int().positive(),
+    choice: z.enum(['yes', 'no']),
+    source: z.enum(['prompt', 'settings', 'legacy']),
+    surface: z.enum(['ios', 'android', 'portal']),
+  })
+  .strict()
+  .openapi('AnswerConsentRequest');
+
+/**
+ * MUT-1112: Operator › Consents. Cumulative prompt answers per consent, version and surface. A count under 5 is null
+ * (shown as "<5"), and so is `yesRate` whenever either count is hidden, so no small group can be told apart.
+ */
+export const OperatorConsentsSchema = z
+  .object({
+    minShown: z.number().int().positive(),
+    rows: z.array(
+      z.object({
+        consentId: z.string(),
+        version: z.number().int().positive(),
+        current: z.boolean(),
+        surface: z.enum(['ios', 'android', 'portal']),
+        yes: z.number().int().nonnegative().nullable(),
+        no: z.number().int().nonnegative().nullable(),
+        yesRate: z.number().min(0).max(1).nullable(),
+      }),
+    ),
+  })
+  .openapi('OperatorConsents');
+
 export const ReceiptAiSchema = z
   .object({
     on: z.boolean(),
@@ -1774,6 +1832,12 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
+    /**
+     * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
+     * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
+     * since 1.250.0-mut1112.
+     */
+    consents: z.array(ConsentStateSchema).optional(),
   })
   .openapi('Me');
 
