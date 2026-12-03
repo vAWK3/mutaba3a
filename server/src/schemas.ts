@@ -1420,6 +1420,19 @@ export const OwnerInviteSchema = z
   })
   .openapi('OwnerInvite');
 
+/** MUT-834: a handover waiting on the signed-in co-owner's answer (/v1/me `handoverOffers`). */
+export const HandoverOfferSchema = z
+  .object({
+    inviteId: z.string().uuid(),
+    profileId: z.string().uuid(),
+    profileName: z.string(),
+    /** The main owner asking; null when they have no display name (show `fromEmail`). */
+    fromName: z.string().nullable(),
+    fromEmail: z.string().nullable(),
+    expiresAt: z.string().datetime(),
+  })
+  .openapi('HandoverOffer');
+
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
 export const HostedProfileSchema = z
   .object({
@@ -1930,6 +1943,12 @@ export const MeSchema = z
      * accountant access off. Additive since 1.100.0-mut559.
      */
     clients: z.array(AccountantClientSchema).optional(),
+    /**
+     * MUT-834 (Q2 = B): the handovers waiting on this person's answer, oldest first: a main owner asked them, a co-owner,
+     * to take a profile over (POST /v1/owner-invites/{inviteId}/accept-handover or decline-handover). Absent when there
+     * are none or owner invites are off; never in a delegated Me. Additive since 1.282.0-mut834.
+     */
+    handoverOffers: z.array(HandoverOfferSchema).optional(),
     /**
      * MUT-565 (ADR-251): with `clients`, the cap and the person's Accountant plan. The 4th-client card shows when
      * `cap` is set, `count >= cap` and the plan is neither ACTIVE nor GRACE. Never a price (GET /v1/billing has it).
@@ -2463,6 +2482,25 @@ export const InviteOwnerRequestSchema = z
     locale: UserLocaleSchema.optional(),
   })
   .openapi('InviteOwnerRequest');
+
+/** MUT-834: the main owner asks a co-owner to take the profile over (Q2 = B). */
+export const HandoverRequestSchema = z.object({ toUserId: z.string().uuid() }).openapi('HandoverRequest');
+
+/** MUT-834: an in-app answer to a handover request, by the invite id (no token). */
+export const HandoverInviteParamSchema = z.object({ inviteId: z.string().uuid().openapi({ param: { name: 'inviteId', in: 'path' } }) });
+
+export const HandoverAnswerResponseSchema = z
+  .object({ result: z.enum(['accepted', 'declined']), profileId: z.string().uuid(), profileName: z.string() })
+  .openapi('HandoverAnswer');
+
+export const CancelHandoverResponseSchema = z.object({ result: z.literal('cancelled') }).openapi('CancelHandoverResult');
+
+/** MUT-834: the operator hands a profile over at once (`users transfer-owner`). */
+export const AdminHandoverRequestSchema = z.object({ toUserId: z.string().uuid() }).openapi('AdminHandoverRequest');
+
+export const AdminHandoverResponseSchema = z
+  .object({ organizationId: z.string().uuid(), fromUserId: z.string().uuid(), toUserId: z.string().uuid() })
+  .openapi('AdminHandover');
 
 export const EndOwnerInviteResponseSchema = z.object({ result: z.enum(['cancelled', 'dismissed']) }).openapi('EndOwnerInviteResult');
 

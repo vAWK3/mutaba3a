@@ -119,7 +119,7 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -685,6 +685,9 @@ export const STORE_ACCESS: StoreAccess = {
     end: 'sessionOnly',
     signupAndAccept: 'operator',
     decline: 'operator',
+    // MUT-834: the main owner asks, and the receiver takes over or declines, from their own session (the routes check who).
+    requestHandover: 'sessionOnly',
+    answerHandover: 'sessionOnly',
   },
   /**
    * MUT-782 (ADR-343): VAT periods. The client's Done and reads go through their own session (the route checks they own the

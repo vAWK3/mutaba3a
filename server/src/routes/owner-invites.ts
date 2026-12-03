@@ -9,8 +9,10 @@ import { requestClientIp, sessionDigest } from '../auth/sessions.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
-import { nextPlanFor } from '../billing/plan-limit.js';
-import { creatorOwnerCap } from '../billing/owner-cap.js';
+import { businessCapFor, creatorOwnerCap } from '../billing/owner-cap.js';
+import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
+import type { HandoverRefusal } from '../co-owners.js';
+import { ownedProfileCap } from './profiles.js';
 import {
   OWNER_INVITE_SIGNUP_TRIAL,
   OWNER_INVITE_TTL_MS,
@@ -29,10 +31,14 @@ import type { CurrentTerms } from '../legal.js';
 import type { Logger } from '../logger.js';
 import { isMalafatFirm, ownedProfileOf, personalProfileFor, profileOwnerOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { LedgerStore, Organization, OwnerInviteAcceptRefusal, OwnerInviteRecord, UserRecord } from '../repositories/ports.js';
+import type { AnswerHandoverResult, LedgerStore, Organization, OwnerInviteAcceptRefusal, OwnerInviteRecord, UserRecord } from '../repositories/ports.js';
 import {
+  CancelHandoverResponseSchema,
   EndOwnerInviteResponseSchema,
   ErrorEnvelopeSchema,
+  HandoverAnswerResponseSchema,
+  HandoverInviteParamSchema,
+  HandoverRequestSchema,
   InviteOwnerRequestSchema,
   OwnerInviteAcceptResponseSchema,
   OwnerInviteCheckResponseSchema,
@@ -60,6 +66,12 @@ import { IdempotencyHeaderSchema } from './shared.js';
  *     POST   /v1/owner-invites/accept    session: only the exact invited address
  *     POST   /v1/owner-invites/decline   public: the token proves the mail arrived; no sign-in needed
  *     POST   /v1/owner-invites/signup    public, portal only: a new account from the link, accepted at once
+ *   Handover (MUT-834, Q2 = B: the co-owner accepts within 14 days):
+ *     POST   /v1/profiles/{profileId}/handover                 main owner: ask a co-owner to take the profile over
+ *     DELETE /v1/profiles/{profileId}/handover                 main owner: cancel the pending request
+ *     POST   /v1/owner-invites/{inviteId}/accept-handover     the co-owner asked, in the app (no token)
+ *     POST   /v1/owner-invites/{inviteId}/decline-handover    the co-owner asked, in the app (no token)
+ *     (the mailed link's token works with accept and decline above, like an invite's)
  *
  * Every route answers 404 while OWNER_INVITES is off (app.ts's dark-launch table). Owners see the invites on /v1/me and
  * the profile responses (`ownerInvites`), so there is no list route. Never callable by Malafat's delegated token.
@@ -70,6 +82,11 @@ export const OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> =
   'POST /v1/profiles/:profileId/owner-invites',
   'DELETE /v1/profiles/:profileId/owner-invites/:inviteId',
   'POST /v1/owner-invites/accept',
+  // MUT-834: the handover request, its cancel, and the receiver's in-app answer.
+  'POST /v1/profiles/:profileId/handover',
+  'DELETE /v1/profiles/:profileId/handover',
+  'POST /v1/owner-invites/:inviteId/accept-handover',
+  'POST /v1/owner-invites/:inviteId/decline-handover',
 ]);
 
 /** Every endpoint this file adds: the dark-launch switch (OWNER_INVITES off) answers 404 for each. */
@@ -149,6 +166,26 @@ export function ownerInviteRefusalError(refusal: OwnerInviteRefusal | OwnerInvit
   }
 }
 
+/** MUT-834: one answer per handover refusal (AC1–AC2). A plan refusal names the receiver's plan (the receiver acts on it). */
+export function handoverRefusalError(refusal: HandoverRefusal | { kind: 'handover_pending' }, plan: { plan: Parameters<typeof planLimitError>[0]['plan']; canUpgrade: boolean } | null = null): ApiError {
+  switch (refusal.kind) {
+    case 'managed_in_malafat':
+      return managedInMalafat();
+    case 'not_co_ownable':
+      return new ApiError('CONFLICT', 'This profile can’t be handed over', { reason: 'NOT_CO_OWNABLE' });
+    case 'not_creator':
+      return new ApiError('READ_ONLY_PROFILE', 'Only the profile’s main owner can hand it over', { reason: 'NOT_CREATOR' });
+    case 'not_co_owner':
+      return new ApiError('NOT_FOUND', 'Hand over to a co-owner of this profile', { reason: 'NOT_CO_OWNER' });
+    case 'handover_pending':
+      return new ApiError('CONFLICT', 'A handover of this profile is already waiting', { reason: 'HANDOVER_PENDING' });
+    case 'profile_limit':
+      return new ApiError('CONFLICT', 'The new main owner already has as many profiles as one person can own', { reason: 'PROFILE_LIMIT', limit: refusal.limit });
+    case 'plan_limit':
+      return planLimitError({ limit: 'businesses', plan: plan?.plan ?? 'none', nextPlan: plan ? nextPlanFor(plan.plan) : null, canUpgrade: plan?.canUpgrade ?? false, used: refusal.used, cap: refusal.cap });
+  }
+}
+
 export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono<AppEnv> {
   const { store, settings, passwordHasher, ipLimiter, inviteLimiter, terms, mailer, logger, turnstile } = options;
   const app = new OpenAPIHono<AppEnv>();
@@ -200,6 +237,63 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       if (result.status !== 'sent') logger.info({ template: 'owner-invite-accepted', outcome: result.status }, 'owner invite accepted note not sent');
     } catch (err) {
       logger.error({ err, template: 'owner-invite-accepted' }, 'owner invite accepted note failed');
+    }
+  }
+
+  /** MUT-834: the request mail to the co-owner asked, in their app language. Never throws (the row shows; cancel and ask again). */
+  async function sendHandoverRequest(c: Context<AppEnv>, invite: OwnerInviteRecord, token: string, from: UserRecord, organization: Organization): Promise<void> {
+    try {
+      const result = await mailer.send({
+        to: invite.inviteEmail,
+        template: 'owner-handover',
+        locale: invite.locale,
+        vars: { name: from.displayName.trim() || from.email, profileName: organization.name, link: ownerInviteUrl(portalOrigin(c), token), expiresOn: calendarDayOf(invite.expiresAt, organization.timezone) },
+        idempotencyKey: `owner-handover:${invite.id}`,
+      });
+      if (result.status !== 'sent') logger.info({ template: 'owner-handover', outcome: result.status }, 'handover request not sent');
+    } catch (err) {
+      logger.error({ err, template: 'owner-handover' }, 'handover request failed');
+    }
+  }
+
+  /** MUT-834: once a handover takes effect, the old main owner hears who owns it now, in their app language. Never throws. */
+  async function sendHandedOver(c: Context<AppEnv>, inviteId: string, organization: Organization, fromUserId: string, receiver: Pick<UserRecord, 'displayName' | 'email'>): Promise<void> {
+    try {
+      const from = await store.users.getById(fromUserId);
+      if (!from) return;
+      const result = await mailer.send({
+        to: from.email,
+        template: 'owner-handed-over',
+        locale: from.locale,
+        vars: { name: receiver.displayName.trim() || receiver.email, profileName: organization.name, link: `${portalOrigin(c).replace(/\/+$/, '')}/p/${organization.id}` },
+        idempotencyKey: `owner-handed-over:${inviteId}`,
+      });
+      if (result.status !== 'sent') logger.info({ template: 'owner-handed-over', outcome: result.status }, 'handed-over note not sent');
+    } catch (err) {
+      logger.error({ err, template: 'owner-handed-over' }, 'handed-over note failed');
+    }
+  }
+
+  /** MUT-834: the receiver's answer, by the in-app id or the mailed token; the caps are the receiver's, read now. */
+  async function answerHandover(c: Context<AppEnv>, user: UserRecord, by: { inviteId: string } | { tokenDigest: string }, answer: 'accept' | 'decline'): Promise<Extract<AnswerHandoverResult, { kind: 'accepted' | 'already_accepted' | 'declined' }>> {
+    const now = c.get('now')();
+    const cap = answer === 'accept' ? await businessCapFor(store, user.id, now) : null;
+    const result = await store.ownerInvites.answerHandover({ by, userId: user.id, answer, at: now, maxOwnedProfiles: ownedProfileCap(c), businessCap: cap?.cap ?? null, requestId: c.get('requestId') });
+    switch (result.kind) {
+      case 'accepted':
+        await sendHandedOver(c, result.invite.id, result.organization, result.fromUserId, user);
+        return result;
+      case 'already_accepted':
+      case 'declined':
+        return result;
+      case 'unusable':
+        throw inviteUnusable(result.reason);
+      case 'not_target':
+        // In the app, a request to someone else is not theirs to see; from the link, the page says which address it is for.
+        if ('inviteId' in by) throw new ApiError('NOT_FOUND', 'Handover not found');
+        throw ownerInviteRefusalError({ kind: 'email_mismatch', inviteEmail: result.inviteEmail });
+      default:
+        throw handoverRefusalError(result, cap ? { plan: cap.plan, canUpgrade: c.get('planCheckout') } : null);
     }
   }
 
@@ -339,7 +433,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Sessions'],
       summary: 'Accept an owner invite as the signed-in person',
       description:
-        'MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.',
+        'MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). MUT-834: a handover request’s token (check says kind HANDOVER) makes the signed-in co-owner asked the main owner, as POST /v1/owner-invites/{inviteId}/accept-handover does (same refusals: 409 PROFILE_LIMIT, 409 PLAN_LIMIT, 403 INVITE_EMAIL_MISMATCH for anyone else). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'ownerInvites.accept')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(OwnerInviteTokenRequestSchema) },
@@ -352,8 +446,15 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
     }),
     async (c) => {
       const { user } = c.get('identity');
+      const tokenDigest = sessionDigest(settings.pepper, c.req.valid('json').token);
+      // MUT-834: a handover request's link accepts through the same route (signed in as the co-owner asked).
+      if ((await store.ownerInvites.findByDigest(tokenDigest))?.kind === 'HANDOVER') {
+        const answered = await answerHandover(c, user, { tokenDigest }, 'accept');
+        const handedOver = await store.organizations.getById(answered.invite.organizationId);
+        return c.json({ profileId: answered.invite.organizationId, profileName: handedOver?.name ?? '' }, 200);
+      }
       const result = await store.ownerInvites.accept({
-        tokenDigest: sessionDigest(settings.pepper, c.req.valid('json').token),
+        tokenDigest,
         userId: user.id,
         userEmail: user.email,
         at: c.get('now')(),
@@ -450,6 +551,110 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       return c.json({ email: result.user.email, status: 'ACTIVE' as const, profileId: organization.id, profileName: organization.name }, 201);
     },
   );
+
+  // ---- MUT-834: handover (Q2 = B) ------------------------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/profiles/{profileId}/handover',
+      tags: ['Profiles'],
+      summary: 'Ask a co-owner to take this profile over as its main owner',
+      description:
+        'MUT-834 (ADR-387 amendment). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR), to a current co-owner (404 NOT_FOUND, details.reason NOT_CO_OWNER). Writes a pending request (`ownerInvites` row, kind HANDOVER, `targetUserId`) that the co-owner accepts within 14 days, and mails them a link (`/owner-invite#token`). The main owner keeps every right until then. One at a time (409 CONFLICT HANDOVER_PENDING). The receiver’s caps are checked when they accept: 409 PROFILE_LIMIT, or 409 PLAN_LIMIT (limit businesses). On accept, the receiver becomes the main owner and billing follows them; the old main owner stays a co-owner and may leave. Since 1.282.0-mut834.',
+      security: PERSON,
+      middleware: [identityIdempotent(store, 'ownerInvites.handover')] as const,
+      request: { params: ProfileIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(HandoverRequestSchema) },
+      responses: {
+        201: { description: 'Requested (pending)', content: { 'application/json': { schema: OwnerInviteSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT'),
+        404: errorResponse('No such profile for you, the person is not one of its co-owners (details.reason NOT_CO_OWNER), or owner invites are off'),
+        409: errorResponse('CONFLICT: details.reason HANDOVER_PENDING or NOT_CO_OWNABLE'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const { profileId } = c.req.valid('param');
+      const { toUserId } = c.req.valid('json');
+      const organization = await mainOwnerOf(user, profileId);
+      const receiver = await store.users.getById(toUserId);
+      if (!receiver) throw handoverRefusalError({ kind: 'not_co_owner' });
+      const now = c.get('now')();
+      const token = generateSetupToken();
+      const result = await store.ownerInvites.requestHandover({
+        organizationId: organization.id,
+        actorId: user.id,
+        toUserId,
+        // The mail goes to a person with an account: their own app language.
+        locale: receiver.locale,
+        tokenDigest: sessionDigest(settings.pepper, token),
+        at: now,
+        expiresAt: new Date(now.getTime() + OWNER_INVITE_TTL_MS),
+        requestId: c.get('requestId'),
+      });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
+      if (result.kind !== 'created') throw handoverRefusalError(result);
+      await sendHandoverRequest(c, result.invite, token, user, organization);
+      return c.json(ownerInviteView(result.invite, now)!, 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/profiles/{profileId}/handover',
+      tags: ['Profiles'],
+      summary: 'Cancel the pending handover request',
+      description: 'MUT-834. The main owner only (403 READ_ONLY_PROFILE NOT_CREATOR). The request’s link stops working and it leaves the Owners section. 404 when no request is pending (an ended or declined one is dismissed with DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}).',
+      security: PERSON,
+      middleware: [identityIdempotent(store, 'ownerInvites.cancelHandover')] as const,
+      request: { params: ProfileIdParamSchema, headers: IdempotencyHeaderSchema },
+      responses: {
+        200: { description: 'Cancelled', content: { 'application/json': { schema: CancelHandoverResponseSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT'),
+        404: errorResponse('No such profile, no pending handover, or owner invites are off'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      const organization = await mainOwnerOf(user, c.req.valid('param').profileId);
+      const now = c.get('now')();
+      const pending = (await store.ownerInvites.listFor([organization.id])).find((i) => i.kind === 'HANDOVER' && ownerInviteView(i, now)?.state === 'pending');
+      if (!pending) throw new ApiError('NOT_FOUND', 'No handover is waiting');
+      const result = await store.ownerInvites.end({ organizationId: organization.id, inviteId: pending.id, actorId: user.id, at: now, requestId: c.get('requestId') });
+      if (result.kind !== 'cancelled') throw new ApiError('NOT_FOUND', 'No handover is waiting');
+      return c.json({ result: 'cancelled' as const }, 200);
+    },
+  );
+
+  for (const answer of ['accept', 'decline'] as const) {
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: `/v1/owner-invites/{inviteId}/${answer}-handover`,
+        tags: ['Profiles'],
+        summary: answer === 'accept' ? 'Take a profile over as its main owner (the co-owner asked)' : 'Decline taking a profile over (the co-owner asked)',
+        description:
+          answer === 'accept'
+            ? 'MUT-834. Signed in as the co-owner the request names (`handoverOffers` on /v1/me); anyone else gets 404. Under the profile’s row lock: you become the main owner (billing follows you), the old main owner stays a co-owner. Refused while your caps have no room: 409 CONFLICT PROFILE_LIMIT {limit}, or 409 PLAN_LIMIT (limit businesses, plan, nextPlan, cap); the request stays open. A used, cancelled, declined or expired request answers 404 with its details.reason. A retry after your own accept answers 200 again. The old main owner gets one mail.'
+            : 'MUT-834. Signed in as the co-owner the request names; anyone else gets 404. The main owner sees it as declined and may ask again. A request that can’t be used answers 404 with its details.reason.',
+        security: PERSON,
+        middleware: [identityIdempotent(store, `ownerInvites.${answer}Handover`)] as const,
+        request: { params: HandoverInviteParamSchema, headers: IdempotencyHeaderSchema },
+        responses: {
+          200: { description: answer === 'accept' ? 'You are the main owner' : 'Declined', content: { 'application/json': { schema: HandoverAnswerResponseSchema } } },
+          404: errorResponse('NOT_FOUND: not your request, or details.reason INVITE_NOT_FOUND, INVITE_USED, INVITE_CANCELLED, INVITE_DECLINED or INVITE_EXPIRED (or owner invites are off)'),
+          ...(answer === 'accept' ? { 409: errorResponse('CONFLICT, details.reason PROFILE_LIMIT, NOT_CO_OWNER or NOT_CO_OWNABLE; or PLAN_LIMIT') } : {}),
+        },
+      }),
+      async (c) => {
+        const { user } = c.get('identity');
+        const result = await answerHandover(c, user, { inviteId: c.req.valid('param').inviteId }, answer);
+        const organization = await store.organizations.getById(result.invite.organizationId);
+        return c.json({ result: answer === 'accept' ? ('accepted' as const) : ('declined' as const), profileId: result.invite.organizationId, profileName: organization?.name ?? '' }, 200);
+      },
+    );
+  }
 
   return app;
 }

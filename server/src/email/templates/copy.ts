@@ -717,6 +717,56 @@ const ownerInviteAccepted: Copy<'owner-invite-accepted'> = {
   }),
 };
 
+/** MUT-834 (Q2 = B): the main owner asks a co-owner to take the profile over (ux.md §8: subject, one line, one button). */
+const ownerHandover: Copy<'owner-handover'> = {
+  ar: ({ name, profileName, link, expiresOn }) => ({
+    subject: `يطلب ${name} نقل ملكية «${profileName}» إليك`,
+    preheader: `تنتقل الفوترة إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`,
+    headline: `يطلب ${name} نقل ملكية «${profileName}» إليك`,
+    intro: [[`تنتقل الفوترة إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`]],
+    action: { label: 'فتح الطلب', href: link },
+  }),
+  en: ({ name, profileName, link, expiresOn }) => ({
+    subject: `${name} asks you to take over ${profileName}`,
+    preheader: `Billing moves to you. The request ends ${mailDay(expiresOn, 'en')}.`,
+    headline: `${name} asks you to take over ${profileName}`,
+    intro: [[`Billing moves to you. The request ends ${mailDay(expiresOn, 'en')}.`]],
+    action: { label: 'Open the request', href: link },
+  }),
+  he: ({ name, profileName, link, expiresOn }) => ({
+    subject: `${name} מבקשים להעביר אליך את הבעלות על ${profileName}`,
+    preheader: `החיוב יועבר אליך. הבקשה בתוקף עד ${mailDay(expiresOn, 'he')}.`,
+    headline: `${name} מבקשים להעביר אליך את הבעלות על ${profileName}`,
+    intro: [[`החיוב יועבר אליך. הבקשה בתוקף עד ${mailDay(expiresOn, 'he')}.`]],
+    action: { label: 'פתיחת הבקשה', href: link },
+  }),
+};
+
+/** MUT-834: to the old main owner once the handover takes effect (ux.md §8: a subject and a button, no line). */
+const ownerHandedOver: Copy<'owner-handed-over'> = {
+  ar: ({ name, profileName, link }) => ({
+    subject: `أصبح ${name} المالك الرئيسي لـ «${profileName}»`,
+    preheader: `أصبح ${name} المالك الرئيسي لـ «${profileName}»`,
+    headline: `أصبح ${name} المالك الرئيسي لـ «${profileName}»`,
+    intro: [],
+    action: { label: `فتح «${profileName}»`, href: link },
+  }),
+  en: ({ name, profileName, link }) => ({
+    subject: `${name} is now the main owner of ${profileName}`,
+    preheader: `${name} is now the main owner of ${profileName}`,
+    headline: `${name} is now the main owner of ${profileName}`,
+    intro: [],
+    action: { label: `Open ${profileName}`, href: link },
+  }),
+  he: ({ name, profileName, link }) => ({
+    subject: `${name} הם עכשיו הבעלים הראשיים של ${profileName}`,
+    preheader: `${name} הם עכשיו הבעלים הראשיים של ${profileName}`,
+    headline: `${name} הם עכשיו הבעלים הראשיים של ${profileName}`,
+    intro: [],
+    action: { label: `פתיחת ${profileName}`, href: link },
+  }),
+};
+
 /**
  * MUT-613 (epic MUT-601, ADR-384): the accountant hears once a day, per period, that an owner sent it. Deck: `mailPrefs.ready.*`
  * (MUT-602). The profile name and the period, two counts in a panel, one link to the client's books (its downloads are there).
@@ -1973,6 +2023,8 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'firm-invite': firmInvite,
   'owner-invite': ownerInvite,
   'owner-invite-accepted': ownerInviteAccepted,
+  'owner-handover': ownerHandover,
+  'owner-handed-over': ownerHandedOver,
   'sign-in-code': signInCode,
   'two-factor-code': twoFactorCode,
   'two-factor-changed': twoFactorChanged,

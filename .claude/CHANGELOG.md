@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-04 — Handover: the main owner hands a co-owned profile over, then may leave (MUT-834, epic MUT-1097, API 1.282.0-mut834, ADR-387 amendment) — TESTED (server)
+**Why:** the creator of a shared Business profile could never leave it (409 CREATOR_CANNOT_LEAVE, TD-194); Basel's Q2 = B: the co-owner accepts within 14 days.
+- **Server:** `co-owners.ts` `handoverRefusal`, `handoverRequestRefusal`, `ownerTransferredAudit`; stores `memberships.handOver`, `ownerInvites.requestHandover|answerHandover`, shared writes `handOverTx` / `applyHandOver` (also the purge's transfer); removing or leaving ends a pending request to that person. `billing/owner-cap.ts` `businessCapFor` (POST /v1/profiles uses it too).
+- **API:** `POST|DELETE /v1/profiles/{id}/handover`, `POST /v1/owner-invites/{inviteId}/accept-handover|decline-handover`, the HANDOVER token through `/v1/owner-invites/accept|decline`; `/v1/me` `handoverOffers` (additive); `POST /admin/v1/organizations/{id}/handover`; CLI `npm run transfer:owner`; `profile-rows.sh purge-user` points to it. Mails `owner-handover`, `owner-handed-over` (ar/en/he).
+- **Tests:** `handover-rules.test.ts`, `routes-handover.test.ts`, store contract `store-contract-handover.ts` (memory + Postgres, incl. a handover racing an invite accept and a removal, and the purge), `users-cli.test.ts`, template maps, store-guard / route-security / no-self-registration / billing gate lists.
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.
