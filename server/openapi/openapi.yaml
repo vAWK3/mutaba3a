@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.268.0-mut1075
+  version: 1.269.0-mut1077
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -22650,6 +22650,8 @@ components:
             - used
             - cap
             - resetsOn
+        introSeen:
+          type: boolean
         lastReceivedAt:
           type: string
           nullable: true
@@ -22684,6 +22686,7 @@ components:
         - maxSenders
         - available
         - month
+        - introSeen
         - lastReceivedAt
         - gmailConfirmations
     ReceiptEmailSender:
@@ -22737,6 +22740,15 @@ components:
         - isAccountEmail
         - mine
         - addedBy
+    ReceiptEmailIntroSeen:
+      type: object
+      properties:
+        introSeen:
+          type: boolean
+          enum:
+            - true
+      required:
+        - introSeen
     ReceiptEmailArrivals:
       type: object
       properties:
@@ -48858,6 +48870,40 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Receipts by email is off for you, or `profileId` is not a profile you can reach
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receipt-email/intro-seen:
+    post:
+      tags:
+        - Receipts
+      summary: "Receipts by email: the first-run card was dismissed (MUT-1077)"
+      description: "Records, once per person, that the card was dismissed; every device then shows the one-line strip instead (`introSeen` on GET /v1/receipt-email). Idempotent: later calls change nothing. 404 where receipts by email is off for you. Additive since 1.267.0-mut1077."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Dismissed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptEmailIntroSeen"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Receipts by email is off for you
           content:
             application/json:
               schema:

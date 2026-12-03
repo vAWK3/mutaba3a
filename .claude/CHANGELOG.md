@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-03 — Receipts by email: Gmail automatic forwards and Gmail's forwarding confirmation (MUT-1088, epic MUT-1067, API 1.268.0-mut1075) — TESTED (server)
+## 2026-12-03 — Receipts by email: Gmail automatic forwards and Gmail's forwarding confirmation (MUT-1088, epic MUT-1067, API 1.269.0-mut1077) — TESTED (server)
 **Why:** a Gmail filter that forwards a shop's mail files like a manual forward, and Gmail's "confirm forwarding" mail reaches the person who asked instead of dying at receipts@.
 - **Auto-forward:** on by default under `EMAIL_RECEIPTS` (`EMAIL_RECEIPTS_AUTO_FORWARD=false` turns it off). Rule unchanged from MUT-1073/ADR-390 (envelope `+caf_`, Cloudflare SPF, ARC by google.com, verified user); rows carry mode AUTO.
 - **Gmail confirmation:** From forwarding-noreply@google.com, google.com DKIM over From and Subject, DMARC pass, a verified requester and a link on mail-settings.google.com or mail.google.com (`/mail/vf-`); the body is decoded (base64, quoted-printable, HTML). Code and link sealed (TokenBox, own HKDF context off the session pepper) on a GMAIL_CONFIRMATION `inbound_emails` row for 7 days; never an arrival. `GET /v1/receipt-email` lists `gmailConfirmations [{id, email, code, url, expiresAt}]` (own verified addresses, newest per address); `DELETE /v1/receipt-email/gmail-confirmations/{id}` dismisses. One notice `receipt-email-gmail-confirm` (ar/en/he, no link or code) to the account email. Dev-inbound understands confirmations and `+caf_` envelopes for QA.

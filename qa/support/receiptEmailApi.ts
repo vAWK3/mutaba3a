@@ -47,6 +47,10 @@ export interface ReceiptEmailOptions {
   used?: number;
   cap?: number;
   lastReceivedAt?: string | null;
+  /** The first-run card was dismissed already. */
+  introSeen?: boolean;
+  /** The receipts library has nothing to review. */
+  emptyList?: boolean;
   senders?: Sender[];
   arrivals?: Arrival[];
   /** What the verify link answers. */
@@ -71,9 +75,11 @@ export const arrival = (n: number, over: Partial<Arrival> = {}): Arrival => ({ i
 export class ReceiptEmailApi {
   readonly log: Logged[] = [];
   senders: Sender[];
+  introSeen: boolean;
   private serial = 2;
 
   constructor(readonly options: ReceiptEmailOptions = {}) {
+    this.introSeen = options.introSeen ?? false;
     this.senders = (options.senders ?? [accountEmail()]).map((s) => ({ ...s }));
   }
 
@@ -115,6 +121,7 @@ export class ReceiptEmailApi {
       month: { used, cap: this.options.starter ? 0 : cap, resetsOn: '2027-01-01' },
       lastReceivedAt,
       gmailConfirmations: [],
+      introSeen: this.introSeen,
     };
   }
 
@@ -128,6 +135,10 @@ export class ReceiptEmailApi {
     }
     if (path.startsWith('/v1/receipt-email') && this.options.off) return error(404, 'NOT_FOUND');
     if (key === 'GET /v1/receipt-email') return json(this.state());
+    if (key === 'POST /v1/receipt-email/intro-seen') {
+      this.introSeen = true;
+      return json({ introSeen: true });
+    }
     if (key === 'GET /v1/receipt-email/arrivals') return json({ arrivals: this.options.arrivals ?? [] });
     if (key === 'POST /v1/receipt-email/senders') {
       const email = String(body?.email ?? '');
@@ -154,7 +165,8 @@ export class ReceiptEmailApi {
       }
     }
     // The receipts library: one upload and one that came by email.
-    if (key === 'GET /v1/receipts/counts') return json({ toReview: 2, filed: 0 });
+    if (key === 'GET /v1/receipts/counts') return json({ toReview: this.options.emptyList ? 0 : 2, filed: 0 });
+    if (key === 'GET /v1/receipts' && this.options.emptyList) return json({ items: [], nextCursor: null });
     if (key === 'GET /v1/receipts') {
       const base = { expenseId: null, billId: null, mimeType: 'application/pdf', sizeBytes: 2048, status: 'READY', filingStatus: 'TO_REVIEW', receivedOn: '2026-12-02', suggested: null, approved: null, approvedAt: null, version: 1, uploadedByUserId: null, createdAt: '2026-12-02T10:00:00.000Z', completedAt: '2026-12-02T10:00:00.000Z', uploadBatchId: null, reading: null, expense: null };
       return json({ items: [{ ...base, id: RECEIPT_ID(1), filename: 'invoice-1182.pdf', source: 'email' }, { ...base, id: RECEIPT_ID(2), filename: 'scan.pdf', source: 'upload' }], nextCursor: null });

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { sessionDigest } from '../auth/sessions.js';
 import type { EmailReceiptsConfig } from '../routes/receipt-email.js';
-import { ADMIN, get, harness, json, passwordSignIn, person, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
+import { ADMIN, get, harness, json, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
  * MUT-1072 (epic MUT-1067): receipts-by-email senders. The door (flag, grant, all-paid), adding with a mailed link,
@@ -74,11 +74,34 @@ describe('MUT-1072 the door', () => {
   });
 });
 
+describe('MUT-1077 the first-run card', () => {
+  it('is not seen until the person dismisses it; dismissing twice changes nothing; the flag follows the person', async () => {
+    const h = harness({ emailReceipts: ON });
+    const p = await signedIn(h, 'SOLO');
+    expect(await view(h, p.token)).toMatchObject({ introSeen: false });
+    const first = await post(h, '/v1/receipt-email/intro-seen', p.token);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ introSeen: true });
+    const kept = await h.store.receiptEmailSenders.introSeenOf(p.id);
+    expect(kept).not.toBeNull();
+    await post(h, '/v1/receipt-email/intro-seen', p.token);
+    expect(await h.store.receiptEmailSenders.introSeenOf(p.id)).toEqual(kept);
+    expect(await view(h, p.token)).toMatchObject({ introSeen: true });
+  });
+
+  it('answers 404 where receipts by email is off', async () => {
+    const h = harness({ emailReceipts: { on: true, allPaid: false } });
+    const p = await signedIn(h);
+    const res = await post(h, '/v1/receipt-email/intro-seen', p.token);
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('MUT-1072 GET /v1/receipt-email', () => {
   it('the address, the cap of the payer’s plan (Solo 50) and no senders until the account email is verified', async () => {
     const h = harness({ emailReceipts: ON });
     const p = await signedIn(h, 'SOLO');
-    expect(await view(h, p.token)).toMatchObject({ address: 'receipts@mtb3a.com', senders: [], maxSenders: 10, available: true, month: { used: 0, cap: 50 }, lastReceivedAt: null, gmailConfirmations: [] });
+    expect(await view(h, p.token)).toMatchObject({ address: 'receipts@mtb3a.com', senders: [], maxSenders: 10, available: true, month: { used: 0, cap: 50 }, lastReceivedAt: null, gmailConfirmations: [], introSeen: false });
   });
 
   it('Business 200, Firm 1000; Starter (no plan) is not available, cap 0', async () => {

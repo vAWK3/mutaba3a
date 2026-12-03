@@ -8,13 +8,15 @@ import { copyToClipboard } from '../../lib/utils';
  * in either language, selects whole on focus, and "Copied" is announced politely; a failed copy says so, and the value
  * stays selectable to copy by hand.
  */
-export function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({ label, value, onCopied }: { label: string; value: string; onCopied?: () => void }) {
   const t = useT();
   const id = useId();
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   async function copy() {
-    setState((await copyToClipboard(value)) ? 'copied' : 'failed');
+    const ok = await copyToClipboard(value);
+    setState(ok ? 'copied' : 'failed');
+    if (ok) onCopied?.();
   }
 
   return (
