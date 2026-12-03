@@ -419,3 +419,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Cost:** estimates only (about $2 a month at pilot volume, $10-40 at GA, scale to zero). Confirm against the project's region price sheet after the first month.
 - **Not in this release:** the phone's receipt states (a follow-up blocked by this ticket: opening an original during PENDING gets a 422 the phone must treat as "checking").
 
+
+## MUT-1005: daily check-in dashboard
+
+- [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
