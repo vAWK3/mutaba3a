@@ -8,7 +8,7 @@ file from the Tax Authority's simulator. This folder holds what you upload and, 
 | Path | What it is |
 |---|---|
 | `fixture/INI.TXT` | the file's summary record (A000) and counts, ISO-8859-8 |
-| `fixture/BKMVDATA.TXT` | 2,579 records: A100, 839 documents (C100) of every type (300, 305, 320, 330, 400), 1,407 lines (D110), 331 payments (D120), Z900. 928 KB. |
+| `fixture/BKMVDATA.TXT` | 3,878 records: A100, 839 documents (C100) of every type (300, 305, 320, 330, 400), 1,407 lines (D110), 331 payments (D120), 6 customer accounts (B110), 1,293 items (M100), Z900. 1288 KB. |
 | `fixture/OPENFRMT-fixture.zip` | the same export as the portal downloads it (OPENFRMT folder + report) |
 | `fixture/report.html` | the summary MTB3A prints after producing the file |
 | `simulator-report-<date>.*` | **you add this:** the simulator's result file |
@@ -42,4 +42,5 @@ Add `UNIFORM_FILE_REGISTRATION_NUMBER=<8 digits>` once MUT-567 issues the certif
 
 - **The registration number (A000 1006)** is `00000000` in the fixture. Set `UNIFORM_FILE_REGISTRATION_NUMBER` once MUT-567 issues the certificate.
 - **The software house (A000 1009/1010)** is Narabnd Studio Ltd, 517108775 (MUT-700), in the fixture and, once `production.tfvars` sets `software_house_vat_id` and `software_house_name`, in production. See `docs/operations/before-release.md`.
-- **Open questions for the accountant** are in the MUT-567 ticket: whether B100/B110 journal records are needed (D1; MTB3A writes none, A000 1013 = 0) and whether Arabic written in Hebrew letters is acceptable (D2).
+- **Simulator, 2026-12-03 (receipt 031220261216):** לקוי with three errors: no B110, no M100 (fixed in MUT-1155: B110 per customer, M100 per item with D110 1259 pointing to it) and A000 1006 zero (needs the registration number, or the Tax Authority's word on testing before one exists).
+- **Open questions for the accountant** are in the MUT-567 ticket: the B100 journal is now planned anyway (MUT-1156), and whether Arabic written in Hebrew letters is acceptable (D2).

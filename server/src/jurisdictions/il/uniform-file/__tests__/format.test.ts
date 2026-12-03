@@ -5,7 +5,7 @@ import { LAYOUTS, renderRecord } from '../layout.js';
 /** MUT-569: the uniform file's field rules (spec 1.31 §2.3–2.4) and its one character set, ISO-8859-8 (§2.4 ח). */
 
 describe('record layouts', () => {
-  const SPEC_LENGTHS = { A000: 466, INI_SUMMARY: 19, A100: 95, C100: 444, D110: 339, D120: 222, Z900: 110 } as const;
+  const SPEC_LENGTHS = { A000: 466, INI_SUMMARY: 19, A100: 95, C100: 444, D110: 339, D120: 222, B110: 376, M100: 298, Z900: 110 } as const;
 
   it.each(Object.entries(SPEC_LENGTHS))('%s adds up to the spec length %i', (code, length) => {
     const layout = LAYOUTS[code as keyof typeof LAYOUTS];
