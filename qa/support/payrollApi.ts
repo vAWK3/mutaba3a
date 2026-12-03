@@ -1,0 +1,248 @@
+import type { Page, Request, Route } from '@playwright/test';
+import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal';
+
+/**
+ * MUT-995 (epic MUT-989, ADR-395/396): an in-memory payroll API for the owner's Employees (and, later, the accountant's
+ * Payroll and the employee's upload page): the answers MUT-992 to MUT-994's routes give, and every /v1 call logged.
+ * Signed-URL uploads and downloads go to a stub storage host the page's `fetch` and `window.open` reach. Nothing reaches
+ * a real server. Names and ID numbers here are fixtures, never real people.
+ */
+
+export const BUSINESS = OFFICE_A;
+export const STORAGE = 'https://files.qa.test';
+const DAY = 86_400_000;
+
+type Status = 'PENDING' | 'UPLOADED' | 'CONFIRMED' | 'NOT_APPLICABLE';
+export interface StubItem {
+  key: string;
+  group: 'START' | 'LEAVING';
+  required: boolean;
+  name: string;
+  status: Status;
+  file: { id: string; filename: string; scanStatus: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED' } | null;
+  byUserId: string | null;
+}
+export interface StubEmployee {
+  id: string;
+  firstName: string;
+  lastName: string;
+  idNumber: string | null;
+  position: string | null;
+  startOn: string;
+  endOn: string | null;
+  items: StubItem[];
+  linkExpiresAt: string | null;
+  payslips: Array<{ id: string; month: string; scanStatus: 'PENDING' | 'CLEAN' }>;
+}
+
+const START_ITEMS: Array<[string, string, boolean]> = [
+  ['il.id_card', 'ID card with appendix', true],
+  ['il.form101', 'Form 101', true],
+  ['il.bank_letter', 'Bank account letter', true],
+  ['il.contract', 'Employment contract or terms notice', true],
+];
+const LEAVING_ITEMS: Array<[string, string, boolean]> = [
+  ['il.notice', 'Notice of leaving or dismissal', true],
+  ['il.form161', 'Form 161', true],
+];
+
+export function item(key: string, name: string, required: boolean, group: 'START' | 'LEAVING' = 'START', status: Status = 'PENDING'): StubItem {
+  return { key, group, required, name, status, file: status === 'UPLOADED' || status === 'CONFIRMED' ? { id: `file-${key}`, filename: 'scan.pdf', scanStatus: 'CLEAN' } : null, byUserId: null };
+}
+
+let nextId = 1;
+export function employee(over: Partial<StubEmployee> = {}): StubEmployee {
+  const id = over.id ?? `e0000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`;
+  return {
+    id,
+    firstName: 'Samer',
+    lastName: 'Haddad',
+    idNumber: '000000018',
+    position: 'Cook',
+    startOn: '2026-11-01',
+    endOn: null,
+    items: START_ITEMS.map(([key, name, required]) => item(key, name, required)),
+    linkExpiresAt: null,
+    payslips: [],
+    ...over,
+  };
+}
+
+export const SAMER = employee({ id: 'e0000000-0000-4000-8000-00000000000a', items: [item('il.id_card', 'ID card with appendix', true, 'START', 'UPLOADED'), ...START_ITEMS.slice(1).map(([k, n, r]) => item(k, n, r))] });
+export const LEILA = employee({ id: 'e0000000-0000-4000-8000-00000000000b', firstName: 'Leila', lastName: 'Nasser', idNumber: null, position: 'Cashier', payslips: [{ id: 'p-leila-10', month: '2026-10', scanStatus: 'CLEAN' }] });
+
+export interface Logged {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | null;
+}
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const error = (status: number, code: string, details: unknown = null) => json({ error: { code, message: code, details, requestId: 'qa' } }, status);
+
+export interface PayrollOptions {
+  employees?: StubEmployee[];
+  /** The profile the owner opens: a business they own, by default. */
+  profile?: Partial<StubProfile>;
+  features?: string[];
+}
+
+export class PayrollApi {
+  readonly log: Logged[] = [];
+  readonly uploads: Array<{ url: string; type: string | undefined }> = [];
+  employees: StubEmployee[];
+  private token = 'k'.repeat(43);
+
+  constructor(private readonly options: PayrollOptions = {}) {
+    this.employees = (options.employees ?? [SAMER, LEILA]).map((e) => structuredClone(e));
+  }
+
+  calls(method: string, path: string): Logged[] {
+    return this.log.filter((call) => call.method === method && call.path === path);
+  }
+
+  private profiles(): StubProfile[] {
+    return [{ id: BUSINESS, name: 'Café Nour', type: 'BUSINESS', owned: true, writerOfRecord: null, ...this.options.profile }];
+  }
+
+  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en') {
+    await page.route(`${STORAGE}/**`, (route) => {
+      const request = route.request();
+      this.uploads.push({ url: request.url(), type: request.headers()['content-type'] });
+      return route.fulfill({ status: request.method() === 'PUT' ? 200 : 200, contentType: 'application/pdf', body: '%PDF-1.4' });
+    });
+    return openSignedInPortal(page, { profiles: this.profiles(), language, path, handle: (route, request, url) => this.handle(route, request, url, language) });
+  }
+
+  private async handle(route: Route, request: Request, url: URL, language: 'en' | 'ar' | 'he'): Promise<boolean> {
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = request.postDataJSON() as Record<string, unknown> | null;
+    } catch {
+      body = null;
+    }
+    const method = request.method();
+    const path = url.pathname;
+    this.log.push({ method, path, body });
+    const answer = path === '/v1/me' ? this.me(language) : this.answer(method, path, url, body);
+    if (!answer) return false;
+    await route.fulfill(answer);
+    return true;
+  }
+
+  private me(language: 'en' | 'ar' | 'he') {
+    const me = meBody(this.profiles(), language);
+    return json({ ...me, user: { ...me.user, features: this.options.features ?? ['payroll'] } });
+  }
+
+  private view(e: StubEmployee) {
+    const hasLeaving = e.endOn !== null;
+    const items = [...e.items.filter((i) => i.group === 'START'), ...(hasLeaving ? e.items.filter((i) => i.group === 'LEAVING') : [])];
+    return { ...e, items, hasLeaving };
+  }
+
+  private itemBody(i: StubItem) {
+    return {
+      key: i.key,
+      group: i.group,
+      required: i.required,
+      names: { ar: i.name, en: i.name, he: i.name },
+      status: i.status,
+      file: i.file ? { id: i.file.id, filename: i.file.filename, mimeType: 'application/pdf', sizeBytes: 1000, scanStatus: i.file.scanStatus, uploadedAt: new Date().toISOString() } : null,
+      statusByUserId: i.byUserId,
+      statusAt: null,
+    };
+  }
+
+  private summary(e: StubEmployee) {
+    const v = this.view(e);
+    const required = v.items.filter((i) => i.required);
+    return {
+      id: e.id,
+      firstName: e.firstName,
+      lastName: e.lastName,
+      idNumberLast4: e.idNumber ? e.idNumber.slice(-4) : null,
+      position: e.position,
+      startOn: e.startOn,
+      endOn: e.endOn,
+      status: e.endOn && e.endOn < new Date().toISOString().slice(0, 10) ? 'LEFT' : 'ACTIVE',
+      jurisdiction: 'IL',
+      createdByUserId: null,
+      createdAt: '2026-11-01T10:00:00.000Z',
+      updatedAt: new Date().toISOString(),
+      checklist: { required: required.length, done: required.filter((i) => i.status !== 'PENDING').length },
+    };
+  }
+
+  private full(e: StubEmployee) {
+    return {
+      ...this.summary(e),
+      idNumber: e.idNumber ? { type: 'IL_ID', value: e.idNumber } : null,
+      items: this.view(e).items.map((i) => this.itemBody(i)),
+      uploadLink: e.linkExpiresAt ? { createdAt: new Date().toISOString(), expiresAt: e.linkExpiresAt, expired: false, uploadsCount: 0, lastUsedAt: null, createdByUserId: null } : null,
+    };
+  }
+
+  private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null) {
+    const m = new RegExp(`^/v1/profiles/${BUSINESS}/payroll(.*)$`).exec(path);
+    if (!m) return null;
+    const rest = m[1];
+    if (rest === '/employees' && method === 'GET') return json({ items: this.employees.map((e) => this.summary(e)) });
+    if (rest === '/employees' && method === 'POST') {
+      const id = String(body?.idNumber ?? '');
+      if (id === '123') return error(422, 'VALIDATION_FAILED', { reason: 'ID_NUMBER_INVALID' });
+      const created = employee({ firstName: String(body?.firstName), lastName: String(body?.lastName), idNumber: id || null, position: (body?.position as string) ?? null, startOn: String(body?.startOn), endOn: (body?.endOn as string) ?? null });
+      if (created.endOn) created.items.push(...LEAVING_ITEMS.map(([k, n, r]) => item(k, n, r, 'LEAVING')));
+      this.employees.push(created);
+      return json({ ...this.full(created), idNumber: null }, 201);
+    }
+    const one = /^\/employees\/([^/]+)(\/.*)?$/.exec(rest);
+    if (!one) return null;
+    const e = this.employees.find((x) => x.id === one[1]);
+    if (!e) return error(404, 'NOT_FOUND');
+    const tail = one[2] ?? '';
+    if (tail === '' && method === 'GET') return json(this.full(e));
+    if (tail === '' && method === 'PATCH') {
+      for (const key of ['firstName', 'lastName', 'idNumber', 'position', 'startOn'] as const) if (body && key in body) (e as unknown as Record<string, unknown>)[key] = body[key];
+      if (body && 'endOn' in body) {
+        const before = e.endOn;
+        e.endOn = (body.endOn as string | null) ?? null;
+        if (e.endOn && !before && !e.items.some((i) => i.group === 'LEAVING')) e.items.push(...LEAVING_ITEMS.map(([k, n, r]) => item(k, n, r, 'LEAVING')));
+      }
+      return json({ ...this.full(e), idNumber: null });
+    }
+    const itemRoute = /^\/items\/([^/]+)(\/.*)?$/.exec(tail);
+    if (itemRoute) {
+      const it = e.items.find((i) => i.key === itemRoute[1]);
+      if (!it) return error(404, 'NOT_FOUND');
+      const sub = itemRoute[2] ?? '';
+      if (sub === '' && method === 'PATCH') {
+        const status = body?.status as Status;
+        if (status === 'CONFIRMED' && !it.file) return error(409, 'CONFLICT', { reason: 'NO_FILE' });
+        it.status = status === 'PENDING' ? (it.file ? 'UPLOADED' : 'PENDING') : status;
+        return json(this.itemBody(it));
+      }
+      if (sub === '/uploads' && method === 'POST') return json({ fileId: `file-${it.key}-${this.log.length}`, upload: { url: `${STORAGE}/put/${it.key}`, method: 'PUT', headers: { 'Content-Type': String(body?.mimeType) }, expiresAt: new Date(Date.now() + 600_000).toISOString() } }, 201);
+      const done = /^\/uploads\/([^/]+)\/complete$/.exec(sub);
+      if (done && method === 'POST') {
+        it.file = { id: done[1], filename: 'scan.pdf', scanStatus: 'CLEAN' };
+        it.status = 'UPLOADED';
+        return json(this.itemBody(it));
+      }
+      if (sub === '/download' && method === 'GET') return json({ url: `${STORAGE}/get/${it.key}.pdf`, expiresAt: new Date(Date.now() + 60_000).toISOString(), filename: 'scan.pdf', mimeType: 'application/pdf' });
+    }
+    if (tail === '/upload-link' && method === 'POST') {
+      e.linkExpiresAt = new Date(Date.now() + 14 * DAY).toISOString();
+      return json({ token: this.token, expiresAt: e.linkExpiresAt }, 201);
+    }
+    if (tail === '/upload-link' && method === 'DELETE') {
+      e.linkExpiresAt = null;
+      return { status: 204, body: '' };
+    }
+    if (tail === '/payslips' && method === 'GET') return json({ items: e.payslips.map((p) => ({ id: p.id, employeeId: e.id, month: p.month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: p.scanStatus, uploadedAt: '2026-11-05T10:00:00.000Z', uploadedByUserId: null })) });
+    const payslip = /^\/payslips\/([^/]+)\/download$/.exec(tail);
+    if (payslip && method === 'GET') return json({ url: `${STORAGE}/get/${payslip[1]}.pdf`, expiresAt: new Date(Date.now() + 60_000).toISOString(), filename: 'payslip.pdf', mimeType: 'application/pdf' });
+    void url;
+    return null;
+  }
+}

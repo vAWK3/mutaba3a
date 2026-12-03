@@ -5380,6 +5380,91 @@
       "unnamedProfile": "העסק שלכם",
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
+    },
+    "employees": {
+      "title": "עובדים",
+      "add": "הוספת עובד",
+      "empty": "אין עובדים עדיין",
+      "close": "סגירה",
+      "back": "פרופילים",
+      "columns": {
+        "name": "שם",
+        "position": "תפקיד",
+        "documents": "מסמכים",
+        "status": "סטטוס"
+      },
+      "progress": "{n} מתוך {total}",
+      "status": {
+        "active": "פעיל",
+        "left": "עזב"
+      },
+      "newTitle": "עובד חדש",
+      "parts": {
+        "label": "חלקי העובד",
+        "documents": "מסמכים",
+        "payslips": "תלושי שכר",
+        "details": "פרטים"
+      },
+      "field": {
+        "firstName": "שם פרטי",
+        "lastName": "שם משפחה",
+        "idNumber": "מספר זהות או דרכון",
+        "position": "תפקיד",
+        "startOn": "תאריך תחילה",
+        "endOn": "תאריך עזיבה"
+      },
+      "save": "שמירה",
+      "saved": "נשמר",
+      "errors": {
+        "required": "שדה חובה",
+        "date": "תאריך לא תקין",
+        "endBeforeStart": "לפני תאריך התחילה",
+        "idInvalid": "מספר לא תקין",
+        "idTaken": "כבר קיים אצל עובד אחר",
+        "unreachable": "אין חיבור. נסו שוב",
+        "refused": "לא נשמר",
+        "limit": "הגעתם למגבלת העובדים",
+        "fileType": "PDF, JPG, PNG או HEIC בלבד",
+        "fileSize": "הקובץ גדול מ־15MB"
+      },
+      "group": {
+        "start": "תחילת עבודה",
+        "leaving": "סיום עבודה"
+      },
+      "item": {
+        "pending": "חסר",
+        "uploaded": "התקבל",
+        "confirmed": "אושר",
+        "na": "לא נדרש",
+        "checking": "בודק את הקובץ",
+        "refused": "הקובץ נדחה",
+        "required": "חובה"
+      },
+      "action": {
+        "upload": "העלאה",
+        "replace": "החלפה",
+        "view": "צפייה",
+        "confirm": "אישור",
+        "notNeeded": "לא נדרש",
+        "reopen": "פתיחה מחדש"
+      },
+      "by": "נוסף ע\"י {name}",
+      "byAccountant": "נוסף ע\"י רואה החשבון",
+      "link": {
+        "send": "שליחת קישור להעלאה",
+        "new": "קישור חדש",
+        "field": "קישור להעלאה",
+        "share": "שיתוף",
+        "live": "הקישור פעיל עד {date}",
+        "expired": "פג תוקף הקישור",
+        "revoke": "ביטול הקישור",
+        "revoked": "הקישור בוטל"
+      },
+      "payslips": {
+        "empty": "אין תלושים עדיין",
+        "download": "הורדה",
+        "checking": "בודק את הקובץ"
+      }
     }
   }
 }

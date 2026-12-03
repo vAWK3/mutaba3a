@@ -1,0 +1,66 @@
+app: portal
+area: payroll
+title: Payroll files: employees, documents, upload links and payslips (epic MUT-989)
+tier: secondary
+# MUT-995 (epic MUT-989, Basel's pick A, 2026-12-03): the owner's Employees, from You › Profiles, behind the server's
+# PAYROLL flag. In-memory API (qa/support/payrollApi.ts). Later tickets of the epic add their features to this file:
+# the accountant's Payroll and desk column (MUT-996) and the employee's upload page (MUT-998).
+paths:
+  - src/hosted/pages/employees/**
+  - src/hosted/data/payrollQueries.ts
+  - src/hosted/components/EmployeesEntryRow.tsx
+  - src/hosted/pages/you/YouProfiles.tsx
+  - src/hosted/api/client.ts
+  - src/hosted/router.tsx
+  - server/src/payroll/**
+  - server/src/routes/payroll.ts
+features:
+  - id: owner-add-employee
+    title: An owner adds an employee, lands on their documents, and ends the employment
+    tier: secondary
+    tickets: [MUT-995]
+    steps:
+      - Open You › Profiles › Employees on a business profile with nobody added
+      - Press Add employee, press Save, then fill first name, last name and start date and press Save
+      - Open Details, set an end date and press Save, then open Documents
+      - Open the list in Arabic at 375 px
+    expect:
+      - The empty list says one line and offers Add employee
+      - Save with nothing filled marks first name, last name and start date as required
+      - The new employee opens on Documents with the start checklist and Send upload link
+      - The Leaving group (Form 161 among it) appears once the end date is saved
+      - Arabic opens right to left with no horizontal overflow at 375 px
+      - Where the server's PAYROLL flag is off the entry is absent and the page goes back to Profiles
+  - id: owner-upload-document
+    title: An owner uploads a document, confirms it, and sets another aside
+    tier: secondary
+    tickets: [MUT-995]
+    steps:
+      - Open an employee and upload a PDF to Form 101
+      - Press Confirm on it
+      - Press Not needed on the employment contract
+      - Choose a text file for the bank letter
+    expect:
+      - The item reads Missing, then Received after the upload, then Confirmed
+      - The contract reads Not needed
+      - The text file is refused with "PDF, JPG, PNG or HEIC only" and nothing is sent
+  - id: owner-link
+    title: An owner makes an upload link and revokes it
+    tier: secondary
+    tickets: [MUT-995]
+    steps:
+      - Open an employee and press Send upload link
+      - Press Revoke link
+    expect:
+      - The link shows once, with its token after the # and "Link active until" a date
+      - After Revoke the link is gone and Send upload link is offered again
+  - id: owner-payslip-download
+    title: An owner downloads a payslip the accountant filed
+    tier: secondary
+    tickets: [MUT-995]
+    steps:
+      - Open an employee and open Payslips
+      - Press Download on October
+    expect:
+      - The months are listed newest first
+      - Download opens the signed link in a new tab

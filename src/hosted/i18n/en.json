@@ -5269,6 +5269,91 @@
       "unnamedProfile": "Your business",
       "changePassword": "Change password",
       "itWasMe": "It was me"
+    },
+    "employees": {
+      "title": "Employees",
+      "add": "Add employee",
+      "empty": "No employees yet",
+      "close": "Close",
+      "back": "Profiles",
+      "columns": {
+        "name": "Name",
+        "position": "Position",
+        "documents": "Documents",
+        "status": "Status"
+      },
+      "progress": "{n} of {total}",
+      "status": {
+        "active": "Active",
+        "left": "Left"
+      },
+      "newTitle": "New employee",
+      "parts": {
+        "label": "Employee parts",
+        "documents": "Documents",
+        "payslips": "Payslips",
+        "details": "Details"
+      },
+      "field": {
+        "firstName": "First name",
+        "lastName": "Last name",
+        "idNumber": "ID or passport number",
+        "position": "Position",
+        "startOn": "Start date",
+        "endOn": "End date"
+      },
+      "save": "Save",
+      "saved": "Saved",
+      "errors": {
+        "required": "Required",
+        "date": "Not a valid date",
+        "endBeforeStart": "Before the start date",
+        "idInvalid": "Not a valid number",
+        "idTaken": "Already used by another employee",
+        "unreachable": "Could not connect. Try again",
+        "refused": "Not saved",
+        "limit": "Employee limit reached",
+        "fileType": "PDF, JPG, PNG or HEIC only",
+        "fileSize": "File over 15 MB"
+      },
+      "group": {
+        "start": "Start of job",
+        "leaving": "Leaving"
+      },
+      "item": {
+        "pending": "Missing",
+        "uploaded": "Received",
+        "confirmed": "Confirmed",
+        "na": "Not needed",
+        "checking": "Checking file",
+        "refused": "File refused",
+        "required": "Required"
+      },
+      "action": {
+        "upload": "Upload",
+        "replace": "Replace",
+        "view": "View",
+        "confirm": "Confirm",
+        "notNeeded": "Not needed",
+        "reopen": "Reopen"
+      },
+      "by": "Added by {name}",
+      "byAccountant": "Added by your accountant",
+      "link": {
+        "send": "Send upload link",
+        "new": "New link",
+        "field": "Upload link",
+        "share": "Share",
+        "live": "Link active until {date}",
+        "expired": "Link expired",
+        "revoke": "Revoke link",
+        "revoked": "Link revoked"
+      },
+      "payslips": {
+        "empty": "No payslips yet",
+        "download": "Download",
+        "checking": "Checking file"
+      }
     }
   }
 }
