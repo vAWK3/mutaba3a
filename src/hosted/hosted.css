@@ -2912,7 +2912,7 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-emp-month { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-emp-month .btn:last-child { margin-inline-start: auto; }
 .hp-emp-cell { display: inline-flex; align-items: center; gap: var(--space-2); }
-.hp-desk-payslips { font-variant-numeric: tabular-nums; }
+.hp-desk-payslips { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-desk-payslips[data-complete] { color: var(--success); }
 
 /* MUT-1099: the Owners section's invitation form, closed rows and the receiver's take-over card (layout A, in place). */
