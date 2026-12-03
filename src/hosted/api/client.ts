@@ -545,7 +545,7 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -1506,6 +1506,10 @@ export const api = {
   withdrawPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}`),
   /** MUT-996: the desk's read: per readable client, the employees active in the month and how many have a payslip. No `month` = the server's (previous month until the 15th). */
   payrollMonthStatus: (month: string | undefined, signal?: AbortSignal) => request<PayrollMonthStatus>('GET', '/v1/clients/payroll/month-status', { query: { month }, signal }),
+  /** MUT-998 (epic MUT-989, ADR-396): an employee's upload link. Public, the token only ever in the body; one 404 for unknown, expired and revoked. */
+  uploadLinkCheck: (token: string, signal?: AbortSignal) => request<Schemas['UploadLinkCheck']>('POST', '/v1/upload-links/check', { body: { token }, signal }),
+  uploadLinkStart: (body: Schemas['UploadLinkStartRequest']) => request<Schemas['StartPayrollUploadResponse']>('POST', '/v1/upload-links/uploads', { body }),
+  uploadLinkComplete: (body: Schemas['UploadLinkCompleteRequest']) => request<Schemas['UploadLinkComplete']>('POST', '/v1/upload-links/uploads/complete', { body }),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),

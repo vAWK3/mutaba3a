@@ -3509,6 +3509,24 @@
       "signInAgain": "היכנסו שוב דרך Malafat, ואז הוסיפו את מפתח הגישה.",
       "signInAgainPassword": "היכנסו שוב דרך Malafat, ואז הגדירו את הסיסמה."
     },
+    "guestUpload": {
+      "hello": "שלום {firstName}",
+      "progress": "{n} מתוך {total}",
+      "takePhoto": "צילום",
+      "chooseFile": "בחירת קובץ",
+      "next": "הבא",
+      "sending": "שולח",
+      "done": "נשלח",
+      "dead": "פג תוקף הקישור",
+      "loading": "טוען",
+      "retry": "נסו שוב",
+      "unreachable": "אין חיבור",
+      "errors": {
+        "type": "PDF, JPG, PNG או HEIC בלבד",
+        "size": "הקובץ גדול מ־15MB",
+        "failed": "לא נשלח"
+      }
+    },
     "signInCode": {
       "link": "שליחת קוד התחברות בדוא״ל",
       "title": "בדקו את הדוא״ל",

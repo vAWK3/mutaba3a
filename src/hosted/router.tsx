@@ -52,6 +52,7 @@ import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
+import { UploadLinkPage } from './pages/upload-link/UploadLinkPage';
 import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
 import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
@@ -192,6 +193,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
+  /** MUT-998 (epic MUT-989): an employee's upload link; public, the token in the fragment, opens in Arabic. */
+  const uploadLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/u', component: UploadLinkPage });
   // MUT-1075: the receipts-by-email verification link; public like /mail-off.
   const verifySenderRoute = createRoute({ getParentRoute: () => rootRoute, path: '/verify-sender', component: VerifySenderPage });
   /** MUT-1045 (ADR-378 §9): the phone's Turnstile check for Create an account; public, hands the token back to the app. */
@@ -708,6 +711,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     shareLinkRoute,
     statementLinkRoute,
     mailOffRoute,
+    uploadLinkRoute,
     verifySenderRoute,
     deviceCheckRoute,
     authedRoute.addChildren([
