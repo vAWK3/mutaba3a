@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.242.0-mut56
+  version: 1.243.0-mut1045
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1858,6 +1858,8 @@ components:
           type: boolean
         openSignup:
           type: boolean
+        deviceSignupCaptcha:
+          type: boolean
       required:
         - signup
         - recovery
@@ -1865,6 +1867,7 @@ components:
         - signInCode
         - starterPlan
         - openSignup
+        - deviceSignupCaptcha
     SelfServiceAccepted:
       type: object
       properties:
@@ -1937,6 +1940,10 @@ components:
           type: string
           minLength: 1
           maxLength: 32
+        turnstileToken:
+          type: string
+          minLength: 1
+          maxLength: 2048
       required:
         - email
     PartnerView:
@@ -22937,7 +22944,7 @@ paths:
       tags:
         - Device sessions
       summary: Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with."
+      description: "As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it."
       security: []
       requestBody:
         required: true
@@ -22958,6 +22965,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation failed
           content:
@@ -22965,7 +22978,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
-          description: "RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds"
+          description: "RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network's 5 create asks a day (MUT-1045); the wait of any other budget carries none"
           content:
             application/json:
               schema:

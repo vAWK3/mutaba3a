@@ -2311,6 +2311,12 @@ export const DeviceSignInCodeRequestSchema = z
      * else (ADR-374 §10). Additive since 1.239.0-partner.
      */
     partnerCode: z.string().min(1).max(32).optional(),
+    /**
+     * MUT-1045 (ADR-378 §9): Cloudflare Turnstile, action "device-signup", from the portal's /device-check page. Read
+     * only on a create ask and only while DEVICE_SIGNUP_CAPTCHA is on (then required: 403 CHECK_FAILED without a
+     * passing one); ignored otherwise, so a sign-in ask and phones that send none are unaffected. Additive since 1.243.0-mut1045.
+     */
+    turnstileToken: z.string().min(1).max(2048).optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -2408,6 +2414,11 @@ export const SelfServiceDoorsSchema = z
      * operator's Signups page is history only. Additive since 1.155.0-mut737.
      */
     openSignup: z.boolean(),
+    /**
+     * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
+     * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
+     */
+    deviceSignupCaptcha: z.boolean(),
   })
   .openapi('SelfServiceDoors');
 
