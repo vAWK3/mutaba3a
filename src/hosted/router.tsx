@@ -49,6 +49,7 @@ import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
+import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
 import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
@@ -185,6 +186,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
+  // MUT-1075: the receipts-by-email verification link; public like /mail-off.
+  const verifySenderRoute = createRoute({ getParentRoute: () => rootRoute, path: '/verify-sender', component: VerifySenderPage });
   /** MUT-1045 (ADR-378 §9): the phone's Turnstile check for Create an account; public, hands the token back to the app. */
   const deviceCheckRoute = createRoute({ getParentRoute: () => rootRoute, path: '/device-check', component: DeviceCheckPage });
 
@@ -676,6 +679,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     shareLinkRoute,
     statementLinkRoute,
     mailOffRoute,
+    verifySenderRoute,
     deviceCheckRoute,
     authedRoute.addChildren([
       rootRedirectRoute,

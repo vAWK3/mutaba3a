@@ -386,6 +386,8 @@ export interface ProfileDrawerSearch {
   twoFactor?: true;
   /** MUT-762: You › Account › Phone (signed in). */
   phone?: true;
+  /** MUT-1075: Receipts by email (signed in; where the server has it on for the person). */
+  emailReceipts?: true;
   /** MUT-755: the pilot Welcome, opened once per account by the shell (signed in, on a pilot). */
   pilotWelcome?: true;
   /** MUT-674: a guide in its drawer (`?guide=tax-authority`), on any page, signed in or out. The id is a guide file's name. */
@@ -405,7 +407,7 @@ export interface ProfileDrawerSearch {
    */
   portal?: 'returned' | 'card';
 }
-export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -450,6 +452,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     connectedApps: flag(raw.connectedApps),
     twoFactor: flag(raw.twoFactor),
     phone: flag(raw.phone),
+    emailReceipts: flag(raw.emailReceipts),
     pilotWelcome: flag(raw.pilotWelcome),
     guide: guideId(raw.guide),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,

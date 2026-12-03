@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-03 — Receipts by email in the portal (MUT-1075, epic MUT-1067)
+**Why:** the server side (senders MUT-1072, intake MUT-1073) is on main behind `EMAIL_RECEIPTS`; people need a place to see the address, add their own addresses and see what arrived.
+- **Strip, drawer, row.** A strip on Expenses › Receipts (card until the first email, then one line, butter near and at the cap and while mail is held, lavender when Gmail asks to confirm); the drawer (`?emailReceipts=true`, also from You › Account) with the address and Copy, Your addresses (add, Resend, move to another profile, remove with Undo, paused states) and Recent emails. Starter: no strip, one row "On paid plans" with See plans. A 404 from the server (feature off for the person) hides all of it.
+- **Verification page.** `/verify-sender#t=…` (public, one tap; confirmed, already, expired, in use, no longer active, failed).
+- **Accountant.** A client's book gets the same drawer with the profile fixed and only the accountant's own addresses.
+- **API 1.264.0-mut1075.** Receipts carry `source` (`upload` | `email`); the receipt card says "From email" and the review page says "From email · {date}".
+- **Not here.** Original email viewer and the "n of total" pager need the body-PDF render (MUT-1074); the account-email on/off switch has no server route (PATCH moves it between profiles only); Hebrew strings wait for he.json (MUT-1033).
+- **Files.** `src/hosted/components/ReceiptEmail{Strip,Drawer}.tsx`, `data/receiptEmail*.ts`, `pages/verify-sender/**`, `shell/AccountDrawers.tsx`, `i18n/{en,ar}.json`, `server/src/{schemas,serializers,app}.ts`, `qa/features/portal/email-receipts.yaml`, `qa/specs/portal/email-receipts.spec.ts`.
+
+---
+
 ## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
 **Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
 - **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.
