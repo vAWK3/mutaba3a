@@ -97,7 +97,8 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
             dueDate: recordsDueDate(p, view.recordsDueDay),
             state: record?.state ?? null,
             note: record?.note ?? null,
-            askedCount: record?.state === 'MORE_NEEDED' ? 1 : 0,
+            askedCount: record?.askedCount ?? 0,
+            missingCount: record?.missingCount ?? null,
             counts: { expenses: count.expenses, withReceipt: count.withReceipt, toFile: count.expenses - count.withReceipt + receipts.toReview + unsorted },
           };
         };
@@ -118,7 +119,7 @@ export function periodStatusRoutes(options: { store: LedgerStore; reminders?: Re
           accountant: { state: accountant },
           prompts: { rhythm: prompt('rhythm'), inviteAccountant: prompt('inviteAccountant') },
           schedulesReminders: session !== null && session.kind === 'device' && latestPhone === session.id,
-          reminderDefaults: { slot: settings.slot, caps: { ...settings.caps }, flags: { reminders: settings.enabled } },
+          reminderDefaults: { slot: settings.slot, caps: { ...settings.caps }, flags: { reminders: settings.enabled, dailyCheckin: settings.dailyCheckin } },
         } as const,
         200,
       );

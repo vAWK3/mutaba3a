@@ -55,6 +55,29 @@
         "en": "When the payment arrives, MTB3A issues a tax invoice-receipt for each payment. Until then the payment request is only a demand for the amount.",
         "he": "כשהתשלום מגיע, MTB3A מפיקה חשבונית מס קבלה לכל תשלום. עד אז דרישת התשלום היא רק דרישה לסכום."
       }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ملاحظات",
+        "en": "Notes",
+        "he": "הערות"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "لا يخصم المشتري ضريبة المدخلات بطلب دفع، فلا يغني عن الفاتورة الضريبية.",
+          "en": "A buyer can't deduct input VAT on a payment request, so it doesn't replace the tax invoice.",
+          "he": "קונה אינו מנכה מס תשומות על סמך דרישת תשלום, ולכן היא אינה מחליפה את חשבונית המס."
+        },
+        {
+          "ar": "يمكنك إلغاء طلب الدفع ما لم يكن مرتبطًا بفاتورة ضريبية وإيصال. فإن كان مرتبطًا، فأصدر إشعار دائن عن المستند الأخير أولًا.",
+          "en": "You can cancel a payment request unless a tax invoice-receipt refers to it. If one does, cancel that document with a credit note first.",
+          "he": "ביטול של דרישת תשלום אפשרי כל עוד אין חשבונית מס קבלה שמפנה אליה. אם יש, מבטלים קודם את חשבונית המס קבלה בחשבונית זיכוי."
+        }
+      ]
     }
   ],
   "sources": [

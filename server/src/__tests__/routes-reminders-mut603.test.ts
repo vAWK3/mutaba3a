@@ -90,7 +90,7 @@ describe('PUT /v1/profiles/{id}/reporting-rhythm', () => {
 
 describe('GET /v1/profiles/{id}/period-status', () => {
   it('counts the period’s expenses and receipts, carries no amounts or names, and the defaults are the operator’s', async () => {
-    const { h, owner, profileId } = await setup({ reminders: { enabled: true, slot: 'evening', caps: { perDay: 1, perWeek: 2 } } });
+    const { h, owner, profileId } = await setup({ reminders: { enabled: true, slot: 'evening', caps: { perDay: 1, perWeek: 2 }, dailyCheckin: false } });
     await call(h, 'PUT', `/v1/profiles/${profileId}/reporting-rhythm`, owner, { kind: 'MONTHLY' });
     const withReceipt = await expenseOn(h, owner, profileId, 'Paper');
     await receiptOnExpense(h, owner, profileId, withReceipt);
@@ -99,7 +99,7 @@ describe('GET /v1/profiles/{id}/period-status', () => {
     expect(body.period.current).toMatchObject({ key: '2026-M11', counts: { expenses: 2, withReceipt: 1, toFile: 1 } });
     expect(body.period.previous).toMatchObject({ key: '2026-M10', dueDate: '2026-11-15', counts: { expenses: 0, withReceipt: 0, toFile: 0 } });
     expect(body.counts).toEqual({ unsorted: 0, receiptsToReview: 0, overdueClients: 0 });
-    expect(body.reminderDefaults).toEqual({ slot: 'evening', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true } });
+    expect(body.reminderDefaults).toEqual({ slot: 'evening', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: false } });
     expect(body.accountant).toEqual({ state: 'none' });
     expect(body.prompts.inviteAccountant).toMatchObject({ timesShown: 0, due: true });
     expect(keysOf(body).filter((k) => MONEY_KEYS.test(k))).toEqual([]);
@@ -120,7 +120,7 @@ describe('GET /v1/profiles/{id}/period-status', () => {
   it('reminder defaults are off, morning, 1 a day and 2 a week unless the operator says otherwise', async () => {
     const { h, owner, profileId } = await setup();
     const body = await read(await call(h, 'GET', `/v1/profiles/${profileId}/period-status`, owner));
-    expect(body.reminderDefaults).toEqual({ slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: false } });
+    expect(body.reminderDefaults).toEqual({ slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: false, dailyCheckin: false } });
   });
 
   it('schedulesReminders: only the phone signed in last; signing it out hands over', async () => {
@@ -169,10 +169,10 @@ describe('soft asks', () => {
 describe('/v1/me/reminders', () => {
   it('defaults, then a partial change keeps the rest', async () => {
     const { h, owner } = await setup();
-    expect(await read(await call(h, 'GET', '/v1/me/reminders', owner))).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [] });
+    expect(await read(await call(h, 'GET', '/v1/me/reminders', owner))).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [], tips: true });
     const put = await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { owed: false }, daysOff: ['sat', 'fri'] });
     expect(put.status).toBe(200);
-    expect(await read(put)).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: false }, bestTime: 'learn', daysOff: ['fri', 'sat'] });
+    expect(await read(put)).toEqual({ kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: false }, bestTime: 'learn', daysOff: ['fri', 'sat'], tips: true });
     expect(await read(await call(h, 'PUT', '/v1/me/reminders', owner, { bestTime: 'evening' }))).toMatchObject({ kinds: { owed: false }, bestTime: 'evening', daysOff: ['fri', 'sat'] });
     expect((await call(h, 'PUT', '/v1/me/reminders', owner, { kinds: { lunch: true } })).status).toBe(422);
   });

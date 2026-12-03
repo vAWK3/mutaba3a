@@ -1,5 +1,5 @@
 {
-  "version": "2.22.0",
+  "version": "2.23.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -529,6 +529,21 @@
       "properties": {
         "answer": { "type": "enum", "values": ["invite", "not_now", "no_accountant"], "description": "Which answer." },
         "place": { "type": "enum", "values": ["period_card", "send_without_accountant"], "description": "Where it was answered." }
+      }
+    },
+    "prompt_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-611 (MUT-601): the one well-timed feature prompt was shown: the portal's page banner or the phone's card. Once per showing. Counts which tip, never who or what the counts behind it were.",
+      "properties": {
+        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip (the server's catalog id, bankTexts with an underscore)." }
+      }
+    },
+    "prompt_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-611 (MUT-601): the person answered a feature prompt: Show me how (the server records accept) or Not now (stop).",
+      "properties": {
+        "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip." },
+        "answer": { "type": "enum", "values": ["show_me", "not_now"], "description": "Which button." }
       }
     }
   }

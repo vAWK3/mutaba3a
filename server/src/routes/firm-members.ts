@@ -232,7 +232,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       tags: ['Profiles'],
       summary: 'Invite a person into this firm, with a role (MUT-306)',
       description:
-        'The selected firm’s OWNER only. Mails a link to the address, and only to it, that works for 7 days. Always 202 with the same body, whether or not the address has an account or already belongs to the firm (D3); a second invite to an address with a pending one sends a new link (the old one stops working). Staff seats: bookkeepers, submitters and their pending invitations count against the plan’s `members` limit (Firm 5); owners never count. Over it: 409 PLAN_LIMIT { limit: members, used, cap }. Budgets: 10 an hour per owner, 20 a day per firm (429). Since 1.251.0-mut306.',
+        'The selected firm’s OWNER only. Mails a link to the address, and only to it, that works for 7 days. Always 202 with the same body, whether or not the address has an account or already belongs to the firm (D3); a second invite to an address with a pending one sends a new link (the old one stops working). Staff seats: bookkeepers, submitters and their pending invitations count against the plan’s `members` limit (Firm 5); owners never count. Over it: 409 PLAN_LIMIT { limit: members, used, cap }. Budgets: 10 an hour per owner, 20 a day per firm (429). Since 1.261.0-mut306.',
       security: PERSON,
       middleware: [idempotent(store, 'members.invite')] as const,
       request: { body: jsonBody(InviteRequestSchema) },
@@ -280,7 +280,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       path: '/v1/members/invitations/{invitationId}/resend',
       tags: ['Profiles'],
       summary: 'Send a pending invitation again, with a new link and 7 more days (MUT-306)',
-      description: 'The firm’s OWNER only. The old link stops working. An expired invitation takes its staff seat back, so it can answer 409 PLAN_LIMIT. Counts against the same budgets as an invite. Since 1.251.0-mut306.',
+      description: 'The firm’s OWNER only. The old link stops working. An expired invitation takes its staff seat back, so it can answer 409 PLAN_LIMIT. Counts against the same budgets as an invite. Since 1.261.0-mut306.',
       security: PERSON,
       request: { params: InvitationParamSchema },
       responses: {
@@ -319,7 +319,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       path: '/v1/members/invitations/{invitationId}/revoke',
       tags: ['Profiles'],
       summary: 'Withdraw a pending invitation (MUT-306)',
-      description: 'The firm’s OWNER only. Its link then answers 410 SETUP_LINK_UNUSABLE { state: revoked }, and its staff seat is free. Since 1.251.0-mut306.',
+      description: 'The firm’s OWNER only. Its link then answers 410 SETUP_LINK_UNUSABLE { state: revoked }, and its staff seat is free. Since 1.261.0-mut306.',
       security: PERSON,
       request: { params: InvitationParamSchema },
       responses: {
@@ -350,7 +350,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       tags: ['Profiles'],
       summary: 'Change a member’s role (MUT-306)',
       description:
-        'The firm’s OWNER only, so only an OWNER grants OWNER. A role change that would leave the firm without an OWNER: 409 CONFLICT reason LAST_OWNER; an owned profile’s creator stays OWNER: CREATOR. The same role again changes nothing. Audited as `member.role_changed` { from, to }. Since 1.251.0-mut306.',
+        'The firm’s OWNER only, so only an OWNER grants OWNER. A role change that would leave the firm without an OWNER: 409 CONFLICT reason LAST_OWNER; an owned profile’s creator stays OWNER: CREATOR. The same role again changes nothing. Audited as `member.role_changed` { from, to }. Since 1.261.0-mut306.',
       security: PERSON,
       request: { params: MemberParamSchema, body: jsonBody(SetMemberRoleRequestSchema) },
       responses: {
@@ -383,7 +383,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       tags: ['Profiles'],
       summary: 'Remove a member from this firm (MUT-306)',
       description:
-        'The firm’s OWNER only (yourself too, unless you are the last OWNER or the profile’s creator: 409 CONFLICT reason LAST_OWNER or CREATOR). Their records stay, attributed to them; every session of theirs loses the firm at its next request (404 PROFILE_NOT_FOUND). Audited as `member.removed` { role }. Since 1.251.0-mut306.',
+        'The firm’s OWNER only (yourself too, unless you are the last OWNER or the profile’s creator: 409 CONFLICT reason LAST_OWNER or CREATOR). Their records stay, attributed to them; every session of theirs loses the firm at its next request (404 PROFILE_NOT_FOUND). Audited as `member.removed` { role }. Since 1.261.0-mut306.',
       security: PERSON,
       request: { params: MemberParamSchema },
       responses: {
@@ -416,7 +416,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       tags: ['Sessions'],
       summary: 'What a firm invitation is for, before signing in or creating an account (MUT-306)',
       description:
-        'The token from the link’s fragment, in the body. A dead link answers 410 SETUP_LINK_UNUSABLE with `details.state`: expired, used (accepted or declined), revoked, or invalid (unknown, or replaced by a resend). Since 1.251.0-mut306.',
+        'The token from the link’s fragment, in the body. A dead link answers 410 SETUP_LINK_UNUSABLE with `details.state`: expired, used (accepted or declined), revoked, or invalid (unknown, or replaced by a resend). Since 1.261.0-mut306.',
       security: [],
       request: { body: jsonBody(InvitationTokenRequestSchema) },
       responses: {
@@ -459,7 +459,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       tags: ['Sessions'],
       summary: 'Create an account from a firm invitation (MUT-306)',
       description:
-        'For an address with no account: the account takes the invited address, which the link proves (ACTIVE, verified, no free trial, its own personal profile in the firm’s currency and timezone unless given). Issues no session: sign in through POST /v1/sessions, then POST /v1/invitations/{invitationId}/accept. An address that has an account: 409 CONFLICT reason ACCOUNT_EXISTS (sign in as it and accept); its password is never set or reset here. Since 1.251.0-mut306.',
+        'For an address with no account: the account takes the invited address, which the link proves (ACTIVE, verified, no free trial, its own personal profile in the firm’s currency and timezone unless given). Issues no session: sign in through POST /v1/sessions, then POST /v1/invitations/{invitationId}/accept. An address that has an account: 409 CONFLICT reason ACCOUNT_EXISTS (sign in as it and accept); its password is never set or reset here. Since 1.261.0-mut306.',
       security: [],
       request: { body: jsonBody(InvitationRedeemRequestSchema) },
       responses: {
@@ -512,7 +512,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
           (decision === 'accept'
             ? 'You become a member with the invited role; the firm is then among /v1/me `profiles`. '
             : 'The invitation ends and its staff seat is free. ') +
-          'Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.251.0-mut306.',
+          'Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.261.0-mut306.',
         security: PERSON,
         request: { params: InvitationParamSchema },
         responses: {

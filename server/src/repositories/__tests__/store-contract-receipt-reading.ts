@@ -323,7 +323,14 @@ export function describeLedgerStoreReceiptReadingContract(name: string, makeStor
       const after = await store.expenseReceipts.getForJob(one.id);
       expect(after).toMatchObject({ contentSha256: 'a'.repeat(64), version: one.version, uploadBatchId: batch });
       expect(await store.expenseReceipts.getForJob('00000000-0000-4000-8000-000000000000')).toBeNull();
-      const ids = (await store.expenseReceipts.listUnhashed(50)).map((r) => r.id);
+      // A shared database holds other tests' unhashed receipts: page through them (by id) instead of trusting the first page.
+      const ids: string[] = [];
+      for (let after: string | undefined; ; ) {
+        const page = await store.expenseReceipts.listUnhashed(50, after);
+        ids.push(...page.map((r) => r.id));
+        if (page.length < 50) break;
+        after = page[page.length - 1]!.id;
+      }
       expect(ids).toContain(two.id);
       expect(ids).not.toContain(one.id);
       expect((await store.expenseReceipts.listUnhashed(1, two.id)).map((r) => r.id)).not.toContain(two.id);

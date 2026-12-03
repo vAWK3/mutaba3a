@@ -3600,6 +3600,15 @@ Not exercised here: the portal `/setup` page (MUT-236, which carries the UI rele
 | Portal (review) | `ProfileOwnersSection.test.tsx`, `endSession.test.ts`, `RedateDrawer.test.tsx`, `incomeAffordances.test.ts` | focus to next Remove (fails on the old code), cancel, NOT_CREATOR, close while pending, leave errors/404/not-open, lost-access dismiss/deep link/sign-out reset, partner's Owed entry not re-datable |
 | Release-QA | `portal.profiles.co-owner-write|remove|leave|removed|full-rights` | recorded flows |
 
+## MUT-1098 — Co-owner invites, server (2026-12-03, ADR-387) — written, not yet run
+
+| Layer | Where | Covers |
+|---|---|---|
+| Unit (server) | `server/src/__tests__/co-owner-invites.test.ts` | refusal matrix (AC1–AC3); seats at cap − 1, cap, cap + 1 with 0/1/2 pending; expired, declined, cancelled hold no seat; listed states; unusable reasons; URL; audit rows |
+| Store contract | `store-contract-owner-invites.ts` (memory + Prisma; concurrent on Prisma) | lifecycle (invite, accept, decline, cancel, dismiss), expired re-invite, wrong address, accept after cancel/decline/expiry → reason, owner grant counts held seats, accountant grant ends, closure cancels, signup; races: two invites at the last seat, one invite accepted twice, two accepts on an over-subscribed table, invite vs operator grant |
+| Route (server) | `server/src/__tests__/routes-owner-invites.test.ts` | OWNER_INVITES off → 404 on all six; NOT_CREATOR / NOT_OWNER / 404; refusals; 429; Idempotency replay; mails in ar/en/he, only to the invitee, accepted note to the main owner; check states; mismatch; decline signed out; signup (trial, terms, ACCOUNT_EXISTS); `/v1/me` ownerInvites for owner and co-owner; closure cancels |
+| Existing (updated) | `route-security`, `no-self-registration`, `billing-gate-routes`, `well-known-routes`, `smoke`, mail template tests, purge catalog | the new routes classified, AASA path, the two mails |
+
 ## API error reports to Sentry (MUT-148, added 2026-10-22)
 
 | Layer | File | Covers |

@@ -164,6 +164,13 @@ const envSchema = z.object({
    */
   STARTER_PLAN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1102 (epic MUT-1101, ADR-388, plan T16): the pilot's end. Only exactly "true" turns it on: a pilot grant that
+   * ended by expiry keeps its tier for 7 Asia/Jerusalem days (the pilot grace), GET /v1/billing reports the pilot's stage,
+   * and (MUT-1104, MUT-1105, MUT-1107) the pilot-end mails, push and offer run. Off is today's product exactly. Switched
+   * on in the release before 28 Jan 2027, after a production dry run.
+   */
+  PILOT_END: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-737 (ADR-289): open sign-up. Only exactly "true" turns it on: every verified self-service sign-up the domain
    * screen lets through opens ACTIVE on Starter (no operator review, no review digest); the domain class is kept as a
    * risk signal on the `user.signed_up` audit entry. Refused without STARTER_PLAN (a free 14-day trial for any webmail
@@ -337,6 +344,11 @@ const envSchema = z.object({
    */
   ACCOUNTANT_ACCESS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1098 (ADR-387): the kill switch for co-owner invites. Off (default): every owner-invite route answers 404 and
+   * the profile responses carry `ownerInvites: null`, so clients hide Invite. Terraform sets it on at release.
+   */
+  OWNER_INVITES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-764 (accountant channel, epic MUT-762): an operator-approved accountant creates a customer's account. Off,
    * POST /v1/accountant/customers answers 404 for everyone (the server deploys dark). Only "true" turns it on.
    */
@@ -350,6 +362,13 @@ const envSchema = z.object({
   PARTNER_ATTRIBUTE_PROVISIONED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** MUT-580 (D-1 = A): a pilot tester whose grant names a partner (MUT-751) is his referral. Only "false" turns it off. */
   PARTNER_ATTRIBUTE_PILOT: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /**
+   * MUT-1072 (epic MUT-1067): receipts by email. Off, every /v1/receipt-email route answers 404 (the server deploys
+   * dark). On, a person needs the operator's `email_receipts` grant (launch stage 2) unless EMAIL_RECEIPTS_ALL_PAID
+   * (stage 3) opens it to every account; adding an address still needs a paid plan. Only "true" turns either on.
+   */
+  EMAIL_RECEIPTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  EMAIL_RECEIPTS_ALL_PAID: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -363,6 +382,11 @@ const envSchema = z.object({
   /** MUT-603 (Basel, MUT-601): system reminders per person, at most this many a day and a week. */
   REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
   REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
+  /**
+   * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
+   * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
+   */
+  DAILY_CHECKIN_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-780 (ADR-350): phone push through Firebase Cloud Messaging. `FCM_PROJECT_ID` turns it on; unset = push is dark
    * (POST /v1/push-devices answers 404, the sweep sends no push). Sending uses the runtime's own identity (Cloud Run's
@@ -456,6 +480,8 @@ const envSchema = z.object({
   /** MUT-534 (D9): QA only, the same rule for the come-back coupons (offers.json `comeback`), one per currency, set together. Refused where live. */
   BILLING_COMEBACK_COUPON_ID_ILS: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a Stripe coupon id').optional(),
   BILLING_COMEBACK_COUPON_ID_USD: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a Stripe coupon id').optional(),
+  /** MUT-1105 (ADR-388): QA only, the same rule for the pilot offer's coupon (offers.json `pilot`), read uncached. Refused where live. */
+  BILLING_PILOT_COUPON_ID: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a Stripe coupon id').optional(),
   /**
    * MUT-533 (D3): the length of Stripe's Smart Retries window, in days, as the dashboard sets it (7, 14, 21 or 28).
    * The failed-card reminder goes at its midpoint; 28 keeps every mail key inside the 30-day send log.
@@ -648,6 +674,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.BILLING_STAY_COUPON_ID && config.API_KEY_ENVIRONMENT === 'live') {
     throw new ConfigError('Invalid configuration:\n  BILLING_STAY_COUPON_ID: the QA coupon override is never set on a live server; the live offers are offers.json');
+  }
+  if (config.BILLING_PILOT_COUPON_ID && config.API_KEY_ENVIRONMENT === 'live') {
+    throw new ConfigError('Invalid configuration:\n  BILLING_PILOT_COUPON_ID: the QA coupon override is never set on a live server; the live offers are offers.json');
   }
   if (config.OPEN_SIGNUP && !config.STARTER_PLAN) {
     throw new ConfigError('Invalid configuration:\n  OPEN_SIGNUP: needs STARTER_PLAN, or every webmail address would open with a free 14-day trial');

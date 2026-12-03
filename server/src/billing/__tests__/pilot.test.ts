@@ -21,7 +21,7 @@ const covered = (...sources: EntitlementSource[]) => ({ userId: ME, subscription
 
 describe('pilotOf', () => {
   it('a live pilot grant covering the person is a pilot: cohort, end, accountant', () => {
-    expect(pilotOf({ ...covered('OPERATOR'), grants: [grant()] }, NOW)).toEqual({ cohort: 'dec-2026', startedAt: new Date('2026-11-28T10:00:00Z'), endsAt: new Date('2027-01-27T10:00:00Z'), referredByUserId: ACCOUNTANT });
+    expect(pilotOf({ ...covered('OPERATOR'), grants: [grant()] }, NOW)).toEqual({ cohort: 'dec-2026', startedAt: new Date('2026-11-28T10:00:00Z'), endsAt: new Date('2027-01-27T10:00:00Z'), referredByUserId: ACCOUNTANT, grantCreatedAt: new Date('2026-11-28T10:00:00Z') });
   });
 
   it('an expired pilot grant is not (the same `now` the entitlement used; the end instant is already over)', () => {
@@ -93,18 +93,18 @@ describe('pilotEndedOf (MUT-753, ADR-330)', () => {
   const ago = (days: number) => new Date(NOW.getTime() - days * DAY);
 
   it('a pilot that expired is ended: its cohort and the end instant', () => {
-    expect(pilotEndedOf({ ...covered('STARTER'), grants: [ended(ago(2))] }, NOW)).toEqual({ cohort: 'dec-2026', endedAt: ago(2) });
-    expect(pilotEndedOf({ ...covered('NONE'), grants: [ended(NOW)] }, NOW)).toEqual({ cohort: 'dec-2026', endedAt: NOW });
+    expect(pilotEndedOf({ ...covered('STARTER'), grants: [ended(ago(2))] }, NOW)).toEqual({ cohort: 'dec-2026', endedAt: ago(2), revoked: false });
+    expect(pilotEndedOf({ ...covered('NONE'), grants: [ended(NOW)] }, NOW)).toEqual({ cohort: 'dec-2026', endedAt: NOW, revoked: false });
   });
 
   it('a revoked pilot ends at the revoke, even when its expiry was later', () => {
-    expect(pilotEndedOf({ ...covered('TRIAL'), grants: [grant({ revokedAt: ago(1) })] }, NOW)).toEqual({ cohort: 'dec-2026', endedAt: ago(1) });
+    expect(pilotEndedOf({ ...covered('TRIAL'), grants: [grant({ revokedAt: ago(1) })] }, NOW)).toEqual({ cohort: 'dec-2026', endedAt: ago(1), revoked: true });
   });
 
   it('the latest end wins when there were several pilot grants', () => {
     const first = ended(ago(20), { cohort: 'dec-2026' });
     const extended = ended(ago(3), { cohort: 'dec-2026-ext' });
-    expect(pilotEndedOf({ ...covered('STARTER'), grants: [first, extended] }, NOW)).toEqual({ cohort: 'dec-2026-ext', endedAt: ago(3) });
+    expect(pilotEndedOf({ ...covered('STARTER'), grants: [first, extended] }, NOW)).toEqual({ cohort: 'dec-2026-ext', endedAt: ago(3), revoked: false });
   });
 
   it('is null while a pilot runs, for a person who never had one, and for plain or ACCOUNTANT grants', () => {
@@ -162,7 +162,7 @@ describe('pilot prices', () => {
 
   it('pilot.plans carries each plan’s limits beside its Expected price', () => {
     expect(pilotPlansOf([{ plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 } }])).toEqual([
-      { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, members: 0 } },
+      { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0 } },
     ]);
   });
 

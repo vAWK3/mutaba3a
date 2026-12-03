@@ -1,4 +1,5 @@
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
+import { OPT_OUT_MAILS } from './email/unsubscribe.js';
 import { readPhone } from './phone.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
@@ -461,7 +462,13 @@ export const BillingStatusSchema = z
       }),
     ),
     /** Each profile the person owns: `billing` as /v1/me reports it, `billingWithoutGrants` with operator grants left out. */
-    profiles: z.array(z.object({ id: z.string().uuid(), name: z.string(), billing: BillingEntitlementSchema, billingWithoutGrants: BillingEntitlementSchema })),
+    /**
+     * MUT-1102 (ADR-388): `pilotGraceUntil` is set while the profile is in the pilot grace (`billing.source` says OPERATOR
+     * on the wire), so `billing:status` can print PILOT_GRACE with its end. Additive since 1.255.0-mut1102.
+     */
+    profiles: z.array(
+      z.object({ id: z.string().uuid(), name: z.string(), billing: BillingEntitlementSchema, billingWithoutGrants: BillingEntitlementSchema, pilotGraceUntil: z.string().datetime().nullable().optional() }),
+    ),
     /**
      * MUT-362 (eng review D9): each linked customer's billing country against billing-countries.json. `flagged`: billed
      * outside the consumer countries with no tax ID on the customer, so check it is a business. Null: can't tell
@@ -626,6 +633,11 @@ export const BillingComebackSchema = z
 /** MUT-703: a plan's launch offer: its first year after the coupon per currency (Stripe's half-up rounding, ADR-004). */
 export const BillingPlanLaunchSchema = z.object({ id: z.string(), firstYear: PerCurrencyAmountSchema }).openapi('BillingPlanLaunch');
 
+/** MUT-1105: a pilot tester's own offer on a plan's yearly price (Checkout applies it; no code to enter). */
+export const BillingPlanPilotOfferSchema = z
+  .object({ id: z.string(), percentOff: z.number().positive().max(100), endsAt: z.string().datetime() })
+  .openapi('BillingPlanPilotOffer');
+
 /** MUT-703: a plan's come-back while it is open to this person; the yearly pair null while it is monthly only. */
 export const BillingPlanComebackSchema = z
   .object({ id: z.string(), firstMonth: PerCurrencyAmountSchema, listMonth: PerCurrencyAmountSchema, firstYear: PerCurrencyAmountSchema.nullable(), listYear: PerCurrencyAmountSchema.nullable() })
@@ -655,18 +667,21 @@ const UsageLimitSchema = z.number().int().nonnegative().nullable().openapi({ des
 /** MUT-1013: receipts the AI fallback may read a month (Starter 0). Additive since 1.232.0-mut1013. */
 const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013.' });
 
-/** MUT-306: staff seats on a firm (bookkeepers, submitters and their pending invitations; owners never count). Additive since 1.251.0-mut306. */
-const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.251.0-mut306.' });
+/** MUT-306: staff seats on a firm (bookkeepers, submitters and their pending invitations; owners never count). Additive since 1.261.0-mut306. */
+const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
+
+/** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
+const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, members: MembersLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, members: MembersLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'members']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'members']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -721,8 +736,22 @@ export const BillingPlanSchema = z
     launch: BillingPlanLaunchSchema.nullable().optional(),
     /** MUT-703: the come-back on this plan while it is open to this person; null otherwise. Additive since 1.210.0-mut703. */
     comeback: BillingPlanComebackSchema.nullable().optional(),
+    /**
+     * MUT-1105 (ADR-388, PILOT_END on): a pilot tester's own offer on this plan's yearly price, open until their pilot's
+     * end − 1 h (`endsAt`); null for anyone else or once it has closed; absent with PILOT_END off. While it is open,
+     * `launch` and `offer` carry it too (one discount: the pilot's wins), so a client that shows the launch shows it.
+     * Additive since 1.258.0-mut1105.
+     */
+    pilotOffer: BillingPlanPilotOfferSchema.nullable().optional(),
   })
   .openapi('BillingPlan');
+
+/**
+ * MUT-1102 (epic MUT-1101, ADR-388, plan T4): where a pilot stands, on Asia/Jerusalem days. d30/d14/d7/d1: days left
+ * (≤ 30, ≤ 14, ≤ 7, 1); `end`: the last day; `grace`: the 7 days after it (the grant's tier is kept); `grace_over`:
+ * after the grace. Clients show an unknown value as no stage.
+ */
+const PilotStageSchema = z.enum(['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over']).openapi('PilotStage');
 
 /**
  * MUT-752 (ADR-296): the free pilot a person is on: a live operator grant with a cohort, while they don't pay. `endsAt`
@@ -748,11 +777,17 @@ export const BillingPilotSchema = z
     /** MUT-777 (ADR-333): the tester's yes to watched sessions, and when; null = not asked or no. Additive since 1.214.0-mut777. */
     watchConsentAt: z.string().datetime().nullable().optional(),
     pricesExpected: z.boolean(),
+    /**
+     * MUT-1102 (ADR-388): the countdown stage (d30, d14, d7, d1, end); null more than 30 days out, or for a stage longer
+     * than the grant had when it was created (a short extension never says "30 days"). Absent while PILOT_END is off.
+     * Additive since 1.255.0-mut1102.
+     */
+    stage: PilotStageSchema.nullable().optional(),
     plans: z.array(
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, members: MembersLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, members: MembersLimitSchema }),
       }),
     ),
   })
@@ -762,7 +797,47 @@ export const BillingPilotSchema = z
  * MUT-753 (ADR-330): the pilot that ended (expired or revoked) within the last 30 days, while no pilot runs, no other
  * operator grant covers the person and they don't pay; else null. Billing's end state. Additive since 1.213.0-mut753.
  */
-export const BillingPilotEndedSchema = z.object({ cohort: z.string(), endedAt: z.string().datetime() }).openapi('BillingPilotEnded');
+export const BillingPilotEndedSchema = z
+  .object({
+    cohort: z.string(),
+    endedAt: z.string().datetime(),
+    /**
+     * MUT-1102 (ADR-388): a pilot that ended by expiry keeps its tier until this instant (23:59:59 Asia/Jerusalem, 7
+     * days after the last day); `billing.source` still says OPERATOR meanwhile. Absent for a revoked pilot (no grace)
+     * and while PILOT_END is off. Additive since 1.255.0-mut1102.
+     */
+    graceEndsAt: z.string().datetime().optional(),
+    /** MUT-1102: `grace` until `graceEndsAt`, then `grace_over`. Absent like `graceEndsAt`. Additive since 1.255.0-mut1102. */
+    stage: PilotStageSchema.nullable().optional(),
+  })
+  .openapi('BillingPilotEnded');
+
+/**
+ * MUT-1103 (epic MUT-1101, ADR-388): what the tester recorded during their pilot, counted once, and an estimate of the
+ * time it saved (`minutesSaved`, rounded down; the formula and its inputs are in ADR-388). `from` is the pilot's start,
+ * `to` now or the pilot's end. `rows` are the eleven counted things, zeros included, each with the seconds the estimate
+ * credits per item. `starterDrops` lists only what the tester used beyond Starter's limits. Present with PILOT_END on,
+ * while `pilot` or `pilotEnded` is. Additive since 1.257.0-mut1103.
+ */
+export const BillingPilotRecapSchema = z
+  .object({
+    from: z.string().datetime(),
+    to: z.string().datetime(),
+    transactions: z.number().int().min(0),
+    allocationNumbers: z.number().int().min(0),
+    minutesSaved: z.number().int().min(0),
+    rows: z.array(
+      z.object({
+        key: z.enum(['receipts', 'ai_reads', 'allocation_api', 'supplier_allocation', 'documents', 'entries', 'quick_capture', 'payment_matches', 'conversions', 'statements_read', 'links_sent']),
+        count: z.number().int().min(0),
+        savedSeconds: z.number().int().min(0),
+      }),
+    ),
+    starterDrops: z.array(
+      z.object({ key: z.enum(['businesses', 'partners', 'documents', 'scans', 'ai_reads', 'allocation_api']), used: z.number().int().min(0), starterCap: z.number().int().min(0) }),
+    ),
+  })
+  .openapi('BillingPilotRecap');
 
 export const PilotWelcomeSeenSchema = z.object({ welcomeSeenAt: z.string().datetime() }).openapi('PilotWelcomeSeen');
 
@@ -870,6 +945,8 @@ export const BillingOverviewSchema = z
     pilot: z.union([BillingPilotSchema, z.null()]).optional(),
     /** MUT-753 (ADR-330): the pilot that ended lately, else null. Additive since 1.213.0-mut753. */
     pilotEnded: z.union([BillingPilotEndedSchema, z.null()]).optional(),
+    /** MUT-1103 (ADR-388): the pilot's recap while `pilot` or `pilotEnded` is shown (PILOT_END on); else null or absent. Additive since 1.257.0-mut1103. */
+    pilotRecap: z.union([BillingPilotRecapSchema, z.null()]).optional(),
   })
   .openapi('BillingOverview');
 
@@ -1167,7 +1244,12 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 /** ADR-279: whether promotional mail (the come-back offer) reaches the person. */
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
-export const UnsubscribeQuerySchema = z.object({ mail: z.enum(['offers', 'monthly-summary']), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
+export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin']);
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema }).openapi('MailPrefs');
+export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
+export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
+export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
 export const UnsubscribedSchema = z.object({ unsubscribed: z.literal(true) }).openapi('Unsubscribed');
 
 export const CardFailedMailRunSchema = z.object({ summary: CardFailedMailSummarySchema, rows: z.array(CardFailedMailRowSchema) }).openapi('CardFailedMailRun');
@@ -1318,6 +1400,21 @@ const AccessSchema = z.enum(['read-write', 'read', 'none']);
 /** MUT-182: an owned profile's kind. It only picks the expense categories; BUSINESS is not a firm or a Malafat tenant. */
 export const ProfileTypeSchema = z.enum(['PERSONAL', 'BUSINESS']).openapi('ProfileType');
 
+/** MUT-1098 (ADR-387): one owner invite as the profile responses list it. */
+export const OwnerInviteSchema = z
+  .object({
+    id: z.string().uuid(),
+    /** The invited address (CO_OWNER), or the co-owner's (HANDOVER, MUT-834). */
+    email: z.string(),
+    kind: z.enum(['CO_OWNER', 'HANDOVER']),
+    state: z.enum(['pending', 'declined', 'ended']),
+    invitedAt: z.string().datetime(),
+    expiresAt: z.string().datetime(),
+    /** HANDOVER only (MUT-834): the co-owner asked to take over. */
+    targetUserId: z.string().uuid().nullable(),
+  })
+  .openapi('OwnerInvite');
+
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
 export const HostedProfileSchema = z
   .object({
@@ -1354,6 +1451,15 @@ export const HostedProfileSchema = z
     owners: z
       .array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string(), creator: z.boolean() }).openapi('ProfileOwner'))
       .nullable(),
+    /**
+     * MUT-1098 (ADR-387): the profile's owner invites, oldest first, listed to every owner; only the main owner (`creator`)
+     * invites, cancels or dismisses. `pending` holds a seat; `declined` and `ended` (expired) hold none and stay until
+     * dismissed. Null on a profile you don't own, one that can't be co-owned, and while the server's OWNER_INVITES is
+     * off (hide Invite). Additive since 1.253.0-mut1098.
+     */
+    ownerInvites: z.array(OwnerInviteSchema).nullable(),
+    /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). */
+    ownerLimit: z.number().int().min(1),
     /** MUT-182: PERSONAL or BUSINESS on an owned profile (it picks the expense categories); null on a profile you don't own. Unnamed, so the request-side ProfileType component stays non-null. */
     type: z.enum(['PERSONAL', 'BUSINESS']).nullable(),
     /** MUT-182: send as If-Match on PATCH /v1/profiles/{id}. */
@@ -1639,6 +1745,64 @@ export const SignupChoiceRequestSchema = z.object({ choice: z.enum(['business', 
  * consent version, own cap not reached). `cap`: their own AI reads this Asia/Jerusalem month against their own plan's
  * cap; null without a paid plan of their own.
  */
+/**
+ * MUT-1112 (epic MUT-1110, ADR-386): one person-scope consent of the catalog, as the person stands with it. `version`
+ * is the catalog's current version; `answer` the person's latest (any version), null when never answered; `ask` whether
+ * a client asks it now (the re-ask rules: a yes is never asked again; a prompt "no" under an older version is asked
+ * once more; a no from Settings or You, or under the current version, is final).
+ */
+export const ConsentStateSchema = z
+  .object({
+    id: z.string().openapi({ example: 'usage_analytics' }),
+    version: z.number().int().positive(),
+    answer: z
+      .object({
+        version: z.number().int().positive(),
+        choice: z.enum(['yes', 'no']),
+        answeredAt: z.string().datetime(),
+      })
+      .nullable(),
+    ask: z.boolean(),
+  })
+  .openapi('ConsentState');
+
+export const ConsentListSchema = z.object({ consents: z.array(ConsentStateSchema) }).openapi('ConsentList');
+
+/** MUT-1112: a device-scope answer, taken in with no person kept: whether it was counted (a prompt answer is; Settings is not). */
+export const ConsentCountedSchema = z.object({ id: z.string(), counted: z.boolean() }).openapi('ConsentCounted');
+
+/** MUT-1112: one answer to a consent ask. `legacy` is a version-1 answer a device kept from before the engine, sent once. */
+export const AnswerConsentRequestSchema = z
+  .object({
+    version: z.number().int().positive(),
+    choice: z.enum(['yes', 'no']),
+    source: z.enum(['prompt', 'settings', 'legacy']),
+    surface: z.enum(['ios', 'android', 'portal']),
+  })
+  .strict()
+  .openapi('AnswerConsentRequest');
+
+/**
+ * MUT-1112: Operator › Consents. Cumulative prompt answers per consent, version and surface. A count under 5 is null
+ * (shown as "<5"), and so is `yesRate` whenever either count is hidden, so no small group can be told apart.
+ */
+export const OperatorConsentsSchema = z
+  .object({
+    minShown: z.number().int().positive(),
+    rows: z.array(
+      z.object({
+        consentId: z.string(),
+        version: z.number().int().positive(),
+        current: z.boolean(),
+        surface: z.enum(['ios', 'android', 'portal']),
+        yes: z.number().int().nonnegative().nullable(),
+        no: z.number().int().nonnegative().nullable(),
+        yesRate: z.number().min(0).max(1).nullable(),
+      }),
+    ),
+  })
+  .openapi('OperatorConsents');
+
 export const ReceiptAiSchema = z
   .object({
     on: z.boolean(),
@@ -1753,7 +1917,7 @@ export const MeSchema = z
     /**
      * MUT-306 (DR12): live firm invitations to this person's address, oldest first, for "Invited" in the profile
      * switchers (accept or decline through POST /v1/invitations/{id}/accept|decline). Absent from servers before it.
-     * Additive since 1.251.0-mut306.
+     * Additive since 1.261.0-mut306.
      */
     invitations: z
       .array(
@@ -1789,6 +1953,12 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
+    /**
+     * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
+     * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
+     * since 1.250.0-mut1112.
+     */
+    consents: z.array(ConsentStateSchema).optional(),
   })
   .openapi('Me');
 
@@ -2044,12 +2214,14 @@ export const AccountantGrantSchema = z
     /** The accountant's name once they have accepted; null while pending. */
     name: z.string().nullable(),
     /** `expired`: pending past its 14 days; invite again (the old invite is replaced). */
-    status: z.enum(['pending', 'expired', 'active']),
+    status: z.enum(['pending', 'expired', 'active', 'left']),
     invitedAt: z.string().datetime(),
     expiresAt: z.string().datetime(),
     acceptedAt: z.string().datetime().nullable(),
     /** Stamped at most once an hour. */
     lastViewedAt: z.string().datetime().nullable(),
+    /** MUT-612 (since 1.247.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
+    leftAt: z.string().datetime().nullable().optional(),
   })
   .openapi('AccountantGrant');
 
@@ -2253,6 +2425,65 @@ export const AccountantInviteSignupResponseSchema = z
   .object({ email: z.string(), status: z.literal('ACTIVE'), client: AccountantClientSchema })
   .openapi('AccountantInviteSignup');
 
+// ---- MUT-1098 (ADR-387): owner invites ------------------------------------------------------------------------------
+
+export const InviteOwnerRequestSchema = z
+  .object({
+    email: z.string().trim().max(254).email(),
+    /** The invite mail's language (and the account's, if the partner signs up from it). The inviter's when omitted. */
+    locale: UserLocaleSchema.optional(),
+  })
+  .openapi('InviteOwnerRequest');
+
+export const EndOwnerInviteResponseSchema = z.object({ result: z.enum(['cancelled', 'dismissed']) }).openapi('EndOwnerInviteResult');
+
+export const OwnerInviteParamSchema = ProfileIdParamSchema.extend({ inviteId: z.string().uuid().openapi({ param: { name: 'inviteId', in: 'path' } }) });
+
+/** The token from the link's fragment travels in the body, never a path (ADR-245 D3). */
+export const OwnerInviteTokenRequestSchema = z.object({ token: SetupTokenSchema }).openapi('OwnerInviteTokenRequest');
+
+export const OwnerInviteCheckResponseSchema = z
+  .object({
+    kind: z.enum(['CO_OWNER', 'HANDOVER']),
+    profileName: z.string(),
+    /** The main owner who invited; null once their account is gone. */
+    inviterName: z.string().nullable(),
+    /** The invited address with most of its local part hidden, so the right person signs in. */
+    maskedEmail: z.string(),
+    /** `expired`: past its 14 days; the main owner has to invite again. */
+    state: z.enum(['open', 'expired']),
+    expiresAt: z.string().datetime(),
+    /** Sent as `acceptedTermsVersion` when signing up from the invite. */
+    termsVersion: z.string(),
+  })
+  .openapi('OwnerInviteCheck');
+
+/** What an accept answers: the profile now among the person's own (refresh /v1/me for the full profile). */
+export const OwnerInviteAcceptResponseSchema = z.object({ profileId: z.string().uuid(), profileName: z.string() }).openapi('OwnerInviteAccepted');
+
+export const OwnerInviteSignupRequestSchema = z
+  .object({
+    token: SetupTokenSchema,
+    password: NewPasswordSchema,
+    /** The address's local part when omitted. */
+    displayName: z.string().trim().min(1).max(200).optional(),
+    /** The terms version the person agreed to; 409 TERMS_VERSION_STALE otherwise. */
+    acceptedTermsVersion: TermsVersionSchema.optional(),
+    termsLocale: UserLocaleSchema.optional(),
+    clientRelease: ClientReleaseSchema.optional(),
+    /** Cloudflare Turnstile, action "signup", as on POST /v1/signups. */
+    turnstileToken: z.string().min(1).max(2048),
+    /** The new account's own personal profile; the shared profile's currency and timezone when omitted. */
+    defaultCurrency: CurrencySchema.optional(),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+  })
+  .openapi('OwnerInviteSignupRequest');
+
+/** No session: the portal then signs in through POST /v1/sessions with this email and password, as after /setup. */
+export const OwnerInviteSignupResponseSchema = z
+  .object({ email: z.string(), status: z.literal('ACTIVE'), profileId: z.string().uuid(), profileName: z.string() })
+  .openapi('OwnerInviteSignup');
+
 /** The portal signs in with this email and the password just set, through POST /v1/sessions. */
 export const SetupLinkRedeemResponseSchema = z
   .object({
@@ -2435,6 +2666,8 @@ export const SelfServiceDoorsSchema = z
      * operator's Signups page is history only. Additive since 1.155.0-mut737.
      */
     openSignup: z.boolean(),
+    /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.260.0-mut1072. */
+    emailReceipts: z.boolean().optional(),
     /**
      * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
      * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
@@ -4809,10 +5042,14 @@ export const ExpenseVatSchema = z
   })
   .openapi('ExpenseVat');
 
+/** MUT-1059: the time of day a receipt printed, 24h `HH:MM` (00:00–23:59). */
+export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour').openapi({ example: '14:32' });
+
 export const ExpenseSchema = z
   .object({
     id: uuid,
     occurredOn: IsoDateSchema,
+    occurredTime: OccurredTimeSchema.nullable().openapi({ description: "MUT-1059: the time printed on the receipt it was approved from (24h HH:MM, in the profile's time zone as printed); null = none recorded. Since 1.247.0-mut1059." }),
     /** The original amount, in `currency`; never converted. */
     amount: AmountSchema,
     currency: CurrencySchema,
@@ -4878,6 +5115,10 @@ export const ReceiptSuggestionSchema = z
     unsupportedCurrency: suggestedField(z.string().regex(/^[A-Z]{3}$/)).optional(),
     /** MUT-1010: a category of this profile the AI picked, source `ai`. Since 1.236.0-mut1010. */
     categoryId: suggestedField(uuid).optional(),
+    /** MUT-1059: the time printed beside the date, 24h `HH:MM`; never invented. Since 1.247.0-mut1059. */
+    time: suggestedField(OccurredTimeSchema).optional(),
+    /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
+    documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
   })
   .openapi('ReceiptSuggestion');
 
@@ -4994,6 +5235,7 @@ export const CreateExpenseRequestSchema = z
     capturedAt: z.string().datetime({ offset: true }).optional().openapi({ description: 'When the phone saved it (ISO 8601). Kept as when it was logged, clamped to [now − 48 h, now]; absent means now.' }),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: the VAT inside the amount. Absent or null records none. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent or null records none. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: the time printed on the receipt, HH:MM. Absent records none; approving a receipt that read a time on the same date fills it when absent. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('CreateExpenseRequest');
@@ -5026,6 +5268,7 @@ export const UpdateExpenseRequestSchema = z
     notes: expenseNotes.nullable().optional(),
     vat: ExpenseVatInputSchema.nullable().optional().openapi({ description: 'MUT-302: absent keeps the treatment and rate (re-split when the amount changes); null clears it; an object sets it, split from the amount sent or the row\'s own. Since 1.92.0-mut302.' }),
     allocationNumber: z.string().max(40).nullable().optional().openapi({ description: 'MUT-557: the invoice\'s allocation number; spaces and dashes are dropped, then it must be nine digits (422 ALLOCATION_NUMBER_INVALID). Absent keeps it; null clears it. Since 1.106.0-mut557.' }),
+    occurredTime: OccurredTimeSchema.nullable().optional().openapi({ description: 'MUT-1059: absent keeps it; null clears it; HH:MM sets it. Since 1.247.0-mut1059.' }),
   })
   .strict()
   .openapi('UpdateExpenseRequest');
@@ -6533,8 +6776,8 @@ const UsageMonthQuery = z
 
 const UsageMeterViewSchema = z
   .object({
-    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). */
-    meter: z.enum(['documents', 'scans', 'ai_reads']),
+    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). */
+    meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts']),
     used: z.number().int().nonnegative(),
     limit: z.number().int().nonnegative().nullable(),
     level: z.enum(['ok', 'near', 'nudge', 'at_cap']),
@@ -6662,6 +6905,9 @@ export const VatPeriodViewSchema = z
     note: z.string().nullable(),
     announcedAt: z.string().datetime(),
     doneAt: z.string().datetime().nullable(),
+    /** MUT-614 (since 1.249.0): asks made on this period (at most 2), and how many receipts the last one named. */
+    askedCount: z.number().int().optional(),
+    missingCount: z.number().int().nullable().optional(),
   })
   .openapi('VatPeriodView');
 
@@ -6678,8 +6924,13 @@ export const ReviewVatPeriodRequestSchema = z
     decision: z.enum(['CONFIRMED', 'MORE_NEEDED']),
     /** Only read with MORE_NEEDED. */
     note: z.string().trim().max(VAT_PERIOD_NOTE_MAX).optional(),
+    /** MUT-614: the receipts the ask names; absent = the period's expenses without a receipt. Only read with MORE_NEEDED. */
+    missingCount: z.number().int().min(0).max(9999).optional(),
   })
   .openapi('ReviewVatPeriodRequest');
+
+/** MUT-614: how many of a client's expenses in a period lack a receipt: the default of Ask for missing receipts. */
+export const MissingReceiptsSchema = z.object({ count: z.number().int() }).openapi('MissingReceipts');
 
 export const ClientVatPeriodsResponseSchema = z
   .object({
@@ -6738,6 +6989,35 @@ export const PromptStateSchema = z
   })
   .openapi('PromptState');
 
+/** MUT-611: the one feature prompt to offer now (`GET /v1/me/prompts/next`). Counts and switches in, ids out: no copy. */
+export const NextPromptQuerySchema = z
+  .object({
+    surface: z.enum(['portal', 'phone']).openapi({ param: { name: 'surface', in: 'query' }, description: 'Which client is asking: the portal, or the phone app.' }),
+    inAppCaptures: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1_000_000)
+      .optional()
+      .openapi({ param: { name: 'inAppCaptures', in: 'query' }, description: 'The phone’s count of expenses captured in the app (for the widgets prompt, not built yet). Accepted and ignored.' }),
+    periodReviewedOnPhone: z
+      .enum(['true', 'false'])
+      .optional()
+      .openapi({ param: { name: 'periodReviewedOnPhone', in: 'query' }, description: 'The phone says the person reviewed a period on the phone (the portal prompt). Default false.' }),
+  })
+  .openapi('NextPromptQuery');
+export const NextPromptResponseSchema = z
+  .object({
+    prompt: z
+      .object({
+        id: z.enum(['scan', 'bankTexts', 'portal']).openapi({ description: 'Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).' }),
+        key: z.string().openapi({ description: 'The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.', example: 'feature.scan' }),
+        guideId: z.string().nullable().openapi({ description: 'The guide Show me how opens, when one exists; null = show the tip without Show me how.' }),
+      })
+      .nullable(),
+  })
+  .openapi('NextPromptResponse');
+
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
@@ -6766,8 +7046,10 @@ export const PeriodStatusPeriodSchema = z
     state: VatPeriodStateSchema.nullable(),
     /** The accountant's note on Ask for more. */
     note: z.string().nullable(),
-    /** How many times the accountant asked for more on this period (MUT-614 counts each ask; until then 1 while MORE_NEEDED). */
+    /** How many times the accountant asked for more on this period (MUT-614: each ask counts, at most 2). */
     askedCount: z.number().int(),
+    /** MUT-614: how many receipts the last ask named; null before any ask. */
+    missingCount: z.number().int().nullable(),
     counts: PeriodCountsSchema,
   })
   .openapi('PeriodStatusPeriod');
@@ -6777,7 +7059,8 @@ export const ReminderDefaultsSchema = z
     /** The slot a phone starts on before it has learned one (MUT-606). */
     slot: z.enum(['morning', 'afternoon', 'evening']),
     caps: z.object({ perDay: z.number().int().min(0), perWeek: z.number().int().min(0) }),
-    flags: z.object({ reminders: z.boolean() }),
+    /** `dailyCheckin` since 1.249.0-mut1002 (DAILY_CHECKIN_ENABLED): whether the apps offer the check-in. */
+    flags: z.object({ reminders: z.boolean(), dailyCheckin: z.boolean() }),
   })
   .openapi('ReminderDefaults');
 
@@ -6804,6 +7087,7 @@ export const ReminderPrefsSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
+    tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null).' }),
   })
   .openapi('ReminderPrefs');
 
@@ -6812,9 +7096,46 @@ export const UpdateReminderPrefsRequestSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }).partial().strict().optional(),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
+    tips: z.boolean().optional(),
   })
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
+
+// ---- MUT-1002 (ADR-385): the daily check-in ---------------------------------------------------------------------------
+
+const CheckinTimeSchema = z.enum(['17:00', '17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']);
+const WeekdaySchema = z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+
+export const DailyCheckinPrefsSchema = z
+  .object({
+    push: z.boolean(),
+    email: z.boolean(),
+    time: CheckinTimeSchema,
+    days: z.array(WeekdaySchema),
+    timezone: z.string(),
+    /** MUT-1004 (since 1.255.0): DAILY_CHECKIN_ENABLED: the apps offer the check-in only when true. */
+    enabled: z.boolean().optional(),
+    /** MUT-1004 (since 1.255.0): how many live phones the person has, for the portal's read-only phone row. */
+    phones: z.number().int().optional(),
+    /** MUT-1004 (since 1.255.0): show the portal's one-time offer now: offered, both channels off, the soft ask due, 3 days with an expense. */
+    offerDue: z.boolean().optional(),
+  })
+  .openapi('DailyCheckinPrefs');
+
+export const UpdateDailyCheckinRequestSchema = z
+  .object({
+    push: z.boolean().optional(),
+    email: z.boolean().optional(),
+    time: CheckinTimeSchema.optional(),
+    days: z.array(WeekdaySchema).max(7).optional(),
+    timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
+  })
+  .strict()
+  .openapi('UpdateDailyCheckinRequest');
+
+export const DailyCheckinSweepSummarySchema = z
+  .object({ looked: z.number().int(), due: z.number().int(), sent: z.number().int(), skipped: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
+  .openapi('DailyCheckinSweepSummary');
 
 export const VatPeriodSweepSummarySchema = z
   .object({ looked: z.number().int(), announced: z.number().int(), followUps: z.number().int(), digests: z.number().int(), failed: z.number().int(), incomplete: z.boolean() })
@@ -7240,3 +7561,76 @@ export const PartnerReportQuerySchema = z.object({
   /** MUT-1020: only referrals of this source (the organic baseline is unaffected). Additive since 1.242.0-mut1019. */
   source: ReferralSourceSchema.optional(),
 });
+
+// ---- MUT-1072 (epic MUT-1067): receipts by email, the senders ----------------------------------------------------
+
+export const ReceiptEmailSenderSchema = z
+  .object({
+    id: z.string().uuid(),
+    /** As typed, tidied. */
+    email: z.string(),
+    /** The profile this address's forwards file into. */
+    profileId: z.string().uuid(),
+    /**
+     * pending: waiting for the link (72 h); expired: the link ran out (Resend); verified: files; paused: the profile is
+     * no longer writable for its owner (`pausedReason`), so nothing files until it is re-pointed or access comes back.
+     */
+    status: z.enum(['pending', 'expired', 'verified', 'paused']),
+    pausedReason: z.enum(['no_access', 'read_only']).nullable(),
+    verifiedAt: z.string().datetime().nullable(),
+    /** The account's sign-in email: can't be removed, only re-pointed. */
+    isAccountEmail: z.boolean(),
+    /** False for an address another account added for one of your profiles (your accountant's); you may remove it, not change it. */
+    mine: z.boolean(),
+    /** Who added it, when it isn't yours; null on your own. */
+    addedBy: z.object({ name: z.string() }).nullable(),
+  })
+  .openapi('ReceiptEmailSender');
+
+export const ReceiptEmailSchema = z
+  .object({
+    /** Where to forward: receipts@mtb3a.com. */
+    address: z.string(),
+    /** Your addresses (and your accountant's for your profiles), oldest first. With `profileId`, only those pointing there. */
+    senders: z.array(ReceiptEmailSenderSchema),
+    /** Live senders an account may hold. */
+    maxSenders: z.number().int(),
+    /** Whether the plan of the profile shown includes receipts by email (Solo, Business, Firm). False: show See plans. */
+    available: z.boolean(),
+    /** Emailed receipts this Asia/Jerusalem month for the payer of the profile shown, against their plan's cap (0 on Starter). */
+    month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
+    /** When the last email was received; null until MUT-1073 files one. */
+    lastReceivedAt: z.string().datetime().nullable(),
+    /** Gmail's forwarding confirmations waiting for you (MUT-1088); empty until then. */
+    gmailConfirmations: z.array(z.object({ email: z.string(), code: z.string(), url: z.string().url(), expiresAt: z.string().datetime() })),
+  })
+  .openapi('ReceiptEmail');
+
+export const ReceiptEmailQuerySchema = z.object({
+  /** One profile's view: yours, or a client's you hold an active accountant grant on (only your own addresses for it). Absent: your account's default. */
+  profileId: z.string().uuid().optional().openapi({ param: { name: 'profileId', in: 'query' } }),
+});
+
+export const AddReceiptEmailSenderRequestSchema = z
+  .object({
+    email: z.string().trim().max(254).email(),
+    profileId: z.string().uuid(),
+    /** The verification mail's language; yours when omitted. */
+    locale: UserLocaleSchema.optional(),
+  })
+  .openapi('AddReceiptEmailSenderRequest');
+
+export const PatchReceiptEmailSenderRequestSchema = z.object({ profileId: z.string().uuid() }).openapi('PatchReceiptEmailSenderRequest');
+
+export const ReceiptEmailSenderParamSchema = z.object({ senderId: z.string().uuid().openapi({ param: { name: 'senderId', in: 'path' } }) });
+
+export const VerifyReceiptEmailSenderRequestSchema = z.object({ token: z.string().min(16).max(128) }).openapi('VerifyReceiptEmailSenderRequest');
+
+export const VerifyReceiptEmailSenderResponseSchema = z
+  .object({
+    /** confirmed: it files from now; already: it was confirmed before; expired: ask for a new link in the app; in_use: another account confirmed this address first. */
+    state: z.enum(['confirmed', 'already', 'expired', 'in_use']),
+    email: z.string().nullable(),
+    profileName: z.string().nullable(),
+  })
+  .openapi('VerifyReceiptEmailSenderResponse');

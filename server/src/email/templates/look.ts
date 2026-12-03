@@ -105,6 +105,9 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'accountant-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-306: an owner invites a person into their firm (existing art).
   'firm-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1098: the existing art only (no new pictures): an invite to own a profile, and its acceptance.
+  'owner-invite': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'owner-invite-accepted': { mood: 'hello', header: 'milestone-firm', chip: 'success' },
   // MUT-765: an account an accountant set up, and its cancelled link; MUT-767's day 3/10/30/53 reminders are this same
   // customer-setup mail. Headers: Claude Design, 2026-11-27.
   'customer-setup': { mood: 'hello', header: 'customer-setup', chip: 'edit' },
@@ -112,8 +115,18 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-767. Header: Claude Design, 2026-11-27.
   'accountant-unclaimed-digest': { mood: 'hello', header: 'accountant-unclaimed-digest', chip: 'pending' },
   // MUT-782: a VAT period that ended on a day; the existing calendar art only (no new header drawn).
+  // MUT-613: the existing art only: a period that is ready for the accountant.
+  'period-ready': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-614: the existing art only: a request waiting for the owner.
+  'receipts-requested': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-612: the invite's own art, the loop closing.
+  'accountant-accepted': { mood: 'hello', header: 'spot-email', chip: 'success' },
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
+  // MUT-1072: confirm an address for receipts by email; the existing email art only (D3's header is MUT-1071's brief).
+  'receipt-sender-verify': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1002: the existing calendar art only (no new header drawn).
+  'daily-checkin': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
   'monthly-summary': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-571 AC3: the existing art only: a consent that ends on a day.

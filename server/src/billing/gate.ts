@@ -132,12 +132,22 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/operator/accounts/:userId/usage': 'open',
   'GET /v1/operator/usage/routes': 'open',
   'GET /v1/operator/usage/export.csv': 'open',
+  // MUT-1112 (ADR-386): Operator › Consents, the same rule.
+  'GET /v1/operator/consents': 'open',
+  // MUT-1112: a consent is the person's own answer, never a paid feature: a lapsed person can always read and change it.
+  'GET /v1/me/consents': 'open',
+  'PUT /v1/me/consents/:consentId': 'open',
   // MUT-559 (ADR-245): who can read a profile is privacy, never a paid feature: an owner sees and revokes their
   // accountants, and an accountant accepts or leaves, in any state. Inviting is a write on the profile in the path.
   'GET /v1/profiles/:profileId/accountants': 'open',
   'DELETE /v1/profiles/:profileId/accountants/:grantId': 'open',
   'POST /v1/profiles/:profileId/accountants': 'pathProfile',
   'POST /v1/accountant-invites/accept': 'open',
+  // MUT-1098 (ADR-387): who owns a profile is never a paid feature: cancelling frees a seat, and accepting needs no plan
+  // of the partner's (AC5). Inviting is a write on the profile in the path, gated by its state like accountants'.
+  'POST /v1/profiles/:profileId/owner-invites': 'pathProfile',
+  'DELETE /v1/profiles/:profileId/owner-invites/:inviteId': 'open',
+  'POST /v1/owner-invites/accept': 'open',
   'DELETE /v1/clients/:profileId': 'open',
   // MUT-762 (desk v2): a phone number is the person's own; billing never gates it.
   'PATCH /v1/clients/:profileId': 'open',

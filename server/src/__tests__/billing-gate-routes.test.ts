@@ -22,6 +22,8 @@ import { ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/entries.js';
 import { SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/summaries.js';
 import { OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/operator.js';
 import { OPERATOR_USAGE_ROUTES } from '../routes/operator-usage.js';
+import { OPERATOR_CONSENT_ROUTES } from '../routes/operator-consents.js';
+import { CONSENT_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/consents.js';
 import { OPERATOR_PROVISIONING_ROUTES } from '../routes/operator-provisioning.js';
 import { BILLING_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing.js';
 import { BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing-plan.js';
@@ -30,6 +32,7 @@ import { BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billi
 import { PLANS_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/plans.js';
 import { CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/account-closure.js';
 import { ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/accountants.js';
+import { OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/owner-invites.js';
 import { ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/accountant-customers.js';
 import { SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/share-links.js';
 import { TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/two-factor.js';
@@ -361,8 +364,11 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
       ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES,
       ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES,
       ...OPERATOR_USAGE_ROUTES,
+      ...OPERATOR_CONSENT_ROUTES,
+      ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES,
       ...OPERATOR_PROVISIONING_ROUTES,
       ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES,
+      ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES,
       ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES,
       ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES,
       ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES,

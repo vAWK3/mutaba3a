@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
-import { FakeApi, type StubGrant } from '../../support/portalApi';
+import { FakeApi, expense, type StubGrant } from '../../support/portalApi';
 
 /**
  * MUT-674 and MUT-679: the Tax Authority guide opens in a drawer over the page from the button beside Connect on the
@@ -216,5 +216,40 @@ test('The Tax Authority guide opens beside Connect again when the connection has
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(taStep.getByText('The connection to the Tax Authority has ended.')).toBeVisible();
+  });
+});
+
+/**
+ * MUT-611 (ADR-384): Home's one feature prompt. The server decides (5 expenses without a receipt this period, the Tips
+ * switch, the 14-day gap); the stub offers it while 5 seeded expenses stand without a receipt. No scan guide exists yet,
+ * so the banner shows without Show me how.
+ */
+test('Home offers the scan tip once: one line and Not now, gone for good after it', { tag: '@portal.guides.prompt-scan-banner' }, async ({ page, step }) => {
+  const expenses = [1, 2, 3, 4, 5].map((n) => expense(n, { amount: `${n * 10}.00`, occurredOn: '2026-11-01' }));
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], expenses, featurePrompt: { guideId: null } });
+  const banner = (name: string) => page.getByRole('region', { name });
+
+  await step('Open Home in Arabic with five expenses that have no receipt', async () => {
+    await api.open(page, `/p/${OFFICE_A}`, 'ar');
+    await expect(banner('احفظ الإيصال مع المصروف')).toBeVisible();
+  });
+
+  await step('Read the banner: one line, Not now, and no Show me how without a guide', async () => {
+    const region = banner('احفظ الإيصال مع المصروف');
+    await expect(region.getByRole('button', { name: 'ليس الآن' })).toBeVisible();
+    await expect(region.getByRole('button')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
+    await attachScreenshot(page, 'ar-portal-prompt-scan-banner');
+  });
+
+  await step('Press Not now: the banner goes', async () => {
+    await banner('احفظ الإيصال مع المصروف').getByRole('button', { name: 'ليس الآن' }).click();
+    await expect(banner('احفظ الإيصال مع المصروف')).toHaveCount(0);
+  });
+
+  await step('Open Home again in English: it does not come back', async () => {
+    await api.open(page, `/p/${OFFICE_A}`, 'en');
+    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+    await expect(banner('Keep the receipt with the expense')).toHaveCount(0);
   });
 });

@@ -21,14 +21,14 @@ const MemberSchema = z
     malafatRole: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).nullable(),
     pending: z.boolean().openapi({ description: 'Malafat lists them but they have not signed in to MTB3A yet, or an invitation not yet accepted' }),
     you: z.boolean(),
-    /** MUT-306: a member (or a Malafat seat), or an owner’s pending invitation. Additive since 1.251.0-mut306. */
+    /** MUT-306: a member (or a Malafat seat), or an owner’s pending invitation. Additive since 1.261.0-mut306. */
     kind: z.enum(['member', 'invitation']).optional(),
-    /** MUT-306: the member’s user id (PATCH and DELETE /v1/members/{userId}); null for a pending seat or an invitation. Additive since 1.251.0-mut306. */
+    /** MUT-306: the member’s user id (PATCH and DELETE /v1/members/{userId}); null for a pending seat or an invitation. Additive since 1.261.0-mut306. */
     userId: z.string().uuid().nullable().optional(),
-    /** MUT-306: an invitation’s id (resend, revoke) and when its link stops working; null for a member. Additive since 1.251.0-mut306. */
+    /** MUT-306: an invitation’s id (resend, revoke) and when its link stops working; null for a member. Additive since 1.261.0-mut306. */
     invitationId: z.string().uuid().nullable().optional(),
     expiresAt: z.string().datetime().nullable().optional(),
-    /** MUT-306: an invitation past its 7 days (Resend, or Revoke to free its seat). Additive since 1.251.0-mut306. */
+    /** MUT-306: an invitation past its 7 days (Resend, or Revoke to free its seat). Additive since 1.261.0-mut306. */
     expired: z.boolean().optional(),
   })
   .openapi('ProfileMember');

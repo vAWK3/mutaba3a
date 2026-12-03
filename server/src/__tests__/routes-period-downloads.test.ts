@@ -665,7 +665,7 @@ describe('review fixes (MUT-314)', () => {
     const viewer = await viewerOf(h, link.token);
     const report = await read(await linkMint(h, { viewerToken: viewer, type: 'report', lang: 'en' }));
     const wb = await workbookOf(await streamRequest(h, { ticket: report.ticket, viewerToken: viewer }));
-    expect(rowsOf(wb.getWorksheet('Expenses')!)[0]).toEqual(['Ref', 'Date', 'Vendor', 'Description', 'Category', 'Client', 'Project', 'Currency', 'Amount', 'Net', 'VAT', 'VAT rate %', 'VAT treatment', 'Notes', 'Receipts', 'Receipt files', 'Logged at']);
+    expect(rowsOf(wb.getWorksheet('Expenses')!)[0]).toEqual(['Ref', 'Date', 'Vendor', 'Description', 'Category', 'Client', 'Project', 'Currency', 'Amount', 'Net', 'VAT', 'VAT rate %', 'VAT treatment', 'Notes', 'Receipts', 'Receipt files', 'Logged at', 'Receipt time']);
     expect(rowsOf(wb.getWorksheet('Income')!)[0]).toEqual(['Ref', 'Date received', 'Client', 'Project', 'Currency', 'Amount', 'Method', 'Reference', 'Receipt number', 'Notes', 'Source', 'Logged at']);
     const bytes = new Uint8Array(await (await streamRequest(h, { ticket: (await read(await linkMint(h, { viewerToken: viewer, type: 'report' }))).ticket, viewerToken: viewer })).arrayBuffer());
     expect(new TextDecoder().decode(bytes)).not.toContain(a.id);

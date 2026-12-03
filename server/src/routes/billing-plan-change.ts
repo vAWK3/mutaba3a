@@ -49,7 +49,7 @@ export const PLAN_CHANGE_PREVIEW_MAX_AGE_MS = 15 * 60 * 1000;
 const CLOCK_SKEW_MS = 60 * 1000;
 
 const PlanChangeTargetSchema = z.enum(['solo', 'business', 'firm', 'starter']).openapi('PlanChangeTarget');
-const LimitsSchema = z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: z.number().int().optional(), members: z.number().int().optional() });
+const LimitsSchema = z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: z.number().int().optional(), emailReceiptsPerMonth: z.number().int().optional(), members: z.number().int().optional() });
 
 const PreviewRequestSchema = z.object({ plan: PlanChangeTargetSchema }).openapi('PlanChangePreviewRequest');
 const PreviewSchema = z
@@ -182,7 +182,8 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
     if (!live.discounted) return null;
     for (const couponId of live.couponIds) {
       const offer = offerOfCoupon(options.offers ?? OFFERS, couponId);
-      if (offer) return offer;
+      // MUT-1105: the pilot offer is the launch's first year for a tester; on the wire it is a launch offer.
+      if (offer) return { id: offer.id, kind: offer.kind === 'pilot' ? ('launch' as const) : offer.kind };
     }
     options.logger.warn({ subscriptionId: live.id, couponIds: live.couponIds }, 'an upgrade drops a discount that is none of offers.json');
     return null;

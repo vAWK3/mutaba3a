@@ -42,6 +42,8 @@ export interface SelfServiceOptions {
   starterPlan?: boolean;
   /** MUT-737 (ADR-289): OPEN_SIGNUP, published on the doors (the operator console reads it). Absent = false. */
   openSignup?: boolean;
+  /** MUT-1072: EMAIL_RECEIPTS with EMAIL_RECEIPTS_ALL_PAID, published on the doors (the phone and portal show the feature to paid plans). Absent = false. */
+  emailReceipts?: boolean;
   /**
    * MUT-368 (D1): this server really mails links: a mailer other than noop and a Turnstile secret. GET /v1/self-service
    * reports it, so the portal shows no door that can only fail. Absent = false. Recovery itself stays on either way.
@@ -179,7 +181,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
     (c) => {
       const mails = options.mailsLinks ?? false;
       c.header('Access-Control-Allow-Origin', '*');
-      return c.json({ signup: mails && options.signupEnabled, recovery: mails, malafatSignIn: options.malafatSignIn ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha) }, 200);
+      return c.json({ signup: mails && options.signupEnabled, recovery: mails, malafatSignIn: options.malafatSignIn ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false }, 200);
     },
   );
 

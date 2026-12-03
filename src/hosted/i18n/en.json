@@ -271,7 +271,8 @@
         "profiles": "Profiles",
         "account": "Account",
         "app": "App",
-        "getStarted": "Get started"
+        "getStarted": "Get started",
+        "notifications": "Notifications"
       },
       "endRow": "Sign out or close account",
       "groups": {
@@ -3114,7 +3115,8 @@
         "chip": {
           "active": "Active",
           "pending": "Pending",
-          "expired": "Expired"
+          "expired": "Expired",
+          "left": "Left"
         },
         "stop": "Stop",
         "stopAria": "Stop {name}'s access",
@@ -3129,7 +3131,8 @@
         "inviteAgainAria": "Invite {name} again",
         "stopped": "{name} can no longer open {profile}",
         "cancelled": "Invite to {name} cancelled",
-        "revokeFailed": "That didn't go through. Check your connection and try again."
+        "revokeFailed": "That didn't go through. Check your connection and try again.",
+        "left": "Left {date}"
       },
       "invite": {
         "title": "Invite an accountant",
@@ -3390,7 +3393,7 @@
       "offDone": "The monthly summary is off.",
       "onButton": "Turn it back on",
       "onDone": "The monthly summary is on.",
-      "linkBroken": "This link no longer works. You can turn it off in You › Account."
+      "linkBroken": "This link no longer works. You can turn it off in You › Notifications."
     },
     "offerMail": {
       "offAsk": "Stop offers from MTB3A?",
@@ -4407,7 +4410,7 @@
       "title": "VAT · {period}",
       "done": "Done",
       "confirm": "Confirm",
-      "ask": "Ask for more",
+      "ask": "Ask for missing receipts",
       "note": "Note",
       "col": "VAT",
       "unset": "VAT period",
@@ -4416,7 +4419,7 @@
       "openAria": "VAT period: {profile}",
       "states": {
         "OPEN": "Waiting for documents",
-        "CLIENT_DONE": "Client sent everything",
+        "CLIENT_DONE": "Ready",
         "CONFIRMED": "Filed",
         "MORE_NEEDED": "More needed"
       },
@@ -4430,7 +4433,7 @@
         "all": "All",
         "waiting": "Waiting",
         "filed": "Filed",
-        "sent": "Sent all"
+        "sent": "Ready"
       },
       "period": {
         "label": "VAT period",
@@ -4438,7 +4441,10 @@
         "MONTHLY": "Monthly",
         "YEARLY": "Yearly",
         "NONE": "None"
-      }
+      },
+      "count": "Receipts asked for",
+      "preview": "What the owner receives",
+      "askLimit": "You have already asked twice for this period."
     },
     "bills": {
       "tab": "Bills",
@@ -5102,6 +5108,16 @@
         "title": "Notifications are off for MTB3A",
         "open": "Open Settings",
         "email": "Or by email"
+      },
+      "emailSwitch": "By email",
+      "weekday": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
       }
     },
     "mailPrefs": {
@@ -5152,6 +5168,14 @@
       },
       "showMe": "Show me how",
       "notNow": "Not now"
+    },
+    "mailCategory": {
+      "offAsk": "Turn off “{kind}”?",
+      "offButton": "Turn it off",
+      "offDone": "Turned off: {kind}",
+      "onButton": "Turn it back on",
+      "onDone": "Turned on: {kind}",
+      "linkBroken": "This link no longer works. You can change it in You › Notifications."
     }
   }
 }

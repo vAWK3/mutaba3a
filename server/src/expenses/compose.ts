@@ -123,6 +123,8 @@ export interface ExpenseCreateBody {
   vat?: ExpenseVatInput | null | undefined;
   /** MUT-557 (ADR-246): the invoice's allocation number; spaces and dashes allowed, else nine digits. Absent or null records none. */
   allocationNumber?: string | null | undefined;
+  /** MUT-1059: the printed time, `HH:MM`; absent or null records none. */
+  occurredTime?: string | null | undefined;
 }
 
 /**
@@ -137,7 +139,7 @@ export async function prepareExpenseCreate(store: LedgerStore, organizationId: s
   const vat = expenseVat(amountMinor, body.vat);
   const allocationNumber = body.allocationNumber == null ? null : defaultPack().expense.normalizeAllocationNumber(body.allocationNumber);
   if (body.categoryId) await assertCategoryChoosable(store, organizationId, body.categoryId);
-  return { organizationId, occurredOn, amountMinor, currency: body.currency, title: body.title ?? null, vendor: body.vendor ?? null, categoryId: body.categoryId ?? null, ...links, notes: body.notes ?? null, createdByUserId, ...(body.captureSource ? { captureSource: body.captureSource } : {}), ...vat, allocationNumber };
+  return { organizationId, occurredOn, amountMinor, currency: body.currency, title: body.title ?? null, vendor: body.vendor ?? null, categoryId: body.categoryId ?? null, ...links, notes: body.notes ?? null, createdByUserId, ...(body.captureSource ? { captureSource: body.captureSource } : {}), ...vat, allocationNumber, ...(body.occurredTime ? { occurredTime: body.occurredTime } : {}) };
 }
 
 /**
@@ -160,7 +162,7 @@ export async function prepareExpenseCreate(store: LedgerStore, organizationId: s
  *
  * MUT-557: `allocationNumber` absent keeps it, null clears it, a string is normalized (422 ALLOCATION_NUMBER_INVALID).
  */
-export function expensePatch(existing: ExpenseRecord, today: IsoDate, body: { occurredOn?: string | undefined; amount?: string | undefined; currency?: Currency | undefined; title?: string | null | undefined; vendor?: string | null | undefined; categoryId?: string | null | undefined; notes?: string | null | undefined; vat?: ExpenseVatInput | null | undefined; allocationNumber?: string | null | undefined }): UpdateExpensePatch {
+export function expensePatch(existing: ExpenseRecord, today: IsoDate, body: { occurredOn?: string | undefined; amount?: string | undefined; currency?: Currency | undefined; title?: string | null | undefined; vendor?: string | null | undefined; categoryId?: string | null | undefined; notes?: string | null | undefined; vat?: ExpenseVatInput | null | undefined; allocationNumber?: string | null | undefined; occurredTime?: string | null | undefined }): UpdateExpensePatch {
   if (body.currency !== undefined && body.amount === undefined) {
     throw validationError('AMOUNT_REQUIRED', 'currency can only change together with amount', { field: 'amount' });
   }
@@ -174,6 +176,9 @@ export function expensePatch(existing: ExpenseRecord, today: IsoDate, body: { oc
   if (body.categoryId !== undefined) patch.categoryId = body.categoryId;
   if (body.notes !== undefined) patch.notes = body.notes;
   if (body.allocationNumber !== undefined) patch.allocationNumber = body.allocationNumber === null ? null : defaultPack().expense.normalizeAllocationNumber(body.allocationNumber);
+  // MUT-1059: the time belongs to the printed date; a new date without a new time leaves none behind.
+  if (body.occurredTime !== undefined) patch.occurredTime = body.occurredTime;
+  else if (patch.occurredOn !== undefined && existing.occurredTime) patch.occurredTime = null;
   const vat = body.vat !== undefined ? body.vat : patch.amountMinor !== undefined ? (storedExpenseVat(existing) ?? undefined) : undefined;
   if (vat !== undefined) Object.assign(patch, expenseVat(patch.amountMinor ?? existing.amountMinor, vat));
   return patch;

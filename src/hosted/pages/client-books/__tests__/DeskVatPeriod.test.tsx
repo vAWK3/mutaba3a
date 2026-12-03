@@ -63,7 +63,7 @@ describe('the desk: VAT period column and chips', () => {
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Sep – Oct 2026');
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Nov 15');
     expect(rowOf(table, 'Café Nour')).toHaveTextContent('Waiting for documents');
-    expect(rowOf(table, 'Bakery')).toHaveTextContent('Client sent everything');
+    expect(rowOf(table, 'Bakery')).toHaveTextContent('Ready');
     expect(rowOf(table, 'Studio')).toHaveTextContent('Filed');
     expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
   });
@@ -80,7 +80,7 @@ describe('the desk: VAT period column and chips', () => {
     const { user } = desk([...THREE, item(OLD, null)]);
     const chips = await screen.findByRole('group', { name: 'Status' });
     expect(within(chips).getByRole('button', { name: /^All/ })).toHaveTextContent('4');
-    expect(within(chips).getByRole('button', { name: /Sent all/ })).toHaveTextContent('1');
+    expect(within(chips).getByRole('button', { name: /Ready/ })).toHaveTextContent('1');
     await user.click(within(chips).getByRole('button', { name: /Filed/ }));
     const table = screen.getByRole('table', { name: 'Client books' });
     expect(within(table).queryByText('Café Nour')).toBeNull();
@@ -104,7 +104,7 @@ describe('the desk: VAT period column and chips', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     desk([item(CAFE, view('CLIENT_DONE', { firstMonth: 1, lastMonth: 2 }))]);
     const table = await screen.findByRole('table');
-    await within(table).findByText('أرسل العميل كل شي');
+    await within(table).findByText('جاهزة');
     expect(table).toHaveTextContent('كانون الثاني');
   });
 });
@@ -170,7 +170,7 @@ describe('the VAT drawer', () => {
     expect(rowOf(screen.getByRole('table', { name: 'Client books' }), 'Bakery')).toHaveTextContent('Filed');
   });
 
-  it('Ask for more has its own pane with a note, posts it, and returns to the summary', async () => {
+  it('Ask for missing receipts has its own pane with a note, posts it, and returns to the summary', async () => {
     let handled: unknown;
     const { user } = desk(THREE, {
       [`POST /v1/clients/${BAKERY}/vat-periods/${KEY}/review`]: (req) => {
@@ -179,19 +179,60 @@ describe('the VAT drawer', () => {
       },
     }, `/client-books?vat=${BAKERY}`);
     const drawer = await screen.findByRole('dialog', { name: 'Bakery' });
-    await user.click(await within(drawer).findByRole('button', { name: 'Ask for more' }));
+    await user.click(await within(drawer).findByRole('button', { name: 'Ask for missing receipts' }));
     const note = within(drawer).getByRole('textbox', { name: 'Note' });
     expect(note).toHaveAttribute('maxlength', '200');
     await user.type(note, 'October fuel');
-    await user.click(within(drawer).getByRole('button', { name: 'Ask for more' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Ask for missing receipts' }));
     await waitFor(() => expect(handled).toEqual({ decision: 'MORE_NEEDED', note: 'October fuel' }));
     await waitFor(() => expect(within(drawer).queryByRole('textbox', { name: 'Note' })).toBeNull());
+  });
+
+  it('MUT-614: the Ask pane starts from the server’s count, previews what the owner receives, and sends only a count the accountant typed', async () => {
+    const bodies: unknown[] = [];
+    const { user } = desk(THREE, {
+      [`GET /v1/clients/${BAKERY}/vat-periods/${KEY}/missing-receipts`]: () => ok({ count: 4 }),
+      [`POST /v1/clients/${BAKERY}/vat-periods/${KEY}/review`]: (req) => {
+        bodies.push(req.body);
+        return ok(view('MORE_NEEDED', { note: null }));
+      },
+    }, `/client-books?vat=${BAKERY}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Bakery' });
+    await user.click(await within(drawer).findByRole('button', { name: 'Ask for missing receipts' }));
+    const count = await within(drawer).findByRole('spinbutton', { name: 'Receipts asked for' });
+    await waitFor(() => expect(count).toHaveValue(4));
+    const preview = within(drawer).getByRole('region', { name: 'What the owner receives' });
+    expect(preview).toHaveTextContent('asks for receipts');
+    expect(preview).toHaveTextContent('4 receipts');
+    // untouched count: the server's default, nothing sent
+    await user.click(within(drawer).getByRole('button', { name: 'Ask for missing receipts' }));
+    await waitFor(() => expect(bodies).toEqual([{ decision: 'MORE_NEEDED' }]));
+  });
+
+  it('MUT-614: a typed count is sent and shown in the preview', async () => {
+    const bodies: unknown[] = [];
+    const { user } = desk(THREE, {
+      [`GET /v1/clients/${BAKERY}/vat-periods/${KEY}/missing-receipts`]: () => ok({ count: 4 }),
+      [`POST /v1/clients/${BAKERY}/vat-periods/${KEY}/review`]: (req) => {
+        bodies.push(req.body);
+        return ok(view('MORE_NEEDED', { note: null }));
+      },
+    }, `/client-books?vat=${BAKERY}`);
+    const drawer = await screen.findByRole('dialog', { name: 'Bakery' });
+    await user.click(await within(drawer).findByRole('button', { name: 'Ask for missing receipts' }));
+    const count = await within(drawer).findByRole('spinbutton', { name: 'Receipts asked for' });
+    await waitFor(() => expect(count).toHaveValue(4));
+    await user.clear(count);
+    await user.type(count, '2');
+    expect(within(drawer).getByRole('region', { name: 'What the owner receives' })).toHaveTextContent('2 receipts');
+    await user.click(within(drawer).getByRole('button', { name: 'Ask for missing receipts' }));
+    await waitFor(() => expect(bodies).toEqual([{ decision: 'MORE_NEEDED', missingCount: 2 }]));
   });
 
   it('Cancel leaves the Ask pane without sending anything', async () => {
     const { user, api } = desk(THREE, {}, `/client-books?vat=${BAKERY}`);
     const drawer = await screen.findByRole('dialog', { name: 'Bakery' });
-    await user.click(await within(drawer).findByRole('button', { name: 'Ask for more' }));
+    await user.click(await within(drawer).findByRole('button', { name: 'Ask for missing receipts' }));
     await user.click(within(drawer).getByRole('button', { name: 'Cancel' }));
     expect(within(drawer).queryByRole('textbox', { name: 'Note' })).toBeNull();
     expect(api.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
@@ -202,7 +243,7 @@ describe('the VAT drawer', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Studio' });
     await within(drawer).findByText('Filed');
     expect(within(drawer).queryByRole('button', { name: 'Confirm' })).toBeNull();
-    expect(within(drawer).queryByRole('button', { name: 'Ask for more' })).toBeNull();
+    expect(within(drawer).queryByRole('button', { name: 'Ask for missing receipts' })).toBeNull();
   });
 
   it('chooses how often the client files', async () => {

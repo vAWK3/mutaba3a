@@ -7,7 +7,7 @@ import { ALL_PLAN_LOOKUP_KEYS, type PlanName } from './plans.js';
 import type { CheckoutGateway } from './stripe/checkout-gateway.js';
 import { StripeGatewayError } from './stripe/gateway.js';
 import { entitlementsFor, memberProfilesForBilling } from './coverage.js';
-import { profilePlanSubscriptions } from './entitlement.js';
+import { grantSource, profilePlanSubscriptions } from './entitlement.js';
 import { comebackEntryFor, comebackIdsOf, LEGACY_OFFER_PLAN, OFFERS, type OfferEntry } from './offer.js';
 
 /** What the come-back facts read: the person's billing rows, their profiles and those profiles' coverage. */
@@ -36,7 +36,8 @@ export async function comebackFactsOf(
   const entitlements = own.length > 0 ? await entitlementsFor(store, own, now) : new Map();
   const covered = own.some((p) => {
     const source = entitlements.get(p.organization.id)?.source;
-    return source === 'MALAFAT' || source === 'OPERATOR';
+    // MUT-1102: the pilot grace covers like the grant it came from.
+    return source === 'MALAFAT' || grantSource(source);
   });
   // MUT-703 (§3.1): every come-back entry's id, legacy and plans alike: one come-back per person, ever.
   return { subscriptions, events, covered, ownsProfile: own.length > 0, comebackOfferIds: comebackIdsOf(offers) };
