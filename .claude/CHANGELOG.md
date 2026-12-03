@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-04 — Fingerprints prefill the next receipt from the same sender and layout (MUT-1078, API 1.282.0-mut1078) — TESTED
+**Why:** the same shops send the same layout every month; what the person approved last time should fill the next one (epic MUT-1067).
+- Server: `receipts/fingerprint.ts` (layout hash of an HTML body or a PDF's first lines, digits removed; sender domain); `expense_receipts.fingerprintDomain` and `layoutHash` (migration `20261204120000_mut1078_receipt_fingerprints`); the reader fills only still-empty vendor, currency and category from the profile's latest approved, live receipt with the same pair, source `fingerprint`; a vendor known by registration number keeps its own category memory.
+- A fingerprint is the approved receipt itself, not a second table: deleted or moved receipts offer nothing, and every query is scoped to the profile. Edit rate by source lists `fingerprint`.
+- Tests: `receipts/__tests__/fingerprint.test.ts`.
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.
