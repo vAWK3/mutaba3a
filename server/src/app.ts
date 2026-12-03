@@ -12,6 +12,7 @@ import { ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, meDailyCheckinRoutes 
 import { dailyCheckinSweepRoutes } from './routes/daily-checkin-sweep.js';
 import type { DailyCheckinUnsubscribe } from './reminders/daily-checkin-mail.js';
 import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
+import { ACCOUNTANT_MESSAGE_ENDPOINTS, ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, accountantMessageRoutes } from './routes/accountant-message-templates.js';
 import { runWithScanFlag } from './attachments/scan/flag.js';
 import { attachmentScanJobRoutes } from './routes/attachment-scan-jobs.js';
 import type { MalwareScanner } from './attachments/scan/scanner-client.js';
@@ -163,6 +164,7 @@ import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
 import { createStatementReader } from './bank-statements/job.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
 import type { ReadJobVerifier } from './receipts/reading/oidc.js';
 import { createReceiptReader } from './receipts/reading/reader.js';
@@ -397,6 +399,8 @@ export interface AppDependencies {
   push?: PushService;
   /** MUT-782 (VAT_PERIOD_REMINDERS): VAT period reminders and "all receipts sent". Absent or false = every route and the daily job answer 404. */
   vatPeriodReminders?: boolean;
+  /** MUT-980 (ACCOUNTANT_MESSAGES): accountant message templates and preview. Absent or false = every route answers 404. */
+  accountantMessages?: boolean;
   /** MUT-603: the operator's reminder settings (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_*). Absent = off, morning, 1/day, 2/week. */
   reminders?: ReminderServerSettings;
   /**
@@ -495,7 +499,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -582,7 +586,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.264.0-mut1075';
+export const API_VERSION = '1.266.0-mut1075';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -691,6 +695,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: OWNER_INVITE_ENDPOINTS, on: deps.ownerInvites ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: ACCOUNTANT_CUSTOMER_ENDPOINTS, on: deps.accountantProvisioning ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: VAT_PERIOD_ENDPOINTS, on: deps.vatPeriodReminders ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: ACCOUNTANT_MESSAGE_ENDPOINTS, on: deps.accountantMessages ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-593 (ADR-254 D10): Connected apps and the operator's per-firm switch.
@@ -867,6 +872,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
+  // MUT-980 (epic MUT-977): the accountant's message templates and preview; `baseStore` for the plan check, as above.
+  app.route('/', accountantMessageRoutes({ store, baseStore: deps.store, accountantPlan }));
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
@@ -916,6 +923,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       logoFailed: ({ organizationId, documentId, error }) => deps.logger.warn({ organizationId, documentId, err: error }, 'issued document printed without its logo'),
     },
   };
+  // MUT-1135 (BANK_STATEMENTS): Needs receipt, before the expenses routes so `needs-receipt` is never read as an expense id.
+  if (deps.bankStatements && deps.receiptReading && deps.attachments) app.route('/', needsReceiptRoutes(store));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger }));
@@ -1059,7 +1068,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   if (deps.bankStatements && deps.receiptReading && deps.attachments) {
     const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now });
     if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
-    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null }));
+    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger }));
   }
   // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? new SlidingWindowRateLimiter(RECEIPT_UPLOAD_POLICY.perMinute);

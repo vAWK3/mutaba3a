@@ -3453,6 +3453,13 @@ export const CONFLICT_REASONS = [
   'BILL_HAS_PAYMENTS',
   'POSTED_BY_BILL',
   'RECEIPT_NOT_READY',
+  // MUT-1135 (epic MUT-790): a statement's Confirm and Undo. STATEMENT_NOT_READY (also MUT-792's choices) while reading
+  // or failed; ALREADY_CONFIRMED by another request; STATEMENT_NOT_CONFIRMED for an Undo; UNDO_TOO_LATE once an entry
+  // it made was touched.
+  'STATEMENT_NOT_READY',
+  'ALREADY_CONFIRMED',
+  'STATEMENT_NOT_CONFIRMED',
+  'UNDO_TOO_LATE',
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
@@ -4348,8 +4355,9 @@ export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 /**
  * MUT-436 (ADR-201): a stored capture source, as responses carry it — every input value, plus 'mcp' (the person's own
  * Claude), which only the MCP tools write. Requests keep CaptureSourceSchema, so no client can claim 'mcp'.
+ * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135).
  */
-export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat']).openapi('StoredCaptureSource');
+export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement']).openapi('StoredCaptureSource');
 export type StoredCaptureSource = z.infer<typeof StoredCaptureSourceSchema>;
 /** MUT-61: who put a payment on the ledger — Malafat's integration, or a person capturing money they were handed. */
 export const PaymentOriginSchema = z.enum(['integration', 'capture', 'issued_document']).openapi('PaymentOrigin');
@@ -5153,7 +5161,7 @@ export const ExpenseReceiptSchema = z
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
     uploadBatchId: uuid.nullable().openapi({ description: 'MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.' }),
-    source: z.enum(['upload', 'email']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.264.0-mut1075.' }),
+    source: z.enum(['upload', 'email']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.' }),
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
@@ -7668,3 +7676,72 @@ export const VerifyReceiptEmailSenderResponseSchema = z
     profileName: z.string().nullable(),
   })
   .openapi('VerifyReceiptEmailSenderResponse');
+
+// ---- MUT-980 (epic MUT-977): accountant message templates and preview ----
+
+const MessageBodyText = z.string().max(1000);
+const MessageBodiesShape = z.object({ ar: MessageBodyText.optional(), en: MessageBodyText.optional(), he: MessageBodyText.optional() });
+
+export const MessageBodiesSchema = MessageBodiesShape.openapi('MessageBodies', {
+  description: 'MUT-980: one body per language (ar, en, he), each at most 1000 characters, with only the fixed variables {{clientName}} {{businessName}} {{accountantName}} {{officeName}} {{vatPeriod}} {{vatDueDate}}. Blank languages are left out; at least one must remain (422 EMPTY_BODY). No amounts (422 AMOUNT_NOT_ALLOWED), no other variable (422 UNKNOWN_VARIABLE, details.names).',
+});
+
+export const MessageTemplateSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    /** The template's latest version; `version` is the one `bodies` belongs to. */
+    currentVersion: z.number().int(),
+    version: z.number().int(),
+    bodies: MessageBodiesSchema,
+    /** The starter this was copied from, when it was. */
+    copiedFromStarter: z.string().nullable(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('MessageTemplate');
+
+export const MessageTemplateListResponseSchema = z.object({ items: z.array(MessageTemplateSchema) }).openapi('MessageTemplateList');
+
+export const MessageTemplateIdParamSchema = z.object({ id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }) });
+export const MessageTemplateVersionQuerySchema = z.object({ version: z.coerce.number().int().min(1).optional().openapi({ param: { name: 'version', in: 'query' } }) });
+
+export const CreateMessageTemplateRequestSchema = z.object({ name: z.string().trim().min(1).max(80), bodies: MessageBodiesSchema }).openapi('CreateMessageTemplateRequest');
+
+export const UpdateMessageTemplateRequestSchema = z
+  .object({ name: z.string().trim().min(1).max(80).optional(), bodies: MessageBodiesSchema.optional().openapi({ description: 'Replaces every language of the template (the new version holds exactly these).' }) })
+  .openapi('UpdateMessageTemplateRequest');
+
+export const MessageStarterSchema = z
+  .object({
+    key: z.string(),
+    name: z.object({ ar: z.string(), en: z.string(), he: z.string() }),
+    bodies: z.object({ ar: z.string(), en: z.string(), he: z.string() }),
+  })
+  .openapi('MessageStarter');
+export const MessageStarterListResponseSchema = z.object({ items: z.array(MessageStarterSchema) }).openapi('MessageStarterList');
+export const MessageStarterKeyParamSchema = z.object({ key: z.string().min(1).max(40).openapi({ param: { name: 'key', in: 'path' } }) });
+export const CopyMessageStarterRequestSchema = z.object({ name: z.string().trim().min(1).max(80).optional() }).openapi('CopyMessageStarterRequest');
+
+export const MessageSettingsSchema = z.object({ officeName: z.string().nullable() }).openapi('MessageSettings');
+export const SetMessageSettingsRequestSchema = z
+  .object({ officeName: z.string().trim().max(80).nullable().openapi({ description: 'The office name variable; empty or null clears it (the variable is then dropped from messages).' }) })
+  .openapi('SetMessageSettingsRequest');
+
+export const PreviewMessageRequestSchema = z
+  .object({
+    bodies: MessageBodiesSchema.optional(),
+    templateId: z.string().uuid().optional(),
+    version: z.number().int().min(1).optional().openapi({ description: 'With templateId: a past version (default: the current one).' }),
+    profileId: z.string().uuid(),
+    locale: z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'Default: the client owner\'s language.' }),
+  })
+  .openapi('PreviewMessageRequest');
+
+export const PreviewMessageResponseSchema = z
+  .object({
+    locale: z.enum(['ar', 'en', 'he']).openapi({ description: 'The language of `text`: the asked (or the owner\'s) language when the message has a body in it, else the first of ar, en, he that has one.' }),
+    text: z.string(),
+    missing: z.array(z.enum(['clientName', 'businessName', 'accountantName', 'officeName', 'vatPeriod', 'vatDueDate'])).openapi({ description: 'The variables this client has no value for; each was dropped from `text`.' }),
+  })
+  .openapi('PreviewMessageResponse');

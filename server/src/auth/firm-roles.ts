@@ -137,6 +137,11 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'bankStatementReads.remove',
   'bankStatementReads.saveChoices',
   'bankStatementReads.recordRowKeys',
+  // MUT-1135: Confirm writes the firm's books from the whole account; "No receipt" is part of the statement's follow-up.
+  'expenses.setReceiptWaived',
+  'bankStatementReads.confirm',
+  'bankStatementReads.undoConfirm',
+  'bankStatementReads.fileRemoved',
 ]);
 
 type MethodAccessLike = 'read' | 'control' | 'operator' | 'sessionOnly' | 'provision' | { read: Domain } | { write: Domain };

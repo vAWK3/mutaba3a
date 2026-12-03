@@ -160,6 +160,11 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       await store.billing.saveSubscription({ stripeCustomerId: customer, stripeSubscriptionId: `sub_${unique()}`, tier: 'FREELANCER', organizationId: null, status: 'canceled', currentPeriodEnd: plus(DAY), cancelAtPeriodEnd: false, priceLookupKey: null, founderUntil: null, stripeUpdatedAt: T0, at: T0, audit: { profileIds: [], source: 'webhook', eventId: null, requestId: null } });
       const signup = await store.accountSetup.issueSignup({ email: user.email, locale: 'en', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: digest(), at: T0, expiresAt: plus(DAY) });
 
+      // MUT-980: the person's message templates (every version) and office name.
+      const template = await store.accountantMessageTemplates.create({ id: randomUUID(), accountantUserId: user.id, name: 'Receipts', bodies: { en: 'Hi {{clientName}}' }, copiedFromStarter: null, at: T0 });
+      await store.accountantMessageTemplates.update({ accountantUserId: user.id, id: template.id, expectedVersion: 1, bodies: { en: 'Hello {{clientName}}' }, at: plus(1000) });
+      await store.accountantMessageTemplates.setOfficeName({ accountantUserId: user.id, officeName: 'Hadi & Co', at: T0 });
+
       await close(store, user, session.id);
       const plan = await store.accountPurge.planOf(user.id);
       expect(plan).toMatchObject({ userId: user.id, transfers: [{ organizationId: shared.id, toUserId: partner.user.id }], leaveProfileIds: [firm.id], stripeCustomerIds: [customer] });
@@ -181,6 +186,10 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       expect(await store.billing.getAccount(customer)).toBeNull();
       expect(await store.billing.listGrants({ userId: user.id })).toEqual([]);
       expect(await store.accountSetup.findByDigest(signup.tokenDigest)).toBeNull();
+      expect(await store.accountantMessageTemplates.get(user.id, template.id)).toBeNull();
+      expect(await store.accountantMessageTemplates.get(user.id, template.id, 1)).toBeNull();
+      expect(await store.accountantMessageTemplates.list(user.id)).toEqual([]);
+      expect(await store.accountantMessageTemplates.getOfficeName(user.id)).toBeNull();
 
       // Their own profiles, with everything in them, and their bucket prefixes queued.
       expect(await store.organizations.getById(personalOrganization.id)).toBeNull();
