@@ -235,6 +235,42 @@ test('Hebrew: payment and invoice numbers read left to right, and the amount rea
   });
 });
 
+test('Hebrew: the core screens read in Hebrew, right to left, with no key showing and no sideways scroll', { tag: '@portal.direction.hebrew-core-screens' }, async ({ page, step }) => {
+  const C1 = customer(0).id;
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    payments: [payment(1, { customerId: C1, amount: '1500.00', number: 'PAY-2026-0001' })],
+    expenses: [expense(1, { amount: '84.20', vendor: 'Cafe Nour' })],
+  });
+  const screens = [
+    ['Home', ''],
+    ['Owed', '/owed'],
+    ['Payments', '/payments'],
+    ['Clients', '/clients'],
+    ['Expenses', '/expenses'],
+    ['Documents', '/documents'],
+    ['Reports', '/reports'],
+  ] as const;
+
+  for (const [name, route] of screens) {
+    await step(`Open ${name} in Hebrew`, async () => {
+      await api.open(page, `/p/${OFFICE_A}${route}`, 'he');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'he');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(/[\u0590-\u05FF]/);
+    });
+
+    await step(`${name}: no key shows and the page does not scroll sideways`, async () => {
+      const body = (await page.locator('body').innerText()) ?? '';
+      expect(body).not.toMatch(/\bhosted\.[a-z][A-Za-z]*\.[A-Za-z.]+/);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      await attachScreenshot(page, `he-portal-${name.toLowerCase()}`);
+    });
+  }
+});
+
 test('Hebrew: a Hebrew browser with nothing stored opens in Hebrew, and an Arabic-first browser stays in Arabic', { tag: '@portal.direction.hebrew-default' }, async ({ browser, step }) => {
   const open = async (locale: string, languages: string[]) => {
     const context = await browser.newContext({ locale });
