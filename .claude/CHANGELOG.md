@@ -12,7 +12,7 @@
 - **Deviation from the plan:** the viewer token alone cannot bring the person back (the page also needs the unlock record's profile, owner and period), so the tab keeps that record in sessionStorage until the link ends. The owner row and the client list were added to the three places the ticket named, since all four post the same form.
 - **Version:** API 1.241.0-mut578 (OpenAPI and `src/hosted/api/schema.d.ts` regenerated).
 - **Tests:** `period-pack/__tests__/return-to.test.ts`, `routes-period-downloads.test.ts` (MUT-578 group), `periodDownload.test.ts`, the ClientBooks, ShareLinkPage and DownloadPeriodRow tests. QA: `portal.client-books.download-refused`, `portal.share-link.download-refused` (new `ClientBooksApi` option `refuseStream`).
-=======
+
 ## 2026-12-03 — Help content: receipts and expenses (MUT-697, epic MUT-690) — UNTESTED in a browser
 - **What:** new `vat-on-expenses` (ar/en, cites the Tax Authority, no amount, points at the allocation number page); `keep-receipts-for-your-accountant` now relates only to pages that exist (`accountant-access` guide, `vat-on-expenses`). The how-to is the published guide `accountant-access` (cluster receipts).
 - **Waits:** `scan-a-receipt` and `log-expense-from-bank-text` need guide files from MUT-681 (Backlog); `share-period-with-accountant` is not the `accountant-access` guide (that is the invite; "Download a period" is not in a published guide). No page file was written for them (a how-to without its guide would clash with the guide catalog).
@@ -30,7 +30,6 @@
 - **Open for the reviewer:** the threshold schedule in `server/src/jurisdictions/il/allocation-number.ts` (5,000 from 2026-06-01, at-or-above) vs the authority's wording "exceeds"; the gov.il service URL (the page links the authority's department page).
 - **QA:** `qa/features/web-built/help.yaml` `allocation-cluster`, spec `@web-built.help.allocation-cluster`. Checks run: `node --test scripts/prerender/__tests__/help.test.mjs howto.test.mjs`, `release-qa lint`.
 - **Files:** `src/content/help/pages/allocation-number-*.json`, `what-is-an-allocation-number.json`, `qa/features/web-built/help.yaml`, `qa/specs/web-built/help.spec.ts`.
->>>>>>> origin/mac-main
 
 ## 2026-12-02 — The operator makes the partner terms final, no deploy (MUT-1065, epic MUT-579, API 1.240.0-partner) — UNTESTED
 **Why (Basel, 2026-12-02):** the partner program ships ON, but no accountant is a partner until his adviser approves the terms; after that meeting the operator must make the current terms final on the spot. **Migration `20261202170000_mut1065_partner_terms_status`** (additive). Code only: nothing run but `openapi:generate` and `hosted:types`.
