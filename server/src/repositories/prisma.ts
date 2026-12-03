@@ -40,10 +40,8 @@ import { applyPromptAnswer } from '../prompts/policy.js';
 import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
-import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
-import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, roleChangedAudit, roleForNewMembership, setRoleRefusal } from '../firm.js';
+import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { grantOwnerRefusal, ownerIdsOf, ownerRemovedAudit, removeOwnerDecision } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
@@ -6348,6 +6346,8 @@ async function staffSeatsIn(tx: Prisma.TransactionClient, organizationId: string
 
 async function writeAudit(tx: Prisma.TransactionClient, audit: readonly AuditEventInput[], at: Date): Promise<void> {
   if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
+}
+
 function toOwnerInvite(row: Prisma.OwnerInviteGetPayload<object>): OwnerInviteRecord {
   return {
     id: row.id,
