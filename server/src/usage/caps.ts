@@ -18,7 +18,12 @@ export interface CapRule {
  * row, and `hardCapOf`, the cap a metered write passes to the counter (only the plans that refuse at the cap).
  */
 
-const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth'>> = { DOCUMENTS: 'documentsPerMonth', SCANS: 'scansPerMonth', AI_READS: 'aiReadsPerMonth' };
+const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth' | 'emailReceiptsPerMonth'>> = {
+  DOCUMENTS: 'documentsPerMonth',
+  SCANS: 'scansPerMonth',
+  AI_READS: 'aiReadsPerMonth',
+  EMAIL_RECEIPTS: 'emailReceiptsPerMonth',
+};
 
 function hasLimits(plan: UsagePlan): plan is PlanName | FreePlanName {
   return Object.hasOwn(PLAN_LIMITS, plan);
@@ -40,6 +45,9 @@ export function hardCapOf(plan: UsagePlan, meter: UsageMeter, rule?: CapRule | n
   // MUT-1013 (Basel, 2026-12-02): AI reads are a hard cap on every plan with limits, whatever PAID_HARD_CAPS, a pilot
   // or the over-cap gift say. A plan with no row (Malafat, none, legacy Freelancer) gets no AI reading at all (the gate).
   if (meter === 'AI_READS') return capOf(plan, meter, table);
+  // MUT-1072 (Basel, 2026-12-02): emailed receipts are a hard cap on every plan with limits too; over it the intake holds
+  // the email until the 1st or an upgrade (MUT-1073), so nothing lifts it.
+  if (meter === 'EMAIL_RECEIPTS') return capOf(plan, meter, table);
   if (HARD_CAP_PLANS.has(plan)) return capOf(plan, meter, table);
   // MUT-733: Solo and Business with PAID_HARD_CAPS on, except the meter the gift lifts this month.
   if (rule?.paidHardCaps && PAID_HARD_CAP_PLANS.has(plan) && rule.giftMeter !== meter) return capOf(plan, meter, table);

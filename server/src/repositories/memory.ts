@@ -7,6 +7,7 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
+import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryConsents } from './memory-consents.js';
 import { paymentFactsOf } from '../partners/facts.js';
@@ -5683,6 +5684,12 @@ export class MemoryLedgerStore implements LedgerStore {
     async (range) => this.partnerReportFacts(range),
   );
 
+  // ---- MUT-1072 (epic MUT-1067): receipts-by-email senders ----
+  readonly receiptEmailSenders: MemoryReceiptEmailSenders = new MemoryReceiptEmailSenders(
+    (userId) => this.people.has(userId),
+    (organizationId) => this.orgs.has(organizationId),
+  );
+
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = new MemoryBillingInvoices();
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
@@ -5946,6 +5953,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.usage.forgetPerson(userId, deleted);
       // MUT-580: their referral goes; the ones they made keep their key; their links go (setup links lose them).
       this.partners.forgetPerson(userId);
+      // MUT-1072: the person's senders, and every sender pointing to a deleted profile.
+      this.receiptEmailSenders.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.

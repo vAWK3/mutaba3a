@@ -413,6 +413,12 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
+## MUT-1072: receipts-by-email senders (API 1.260.0-mut1072, epic MUT-1067)
+
+- Migration `20261203180000_mut1072_receipt_email_senders` (one new table, additive). Runs with the server deploy.
+- `EMAIL_RECEIPTS` stays unset (off) in production until MUT-1080 stage 1; with it off every `/v1/receipt-email` route answers 404. `EMAIL_RECEIPTS_ALL_PAID` is stage 3 only.
+- New plan-limit field `emailReceiptsPerMonth` (code defaults Starter 0, Solo 50, Business 200, Firm 1000); the operator console's plan-limits table needs its label (portal follow-up with MUT-1075).
+- No DNS, Cloudflare or mail-route change here: those are MUT-1073 / MUT-1080, on Basel's go.
 ## MUT-1092: receipt content hash and upload batch id (API 1.245.0-mut1092, epic MUT-1055)
 - **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
 - **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.

@@ -34545,6 +34545,458 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipt-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipts by email: the address, your addresses and this month’s count (MUT-1072)
+         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    profileId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Receipts by email */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmail"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off for you, or `profileId` is not a profile you can reach */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipt-email/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an address that may forward receipts (MUT-1072)
+         * @description Mails the address a link that works for 72 hours; nothing it forwards files until it is confirmed. The profile must be one you can add receipts to, or a client’s you hold an active accountant grant on (its receipts land in the owner’s To review). One address belongs to one account: 409 SENDER_TAKEN when another account receives from it (Gmail addresses match without dots or +tags). 422 SENDER_ADDRESS_REFUSED for a disposable, relay or MTB3A address; 422 SENDER_LIMIT past 10 addresses. Adding an address you already have answers it as it is (200). At most 5 adds an hour (429). 403 PLAN_REQUIRED unless the profile’s payer is on Solo, Business or Firm. Additive since 1.260.0-mut1072.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddReceiptEmailSenderRequest"];
+                };
+            };
+            responses: {
+                /** @description Already yours, as it is */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Added, waiting for confirmation */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_REQUIRED, READ_ONLY_PROFILE or PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off for you, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SENDER_TAKEN: the address sends receipts to another account */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, SENDER_ADDRESS_REFUSED or SENDER_LIMIT */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many adds this hour */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipt-email/senders/{senderId}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail a fresh confirmation link (MUT-1072)
+         * @description For an address waiting for confirmation or whose link expired: a new link for 72 hours (the old one stops working). At most 3 mails a day per address (429). 409 CONFLICT when it is confirmed or paused. Additive since 1.260.0-mut1072.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    senderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such address of yours, or receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: details.reason NOT_PENDING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: three links a day per address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/receipt-email/senders/{senderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an address (MUT-1072)
+         * @description Your own address, or one your accountant added for a profile you own. Nothing it forwards files after this; receipts it filed stay. The account email can’t be removed (409 CONFLICT, details.reason ACCOUNT_EMAIL): point it elsewhere instead. Additive since 1.260.0-mut1072.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    senderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such address for you, or receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: details.reason ACCOUNT_EMAIL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Point an address at another profile (MUT-1072)
+         * @description Any of your addresses, the account email included. A paused address points at a profile you can write to and resumes (409 SENDER_TAKEN if another account confirmed it meanwhile). Idempotent. Additive since 1.260.0-mut1072.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    senderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PatchReceiptEmailSenderRequest"];
+                };
+            };
+            responses: {
+                /** @description The address now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailSender"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_REQUIRED or READ_ONLY_PROFILE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such address of yours or profile for you, or receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SENDER_TAKEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/receipt-email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an address from its link (public) (MUT-1072)
+         * @description The token from the link’s #fragment, in the body (MUT-559 D3), from the portal’s /verify-sender page, signed in or out. One tap: `confirmed`; again: `already`; past 72 hours: `expired`; another account confirmed the address first: `in_use`. An unknown, replaced or removed link answers 404. Same-origin only; a per-address budget (429). Additive since 1.260.0-mut1072.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyReceiptEmailSenderRequest"];
+                };
+            };
+            responses: {
+                /** @description What the link did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VerifyReceiptEmailSenderResponse"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such link, or receipts by email is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/consents": {
         parameters: {
             query?: never;
@@ -37334,6 +37786,7 @@ export interface components {
             signInCode: boolean;
             starterPlan: boolean;
             openSignup: boolean;
+            emailReceipts?: boolean;
             deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {
@@ -42188,7 +42641,7 @@ export interface components {
         };
         PlanNotice: {
             /** @enum {string} */
-            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
+            field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
             from: number;
             to: number;
             /** @enum {string} */
@@ -42231,6 +42684,8 @@ export interface components {
             scansPerMonth: number;
             /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
             aiReadsPerMonth?: number;
+            /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
+            emailReceiptsPerMonth?: number;
         };
         BillingPlanLaunch: {
             id: string;
@@ -42300,6 +42755,8 @@ export interface components {
                     scansPerMonth: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
+                    emailReceiptsPerMonth?: number;
                 };
             }[];
         };
@@ -42486,6 +42943,7 @@ export interface components {
                 documentsPerMonth: number;
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
+                emailReceiptsPerMonth?: number;
             };
             offerEnds?: {
                 id: string;
@@ -42504,6 +42962,7 @@ export interface components {
                 documentsPerMonth: number;
                 scansPerMonth: number;
                 aiReadsPerMonth?: number;
+                emailReceiptsPerMonth?: number;
             };
             cap: number;
             businesses: {
@@ -42587,7 +43046,7 @@ export interface components {
                 /** @description Announced changes, soonest first. A decrease lists here until the first of next month. */
                 scheduled: {
                     /** @enum {string} */
-                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
+                    field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
                     value: number;
                     /** Format: date-time */
                     effectiveFrom: string;
@@ -43719,7 +44178,7 @@ export interface components {
         };
         UsageMeterView: {
             /** @enum {string} */
-            meter: "documents" | "scans" | "ai_reads";
+            meter: "documents" | "scans" | "ai_reads" | "email_receipts";
             used: number;
             limit: number | null;
             /** @enum {string} */
@@ -44039,7 +44498,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -44050,7 +44509,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -44072,7 +44531,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -44097,7 +44556,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
                 value: number;
                 /** Format: date-time */
                 effectiveFrom: string;
@@ -44108,7 +44567,7 @@ export interface components {
                 /** @enum {string} */
                 plan: "starter" | "solo" | "business" | "firm";
                 /** @enum {string} */
-                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth";
+                field: "businesses" | "partners" | "documentsPerMonth" | "scansPerMonth" | "aiReadsPerMonth" | "emailReceiptsPerMonth";
                 value: number;
                 previousValue: number;
                 /** Format: date-time */
@@ -44131,6 +44590,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
+                    emailReceiptsPerMonth?: number;
                 };
                 solo?: {
                     businesses?: number;
@@ -44139,6 +44600,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
+                    emailReceiptsPerMonth?: number;
                 };
                 business?: {
                     businesses?: number;
@@ -44147,6 +44610,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
+                    emailReceiptsPerMonth?: number;
                 };
                 firm?: {
                     businesses?: number;
@@ -44155,6 +44620,8 @@ export interface components {
                     scansPerMonth?: number;
                     /** @description MUT-1013: AI receipt reads a month, always a hard cap; Starter 0. Additive since 1.232.0-mut1013. */
                     aiReadsPerMonth?: number;
+                    /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
+                    emailReceiptsPerMonth?: number;
                 };
             };
         };
@@ -44588,6 +45055,65 @@ export interface components {
             /** @enum {string} */
             id: "client" | "expense" | "invoicing" | "tax_authority" | "scan" | "accountant" | "claude";
             done: boolean;
+        };
+        ReceiptEmail: {
+            address: string;
+            senders: components["schemas"]["ReceiptEmailSender"][];
+            maxSenders: number;
+            available: boolean;
+            month: {
+                used: number;
+                cap: number;
+                resetsOn: string;
+            };
+            /** Format: date-time */
+            lastReceivedAt: string | null;
+            gmailConfirmations: {
+                email: string;
+                code: string;
+                /** Format: uri */
+                url: string;
+                /** Format: date-time */
+                expiresAt: string;
+            }[];
+        };
+        ReceiptEmailSender: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            /** Format: uuid */
+            profileId: string;
+            /** @enum {string} */
+            status: "pending" | "expired" | "verified" | "paused";
+            /** @enum {string|null} */
+            pausedReason: "no_access" | "read_only" | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            isAccountEmail: boolean;
+            mine: boolean;
+            addedBy: {
+                name: string;
+            } | null;
+        };
+        AddReceiptEmailSenderRequest: {
+            /** Format: email */
+            email: string;
+            /** Format: uuid */
+            profileId: string;
+            locale?: components["schemas"]["UserLocale"];
+        };
+        PatchReceiptEmailSenderRequest: {
+            /** Format: uuid */
+            profileId: string;
+        };
+        VerifyReceiptEmailSenderResponse: {
+            /** @enum {string} */
+            state: "confirmed" | "already" | "expired" | "in_use";
+            email: string | null;
+            profileName: string | null;
+        };
+        VerifyReceiptEmailSenderRequest: {
+            token: string;
         };
         ConsentList: {
             consents: components["schemas"]["ConsentState"][];

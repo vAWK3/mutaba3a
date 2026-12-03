@@ -13,8 +13,10 @@ import type { LedgerStore } from './repositories/ports.js';
  *   profile's owner, so co-owners and accountants under a grant see what the owner's flag allows.
  * `partner_program`: the person is an approved partner (MUT-580, epic MUT-579): they have a /join link and the people
  *   who create an account through it are their referrals, while PARTNER_PROGRAM is on.
+ * `email_receipts`: the person forwards receipts to receipts@mtb3a.com (MUT-1072, epic MUT-1067, launch stage 2), while
+ *   EMAIL_RECEIPTS is on. EMAIL_RECEIPTS_ALL_PAID opens it to everyone without the grant (stage 3).
  */
-export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program'] as const;
+export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {

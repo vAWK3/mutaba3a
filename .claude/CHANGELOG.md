@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: verified sender addresses (MUT-1072, epic MUT-1067, API 1.260.0-mut1072) — UNTESTED
+**Why:** a forwarded email must reach the right person's right profile, and only from addresses that person controls (ADR-389).
+- **API:** `GET /v1/receipt-email` (address, senders, `month {used, cap, resetsOn}`, `available`, `maxSenders`; `?profileId` for one profile or an accountant's client), `POST /v1/receipt-email/senders` (Idempotency-Key; mails `receipt-sender-verify`), `POST …/{id}/resend`, `PATCH …/{id}`, `DELETE …/{id}`, public `POST /v1/receipt-email/verify` (`confirmed | already | expired | in_use`). Errors `SENDER_TAKEN` 409, `SENDER_ADDRESS_REFUSED` 422, `SENDER_LIMIT` 422. Doors gain `emailReceipts`.
+- **Data:** `receipt_email_senders` (migration `20261203110000`), two partial unique indexes; usage meter `EMAIL_RECEIPTS`, plan-limit field `emailReceiptsPerMonth` (0/50/200/1000).
+- **Flags:** `EMAIL_RECEIPTS`, `EMAIL_RECEIPTS_ALL_PAID`, feature `email_receipts`.
+- **Files.** `server/src/{receipt-email/{senders,access}.ts,routes/receipt-email.ts,repositories/{ports,memory-receipt-email-senders,prisma-receipt-email-senders,memory,prisma,prisma-purge-tables}.ts,auth/store-guard.ts,usage/{kinds,caps}.ts,billing/{plans,plan-limits}.ts,email/{ports.ts,templates/{copy,look}.ts},schemas.ts,errors.ts,features.ts,config.ts,index.ts,app.ts}`, `prisma/schema.prisma`, `openapi/openapi.yaml`.
+- **Tests (not run).** `receipt-email/__tests__/senders.test.ts`, `routes-receipt-email.test.ts`, the senders store contract (memory + Prisma), updated pins (version, limits tables, meters, doors, templates).
 ## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.255.0-mut1102, ADR-388) — UNTESTED
 ## 2026-12-03 — The pilot recap: transactions, allocation numbers and time saved (MUT-1103, epic MUT-1101, API 1.257.0-mut1103, ADR-388) — UNTESTED, stacked on MUT-1102
 ## 2026-12-03 — The launch offer stays open to each pilot tester until their pilot ends (MUT-1105, epic MUT-1101, API 1.258.0-mut1105, ADR-388) — UNTESTED, stacked on MUT-1103

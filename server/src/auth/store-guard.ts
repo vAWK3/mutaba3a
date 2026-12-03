@@ -670,6 +670,23 @@ export const STORE_ACCESS: StoreAccess = {
     listPayments: { read: 'bills' },
     reversePayment: { write: 'bills' },
   },
+  // MUT-1072 (epic MUT-1067): a person's own senders, from their session on the /v1/receipt-email routes (the routes
+  // check the profile: theirs to write, or a client's under an active grant). The public verify and the intake (MUT-1073)
+  // run on the store beneath the guard, so those reads are refused to every principal.
+  receiptEmailSenders: {
+    listForUser: 'sessionOnly',
+    listOthersForOrganizations: 'sessionOnly',
+    getById: 'sessionOnly',
+    findByTokenDigest: 'operator',
+    findVerifiedByKey: 'operator',
+    add: 'sessionOnly',
+    reissue: 'sessionOnly',
+    verify: 'operator',
+    setProfile: 'sessionOnly',
+    disable: 'sessionOnly',
+    restore: 'sessionOnly',
+    remove: 'sessionOnly',
+  },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.

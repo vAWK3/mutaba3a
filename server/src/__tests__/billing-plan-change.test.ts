@@ -106,7 +106,7 @@ describe('POST /v1/billing/plan-change/preview', () => {
     await subscribed(h, u.userId, 'SOLO');
     const res = await u.send('POST', '/v1/billing/plan-change/preview', { plan: 'business' });
     expect(res.status).toBe(200);
-    expect(await read(res)).toEqual({ kind: 'upgrade', plan: 'business', amountDue: 27100, currency: 'ILS', prorationAt: NOW.toISOString(), limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500 }, offerEnds: null });
+    expect(await read(res)).toEqual({ kind: 'upgrade', plan: 'business', amountDue: 27100, currency: 'ILS', prorationAt: NOW.toISOString(), limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200 }, offerEnds: null });
   });
 
   it('a downgrade previews the period end and whether the person must pick businesses', async () => {

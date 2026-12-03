@@ -49,7 +49,8 @@ describe('kinds and meters', () => {
   it('meters scans and (MUT-1013) AI reads, and nothing else', () => {
     expect(meterOf('SCAN')).toBe('SCANS');
     expect(meterOf('AI_READ')).toBe('AI_READS');
-    for (const kind of USAGE_KINDS.filter((k) => k !== 'DOCUMENT_ISSUED' && k !== 'SCAN' && k !== 'AI_READ')) expect(meterOf(kind)).toBeNull();
+    expect(meterOf('EMAIL_RECEIPT')).toBe('EMAIL_RECEIPTS');
+    for (const kind of USAGE_KINDS.filter((k) => k !== 'DOCUMENT_ISSUED' && k !== 'SCAN' && k !== 'AI_READ' && k !== 'EMAIL_RECEIPT')) expect(meterOf(kind)).toBeNull();
   });
 
   it('accepts only the closed detail vocabulary: no free text, no amounts, no names', () => {

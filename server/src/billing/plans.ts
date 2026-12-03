@@ -73,6 +73,12 @@ export interface PlanLimits {
    * Provisional = the plan's scans until MUT-1007's spike sets them.
    */
   aiReadsPerMonth: number;
+  /**
+   * MUT-1072 (epic MUT-1067, Basel 2026-12-02): receipts filed from forwarded emails a month, separate from scans (an AI
+   * read of one still counts on `aiReadsPerMonth`). A hard cap: over it the email waits until the 1st or an upgrade.
+   * Starter 0: not on the free plan.
+   */
+  emailReceiptsPerMonth: number;
 }
 
 /**
@@ -80,10 +86,10 @@ export interface PlanLimits {
  * has no row on purpose: MUT-704 decides whether it keeps today's limits until MUT-707 moves it (plan §Part A 7).
  */
 export const PLAN_LIMITS: Readonly<Record<PlanName | FreePlanName, Readonly<PlanLimits>>> = {
-  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0 },
-  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100 },
-  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500 },
-  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000 },
+  starter: { businesses: 1, partners: 0, documentsPerMonth: 3, scansPerMonth: 12, aiReadsPerMonth: 0, emailReceiptsPerMonth: 0 },
+  solo: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50 },
+  business: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200 },
+  firm: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000 },
 };
 
 /** What a plan includes beyond its limits. */
