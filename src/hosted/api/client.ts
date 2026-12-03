@@ -40,6 +40,14 @@ export type AccountantClientWithStats = Schemas['AccountantClientWithStats'];
 export type AccountantInviteCheck = Schemas['AccountantInviteCheck'];
 export type AccountantInviteSignupRequest = Schemas['AccountantInviteSignupRequest'];
 export type AccountantInviteSignup = Schemas['AccountantInviteSignup'];
+/** MUT-1099 (MUT-1098/834's routes): co-owner invites and handover. */
+export type OwnerInvite = Schemas['OwnerInvite'];
+export type OwnerInviteCheck = Schemas['OwnerInviteCheck'];
+export type OwnerInviteAccepted = Schemas['OwnerInviteAccepted'];
+export type OwnerInviteSignupRequest = Schemas['OwnerInviteSignupRequest'];
+export type OwnerInviteSignup = Schemas['OwnerInviteSignup'];
+export type HandoverOffer = Schemas['HandoverOffer'];
+export type HandoverAnswer = Schemas['HandoverAnswer'];
 /** MUT-562 (MUT-575): one row of a profile's money-date feed (GET /v1/profile-entries), the /v1/entries shape. */
 export type Entry = Schemas['Entry'];
 export type EntryPage = Schemas['EntryPage'];
@@ -1293,6 +1301,19 @@ export const api = {
   // MUT-373: yourself to leave a profile you co-own, a co-owner to remove them (the creator only); attempt-scoped key.
   removeProfileOwner: (profileId: string, userId: string, idempotencyKey: string) =>
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
+  // MUT-1099 (MUT-1098, ADR-387): the main owner invites a partner, and cancels a pending invite or dismisses a declined
+  // or ended one (the same DELETE). Session routes, attempt-scoped keys; 404 while OWNER_INVITES is off.
+  inviteOwner: (profileId: string, email: string, idempotencyKey: string) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email }, idempotencyKey }),
+  endOwnerInvite: (profileId: string, inviteId: string, idempotencyKey: string) =>
+    request<Schemas['EndOwnerInviteResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites/${encodeURIComponent(inviteId)}`, { idempotencyKey }),
+  // MUT-834 (Q2 = B): the main owner asks a co-owner to take over, or cancels; the co-owner answers in the app.
+  requestHandover: (profileId: string, toUserId: string, idempotencyKey: string) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/handover`, { body: { toUserId }, idempotencyKey }),
+  cancelHandover: (profileId: string, idempotencyKey: string) =>
+    request<Schemas['CancelHandoverResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/handover`, { idempotencyKey }),
+  answerHandover: (inviteId: string, answer: 'accept' | 'decline', idempotencyKey: string) =>
+    request<HandoverAnswer>('POST', `/v1/owner-invites/${encodeURIComponent(inviteId)}/${answer}-handover`, { idempotencyKey }),
   // MUT-561 (MUT-559, ADR-245): the owner's accountants on one profile; session routes, no profile header. A 404 is a
   // profile that isn't theirs or a server with accountant access off; 403 NOT_OWNER a profile they belong to only.
   listAccountants: (profileId: string, signal?: AbortSignal) =>
@@ -1349,6 +1370,11 @@ export const api = {
   acceptAccountantInvite: (token: string) => request<AccountantClient>('POST', '/v1/accountant-invites/accept', { body: { token } }),
   signupFromAccountantInvite: (body: AccountantInviteSignupRequest) =>
     request<AccountantInviteSignup>('POST', '/v1/accountant-invites/signup', { body }),
+  // MUT-1099: an owner invite's page (public check, decline and signup; accept signed in). The token rides in the body.
+  checkOwnerInvite: (token: string, signal?: AbortSignal) => request<OwnerInviteCheck>('POST', '/v1/owner-invites/check', { body: { token }, signal }),
+  acceptOwnerInvite: (token: string, idempotencyKey: string) => request<OwnerInviteAccepted>('POST', '/v1/owner-invites/accept', { body: { token }, idempotencyKey }),
+  declineOwnerInvite: (token: string) => request<void>('POST', '/v1/owner-invites/decline', { body: { token } }),
+  signupFromOwnerInvite: (body: OwnerInviteSignupRequest) => request<OwnerInviteSignup>('POST', '/v1/owner-invites/signup', { body }),
   // MUT-562 (MUT-575, ADR-249): the accountant's client books, with this month's stats; DELETE removes an ended one.
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),

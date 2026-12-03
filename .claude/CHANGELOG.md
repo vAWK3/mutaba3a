@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-04 — Portal: invite a partner, pending invitations, Hand over, and the /owner-invite page (MUT-1099, epic MUT-1097, contract 2.26.0) — TESTED (unit; QA specs written, not run)
+**Why:** the main owner manages partners on the portal; an invitee accepts on `/owner-invite` (layout A "Owners, in place", Q2 = B).
+- Owners section (`ProfileOwnersSection.tsx`, rules in `data/ownerInvites.ts`): "Main owner" tag, Invite a partner in place, pending rows with Cancel, declined/ended rows with Invite again and Dismiss, "{n} of {limit} owners", Hand over (named directly with one co-owner, chosen with two), the waiting row with Cancel request, the receiver's Take over / Decline card (PLAN_LIMIT line + Plans). OWNER_INVITES off (`ownerInvites` null): unchanged, with the write-to-us line.
+- `/owner-invite` (`pages/owner-invite/`): checking, signed out, create account (address fixed), accept / decline, another account, already an owner, ended, gone, unreachable; a handover request's Take over. Context art: Claude Design CD-1 `owner-invite` (+ `-rtl`); the scene palette gains the three avatar tints (lavender, mint, peach tokens).
+- Client (`api/client.ts`), hooks (`profileQueries.ts`), copy ar/en (Hebrew waits for MUT-1033's dictionary; ux.md §5 has it), telemetry contract 2.26.0 (the phone's MUT-1100 fixture, byte for byte).
+- Tests: `ownerInvites.test.ts`, `ownerInviteState.test.ts`, `OwnerInvitePage.test.tsx`, `ProfileOwnersSection.test.tsx`, taxonomy and illustration-set; release-qa `portal.profiles.co-owner-*` (7 flows).
+
 ## 2026-12-04 — Handover: the main owner hands a co-owned profile over, then may leave (MUT-834, epic MUT-1097, API 1.284.0-mut834, ADR-387 amendment) — TESTED (server)
 **Why:** the creator of a shared Business profile could never leave it (409 CREATOR_CANNOT_LEAVE, TD-194); Basel's Q2 = B: the co-owner accepts within 14 days.
 - **Server:** `co-owners.ts` `handoverRefusal`, `handoverRequestRefusal`, `ownerTransferredAudit`; stores `memberships.handOver`, `ownerInvites.requestHandover|answerHandover`, shared writes `handOverTx` / `applyHandOver` (also the purge's transfer); removing or leaving ends a pending request to that person. `billing/owner-cap.ts` `businessCapFor` (POST /v1/profiles uses it too).
