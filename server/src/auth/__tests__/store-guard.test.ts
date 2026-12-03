@@ -142,6 +142,12 @@ describe('STORE_ACCESS', () => {
       'billingInvoices.getByProviderId',
       'billingInvoices.listByUser',
       'billingInvoices.recordPaid',
+      // MUT-1002: the daily check-in sweep (unguarded store).
+      'dailyCheckin.candidates',
+      'dailyCheckin.claimSend',
+      'dailyCheckin.finishSend',
+      'dailyCheckin.loggedBetween',
+      'dailyCheckin.sendsOf',
       // MUT-359: the mail send log and suppression list, reached only by the mailer and the Resend webhook (unguarded store).
       'email.claimDelivery',
       'email.finishDelivery',
