@@ -1,0 +1,48 @@
+app: portal
+area: reminders
+title: Reminders on the portal, the rhythm card and the period card on Home, the Phone reminders group (MUT-604, epic MUT-601)
+tier: secondary
+# MUT-604 (layout A, "Where the work is"): the rhythm question and the period card sit in Home's Waiting lane; the phone's
+# switches are mirrored in You › Notifications. The rhythm, the period and the switches come from the server (MUT-603).
+paths:
+  - src/hosted/pages/home/RhythmCard.tsx
+  - src/hosted/pages/home/PeriodCard.tsx
+  - src/hosted/pages/home/periodCardRules.ts
+  - src/hosted/components/RhythmForm.tsx
+  - src/hosted/components/ScheduleDrawer.tsx
+  - src/hosted/components/ScheduleEntryRow.tsx
+  - src/hosted/components/PhoneRemindersGroup.tsx
+  - src/hosted/data/periodStatusQueries.ts
+features:
+  - id: rhythm-card
+    title: A Business profile with no rhythm gets one calm card in the Waiting lane; Save writes the rhythm and the card goes
+    tier: secondary
+    tickets: [MUT-604]
+    steps:
+      - Open Home in Arabic on a Business profile with no rhythm
+      - Choose every two months and keep the 15th
+      - Save the rhythm
+    expect:
+      - The Waiting lane shows the question «كل كم يحتاج محاسبك سجلاتك؟» with the four answers, right to left
+      - Choosing every two months shows the day, 15 by default
+      - Saving sends every two months with day 15 and the card leaves Home
+  - id: period-card
+    title: An ended period shows as a card with what is left to file and the due day, and Send is the existing Done
+    tier: secondary
+    tickets: [MUT-604]
+    steps:
+      - Open Home in Arabic on a Business profile whose September to October period has ended with receipts left
+      - Send the period as it is
+    expect:
+      - The card names the period, says how many receipts are left and the due day, with File what's left and Send as it is, and shows no amount
+      - After Send the card reads that the period waits for the accountant and has no button
+  - id: phone-reminders
+    title: You › Notifications mirrors the phone's reminder switches, one per kind
+    tier: secondary
+    tickets: [MUT-604]
+    steps:
+      - Open You › Notifications
+      - Turn off Bank texts
+    expect:
+      - The Phone reminders group lists the five kinds and Tips, all on
+      - Bank texts is off and the other kinds stay on
