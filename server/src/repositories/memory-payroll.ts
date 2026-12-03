@@ -46,6 +46,10 @@ const REPOSITORY_METHODS = [
   'withdrawPayslip',
   'monthStatusOf',
   'employeesByIdDigest',
+  'listPurgeable',
+  'claimForPurge',
+  'listFileKeys',
+  'purgeEmployee',
 ] as const satisfies ReadonlyArray<keyof PayrollRepository>;
 
 const GROUP_ORDER = { START: 0, LEAVING: 1 } as const;
@@ -371,5 +375,47 @@ export class MemoryPayroll implements PayrollRepository {
   async employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>> {
     const wanted = new Set(digests);
     return [...this.#employees.values()].flatMap((e) => (e.organizationId === organizationId && !e.deletedAt && e.idNumberDigest && wanted.has(e.idNumberDigest) ? [{ id: e.id, idNumberDigest: e.idNumberDigest }] : []));
+  }
+
+  async listPurgeable(input: Parameters<PayrollRepository['listPurgeable']>[0]): Promise<Array<{ id: string; organizationId: string }>> {
+    return [...this.#employees.values()]
+      .filter((e) => e.endOn !== null && e.endOn <= input.endedOnOrBefore)
+      .sort((a, b) => (a.endOn as string).localeCompare(b.endOn as string) || a.id.localeCompare(b.id))
+      .slice(0, input.limit)
+      .map((e) => ({ id: e.id, organizationId: e.organizationId }));
+  }
+
+  async claimForPurge(input: Parameters<PayrollRepository['claimForPurge']>[0]): Promise<boolean> {
+    const row = this.#employees.get(input.employeeId);
+    if (!row || row.organizationId !== input.organizationId || row.endOn === null || row.endOn > input.endedOnOrBefore) return false;
+    if (!row.deletedAt) Object.assign(row, { deletedAt: input.at, updatedAt: input.at, idNumberSealed: null, idNumberDigest: null, idNumberLast4: null });
+    return true;
+  }
+
+  async listFileKeys(organizationId: string, employeeId: string): Promise<string[]> {
+    return [...this.#files.values()].map((row) => row as FileRow).filter((row) => row.organizationId === organizationId && row.employeeId === employeeId && isPayrollKind(row.kind)).map((row) => row.storageKey);
+  }
+
+  async purgeEmployee(input: Parameters<PayrollRepository['purgeEmployee']>[0]): Promise<{ files: number; payslips: number } | null> {
+    const row = this.#employees.get(input.employeeId);
+    if (!row || row.organizationId !== input.organizationId || !row.deletedAt || row.endOn === null || row.endOn > input.endedOnOrBefore) return null;
+    let payslips = 0;
+    for (const [key, p] of this.#payslips) {
+      if (p.employeeId !== row.id) continue;
+      this.#payslips.delete(key);
+      payslips += 1;
+    }
+    for (const [key, i] of this.#items) if (i.employeeId === row.id) this.#items.delete(key);
+    for (const [key, l] of this.#links) if (l.employeeId === row.id) this.#links.delete(key);
+    let files = 0;
+    for (const [key, f] of this.#files) {
+      const file = f as FileRow;
+      if (file.organizationId !== input.organizationId || file.employeeId !== row.id || !isPayrollKind(file.kind)) continue;
+      this.#files.delete(key);
+      files += 1;
+    }
+    this.#employees.delete(row.id);
+    this.#appendAudit([input.audit], input.at);
+    return { files, payslips };
   }
 }

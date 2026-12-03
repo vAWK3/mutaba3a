@@ -287,8 +287,13 @@ describe('STORE_ACCESS', () => {
       'passkeys.findByCredentialId',
       'passkeys.pruneChallenges',
       'passkeys.recordUse',
+      // MUT-1147: the payroll retention sweep is a job on the store beneath the guard.
+      'payroll.claimForPurge',
       // MUT-993: an upload link's public routes look its token up beneath the guard (the token is the credential).
       'payroll.findUploadLinkByDigest',
+      'payroll.listFileKeys',
+      'payroll.listPurgeable',
+      'payroll.purgeEmployee',
       // MUT-950: the operator's plan-limit change (PUT /admin/v1/plan-limits).
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).

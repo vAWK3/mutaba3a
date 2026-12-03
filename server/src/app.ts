@@ -4,6 +4,7 @@ import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from '.
 import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
 import { PAYROLL_ENDPOINTS, PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, payrollRoutes } from './routes/payroll.js';
+import { payrollJobRoutes } from './routes/payroll-jobs.js';
 import { PayrollService } from './payroll/service.js';
 import { GuestUploads } from './payroll/guest.js';
 import { UPLOAD_LINK_POLICY } from './payroll/links.js';
@@ -614,7 +615,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.284.0-mut834';
+export const API_VERSION = '1.285.0-mut1147';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1171,6 +1172,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
   app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}) }));
+  // MUT-1147: the payroll retention sweep (7 years after the end day), daily, on the unguarded store; PAYROLL off answers 404 after the job token.
+  app.route('/', payrollJobRoutes({ store: deps.store, storage: deps.attachments ?? null, logger: deps.logger, enabled: Boolean(deps.payroll) }));
   // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.
   app.route(
     '/',

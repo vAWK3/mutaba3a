@@ -808,6 +808,11 @@ export const STORE_ACCESS: StoreAccess = {
     withdrawPayslip: 'sessionOnly',
     monthStatusOf: 'sessionOnly',
     employeesByIdDigest: 'sessionOnly',
+    // MUT-1147: the retention sweep is a job on the store beneath the guard (no person), refused under every guard.
+    listPurgeable: 'operator',
+    claimForPurge: 'operator',
+    listFileKeys: 'operator',
+    purgeEmployee: 'operator',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).

@@ -35389,6 +35389,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/payroll/retention-sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete departed employees’ records after the retention period (Cloud Scheduler, daily)
+         * @description MUT-1147 (ADR-396 d7). An employee whose end day is seven years back (Israel’s calendar) or older is deleted with their checklist, upload links, payslips, files and storage objects. An employee re-hired (end day cleared) is never deleted. One audit row per employee (payroll.employee.purged: the id and the period). Safe to repeat: a run that stopped part-way is finished by the next. Counts only. Additive since 1.285.0-mut1147.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PayrollRetentionSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Payroll is off on this server (PAYROLL) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/daily-checkin/sweep": {
         parameters: {
             query?: never;
@@ -51245,6 +51302,16 @@ export interface components {
             retried: number;
             failed: number;
             budgetSpent: boolean;
+        };
+        PayrollRetentionSweepSummary: {
+            /** @description Employees whose records were deleted this run. */
+            purged: number;
+            /** @description Their file rows deleted (the storage objects first). */
+            files: number;
+            /** @description Employees left for the next run (an object could not be removed). */
+            failed: number;
+            /** @description Employees that were not purgeable when claimed (re-hired meanwhile). */
+            kept: number;
         };
         DailyCheckinSweepSummary: {
             looked: number;

@@ -42,3 +42,35 @@ resource "google_secret_manager_secret_iam_member" "api_reads_payroll_pii_key" {
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.api.email}"
 }
+
+# MUT-1147 (epic MUT-989, ADR-396 d7; Basel, 2026-12-03: delete 7 years after leaving): the daily retention sweep. Deletes
+# an employee's records (details, checklist, upload links, payslips, files and their storage objects) once seven years
+# have passed since their end day, one audit row each. Idempotent, so a retry is safe. Only while payroll is on; the API
+# answers 404 after the job token while PAYROLL is off.
+resource "google_cloud_scheduler_job" "payroll_retention_sweep" {
+  count = var.payroll ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-payroll-retention-sweep${local.suffix}"
+  region           = var.region
+  description      = "Payroll: deletes departed employees' records seven years after their end day (MUT-1147)."
+  schedule         = "40 1 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/payroll/retention-sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
