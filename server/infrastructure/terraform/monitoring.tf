@@ -352,13 +352,13 @@ locals {
       display_name = "Sign-in attack suspected"
       severity     = "CRITICAL"
       filter       = "${local.security_auth_events} AND jsonPayload.kind=\"security.attack_suspected\""
-      doc          = "Failed sign-ins crossed the burst threshold in a 10-minute window (`outcome` is `ip:<count>` or `site:<count>`). An incident row is open: `npm run security:incidents -- --open`. Follow docs/operations/incident-procedure.md: contain, keep the evidence (the auth-events bucket), and notify the Tax Authority at once (lakohot-bt@taxes.gov.il) if any account that issues through it may be reached."
+      doc          = "Failed sign-ins crossed the burst threshold in a 10-minute window (`outcome` is `ip:<count>` or `site:<count>`). An incident row is open: `npm run security:incidents -- --url "$URL" --open`. Follow docs/operations/incident-procedure.md: contain, keep the evidence (the auth-events bucket), and notify the Tax Authority at once (lakohot-bt@taxes.gov.il) if any account that issues through it may be reached."
     }
     refresh_refused = {
       display_name = "Tax Authority refused a token refresh"
       severity     = "ERROR"
       filter       = "${local.security_auth_events} AND jsonPayload.kind=\"tax_authority.token_refresh_failed\" AND jsonPayload.outcome=(\"invalid_grant\" OR \"400\" OR \"401\" OR \"403\")"
-      doc          = "The Tax Authority refused to refresh a profile's token: the owner withdrew consent, or the token was misused. The profile's owners were mailed; an incident row is open (`npm run security:incidents -- --open`). Follow docs/operations/incident-procedure.md; if misuse can't be ruled out, notify the Tax Authority at once (lakohot-bt@taxes.gov.il)."
+      doc          = "The Tax Authority refused to refresh a profile's token: the owner withdrew consent, or the token was misused. The profile's owners were mailed; an incident row is open (`npm run security:incidents -- --url "$URL" --open`). Follow docs/operations/incident-procedure.md; if misuse can't be ruled out, notify the Tax Authority at once (lakohot-bt@taxes.gov.il)."
     }
   }
 }

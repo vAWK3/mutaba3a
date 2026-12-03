@@ -714,7 +714,7 @@ mini-crm/
 ## MUT-1151 — Attack alerts and the incident register (2026-12-04, ADR-420, MUT-710 gap 3–4)
 
 - `server/src/security/attack-alerts.ts` (`SecurityAlerts`) acts as each event happens, beneath the guard: a lockout, 3 wrong second steps, a sign-in from a device the account hasn't used (`security/device.ts`: session kind + browser and OS families, keyed digest), two-step sign-in turned off or reset, and a profile's Tax Authority connect, disconnect or refused refresh (every owner). The person gets the `security-alert` mail (ar/en/he, at most one per kind an hour) and Me `securityAlerts` (newest 3 unseen; `POST /v1/me/security-alerts/seen`).
-- Failed sign-ins are counted in Postgres per IP digest and site-wide in 10-minute windows (`auth_failure_windows`); at `ATTACK_IP_FAILURES` / `ATTACK_SITE_FAILURES` the API logs `security.attack_suspected` (Cloud Monitoring policy `security`, `monitoring.tf`) and opens a `security_incidents` row. Lockouts, second-step lockouts, operator resets and refused refreshes open rows too. The operator: `npm run security:incidents`, `users -- security-incident-close`, `users -- two-factor-coverage`.
+- Failed sign-ins are counted in Postgres per IP digest and site-wide in 10-minute windows (`auth_failure_windows`); at `ATTACK_IP_FAILURES` / `ATTACK_SITE_FAILURES` the API logs `security.attack_suspected` (Cloud Monitoring policy `security`, `monitoring.tf`) and opens a `security_incidents` row. Lockouts, second-step lockouts, operator resets and refused refreshes open rows too. The operator: `npm run security:incidents`, `security:incident-close`, `two-factor:coverage`.
 - Procedure: `docs/operations/incident-procedure.md` (MUT-1154).
 
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
