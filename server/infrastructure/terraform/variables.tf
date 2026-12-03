@@ -663,6 +663,12 @@ variable "vat_period_reminders" {
   default     = false
 }
 
+variable "daily_checkin" {
+  description = "MUT-1002 (ADR-384): sets DAILY_CHECKIN_ENABLED=true: the apps offer the opt-in daily expense check-in and the 15-minute sweep (POST /jobs/v1/daily-checkin/sweep) sends it. false (default) = the sweep answers 404. Turn on only after the privacy policy (MUT-616) is approved; needs the MUT-1002 migration applied, push (fcm_project_id) for the push channel and MUT-615 for the mail channel."
+  type        = bool
+  default     = false
+}
+
 variable "malafat_sign_in" {
   description = "MUT-595 (ADR-254 D1): sets MALAFAT_SIGN_IN=true: Sign in with Malafat (GET /v1/self-service says malafatSignIn: true; the portal and phone doors show). false (default) = its routes answer 404. Turn on only after Malafat lists this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS and releases it (MAL-1539)."
   type        = bool

@@ -429,3 +429,10 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.
 - New env (all optional): `REMINDERS_ENABLED` (default false; keep off until the privacy policy MUT-616 is approved and the MUT-602 copy is signed off), `REMINDER_DEFAULT_SLOT` (morning), `REMINDER_CAP_PER_DAY` (1), `REMINDER_CAP_PER_WEEK` (2).
 - Owner-set rhythms get period records only while `VAT_PERIOD_REMINDERS` is on (the existing daily sweep); with no accountant nothing is mailed.
+
+## MUT-1002: the opt-in daily check-in (API 1.244.0-mut1002, ADR-384)
+
+- Migration `20261203130000_mut1002_daily_checkin` (additive: one enum, one table `daily_checkin_sends`). Needs MUT-603's migration first.
+- Terraform `daily_checkin` (default false) sets `DAILY_CHECKIN_ENABLED` and creates `google_cloud_scheduler_job.daily_checkin_sweep` (`mutaba3a-daily-checkin-sweep`, every 15 minutes, `POST /jobs/v1/daily-checkin/sweep`). Keep it off until the privacy policy (MUT-616) is approved and the MUT-602 copy is signed off. Push needs `fcm_project_id`.
+- The mail channel stays off until MUT-615's unsubscribe is wired into `createApp({ dailyCheckinUnsubscribe })` (category `dailyCheckin`); until then mail rows read MAIL_UNAVAILABLE and nothing is mailed.
+- Check after turning it on: `gcloud scheduler jobs run mutaba3a-daily-checkin-sweep --location=europe-west1` (200, counts only).

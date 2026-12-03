@@ -5279,6 +5279,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/reminders/daily-checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your daily check-in (MUT-1002)
+         * @description Defaults: push and email off, 19:30, Sunday to Thursday, the personal profile’s zone. Additive since 1.244.0-mut1002.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The check-in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DailyCheckinPrefs"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change your daily check-in (MUT-1002)
+         * @description Only the fields named change. `time` is 17:00 to 20:30 in 30-minute steps; `days` are the weekdays it comes on; `timezone` an IANA zone. Additive since 1.244.0-mut1002.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDailyCheckinRequest"];
+                };
+            };
+            responses: {
+                /** @description The check-in now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DailyCheckinPrefs"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integration": {
         parameters: {
             query?: never;
@@ -31367,6 +31460,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/daily-checkin/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Every 15 minutes: send the daily check-ins that are due (Cloud Scheduler)
+         * @description For each person with the check-in on whose time fell in the last 15 minutes on one of their days (their zone): one push to every live phone and/or one mail, unless they logged an expense that local day. Never between 21:00 and 08:30; a missed slot is never sent late. A second run sends nothing twice (the send log). Additive since 1.244.0-mut1002.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DailyCheckinSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The feature is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/vat-periods/sweep": {
         parameters: {
             query?: never;
@@ -36565,6 +36724,7 @@ export interface components {
             };
             flags: {
                 reminders: boolean;
+                dailyCheckin: boolean;
             };
         };
         UserPromptsResponse: {
@@ -36601,6 +36761,22 @@ export interface components {
             /** @enum {string} */
             bestTime?: "learn" | "morning" | "afternoon" | "evening";
             daysOff?: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+        };
+        DailyCheckinPrefs: {
+            push: boolean;
+            email: boolean;
+            /** @enum {string} */
+            time: "17:00" | "17:30" | "18:00" | "18:30" | "19:00" | "19:30" | "20:00" | "20:30";
+            days: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+            timezone: string;
+        };
+        UpdateDailyCheckinRequest: {
+            push?: boolean;
+            email?: boolean;
+            /** @enum {string} */
+            time?: "17:00" | "17:30" | "18:00" | "18:30" | "19:00" | "19:30" | "20:00" | "20:30";
+            days?: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+            timezone?: string;
         };
         IntegrationStatusResponse: {
             organization: components["schemas"]["Organization"];
@@ -42607,6 +42783,14 @@ export interface components {
             retried: number;
             failed: number;
             budgetSpent: boolean;
+        };
+        DailyCheckinSweepSummary: {
+            looked: number;
+            due: number;
+            sent: number;
+            skipped: number;
+            failed: number;
+            incomplete: boolean;
         };
         VatPeriodSweepSummary: {
             looked: number;

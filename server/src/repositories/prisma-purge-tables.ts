@@ -131,6 +131,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
   'push_devices.userId': 'delete',
+  // MUT-1002: the daily check-in send log.
+  'daily_checkin_sends.userId': 'delete',
   'sessions.userId': 'delete',
   'signup_reviews.userId': 'delete',
   'terms_acceptances.userId': 'delete',

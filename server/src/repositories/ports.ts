@@ -3390,6 +3390,8 @@ export interface LedgerStore {
   vatPeriods: VatPeriodRepository;
   /** MUT-603 (ADR-382, ADR-383): soft-ask state, reminder preferences and the counts the reminders read. */
   reminders: ReminderRepository;
+  /** MUT-1002 (ADR-384): the daily check-in sweep's candidates, its skip check and its send log. */
+  dailyCheckin: DailyCheckinRepository;
   /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
   planLimits: PlanLimitsRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
@@ -6437,6 +6439,44 @@ export interface VatPeriodRepository {
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
 }
 
+// ---- MUT-1002 (ADR-384): the opt-in daily check-in --------------------------------------------------------------------
+
+export type DailyCheckinChannel = 'PUSH' | 'EMAIL';
+/** What happened to one channel's check-in on one local day (never what was said). */
+export type DailyCheckinResult = 'PENDING' | 'SENT' | 'FAILED' | 'NO_DEVICE' | 'LOGGED_TODAY' | 'MAIL_UNAVAILABLE';
+
+/** A live, claimed person who turned on at least one check-in channel. */
+export interface DailyCheckinCandidate {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  /** `users.reminderPrefs` as stored (the check-in is under `dailyCheckin`). */
+  reminderPrefs: unknown;
+  /** The person's personal profile's zone, used until their device names one. */
+  fallbackTimezone: string;
+}
+
+export interface DailyCheckinSendRecord {
+  localDate: string;
+  channel: DailyCheckinChannel;
+  result: DailyCheckinResult;
+  createdAt: Date;
+}
+
+export interface DailyCheckinRepository {
+  /** Live (ACTIVE, claimed, not closing) people with push or email on, in user-id order after `after`. */
+  candidates(input: { limit: number; after?: string | undefined }): Promise<DailyCheckinCandidate[]>;
+  /** The zone of the person's personal profile; null with none. */
+  fallbackTimezoneOf(userId: string): Promise<string | null>;
+  /** Whether the person logged anything to spend in [from, to): an expense they created on any profile, or an expense capture in their inbox. */
+  loggedBetween(userId: string, from: Date, to: Date): Promise<boolean>;
+  /** Inserts the day's row for the channel as PENDING unless it exists. True only for the insert that wins (the idempotency). */
+  claimSend(input: { userId: string; localDate: string; channel: DailyCheckinChannel; at: Date }): Promise<boolean>;
+  finishSend(input: { userId: string; localDate: string; channel: DailyCheckinChannel; result: DailyCheckinResult }): Promise<void>;
+  /** The person's rows, newest day first (tests and the operator's read). */
+  sendsOf(userId: string): Promise<DailyCheckinSendRecord[]>;
+}
+
 // ---- MUT-603 (ADR-382, ADR-383): reminders: soft asks, preferences, period counts --------------------------------------
 
 /** What a period's reminder counts: never an amount (MUT-601: no money on a lock screen). */
@@ -6458,6 +6498,8 @@ export interface ReminderRepository {
   answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;
   /** The person's stored reminder preferences JSON (`users.reminderPrefs`). */
   prefsOf(userId: string): Promise<unknown>;
+  /** MUT-1002: replaces the stored preferences JSON with `apply(stored)` under a row lock; false for an unknown person. */
+  updatePrefsRaw(input: { userId: string; apply: (stored: unknown) => Record<string, unknown>; at: Date }): Promise<Record<string, unknown> | null>;
   /** Merges `patch` into the stored preferences under a row lock and returns them resolved. Null for an unknown person. */
   updatePrefs(input: { userId: string; patch: ReminderPrefsPatch; at: Date }): Promise<ReminderPrefs | null>;
   /** Counts for each period (by its bounds, inclusive): two counts per period. */
