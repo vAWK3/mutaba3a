@@ -15,6 +15,10 @@ import { isClientGone, useClientBooks, useClientCategories, useClientEntries, us
 import { ReceiptEmailDrawer } from '../../components/ReceiptEmailDrawer';
 import { markEmailDoor } from '../../data/receiptEmailDoor';
 import { useReceiptEmail } from '../../data/receiptEmailQueries';
+import { ClientPayroll } from '../employees/ClientPayroll';
+import { PAYROLL_FEATURE } from '../employees/employeeRules';
+import { useEmployees } from '../../data/payrollQueries';
+import { useMe } from '../../session/me';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientReceiptPane } from './ClientReceiptPane';
 import {
@@ -113,6 +117,11 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const invoices = useClientInvoices(profileId, period);
   const hasInvoices = invoices.data?.available === true;
   const showInvoices = hasInvoices && search.view === 'invoices';
+  // MUT-996: the Payroll part exists only where the server's PAYROLL flag names itself for this accountant and answers for this client.
+  const payrollOn = useMe().user.features.includes(PAYROLL_FEATURE);
+  const payrollDoor = useMemo(() => ({ kind: 'client' as const, profileId }), [profileId]);
+  const hasPayroll = useEmployees(payrollDoor, payrollOn).isSuccess;
+  const showPayroll = hasPayroll && search.view === 'payroll';
 
   const goneError = [entries.error, totals.error].some(isClientGone);
   useEffect(() => {
@@ -187,15 +196,24 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         </aside>
 
         <section className="hp-client-book-main">
-          {hasInvoices && (
-            <SegmentedControl<'entries' | 'invoices'>
+          {(hasInvoices || hasPayroll) && (
+            <SegmentedControl<'entries' | 'invoices' | 'payroll'>
               ariaLabel={t('hosted.clientBooks.views.label')}
-              value={showInvoices ? 'invoices' : 'entries'}
-              onChange={(view) => update({ view: view === 'invoices' ? 'invoices' : undefined, entry: undefined, invoice: undefined })}
-              options={(['entries', 'invoices'] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
+              value={showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
+              onChange={(view) => update({ view: view === 'entries' ? undefined : view, entry: undefined, invoice: undefined, employee: undefined })}
+              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
             />
           )}
-          {showInvoices ? (
+          {showPayroll ? (
+            <ClientPayroll
+              profileId={profileId}
+              ownerName={client.ownerName}
+              month={search.month}
+              employee={search.employee}
+              setMonth={(month) => update({ month, employee: undefined })}
+              setEmployee={(employee) => setSearch({ ...search, employee })}
+            />
+          ) : showInvoices ? (
             <ClientInvoices profileId={profileId} period={period} openId={search.invoice} onOpen={(invoice) => update({ invoice })} />
           ) : entries.isError && !goneError ? (
             <Unreachable onRetry={() => void entries.refetch()} />

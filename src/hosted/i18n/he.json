@@ -3077,7 +3077,8 @@
       "views": {
         "label": "הצגה",
         "entries": "רשומות",
-        "invoices": "חשבוניות"
+        "invoices": "חשבוניות",
+        "payroll": "שכר"
       },
       "tabs": {
         "clients": "לקוחות",
@@ -4403,7 +4404,8 @@
         "invoices": "חשבוניות",
         "status": "סטטוס",
         "contact": "איש קשר",
-        "lastFiled": "תיוק אחרון"
+        "lastFiled": "תיוק אחרון",
+        "payslips": "תלושים {month}"
       },
       "next": {
         "newCode": "קוד חדש",
@@ -4524,7 +4526,8 @@
         "sent": "נשלח הכול",
         "filed": "הוגש"
       },
-      "viaLink": "דרך הקישור שלכם"
+      "viaLink": "דרך הקישור שלכם",
+      "payslipsLine": "תלושים {month}: {n} מתוך {total}"
     },
     "accountantChannel": {
       "code": {
@@ -5575,7 +5578,10 @@
         "refused": "לא נשמר",
         "limit": "הגעתם למגבלת העובדים",
         "fileType": "PDF, JPG, PNG או HEIC בלבד",
-        "fileSize": "הקובץ גדול מ־15MB"
+        "fileSize": "הקובץ גדול מ־15MB",
+        "payslipType": "PDF בלבד",
+        "payslipSize": "הקובץ גדול מ־5MB",
+        "payslipMonth": "החודש לא התקבל"
       },
       "group": {
         "start": "תחילת עבודה",
@@ -5613,7 +5619,21 @@
       "payslips": {
         "empty": "אין תלושים עדיין",
         "download": "הורדה",
-        "checking": "בודק את הקובץ"
+        "checking": "בודק את הקובץ",
+        "upload": "העלאת תלוש",
+        "withdraw": "משיכה",
+        "month": "חודש"
+      },
+      "payroll": {
+        "tab": "שכר",
+        "month": "חודש",
+        "monthPrev": "החודש הקודם",
+        "monthNext": "החודש הבא",
+        "count": "{n} מתוך {total}",
+        "filed": "הוגש",
+        "missing": "חסר",
+        "notActive": "לא מועסק",
+        "empty": "אין עובדים עדיין"
       }
     },
     "ownerInvite": {

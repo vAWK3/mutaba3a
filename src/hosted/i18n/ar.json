@@ -3218,7 +3218,8 @@
       "views": {
         "label": "اعرض",
         "entries": "القيود",
-        "invoices": "الفواتير"
+        "invoices": "الفواتير",
+        "payroll": "الرواتب"
       },
       "tabs": {
         "clients": "العملاء",
@@ -4624,7 +4625,8 @@
         "invoices": "الفواتير",
         "status": "الحالة",
         "contact": "التواصل",
-        "lastFiled": "آخر تقديم"
+        "lastFiled": "آخر تقديم",
+        "payslips": "قسائم {month}"
       },
       "next": {
         "newCode": "رمز جديد",
@@ -4749,7 +4751,8 @@
         "sent": "أرسل كل شي",
         "filed": "مقدَّم"
       },
-      "viaLink": "عبر رابطك"
+      "viaLink": "عبر رابطك",
+      "payslipsLine": "قسائم {month}: {n} من {total}"
     },
     "accountantChannel": {
       "code": {
@@ -5911,7 +5914,10 @@
         "refused": "لم يتم الحفظ",
         "limit": "بلغت الحد الأقصى للموظفين",
         "fileType": "PDF أو JPG أو PNG أو HEIC فقط",
-        "fileSize": "الملف أكبر من 15 ميغابايت"
+        "fileSize": "الملف أكبر من 15 ميغابايت",
+        "payslipType": "PDF فقط",
+        "payslipSize": "الملف أكبر من 5 ميغابايت",
+        "payslipMonth": "الشهر غير مقبول"
       },
       "group": {
         "start": "بداية العمل",
@@ -5949,7 +5955,21 @@
       "payslips": {
         "empty": "لا توجد قسائم بعد",
         "download": "تنزيل",
-        "checking": "جارٍ فحص الملف"
+        "checking": "جارٍ فحص الملف",
+        "upload": "رفع قسيمة",
+        "withdraw": "سحب",
+        "month": "الشهر"
+      },
+      "payroll": {
+        "tab": "الرواتب",
+        "month": "الشهر",
+        "monthPrev": "الشهر السابق",
+        "monthNext": "الشهر التالي",
+        "count": "{n} من {total}",
+        "filed": "مرفوعة",
+        "missing": "ناقصة",
+        "notActive": "غير على رأس العمل",
+        "empty": "لا يوجد موظفون بعد"
       }
     },
     "ownerInvite": {

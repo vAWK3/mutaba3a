@@ -92,6 +92,10 @@ export class PayrollApi {
   readonly uploads: Array<{ url: string; type: string | undefined }> = [];
   employees: StubEmployee[];
   private token = 'k'.repeat(43);
+  /** The payroll month the desk's status answers when none is asked: the accountant's own rule (previous month until the 15th). */
+  deskMonth = '2026-11';
+  /** The client the desk's month status names (the accountant's client book). */
+  clientId = BUSINESS;
 
   constructor(private readonly options: PayrollOptions = {}) {
     this.employees = (options.employees ?? [SAMER, LEILA]).map((e) => structuredClone(e));
@@ -106,11 +110,7 @@ export class PayrollApi {
   }
 
   async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en') {
-    await page.route(`${STORAGE}/**`, (route) => {
-      const request = route.request();
-      this.uploads.push({ url: request.url(), type: request.headers()['content-type'] });
-      return route.fulfill({ status: request.method() === 'PUT' ? 200 : 200, contentType: 'application/pdf', body: '%PDF-1.4' });
-    });
+    await this.routeStorage(page);
     return openSignedInPortal(page, { profiles: this.profiles(), language, path, handle: (route, request, url) => this.handle(route, request, url, language) });
   }
 
@@ -124,7 +124,7 @@ export class PayrollApi {
     const method = request.method();
     const path = url.pathname;
     this.log.push({ method, path, body });
-    const answer = path === '/v1/me' ? this.me(language) : this.answer(method, path, url, body);
+    const answer = path === '/v1/me' ? this.me(language) : this.respond(method, path, url, body);
     if (!answer) return false;
     await route.fulfill(answer);
     return true;
@@ -183,8 +183,17 @@ export class PayrollApi {
     };
   }
 
-  private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null) {
-    const m = new RegExp(`^/v1/profiles/${BUSINESS}/payroll(.*)$`).exec(path);
+  /**
+   * The payroll routes of both doors (`/v1/profiles/{id}/payroll` and `/v1/clients/{id}/payroll`), the desk's month status
+   * and the accountant's payslip filing; null = not a payroll route. Also handed to ClientBooksApi's `extend`.
+   */
+  respond(method: string, path: string, url: URL, body: Record<string, unknown> | null) {
+    if (method === 'GET' && path === '/v1/clients/payroll/month-status') {
+      const month = url.searchParams.get('month') ?? this.deskMonth;
+      const active = this.employees.filter((e) => e.startOn <= `${month}-31` && (e.endOn === null || e.endOn >= `${month}-01`));
+      return json({ month, items: [{ profileId: this.clientId, active: active.length, withPayslip: active.filter((e) => e.payslips.some((p) => p.month === month)).length }] });
+    }
+    const m = /^\/v1\/(?:profiles|clients)\/[^/]+\/payroll(.*)$/.exec(path);
     if (!m) return null;
     const rest = m[1];
     if (rest === '/employees' && method === 'GET') return json({ items: this.employees.map((e) => this.summary(e)) });
@@ -241,8 +250,31 @@ export class PayrollApi {
     }
     if (tail === '/payslips' && method === 'GET') return json({ items: e.payslips.map((p) => ({ id: p.id, employeeId: e.id, month: p.month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: p.scanStatus, uploadedAt: '2026-11-05T10:00:00.000Z', uploadedByUserId: null })) });
     const payslip = /^\/payslips\/([^/]+)\/download$/.exec(tail);
+    if (tail === '/payslips' && method === 'POST') {
+      const fileId = `f0000000-0000-4000-8000-${String(this.log.length).padStart(12, '0')}`;
+      return json({ fileId, upload: { url: `${STORAGE}/put/payslip-${fileId}`, method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, expiresAt: new Date(Date.now() + 600_000).toISOString() } }, 201);
+    }
+    const slipDone = /^\/payslips\/([^/]+)\/complete$/.exec(tail);
+    if (slipDone && method === 'POST') {
+      const month = String(body?.month);
+      e.payslips = [...e.payslips.filter((p) => p.month !== month), { id: slipDone[1], month, scanStatus: 'CLEAN' }];
+      return json({ id: slipDone[1], employeeId: e.id, month, filename: 'payslip.pdf', sizeBytes: 5000, scanStatus: 'CLEAN', uploadedAt: new Date().toISOString(), uploadedByUserId: null });
+    }
+    const slipGone = /^\/payslips\/([^/]+)$/.exec(tail);
+    if (slipGone && method === 'DELETE') {
+      e.payslips = e.payslips.filter((p) => p.id !== slipGone[1]);
+      return { status: 204, body: '' };
+    }
     if (payslip && method === 'GET') return json({ url: `${STORAGE}/get/${payslip[1]}.pdf`, expiresAt: new Date(Date.now() + 60_000).toISOString(), filename: 'payslip.pdf', mimeType: 'application/pdf' });
-    void url;
     return null;
+  }
+
+  /** The stub storage host the signed URLs point at: accepts the PUT and serves a PDF. Register once per page. */
+  async routeStorage(page: Page) {
+    await page.route(`${STORAGE}/**`, (route) => {
+      const request = route.request();
+      this.uploads.push({ url: request.url(), type: request.headers()['content-type'] });
+      return route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'Access-Control-Allow-Origin': '*' }, body: '%PDF-1.4' });
+    });
   }
 }
