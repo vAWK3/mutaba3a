@@ -1613,6 +1613,38 @@ export class FakeApi {
         return json({ timesShown: 1, hiddenUntil: null, lastAnswer: this.featurePrompt.answer, stoppedAt: new Date().toISOString(), due: false });
       }
     }
+    // MUT-1004: the daily check-in and its soft ask.
+    if (resource === 'me' && this.checkin && id === 'reminders' && sub === 'daily-checkin') {
+      const c = this.checkin;
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { email?: boolean; time?: string; days?: string[] };
+        if (patch.email !== undefined) c.email = patch.email;
+        if (patch.time !== undefined) c.time = patch.time;
+        if (patch.days !== undefined) c.days = patch.days;
+        if (c.email) c.offerDue = false;
+      }
+      return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
+    }
+    // a server without the check-in (no seed): the group and the card draw nothing
+    if (resource === 'me' && !this.checkin && ((id === 'reminders' && sub === 'daily-checkin') || id === 'prompts')) return notFound();
+    if (resource === 'me' && this.checkin && id === 'prompts') {
+      const c = this.checkin;
+      if (method === 'POST' && sub === 'dailyCheckin') {
+        c.timesShown += 1;
+        c.offerDue = false;
+        return json({ timesShown: c.timesShown, hiddenUntil: null, lastAnswer: ((e.body ?? {}) as { answer?: string }).answer ?? 'later', stoppedAt: null, due: false });
+      }
+      return json({ prompts: { dailyCheckin: { timesShown: c.timesShown, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: c.offerDue } } });
+    }
+    // MUT-615: a reminder mail's mail-off page.
+    if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      if (change.token === 'dead.token') return notFound();
+      this.mailPrefs[change.category] = change.on;
+      return json({ category: change.category, on: change.on });
+    }
+    // MUT-615: the reminder mail categories and the monthly summary switch (You › Notifications' Email group).
+    if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();

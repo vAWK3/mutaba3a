@@ -48,7 +48,7 @@ test('/terms shows the frozen terms in English and Arabic, each version at its o
   await step('Open an unknown version: it says so and links to the current terms', async () => {
     await page.goto('/terms/2001-01-01');
     await expect(page.getByRole('heading', { level: 1, name: /doesn.t exist/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'the current terms' })).toHaveAttribute('href', '/terms');
+    await expect(page.getByRole('link', { name: 'the current terms' })).toHaveAttribute('href', '/en/terms');
   });
 
   await step('In Arabic at phone width: right to left, every section, nothing scrolls sideways', async () => {
@@ -225,12 +225,12 @@ test('the terms are linked from the footer and the /hosted form, and the privacy
     await expect(heading).toBeVisible();
     const section = page.locator('section', { has: heading });
     for (const fact of ['europe-west1', '14 days', 'the last 7 days', 'Sentry', 'PostHog', '30 days']) await expect(section).toContainText(fact);
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/en/terms');
   });
 
   await step('The /hosted request form links the terms of service under its button', async () => {
     await page.goto('/hosted');
-    await expect(page.locator('.hosted-notice').getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/terms');
+    await expect(page.locator('.hosted-notice').getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/en/terms');
   });
 });
 

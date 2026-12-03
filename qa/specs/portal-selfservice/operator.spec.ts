@@ -933,7 +933,7 @@ test('Routes lists the API routes this run called, with counts and p95', { tag: 
     const me = routes.getByRole('listitem', { name: 'GET /v1/me', exact: true });
     await expect(me).toContainText(/Requests: \d+/);
     await expect(me).toContainText(/p95 (≤ \d+ ms|over 10 s)/);
-    await expect(page.getByText(/^From \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}/)).toBeVisible();
+    await expect(page.getByText(/^From [A-Z][a-z]{2} \d{1,2}, \d{4} to [A-Z][a-z]{2} \d{1,2}, \d{4} \(Jerusalem days\)/)).toBeVisible();
   });
 });
 
