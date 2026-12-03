@@ -150,6 +150,12 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/profiles/:profileId/owner-invites': 'pathProfile',
   'DELETE /v1/profiles/:profileId/owner-invites/:inviteId': 'open',
   'POST /v1/owner-invites/accept': 'open',
+  // MUT-834: handing a profile over is never a paid feature either; a lapsed profile can pass to a partner who pays. The
+  // receiver's caps are checked at accept (PROFILE_LIMIT, PLAN_LIMIT).
+  'POST /v1/profiles/:profileId/handover': 'open',
+  'DELETE /v1/profiles/:profileId/handover': 'open',
+  'POST /v1/owner-invites/:inviteId/accept-handover': 'open',
+  'POST /v1/owner-invites/:inviteId/decline-handover': 'open',
   'DELETE /v1/clients/:profileId': 'open',
   // MUT-762 (desk v2): a phone number is the person's own; billing never gates it.
   'PATCH /v1/clients/:profileId': 'open',

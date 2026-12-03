@@ -85,6 +85,8 @@ const vars = {
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: 'https://portal.example.test/firm-invite#tok_ABC123def' },
   'owner-invite': { inviterName: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
+  'owner-handover': { name: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
   'customer-setup': { accountantName: 'Hadi Khatib', businessName: 'Café Nour', link: 'https://portal.example.test/setup#tok_ABC123def', validDays: 14 },
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: 'https://portal.example.test/client-books/x?from=2026-09&to=2026-10', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },

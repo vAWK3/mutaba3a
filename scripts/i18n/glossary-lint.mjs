@@ -50,8 +50,10 @@ export function lintFile(file, glossary) {
   const problems = [];
   const rules = glossary.flatMap((g) => g.ruledOut.map((w) => ({ w, term: g.term, he: g.he, re: wordRegex(w) })));
   for (const [loc, text] of hebrewStrings(file)) {
+    // "בעלות" (ownership) is not "עלות" (cost) behind a prefix letter.
+    const unowned = text.replace(new RegExp(`(?<![${HEB}])[והכלמ]{0,2}בעלות(?![${HEB}])`, 'gu'), ' ');
     for (const r of rules) {
-      if (r.re.test(text)) problems.push(`${file}: ${loc}: "${r.w}" is ruled out; use "${r.he}" (${r.term})`);
+      if ((r.w === 'עלות' ? r.re.test(unowned) : r.re.test(text))) problems.push(`${file}: ${loc}: "${r.w}" is ruled out; use "${r.he}" (${r.term})`);
     }
     for (const p of pronounHits(text)) problems.push(`${file}: ${loc}: gendered pronoun "${p}" (use action nouns or the plural imperative)`);
   }

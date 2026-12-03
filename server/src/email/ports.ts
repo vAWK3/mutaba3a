@@ -38,6 +38,8 @@ export const TEMPLATE_IDS = [
   'firm-invite',
   'owner-invite',
   'owner-invite-accepted',
+  'owner-handover',
+  'owner-handed-over',
   'sign-in-code',
   'monthly-summary',
   'two-factor-code',
@@ -269,6 +271,14 @@ export interface TemplateVars {
   'owner-invite': { inviterName: string; profileName: string; link: string; expiresOn: CalendarDay };
   /** MUT-1098: to the main owner, once, when the partner accepts. `link` opens the profile in the portal. */
   'owner-invite-accepted': { name: string; profileName: string; link: string };
+  /**
+   * MUT-834 (Q2 = B): the main owner (`name`) asks a co-owner to take the profile over. `link` is
+   * `{portal}/owner-invite#{token}`; `expiresOn` is the last day the request works (14 days, in the profile's zone; a
+   * calendar day, never a money date, as `owner-invite`). Only ever sent to the co-owner asked.
+   */
+  'owner-handover': { name: string; profileName: string; link: string; expiresOn: CalendarDay };
+  /** MUT-834: to the old main owner, once, when the handover takes effect. `name` is the new main owner. */
+  'owner-handed-over': { name: string; profileName: string; link: string };
   /**
    * MUT-765 (accountant channel, ADR-294): the setup link of an account an accountant created, naming him and the
    * business. `validDays` is how long the link works (14); `reminder` (MUT-767) words it as a reminder with a fresh link.

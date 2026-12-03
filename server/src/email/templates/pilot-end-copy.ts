@@ -15,7 +15,7 @@ export type PilotEndStage = 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace-over';
 
 const PLAN_EN = { solo: 'Solo', business: 'Business', firm: 'Firm' } as const;
 const PLAN_AR = { solo: 'مستقل', business: 'تجاري', firm: 'مؤسسة' } as const;
-const PLAN_HE = { solo: 'עצמאי', business: 'עסקי', firm: 'משרד' } as const;
+const PLAN_HE = { solo: 'עצמאי', business: 'עסקי', firm: 'עסק' } as const;
 
 const tag = (locale: UserLocale) => (locale === 'ar' ? ARABIC_LOCALE : locale === 'he' ? HEBREW_LOCALE : 'en-US');
 

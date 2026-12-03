@@ -12,6 +12,10 @@ import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
 import { ClaimedSpotScene } from './ClaimedSpotScene';
 import { ClientBooksEmptyScene } from './ClientBooksEmptyScene';
 import { CodeLockedScene } from './CodeLockedScene';
+import { ConsentNever52RtlScene } from './ConsentNever52RtlScene';
+import { ConsentNever52Scene } from './ConsentNever52Scene';
+import { ConsentUsagePortalDrawerRtlScene } from './ConsentUsagePortalDrawerRtlScene';
+import { ConsentUsagePortalDrawerScene } from './ConsentUsagePortalDrawerScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
 import { EmailInRtlScene } from './EmailInRtlScene';
@@ -114,6 +118,8 @@ import { MilestonePersonalScene } from './MilestonePersonalScene';
 import { MoreNeededRtlScene } from './MoreNeededRtlScene';
 import { MoreNeededScene } from './MoreNeededScene';
 import { OnboardingScene } from './OnboardingScene';
+import { OwnerInviteRtlScene } from './OwnerInviteRtlScene';
+import { OwnerInviteScene } from './OwnerInviteScene';
 import { PartnerEmptyRtlScene } from './PartnerEmptyRtlScene';
 import { PartnerEmptyScene } from './PartnerEmptyScene';
 import { PeriodConfirmedScene } from './PeriodConfirmedScene';
@@ -163,6 +169,10 @@ export const SCENE_ART = {
   'claimed-spot': ClaimedSpotScene,
   'client-books-empty': ClientBooksEmptyScene,
   'code-locked': CodeLockedScene,
+  'consent-never-52-rtl': ConsentNever52RtlScene,
+  'consent-never-52': ConsentNever52Scene,
+  'consent-usage-portal-drawer-rtl': ConsentUsagePortalDrawerRtlScene,
+  'consent-usage-portal-drawer': ConsentUsagePortalDrawerScene,
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
   'email-in-rtl': EmailInRtlScene,
@@ -265,6 +275,8 @@ export const SCENE_ART = {
   'more-needed-rtl': MoreNeededRtlScene,
   'more-needed': MoreNeededScene,
   onboarding: OnboardingScene,
+  'owner-invite-rtl': OwnerInviteRtlScene,
+  'owner-invite': OwnerInviteScene,
   'partner-empty-rtl': PartnerEmptyRtlScene,
   'partner-empty': PartnerEmptyScene,
   'period-confirmed': PeriodConfirmedScene,

@@ -79,7 +79,7 @@ test('signed out on this device, the You page shows only what needs no account',
   await step('You › Profiles: no Hosted chip, no note about the local app, and nothing that needs an account', async () => {
     await openYou(page, 'profiles');
     await expect(main.getByText('Hosted', { exact: true })).toHaveCount(0);
-    await expect(main.getByText(/Billing|Change password|Sign out|Malafat|iPhone|Android|Share anonymous usage/)).toHaveCount(0);
+    await expect(main.getByText(/Billing|Change password|Sign out|Malafat|iPhone|Android|Share usage counts/)).toHaveCount(0);
   });
 });
 
