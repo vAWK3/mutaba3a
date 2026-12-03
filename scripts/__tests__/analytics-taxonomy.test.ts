@@ -285,6 +285,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       trial_card_prompt_shown: ['portal'],
       trial_card_prompt_accepted: ['portal'],
       trial_card_prompt_skipped: ['portal'],
+      vat_summary_opened: ['portal'],
       report_viewed: ['portal'],
       // MUT-619: the setup page's passkey step.
       setup_passkey_offered: ['portal'],

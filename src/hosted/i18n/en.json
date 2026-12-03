@@ -5661,8 +5661,14 @@
       "onSales": "On sales",
       "onPurchases": "On purchases",
       "difference": "Difference",
-      "noVat": { "other": "{count} with no VAT recorded" },
-      "waiting": { "other": "{count} waiting for approval" },
+      "noVat": {
+        "one": "{count} with no VAT recorded",
+        "other": "{count} with no VAT recorded"
+      },
+      "waiting": {
+        "one": "{count} waiting for approval",
+        "other": "{count} waiting for approval"
+      },
       "closed": "Closed",
       "mayChange": "May still change",
       "empty": "No VAT in this period",
