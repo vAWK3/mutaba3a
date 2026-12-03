@@ -82,7 +82,9 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 
 /** MUT-161: logged currency conversions — session-only. MUT-194 (ADR-075) adds PATCH and DELETE. */
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
-const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}'];
+const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
+  // MUT-1135: Confirm, Undo and Needs receipt.
+  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived'];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
@@ -210,6 +212,17 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',
   'GET /v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts',
+  // MUT-980 (epic MUT-977): the accountant's message templates, the office name and the preview.
+  'GET /v1/clients/message-templates',
+  'POST /v1/clients/message-templates',
+  'GET /v1/clients/message-templates/starters',
+  'POST /v1/clients/message-templates/starters/{key}/copy',
+  'GET /v1/clients/message-templates/{id}',
+  'PATCH /v1/clients/message-templates/{id}',
+  'POST /v1/clients/message-templates/{id}/archive',
+  'GET /v1/clients/message-settings',
+  'PUT /v1/clients/message-settings',
+  'POST /v1/clients/messages/preview',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
@@ -584,6 +597,7 @@ beforeAll(async () => {
     accountantAccess: true,
     accountantProvisioning: true,
     vatPeriodReminders: true,
+    accountantMessages: true,
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },

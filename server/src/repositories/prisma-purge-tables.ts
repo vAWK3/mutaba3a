@@ -72,6 +72,10 @@ export const PURGE_PROFILE_TABLES = [
   'vat_period_settings',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
+  // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
+  'bank_statement_row_keys',
+  // MUT-1135: the profile's statement Confirms (after expenses, which point at them; also ON DELETE CASCADE).
+  'bank_statement_confirms',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -142,6 +146,9 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
   'push_devices.userId': 'delete',
+  // MUT-980: the accountant's message templates and their office name (also ON DELETE CASCADE; the bodies go with their template).
+  'accountant_message_templates.accountantUserId': 'delete',
+  'accountant_message_settings.accountantUserId': 'delete',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
   'receipt_email_senders.userId': 'delete',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
@@ -218,4 +225,6 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'vat_period_settings.setByUserId',
   'vat_period_records.doneByUserId',
   'vat_period_records.reviewedByUserId',
+  // MUT-1135: who confirmed a statement; a plain id, no foreign key.
+  'bank_statement_confirms.confirmedByUserId',
 ] as const;

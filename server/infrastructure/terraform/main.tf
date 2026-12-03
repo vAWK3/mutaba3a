@@ -892,6 +892,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-980 (epic MUT-977): accountant message templates and preview; off = those routes answer 404.
+        dynamic "env" {
+          for_each = var.accountant_messages ? { ACCOUNTANT_MESSAGES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-782 (ADR-343): VAT period reminders and "all receipts sent"; off = those routes and the daily job answer 404.
         dynamic "env" {
           for_each = var.vat_period_reminders ? { VAT_PERIOD_REMINDERS = "true" } : {}

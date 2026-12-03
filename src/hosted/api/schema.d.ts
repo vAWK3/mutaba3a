@@ -6058,6 +6058,514 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/message-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your message templates
+         * @description MUT-980 (epic MUT-977). The templates you own that are not archived, most recently edited first, each with its current version in every language it has. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your templates */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplateList"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Write a message template
+         * @description MUT-980. Version 1. Variables are the six fixed ones; any other `{{name}}` is 422 UNKNOWN_VARIABLE; a currency beside a number is 422 AMOUNT_NOT_ALLOWED; no text in any language is 422 EMPTY_BODY. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMessageTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description The new template */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-templates/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready-made templates
+         * @description MUT-980 (the copy is MUT-979). The same for every accountant, in Arabic, English and Hebrew. Use one as it is by copying it into your own templates. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The starters */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageStarterList"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-templates/starters/{key}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a ready-made template into your own
+         * @description MUT-980. A new template owned by you, with the starter's three languages, named as the starter in your language unless you give a name. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CopyMessageStarterRequest"];
+                };
+            };
+            responses: {
+                /** @description Your new template */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description No such starter, not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of your templates, at a version
+         * @description MUT-980. The current version, or the one asked for with `?version=`. Archived templates are readable. Someone else's template is 404. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    version?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The template */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description Not your template, no such version, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a template (adds a version)
+         * @description MUT-980. `If-Match` is the `currentVersion` you read; the write adds version+1 (409 CONFLICT, details.reason VERSION_MISMATCH when it moved). `bodies`, when given, replaces every language. Messages already sent keep the text they were sent with. An archived template is 404. Additive since 1.264.0-mut980.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMessageTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description The template at its new version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description Not your template (or archived), or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH, details.currentVersion */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/clients/message-templates/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a template
+         * @description MUT-980. Hides it from the list; nothing is deleted. A repeat answers 204 too. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archived */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not your template, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your office name
+         * @description MUT-980. The value of the {{officeName}} variable. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSettings"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set your office name
+         * @description MUT-980. At most 80 characters; empty or null clears it. Additive since 1.264.0-mut980.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetMessageSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description The settings now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSettings"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/messages/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The message as one of your clients would read it
+         * @description MUT-980. Give `bodies` (what the editor holds) or `templateId` (+ `version`), and the client's `profileId`. `text` is exactly what the send will produce for that client (the same fill): known variables filled (Latin names isolated for right-to-left text), the rest dropped and listed in `missing`. Never an amount; never a `{{`. The client must have an ACTIVE grant to you, else 404; past the free client books of a lapsed Accountant plan, 402. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PreviewMessageRequest"];
+                };
+            };
+            responses: {
+                /** @description The preview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PreviewMessageResponse"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, not your template, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (neither or both of bodies and templateId), EMPTY_BODY or UNKNOWN_VARIABLE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/reporting-rhythm": {
         parameters: {
             query?: never;
@@ -11013,6 +11521,183 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/needs-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expenses from a statement that still need a receipt (MUT-1135)
+         * @description Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NeedsReceiptPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/{expenseId}/receipt-waived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an expense No receipt, or clear the mark (MUT-1135)
+         * @description `{waived: true}` takes the expense off Needs receipt; `false` puts it back. The same value again changes nothing (the version stays). An expense marked No receipt can no longer be undone with its statement’s Confirm. 409 POSTED_BY_BILL for an expense a bill payment posted. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReceiptWaivedRequest"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptWaivedResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -22705,7 +23390,7 @@ export interface paths {
         put?: never;
         /**
          * Open Stripe Checkout for a plan
-         * @description Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says "*"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial: true` (Solo only) carries the one-time 14-day Solo trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on the Solo trial or on an accountant’s activation.
+         * @description Creates a subscription Checkout Session on the person's own Stripe customer (the linked one, else one found or made with their id in its metadata) and returns its URL. ILS for Israel, USD elsewhere; a person (no tax ID) in any country open to consumers (every country while billing-countries.json says "*"); a business proves it is one. Stripe itself is asked for the customer's subscriptions first (ALREADY_SUBSCRIBED even before the webhook lands), and the customer's other open Checkouts are expired. During the free trial the subscription starts with the rest of it. The subscription reaches the account through the Stripe webhook. Audited `billing.checkout_started` on each profile the person owns. MUT-525: a yearly Checkout by someone who never had a subscription (the mirror and Stripe agree) carries the launch coupon while it runs; a coupon that is gone or can’t be read means full price. `expectedOffer`, the offer the drawer showed: if it no longer applies, 409 OFFER_ENDED and no Checkout. MUT-702 Part B (ADR-288, PLAN_CHECKOUT): `plan` solo, business or firm sells that plan through the provider port (Stripe, sold by Barmajiyat). It needs `address`, whose country must be `country`: it is saved on the customer first, sets the currency and Stripe Tax computes the tax from it (18% VAT on top in Israel); Stripe’s page shows it and can’t change it. The person’s other open profile-plan Checkouts are expired. `trial: true` (Solo only) carries the one-time 14-day Solo trial with a card required, for an account web onboarding offered it to that never used it. MUT-703: a yearly plan Checkout by someone who never had a subscription that took money carries the plans’ launch coupon while it runs; otherwise a monthly one by someone the come-back is open to carries the plans’ come-back coupon. `expectedOffer` and OFFER_ENDED as above. No offer on the Solo trial or on an accountant’s activation. MUT-1138 (PILOT_END on): a tester who subscribes while their own pilot runs, 48 h or more before its end, is not charged until it ends (the subscription’s `trial_end` is the pilot’s end); closer than that, billing starts now.
          */
         post: {
             parameters: {
@@ -25080,7 +25765,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A statement read: its progress, and once DONE its rows (MUT-791) */
+        /**
+         * A statement read: its progress, and once DONE its rows with suggestions, matches and choices (MUT-791, MUT-792)
+         * @description MUT-792: each row carries `suggestion` (what to do and why), `matches` (entries that look like the same purchase, best first) and `choice` (what the person chose; it wins). Rows whose sign could not be read are in `undecided`. Nothing is written by reading. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -25198,6 +25886,295 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the person’s choices for rows of a statement read (MUT-792)
+         * @description A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. 409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StatementChoicesRequest"];
+                };
+            };
+            responses: {
+                /** @description The read with its choices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write a reviewed statement to the books, in one transaction (MUT-1135)
+         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Confirmed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementConfirmResult"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/confirm/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back what Confirm wrote, while none of it was touched (MUT-1135)
+         * @description Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Back in review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -39223,6 +40200,86 @@ export interface components {
             note?: string;
             missingCount?: number;
         };
+        MessageTemplateList: {
+            items: components["schemas"]["MessageTemplate"][];
+        };
+        MessageTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            currentVersion: number;
+            version: number;
+            bodies: components["schemas"]["MessageBodies"];
+            copiedFromStarter: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description MUT-980: one body per language (ar, en, he), each at most 1000 characters, with only the fixed variables {{clientName}} {{businessName}} {{accountantName}} {{officeName}} {{vatPeriod}} {{vatDueDate}}. Blank languages are left out; at least one must remain (422 EMPTY_BODY). No amounts (422 AMOUNT_NOT_ALLOWED), no other variable (422 UNKNOWN_VARIABLE, details.names). */
+        MessageBodies: {
+            ar?: string;
+            en?: string;
+            he?: string;
+        };
+        CreateMessageTemplateRequest: {
+            name: string;
+            bodies: components["schemas"]["MessageBodies"];
+        };
+        MessageStarterList: {
+            items: components["schemas"]["MessageStarter"][];
+        };
+        MessageStarter: {
+            key: string;
+            name: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+            bodies: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+        };
+        CopyMessageStarterRequest: {
+            name?: string;
+        };
+        UpdateMessageTemplateRequest: {
+            name?: string;
+            bodies?: components["schemas"]["MessageBodies"] & unknown;
+        };
+        MessageSettings: {
+            officeName: string | null;
+        };
+        SetMessageSettingsRequest: {
+            /** @description The office name variable; empty or null clears it (the variable is then dropped from messages). */
+            officeName: string | null;
+        };
+        PreviewMessageResponse: {
+            /**
+             * @description The language of `text`: the asked (or the owner's) language when the message has a body in it, else the first of ar, en, he that has one.
+             * @enum {string}
+             */
+            locale: "ar" | "en" | "he";
+            text: string;
+            /** @description The variables this client has no value for; each was dropped from `text`. */
+            missing: ("clientName" | "businessName" | "accountantName" | "officeName" | "vatPeriod" | "vatDueDate")[];
+        };
+        PreviewMessageRequest: {
+            bodies?: components["schemas"]["MessageBodies"];
+            /** Format: uuid */
+            templateId?: string;
+            /** @description With templateId: a past version (default: the current one). */
+            version?: number;
+            /** Format: uuid */
+            profileId: string;
+            /**
+             * @description Default: the client owner's language.
+             * @enum {string}
+             */
+            locale?: "ar" | "en" | "he";
+        };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
             setBy: components["schemas"]["VatPeriodSetBy"];
@@ -40666,7 +41723,7 @@ export interface components {
         /** @enum {string} */
         InboxEntryKind: "income" | "expense";
         /** @enum {string|null} */
-        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | null;
+        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
         InboxCount: {
             count: number;
         };
@@ -40895,6 +41952,40 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        NeedsReceiptPage: {
+            /** @description Newest statement month first; within one, newest date first. A month may continue on the next page. */
+            groups: {
+                /** @description YYYY-MM of the statement. */
+                statementMonth: string;
+                items: components["schemas"]["Expense"][];
+            }[];
+            /** @description Where invoicing is off for the profile: income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages. */
+            needsInvoice: components["schemas"]["NeedsInvoiceItem"][] | null;
+            nextCursor: string | null;
+        };
+        NeedsInvoiceItem: {
+            /** Format: uuid */
+            id: string;
+            amount: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            /** Format: date */
+            occurredOn: string;
+            /** Format: uuid */
+            customerId: string | null;
+            notes: string | null;
+            version: number;
+            statementMonth: string;
+        };
+        ReceiptWaivedResponse: {
+            /** Format: uuid */
+            id: string;
+            receiptWaived: boolean;
+            version: number;
+        };
+        ReceiptWaivedRequest: {
+            waived: boolean;
         };
         Customer: {
             /** Format: uuid */
@@ -41233,7 +42324,7 @@ export interface components {
              * @description The capture surface; 'malafat' = recorded by Malafat acting as the person (MUT-596). Null for `integration`.
              * @enum {string|null}
              */
-            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | null;
+            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
             /** @description Who captured it: null for payments recorded through the API key, and once that person's account is gone. */
             capturedBy: {
                 /** Format: uuid */
@@ -44137,8 +45228,13 @@ export interface components {
         StatementRead: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            status: "PENDING" | "DONE" | "FAILED";
+            /**
+             * @description REVIEW: a choice was saved. CONFIRMED: written to the books (MUT-1135).
+             * @enum {string}
+             */
+            status: "PENDING" | "DONE" | "FAILED" | "REVIEW" | "CONFIRMED";
+            /** @description Send it in If-Match with PUT …/choices. */
+            version: number;
             failReason: string | null;
             pagesTotal: number | null;
             pagesDone: number;
@@ -44156,6 +45252,8 @@ export interface components {
                 currency: "ILS" | "USD" | "EUR" | "JOD" | null;
                 transactions: components["schemas"]["StatementTransaction"][];
                 unreadable: components["schemas"]["StatementUnreadableRow"][];
+                /** @description MUT-792: rows whose date and amount were read but whose sign was not (amends ADR-362 d5). Suggested SKIP `sign`; a choice must carry `sign` to become an Expense or an Income. */
+                undecided: components["schemas"]["StatementUndecidedRow"][];
                 /** @description Each section total the statement prints, against the rows read in it. A mismatch means a row was missed or misread. */
                 checks: {
                     page: number;
@@ -44188,13 +45286,140 @@ export interface components {
             balanceMinor: string | null;
             /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
             rowKey: string;
+            suggestion: components["schemas"]["StatementSuggestion"];
+            /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
+            matches: components["schemas"]["StatementRowMatch"][];
+            choice: components["schemas"]["StatementChoice"];
         };
+        StatementSuggestion: {
+            /** @enum {string} */
+            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
+            /**
+             * @description Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry.
+             * @enum {string|null}
+             */
+            reason: "dup" | "cardTotal" | "own" | "sign" | "refund" | "malafat" | "match" | null;
+            /** Format: uuid */
+            categoryId?: string;
+            /** Format: uuid */
+            customerId?: string;
+            link?: {
+                /** @enum {string} */
+                kind: "expense";
+                /** Format: uuid */
+                id: string;
+            };
+            /** @description For `dup`: YYYY-MM of the statement the row was taken from. */
+            statementMonth?: string;
+        };
+        StatementRowMatch: {
+            /** @enum {string} */
+            kind: "expense";
+            /** Format: uuid */
+            id: string;
+            score: number;
+            daysApart: number;
+            reasons: ("currency" | "amount" | "date" | "vendor")[];
+            /** @enum {string} */
+            vendorMatch: "similar" | "different" | "unknown";
+            /** Format: date */
+            occurredOn: string;
+            vendor: string | null;
+        };
+        /** @description What the person chose; it wins over the suggestion. Null: they have not. */
+        StatementChoice: {
+            /** @enum {string} */
+            choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
+            /** Format: uuid */
+            categoryId: string | null;
+            /** Format: uuid */
+            customerId: string | null;
+            link: {
+                /** @enum {string} */
+                kind: "expense";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            description: string | null;
+            /** Format: date */
+            occurredOn: string | null;
+            /** @enum {string|null} */
+            sign: "IN" | "OUT" | null;
+            /** Format: date-time */
+            updatedAt: string;
+        } | null;
         StatementUnreadableRow: {
             page: number;
             /** @description The row as printed, for the person to type in. */
             text: string;
-            /** @enum {string} */
+            /**
+             * @description `sign_unknown` only on a result stored before MUT-792: since then such a row is in `undecided`.
+             * @enum {string}
+             */
             reason: "date_unreadable" | "amount_unreadable" | "currency_unknown" | "sign_unknown" | "low_confidence";
+        };
+        StatementUndecidedRow: {
+            page: number;
+            /** Format: date */
+            date: string;
+            description: string;
+            /** @description Unsigned, in minor units of `currency`: the reader could not tell money in from money out. */
+            amountMinor: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            rowKey: string;
+            suggestion: components["schemas"]["StatementSuggestion"];
+            /** @description Entries that look like the same purchase (MUT-437’s matcher), best first, at most 5. */
+            matches: components["schemas"]["StatementRowMatch"][];
+            choice: components["schemas"]["StatementChoice"];
+        };
+        StatementChoicesRequest: {
+            choices: {
+                rowKey: string;
+                /**
+                 * @description Null puts the row back on its suggestion.
+                 * @enum {string|null}
+                 */
+                choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP" | null;
+                /** Format: uuid */
+                categoryId?: string;
+                /** Format: uuid */
+                customerId?: string;
+                linkTo?: {
+                    /** @enum {string} */
+                    kind: "expense";
+                    /** Format: uuid */
+                    id: string;
+                };
+                description?: string;
+                /** Format: date */
+                occurredOn?: string;
+                /**
+                 * @description Only for a row in `undecided`: money in or out.
+                 * @enum {string}
+                 */
+                sign?: "IN" | "OUT";
+            }[];
+        };
+        StatementConfirmResult: {
+            /** Format: uuid */
+            readId: string;
+            /** Format: uuid */
+            confirmId: string;
+            /** @enum {string} */
+            status: "CONFIRMED";
+            /** @description YYYY-MM of the statement (Needs receipt groups by it). */
+            statementMonth: string;
+            counts: components["schemas"]["StatementConfirmCounts"];
+        };
+        StatementConfirmCounts: {
+            addedExpense: number;
+            addedIncome: number;
+            linked: number;
+            /** @description Every row skipped, duplicates included. */
+            skipped: number;
+            /** @description Rows skipped because an earlier statement already took them. */
+            duplicates: number;
         };
         StatementReadJobResult: {
             /** @enum {string} */
