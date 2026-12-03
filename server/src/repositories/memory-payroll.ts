@@ -19,6 +19,23 @@ export const isPayrollKind = (kind: string): kind is PayrollFileKind => (PAYROLL
 /** A row of the memory store's files map that payroll wrote: an attachment with its employee. */
 type FileRow = AttachmentRecord & { employeeId?: string | null };
 
+const REPOSITORY_METHODS = [
+  'createEmployee',
+  'updateEmployee',
+  'deleteEmployee',
+  'getEmployee',
+  'listEmployees',
+  'countActiveEmployees',
+  'listItems',
+  'itemsOf',
+  'setItemStatus',
+  'startFile',
+  'getFile',
+  'completeItemFile',
+  'listFiles',
+  'recordIdView',
+] as const satisfies ReadonlyArray<keyof PayrollRepository>;
+
 const GROUP_ORDER = { START: 0, LEAVING: 1 } as const;
 const byGroupThenOrder = (a: EmployeeChecklistItemRecord, b: EmployeeChecklistItemRecord) => GROUP_ORDER[a.group] - GROUP_ORDER[b.group] || a.sortOrder - b.sortOrder;
 const byName = (a: EmployeeRecord, b: EmployeeRecord) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName) || a.id.localeCompare(b.id);
@@ -33,11 +50,17 @@ export class MemoryPayroll implements PayrollRepository {
   readonly #employees = new Map<string, EmployeeRecord>();
   readonly #items = new Map<string, EmployeeChecklistItemRecord>();
 
-  constructor(
-    private readonly files: Map<string, AttachmentRecord>,
-    private readonly appendAudit: (rows: readonly AuditEventInput[], at: Date) => void,
-    private readonly auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>,
-  ) {}
+  readonly #files: Map<string, AttachmentRecord>;
+  readonly #appendAudit: (rows: readonly AuditEventInput[], at: Date) => void;
+  readonly #auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>;
+
+  constructor(files: Map<string, AttachmentRecord>, appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, auditRows: () => ReadonlyArray<AuditEventInput & { createdAt: Date }>) {
+    this.#files = files;
+    this.#appendAudit = appendAudit;
+    this.#auditRows = auditRows;
+    // The repository's methods as own properties, like every other memory repository (the guard's catalog test reads them).
+    for (const name of REPOSITORY_METHODS) Object.defineProperty(this, name, { value: (this[name] as (...args: never[]) => unknown).bind(this), enumerable: true, writable: true, configurable: true });
+  }
 
   /** The profile purge (ON DELETE CASCADE in Postgres): every employee and item of the deleted profiles. */
   dropProfiles(deleted: ReadonlySet<string>): void {
@@ -106,7 +129,7 @@ export class MemoryPayroll implements PayrollRepository {
     const employee: EmployeeRecord = { id: randomUUID(), ...fields, createdAt: at, updatedAt: at, deletedAt: null };
     this.#employees.set(employee.id, employee);
     this.#addItems(employee.organizationId, employee.id, items);
-    this.appendAudit(audit.map((row) => ({ ...row, entityId: row.entityId ?? employee.id })), at);
+    this.#appendAudit(audit.map((row) => ({ ...row, entityId: row.entityId ?? employee.id })), at);
     return { kind: 'ok', employee: { ...employee } };
   }
 
@@ -116,7 +139,7 @@ export class MemoryPayroll implements PayrollRepository {
     if ('idNumberDigest' in input.patch && this.#duplicate(input.organizationId, input.patch.idNumberDigest, row.id)) return { kind: 'duplicate_id' };
     Object.assign(row, input.patch, { updatedAt: input.at });
     this.#addItems(row.organizationId, row.id, input.addItems);
-    this.appendAudit(input.audit, input.at);
+    this.#appendAudit(input.audit, input.at);
     return { kind: 'ok', employee: { ...row } };
   }
 
@@ -124,7 +147,7 @@ export class MemoryPayroll implements PayrollRepository {
     const row = this.#live(input.organizationId, input.employeeId);
     if (!row) return false;
     Object.assign(row, { deletedAt: input.at, updatedAt: input.at, idNumberSealed: null, idNumberDigest: null, idNumberLast4: null });
-    this.appendAudit(input.audit, input.at);
+    this.#appendAudit(input.audit, input.at);
     return true;
   }
 
@@ -161,7 +184,7 @@ export class MemoryPayroll implements PayrollRepository {
     item.status = input.status === 'PENDING' ? (item.attachmentId ? 'UPLOADED' : 'PENDING') : input.status;
     item.statusByUserId = input.userId;
     item.statusAt = input.at;
-    this.appendAudit(input.audit, input.at);
+    this.#appendAudit(input.audit, input.at);
     return { kind: 'ok', item: { ...item } };
   }
 
@@ -195,12 +218,12 @@ export class MemoryPayroll implements PayrollRepository {
       scanEngine: null,
       employeeId: input.employeeId,
     };
-    this.files.set(row.id, row);
+    this.#files.set(row.id, row);
     return this.#fileView(row)!;
   }
 
   async getFile(organizationId: string, fileId: string): Promise<PayrollFileRecord | null> {
-    const row = this.files.get(fileId) as FileRow | undefined;
+    const row = this.#files.get(fileId) as FileRow | undefined;
     if (!row || row.organizationId !== organizationId || row.deletedAt) return null;
     return this.#fileView(row);
   }
@@ -208,19 +231,19 @@ export class MemoryPayroll implements PayrollRepository {
   async completeItemFile(input: Parameters<PayrollRepository['completeItemFile']>[0]): ReturnType<PayrollRepository['completeItemFile']> {
     if (!this.#live(input.organizationId, input.employeeId)) return { kind: 'not_found' };
     const item = this.#item(input.organizationId, input.employeeId, input.itemKey);
-    const row = this.files.get(input.fileId) as FileRow | undefined;
+    const row = this.#files.get(input.fileId) as FileRow | undefined;
     if (!item || !row || row.organizationId !== input.organizationId || row.employeeId !== input.employeeId || row.kind !== ('EMPLOYEE_DOCUMENT' as string) || row.deletedAt) return { kind: 'not_found' };
     if (item.attachmentId === row.id && row.status === 'READY') return { kind: 'ok', item: { ...item }, file: this.#fileView(row)! };
     if (row.status !== 'READY') Object.assign(row, { status: 'READY', completedAt: input.at, objectGeneration: input.generation });
-    const previous = item.attachmentId ? this.files.get(item.attachmentId) : undefined;
+    const previous = item.attachmentId ? this.#files.get(item.attachmentId) : undefined;
     if (previous && previous.id !== row.id && !previous.deletedAt) previous.deletedAt = input.at;
     Object.assign(item, { attachmentId: row.id, status: 'UPLOADED', statusByUserId: input.userId, statusAt: input.at });
-    this.appendAudit(input.audit, input.at);
+    this.#appendAudit(input.audit, input.at);
     return { kind: 'ok', item: { ...item }, file: this.#fileView(row)! };
   }
 
   async listFiles(organizationId: string, employeeId: string): Promise<PayrollFileRecord[]> {
-    return [...this.files.values()]
+    return [...this.#files.values()]
       .map((row) => row as FileRow)
       .filter((row) => row.organizationId === organizationId && row.employeeId === employeeId && !row.deletedAt)
       .flatMap((row) => this.#fileView(row) ?? [])
@@ -228,11 +251,11 @@ export class MemoryPayroll implements PayrollRepository {
   }
 
   async recordIdView(input: Parameters<PayrollRepository['recordIdView']>[0]): Promise<boolean> {
-    const seen = this.auditRows().some(
+    const seen = this.#auditRows().some(
       (e) => e.organizationId === input.organizationId && e.action === input.audit.action && e.entityId === input.employeeId && e.actorId === input.userId && e.createdAt.getTime() >= input.dayStart.getTime(),
     );
     if (seen) return false;
-    this.appendAudit([input.audit], input.at);
+    this.#appendAudit([input.audit], input.at);
     return true;
   }
 }

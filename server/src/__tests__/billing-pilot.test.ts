@@ -104,9 +104,9 @@ describe('MUT-752 GET /v1/billing pilot', () => {
       watchConsentAt: null,
       pricesExpected: true,
       plans: [
-        { plan: 'solo', expectedMonthly: { ILS: 3900, USD: 1200 }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, members: 0 } },
-        { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0 } },
-        { plan: 'firm', expectedMonthly: { ILS: 24900, USD: 7500 }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, members: 5 } },
+        { plan: 'solo', expectedMonthly: { ILS: 3900, USD: 1200 }, limits: { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, members: 0, employees: 1_000_000 } },
+        { plan: 'business', expectedMonthly: { ILS: 8900, USD: 2700 }, limits: { businesses: 3, partners: 2, documentsPerMonth: 250, scansPerMonth: 500, aiReadsPerMonth: 500, emailReceiptsPerMonth: 200, members: 0, employees: 1_000_000 } },
+        { plan: 'firm', expectedMonthly: { ILS: 24900, USD: 7500 }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, aiReadsPerMonth: 2000, emailReceiptsPerMonth: 1000, members: 5, employees: 1_000_000 } },
       ],
     });
     // Usage is the Business plan's (MUT-735): counted, never refused (eng review finding 3).

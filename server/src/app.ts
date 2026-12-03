@@ -885,24 +885,6 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-980 (epic MUT-977): the accountant's message templates and preview; `baseStore` for the plan check, as above.
   app.route('/', accountantMessageRoutes({ store, baseStore: deps.store, accountantPlan }));
-  // MUT-992 (ADR-392): payroll through the owner's and the accountant's doors; registered always (the contract doesn't
-  // depend on PAYROLL), answering 404 while it is off. Hosted only: the signed-out portal's local app never mounts it.
-  app.route(
-    '/',
-    payrollRoutes({
-      store,
-      baseStore: deps.store,
-      accountantPlan,
-      service: new PayrollService({
-        store,
-        // Off, no route reaches the vault; this stands in so the routes register either way.
-        vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper),
-        storage: deps.attachments ?? null,
-        uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
-        scanning: scanOn,
-      }),
-    }),
-  );
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
@@ -1344,6 +1326,25 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       scanning: scanOn,
       urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
       downloads: downloadServices,
+    }),
+  );
+  // MUT-992 (ADR-392): payroll through the owner's and the accountant's doors, registered after the share links so the
+  // published components keep their order; registered always (the contract doesn't
+  // depend on PAYROLL), answering 404 while it is off. Hosted only: the signed-out portal's local app never mounts it.
+  app.route(
+    '/',
+    payrollRoutes({
+      store,
+      baseStore: deps.store,
+      accountantPlan,
+      service: new PayrollService({
+        store,
+        // Off, no route reaches the vault; this stands in so the routes register either way.
+        vault: deps.payroll?.vault ?? new IdNumberVault(`pepper:${sessions.pepper}`, sessions.pepper),
+        storage: deps.attachments ?? null,
+        uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
+        scanning: scanOn,
+      }),
     }),
   );
   app.openAPIRegistry.registerComponent('securitySchemes', 'apiKey', {

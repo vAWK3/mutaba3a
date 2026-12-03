@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.265.0-mut1135
+  version: 1.266.0-mut992
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -7206,6 +7206,7 @@ components:
             - ADMIN
             - SYSTEM
             - USER
+            - GUEST_LINK
         actorId:
           type: string
           nullable: true
@@ -13711,6 +13712,7 @@ components:
             - partners
             - taxAuthority
             - members
+            - employees
         plan:
           type: string
         nextPlan:
@@ -15126,6 +15128,7 @@ components:
             - aiReadsPerMonth
             - emailReceiptsPerMonth
             - members
+            - employees
         from:
           type: integer
         to:
@@ -15229,6 +15232,9 @@ components:
         members:
           type: integer
           description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
+        employees:
+          type: integer
+          description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
       required:
         - businesses
         - partners
@@ -15433,6 +15439,9 @@ components:
                   members:
                     type: integer
                     description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
+                  employees:
+                    type: integer
+                    description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
                 required:
                   - businesses
                   - partners
@@ -15986,6 +15995,8 @@ components:
                   type: integer
                 members:
                   type: integer
+                employees:
+                  type: integer
               required:
                 - businesses
                 - partners
@@ -16041,6 +16052,8 @@ components:
                 emailReceiptsPerMonth:
                   type: integer
                 members:
+                  type: integer
+                employees:
                   type: integer
               required:
                 - businesses
@@ -16283,6 +16296,7 @@ components:
                         - aiReadsPerMonth
                         - emailReceiptsPerMonth
                         - members
+                        - employees
                     value:
                       type: integer
                     effectiveFrom:
@@ -20559,6 +20573,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - members
+                  - employees
               value:
                 type: integer
               effectiveFrom:
@@ -20594,6 +20609,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - members
+                  - employees
               value:
                 type: integer
               previousValue:
@@ -20656,6 +20672,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - members
+                  - employees
               value:
                 type: integer
               previousValue:
@@ -20728,6 +20745,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - members
+                  - employees
               value:
                 type: integer
               effectiveFrom:
@@ -20763,6 +20781,7 @@ components:
                   - aiReadsPerMonth
                   - emailReceiptsPerMonth
                   - members
+                  - employees
               value:
                 type: integer
               previousValue:
@@ -20825,6 +20844,9 @@ components:
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
+                employees:
+                  type: integer
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
               additionalProperties: false
             solo:
               type: object
@@ -20846,6 +20868,9 @@ components:
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
+                employees:
+                  type: integer
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
               additionalProperties: false
             business:
               type: object
@@ -20867,6 +20892,9 @@ components:
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
+                employees:
+                  type: integer
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
               additionalProperties: false
             firm:
               type: object
@@ -20888,6 +20916,9 @@ components:
                 members:
                   type: integer
                   description: "MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306."
+                employees:
+                  type: integer
+                  description: "MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.266.0-mut992."
               additionalProperties: false
           additionalProperties: false
       required:
@@ -23583,6 +23614,394 @@ components:
         - viewerToken
         - type
       additionalProperties: false
+    EmployeeList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmployeeSummary"
+      required:
+        - items
+    EmployeeSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        idNumberLast4:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        status:
+          $ref: "#/components/schemas/EmployeeStatus"
+        jurisdiction:
+          type: string
+          example: IL
+        createdByUserId:
+          type: string
+          nullable: true
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        checklist:
+          type: object
+          properties:
+            required:
+              type: integer
+            done:
+              type: integer
+          required:
+            - required
+            - done
+      required:
+        - id
+        - firstName
+        - lastName
+        - idNumberLast4
+        - position
+        - startOn
+        - endOn
+        - status
+        - jurisdiction
+        - createdByUserId
+        - createdAt
+        - updatedAt
+        - checklist
+    EmployeeStatus:
+      type: string
+      enum:
+        - ACTIVE
+        - LEFT
+    Employee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastName:
+          type: string
+        idNumberLast4:
+          type: string
+          nullable: true
+        position:
+          type: string
+          nullable: true
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        status:
+          $ref: "#/components/schemas/EmployeeStatus"
+        jurisdiction:
+          type: string
+          example: IL
+        createdByUserId:
+          type: string
+          nullable: true
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        idNumber:
+          type: object
+          nullable: true
+          properties:
+            type:
+              $ref: "#/components/schemas/IdNumberType"
+            value:
+              type: string
+          required:
+            - type
+            - value
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollChecklistItem"
+      required:
+        - id
+        - firstName
+        - lastName
+        - idNumberLast4
+        - position
+        - startOn
+        - endOn
+        - status
+        - jurisdiction
+        - createdByUserId
+        - createdAt
+        - updatedAt
+        - idNumber
+        - items
+    IdNumberType:
+      type: string
+      enum:
+        - IL_ID
+        - PASSPORT
+    PayrollChecklistItem:
+      type: object
+      properties:
+        key:
+          type: string
+          example: il.form101
+        group:
+          $ref: "#/components/schemas/ChecklistGroup"
+        required:
+          type: boolean
+        names:
+          type: object
+          properties:
+            ar:
+              type: string
+            en:
+              type: string
+            he:
+              type: string
+          required:
+            - ar
+            - en
+            - he
+        status:
+          $ref: "#/components/schemas/EmployeeDocumentStatus"
+        file:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            filename:
+              type: string
+            mimeType:
+              type: string
+            sizeBytes:
+              type: integer
+            scanStatus:
+              type: string
+              enum:
+                - PENDING
+                - CLEAN
+                - INFECTED
+                - FAILED
+            uploadedAt:
+              type: string
+              nullable: true
+              format: date-time
+          required:
+            - id
+            - filename
+            - mimeType
+            - sizeBytes
+            - scanStatus
+            - uploadedAt
+        statusByUserId:
+          type: string
+          nullable: true
+          format: uuid
+        statusAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - key
+        - group
+        - required
+        - names
+        - status
+        - file
+        - statusByUserId
+        - statusAt
+    ChecklistGroup:
+      type: string
+      enum:
+        - START
+        - LEAVING
+    EmployeeDocumentStatus:
+      type: string
+      enum:
+        - PENDING
+        - UPLOADED
+        - CONFIRMED
+        - NOT_APPLICABLE
+    CreateEmployeeRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        idNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 40
+          description: An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Never logged.
+        idNumberType:
+          $ref: "#/components/schemas/IdNumberType"
+        position:
+          type: string
+          nullable: true
+          maxLength: 120
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+      required:
+        - firstName
+        - lastName
+        - startOn
+    UpdateEmployeeRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        idNumber:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 40
+          description: An Israeli ID (up to 9 digits, check digit tested) or a passport number (5–20 letters and digits). Never logged.
+        idNumberType:
+          $ref: "#/components/schemas/IdNumberType"
+        position:
+          type: string
+          nullable: true
+          maxLength: 120
+        startOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+        endOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2026-12-01
+    SetChecklistItemStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - CONFIRMED
+            - NOT_APPLICABLE
+            - PENDING
+      required:
+        - status
+    StartPayrollUploadResponse:
+      type: object
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        upload:
+          type: object
+          properties:
+            url:
+              type: string
+              format: uri
+            method:
+              type: string
+              enum:
+                - PUT
+            headers:
+              type: object
+              additionalProperties:
+                type: string
+            expiresAt:
+              type: string
+              format: date-time
+          required:
+            - url
+            - method
+            - headers
+            - expiresAt
+      required:
+        - fileId
+        - upload
+    StartPayrollUploadRequest:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+          enum:
+            - application/pdf
+            - image/jpeg
+            - image/png
+            - image/heic
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 15728640
+      required:
+        - filename
+        - mimeType
+        - sizeBytes
+    PayrollDownload:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        filename:
+          type: string
+        mimeType:
+          type: string
+      required:
+        - url
+        - expiresAt
+        - filename
+        - mimeType
   parameters: {}
 paths:
   /health:
@@ -49346,6 +49765,970 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: "RATE_LIMITED: too many requests from this viewer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees:
+    get:
+      tags:
+        - Payroll
+      summary: The business’s employees, with their checklist progress
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: Live employees, by last name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeList"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Payroll
+      summary: Add an employee
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmployeeRequest"
+      responses:
+        "201":
+          description: The employee (idNumber null in this answer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT (ID_NUMBER_TAKEN) or PLAN_LIMIT (employees)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}:
+    get:
+      tags:
+        - Payroll
+      summary: One employee, with the full ID number and the checklist
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "200":
+          description: The employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Payroll
+      summary: Edit, end or reopen an employee
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmployeeRequest"
+      responses:
+        "200":
+          description: The employee now (idNumber null in this answer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason ID_NUMBER_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Payroll
+      summary: Delete an employee
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}:
+    patch:
+      tags:
+        - Payroll
+      summary: Mark a checklist item Confirmed or Not applicable, or reopen it
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetChecklistItemStatusRequest"
+      responses:
+        "200":
+          description: The item now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollChecklistItem"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NO_FILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads:
+    post:
+      tags:
+        - Payroll
+      summary: "Start uploading a file for a checklist item: a short-lived signed PUT URL"
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartPayrollUploadRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartPayrollUploadResponse"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete:
+    post:
+      tags:
+        - Payroll
+      summary: "Finish an upload: the item is Uploaded with this file"
+      description: Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+      responses:
+        "200":
+          description: The item now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollChecklistItem"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download:
+    get:
+      tags:
+        - Payroll
+      summary: A 60-second signed link to the item’s file
+      description: "Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+        - schema:
+            type: string
+            enum:
+              - attachment
+              - inline
+          required: false
+          name: disposition
+          in: query
+      responses:
+        "200":
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollDownload"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ATTACHMENT_NOT_READY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees:
+    get:
+      tags:
+        - Payroll
+      summary: The business’s employees, with their checklist progress
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: Live employees, by last name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeList"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Payroll
+      summary: Add an employee
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmployeeRequest"
+      responses:
+        "201":
+          description: The employee (idNumber null in this answer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT (ID_NUMBER_TAKEN) or PLAN_LIMIT (employees)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}:
+    get:
+      tags:
+        - Payroll
+      summary: One employee, with the full ID number and the checklist
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "200":
+          description: The employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Payroll
+      summary: Edit, end or reopen an employee
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmployeeRequest"
+      responses:
+        "200":
+          description: The employee now (idNumber null in this answer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason ID_NUMBER_TAKEN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ID_NUMBER_INVALID, DATE_INVALID, END_BEFORE_START"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Payroll
+      summary: Delete an employee
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+      responses:
+        "204":
+          description: Deleted
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}:
+    patch:
+      tags:
+        - Payroll
+      summary: Mark a checklist item Confirmed or Not applicable, or reopen it
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetChecklistItemStatusRequest"
+      responses:
+        "200":
+          description: The item now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollChecklistItem"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason NO_FILE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads:
+    post:
+      tags:
+        - Payroll
+      summary: "Start uploading a file for a checklist item: a short-lived signed PUT URL"
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartPayrollUploadRequest"
+      responses:
+        "201":
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartPayrollUploadResponse"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete:
+    post:
+      tags:
+        - Payroll
+      summary: "Finish an upload: the item is Uploaded with this file"
+      description: An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: fileId
+          in: path
+      responses:
+        "200":
+          description: The item now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollChecklistItem"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: UPLOAD_INCOMPLETE, UPLOAD_MISMATCH"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download:
+    get:
+      tags:
+        - Payroll
+      summary: A 60-second signed link to the item’s file
+      description: "An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-392, ADR-393). Additive since 1.266.0-mut992."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: employeeId
+          in: path
+        - schema:
+            type: string
+            pattern: ^[a-z]{2}\.[a-z0-9_]{1,50}$
+            example: il.form101
+          required: true
+          name: itemKey
+          in: path
+        - schema:
+            type: string
+            enum:
+              - attachment
+              - inline
+          required: false
+          name: disposition
+          in: query
+      responses:
+        "200":
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollDownload"
+        "402":
+          description: ACCOUNTANT_PLAN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile, employee or item for you, or payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: ATTACHMENT_NOT_READY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
           content:
             application/json:
               schema:
