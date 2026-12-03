@@ -3362,7 +3362,8 @@
       "sees": "يرى المصاريف والدخل والإيصالات في هذا الملف",
       "download": "يستطيع تنزيلها لفترة",
       "cannotChange": "لا يستطيع إضافة أي شيء أو تعديله أو حذفه",
-      "cannotSeeOther": "لا يرى ملفاتك الأخرى ولا حسابك"
+      "cannotSeeOther": "لا يرى ملفاتك الأخرى ولا حسابك",
+      "payroll": "الموظفون وقسائم الرواتب"
     },
     "sharing": {
       "title": "مشاركة «{profile}»",
@@ -5835,6 +5836,91 @@
       "unnamedProfile": "عملك",
       "changePassword": "تغيير كلمة المرور",
       "itWasMe": "كنت أنا"
+    },
+    "employees": {
+      "title": "الموظفون",
+      "add": "إضافة موظف",
+      "empty": "لا يوجد موظفون بعد",
+      "close": "إغلاق",
+      "back": "الملفات الشخصية",
+      "columns": {
+        "name": "الاسم",
+        "position": "المنصب",
+        "documents": "المستندات",
+        "status": "الحالة"
+      },
+      "progress": "{n} من {total}",
+      "status": {
+        "active": "على رأس العمل",
+        "left": "ترك العمل"
+      },
+      "newTitle": "موظف جديد",
+      "parts": {
+        "label": "أقسام الموظف",
+        "documents": "المستندات",
+        "payslips": "قسائم الرواتب",
+        "details": "التفاصيل"
+      },
+      "field": {
+        "firstName": "الاسم الأول",
+        "lastName": "اسم العائلة",
+        "idNumber": "رقم الهوية أو جواز السفر",
+        "position": "المنصب",
+        "startOn": "تاريخ البدء",
+        "endOn": "تاريخ الترك"
+      },
+      "save": "حفظ",
+      "saved": "تم الحفظ",
+      "errors": {
+        "required": "مطلوب",
+        "date": "تاريخ غير صالح",
+        "endBeforeStart": "قبل تاريخ البدء",
+        "idInvalid": "رقم غير صالح",
+        "idTaken": "موجود لموظف آخر",
+        "unreachable": "تعذّر الاتصال. حاول مرة أخرى",
+        "refused": "لم يتم الحفظ",
+        "limit": "بلغت الحد الأقصى للموظفين",
+        "fileType": "PDF أو JPG أو PNG أو HEIC فقط",
+        "fileSize": "الملف أكبر من 15 ميغابايت"
+      },
+      "group": {
+        "start": "بداية العمل",
+        "leaving": "ترك العمل"
+      },
+      "item": {
+        "pending": "ناقص",
+        "uploaded": "وصل",
+        "confirmed": "مؤكَّد",
+        "na": "غير مطلوب",
+        "checking": "جارٍ فحص الملف",
+        "refused": "رُفض الملف",
+        "required": "مطلوب"
+      },
+      "action": {
+        "upload": "رفع",
+        "replace": "استبدال",
+        "view": "عرض",
+        "confirm": "تأكيد",
+        "notNeeded": "غير مطلوب",
+        "reopen": "إعادة فتح"
+      },
+      "by": "أضافها {name}",
+      "byAccountant": "أضافها محاسبك",
+      "link": {
+        "send": "إرسال رابط رفع",
+        "new": "رابط جديد",
+        "field": "رابط الرفع",
+        "share": "مشاركة",
+        "live": "الرابط فعّال حتى {date}",
+        "expired": "انتهت صلاحية الرابط",
+        "revoke": "إلغاء الرابط",
+        "revoked": "تم إلغاء الرابط"
+      },
+      "payslips": {
+        "empty": "لا توجد قسائم بعد",
+        "download": "تنزيل",
+        "checking": "جارٍ فحص الملف"
+      }
     },
     "ownerInvite": {
       "checking": "جارٍ فتح الدعوة…",

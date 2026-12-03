@@ -34,6 +34,31 @@ export type Passkey = Schemas['Passkey'];
 export type FirmRequestResponse = Schemas['FirmRequestResponse'];
 export type RemoveProfileOwnerResponse = Schemas['RemoveProfileOwnerResponse'];
 export type ProfileOwner = Schemas['ProfileOwner'];
+/** MUT-995 (epic MUT-989, ADR-395/396): payroll. One shape through both doors (the owner's and the accountant's). */
+export type EmployeeSummary = Schemas['EmployeeSummary'];
+export type Employee = Schemas['Employee'];
+export type PayrollChecklistItem = Schemas['PayrollChecklistItem'];
+export type EmployeeDocumentStatus = Schemas['EmployeeDocumentStatus'];
+export type ChecklistGroup = Schemas['ChecklistGroup'];
+export type CreateEmployeeRequest = Schemas['CreateEmployeeRequest'];
+export type UpdateEmployeeRequest = Schemas['UpdateEmployeeRequest'];
+export type Payslip = Schemas['Payslip'];
+export type PayrollDownload = Schemas['PayrollDownload'];
+export type PayrollMonthStatus = Schemas['PayrollMonthStatus'];
+export type UploadLinkCreated = Schemas['UploadLinkCreated'];
+export type UploadLinkCheck = Schemas['UploadLinkCheck'];
+/** Which door a payroll call goes through: the owner's profile route, or an accountant's client route (ADR-395). */
+export interface PayrollDoor {
+  kind: 'profile' | 'client';
+  profileId: string;
+}
+const payrollBase = (door: PayrollDoor) => `/v1/${door.kind === 'profile' ? 'profiles' : 'clients'}/${encodeURIComponent(door.profileId)}/payroll`;
+const employeePath = (door: PayrollDoor, employeeId: string) => `${payrollBase(door)}/employees/${encodeURIComponent(employeeId)}`;
+export interface PayrollFileBody {
+  filename: string;
+  mimeType: Schemas['StartPayrollUploadRequest']['mimeType'];
+  sizeBytes: number;
+}
 /** MUT-562 (MUT-559/575's routes): a client book an accountant reads, as /v1/me and GET /v1/clients list it. */
 export type AccountantClient = Schemas['AccountantClient'];
 export type AccountantClientWithStats = Schemas['AccountantClientWithStats'];
@@ -1450,6 +1475,25 @@ export const api = {
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
+  // MUT-995 (epic MUT-989): payroll, both doors. Nothing here is signed out (the signed-out portal never holds employees).
+  payrollEmployees: (door: PayrollDoor, signal?: AbortSignal) => request<Schemas['EmployeeList']>('GET', `${payrollBase(door)}/employees`, { signal }),
+  payrollEmployee: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Employee>('GET', employeePath(door, employeeId), { signal }),
+  createPayrollEmployee: (door: PayrollDoor, body: CreateEmployeeRequest) => request<Employee>('POST', `${payrollBase(door)}/employees`, { body }),
+  updatePayrollEmployee: (door: PayrollDoor, employeeId: string, body: UpdateEmployeeRequest) => request<Employee>('PATCH', employeePath(door, employeeId), { body }),
+  setPayrollItemStatus: (door: PayrollDoor, employeeId: string, itemKey: string, status: 'CONFIRMED' | 'NOT_APPLICABLE' | 'PENDING') =>
+    request<PayrollChecklistItem>('PATCH', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}`, { body: { status } }),
+  startPayrollItemUpload: (door: PayrollDoor, employeeId: string, itemKey: string, body: PayrollFileBody) =>
+    request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}/uploads`, { body }),
+  completePayrollItemUpload: (door: PayrollDoor, employeeId: string, itemKey: string, fileId: string) =>
+    request<PayrollChecklistItem>('POST', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}/uploads/${encodeURIComponent(fileId)}/complete`),
+  payrollItemDownload: (door: PayrollDoor, employeeId: string, itemKey: string, disposition: 'attachment' | 'inline' = 'attachment') =>
+    request<PayrollDownload>('GET', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}/download`, { query: { disposition } }),
+  createPayrollUploadLink: (door: PayrollDoor, employeeId: string) => request<UploadLinkCreated>('POST', `${employeePath(door, employeeId)}/upload-link`),
+  revokePayrollUploadLink: (door: PayrollDoor, employeeId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/upload-link`),
+  payrollPayslips: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Schemas['PayslipList']>('GET', `${employeePath(door, employeeId)}/payslips`, { signal }),
+  payrollPayslipDownload: (door: PayrollDoor, employeeId: string, payslipId: string) =>
+    request<PayrollDownload>('GET', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/download`),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),
