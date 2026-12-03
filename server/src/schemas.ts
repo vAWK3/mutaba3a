@@ -2035,7 +2035,7 @@ export const AccountantGrantSchema = z
     acceptedAt: z.string().datetime().nullable(),
     /** Stamped at most once an hour. */
     lastViewedAt: z.string().datetime().nullable(),
-    /** MUT-612 (since 1.245.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
+    /** MUT-612 (since 1.246.0): when the accountant left, on a `left` row (listed for 30 days, no action); null otherwise. */
     leftAt: z.string().datetime().nullable().optional(),
   })
   .openapi('AccountantGrant');
