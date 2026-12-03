@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { TokenBox } from '../jurisdictions/il/tax-authority/token-box.js';
+import { TokenBox } from '../jurisdictions/index.js';
 import type { SealedIdNumber } from '../repositories/ports.js';
 
 /**
