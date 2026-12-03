@@ -36,7 +36,7 @@
 | ADR-025 | Hosted Financial API (Money v1 Option B): Organization-Scoped Ledger Service, Malafat as API-Key Client | Active | 2026-10 |
 | ADR-026 | Hosted API Deployment: Terraform Owns the Stack Including the Image Tag, One Local Script Rolls It (Local Build, Local Migrations), One Instance Until TD-017 | Active | 2026-10 |
 | ADR-027 | Fee Approval Creates the Agreement (Override of M7 Brief Decisions 2 and 3) | Active | 2026-10 |
-| ADR-028 | Attachments Are Download-Only for the Pilot; No Malware Scanner Gates It | Active | 2026-10 |
+| ADR-028 | Attachments Are Download-Only for the Pilot; No Malware Scanner Gates It | Active (item 4 superseded by ADR-381) | 2026-10 |
 | ADR-029 | Removing a Feature's UI Never Removes Its Tables (overridden by ADR-053 for the eight sync tables only) | Active | 2026-10 |
 | ADR-030 | Overpayment Is Rejected; Locked Transactions Still Accept Payments | Active | 2026-10 |
 | ADR-031 | The Updater Signing Key BEDF931CA1D6C777 Is Canonical; a Rotation Ships the New Public Key Before Signing Switches | Superseded by ADR-203 (2026-10-26) | 2026-10 |
@@ -1073,6 +1073,9 @@ scanner gate the pilot?
    on the attachment row, with a `QUARANTINED` outcome the UI must render) is a
    **post-pilot follow-up**, to be ticketed before general availability. Until
    then no code path may add inline rendering or a preview.
+
+**Override log**
+- 2026-12-03, MUT-56, ADR-381: item 4 is built. Every stored file is scanned before it can be served. Items 1 and 2's "scanned before READY" wording is replaced by `scanStatus`; item 3 ("uploads are Partner-only") never held for the bucket as a whole (expense receipts are uploaded by every hosted user), so the scan covers every object in it. The rule that no code path may add inline rendering or a preview stands.
 
 **Alternatives Considered**: gate the pilot on a scanner (rejected: weeks of
 infrastructure for a pilot whose only uploaders are the firm's Partners); drop
@@ -8127,3 +8130,22 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 **Consequences:** Chromium is part of the local release build (about 30–60 s). The legacy Netlify host still serves the same pages; canonical tags point at the apex (tech debt until the `redirect` stage). The gate's `locales: ['ar','en']` must accept a locale only some pages have before MUT-692 ships Hebrew pages. Search Console verification and sitemap submission are an operator step (before-release.md).
 
 **Alternatives considered:** Vite SSR with `hydrateRoot` (every landing component SSR-safe first; real regression risk on the signup pages); static HTML for help pages only (leaves the Arabic home unrendered).
+
+## ADR-381: Every Stored File Is Scanned for Malware Before It Can Be Served: ClamAV on Cloud Run, a 1-Minute Sweep, a Separate `scanStatus` (MUT-56, epic MUT-25; supersedes ADR-028 item 4)
+
+Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Basel; built 2026-12-03). Design brief: `.claude/designs/mut-56-attachment-malware-scan.md`.
+
+1. **Scope is the bucket.** Both tables that keep files in the attachments bucket, `attachments` (Malafat documents) and `expense_receipts` (uploaded by every hosted user), carry the scan. ADR-028 item 3 ("Partner-only uploads") never covered the second.
+2. **Scanner (D1).** ClamAV in a scale-to-zero Cloud Run service in the project's region (`mutaba3a-scanner`, `server/scanner`), official signatures only, PUA off, `AlertExceedsMax` and `AlertEncrypted` on. A SaaS scanner is rejected: it sends firm documents out of the region (ADR-024/232). Signatures come from a private bucket mirror refreshed every 2 hours by `cvdupdate` (Cloud Scheduler to `/update-mirror`).
+3. **One trigger (D2).** `POST /jobs/v1/attachments/scan-sweep` every minute (Cloud Scheduler, `X-Job-Token`). Eventarc's object-finalize is rejected: it fires on the PUT, before `complete`, so a verdict could race the row. The sweep scans new uploads, retries errors and backfills files from before the scanner. A new upload reads "Checking" for up to about 2 minutes.
+4. **Separate state (D3).** `scanStatus` PENDING / CLEAN / INFECTED / FAILED on both tables; `status` keeps its meaning (READY = uploaded and verified), because more than 15 queries rely on it. A file is served only when READY **and** CLEAN (`isDownloadable`, one rule in `attachments/rules.ts`). INFECTED is the ticket's QUARANTINED. The contract change is additive; an older client's Download answers 422.
+5. **Every byte-serving path goes through the rule:** the three download routes, the records export (422 with `details.scanStatus`, so the export names unchecked and blocked receipts apart from missing ones), and three paths the plan did not list: the share-link receipt URLs, the period pack's receipts zip, and the attached-invoice file route.
+6. **Pinned to the scanned bytes (D5).** `complete` stores the object's generation in the same conditional UPDATE as the flip. The scan reads that generation; signed download URLs carry it (`generation=`), and the export reads it. An upload link stays valid 15 minutes after `complete`, so a replaced object answers 404 on a pinned link and the sweep fails it (`replaced`), never CLEAN. A legacy row's generation is pinned by the sweep with the verdict. A moved receipt (a copied object) is scanned again.
+7. **Fail closed, one row at a time (D7).** The sweep claims one row with a lease (`FOR UPDATE SKIP LOCKED`, 5 minutes), so overlapping sweeps never scan a file twice. An error or timeout leaves it PENDING (the lease spaces the retries); 5 attempts or 30 minutes from `scanQueuedAt` (set by the migration, `complete` and `rescan`, never from `createdAt`) make it FAILED, shown to the person and alerted. `npm run attachments:rescan` puts it back. Nothing but a real CLEAN verdict for the generation that was read sets CLEAN.
+8. **Quarantine (D6).** An infected object is copied (`ifGenerationMatch: 0`; a 412 means already copied) to the quarantine bucket (30 days, the API may create but not read), then deleted from the serving bucket, so even an earlier signed URL answers 404. Release tooling is out of scope.
+9. **Scanner access (D4).** Cloud Run ingress ALL, IAM is the only gate: `run.invoker` for the API's service account and a `scheduler-invoker` account only, never `allUsers` (asserted by `tests/scanner.tftest.hcl`). The API has no VPC egress, so an internal-only service would refuse every scan. The API streams bytes to the scanner with a Cloud Run ID token (`google-auth-library`; a new pattern, PATTERNS.md), so the scanner has no database, key or bucket access except the mirror.
+10. **Behind a flag, default off.** `ATTACHMENT_SCAN` (Terraform `attachment_scan_enabled`): off, files are served as before, `scanStatus` is never reported, the sweep route answers 404, no boot check; the code and migration can release before the scanner exists. Turning it on is a step after terraform apply and the mirror fill. **On, fail-safe:** `SCANNER_URL` and `QUARANTINE_BUCKET` are required with `ATTACHMENTS_BUCKET` on production and staging, or the API refuses to start. The scan clock (`scanQueuedAt`) starts at a row's first claim, never at the migration. Dev and local QA run the same sweep in-process with a fake scanner (EICAR is INFECTED). The signed-out portal scans nothing (`scanning: false`; files never leave the device).
+11. **Backfill (D8).** The migration starts every live row PENDING with its scan clock at now(); the sweep drains them. `npm run attachments:scan-report` is the proof.
+
+**Consequences:** the release order is terraform apply (Basel), then the server (migration; every existing file reads "Checking" until the sweep drains), then the report. Costs are estimates (about $2 a month at pilot volume, $10-40 at GA; scale to zero) and must be confirmed against the project's region price sheet at the first apply. The CMEK key (MUT-381) is untouched: the scanner holds no key access. Malafat's side is MAL-939: it ignores the field until it ships and its Download answers 422 meanwhile.
+

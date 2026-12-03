@@ -1,0 +1,11 @@
+{
+  "name": "@mutaba3a/scanner",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MUT-56: ClamAV behind a small HTTP shim, for Cloud Run. No dependencies: Node 22 only.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test"
+  }
+}

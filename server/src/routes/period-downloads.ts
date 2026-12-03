@@ -71,6 +71,8 @@ export interface PeriodDownloadRouteOptions {
   settings: SessionSettings;
   services: PeriodDownloadServices;
   storage: AttachmentStorage | null;
+  /** MUT-56: false while ATTACHMENT_SCAN is off. */
+  scanning?: boolean;
   accountantAccess: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the stream re-check applies the plan's client-books cap. Absent = off. */
   accountantPlan?: AccountantPlanConfig;
@@ -236,6 +238,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     }
     const zip = receiptsZip(rows, {
       storage: options.storage!,
+      scanning: options.scanning !== false,
       onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing }, 'period download: receipts missing from the bucket'),
     });
     const stream = pullStream(zip, {

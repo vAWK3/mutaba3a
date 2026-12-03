@@ -20,6 +20,7 @@ import {
   type DownloadHarness,
 } from './helpers/period-downloads.js';
 import { linkOn, viewerOf } from './helpers/share-links.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-314 (ADR-248): download a period as an Excel report or a receipts zip, through the real app: mint a ticket
@@ -594,6 +595,7 @@ describe('14. performance (MUT-314, AC4)', () => {
       await h.store.expenseReceipts.complete(profileId, r.id, at);
       h.storage.put(key, { sizeBytes: bytes.byteLength, contentType: 'image/png' }, bytes);
     }
+    await scanAll(h.store, h.storage);
 
     let started = performance.now();
     const report = await download(h, p, profileId);

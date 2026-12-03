@@ -19,6 +19,7 @@ import type { PaymentRequestFacts } from './issuing/payment-request.js';
 import type { CreditReasonCode } from './payments/credit.js';
 import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js';
 import type { PayablesCurrency } from './bills/aging.js';
+import { scanReporting } from './attachments/scan/flag.js';
 import type {
   IssuedDocumentLineRecord,
   IssuedDocumentRecord,
@@ -536,6 +537,7 @@ export function serializeAttachment(a: AttachmentRecord) {
     uploadedByKeyId: a.uploadedByKeyId,
     createdAt: a.createdAt.toISOString(),
     completedAt: iso(a.completedAt),
+    ...(a.scanStatus && scanReporting() ? { scanStatus: a.scanStatus } : {}),
   };
 }
 
@@ -700,6 +702,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     mimeType: r.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png',
     sizeBytes: r.sizeBytes,
     status: r.status,
+    ...(r.scanStatus && scanReporting() ? { scanStatus: r.scanStatus } : {}),
     filingStatus: r.filingStatus,
     receivedOn: r.receivedOn,
     suggested: r.suggested,

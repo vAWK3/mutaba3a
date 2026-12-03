@@ -19989,7 +19989,7 @@ export interface paths {
         };
         /**
          * A receipt's file, for the records file
-         * @description The bytes of a READY receipt on the profile, as a download (ADR-028: never rendered in place). 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself.
+         * @description The bytes of a READY receipt that was scanned clean (MUT-56) on the profile, as a download (ADR-028: never rendered in place). 422 ATTACHMENT_NOT_READY with details.scanStatus for a READY receipt that is not CLEAN; 404 for anything else. The one route that passes bytes on: the portal can't fetch the bucket itself.
          */
         get: {
             parameters: {
@@ -30875,6 +30875,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/attachments/scan-sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan the files waiting to be checked for malware (Cloud Scheduler, every minute)
+         * @description MUT-56. Claims one waiting file at a time, scans it and records the verdict: CLEAN lets it be downloaded, INFECTED moves it to quarantine. An error leaves it waiting; after 5 tries or 30 minutes it becomes FAILED and stays blocked. Counts only. Additive since 1.52.0-mut56.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentScanSweepSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENT_SCAN is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No scanner or no storage on this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/vat-periods/sweep": {
         parameters: {
             query?: never;
@@ -31146,6 +31212,109 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/attachments/scan-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many stored files are in each malware-scan state (MUT-56) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAttachmentScanReport"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/attachments/rescan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan a FAILED file again (MUT-56) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminAttachmentRescanRequest"];
+                };
+            };
+            responses: {
+                /** @description Back to PENDING */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAttachmentRescan"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such file in the FAILED state */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -38414,6 +38583,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: string | null;
+            scanStatus?: components["schemas"]["ScanStatus"];
         };
         /** @enum {string} */
         AttachmentKind: "INVOICE" | "RECEIPT" | "OTHER";
@@ -38421,6 +38591,11 @@ export interface components {
         AttachmentMimeType: "application/pdf" | "image/jpeg" | "image/png";
         /** @enum {string} */
         AttachmentStatus: "PENDING_UPLOAD" | "READY";
+        /**
+         * @description MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.242.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing.
+         * @enum {string}
+         */
+        ScanStatus: "PENDING" | "CLEAN" | "INFECTED" | "FAILED";
         CreateUploadRequest: {
             kind: components["schemas"]["AttachmentKind"];
             filename: string;
@@ -38489,6 +38664,7 @@ export interface components {
             mimeType: components["schemas"]["AttachmentMimeType"];
             sizeBytes: number;
             status: components["schemas"]["AttachmentStatus"];
+            scanStatus?: components["schemas"]["ScanStatus"];
             filingStatus: components["schemas"]["ReceiptFilingStatus"];
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             receivedOn: string;
@@ -41877,6 +42053,13 @@ export interface components {
             /** @enum {string} */
             environment?: "production" | "sandbox";
         };
+        AttachmentScanSweepSummary: {
+            clean: number;
+            infected: number;
+            retried: number;
+            failed: number;
+            budgetSpent: boolean;
+        };
         VatPeriodSweepSummary: {
             looked: number;
             announced: number;
@@ -42014,6 +42197,31 @@ export interface components {
                     aiReadsPerMonth?: number;
                 };
             };
+        };
+        AdminAttachmentScanReport: {
+            attachments: {
+                PENDING: number;
+                CLEAN: number;
+                INFECTED: number;
+                FAILED: number;
+            };
+            expenseReceipts: {
+                PENDING: number;
+                CLEAN: number;
+                INFECTED: number;
+                FAILED: number;
+            };
+        };
+        AdminAttachmentRescan: {
+            /** @enum {boolean} */
+            rescanned: true;
+            scanStatus: components["schemas"]["ScanStatus"];
+        };
+        AdminAttachmentRescanRequest: {
+            /** @enum {string} */
+            kind: "attachment" | "expense_receipt";
+            /** Format: uuid */
+            id: string;
         };
         CreateEntitlementGrantRequest: {
             /** Format: uuid */
