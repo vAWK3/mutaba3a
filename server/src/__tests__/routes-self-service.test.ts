@@ -353,7 +353,7 @@ describe('POST /v1/account-recovery (MUT-366)', () => {
     expect((await h.app.request('/v1/me', { headers: { authorization: `Bearer ${session}` } })).status).toBe(401);
     expect((await deviceSignIn(h, p.email, NEW_PASSWORD)).status).toBe(201);
     expect((await h.store.users.getById(p.id))?.emailVerifiedAt?.toISOString()).toBe(NOW.toISOString());
-    expect(h.outbox.list({ to: p.email }).map((m) => m.template)).toEqual(['reset-password', 'password-changed']);
+    expect(h.outbox.list({ to: p.email }).map((m) => m.template)).toEqual(['security-alert', 'reset-password', 'password-changed']);
   });
 
   it('A3: an operator-created account that never set a password gets a SETUP link', async () => {

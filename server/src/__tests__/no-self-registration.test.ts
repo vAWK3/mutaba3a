@@ -156,6 +156,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/auth/malafat/consent',
       'POST /v1/auth/malafat/exchange',
       'POST /v1/auth/malafat/link',
+      // MUT-835: the second step of linking Malafat while two-step sign-in is on.
+      'POST /v1/auth/malafat/link/two-factor',
       'POST /v1/billing/stripe/webhook',
       'POST /v1/device-sessions',
       // MUT-1044 (ADR-378): with DEVICE_SIGNUP on, a create ask's code creates the account here (the mailbox proved it).
