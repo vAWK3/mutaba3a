@@ -35,7 +35,7 @@ Hebrew, ready to sign. Mark anything you can't settle from the facts given with 
    - The SHAAM commitment letter 5(2) forbids sub-licensing the Tax Authority services, so the licence must exclude SHAAM
      access from anything Narabnd passes on.
 5. **Confidentiality letters** for anyone acting for Narabnd with access to the system (SHAAM security appendix 1–3),
-   including contractors and Barmajiyat's directors.
+   including contractors and Basel himself (Barmajiyat's sole director; it has none in France or Israel).
 
 **Questions to answer.**
 1. **Registration timing.** May MTB3A be marketed, or used by Narabnd's own customers to issue documents, before the

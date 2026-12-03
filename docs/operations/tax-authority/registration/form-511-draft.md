@@ -36,7 +36,7 @@ books and the attachments must come from that run.
 
 | | אחראי מטעם בית התוכנה | חותם התצהיר (תוספת 1) | איש קשר נוסף |
 |---|---|---|---|
-| שם | ⚠ | ⚠ (a Narabnd director; Basel holds no role, ADR-286) | ⚠ |
+| שם | ⚠ | ⚠ (Basel is Narabnd's named signatory on the Tax Authority forms; whether he is also its sole director is not confirmed) | ⚠ |
 | תפקיד | ⚠ | ⚠ | ⚠ |
 | טלפון | ⚠ | ⚠ | ⚠ |
 | טלפון נוסף | | | |
