@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PeriodClosed } from '../../close/period.js';
 import { PrismaLedgerStore } from '../prisma.js';
 import { describeLedgerStoreMonthCloseContract } from './store-contract-month-close.js';
+import { describeLedgerStoreBillsMonthCloseContract } from './store-contract-bills-month-close.js';
 
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 
@@ -18,6 +19,7 @@ if (!url) {
     await raw.$disconnect();
   });
   describeLedgerStoreMonthCloseContract('Prisma', async () => store);
+  describeLedgerStoreBillsMonthCloseContract('Prisma', async () => store);
 
   /**
    * §9.3 (O2): a close waits for an expense write already holding FOR SHARE on the firm's row, and the write after the

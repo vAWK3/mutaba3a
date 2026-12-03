@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-05 — Month close covers bills (MUT-800, epic MUT-298, no API change, closes TD-392) — TESTED (QA: unit, Postgres)
+**Why:** a closed month refused expenses but not bills; a bill or its payment could still change a month the accountant already has (§9.2).
+- Server: `bills.create` (issue date), `update` (old and new issue date), `softDelete`, `recordPayment` (paid-on date, which dates the expenses it posts) and `reversePayment` (the payment's own date, D2) refuse a closed month with 409 `PERIOD_CLOSED` inside the write's transaction on both stores. Create, update and delete take `lockOpenPeriod` (org row `FOR SHARE`); the two payment writes already hold the org row (`lockOrganization`), so they read the watermark under it (`assertOpenUnderOrgLock`; a `FOR SHARE` first would deadlock two payments). A repeated reversal and an already deleted bill answer as before.
+- Phone: no change; the outbox already shows the `PERIOD_CLOSED` sentence.
+- Tests: `store-contract-bills-month-close.ts` (memory + Postgres) and a bills case in `routes-month-close.test.ts`. No QA flow of its own: `close.refuse-and-reopen` is the refusal flow (bills reuse the same drawer notice).
+
 ## 2026-12-05 — Month close on a firm (MUT-312, epic MUT-298, API 1.291.0-mut312, ADR-099 amendment "close") — TESTED (QA: unit, Postgres, portal flows recorded)
 **Why:** a firm locks a month once its accountant has it; fixing one means reopening it (D2).
 - Server: migration `20261205100000_mut312_month_close`; `close/period.ts`; `routes/month-close.ts` (`GET/POST /v1/close`, `POST /v1/close/reopen`); new error code `PERIOD_CLOSED`; every expense write in both stores checks the watermark inside its transaction (FOR SHARE on the firm's row in Postgres).

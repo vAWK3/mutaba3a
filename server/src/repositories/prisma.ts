@@ -4600,6 +4600,8 @@ export class PrismaLedgerStore implements LedgerStore {
     create: (input, at, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
+          // MUT-800 (§9.2, §9.3): the issue date must be in an open month; the org row is read first, as for expenses.
+          await lockOpenPeriod(tx, input.organizationId, [input.issueDate]);
           const { receiptId, ...fields } = input;
           if (receiptId) {
             // D8: the receipt is held while it is filed, so a second filing (to a bill or an expense) waits and then sees it FILED.
@@ -4630,6 +4632,9 @@ export class PrismaLedgerStore implements LedgerStore {
     update: (organizationId, id, expectedVersion, patch, at, audit) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
+          // MUT-800: the old issue date and the new one must both be open (org row before the bill row).
+          const current = await tx.bill.findFirst({ where: { id, organizationId, deletedAt: null }, select: { issueDate: true } });
+          if (current) await lockOpenPeriod(tx, organizationId, [current.issueDate, patch.issueDate]);
           const bill = await lockLiveBill(tx, organizationId, id);
           if (!bill) return { kind: 'not_found' as const };
           if (bill.version !== expectedVersion) return { kind: 'stale' as const, bill };
@@ -4643,6 +4648,9 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     softDelete: (organizationId, id, at, audit) =>
       this.prisma.$transaction(async (tx) => {
+        // MUT-800: a live bill dated in a closed month stays (a bill already deleted answers as before).
+        const live = await tx.bill.findFirst({ where: { id, organizationId, deletedAt: null }, select: { issueDate: true } });
+        if (live) await lockOpenPeriod(tx, organizationId, [live.issueDate]);
         const [row] = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>`SELECT "deletedAt" FROM "bills" WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
         if (!row) return { kind: 'not_found' as const };
         const bill: BillRecord = await tx.bill.findUniqueOrThrow({ where: { id } });
@@ -4676,6 +4684,9 @@ export class PrismaLedgerStore implements LedgerStore {
           const { organizationId } = input;
           // One payment at a time per profile: the plan below reads the bills as the lock leaves them.
           await lockOrganization(tx, organizationId);
+          // MUT-800: the payment's date (and so its posted expenses') must be in an open month. The org row lock above
+          // already orders this against a close, so the watermark is a plain read (FOR SHARE would deadlock with it).
+          await assertOpenUnderOrgLock(tx, organizationId, [input.paidOn]);
           const candidates: BillRecord[] = input.allocations
             ? await tx.bill.findMany({ where: { organizationId, deletedAt: null, id: { in: input.allocations.map((a) => a.billId) } } })
             : input.vendorId
@@ -4742,6 +4753,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const found = billPaymentViewOf(await tx.billPayment.findFirst({ where: { id, organizationId }, include: BILL_PAYMENT_WITH_ALLOCATIONS }));
           if (!found) return { kind: 'not_found' as const };
           if (found.payment.status === 'REVERSED') return { kind: 'already_reversed' as const, view: found };
+          // MUT-800 (D2): a payment dated in a closed month is reversed only after the month is reopened.
+          await assertOpenUnderOrgLock(tx, organizationId, [found.payment.paidOn]);
           const payment: BillPaymentRecord = await tx.billPayment.update({ where: { id }, data: { status: 'REVERSED', reversedAt: at, reversalReason: reason, allocatedMinor: 0n, version: { increment: 1 }, updatedAt: at } });
           for (const a of found.allocations) {
             await tx.bill.update({ where: { id: a.billId }, data: { paidMinor: { decrement: a.amountMinor }, status: 'OPEN', version: { increment: 1 }, updatedAt: at } });
@@ -6841,6 +6854,12 @@ async function handOverTx(tx: Tx, input: { organizationId: string; fromUserId: s
     data: { status: 'CANCELLED', endedAt: input.at },
   });
   return organization;
+}
+
+/** MUT-800: the close check for a write that already holds the organization row (`lockOrganization`): a plain read is enough. */
+async function assertOpenUnderOrgLock(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
+  const [row] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null }>>`SELECT "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid`;
+  assertOpenPeriod(row?.closedThroughMonth ?? null, dates);
 }
 
 async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {

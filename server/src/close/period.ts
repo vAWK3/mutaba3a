@@ -7,7 +7,8 @@ import { teamFeaturesOn } from '../firm.js';
  *
  * `Organization.closedThroughMonth` is one watermark: every month up to and including it is closed. A closed month
  * refuses every expense create, change (old and new date), delete, approval decision, receipt approve, inbox filing
- * and move; bills follow in MUT-800. Income, payments, receivables and conversions are never locked (D11). Fixing a
+ * and move; MUT-800: and every bill create, change (old and new issue date), delete, payment (paid-on date) and
+ * reversal (the payment's own date: reopen the month first, D2). Income, payments, receivables and conversions are never locked (D11). Fixing a
  * closed month means reopening it (D2: no correction by negative entries).
  *
  * The check runs inside each store's write (behind the port): Postgres reads the watermark under `FOR SHARE` on the
