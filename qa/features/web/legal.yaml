@@ -78,6 +78,21 @@ features:
       - '"What you enter" says the reading is done by our own software by default and names AI reading as an option on paid plans, off until turned on, run by Google Cloud (Vertex AI) in the EU; it no longer says no AI language model reads receipts'
       - '"Who else handles your data" says only a person who turned AI reading on has receipts with missing fields sent to Vertex AI in the EU, names Claude by Anthropic, says Google does not train on it, that only the suggested fields are kept, and that turning it off stops it'
       - The Arabic page says the same, right to left
+  - id: privacy-usage-answers
+    title: The privacy policy says the usage-sharing answer is kept with the account (version, choice, where, when) and asked again only by the stated rules, that answers are counted without the account, and what a push token is (MUT-1116, epic MUT-1110)
+    tier: secondary
+    tickets: [MUT-1116]
+    paths:
+      - src/pages/landing/PrivacyPolicyPage.tsx
+      - src/lib/i18n/translations/en/landing.json
+      - src/lib/i18n/translations/ar/landing.json
+    steps:
+      - Open the privacy policy in English, then in Arabic
+    expect:
+      - '"Anonymous usage counts" says the answer, the version of the question, where it was given and when are kept with the account so other devices do not ask again, that a yes is never asked again, that a no to the question is asked once more only if its meaning changes, and that a no set in Settings or the account menu is final'
+      - '"Anonymous usage counts" says answers are counted per version of the question without the account or the time, and that the notes carry only the random ID and start only after a yes'
+      - '"iPhone and Android: your account and our servers" says a phone allowed to notify has its push token kept with the account while signed in there, used only for notifications that carry a count, and removed on sign-out, account closing or when the platform says it is invalid'
+      - The Arabic page says the same, right to left
   - id: links
     title: The terms are linked from the landing footer and under the /hosted request form, and the privacy policy explains hosted accounts (MUT-324)
     tier: secondary
