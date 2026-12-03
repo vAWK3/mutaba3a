@@ -20180,6 +20180,13 @@ export interface paths {
                         "application/zip": string;
                     };
                 };
+                /** @description A form post with a valid returnTo that was refused: back to that page with #download-error=UNAVAILABLE, BUSY&retry=<minutes> or FAILED (MUT-578) */
+                303: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description NOT_FOUND, details.reason DOWNLOAD_UNAVAILABLE */
                 404: {
                     headers: {
@@ -38576,7 +38583,7 @@ export interface components {
         /** @enum {string} */
         AttachmentStatus: "PENDING_UPLOAD" | "READY";
         /**
-         * @description MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.241.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing.
+         * @description MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.242.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing.
          * @enum {string}
          */
         ScanStatus: "PENDING" | "CLEAN" | "INFECTED" | "FAILED";
@@ -39989,6 +39996,8 @@ export interface components {
             ticket: string;
             /** @description A share link’s download: the viewer token its ticket was minted with. */
             viewerToken?: string;
+            /** @description Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path. */
+            returnTo?: string;
         };
         StatementPdfRequest: {
             /**

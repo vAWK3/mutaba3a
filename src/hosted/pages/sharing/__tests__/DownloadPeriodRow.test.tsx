@@ -64,6 +64,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('a download the stream refused (MUT-578)', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it.each([
+    ['UNAVAILABLE', "This download isn't available any more."],
+    ['BUSY&retry=2', 'Too many downloads in an hour. Try again later.'],
+    ['FAILED', "Couldn't reach MTB3A. Check your connection and try again."],
+  ])('#download-error=%s comes back to the row as its message, once', async (code, text) => {
+    window.history.replaceState(null, '', `/#download-error=${code}`);
+    portal(on());
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+  });
+});
+
 describe('Download a period (MUT-314 on the Sharing page)', () => {
   it('is hidden while the server has period downloads off (404)', async () => {
     portal();

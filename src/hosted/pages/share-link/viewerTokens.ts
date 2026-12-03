@@ -60,9 +60,37 @@ export function saveViewerToken(digest: string, record: ViewerRecord): void {
   }
 }
 
+/**
+ * MUT-578: what the open page shows (profile, owner, period), kept for this tab only, so a download the stream refused
+ * can send the person back to the unlocked link instead of the PIN. sessionStorage, as the tab's link token is.
+ */
+const RESUME_PREFIX = 'mtb3a-share-resume:';
+
+export function rememberOpenLink<T>(digest: string, unlock: T): void {
+  try {
+    sessionStorage.setItem(RESUME_PREFIX + digest, JSON.stringify(unlock));
+  } catch {
+    // Without it, a refused download lands on the PIN step.
+  }
+}
+
+export function openLinkOf<T>(digest: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(RESUME_PREFIX + digest);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The link answered "no longer available" (or ended): nothing of it is kept. */
 export function forgetViewerToken(digest: string): void {
   memory.delete(digest);
+  try {
+    sessionStorage.removeItem(RESUME_PREFIX + digest);
+  } catch {
+    // Nothing stored
+  }
   try {
     localStorage.removeItem(PREFIX + digest);
   } catch {

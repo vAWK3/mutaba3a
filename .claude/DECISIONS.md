@@ -6513,6 +6513,8 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Alternatives rejected:** clients build the files (shape B: two writers, two column lists, a whole zip in browser memory, the same egress); one zip with CSV + XLSX + receipts (rev 1, replaced by Basel's two downloads, 13236); a CSV report (D23); a ticket stored server-side (state for no gain); `exceljs` or SheetJS at runtime (heavy, or licence-encumbered, for a few hundred lines of XML).
 
+**MUT-578 (2026-12-03):** a refused *form* post to the stream with a valid same-origin `returnTo` (portal pages `/share`, `/client-books`, `/p/` only) answers 303 to it with `#download-error=UNAVAILABLE|BUSY&retry=<min>|FAILED`; JSON callers keep the error envelope.
+
 ## ADR-249: An Accountant's Client Books Are Computed From Grants; a Client's Feed Is Profile-Scoped; a Closing Owner Ends Access (MUT-575, Epic MUT-558)
 
 **Status:** Accepted (2026-11-06; plan and eng review CLEARED, auto-decided E1–E13: `.claude/designs/MUT-575-client-books-server.md`; Basel's answers in Jira MUT-575 comment 13247). Built 2026-11-06. Numbered 249 at build (MUT-314 holds 248); re-check at merge.

@@ -406,7 +406,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
-## MUT-56: every stored file is scanned for malware before it can be served (API 1.241.0-mut56, ADR-380)
+## MUT-56: every stored file is scanned for malware before it can be served (API 1.242.0-mut56, ADR-380)
 - **Production infrastructure, in this order (code and Terraform only here; nothing was applied):**
   1. `scripts/deploy.sh` builds and pushes `mutaba3a-scanner:<sha>` from `server/scanner` (step 2c) before the apply.
   2. `terraform apply` (Basel): the scanner Cloud Run service (ingress ALL, IAM only: the API's account and `scheduler-invoker`), the `scanner` and `scheduler-invoker` service accounts, the quarantine and ClamAV-mirror buckets, the two Scheduler jobs (`attachment-scan-sweep` every minute, `clamav-mirror-update` every 2 h), two alerts, and `SCANNER_URL`, `QUARANTINE_BUCKET`, `SCAN_TIMEOUT_MS` on the API.
