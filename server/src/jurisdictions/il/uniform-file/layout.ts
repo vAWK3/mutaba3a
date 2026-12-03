@@ -1,7 +1,7 @@
 import { alpha, amount, FieldOverflowError, numeric, quantity } from './format.js';
 
 /**
- * MUT-569 (ADR-272): the uniform file's records as the spec 1.31 tables give them (§3.1–3.2, §4.1–4.5, §4.7–4.8): field number,
+ * MUT-569 (ADR-272): the uniform file's records as the spec 1.31 tables give them (§3.1–3.2, §4.1–4.8; B100 is 4.6): field number,
  * kind and width, in order, so a position is the sum of the widths before it. Cancelled fields (width 0) are left out.
  *
  * Kinds: X alphanumeric; N numeric (dates YYYYMMDD and times HHMM too); A signed amount, two implied decimals
@@ -52,6 +52,15 @@ const D120: FieldSpec[] = [
   f(1323, 'N', 7), f(1324, 'X', 60),
 ];
 
+/** MUT-1156: 4.6, one line of a journal entry (317 wide). 1366: 1 debit, 2 credit; 1368 is always positive (spec 2.4 יא). */
+const B100: FieldSpec[] = [
+  f(1350, 'X', 4), f(1351, 'N', 9), f(1352, 'N', 9), f(1353, 'N', 10), f(1354, 'N', 5), f(1355, 'N', 8),
+  f(1356, 'X', 15), f(1357, 'X', 20), f(1358, 'N', 3), f(1359, 'X', 20), f(1360, 'N', 3), f(1361, 'X', 50),
+  f(1362, 'N', 8), f(1363, 'N', 8), f(1364, 'X', 15), f(1365, 'X', 15), f(1366, 'N', 1), f(1367, 'X', 3),
+  f(1368, 'A', 15), f(1369, 'A', 15), f(1370, 'A', 12), f(1371, 'X', 10), f(1372, 'X', 10), f(1374, 'X', 7),
+  f(1375, 'N', 8), f(1376, 'X', 9), f(1377, 'X', 25),
+];
+
 const B110: FieldSpec[] = [
   f(1400, 'X', 4), f(1401, 'N', 9), f(1402, 'N', 9), f(1403, 'X', 15), f(1404, 'X', 50), f(1405, 'X', 15),
   f(1406, 'X', 30), f(1407, 'X', 50), f(1408, 'X', 10), f(1409, 'X', 30), f(1410, 'X', 8), f(1411, 'X', 30),
@@ -68,7 +77,7 @@ const M100: FieldSpec[] = [
 
 const Z900: FieldSpec[] = [f(1150, 'X', 4), f(1151, 'N', 9), f(1152, 'N', 9), f(1153, 'N', 15), f(1154, 'X', 8), f(1155, 'N', 15), f(1156, 'X', 50)];
 
-export const LAYOUTS = { A000, INI_SUMMARY, A100, C100, D110, D120, B110, M100, Z900 } as const;
+export const LAYOUTS = { A000, INI_SUMMARY, A100, B100, C100, D110, D120, B110, M100, Z900 } as const;
 export type RecordCode = keyof typeof LAYOUTS;
 
 export type FieldValue = string | number | bigint | null | undefined;

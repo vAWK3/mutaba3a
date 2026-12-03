@@ -1,8 +1,8 @@
 import type { Language } from './types';
 
 /**
- * Which languages each surface offers (MUT-686, ADR-354). Hebrew is built behind `VITE_HEBREW_UI` (default off) until
- * its dictionary is complete (MUT-1033); a stored, linked or account `he` counts as absent while the flag is off.
+ * Which languages each surface offers (MUT-686, ADR-354). Hebrew is built behind `VITE_HEBREW_UI` (default off); the
+ * production portal build sets it (MUT-1033, server/scripts/deploy.sh); a stored, linked or account `he` counts as absent while the flag is off.
  * The website keeps Arabic and English (MUT-689).
  */
 export type LandingLanguage = 'ar' | 'en';

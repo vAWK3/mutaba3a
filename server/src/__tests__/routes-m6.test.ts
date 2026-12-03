@@ -344,8 +344,8 @@ describe('contract', () => {
   it('publishes the M6 paths, components and version', async () => {
     const h = harness();
     const doc = await read(await h.app.request('/openapi.json'));
-    expect(doc.info.version).toBe('1.281.0-mut835');
-    expect(API_VERSION).toBe('1.281.0-mut835');
+    expect(doc.info.version).toBe('1.283.0-mut1156');
+    expect(API_VERSION).toBe('1.283.0-mut1156');
     for (const path of ['/v1/summaries/organization', '/v1/summaries/customers/{customerId}', '/v1/summaries/projects/{projectId}', '/v1/audit', '/v1/attachments/uploads', '/v1/attachments/{attachmentId}/complete', '/v1/attachments', '/v1/attachments/{attachmentId}/download', '/v1/attachments/{attachmentId}']) {
       expect(doc.paths[path], path).toBeDefined();
     }
