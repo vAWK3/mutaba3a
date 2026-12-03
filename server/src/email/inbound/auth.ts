@@ -1,95 +1,23 @@
-import crypto from 'node:crypto';
-import { allHeaders, firstHeader, parseTags, unfold, type Header, type Message } from './mime.js';
+import { authenticate, type AuthenticateResult } from 'mailauth';
+import { TLDTS_OPTS } from 'mailauth/lib/tools.js';
+import { getDomain } from 'tldts';
+import { allHeaders, firstHeader, parseTags, unfold, type Message } from './mime.js';
 
 /**
- * MUT-1073 (spike MUT-1068 §4, D2/D3): who signed the mail. Ported from the spike's `mail.mjs` (dependency-free,
- * node:crypto). DKIM (RFC 6376, rsa-sha256 and ed25519-sha256 per RFC 8463), ARC (RFC 8617 §5.2), DMARC alignment
- * (RFC 7489) and Cloudflare's first Authentication-Results. The production rule is "ours and Cloudflare's must both
- * say pass", so this never stands alone.
- *
- * Refused on purpose: rsa-sha1, keys under 1024 bits, `l=` (a body that can be appended to), a DKIM-Signature whose
- * h= lacks From. DNS goes through an injected resolver, so tests pin the keys (fixtures' dns.json).
+ * MUT-1073 (spike MUT-1068 §4, D2/D3), MUT-1129: who signed the mail. DKIM and ARC are checked by mailauth, the org-domain
+ * cut for DMARC alignment by the full Public Suffix List (tldts, mailauth's), and Cloudflare's first Authentication-Results
+ * is read here. The production rule is "ours and Cloudflare's must both say pass", so this never stands alone.
  */
+
 
 export type ResolveTxt = (name: string) => Promise<string[][]>;
 
-// ---------- canonicalization (RFC 6376 §3.4) ----------
-function canonHeaderRelaxed(h: Pick<Header, 'key' | 'value'>): string {
-  const v = h.value.replace(/\r\n/g, '').replace(/[ \t]+/g, ' ').trim();
-  return `${h.key}:${v}\r\n`;
-}
-const canonHeader = (h: Header, alg: string): string => (alg === 'relaxed' ? canonHeaderRelaxed(h) : h.raw);
+// ---------- DKIM and ARC: mailauth (MUT-1129) ----------
+// mailauth does the canonicalization, key lookup and signature checks (RFC 6376, 8301, 8463, 8617). What stays ours is
+// the policy on top: rsa-sha1 refused (rejectRsaSha1), keys under 1024 bits refused (minBitLength), at most
+// MAX_DKIM_SIGNATURES checked, `l=` refused (a body that can be appended to), and the "ours and Cloudflare's must both
+// pass" rule in attribute.ts. DNS goes through the injected resolver, so tests pin the keys (fixtures' dns.json).
 
-export function canonBody(body: string, alg: string): string {
-  let b = body;
-  if (alg === 'relaxed') {
-    b = b
-      .split('\r\n')
-      .map((l) => l.replace(/[ \t]+/g, ' ').replace(/ $/, ''))
-      .join('\r\n');
-    b = b.replace(/(\r\n)*$/, '');
-    return b === '' ? '' : `${b}\r\n`;
-  }
-  b = b.replace(/(\r\n)*$/, '');
-  return `${b}\r\n`;
-}
-
-/** Headers named in h=, bottom-up, each instance used once (RFC 6376 §5.4.2). */
-function selectHeaders(msg: Message, hList: string[], exclude: Header): Header[] {
-  const used = new Set<number>();
-  const out: Header[] = [];
-  for (const name of hList) {
-    const key = name.trim().toLowerCase();
-    for (let i = msg.headers.length - 1; i >= 0; i--) {
-      const h = msg.headers[i]!;
-      if (h.key === key && !used.has(i) && h !== exclude) {
-        used.add(i);
-        out.push(h);
-        break;
-      }
-    }
-  }
-  return out;
-}
-
-/** b= is treated as empty; bh= stays (`b\s*=` needs = right after b). */
-const B_TAG = /((?:^|[;:])\s*b\s*=)[^;]*/;
-const stripB = (h: Header): Header => ({ ...h, value: h.value.replace(B_TAG, '$1'), raw: h.raw.replace(B_TAG, '$1') });
-
-// ---------- keys ----------
-const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
-
-interface DkimKey {
-  k: 'rsa' | 'ed25519';
-  key: crypto.KeyObject;
-}
-
-async function getKey(resolveTxt: ResolveTxt, selector: string, domain: string): Promise<DkimKey | null> {
-  const recs = await resolveTxt(`${selector}._domainkey.${domain}`);
-  const first = recs[0];
-  if (!first) return null;
-  const tags = parseTags(first.join(''));
-  if (!tags.p) return null;
-  const der = Buffer.from(tags.p.replace(/\s+/g, ''), 'base64');
-  if ((tags.k || 'rsa') === 'ed25519') return { k: 'ed25519', key: crypto.createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, der]), format: 'der', type: 'spki' }) };
-  return { k: 'rsa', key: crypto.createPublicKey({ key: der, format: 'der', type: 'spki' }) };
-}
-
-function verifySig(a: string | undefined, keyObj: DkimKey, data: string, sigB64: string): boolean {
-  const sig = Buffer.from(sigB64.replace(/\s+/g, ''), 'base64');
-  if (a === 'ed25519-sha256' && keyObj.k === 'ed25519') {
-    // RFC 8463: ed25519 signs the SHA-256 of the canonical data.
-    return crypto.verify(null, crypto.createHash('sha256').update(data, 'latin1').digest(), keyObj.key, sig);
-  }
-  if (a === 'rsa-sha256' && keyObj.k === 'rsa') {
-    const bits = keyObj.key.asymmetricKeyDetails?.modulusLength ?? 0;
-    if (bits < 1024) return false;
-    return crypto.verify('sha256', Buffer.from(data, 'latin1'), keyObj.key, sig);
-  }
-  return false; // rsa-sha1 and anything else
-}
-
-// ---------- DKIM and ARC-Message-Signature (same algorithm) ----------
 export interface DkimResult {
   result: 'pass' | 'fail' | 'neutral' | 'temperror';
   /** Lower-case signing domain. */
@@ -101,114 +29,95 @@ export interface DkimResult {
   reason?: string;
 }
 
-export async function verifyDkimHeader(msg: Message, sigHeader: Header, resolveTxt: ResolveTxt): Promise<DkimResult> {
-  const t = parseTags(sigHeader.value);
-  const d = (t.d ?? '').toLowerCase();
-  const hList = (t.h ?? '').split(':').map((x) => x.trim().toLowerCase()).filter(Boolean);
-  const [hc = 'simple', bc = 'simple'] = (t.c || 'simple/simple').split('/');
-  if (t.l) return { result: 'neutral', d, h: hList, reason: 'l= refused' };
-  const bh = crypto.createHash('sha256').update(canonBody(msg.body, bc), 'latin1').digest('base64');
-  if (bh !== (t.bh ?? '').replace(/\s+/g, '')) return { result: 'fail', d, h: hList, reason: 'body hash' };
-  if (sigHeader.key === 'dkim-signature' && !hList.includes('from')) return { result: 'fail', d, h: hList, reason: 'h= lacks from' };
-  let data = selectHeaders(msg, hList, sigHeader)
-    .map((h) => canonHeader(h, hc))
-    .join('');
-  data += canonHeader(stripB(sigHeader), hc).replace(/\r\n$/, '');
-  let key: DkimKey | null;
-  try {
-    key = await getKey(resolveTxt, t.s ?? '', d);
-  } catch {
-    return { result: 'temperror', d, h: hList, reason: 'key lookup' };
-  }
-  if (!key) return { result: 'fail', d, h: hList, reason: 'key revoked' };
-  const ok = verifySig(t.a, key, data, t.b ?? '');
-  return { result: ok ? 'pass' : 'fail', d, h: hList, ...(t.s ? { s: t.s } : {}), ...(t.a ? { a: t.a } : {}), ...(ok ? {} : { reason: 'signature' }) };
-}
+export type ArcResult = { result: 'none' } | { result: 'fail' | 'temperror'; reason: string } | { result: 'pass'; instances: number; sealers: string[]; latestSealer: string };
 
 /** At most this many DKIM signatures are checked (each costs a DNS lookup and a body hash). */
 export const MAX_DKIM_SIGNATURES = 8;
 
-export async function verifyDkim(msg: Message, resolveTxt: ResolveTxt): Promise<DkimResult[]> {
-  const out: DkimResult[] = [];
-  for (const h of allHeaders(msg, 'dkim-signature').slice(0, MAX_DKIM_SIGNATURES)) out.push(await verifyDkimHeader(msg, h, resolveTxt));
-  return out;
+/** The message as the bytes that arrived (headers as received, then the body), for mailauth. */
+export function rawOf(msg: Message): Buffer {
+  return Buffer.from(`${msg.headers.map((h) => h.raw).join('')}\r\n${msg.body}`, 'latin1');
 }
 
-// ---------- ARC (RFC 8617 §5.2) ----------
-export type ArcResult = { result: 'none' } | { result: 'fail' | 'temperror'; reason: string } | { result: 'pass'; instances: number; sealers: string[]; latestSealer: string };
+/** mailauth's resolver takes (name, rrtype); only TXT is ever asked (SPF and DMARC are off: Cloudflare's SPF is read from its header). */
+function mailauthResolver(resolveTxt: ResolveTxt) {
+  return async (name: string, rrtype: string): Promise<string[][]> => {
+    if (rrtype.toUpperCase() !== 'TXT') throw Object.assign(new Error('ENODATA'), { code: 'ENODATA' });
+    return resolveTxt(name);
+  };
+}
+
+const keyOf = (value: string | undefined) => (value ?? '').replace(/\s+/g, '');
+
+export interface MessageAuth {
+  dkim: DkimResult[];
+  arc: ArcResult;
+}
+
+export async function authenticateMessage(msg: Message, resolveTxt: ResolveTxt): Promise<MessageAuth> {
+  const out = await authenticate(rawOf(msg), {
+    resolver: mailauthResolver(resolveTxt),
+    disableDmarc: true,
+    disableBimi: true,
+    rejectRsaSha1: true,
+    minBitLength: 1024,
+    maxSignatures: MAX_DKIM_SIGNATURES,
+    mta: 'mtb3a.com',
+  });
+
+  // The signature headers by b=, for the h= list and the l= refusal (mailauth reports the b= it verified).
+  const byB = new Map<string, Record<string, string>>();
+  for (const h of allHeaders(msg, 'dkim-signature')) {
+    const t = parseTags(h.value);
+    byB.set(keyOf(t.b), t);
+  }
+  const dkim: DkimResult[] = [];
+  for (const r of out.dkim.results.slice(0, MAX_DKIM_SIGNATURES)) {
+    const tags = byB.get(keyOf(r.signature)) ?? {};
+    const d = (r.signingDomain ?? tags.d ?? '').toLowerCase();
+    const h = (tags.h ?? '').split(':').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const base = { d, h, ...(r.selector ? { s: r.selector } : {}), ...(r.algo ? { a: r.algo } : {}) };
+    if (tags.l !== undefined) {
+      dkim.push({ ...base, result: 'neutral', reason: 'l= refused' });
+      continue;
+    }
+    const status = r.status.result;
+    const result: DkimResult['result'] = status === 'pass' ? 'pass' : status === 'temperror' || status === 'temperr' ? 'temperror' : 'fail';
+    dkim.push(result === 'pass' ? { ...base, result } : { ...base, result, reason: r.status.comment ?? status });
+  }
+  return { dkim, arc: arcResultOf(msg, out.arc) };
+}
+
+function arcResultOf(msg: Message, arc: AuthenticateResult['arc']): ArcResult {
+  if (!arc) return { result: 'none' };
+  const status = arc.status.result;
+  if (status === 'none') return { result: 'none' };
+  if (status === 'temperror' || status === 'temperr') return { result: 'temperror', reason: arc.status.comment ?? 'temperror' };
+  if (status !== 'pass') return { result: 'fail', reason: arc.status.comment ?? status };
+  // Sealers, oldest first: the d= of each ARC-Seal by instance (mailauth has verified every seal).
+  const byInstance = new Map<number, string>();
+  for (const h of allHeaders(msg, 'arc-seal')) {
+    const t = parseTags(h.value);
+    byInstance.set(Number(t.i), (t.d ?? '').toLowerCase());
+  }
+  const sealers = [...byInstance.entries()].sort((a, b) => a[0] - b[0]).map(([, d]) => d);
+  return { result: 'pass', instances: sealers.length, sealers, latestSealer: sealers[sealers.length - 1] ?? '' };
+}
+
+export async function verifyDkim(msg: Message, resolveTxt: ResolveTxt): Promise<DkimResult[]> {
+  return (await authenticateMessage(msg, resolveTxt)).dkim;
+}
 
 export async function verifyArc(msg: Message, resolveTxt: ResolveTxt): Promise<ArcResult> {
-  const sets: Record<number, { as?: Header; ams?: Header; aar?: Header }> = {};
-  const slots = [
-    ['arc-seal', 'as'],
-    ['arc-message-signature', 'ams'],
-    ['arc-authentication-results', 'aar'],
-  ] as const;
-  for (const [key, slot] of slots) {
-    for (const h of allHeaders(msg, key)) {
-      const i = Number(slot === 'aar' ? /i\s*=\s*(\d+)/.exec(h.value)?.[1] : parseTags(h.value).i);
-      if (!Number.isInteger(i) || i < 1) return { result: 'fail', reason: `bad ${key} instance` };
-      const set = (sets[i] ??= {});
-      if (set[slot]) return { result: 'fail', reason: `duplicate ${key} i=${i}` };
-      set[slot] = h;
-    }
-  }
-  const n = Math.max(0, ...Object.keys(sets).map(Number));
-  if (n === 0) return { result: 'none' };
-  if (n > 50) return { result: 'fail', reason: 'too many' };
-  for (let i = 1; i <= n; i++) if (!sets[i]?.as || !sets[i]?.ams || !sets[i]?.aar) return { result: 'fail', reason: `incomplete set ${i}` };
-  for (let i = 1; i <= n; i++) {
-    const cv = parseTags(sets[i]!.as!.value).cv;
-    if (cv === 'fail' || (i === 1 && cv !== 'none') || (i > 1 && cv !== 'pass')) return { result: 'fail', reason: `cv=${cv} at ${i}` };
-  }
-  const ams = await verifyDkimHeader(msg, sets[n]!.ams!, resolveTxt);
-  if (ams.result !== 'pass') return { result: 'fail', reason: `AMS ${n} ${ams.reason ?? ams.result}` };
-  const sealers: string[] = [];
-  for (let i = n; i >= 1; i--) {
-    const t = parseTags(sets[i]!.as!.value);
-    let data = '';
-    for (let j = 1; j <= i; j++) {
-      const set = sets[j]!;
-      data += canonHeaderRelaxed(set.aar!) + canonHeaderRelaxed(set.ams!);
-      data += j === i ? canonHeaderRelaxed(stripB(set.as!)).replace(/\r\n$/, '') : canonHeaderRelaxed(set.as!);
-    }
-    let key: DkimKey | null;
-    try {
-      key = await getKey(resolveTxt, t.s ?? '', (t.d ?? '').toLowerCase());
-    } catch {
-      return { result: 'temperror', reason: `AS ${i} key` };
-    }
-    if (!key || !verifySig(t.a, key, data, t.b ?? '')) return { result: 'fail', reason: `AS ${i} signature` };
-    sealers.unshift((t.d ?? '').toLowerCase());
-  }
-  return { result: 'pass', instances: n, sealers, latestSealer: sealers[n - 1]! };
+  return (await authenticateMessage(msg, resolveTxt)).arc;
 }
 
 // ---------- DMARC alignment (RFC 7489) ----------
 
-/**
- * Public suffixes with a second level that people register under, for the org-domain cut. The spike's short list,
- * widened to the region's and the big shared-hosting suffixes. Tech debt (filed): swap for the full Public Suffix List
- * (mailauth's) once the dependency is installed. A suffix missing here only ever makes alignment stricter for
- * `<x>.<suffix>` senders except under shared-hosting suffixes, which is why those are listed.
- */
-const MULTI_LEVEL_SUFFIXES: ReadonlySet<string> = new Set([
-  'co.il', 'org.il', 'ac.il', 'net.il', 'gov.il', 'muni.il', 'k12.il',
-  'com.ps', 'org.ps', 'net.ps', 'edu.ps', 'gov.ps',
-  'com.sa', 'org.sa', 'net.sa', 'edu.sa', 'gov.sa',
-  'com.jo', 'org.jo', 'net.jo', 'edu.jo', 'gov.jo',
-  'com.eg', 'org.eg', 'net.eg', 'edu.eg', 'gov.eg',
-  'com.lb', 'org.lb', 'net.lb', 'edu.lb', 'gov.lb',
-  'co.ae', 'com.ae', 'org.ae', 'net.ae', 'gov.ae',
-  'com.qa', 'com.kw', 'com.bh', 'com.om', 'com.tr', 'com.cy',
-  'co.uk', 'org.uk', 'me.uk', 'ltd.uk', 'plc.uk', 'ac.uk', 'gov.uk',
-  'com.au', 'net.au', 'org.au', 'co.nz', 'co.za', 'co.in', 'co.jp', 'com.br', 'com.mx', 'com.cn',
-  'github.io', 'gitlab.io', 'netlify.app', 'vercel.app', 'pages.dev', 'workers.dev', 'herokuapp.com', 'appspot.com', 'web.app', 'firebaseapp.com', 'azurewebsites.net', 'blogspot.com', 'wordpress.com', 'onmicrosoft.com',
-]);
-
+/** The organizational domain, from the full Public Suffix List (ICANN and private sections, as mailauth cuts it). */
 export function orgDomain(domain: string): string {
-  const p = domain.toLowerCase().replace(/\.$/, '').split('.');
-  return MULTI_LEVEL_SUFFIXES.has(p.slice(-2).join('.')) ? p.slice(-3).join('.') : p.slice(-2).join('.');
+  const d = domain.toLowerCase().replace(/\.$/, '');
+  return getDomain(d, TLDTS_OPTS) || d;
 }
 
 export type FromAddress = { address: string; domain: string; error?: undefined } | { error: 'from-count' | 'from-addresses'; address?: undefined; domain?: undefined };

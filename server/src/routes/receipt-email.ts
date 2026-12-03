@@ -14,6 +14,7 @@ import type { Logger } from '../logger.js';
 import { ownedProfilesOf, ownsProfile } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { reconcileSender, targetAccessOf } from '../receipt-email/access.js';
+import { gmailConfirmationViews, type GmailConfirmationBox } from '../receipt-email/gmail-confirmations.js';
 import {
   displaySenderEmail,
   isOwnAddress,
@@ -31,6 +32,7 @@ import {
   PatchReceiptEmailSenderRequestSchema,
   ReceiptEmailArrivalsQuerySchema,
   ReceiptEmailArrivalsSchema,
+  ReceiptEmailGmailConfirmationParamSchema,
   ReceiptEmailQuerySchema,
   ReceiptEmailSchema,
   ReceiptEmailSenderParamSchema,
@@ -55,6 +57,7 @@ import { PERSON } from './security.js';
  *   DELETE /v1/receipt-email/senders/{id}             remove it (never the account email)
  *   POST   /v1/receipt-email/verify                   public: the link's token (from its #fragment), confirms in one tap
  *   GET    /v1/receipt-email/arrivals                 MUT-1073: Recent emails, what each forward added
+ *   DELETE /v1/receipt-email/gmail-confirmations/{id} MUT-1088: dismiss Gmail's forwarding confirmation after the tap
  *
  * EMAIL_RECEIPTS off: every route answers 404 (the dark-launch table). On: a person needs the operator's
  * `email_receipts` feature (stage 2) unless EMAIL_RECEIPTS_ALL_PAID (stage 3), else 404. Adding needs a paid plan on
@@ -73,6 +76,8 @@ export const RECEIPT_EMAIL_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/receipt-email/verify',
   // MUT-1073: Recent emails.
   'GET /v1/receipt-email/arrivals',
+  // MUT-1088: Gmail's forwarding confirmation.
+  'DELETE /v1/receipt-email/gmail-confirmations/:confirmationId',
 ]);
 export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([
   'GET /v1/receipt-email',
@@ -81,6 +86,7 @@ export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> 
   'PATCH /v1/receipt-email/senders/:senderId',
   'DELETE /v1/receipt-email/senders/:senderId',
   'GET /v1/receipt-email/arrivals',
+  'DELETE /v1/receipt-email/gmail-confirmations/:confirmationId',
 ]);
 
 /** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer, Malafat and no plan don't. */
@@ -106,7 +112,7 @@ const ARRIVAL_OUTCOME: Record<InboundEmailOutcome, 'to_review' | 'duplicate' | '
   EXPIRED: 'hold_ended',
   NO_RECEIPT: 'no_receipt',
   NOT_A_PURCHASE: 'not_a_purchase',
-  // MUT-1088 shows these in GET /v1/receipt-email `gmailConfirmations`, never as an arrival with receipts.
+  // Never listed as an arrival (listForUser leaves them out): MUT-1088 shows them in GET /v1/receipt-email `gmailConfirmations`.
   GMAIL_CONFIRMATION: 'no_receipt',
 };
 
@@ -142,6 +148,8 @@ export interface ReceiptEmailRouteOptions {
   verifyMailLimiter: RateLimiter;
   /** The public verify's budget per client address (the sign-in limiter, under its own key). */
   ipLimiter: RateLimiter;
+  /** MUT-1088: opens the sealed Gmail confirmation links for GET. */
+  gmailConfirmations: GmailConfirmationBox;
 }
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -269,7 +277,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
         'Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). ' +
         'Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. ' +
         'Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. ' +
-        '`month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.',
+        '`month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.',
       security: PERSON,
       request: { query: ReceiptEmailQuerySchema },
       responses: {
@@ -314,10 +322,14 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
           maxSenders: SENDERS_PER_ACCOUNT_MAX,
           available: EMAIL_RECEIPT_PLANS.has(facts.plan),
           month: { used: facts.used, cap: facts.cap, resetsOn: resetsOn(usageMonthOf(now)) },
-          // MUT-1073 fills these from the inbound emails; MUT-1088 the Gmail confirmations.
           // MUT-1073: the person's newest forwarded email.
           lastReceivedAt: (await store.inboundEmails.listForUser(user.id, 1))[0]?.receivedAt.toISOString() ?? null,
-          gmailConfirmations: [],
+          // MUT-1088: only for the caller's own verified addresses among those shown.
+          gmailConfirmations: gmailConfirmationViews(
+            await store.inboundEmails.listGmailConfirmations(user.id, now),
+            senders.filter((s) => s.userId === user.id),
+            options.gmailConfirmations,
+          ),
         },
         200,
       );
@@ -526,6 +538,34 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       }
       if (sender.isAccountEmail) throw new ApiError('CONFLICT', 'Your account email can’t be removed; point it at another profile', { reason: 'ACCOUNT_EMAIL' });
       await store.receiptEmailSenders.remove(sender.id);
+      return c.body(null, 204);
+    },
+  );
+
+  // ---- Gmail's forwarding confirmation (MUT-1088) -------------------------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/receipt-email/gmail-confirmations/{confirmationId}',
+      tags: ['Receipts'],
+      summary: 'Dismiss Gmail’s forwarding confirmation (MUT-1088)',
+      description:
+        'After the person opens the link (or types the code in Gmail): it leaves `gmailConfirmations` on every device. We can’t see whether Google confirmed it; the first automatic forward does. ' +
+        'Only your own; 404 for another account’s, one already dismissed or expired, or where receipts by email is off for you. Additive since 1.265.0-mut1088.',
+      security: PERSON,
+      request: { params: ReceiptEmailGmailConfirmationParamSchema },
+      responses: {
+        204: { description: 'Dismissed' },
+        401: errorResponse('Not signed in'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED'),
+        404: errorResponse('No such confirmation for you, or receipts by email is off for you'),
+      },
+    }),
+    async (c) => {
+      const { user } = c.get('identity');
+      await requireDoor(user);
+      if (!(await store.inboundEmails.dismissGmailConfirmation(user.id, c.req.valid('param').confirmationId))) throw new ApiError('NOT_FOUND', 'Not found');
       return c.body(null, 204);
     },
   );

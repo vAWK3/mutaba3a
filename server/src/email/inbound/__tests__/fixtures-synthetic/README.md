@@ -7,3 +7,7 @@ signed Hebrew/Arabic headers as truncated UTF-16 code units, so a byte-exact DKI
 and the ar confirmation). `rfc8463-a3.eml` is RFC 8463 §A.3's independent vector.
 
 Real anonymised samples (spike-1068.md §7) go to `server/test/fixtures/inbound/` and replace these before MUT-1073 merges.
+
+MUT-1088 added `gmail-confirmation-he` (an RFC 2047 Subject and a base64 body), `gmail-confirmation-qp` (quoted-printable,
+a soft break inside the link) and `gmail-confirmation-foreign-link` (Google-signed, link on another host) with
+`.claude/designs/mut-1067/spike-1068/gen-mut1088.mjs`, signed under their own google.com selector `mut1088` (in dns.json).

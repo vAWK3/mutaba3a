@@ -558,10 +558,12 @@ resource "google_cloud_run_v2_service" "api" {
           container_port = 8787
         }
 
+        # MUT-1148: one inbound 25 MiB message needs ~300 MiB (spike §5); Cloud Run's default concurrency of 80 can put
+        # two on an instance, which 512Mi could not hold.
         resources {
           limits = {
             cpu    = "1000m"
-            memory = "512Mi"
+            memory = "1Gi"
           }
           cpu_idle = true
         }

@@ -782,6 +782,12 @@ export const STORE_ACCESS: StoreAccess = {
     listStuck: 'operator',
     deleteOutcomeRowsBefore: 'operator',
     receiptIdsOf: 'sessionOnly',
+    // MUT-1088: the task keeps Gmail's confirmation and the daily job drops expired ones; a person reads and dismisses
+    // their own (keyed by their own id).
+    saveGmailConfirmation: 'operator',
+    listGmailConfirmations: 'sessionOnly',
+    dismissGmailConfirmation: 'sessionOnly',
+    deleteExpiredGmailConfirmations: 'operator',
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.

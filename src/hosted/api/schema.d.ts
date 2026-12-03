@@ -37197,7 +37197,7 @@ export interface paths {
         };
         /**
          * Receipts by email: the address, your addresses and this month’s count (MUT-1072)
-         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.
+         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.
          */
         get: {
             parameters: {
@@ -37637,6 +37637,72 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/receipt-email/gmail-confirmations/{confirmationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss Gmail’s forwarding confirmation (MUT-1088)
+         * @description After the person opens the link (or types the code in Gmail): it leaves `gmailConfirmations` on every device. We can’t see whether Google confirmed it; the first automatic forward does. Only your own; 404 for another account’s, one already dismissed or expired, or where receipts by email is off for you. Additive since 1.265.0-mut1088.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    confirmationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dismissed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such confirmation for you, or receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/receipt-email/verify": {
@@ -39854,7 +39920,7 @@ export interface paths {
         };
         /**
          * The business’s employees, with their checklist progress
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         get: {
             parameters: {
@@ -39899,7 +39965,7 @@ export interface paths {
         put?: never;
         /**
          * Add an employee
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         post: {
             parameters: {
@@ -39978,7 +40044,7 @@ export interface paths {
         };
         /**
          * One employee, with the full ID number and the checklist
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         get: {
             parameters: {
@@ -40025,7 +40091,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an employee
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         delete: {
             parameters: {
@@ -40070,7 +40136,7 @@ export interface paths {
         head?: never;
         /**
          * Edit, end or reopen an employee
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         patch: {
             parameters: {
@@ -40152,7 +40218,7 @@ export interface paths {
         head?: never;
         /**
          * Mark a checklist item Confirmed or Not applicable, or reopen it
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         patch: {
             parameters: {
@@ -40222,7 +40288,7 @@ export interface paths {
         put?: never;
         /**
          * Start uploading a file for a checklist item: a short-lived signed PUT URL
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         post: {
             parameters: {
@@ -40305,7 +40371,7 @@ export interface paths {
         put?: never;
         /**
          * Finish an upload: the item is Uploaded with this file
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         post: {
             parameters: {
@@ -40383,7 +40449,7 @@ export interface paths {
         };
         /**
          * A 60-second signed link to the item’s file
-         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description Owners and co-owners of a business profile (403 NOT_OWNER for a firm’s bookkeeper or submitter). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         get: {
             parameters: {
@@ -40464,7 +40530,7 @@ export interface paths {
         };
         /**
          * The business’s employees, with their checklist progress
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). ID numbers appear as their last 4 only. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         get: {
             parameters: {
@@ -40509,7 +40575,7 @@ export interface paths {
         put?: never;
         /**
          * Add an employee
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The Start-of-job items of the country’s current checklist are copied onto them (and the Leaving items when an end day is given). The ID number is optional; when given it is unique on the profile (409 CONFLICT, details.reason ID_NUMBER_TAKEN) and never returned by this answer. Over the plan’s `employees` limit: 409 PLAN_LIMIT. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         post: {
             parameters: {
@@ -40588,7 +40654,7 @@ export interface paths {
         };
         /**
          * One employee, with the full ID number and the checklist
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The full number is returned here only, and each read is audited (payroll.employee.id_viewed, once per person, employee and UTC day). MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         get: {
             parameters: {
@@ -40635,7 +40701,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an employee
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Soft: the row stays for the audit trail without its ID number; the files stay until the profile is deleted. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         delete: {
             parameters: {
@@ -40680,7 +40746,7 @@ export interface paths {
         head?: never;
         /**
          * Edit, end or reopen an employee
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). An end day ends them (the Leaving items are added the first time); `endOn: null` reopens them (a re-hire keeps the Leaving items as history). `idNumber: null` clears the number. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         patch: {
             parameters: {
@@ -40762,7 +40828,7 @@ export interface paths {
         head?: never;
         /**
          * Mark a checklist item Confirmed or Not applicable, or reopen it
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). CONFIRMED needs a file (409 CONFLICT, details.reason NO_FILE). PENDING reopens it: UPLOADED when it has a file, else PENDING. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         patch: {
             parameters: {
@@ -40832,7 +40898,7 @@ export interface paths {
         put?: never;
         /**
          * Start uploading a file for a checklist item: a short-lived signed PUT URL
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). PDF, JPEG, PNG or HEIC up to 15 MB. PUT the bytes to upload.url with upload.headers, then POST …/uploads/{fileId}/complete. The object key holds ids only. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         post: {
             parameters: {
@@ -40915,7 +40981,7 @@ export interface paths {
         put?: never;
         /**
          * Finish an upload: the item is Uploaded with this file
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). The object must match what was declared (422 UPLOAD_INCOMPLETE / UPLOAD_MISMATCH). The item’s earlier file is kept, deleted, in the audit trail. The file is scanned (MUT-56) before anyone can download it. Repeating it changes nothing. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         post: {
             parameters: {
@@ -40993,7 +41059,7 @@ export interface paths {
         };
         /**
          * A 60-second signed link to the item’s file
-         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.267.0-mut992.
+         * @description An accountant with an ACTIVE grant on the client (else 404; 402 ACCOUNTANT_PLAN_REQUIRED past the free client books). Only once the file is uploaded and scanned clean (422 ATTACHMENT_NOT_READY with details.scanStatus otherwise). Audited: payroll.document.viewed (inline) or payroll.document.downloaded. MUT-992 (ADR-395, ADR-396). Additive since 1.268.0-mut992.
          */
         get: {
             parameters: {
@@ -47023,7 +47089,7 @@ export interface components {
             accountantMessagesPerMonth?: number;
             /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
-            /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992. */
+            /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.268.0-mut992. */
             employees?: number;
         };
         BillingPlanLaunch: {
@@ -47100,7 +47166,7 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
-                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992. */
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.268.0-mut992. */
                     employees?: number;
                 };
             }[];
@@ -49103,7 +49169,7 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
-                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992. */
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.268.0-mut992. */
                     employees?: number;
                 };
                 solo?: {
@@ -49119,7 +49185,7 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
-                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992. */
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.268.0-mut992. */
                     employees?: number;
                 };
                 business?: {
@@ -49135,7 +49201,7 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
-                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992. */
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.268.0-mut992. */
                     employees?: number;
                 };
                 firm?: {
@@ -49151,7 +49217,7 @@ export interface components {
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
-                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992. */
+                    /** @description MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.268.0-mut992. */
                     employees?: number;
                 };
             };
@@ -49600,6 +49666,8 @@ export interface components {
             /** Format: date-time */
             lastReceivedAt: string | null;
             gmailConfirmations: {
+                /** Format: uuid */
+                id: string;
                 email: string;
                 code: string;
                 /** Format: uri */

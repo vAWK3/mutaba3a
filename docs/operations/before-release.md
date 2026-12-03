@@ -415,11 +415,27 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
+## MUT-1139, MUT-1140: inbound mail hardening, and the Cloud Task budget (before `EMAIL_RECEIPTS` goes on)
+- **No migration, no env.** Merge order: MUT-1129, MUT-1088, then this branch (stacked on both). `htmlToText` is now one linear pass (a 280 KB hostile body took 8.7 s); a header block over 300 fields or 128 KiB is refused before anything is read (`REFUSED`, reason `headers_too_many` / `headers_too_large`, counted in the log line, nothing stored).
+- **Release step (Basel, before `EMAIL_RECEIPTS` is turned on in production): size the inbound task's budget.** One 25 MiB message needs about 300 MiB of instance memory (spike §5: the stored bytes, their latin1 copy, the decoded parts). Check, and set on the API service in `main.tf`, before the flag:
+  - **Memory:** the API container is `memory = "512Mi"` (`resources.limits`, main.tf ~L562) with the default request concurrency. Two big messages at once on one instance exceed it. Raise it (1 GiB holds three at once with the API's own ~150 MiB) or cap the instance's concurrent requests, then `terraform apply`.
+  - **Dispatch deadline:** the inbound task is created by `CloudTasksDispatcher` with `READ_DISPATCH_DEADLINE_SECONDS` = 60 s (the OCR read's), not a deadline of its own. A 25 MiB message with several attachments, a body render and the virus scan can pass 60 s; Cloud Tasks then retries and the pipeline's idempotency makes the retry safe but wasteful. Give the inbound path its own deadline of 180 s (the AI read's) or confirm from a 25 MiB QA message that it finishes well under 60 s; the Cloud Run request timeout is 900 s (main.tf ~L544), so the task's deadline is the binding one.
+  - **Check:** send a 25 MiB message (a PDF of 10 MB plus photos) through `POST /admin/v1/dev-inbound` outside production; watch the instance's memory in Cloud Monitoring (peak under 80% of the limit) and that the task finishes once, with no retry in the queue.
+
+## MUT-1088: Gmail automatic forwards and Gmail's forwarding confirmation (API 1.265.0-mut1088, with MUT-1073 and MUT-1129)
+- **No migration** (`inbound_emails.gmailConfirmUrlEnc` and `expiresAt` came with MUT-1073). Merge MUT-1129 first: this branch is stacked on it.
+- **Behind `EMAIL_RECEIPTS`** like the rest of the intake. Gmail automatic forwards (`+caf_` envelope, Cloudflare SPF pass for that domain, ARC sealed by google.com, the user a verified sender) file as AUTO by default; `EMAIL_RECEIPTS_AUTO_FORWARD=false` is the kill switch. Before stage 1, check one real Gmail filter forward (spike §7 sample 7) and one real Gmail confirmation (en, plus the ar/he subjects) against the parser; replace the synthetic fixtures with them.
+- **No new secret:** the confirmation link and code are sealed with a key derived from `SESSION_TOKEN_PEPPER` (own HKDF context). Rotating the pepper hides confirmations still waiting (the person asks Gmail again).
+- **New mail template** `receipt-email-gmail-confirm` to the account email (needs `PORTAL_ORIGIN`; without it no notice is sent). The button opens `/expenses/receipts`; MUT-1075 may point it at the receipts-by-email sheet.
+- **Contract (additive):** `gmailConfirmations[].id`; `DELETE /v1/receipt-email/gmail-confirmations/{id}` (the portal/phone call it after the tap: MUT-1075, MUT-1076). Outlook Redirect and iCloud stay AUTO_UNATTRIBUTABLE (v1).
+- **The daily maintenance job** now also deletes confirmations past 7 days (`rowsDeleted` counts them).
+- **Check (QA, outside production):** `POST /admin/v1/dev-inbound` with `gmail-confirmation-en.eml` for a verified alice@gmail.com → `GET /v1/receipt-email` lists it with code and link, one notice mail; DELETE it → gone. `?from=alice+caf_=receipts=mtb3a.com@gmail.com` with `gmail-filter-forward.eml` → an arrival with mode `auto`.
+
 ## MUT-1073: receipts-by-email intake (API 1.262.0-mut1073, ADR-390)
 - Migration `20261203190000_mut1073_inbound_emails` (additive: `inbound_emails`; `expense_receipts.source` default UPLOAD, `inboundEmailId`). Runs with the server deploy.
 - Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop; the apex MX/SPF of spike-1068.md §3.
 - Cloud Scheduler: `POST /jobs/v1/receipt-email/maintenance` daily (X-Job-Token), e.g. 00:10 Asia/Jerusalem so held mail files right after the month turns.
-- The inbound task rides `READ_QUEUE` (needs `API_ORIGIN`, `READ_INVOKER_SA`); config refuses `EMAIL_RECEIPTS` + `INBOUND_HMAC_SECRET` on production/staging without it. Instance memory: budget ~300 MiB per 25 MiB message (spike §5).
+- The inbound task rides `READ_QUEUE` (needs `API_ORIGIN`, `READ_INVOKER_SA`); config refuses `EMAIL_RECEIPTS` + `INBOUND_HMAC_SECRET` on production/staging without it. Instance memory: budget ~300 MiB per 25 MiB message (spike §5). **MUT-1148:** Terraform raises the API's Cloud Run memory 512Mi -> 1Gi (two concurrent messages fit); the inbound task's own 180 s dispatch deadline is in code. The `terraform apply` is Basel's, on his yes, with the release: the plan must show only `google_cloud_run_v2_service.api` (memory limit, plus the image).
 - Replace the synthetic fixtures with the live samples (spike §7) before release.
 
 ## MUT-1072: receipts-by-email senders (API 1.260.0-mut1072, epic MUT-1067)
@@ -518,7 +534,7 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 - [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
 - [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
 
-## MUT-992: payroll, server (API 1.267.0-mut992, epic MUT-989, ADR-395, ADR-396)
+## MUT-992: payroll, server (API 1.268.0-mut992, epic MUT-989, ADR-395, ADR-396)
 
 - [ ] Server release applies migrations `20261203230000_mut992_payroll_enums` (enum values alone) then `20261203230100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
 - [ ] Terraform creates the `PAYROLL_PII_KEY` secret (`payroll.tf`, generated, `prevent_destroy`) and mounts it; the API refuses to start on production or staging with `PAYROLL` on and no key.

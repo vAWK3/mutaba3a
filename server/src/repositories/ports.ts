@@ -7740,7 +7740,7 @@ export interface InboundEmailRepository {
   file(input: FileInboundEmailInput, at: Date): Promise<FileInboundEmailResult>;
   /** A conditional outcome change (HELD, DUPLICATE, EXPIRED, …); null when the row isn't in a `from` outcome. */
   settle(id: string, change: SettleInboundEmail, at: Date): Promise<InboundEmailRecord | null>;
-  /** Recent emails: this person's rows, newest first. */
+  /** Recent emails: this person's rows, newest first (never a GMAIL_CONFIRMATION row: those are `listGmailConfirmations`). */
   listForUser(userId: string, limit: number): Promise<InboundEmailRecord[]>;
   /** OVER_CAP rows not yet expired (`heldUntil > now`), oldest first; one payer's (`subjectKey`) or everyone's. */
   listHeld(scope: { subjectKey?: string }, now: Date, limit: number): Promise<InboundEmailRecord[]>;
@@ -7752,6 +7752,41 @@ export interface InboundEmailRepository {
   deleteOutcomeRowsBefore(before: Date): Promise<number>;
   /** The live receipts filed from each email, oldest first. */
   receiptIdsOf(ids: readonly string[]): Promise<Map<string, string[]>>;
+  /**
+   * MUT-1088: keeps Gmail's forwarding confirmation as a GMAIL_CONFIRMATION row (the link sealed, `expiresAt` 7 days on).
+   * One per Message-ID per profile: `exists` for a provider retry, so the notice goes once.
+   */
+  saveGmailConfirmation(input: NewGmailConfirmation, at: Date): Promise<'created' | 'exists'>;
+  /** MUT-1088: this person's confirmations not yet expired (`expiresAt > now`), newest first. */
+  listGmailConfirmations(userId: string, now: Date): Promise<GmailConfirmationRecord[]>;
+  /** MUT-1088: deletes one of this person's confirmations (dismissed after the tap); false when it isn't theirs or is gone. */
+  dismissGmailConfirmation(userId: string, id: string): Promise<boolean>;
+  /** MUT-1088: deletes confirmations whose 7 days ended (the sealed link goes with them). */
+  deleteExpiredGmailConfirmations(now: Date): Promise<number>;
+}
+
+/** MUT-1088: Gmail's forwarding confirmation for a verified sender, as stored. */
+export interface NewGmailConfirmation {
+  /** The quarantine id the webhook gave the mail. */
+  id: string;
+  userId: string;
+  organizationId: string;
+  senderId: string;
+  messageIdHash: string;
+  subjectKey: string;
+  /** TokenBox-sealed JSON `{code, url}` (receipt-email/gmail-confirmations.ts); never stored in the clear. */
+  sealed: string;
+  expiresAt: Date;
+  receivedAt: Date;
+}
+
+export interface GmailConfirmationRecord {
+  id: string;
+  userId: string;
+  senderId: string | null;
+  sealed: string;
+  expiresAt: Date;
+  receivedAt: Date;
 }
 
 // ---- MUT-980 (epic MUT-977): accountant message templates ----

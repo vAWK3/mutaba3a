@@ -290,7 +290,7 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
-    // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.267.0-mut992.
+    // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.268.0-mut992.
     actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK']),
     actorId: z.string().nullable(),
     action: z.string(),
@@ -672,7 +672,7 @@ const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'M
 const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
 
 /** MUT-992: active employees per business profile (LIMIT_MAX on every plan while payroll is open to all). */
-const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.267.0-mut992.' });
+const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.268.0-mut992.' });
 
 /** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
 const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
@@ -7618,8 +7618,12 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
-    /** Gmail's forwarding confirmations waiting for you (MUT-1088); empty until then. */
-    gmailConfirmations: z.array(z.object({ email: z.string(), code: z.string(), url: z.string().url(), expiresAt: z.string().datetime() })),
+    /**
+     * MUT-1088: Gmail asks you to confirm forwarding from one of your verified addresses (newest per address, until it
+     * expires 7 days after it arrived). Show `url` (a Google link: open it in the browser) and `code` (Gmail also takes it
+     * in Settings, Forwarding); after the tap, DELETE /v1/receipt-email/gmail-confirmations/{id}. Only your own.
+     */
+    gmailConfirmations: z.array(z.object({ id: uuid, email: z.string(), code: z.string(), url: z.string().url(), expiresAt: z.string().datetime() })),
   })
   .openapi('ReceiptEmail');
 
@@ -7671,6 +7675,8 @@ export const AddReceiptEmailSenderRequestSchema = z
   .openapi('AddReceiptEmailSenderRequest');
 
 export const PatchReceiptEmailSenderRequestSchema = z.object({ profileId: z.string().uuid() }).openapi('PatchReceiptEmailSenderRequest');
+
+export const ReceiptEmailGmailConfirmationParamSchema = z.object({ confirmationId: z.string().uuid().openapi({ param: { name: 'confirmationId', in: 'path' } }) });
 
 export const ReceiptEmailSenderParamSchema = z.object({ senderId: z.string().uuid().openapi({ param: { name: 'senderId', in: 'path' } }) });
 

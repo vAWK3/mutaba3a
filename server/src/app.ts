@@ -80,6 +80,7 @@ import { comebackMailRoutes } from './routes/comeback-mail.js';
 import { MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, monthlySummaryMailRoutes } from './routes/monthly-summary-mail.js';
 import { GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, getStartedRoutes } from './routes/get-started.js';
 import { RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, receiptAiRoutes } from './routes/receipt-ai.js';
+import { GmailConfirmationBox } from './receipt-email/gmail-confirmations.js';
 import { EMAIL_RECEIPTS_OFF, RECEIPT_EMAIL_ENDPOINTS, RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, receiptEmailRoutes, type EmailReceiptsConfig } from './routes/receipt-email.js';
 import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/senders.js';
 import { DEV_INBOUND_PATH, INBOUND_ENDPOINTS, INBOUND_JOB_PATH, INBOUND_WEBHOOK_POLICY, receiptEmailInboundRoutes, type InboundDispatcher } from './routes/receipt-email-inbound.js';
@@ -437,8 +438,10 @@ export interface AppDependencies {
     secret: string | null;
     dispatcher: InboundDispatcher | null;
     verifier?: ReadJobVerifier | null;
-    /** MUT-1088: Gmail automatic forwards. Default off. */
+    /** MUT-1088: Gmail automatic forwards (EMAIL_RECEIPTS_AUTO_FORWARD). Default on; only behind EMAIL_RECEIPTS. */
     autoForward?: boolean;
+    /** MUT-1088: the key Gmail's confirmation links are sealed with. Default: derived from the session pepper. */
+    gmailConfirmationSecret?: string;
     /** Default: the system resolver with a 5 s deadline. Tests pin keys. */
     resolveTxt?: ResolveTxt;
     /** Production: dev-inbound is never mounted. */
@@ -446,6 +449,8 @@ export interface AppDependencies {
     ipLimiter?: RateLimiter;
     /** Default `<PORTAL_ORIGIN>/plans`. */
     plansLink?: string;
+    /** MUT-1088: the Gmail notice's button. Default `<PORTAL_ORIGIN>/expenses/receipts`. */
+    receiptsLink?: string;
     /** Test seam for the body-only PDF. */
     renderBody?: (subject: string | null, text: string) => Promise<Uint8Array>;
   };
@@ -596,7 +601,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.267.0-mut992';
+export const API_VERSION = '1.268.0-mut992';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1061,12 +1066,16 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.com's intake, on the unguarded store (a job acts for no principal).
   // Always mounted, like the Resend webhook: unconfigured, the webhook and its jobs answer 503 (404 while the flag is off).
   const inbound = deps.inboundEmail ?? { secret: null, dispatcher: null, production: true };
+  // MUT-1088: one box for the intake (seals) and GET /v1/receipt-email (opens).
+  const gmailConfirmations = new GmailConfirmationBox(inbound.gmailConfirmationSecret ?? `pepper:${sessions.pepper}`);
   const inboundPipeline: Omit<InboundPipelineDeps, 'storage'> = {
     store: deps.store,
     resolveTxt: inbound.resolveTxt ?? systemResolver(),
     config: emailReceipts,
     accountantAccess,
-    autoForward: inbound.autoForward ?? false,
+    autoForward: inbound.autoForward ?? true,
+    gmailConfirmations,
+    receiptsLink: inbound.receiptsLink ?? (sessions.portalOrigin ? `${sessions.portalOrigin.replace(/\/+$/, '')}/expenses/receipts` : null),
     reading: receiptReader,
     mailer,
     plansLink: inbound.plansLink ?? (sessions.portalOrigin ? `${sessions.portalOrigin.replace(/\/+$/, '')}/plans` : null),
@@ -1277,6 +1286,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantAccess,
       mailer,
       logger: deps.logger,
+      gmailConfirmations,
       addLimiter: deps.receiptSenderAddLimiter ?? new SlidingWindowRateLimiter(SENDER_ADD_POLICY.perUserPerHour, 3_600_000),
       verifyMailLimiter: deps.receiptSenderVerifyMailLimiter ?? new SlidingWindowRateLimiter(SENDER_VERIFY_MAIL_POLICY.perAddressPerDay, 24 * 3_600_000),
       ipLimiter: signInIpLimiter,
