@@ -467,6 +467,11 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-1005: daily check-in dashboard
 
 - [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
+
+## MUT-1116: privacy policy for the consent engine
+
+- [ ] The new `usageAnalytics` paragraph, the push-token lines (`mobile`, `sharing`) and the "Last updated December 3, 2026" date wait for Basel's approval (Epic Inbox, MUT-1116). Web release first: this must be live (`web-v*`) before MUT-1112's API deploy (`GET/PUT /v1/me/consents`) reaches production.
+
 ## MUT-603: reporting rhythm, period status, soft asks, reminder preferences (API 1.244.0-mut603, ADR-382, ADR-383)
 
 - Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.

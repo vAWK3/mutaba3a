@@ -63,7 +63,8 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
      fresh ID that can't be linked to the old one.
    - The only other stored values are the opt-in choice, the "already asked" flag and the
      phone's "first open already sent" flag. All three are cleared on sign-out or account
-     switch.
+     switch. They are a cache (MUT-1110): the answer itself lives on the server, with the account
+     (rule 6), and the next sign-in reads it back.
 4. **Off by default, and the SDK doesn't start before consent.** On the portal and the phone,
    the SDK isn't initialised until the person opts in, so not even feature-flag or
    remote-config requests are made. Feature flags and remote config stay off afterwards too.
@@ -81,11 +82,21 @@ Errors and crashes go to Sentry (epic MUT-146), never to PostHog.
 
    On a phone that is offline, the queue waits for the next connection, and nothing new is
    captured meanwhile. Tests prove this order (MUT-155, MUT-157).
-6. **An accepted "yes" is kept for good on the browser (ADR-301).** Signing out or switching account
-   keeps it with its random ID, sends nothing for the signed-out page, and the next sign-in counts
-   again without asking. Declining the first-run question is not kept: it is asked again next time.
-   A deliberate "off" from You › App is kept for that person, and signing out or another account
-   clears it with the ID. The phone keeps its own rule until the phone follows (Flutter repo).
+6. **The answer lives on the server, with the account (MUT-1110, ADR-382; replaces ADR-301's
+   browser-only "yes").** The consent catalog's `usage_analytics` entry (person scope,
+   `docs/consent/README.md`) is stored as one row per person: version of the question, choice,
+   where (`ios`, `android`, `portal`), source (`prompt`, `settings`, `legacy`) and when. Every device
+   reads it from `GET /v1/me` `consents` and asks only when `ask` is true; a launch without that
+   answer (offline, server error) does not ask. The device keeps a cache that only sets the analytics
+   status; signing out still clears the cache, the random install ID and the flags (rule 3), and the
+   next sign-in restores the answer without asking.
+   - A yes is never asked again. A no to the current version is final. A no from Settings or the account
+     menu (`source: settings`) is final under any version. A no from the ask itself (`prompt`), or one a
+     device kept from before the engine (`legacy`), is asked once more when the question's version
+     changes (`shouldAsk`, `server/src/consent/rules.ts`).
+   - Answers to the ask itself are also counted anonymously per version and surface
+     (`consent_counts`: no person, no time; the operator view hides counts under 5). Nothing is sent to
+     PostHog before a yes, and the answer on the server is never an event or a PostHog property.
 7. **SDK features off:**
    - autocapture, including exception autocapture
    - session replay, heatmaps and surveys
@@ -139,13 +150,17 @@ Four events, epic MUT-579. PostHog carries the top of the funnel only: the hoste
 
 ## Opt-in experience (portal and phone)
 
-- **Ask once per signed-in person.** On the phone, ask after sign-in. On the portal, ask on the
-  first visit after sign-in. Two equal buttons: turn it on, or not now. "Not now" means off; that
-  person isn't asked again on that device until they sign out.
+- **Ask once per person, not per device (MUT-1110).** The engine's ask (`usage_analytics`) opens
+  when the server's answer says `ask`: on the phone after sign-in, on the portal on Home. Two buttons
+  of equal weight, «مشاركة» / «عدم المشاركة»; either one is the answer, kept with the account, so no
+  other device asks. Re-ask rules: rule 6.
 - **A toggle with the same label** as the turn-on button changes it at any time: in Settings on
   the phone, and in the account menu on the portal, which has no Settings page. The policy
   wording names those two places.
-- **Suggested copy**, so the portal and the phone read the same:
+- **Copy:** the consent catalog (`server/src/consent/catalog.json`, string ids only) and
+  `.claude/designs/mut-1110/copy-deck.md` are the source for the ask. The table below is the
+  pre-engine copy, kept as history.
+- **Suggested copy (before MUT-1110)**, so the portal and the phone read the same:
 
 | | English | Arabic |
 |---|---|---|
@@ -237,6 +252,19 @@ the opening paragraph, then each live surface's sentence, then the closing parag
 
 - EN: "The website also sends the anonymous visit counts described under "Anonymous usage counts" to PostHog."
 - AR: «ويرسل الموقع أيضًا إحصاءات الزيارات المجهولة الموضّحة في قسم «إحصاءات استخدام مجهولة» إلى PostHog.»
+
+### Consent engine (MUT-1116, epic MUT-1110)
+
+The policy's `usageAnalytics` section now opens with one paragraph for the portal and both apps: the
+answer (yes or no), the version of the question, where it was given and when are kept with the account
+so other devices don't ask again; a yes is never asked again; a no to the question is asked once more
+only if its meaning changes; a no set in Settings or the account menu is final; answers are counted
+per version without the account or the time; the notes carry only the random ID and start after a yes.
+The per-surface "asks you once" sentences below are replaced by "If you share from …". The `mobile`
+section adds the push token (kept with the account while signed in on that phone, used only for
+notifications that carry a count, removed on sign-out, account closing or an invalid token) and
+`sharing` names Firebase Cloud Messaging (Google) and Apple's push service. Wording pending Basel's
+approval. Changing what an ask means is a new catalog version: re-read this section.
 
 ### Hosted portal (MUT-155)
 
