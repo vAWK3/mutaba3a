@@ -1,0 +1,11 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=bob.example; dmarc=pass header.from=gmail.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=ao/9DE6fyWkSwHaqLaoc3KVRF2+kVyt4ErqoZzrxgA0=; b=ZAYxmjmf2J31uuwmvueasJ7WsGbbssDvDXpphEqjgx1N+EkaKWEJ3h3VTeQ0boMrVf7M7/ZvAtle3S4btmxrXtn5sLP+GbM8bz7+rQq3SVjn02cAYtQTi53euPYCMFnsbFC2rcEO8AhmDIT0ywOmj7fl4iq4jO9XwJ5n1TvUJRpMks9yq7laVdDLiRFIfOsWGsHwsSzmP1Jip1/RD7YjnGjBpau1pUwGbZYl+K0WmXX3mLEmwNH/0NQod3ueq0bD8lh9izXWNWtfYW7WPAOkDqqnmOPNQCxGf2rQxIzWL3VB76hBx392CC2PRLXLVhKR74tEf2+LjqJUBWrm/wsWIQ==
+From: Alice <alice@gmail.com>
+To: bob@bob.example
+Subject: lunch?
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <9abf2304-d719-4774-9fc2-006e28a84747@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+see you at 1

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, malafatFirm, office, FIRM } from '../../support/portal';
 import { FakeApi, STORAGE, allocation, attachment, payment, project, receivable, apiError } from '../../support/portalApi';
@@ -119,6 +120,42 @@ test('Payments lists what was received, and a row opens to show which receivable
     await page.getByLabel('Received from').fill('2026-10-01');
     await expect(page).toHaveURL(/receivedFrom=2026-10-01/);
     await expect.poll(() => api.last('GET', /^\/v1\/payments$/)?.query.get('receivedAfter')).toBe('2026-10-01');
+  });
+});
+
+/** MUT-56: Documents with one file in each malware-scan state; only a CLEAN file offers Download. */
+async function openDocumentsWith(page: Page, files: ReturnType<typeof attachment>[]) {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2, attachments: files });
+  await api.open(page, `/p/${OFFICE_A}/documents`);
+  return page.getByRole('table', { name: 'Documents' });
+}
+
+test('A file still being checked for malware says so and offers no Download until it is clean', { tag: '@portal.ledger.documents-checking' }, async ({ page, step }) => {
+  await step('Open Documents with one clean file and one waiting for its check', async () => {
+    const table = await openDocumentsWith(page, [
+      attachment(1, { filename: 'clean.pdf', customerId: C1, scanStatus: 'CLEAN' }),
+      attachment(2, { filename: 'waiting.pdf', customerId: C2, scanStatus: 'PENDING' }),
+    ]);
+    await expect(table.getByRole('row', { name: /waiting\.pdf/ })).toContainText('Checking this file…');
+    await expect(table.getByRole('button', { name: 'Download waiting.pdf' })).toHaveCount(0);
+    await expect(table.getByRole('row', { name: /clean\.pdf/ })).not.toContainText('Checking this file…');
+    await expect(table.getByRole('button', { name: 'Download clean.pdf' })).toBeVisible();
+  });
+});
+
+test('A file the malware scan blocked says so and offers no Download', { tag: '@portal.ledger.documents-blocked' }, async ({ page, step }) => {
+  await step('Open Documents with a blocked file', async () => {
+    const table = await openDocumentsWith(page, [attachment(1, { filename: 'bad.pdf', customerId: C1, scanStatus: 'INFECTED' })]);
+    await expect(table.getByRole('row', { name: /bad\.pdf/ })).toContainText('Blocked: this file may be harmful');
+    await expect(table.getByRole('button', { name: 'Download bad.pdf' })).toHaveCount(0);
+  });
+});
+
+test('A file that could not be checked says so and offers no Download', { tag: '@portal.ledger.documents-check-failed' }, async ({ page, step }) => {
+  await step('Open Documents with a file whose check failed', async () => {
+    const table = await openDocumentsWith(page, [attachment(1, { filename: 'odd.pdf', customerId: C1, scanStatus: 'FAILED' })]);
+    await expect(table.getByRole('row', { name: /odd\.pdf/ })).toContainText("We couldn't check this file");
+    await expect(table.getByRole('button', { name: 'Download odd.pdf' })).toHaveCount(0);
   });
 });
 

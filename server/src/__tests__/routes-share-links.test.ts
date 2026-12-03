@@ -19,6 +19,7 @@ import {
   unlock,
   viewerOf,
 } from './helpers/share-links.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-560 (ADR-247): an owner shares a period of one profile through a link and a PIN; whoever holds both reads that
@@ -518,6 +519,7 @@ describe('8. reads (MUT-560)', () => {
       const started = await read(await h.app.request(`/v1/expenses/${expense.id}/receipts`, json({ filename: 'cafe.jpg', mimeType: 'image/jpeg', sizeBytes: 2048 }, owner.on(on))));
       storage.put(keyOf(started.upload.url), { sizeBytes: 2048, contentType: 'image/jpeg' });
       expect((await h.app.request(`/v1/expenses/${expense.id}/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: owner.on(on) })).status).toBe(200);
+      await scanAll(h.store, storage);
       return expense;
     }
     const inRange = await withReceipt(profileId, '2026-10-10', 'in range');

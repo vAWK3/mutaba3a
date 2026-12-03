@@ -188,7 +188,7 @@ export function payment(
 }
 export type StubPayment = ReturnType<typeof payment>;
 
-export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; sizeBytes?: number }) {
+export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 'RECEIPT' | 'OTHER'; customerId?: string | null; invoiceNumber?: string | null; ready?: boolean; sizeBytes?: number; scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED' }) {
   return {
     id: uid(0xe, n),
     kind: a.kind ?? 'INVOICE',
@@ -204,6 +204,8 @@ export function attachment(n: number, a: { filename: string; kind?: 'INVOICE' | 
     uploadedByKeyId: null,
     createdAt: STAMP,
     completedAt: a.ready === false ? null : STAMP,
+    // MUT-56: absent = the fixtures from before the scan, which the portal treats as downloadable.
+    ...(a.scanStatus ? { scanStatus: a.scanStatus } : {}),
   };
 }
 
@@ -222,6 +224,8 @@ interface StubReceipt {
   mimeType: string;
   sizeBytes: number;
   status: 'PENDING_UPLOAD' | 'READY';
+  /** MUT-56: the malware scan; absent = not scanned (the portal offers Download). */
+  scanStatus?: 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED';
   uploadedByUserId: string;
   createdAt: string;
   completedAt: string | null;

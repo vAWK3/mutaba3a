@@ -51,3 +51,17 @@ features:
     expect:
       - Both tickets are minted with the viewer token; the receipts' size shows
       - The receipts' ticket and the viewer token are posted to the stream
+  - id: download-refused
+    title: A download the stream refuses brings the person back to the unlocked link with the existing message, no PIN asked again (MUT-578)
+    tier: secondary
+    tickets: [MUT-578]
+    paths:
+      - server/src/routes/period-downloads.ts
+      - src/hosted/data/periodDownload.ts
+      - src/hosted/components/PeriodDownloads.tsx
+    steps:
+      - Open the link, enter the PIN, press Download and then Receipts (zip) while the stream refuses the post
+    expect:
+      - The page comes back as the unlocked link, not the PIN step and not "link no longer available"
+      - The Download panel is open and the receipts' line says "Downloads aren't available right now."
+      - The fragment is gone from the address bar
