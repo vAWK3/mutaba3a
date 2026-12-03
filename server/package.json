@@ -85,6 +85,7 @@
     "backfill:personal-categories": "tsx src/scripts/backfill-personal-expense-categories.ts",
     "backfill:vendors": "tsx src/scripts/backfill-vendors.ts",
     "receipts:reread": "tsx src/scripts/receipts-reread.ts",
+    "books-check:bench": "tsx src/scripts/books-check-bench.ts",
     "receipts:hash-backfill": "tsx src/scripts/receipts-hash-backfill.ts",
     "post-roll": "tsx src/scripts/post-roll.ts",
     "pre-roll": "tsx src/scripts/pre-roll.ts",
