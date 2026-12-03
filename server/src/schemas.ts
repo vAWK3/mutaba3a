@@ -5957,6 +5957,7 @@ export const PeriodDownloadStreamRequestSchema = z
   .object({
     ticket: z.string().max(2048),
     viewerToken: z.string().max(256).optional().openapi({ description: 'A share link’s download: the viewer token its ticket was minted with.' }),
+    returnTo: z.string().max(512).optional().openapi({ description: 'Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path.' }),
   })
   .openapi('PeriodDownloadStreamRequest');
 

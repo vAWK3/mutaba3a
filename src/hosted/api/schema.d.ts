@@ -20180,6 +20180,13 @@ export interface paths {
                         "application/zip": string;
                     };
                 };
+                /** @description A form post with a valid returnTo that was refused: back to that page with #download-error=UNAVAILABLE, BUSY&retry=<minutes> or FAILED (MUT-578) */
+                303: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description NOT_FOUND, details.reason DOWNLOAD_UNAVAILABLE */
                 404: {
                     headers: {
@@ -39822,6 +39829,8 @@ export interface components {
             ticket: string;
             /** @description A share link’s download: the viewer token its ticket was minted with. */
             viewerToken?: string;
+            /** @description Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path. */
+            returnTo?: string;
         };
         StatementPdfRequest: {
             /**
