@@ -1809,6 +1809,43 @@ const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
   }),
 };
 
+/**
+ * MUT-981 (epic MUT-977; deck: ux.md `email.subject`, `email.off`): a message from the person's accountant. The
+ * accountant's own words are the body, one paragraph per line, escaped by the frame. The footer mutes only this
+ * accountant, by email; the app keeps every message.
+ */
+const PREVIEW_CHARS = 90;
+const previewOf = (lines: readonly string[]) => {
+  const first = lines.find((l) => l.trim().length > 0) ?? '';
+  return first.length > PREVIEW_CHARS ? `${first.slice(0, PREVIEW_CHARS - 1)}…` : first;
+};
+const accountantMessage: Copy<'accountant-message'> = {
+  ar: ({ accountantName, lines, link, offLink }) => ({
+    subject: `رسالة من ${accountantName}`,
+    preheader: previewOf(lines),
+    headline: `رسالة من ${accountantName}`,
+    intro: lines.map((line) => [line]),
+    action: { label: 'افتح الرسالة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ accountantName, lines, link, offLink }) => ({
+    subject: `A message from ${accountantName}`,
+    preheader: previewOf(lines),
+    headline: `A message from ${accountantName}`,
+    intro: lines.map((line) => [line]),
+    action: { label: 'Open the message', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ accountantName, lines, link, offLink }) => ({
+    subject: `הודעה מ${accountantName}`,
+    preheader: previewOf(lines),
+    headline: `הודעה מ${accountantName}`,
+    intro: lines.map((line) => [line]),
+    action: { label: 'פתיחת ההודעה', href: link },
+    optOut: { text: '', label: 'הפסקת המיילים האלה', href: offLink, after: '' },
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1850,4 +1887,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'daily-checkin': dailyCheckin,
   'receipt-email-cap-reached': receiptEmailCapReached,
   'receipt-email-no-plan': receiptEmailNoPlan,
+  'accountant-message': accountantMessage,
 };

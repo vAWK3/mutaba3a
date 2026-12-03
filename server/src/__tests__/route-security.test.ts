@@ -223,6 +223,18 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/message-settings',
   'PUT /v1/clients/message-settings',
   'POST /v1/clients/messages/preview',
+  // MUT-981 (epic MUT-977): sending, the client's own messages and the mutes (session-only, no profile).
+  'POST /v1/clients/messages/recipients',
+  'POST /v1/clients/messages',
+  'GET /v1/clients/messages',
+  'GET /v1/clients/messages/{id}',
+  'POST /v1/clients/messages/{id}/cancel',
+  'POST /v1/clients/messages/{id}/messages/{messageId}/retry',
+  'GET /v1/me/accountant-messages',
+  'GET /v1/me/accountant-messages/{id}',
+  'POST /v1/me/accountant-messages/{id}/read',
+  'GET /v1/me/accountant-message-mutes',
+  'PUT /v1/me/accountant-message-mutes/{accountantUserId}',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
@@ -525,6 +537,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/sessions/two-factor', 'POST /v1/device-sessions/two-factor', 'POST /v1/two-factor/email-code', 'POST /v1/account-setup/two-factor',
   // MUT-765: a provisioned link's claim code (the link token in the body).
   'POST /v1/account-setup/claim-code',
+  // MUT-981: an accountant message's mute page and its one-click unsubscribe (the signed token is the credential).
+  'POST /v1/mail-preferences/accountant-messages', 'POST /v1/mail-preferences/accountant-messages/unsubscribe',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
   // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).

@@ -672,16 +672,17 @@ const MembersLimitSchema = z.number().int().optional().openapi({ description: 'M
 
 /** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
 const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
+const AccountantMessagesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-981: client books an accountant\'s messages reach a month, a hard cap. Additive since 1.266.0-mut981.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, members: MembersLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'members']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'members']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -787,7 +788,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, members: MembersLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema }),
       }),
     ),
   })
@@ -1953,6 +1954,8 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
+    /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
+    unreadAccountantMessages: z.number().int().optional(),
     /**
      * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
      * /v1/me/consents returns them, so a client decides on its launch read. Absent under a delegated token. Additive
@@ -6691,7 +6694,7 @@ export const IssueDueRequestSchema = z
  */
 export const PlanLimitDetailsSchema = z
   .object({
-    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members']),
+    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
     plan: z.string(),
     nextPlan: z.enum(['solo', 'business', 'firm']).nullable(),
     canUpgrade: z.boolean(),
@@ -6784,8 +6787,8 @@ const UsageMonthQuery = z
 
 const UsageMeterViewSchema = z
   .object({
-    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). */
-    meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts']),
+    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). MUT-981: `acct_messages`, client books an accountant's messages reached (additive since 1.266.0-mut981). */
+    meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts', 'acct_messages']),
     used: z.number().int().nonnegative(),
     limit: z.number().int().nonnegative().nullable(),
     level: z.enum(['ok', 'near', 'nudge', 'at_cap']),
@@ -6888,6 +6891,8 @@ export const UsagePruneSummarySchema = z
     deleted: z.object({ events: z.number().int(), counters: z.number().int(), routes: z.number().int() }),
     before: z.object({ eventsMonth: z.string(), countersMonth: z.string(), routesDay: z.string() }),
     retention: z.object({ eventMonths: z.number().int(), counterMonths: z.number().int(), routeDays: z.number().int() }),
+    /** MUT-981: accountant message sends and their deliveries older than the same 13 months (the messages clients read stay). Additive since 1.266.0-mut981. */
+    accountantMessages: z.object({ sends: z.number().int(), deliveries: z.number().int() }).optional(),
   })
   .openapi('UsagePruneSummary');
 
@@ -7744,3 +7749,169 @@ export const PreviewMessageResponseSchema = z
     missing: z.array(z.enum(['clientName', 'businessName', 'accountantName', 'officeName', 'vatPeriod', 'vatDueDate'])).openapi({ description: 'The variables this client has no value for; each was dropped from `text`.' }),
   })
   .openapi('PreviewMessageResponse');
+
+// ---- MUT-981 (epic MUT-977): sending accountant messages, the client's messages and mutes ----
+
+const MessageVariableName = z.enum(['clientName', 'businessName', 'accountantName', 'officeName', 'vatPeriod', 'vatDueDate']);
+const MessageLocaleSchema = z.enum(['ar', 'en', 'he']);
+
+export const MessageFilterSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('all') }),
+    z.object({ kind: z.literal('pick'), profileIds: z.array(z.string().uuid()).min(1).max(500) }),
+    z.object({ kind: z.literal('vatPeriod'), periodKind: z.enum(['MONTHLY', 'BIMONTHLY', 'YEARLY']) }),
+    z.object({ kind: z.literal('noReceipts') }),
+  ])
+  .openapi('MessageFilter', {
+    description:
+      'MUT-981: who gets the message, from your readable client books (what GET /v1/clients lists as active and not locked): `all`; `pick` (these client books); `vatPeriod` (those filing monthly, two-monthly or yearly); `noReceipts` (those whose current VAT period is neither done by the client nor confirmed by you, MUT-782). Stored with the send as given.',
+  });
+
+export const MessageContentSchema = z
+  .object({
+    templateId: z.string().uuid().optional(),
+    version: z.number().int().min(1).optional().openapi({ description: 'With templateId: a past version (default: the current one).' }),
+    bodies: MessageBodiesSchema.optional(),
+  })
+  .openapi('MessageContent', { description: 'MUT-981: one of your templates (`templateId`, `version`) or a one-off message (`bodies`); exactly one of the two.' });
+
+export const MessageRecipientsRequestSchema = z
+  .object({
+    filter: MessageFilterSchema,
+    message: MessageContentSchema.optional().openapi({ description: 'With a message, each row lists the variables its client has no value for.' }),
+    scheduledFor: z.string().datetime().optional().openapi({ description: 'The time it would go out (default now): cadence and variables are read at it.' }),
+  })
+  .openapi('MessageRecipientsRequest');
+
+export const MessageRecipientSchema = z
+  .object({
+    profileId: z.string().uuid(),
+    name: z.string(),
+    locale: MessageLocaleSchema.openapi({ description: 'The language the (first) owner reads it in.' }),
+    missing: z.array(MessageVariableName),
+    channels: z.array(z.enum(['app', 'push', 'email'])).openapi({ description: 'Where the (first) owner gets it: always the app; push with a phone; email with no phone or an unclaimed account, unless muted.' }),
+    excluded: z.enum(['CADENCE_DAY', 'CADENCE_WEEK']).nullable().openapi({ description: 'Left out: you already message this client book once that day, or 3 times that week (Sunday to Saturday).' }),
+  })
+  .openapi('MessageRecipient');
+
+export const MessageCapSchema = z
+  .object({
+    used: z.number().int().openapi({ description: 'Client books your messages reached this month.' }),
+    scheduledThisMonth: z.number().int().openapi({ description: 'Client books your scheduled sends will reach this month.' }),
+    limit: z.number().int().nullable().openapi({ description: 'Your plan\'s monthly limit; null = none.' }),
+    after: z.number().int().openapi({ description: 'used + scheduledThisMonth + count.' }),
+  })
+  .openapi('MessageCap');
+
+export const MessageRecipientsResponseSchema = z
+  .object({
+    count: z.number().int().openapi({ description: 'The client books it goes to (rows not excluded). The send compares its own list with the ids you confirm.' }),
+    recipients: z.array(MessageRecipientSchema),
+    cap: MessageCapSchema,
+  })
+  .openapi('MessageRecipients');
+
+export const CreateMessageSendRequestSchema = z
+  .object({
+    message: MessageContentSchema,
+    filter: MessageFilterSchema,
+    confirmedIds: z.array(z.string().uuid()).max(500).openapi({ description: 'The client books Check showed (not excluded). If the list now differs: 409 RECIPIENTS_CHANGED.' }),
+    sendAnyway: z.array(z.string().uuid()).max(500).default([]).openapi({ description: 'Client books with a missing variable that go anyway; any other with one is left out.' }),
+    scheduledFor: z.string().datetime().optional().openapi({ description: 'Absent = now. 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS), not in the past (422 PAST).' }),
+    whatsapp: z.boolean().default(false).openapi({ description: 'MUT-988 (not yet): also on WhatsApp. Stored; nothing is sent on it yet.' }),
+  })
+  .openapi('CreateMessageSendRequest');
+
+export const MessageSendSchema = z
+  .object({
+    id: z.string().uuid(),
+    status: z.enum(['SCHEDULED', 'SENDING', 'SENT', 'CANCELLED', 'FAILED']),
+    failedReason: z.enum(['CAPPED']).nullable(),
+    templateId: z.string().uuid().nullable(),
+    templateVersion: z.number().int().nullable(),
+    bodies: MessageBodiesSchema,
+    filter: MessageFilterSchema,
+    scheduledFor: z.string().datetime(),
+    whatsapp: z.boolean(),
+    recipientCount: z.number().int(),
+    createdAt: z.string().datetime(),
+    sentAt: z.string().datetime().nullable(),
+    cancelledAt: z.string().datetime().nullable(),
+  })
+  .openapi('MessageSend');
+
+export const MessageSendListQuerySchema = z.object({
+  state: z.enum(['scheduled', 'sent']).default('sent').openapi({ param: { name: 'state', in: 'query' }, description: '`scheduled`: soonest first; `sent`: everything else, newest first.' }),
+  after: z.string().uuid().optional().openapi({ param: { name: 'after', in: 'query' }, description: 'The previous page\'s `nextAfter`.' }),
+  limit: z.coerce.number().int().min(1).max(100).default(50).openapi({ param: { name: 'limit', in: 'query' } }),
+});
+export const MessageSendListSchema = z.object({ items: z.array(MessageSendSchema), nextAfter: z.string().uuid().nullable() }).openapi('MessageSendList');
+
+const MessageDeliverySchema = z
+  .object({
+    channel: z.enum(['app', 'push', 'email', 'whatsapp']),
+    status: z.enum(['PENDING', 'SENT', 'FAILED', 'SKIPPED']),
+    reason: z
+      .enum(['MUTED', 'NO_DEVICE', 'NO_EMAIL', 'HAS_PUSH', 'MAIL_OFF', 'INACTIVE', 'GRANT_ENDED', 'SUPPRESSED', 'PROVIDER_ERROR', 'INTERRUPTED', 'QUIET_HOURS_DEFERRED'])
+      .nullable(),
+    notBefore: z.string().datetime().nullable().openapi({ description: 'A push or email held for quiet hours goes at this time (08:30).' }),
+  })
+  .openapi('MessageDelivery');
+
+export const MessageSendDetailSchema = MessageSendSchema.extend({
+  rows: z.array(
+    z.object({
+      messageId: z.string().uuid(),
+      profileId: z.string().uuid(),
+      name: z.string().openapi({ description: 'The client book\'s name.' }),
+      locale: MessageLocaleSchema,
+      missing: z.array(MessageVariableName),
+      read: z.boolean(),
+      deliveries: z.array(MessageDeliverySchema),
+      retryable: z.boolean().openapi({ description: 'A FAILED delivery you may send again (POST …/retry); a suppressed address is not.' }),
+    }),
+  ),
+}).openapi('MessageSendDetail');
+
+export const MessageSendIdParamSchema = z.object({ id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }) });
+export const MessageRetryParamSchema = z.object({
+  id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }),
+  messageId: z.string().uuid().openapi({ param: { name: 'messageId', in: 'path' } }),
+});
+
+export const ReceivedMessageSchema = z
+  .object({
+    id: z.string().uuid(),
+    accountantName: z.string(),
+    body: z.string().openapi({ description: 'The message as written for you. Nothing here names anyone else who got it.' }),
+    createdAt: z.string().datetime(),
+    readAt: z.string().datetime().nullable(),
+  })
+  .openapi('ReceivedMessage');
+export const ReceivedMessageListQuerySchema = z.object({
+  cursor: z.string().max(200).optional().openapi({ param: { name: 'cursor', in: 'query' }, description: 'The previous page\'s `nextCursor`.' }),
+  limit: z.coerce.number().int().min(1).max(100).default(30).openapi({ param: { name: 'limit', in: 'query' } }),
+});
+export const ReceivedMessageListSchema = z.object({ items: z.array(ReceivedMessageSchema), nextCursor: z.string().nullable(), unread: z.number().int() }).openapi('ReceivedMessageList');
+export const ReceivedMessageIdParamSchema = z.object({ id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }) });
+
+export const MessageMuteSchema = z.object({ accountantUserId: z.string().uuid(), accountantName: z.string(), muted: z.boolean() }).openapi('MessageMute');
+export const MessageMuteListSchema = z.object({ items: z.array(MessageMuteSchema) }).openapi('MessageMuteList');
+export const MessageMuteParamSchema = z.object({ accountantUserId: z.string().uuid().openapi({ param: { name: 'accountantUserId', in: 'path' } }) });
+export const SetMessageMuteRequestSchema = z.object({ muted: z.boolean() }).strict().openapi('SetMessageMuteRequest');
+
+export const MessageMuteByLinkRequestSchema = z
+  .object({ token: z.string().min(1).max(300), muted: z.boolean().optional().openapi({ description: 'Absent: only read the state (the page shows the accountant\'s name and asks first).' }) })
+  .strict()
+  .openapi('MessageMuteByLinkRequest');
+export const MessageMuteByLinkSchema = z.object({ accountantName: z.string(), muted: z.boolean() }).openapi('MessageMuteByLink');
+export const MessageUnsubscribeQuerySchema = z.object({ token: z.string().min(1).max(300).openapi({ param: { name: 'token', in: 'query' } }) });
+
+export const AccountantMessageDispatchSummarySchema = z
+  .object({
+    sends: z.number().int(),
+    messages: z.number().int(),
+    capped: z.number().int(),
+    delivered: z.object({ sent: z.number().int(), failed: z.number().int(), skipped: z.number().int() }),
+  })
+  .openapi('AccountantMessageDispatchSummary');
