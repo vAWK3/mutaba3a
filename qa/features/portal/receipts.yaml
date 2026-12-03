@@ -54,6 +54,18 @@ features:
       - The vendor field suggests the profile's saved vendor Yellow Cab, and picking it prefills its last category
       - POST /v1/receipts/{id}/approve gets the expense with an Idempotency-Key and no suggested field
       - The toast says "Filed" and the next To-review receipt opens; the last one returns to the gallery
+  - id: first-email-approval
+    title: The first receipt a person approves that came by email says "Filed from your email", once (MUT-1142)
+    tier: secondary
+    tickets: [MUT-1142]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Open a To-review receipt that came by email and approve it
+      - Open the next emailed receipt and approve that one too
+    expect:
+      - The first approval's toast says "Filed from your email" (the server's firstEmailApproval flag)
+      - The second approval's toast says "Filed"
   - id: filed
     title: A filed receipt opens read-only with its expense, also from a direct link (MUT-260 D10)
     tier: secondary

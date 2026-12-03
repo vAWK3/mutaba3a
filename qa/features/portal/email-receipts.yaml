@@ -88,6 +88,32 @@ features:
     expect:
       - The strip reads "1 held until {date}"
       - The drawer's Recent emails shows "Held until {date}" on that email
+  - id: switch
+    title: "The drawer has an account switch: off, the strip and the You row say Off; on again, they show the count"
+    tier: secondary
+    tickets: [MUT-1141]
+    paths:
+      - src/hosted/pages/you/YouAccount.tsx
+    steps:
+      - As a paid person, open Expenses › Receipts, press the strip and turn "Receive by email" off
+      - Close the drawer, reload Receipts, then open You › Account
+      - Open the drawer again and turn it on
+    expect:
+      - The switch sends PUT /v1/receipt-email/enabled with enabled false, and the strip reads "Off"
+      - After a reload the strip still reads "Off" and the You row's second line reads "Off"
+      - Turning it on sends enabled true and the strip reads last received and the count again
+  - id: icon
+    title: "The email-in icon marks the strip line, the drawer header and the You › Account row"
+    tier: secondary
+    tickets: [MUT-1077]
+    paths:
+      - assets/icons/source/email-in.svg
+      - src/components/icons/generated/EmailInIcon.tsx
+      - src/components/ui/drawer/DrawerFrame.tsx
+    steps:
+      - Open Expenses › Receipts, press the strip, close the drawer, open You › Account
+    expect:
+      - The strip line, the drawer's title and the Receipts by email row each show the same envelope-and-tray icon, hidden from screen readers
   - id: starter
     title: On Starter there is no strip and Settings has one row, "On paid plans", with See plans
     tier: secondary

@@ -37322,6 +37322,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipt-email/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Receipts by email: turn it off or on for your account (MUT-1141)
+         * @description Off: mail to receipts@mtb3a.com from your addresses is refused and nothing is stored or filed; your addresses stay, and mail already held waits (it expires after 31 days as usual) and files again once you turn it on. On is the default. Idempotent: the answer is the state after the call. Needs no paid plan, so a lapsed account can always switch it off. 404 where receipts by email is off for you. Additive since 1.268.0-mut1141.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReceiptEmailEnabledRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptEmailEnabled"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Receipts by email is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_ERROR */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipt-email/arrivals": {
         parameters: {
             query?: never;
@@ -46861,6 +46940,8 @@ export interface components {
         ApproveReceiptResponse: {
             expense: components["schemas"]["Expense"];
             receipt: components["schemas"]["ExpenseReceipt"];
+            /** @description MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141. */
+            firstEmailApproval: boolean;
         };
         ApproveReceiptRequest: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today nor ten years (3660 days) after it: 422 DATE_INVALID with details.bound past or future. */
@@ -48501,6 +48582,7 @@ export interface components {
                 resetsOn: string;
             };
             introSeen: boolean;
+            enabled: boolean;
             /** Format: date-time */
             lastReceivedAt: string | null;
             gmailConfirmations: {
@@ -48535,6 +48617,12 @@ export interface components {
         ReceiptEmailIntroSeen: {
             /** @enum {boolean} */
             introSeen: true;
+        };
+        ReceiptEmailEnabled: {
+            enabled: boolean;
+        };
+        ReceiptEmailEnabledRequest: {
+            enabled: boolean;
         };
         ReceiptEmailArrivals: {
             arrivals: components["schemas"]["ReceiptEmailArrival"][];

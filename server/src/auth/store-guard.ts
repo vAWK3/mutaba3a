@@ -701,6 +701,9 @@ export const STORE_ACCESS: StoreAccess = {
   receiptEmailSenders: {
     introSeenOf: 'sessionOnly',
     markIntroSeen: 'sessionOnly',
+    enabledOf: 'sessionOnly',
+    setEnabled: 'sessionOnly',
+    markFirstEmailApproved: 'sessionOnly',
     listForUser: 'sessionOnly',
     listOthersForOrganizations: 'sessionOnly',
     getById: 'sessionOnly',

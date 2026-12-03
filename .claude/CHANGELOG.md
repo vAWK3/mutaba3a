@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: account switch, first emailed approval, email-in icon (MUT-1141, MUT-1142, MUT-1077 D7; epic MUT-1067)
+**Why:** an owner can switch receipts by email off; the first approved emailed receipt is flagged so phone and portal show the moment; the portal gets the D7 icon.
+- **Server (API 1.268.0-mut1141):** migration `20261204010000_mut1141_1142_receipt_email_switch` (`users.receiptEmailOffAt`, `firstEmailReceiptApprovedAt`); `PUT /v1/receipt-email/enabled`, `enabled` on `GET /v1/receipt-email`; the intake refuses mail from a switched-off account (outcome `TURNED_OFF`, nothing stored), held mail waits; `firstEmailApproval` on the approve answer (true once per person, source EMAIL only). Tests: store contract, routes, intake, route-security.
+- **Portal:** switch row in the drawer (not in an accountant's client view), strip and You row say Off, toast with the save-feedback icon on `firstEmailApproval`, `EmailInIcon` (source copied byte-identical from the phone) on the strip line, drawer title and You row. Flows `portal.email-receipts.switch`, `.icon`, `portal.receipts.first-email-approval`.
+
 ## 2026-12-03 — Receipts by email: Gmail automatic forwards and Gmail's forwarding confirmation (MUT-1088, epic MUT-1067, API 1.269.0-mut1077) — TESTED (server)
 **Why:** a Gmail filter that forwards a shop's mail files like a manual forward, and Gmail's "confirm forwarding" mail reaches the person who asked instead of dying at receipts@.
 - **Auto-forward:** on by default under `EMAIL_RECEIPTS` (`EMAIL_RECEIPTS_AUTO_FORWARD=false` turns it off). Rule unchanged from MUT-1073/ADR-390 (envelope `+caf_`, Cloudflare SPF, ARC by google.com, verified user); rows carry mode AUTO.
