@@ -494,7 +494,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       const result = await baseStore.receiptEmailSenders.verify({ tokenDigest: sessionDigest(settings.pepper, c.req.valid('json').token), at: now });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'This link is no longer active');
       const profileName = (await baseStore.organizations.getById(result.sender.organizationId))?.name ?? null;
-      const state = result.kind === 'verified' ? 'confirmed' : result.kind === 'taken' ? 'in_use' : result.kind;
+      const state: 'confirmed' | 'already' | 'expired' | 'in_use' = result.kind === 'verified' ? 'confirmed' : result.kind === 'taken' ? 'in_use' : result.kind;
       if (result.kind === 'verified') logger.info({ event: 'receipt_email_sender_verified' }, 'receipt_email_sender_verified');
       return c.json({ state, email: result.sender.email, profileName }, 200);
     },
