@@ -1,0 +1,6 @@
+{
+  "to": "receipts@mtb3a.com",
+  "from": "x@evil.example",
+  "expect": "DROP",
+  "note": "gmail.com is p=none, so Cloudflare accepts it; our rule needs DMARC pass, not \"not rejected\""
+}

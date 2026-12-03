@@ -23,6 +23,8 @@ import { applyMalafatChange } from '../malafat-suggestions.js';
 import { applyTrialPromptAction } from '../billing/trial-prompt.js';
 import { pauseCounts } from '../billing/retention.js';
 import { applyPasskeyNotNow, resolvePasskeyPrompt } from '../auth/passkey-prompt.js';
+import { applyPromptAnswer } from '../prompts/policy.js';
+import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import { categoryNameKey } from '../expenses/names.js';
 import { presetKeyForName } from '../expenses/presets.js';
 import { compareByCreatedAtThenId, isAfterCursor } from '../pagination.js';
@@ -48,6 +50,8 @@ import type {
   CancelPaymentRequestResult,
   IssuerDetailsRecord,
   VatClientView,
+  VatRhythm,
+  ReminderRepository,
   PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
@@ -1141,8 +1145,18 @@ export class MemoryLedgerStore implements LedgerStore {
    * stand-in for the Postgres transaction), so a refusal or a duplicate leaves nothing behind.
    */
   /** MUT-782 (ADR-343): the chosen VAT period kind per profile, and each profile's announced periods (key: `${organizationId}|${periodKey}`). */
-  private readonly vatKinds = new Map<string, VatPeriodKind>();
+  private readonly vatKinds = new Map<string, VatRhythm>();
   private readonly vatRecords = new Map<string, VatPeriodRecord>();
+  /** MUT-603 (ADR-383): `users.prompts`, `organizations.prompts` and `users.reminderPrefs`, outside the snapshot like the passkey prompt. */
+  private readonly userPrompts = new Map<string, unknown>();
+  private readonly profilePrompts = new Map<string, unknown>();
+  private readonly reminderPrefMap = new Map<string, unknown>();
+
+  /** MUT-603: the accountant-or-owner choice the sweep and the desk read; the owner's "Not sure" reads as no choice. */
+  private chosenKindOf(organizationId: string): VatPeriodKind | null {
+    const rhythm = this.vatKinds.get(organizationId);
+    return rhythm && rhythm.setBy !== 'OWNER_UNSURE' ? rhythm.kind : null;
+  }
 
   private vatPerson(userId: string): VatSweepPerson | null {
     const u = this.people.get(userId);
@@ -1173,14 +1187,27 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly vatPeriods: VatPeriodRepository = {
-    settingOf: async (organizationId) => this.vatKinds.get(organizationId) ?? null,
+    settingOf: async (organizationId) => this.vatKinds.get(organizationId)?.kind ?? null,
+    rhythmOf: async (organizationId) => {
+      const rhythm = this.vatKinds.get(organizationId);
+      return rhythm ? { ...rhythm } : null;
+    },
+    setOwnerRhythm: async ({ organizationId, kind, setBy, recordsDueDay, at, audit }) => {
+      if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('vat_period_settings.organizationId');
+      if (this.vatKinds.get(organizationId)?.setBy === 'ACCOUNTANT') return 'set_by_accountant';
+      this.vatKinds.set(organizationId, { kind, setBy, recordsDueDay, updatedAt: at });
+      this.pushEvents(audit ?? [], at);
+      return 'ok';
+    },
     setKind: async ({ organizationId, kind, at, audit }) => {
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('vat_period_settings.organizationId');
-      this.vatKinds.set(organizationId, kind);
+      this.vatKinds.set(organizationId, { kind, setBy: 'ACCOUNTANT', recordsDueDay: this.vatKinds.get(organizationId)?.recordsDueDay ?? null, updatedAt: at });
       this.pushEvents(audit ?? [], at);
     },
     sweepTargets: async ({ limit, after }) => {
       const withAccountant = new Set([...this.accountantGrantMap.values()].filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null).map((g) => g.organizationId));
+      // MUT-603 (ADR-382): an owner's own rhythm brings the profile in without an accountant.
+      for (const [organizationId, rhythm] of this.vatKinds) if (rhythm.setBy === 'OWNER') withAccountant.add(organizationId);
       const out: VatSweepTarget[] = [];
       for (const organizationId of [...withAccountant].filter((id) => this.orgs.has(id) && (after === undefined || id > after)).sort()) {
         if (out.length >= limit) break;
@@ -1188,9 +1215,9 @@ export class MemoryLedgerStore implements LedgerStore {
         const accountants = [...this.accountantGrantMap.values()]
           .filter((g) => g.organizationId === organizationId && g.status === 'ACTIVE' && g.accountantUserId !== null)
           .flatMap((g) => this.vatPerson(g.accountantUserId!) ?? []);
-        if (owners.length === 0 || accountants.length === 0) continue;
+        if (owners.length === 0 || (accountants.length === 0 && this.vatKinds.get(organizationId)?.setBy !== 'OWNER')) continue;
         const org = this.orgs.get(organizationId)!;
-        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.issuerMap.get(organizationId)?.dealerType ?? null, chosenKind: this.vatKinds.get(organizationId) ?? null, owners, accountants });
+        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.issuerMap.get(organizationId)?.dealerType ?? null, chosenKind: this.chosenKindOf(organizationId), owners, accountants });
       }
       return out;
     },
@@ -1227,7 +1254,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const out = new Map<string, VatClientView>();
       for (const organizationId of organizationIds) {
         const issuer = this.issuerMap.get(organizationId);
-        out.set(organizationId, { chosenKind: this.vatKinds.get(organizationId) ?? null, dealerType: issuer?.dealerType ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        const rhythm = this.vatKinds.get(organizationId);
+        out.set(organizationId, { chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: issuer?.dealerType ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
       }
       return out;
     },
@@ -1251,6 +1279,50 @@ export class MemoryLedgerStore implements LedgerStore {
     markFollowUpSent: async (organizationId, periodKey, at) => {
       const r = this.vatRecords.get(`${organizationId}|${periodKey}`);
       if (r) r.followUpSentAt = at;
+    },
+  };
+
+  /** MUT-603 (ADR-382, ADR-383). Each method is synchronous inside, so each is one step, like a Prisma transaction. */
+  readonly reminders: ReminderRepository = {
+    userPromptsOf: async (userId) => (this.people.has(userId) ? (this.userPrompts.get(userId) ?? null) : null),
+    profilePromptsOf: async (organizationId) => (this.orgs.has(organizationId) ? (this.profilePrompts.get(organizationId) ?? null) : null),
+    answerUserPrompt: async ({ userId, key, policy, answer, at }) => {
+      if (!this.people.has(userId)) return null;
+      const applied = applyPromptAnswer(this.userPrompts.get(userId), key, policy, answer, at);
+      if (applied.kind !== 'ok') return null;
+      this.userPrompts.set(userId, applied.stored);
+      return applied.state;
+    },
+    answerProfilePrompt: async ({ organizationId, key, policy, answer, at, audit }) => {
+      if (!this.orgs.has(organizationId)) return null;
+      const applied = applyPromptAnswer(this.profilePrompts.get(organizationId), key, policy, answer, at);
+      if (applied.kind !== 'ok') return null;
+      this.profilePrompts.set(organizationId, applied.stored);
+      this.pushEvents(audit ?? [], at);
+      return applied.state;
+    },
+    prefsOf: async (userId) => this.reminderPrefMap.get(userId) ?? null,
+    updatePrefs: async ({ userId, patch }) => {
+      if (!this.people.has(userId)) return null;
+      const next = mergeReminderPrefs(this.reminderPrefMap.get(userId), patch);
+      this.reminderPrefMap.set(userId, next);
+      return resolveReminderPrefs(next);
+    },
+    periodCounts: async (organizationId, periods) => {
+      const filed = new Set([...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.expenseId !== null && r.status === 'READY' && !r.deletedAt).map((r) => r.expenseId!));
+      const live = [...this.exps.values()].filter((e) => e.organizationId === organizationId && !e.deletedAt);
+      return periods.map(({ startDate, endDate }) => {
+        const inside = live.filter((e) => e.occurredOn >= startDate && e.occurredOn <= endDate);
+        return { expenses: inside.length, withReceipt: inside.filter((e) => filed.has(e.id)).length };
+      });
+    },
+    unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
+    overdueCustomerCount: async (organizationId, today) =>
+      new Set([...this.recs.values()].filter((r) => r.organizationId === organizationId && !r.deletedAt && r.status === 'OPEN' && r.dueDate < today).map((r) => r.customerId)).size,
+    latestDeviceSessionId: async (userId, at) => {
+      const live = [...this.sessionsById.values()].filter((s) => s.userId === userId && s.kind === 'device' && !s.revokedAt && s.idleExpiresAt > at && s.absoluteExpiresAt > at);
+      live.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+      return live[0]?.id ?? null;
     },
   };
 
@@ -5752,7 +5824,10 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);
     // MUT-782: ON DELETE CASCADE, the profile's VAT period choice and records.
-    for (const organizationId of deleted) this.vatKinds.delete(organizationId);
+    for (const organizationId of deleted) {
+      this.vatKinds.delete(organizationId);
+      this.profilePrompts.delete(organizationId);
+    }
     for (const key of this.billCounters.keys()) if (deleted.has(key.slice(0, key.indexOf(':')))) this.billCounters.delete(key);
     for (const [key, record] of this.vatRecords) if (deleted.has(record.organizationId)) this.vatRecords.delete(key);
     // MUT-560: ON DELETE CASCADE, links and then their viewers.
@@ -5797,6 +5872,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, s] of this.sessionsById) if (s.userId === id) this.sessionsById.delete(key);
     for (const [key, p] of this.passkeyMap) if (p.userId === id) this.passkeyMap.delete(key);
     this.passkeyPrompts.delete(id);
+    this.userPrompts.delete(id);
+    this.reminderPrefMap.delete(id);
     this.pilotWelcomes.delete(id);
     for (const [key, c] of this.challenges) if (c.userId === id) this.challenges.delete(key);
     for (const [key, link] of this.setupLinks) if (('userId' in link && link.userId === id) || (link.purpose === 'SIGNUP' && 'email' in link && link.email === person.email)) this.setupLinks.delete(key);

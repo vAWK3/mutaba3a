@@ -3,6 +3,11 @@ import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
 import { DISABLED_PUSH, type PushService } from './push/service.js';
 import { VAT_PERIOD_ENDPOINTS, VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, vatPeriodRoutes } from './routes/vat-periods.js';
+import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes } from './routes/reporting-rhythm.js';
+import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
+import { PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, promptRoutes } from './routes/prompts.js';
+import { ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, meReminderRoutes } from './routes/me-reminders.js';
+import type { ReminderServerSettings } from './reminders/settings.js';
 import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
 import { runWithScanFlag } from './attachments/scan/flag.js';
 import { attachmentScanJobRoutes } from './routes/attachment-scan-jobs.js';
@@ -370,6 +375,8 @@ export interface AppDependencies {
   push?: PushService;
   /** MUT-782 (VAT_PERIOD_REMINDERS): VAT period reminders and "all receipts sent". Absent or false = every route and the daily job answer 404. */
   vatPeriodReminders?: boolean;
+  /** MUT-603: the operator's reminder settings (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_*). Absent = off, morning, 1/day, 2/week. */
+  reminders?: ReminderServerSettings;
   /**
    * MUT-580 (PARTNER_PROGRAM, ADR-374): the accountant partner program. Absent = off: the partner and operator partner
    * routes answer 404, GET /v1/join answers {valid:false}, the sweep 404s and nothing is attributed (deploys dark).
@@ -428,7 +435,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -515,7 +522,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.244.0-mut615';
+export const API_VERSION = '1.245.0-mut615';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -761,6 +768,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, accountantPlan }));
+  // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
+  app.route('/', reportingRhythmRoutes({ store }));
+  app.route('/', periodStatusRoutes({ store, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
+  app.route('/', promptRoutes({ store }));
+  app.route('/', meReminderRoutes({ store }));
   app.route('/', integrationRoutes(store, deps.version));
   app.route('/', importRoutes(store));
   app.route('/', vatRoutes(store));

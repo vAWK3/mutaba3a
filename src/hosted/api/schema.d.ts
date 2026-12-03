@@ -2925,7 +2925,7 @@ export interface paths {
         put?: never;
         /**
          * Email me a sign-in code, from the phone app (same answer for every address) (MUT-618); with partnerCode, Create an account (MUT-1044)
-         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with.
+         * @description As POST /v1/sign-in-codes without the Turnstile token or the origin check; the same address and IP budgets, shared with it. Sign in through POST /v1/device-sessions/code. MUT-1044 (ADR-378): `partnerCode` makes it a create ask. Every create ask also spends 5 a day per client address, passes the sign-up domain screen (400 EMAIL_NOT_ACCEPTED, the address alone decides) and answers no earlier than the floor plus the screen's budget. With DEVICE_SIGNUP on, an address with no account is mailed a code that creates the account when it is signed in with. MUT-1045 (ADR-378 §9): with DEVICE_SIGNUP_CAPTCHA on, a create ask also needs `turnstileToken` (action device-signup, from the portal's /device-check page), checked before any budget is spent (403 CHECK_FAILED). A sign-in ask never needs it.
          */
         post: {
             parameters: {
@@ -2958,6 +2958,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description CHECK_FAILED (a create ask only, while DEVICE_SIGNUP_CAPTCHA is on): the Turnstile check, action device-signup, is missing or didn’t pass; nothing is sent (MUT-1045) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Validation failed */
                 422: {
                     headers: {
@@ -2967,7 +2976,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds */
+                /** @description RATE_LIMITED: this client or this address asked too often; details.retryAfterSeconds. details.reason is CREATE_LIMIT when it is this network's 5 create asks a day (MUT-1045); the wait of any other budget carries none */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4847,6 +4856,432 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/reporting-rhythm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say how often your accountant wants your records (MUT-603)
+         * @description MONTHLY, BIMONTHLY (Jan–Feb, Mar–Apr, …), YEARLY (the calendar year) or UNSURE. `recordsDueDay` is the day of the month after a period when the records are due (1..28, default 15; a yearly period has no due day). Applies from the next period that ends. With no accountant on MTB3A, the daily sweep records each period that ends without mailing anyone (VAT_PERIOD_REMINDERS on). Business profiles only. Additive since 1.244.0-mut603.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetReportingRhythmRequest"];
+                };
+            };
+            responses: {
+                /** @description The rhythm now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReportingRhythm"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: details.reason SET_BY_ACCOUNTANT (the accountant chose it) or PERSONAL_PROFILE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/period-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The profile’s reporting periods, what is left to file, and the reminder defaults (MUT-603)
+         * @description Counts only, never an amount or a client name. `period.previous.state` is null until the daily sweep records the period (VAT_PERIOD_REMINDERS). `schedulesReminders` is true only on the person’s most recently signed-in live phone session, so one phone plans the person’s system reminders. `reminderDefaults` is the operator’s (REMINDERS_ENABLED, REMINDER_DEFAULT_SLOT, REMINDER_CAP_PER_DAY/WEEK). Additive since 1.244.0-mut603.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PeriodStatusResponse"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your soft asks and whether each is due (MUT-603)
+         * @description Always lists notifications and dailyCheckin; other keys (backoff.<kind>, feature.<id>) once answered. Additive since 1.244.0-mut603.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The asks */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserPromptsResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/prompts/{key}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer one of your soft asks (MUT-603)
+         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnswerPromptRequest"];
+                };
+            };
+            responses: {
+                /** @description The ask now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromptState"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such ask */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: this ask does not take that answer */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/prompts/{key}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer one of this profile’s soft asks (MUT-603)
+         * @description rhythm: later hides it 30 days, at most 3 answers; accept (answered) or stop ends it. inviteAccountant: offered at most 3 times; later hides it 30 days; stop ("I don’t have an accountant") or accept ends it for good. Owners and co-owners. Additive since 1.244.0-mut603.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnswerPromptRequest"];
+                };
+            };
+            responses: {
+                /** @description The ask now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromptState"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile for you, or no such ask */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: this ask does not take that answer */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your reminder preferences (MUT-603)
+         * @description Defaults until changed: every kind on, best time learn, no days off. Additive since 1.244.0-mut603.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReminderPrefs"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change your reminder preferences (MUT-603)
+         * @description Only the fields named change; a kind not named keeps its switch. Additive since 1.244.0-mut603.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateReminderPrefsRequest"];
+                };
+            };
+            responses: {
+                /** @description The preferences now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReminderPrefs"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -35885,6 +36320,7 @@ export interface components {
             signInCode: boolean;
             starterPlan: boolean;
             openSignup: boolean;
+            deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {
             /** @enum {string} */
@@ -35914,6 +36350,7 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"];
             partnerCode?: string;
+            turnstileToken?: string;
         };
         PartnerView: {
             termsAccepted: boolean;
@@ -36228,6 +36665,9 @@ export interface components {
                 profileId: string;
                 kind: components["schemas"]["VatPeriodKind"];
                 chosenKind: components["schemas"]["VatPeriodKind"] & unknown;
+                /** @enum {string|null} */
+                setBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
+                recordsDueDay: number | null;
                 period: components["schemas"]["VatPeriodView"] & unknown;
             }[];
         };
@@ -36243,6 +36683,125 @@ export interface components {
             /** @enum {string} */
             decision: "CONFIRMED" | "MORE_NEEDED";
             note?: string;
+        };
+        ReportingRhythm: {
+            kind: components["schemas"]["ReportingRhythmKind"];
+            setBy: components["schemas"]["VatPeriodSetBy"];
+            recordsDueDay: number;
+            effectiveKind: components["schemas"]["VatPeriodKind"];
+            editable: boolean;
+        };
+        /** @enum {string|null} */
+        ReportingRhythmKind: "MONTHLY" | "BIMONTHLY" | "YEARLY" | "UNSURE" | null;
+        /** @enum {string|null} */
+        VatPeriodSetBy: "ACCOUNTANT" | "OWNER" | "OWNER_UNSURE" | null;
+        SetReportingRhythmRequest: {
+            kind: components["schemas"]["ReportingRhythmKind"];
+            recordsDueDay?: number;
+        };
+        PeriodStatusResponse: {
+            /** Format: uuid */
+            profileId: string;
+            rhythm: components["schemas"]["ReportingRhythm"] & unknown;
+            period: {
+                current: components["schemas"]["PeriodStatusPeriod"];
+                previous: components["schemas"]["PeriodStatusPeriod"];
+            } | null;
+            counts: {
+                unsorted: number;
+                receiptsToReview: number;
+                overdueClients: number;
+            };
+            /** Format: date-time */
+            countsAsOf: string;
+            accountant: {
+                /** @enum {string} */
+                state: "none" | "pending" | "active";
+            };
+            prompts: {
+                rhythm: components["schemas"]["PromptState"];
+                inviteAccountant: components["schemas"]["PromptState"];
+            };
+            schedulesReminders: boolean;
+            reminderDefaults: components["schemas"]["ReminderDefaults"];
+        };
+        PeriodStatusPeriod: {
+            /** @example 2026-B5 */
+            key: string;
+            /** @enum {string} */
+            kind: "MONTHLY" | "BIMONTHLY" | "YEARLY";
+            year: number;
+            firstMonth: number;
+            lastMonth: number;
+            /** @example 2026-09-01 */
+            start: string;
+            /** @example 2026-10-31 */
+            end: string;
+            dueDate: string | null;
+            state: components["schemas"]["VatPeriodState"] & unknown;
+            note: string | null;
+            askedCount: number;
+            counts: {
+                expenses: number;
+                withReceipt: number;
+                toFile: number;
+            };
+        } | null;
+        PromptState: {
+            timesShown: number;
+            /** Format: date-time */
+            hiddenUntil: string | null;
+            /** @enum {string|null} */
+            lastAnswer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | null;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            due: boolean;
+        };
+        ReminderDefaults: {
+            /** @enum {string} */
+            slot: "morning" | "afternoon" | "evening";
+            caps: {
+                perDay: number;
+                perWeek: number;
+            };
+            flags: {
+                reminders: boolean;
+            };
+        };
+        UserPromptsResponse: {
+            prompts: {
+                [key: string]: components["schemas"]["PromptState"];
+            };
+        };
+        /** @description later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. */
+        AnswerPromptRequest: {
+            /** @enum {string} */
+            answer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off";
+        };
+        ReminderPrefs: {
+            kinds: {
+                period: boolean;
+                receipts: boolean;
+                bankTexts: boolean;
+                quietDays: boolean;
+                owed: boolean;
+            };
+            /** @enum {string} */
+            bestTime: "learn" | "morning" | "afternoon" | "evening";
+            daysOff: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+        };
+        /** @description Only the fields named change; a kind not named keeps its switch. */
+        UpdateReminderPrefsRequest: {
+            kinds?: {
+                period?: boolean;
+                receipts?: boolean;
+                bankTexts?: boolean;
+                quietDays?: boolean;
+                owed?: boolean;
+            };
+            /** @enum {string} */
+            bestTime?: "learn" | "morning" | "afternoon" | "evening";
+            daysOff?: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
         };
         IntegrationStatusResponse: {
             organization: components["schemas"]["Organization"];

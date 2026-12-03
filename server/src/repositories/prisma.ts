@@ -35,6 +35,8 @@ import { applyMalafatChange, resolveMalafatSuggestions } from '../malafat-sugges
 import { applyTrialPromptAction, resolveTrialPrompt } from '../billing/trial-prompt.js';
 import { pauseCounts } from '../billing/retention.js';
 import { applyPasskeyNotNow, resolvePasskeyPrompt } from '../auth/passkey-prompt.js';
+import { applyPromptAnswer } from '../prompts/policy.js';
+import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
@@ -47,6 +49,7 @@ import { cachedRows, type CachedRows } from '../billing/plan-limits-cache.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type {
   VatClientView,
+  ReminderRepository,
   PlanLimitsRepository,
   VatPeriodRecord,
   VatPeriodRepository,
@@ -987,10 +990,29 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-782 (ADR-343): VAT periods. Transitions are guarded updates (`updateMany` on the allowed states), so a race can't skip one. */
   readonly vatPeriods: VatPeriodRepository = {
     settingOf: async (organizationId) => (await this.prisma.vatPeriodSetting.findUnique({ where: { organizationId }, select: { kind: true } }))?.kind ?? null,
+    rhythmOf: async (organizationId) => {
+      const row = await this.prisma.vatPeriodSetting.findUnique({ where: { organizationId }, select: { kind: true, setBy: true, recordsDueDay: true, updatedAt: true } });
+      return row && { kind: row.kind as VatPeriodKind, setBy: row.setBy, recordsDueDay: row.recordsDueDay, updatedAt: row.updatedAt };
+    },
+    // MUT-603 (ADR-382): the owner's write never overwrites the accountant's row. The insert-or-guarded-update is one
+    // statement (ON CONFLICT ... WHERE), so an accountant's choice landing at the same moment is never lost.
+    setOwnerRhythm: ({ organizationId, kind, setBy, recordsDueDay, userId, at, audit }) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const written = await tx.$executeRaw`
+            INSERT INTO "vat_period_settings" ("organizationId", "kind", "setByUserId", "updatedAt", "setBy", "recordsDueDay")
+            VALUES (${organizationId}::uuid, ${kind}::"VatPeriodKind", ${userId}::uuid, ${at}, ${setBy}::"VatPeriodSetBy", ${recordsDueDay})
+            ON CONFLICT ("organizationId") DO UPDATE SET "kind" = EXCLUDED."kind", "setByUserId" = EXCLUDED."setByUserId", "updatedAt" = EXCLUDED."updatedAt", "setBy" = EXCLUDED."setBy", "recordsDueDay" = EXCLUDED."recordsDueDay"
+            WHERE "vat_period_settings"."setBy" <> 'ACCOUNTANT'`;
+          if (written === 0) return 'set_by_accountant' as const;
+          if (audit && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+          return 'ok' as const;
+        }),
+      ),
     setKind: ({ organizationId, kind, userId, at, audit }) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          await tx.vatPeriodSetting.upsert({ where: { organizationId }, create: { organizationId, kind, setByUserId: userId, updatedAt: at }, update: { kind, setByUserId: userId, updatedAt: at } });
+          await tx.vatPeriodSetting.upsert({ where: { organizationId }, create: { organizationId, kind, setByUserId: userId, updatedAt: at, setBy: 'ACCOUNTANT' }, update: { kind, setByUserId: userId, updatedAt: at, setBy: 'ACCOUNTANT' } });
           if (audit && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
         }),
       ),
@@ -1002,14 +1024,15 @@ export class PrismaLedgerStore implements LedgerStore {
       const live = { status: 'ACTIVE', passwordHash: { not: null }, closeRequestedAt: null } as const;
       while (out.length < limit) {
         const orgs = await this.prisma.organization.findMany({
-          where: { accountantGrants: { some: { status: 'ACTIVE', accountantUserId: { not: null }, accountant: live } }, ...(cursor ? { id: { gt: cursor } } : {}) },
+          // MUT-603 (ADR-382): an owner's own rhythm brings the profile in without an accountant.
+          where: { OR: [{ accountantGrants: { some: { status: 'ACTIVE', accountantUserId: { not: null }, accountant: live } } }, { vatPeriodSetting: { setBy: 'OWNER' } }], ...(cursor ? { id: { gt: cursor } } : {}) },
           orderBy: { id: 'asc' },
           take: batch,
           select: {
             id: true,
             name: true,
             timezone: true,
-            vatPeriodSetting: { select: { kind: true } },
+            vatPeriodSetting: { select: { kind: true, setBy: true } },
             memberships: { where: { role: 'OWNER', user: live }, select: { user: { select: { id: true, email: true, displayName: true, locale: true } } } },
             accountantGrants: { where: { status: 'ACTIVE', accountantUserId: { not: null }, accountant: live }, select: { accountant: { select: { id: true, email: true, displayName: true, locale: true } } } },
           },
@@ -1020,8 +1043,9 @@ export class PrismaLedgerStore implements LedgerStore {
         for (const o of orgs) {
           cursor = o.id;
           const accountants = o.accountantGrants.flatMap((g) => (g.accountant ? [person(g.accountant)] : []));
-          if (o.memberships.length === 0 || accountants.length === 0) continue;
-          out.push({ organizationId: o.id, name: o.name, timezone: o.timezone, country: issuerOf.get(o.id)?.country ?? null, dealerType: (issuerOf.get(o.id)?.dealerType as DealerType | undefined) ?? null, chosenKind: (o.vatPeriodSetting?.kind as VatPeriodKind | undefined) ?? null, owners: o.memberships.map((m) => person(m.user)), accountants });
+          if (o.memberships.length === 0 || (accountants.length === 0 && o.vatPeriodSetting?.setBy !== 'OWNER')) continue;
+          const chosenKind = o.vatPeriodSetting && o.vatPeriodSetting.setBy !== 'OWNER_UNSURE' ? (o.vatPeriodSetting.kind as VatPeriodKind) : null;
+          out.push({ organizationId: o.id, name: o.name, timezone: o.timezone, country: issuerOf.get(o.id)?.country ?? null, dealerType: (issuerOf.get(o.id)?.dealerType as DealerType | undefined) ?? null, chosenKind, owners: o.memberships.map((m) => person(m.user)), accountants });
           if (out.length >= limit) break;
         }
         if (orgs.length < batch) break;
@@ -1058,15 +1082,16 @@ export class PrismaLedgerStore implements LedgerStore {
       if (organizationIds.length === 0) return out;
       const ids = [...organizationIds];
       const [settings, issuers, latest] = await Promise.all([
-        this.prisma.vatPeriodSetting.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, kind: true } }),
+        this.prisma.vatPeriodSetting.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, kind: true, setBy: true, recordsDueDay: true } }),
         this.prisma.issuerDetails.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, dealerType: true, country: true } }),
         this.vatPeriods.latestOf(ids),
       ]);
-      const kindOf = new Map(settings.map((r) => [r.organizationId, r.kind as VatPeriodKind]));
+      const settingOf = new Map(settings.map((r) => [r.organizationId, r]));
       const issuerOf = new Map(issuers.map((r) => [r.organizationId, r]));
       for (const organizationId of ids) {
         const issuer = issuerOf.get(organizationId);
-        out.set(organizationId, { chosenKind: kindOf.get(organizationId) ?? null, dealerType: (issuer?.dealerType as DealerType | undefined) ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        const setting = settingOf.get(organizationId);
+        out.set(organizationId, { chosenKind: setting && setting.setBy !== 'OWNER_UNSURE' ? (setting.kind as VatPeriodKind) : null, setBy: setting?.setBy ?? null, recordsDueDay: setting?.recordsDueDay ?? null, dealerType: (issuer?.dealerType as DealerType | undefined) ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
       }
       return out;
     },
@@ -1097,6 +1122,62 @@ export class PrismaLedgerStore implements LedgerStore {
     markFollowUpSent: async (organizationId, periodKey, at) => {
       await this.prisma.vatPeriodRecord.updateMany({ where: { organizationId, periodKey }, data: { followUpSentAt: at } });
     },
+  };
+
+  /** MUT-603 (ADR-382, ADR-383). The prompt and preference writes lock the row (FOR NO KEY UPDATE), as the passkey prompt does. */
+  readonly reminders: ReminderRepository = {
+    userPromptsOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { prompts: true } }))?.prompts ?? null,
+    profilePromptsOf: async (organizationId) => (await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { prompts: true } }))?.prompts ?? null,
+    answerUserPrompt: ({ userId, key, policy, answer, at }) =>
+      this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Array<{ prompts: unknown }>>`SELECT "prompts" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
+        if (!locked) return null;
+        const applied = applyPromptAnswer(locked.prompts, key, policy, answer, at);
+        if (applied.kind !== 'ok') return null;
+        await tx.user.update({ where: { id: userId }, data: { prompts: applied.stored as Prisma.InputJsonValue } });
+        return applied.state;
+      }),
+    answerProfilePrompt: ({ organizationId, key, policy, answer, at, audit }) =>
+      this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Array<{ prompts: unknown }>>`SELECT "prompts" FROM "organizations" WHERE "id" = ${organizationId}::uuid FOR NO KEY UPDATE`;
+        if (!locked) return null;
+        const applied = applyPromptAnswer(locked.prompts, key, policy, answer, at);
+        if (applied.kind !== 'ok') return null;
+        await tx.organization.update({ where: { id: organizationId }, data: { prompts: applied.stored as Prisma.InputJsonValue } });
+        if (audit && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return applied.state;
+      }),
+    prefsOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { reminderPrefs: true } }))?.reminderPrefs ?? null,
+    updatePrefs: ({ userId, patch }) =>
+      this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Array<{ reminderPrefs: unknown }>>`SELECT "reminderPrefs" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
+        if (!locked) return null;
+        const next = mergeReminderPrefs(locked.reminderPrefs, patch);
+        await tx.user.update({ where: { id: userId }, data: { reminderPrefs: next as Prisma.InputJsonValue } });
+        return resolveReminderPrefs(next);
+      }),
+    periodCounts: (organizationId, periods) =>
+      Promise.all(
+        periods.map(async ({ startDate, endDate }) => {
+          const where = { organizationId, deletedAt: null, occurredOn: { gte: startDate, lte: endDate } };
+          const [expenses, withReceipt] = await Promise.all([
+            this.prisma.expense.count({ where }),
+            this.prisma.expense.count({ where: { ...where, receipts: { some: { status: 'READY', deletedAt: null } } } }),
+          ]);
+          return { expenses, withReceipt };
+        }),
+      ),
+    unsortedCount: (userId) => this.prisma.inboxEntry.count({ where: { userId } }),
+    overdueCustomerCount: async (organizationId, today) =>
+      (await this.prisma.receivable.groupBy({ by: ['customerId'], where: { organizationId, status: 'OPEN', deletedAt: null, dueDate: { lt: today } } })).length,
+    latestDeviceSessionId: async (userId, at) =>
+      (
+        await this.prisma.session.findFirst({
+          where: { userId, kind: 'device', revokedAt: null, idleExpiresAt: { gt: at }, absoluteExpiresAt: { gt: at } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: { id: true },
+        })
+      )?.id ?? null,
   };
 
   readonly provision: ProvisionRepository = {

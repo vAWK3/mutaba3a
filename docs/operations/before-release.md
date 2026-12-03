@@ -81,6 +81,8 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ## server
 
+- **MUT-1045 (API 1.243.0-mut1045, ADR-378 §9): captcha on the phone's Create an account, dark.** No migration. Nothing changes until Terraform `device_signup_captcha = true` (needs `device_signup`; the API also refuses `DEVICE_SIGNUP_CAPTCHA` without an explicit `TURNSTILE_SECRET`). The portal release carrying `/device-check` must be live first, then the phone 0.5.1 build that opens it; turn the switch on only once `ios_min_build` / `android_min_build` are at that build (older builds would get 403 CHECK_FAILED on Create an account). After turning it on, watch `sign_in_code.requested` with `create: true` and the 403 rate on `/v1/device-sign-in-codes`.
+
 - **MUT-1044 (API 1.239.0-partner, ADR-378): Create an account from the phone, dark.** Apply migration `20261202160000_mut1044_device_signup` first (additive: one nullable column on `users`; merging it restarts the shared dev API). Nothing changes until Terraform `device_signup = true` (needs `self_signup_enabled` and `open_signup`; the API refuses `DEVICE_SIGNUP` without them). Turn it on only with a phone build carrying MUT-584 (Flutter `feature/mut-584-join-link`). After turning it on, watch the logs for `device_signup.mail_cap_reached` and `device_signup.create_limited`, and `sign_in_code.requested` with `create: true` from many networks (ADR-378 §7: the signal to add App Attest / Play Integrity).
 
 - **MUT-581 (API 1.239.0-mut581, ADR-375): paid-invoice mirror and the partner report.** Apply migration `20261202150000_mut581_billing_invoices` first (additive: one table; merging it restarts the shared dev API). **Stripe dashboard (Basel), before the deploy:** add `charge.refunded` and `charge.dispute.created` to the webhook endpoint's events (pilot-runbook §1.7 step 4 now lists 11); the restricted key needs read on Invoices, Payment Intents and Charges. **After the deploy, once:** `DATABASE_URL=… STRIPE_SECRET_KEY=<rk_…> npm --prefix server run billing:invoices-backfill` (dry run: counts), then the same with `-- --apply` to mirror invoices paid before this release. The report routes stay 404 until `partner_program` (MUT-580's switch).
@@ -397,7 +399,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **No migration.** Dark behind `PARTNER_PROGRAM` and the per-user `partner_program` feature.
 - **Portal + API ship together:** the Partner tab reads the new `GET /v1/partner` shape (`counts` changed from by-status to the five chips; counts hidden until the terms are accepted). Nothing else reads `/v1/partner`.
 - **Analytics 2.19.0:** the Flutter copy of `events.json` follows when the phone emits `download` (it does not today).
-- **Before Done:** wire Claude Design's `partner-empty.svg` and `partner-empty-rtl.svg` (`npm run illustrations:generate`, drop `partner-empty` from `PlannedScene`).
+- **Art:** `partner-empty` (+ `-rtl`) from Claude Design is wired (generated scene, off the placeholder list).
 - **Check:** a partner opens Client books › Partner, accepts the terms, copies the link and downloads the QR; a client signs up through it; the tab shows Signed up 1 and "1 other"; a client who shares a book with him is named.
 
 ## MUT-1019, MUT-1020: /join page and the operator's Partners report (API 1.242.0-mut1020, with MUT-580..585)
@@ -424,6 +426,12 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 
 - [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
 
-## MUT-615: mail preferences (API 1.244.0-mut615)
+## MUT-603: reporting rhythm, period status, soft asks, reminder preferences (API 1.244.0-mut603, ADR-382, ADR-383)
+
+- Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.
+- New env (all optional): `REMINDERS_ENABLED` (default false; keep off until the privacy policy MUT-616 is approved and the MUT-602 copy is signed off), `REMINDER_DEFAULT_SLOT` (morning), `REMINDER_CAP_PER_DAY` (1), `REMINDER_CAP_PER_WEEK` (2).
+- Owner-set rhythms get period records only while `VAT_PERIOD_REMINDERS` is on (the existing daily sweep); with no accountant nothing is mailed.
+
+## MUT-615: mail preferences (API 1.245.0-mut615)
 
 - [ ] Server release applies migration `20261203130000_mut615_mail_prefs` (additive: `users.mailPrefs jsonb`). No flag, no new env var; nothing sends a categorised mail until MUT-612, 613, 614 or 1002 ship. The monthly summary's switch moved from You › Account to You › Notifications; its mail footer says so. Release the privacy policy (MUT-616) with or after this.

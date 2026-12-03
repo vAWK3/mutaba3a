@@ -23,6 +23,7 @@ import {
   signsIn,
   SIGNUP_PASSWORD,
   grantPlan,
+  seedPlanChanges,
   seedUsage,
   grantFeature,
   seedReferralPayment,
@@ -961,6 +962,49 @@ test('Export the overview as CSV with the passkey; it has the same totals', { ta
     await expect(row).toContainText(`near a cap: ${solo[3]}`);
     await expect(row).toContainText(`at a cap: ${solo[4]}`);
     await expect(row).toContainText(`Documents ${solo[7]}`);
+  });
+});
+
+/**
+ * MUT-734 (ADR-291): the account page's Plan history. Its rows are written only after Stripe confirmed a change, and this
+ * env has no Stripe (the change itself is portal-live's), so the person's two changes are seeded as the routes write
+ * them: Solo → Business twelve days ago, charged 45.00 ILS, then Business → Solo three days ago, scheduled for the
+ * period end. What is checked is the operator's read: the API's account view and the page.
+ */
+const DAY_MS = 86_400_000;
+const mediumDay = (d: Date) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(d);
+
+test('The account of someone who moved Solo → Business and scheduled Business → Solo lists both under Plan history, newest first', { tag: '@portal-selfservice.operator.plan-history' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const person = await targetWithId('plan-history');
+  const upgradedAt = new Date(Date.now() - 12 * DAY_MS);
+  const scheduledAt = new Date(Date.now() - 3 * DAY_MS);
+  const periodEnd = new Date(Date.now() + 18 * DAY_MS);
+  seedPlanChanges(person.id, [
+    { fromTier: 'SOLO', toTier: 'BUSINESS', kind: 'UPGRADE', state: 'APPLIED', createdAt: upgradedAt, effectiveAt: upgradedAt, amountMinor: 4500, currency: 'ILS' },
+    { fromTier: 'BUSINESS', toTier: 'SOLO', kind: 'DOWNGRADE', state: 'SCHEDULED', createdAt: scheduledAt, effectiveAt: periodEnd },
+  ]);
+  const history = page.getByRole('region', { name: 'Plan history' });
+  const rows = history.getByTestId('plan-history-row');
+
+  await step('Open their account and scroll to Plan history', async () => {
+    await openAccount(page, person.email);
+    await history.scrollIntoViewIfNeeded();
+    await expect(rows).toHaveCount(2);
+  });
+  await step('The scheduled Business → Solo is first: its day, Downgrade, the day it takes effect, Scheduled', async () => {
+    const first = rows.nth(0);
+    await expect(first).toContainText('Business → Solo');
+    await expect(first).toContainText(`${mediumDay(scheduledAt)} · Downgrade · on ${mediumDay(periodEnd)}`);
+    await expect(first).toContainText('Scheduled');
+  });
+  await step('The Solo → Business upgrade is second: its day, Upgrade, the 45.00 charged, Applied', async () => {
+    const second = rows.nth(1);
+    await expect(second).toContainText('Solo → Business');
+    await expect(second).toContainText(`${mediumDay(upgradedAt)} · Upgrade · `);
+    await expect(second).toContainText('45.00');
+    await expect(second).toContainText('Applied');
   });
 });
 

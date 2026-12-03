@@ -1,0 +1,12 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com; spf=pass smtp.mailfrom=google.com; dmarc=pass header.from=google.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=NI1ql/lrxi+ZkFdQgY5J97eIsYPT2/fbJ7vDWSM5/5s=; b=coxgq16uv4cjMSlnezS3rml0cHVl3K7ZWfArnU+HsmMVDvd/POjG7IY+fqSCxydxZ8ZUr6H3qxCoZMThdM00fpGg0v7+fbZsLy6dX2/pd3d5q2gJEaL5Wdo7omhZ1927iDdVVOcENaY+s9WV7kCMUBezW5iKLqN1jAOWHgB+dO90KPn4T7L580i7nGppBISbqfZnazkzuWzSLCsGTlyt+QMS0fUB8nhkSKP5X7cxE/qBr52p19tvVRxQR7JrL1n/roTGrjYzszxv5LR7wXDoRJZ3HXOwZRGE5BgpuuLBH6ZY/TWyIhNITN0GcM8j6FKhE/cFnXmfau357nmUr0wevQ==
+From: Gmail Team <forwarding-noreply@google.com>
+To: receipts@mtb3a.com
+Subject: (#987654321) تأكيد إعادة التوجيه في Gmail - تلقي البريد من alice@gmail.com
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <19560454-41f6-43c4-9e17-1eb67ca4aa99@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+رمز التأكيد: 987654321
+https://mail-settings.google.com/mail/vf-%5BX%5D-y

@@ -199,7 +199,7 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
         {
           items: profileIds.flatMap((profileId) => {
             const view = views.get(profileId);
-            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, period: view.latest ? periodView(view.latest, view.country) : null }] : [];
+            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, setBy: view.setBy, recordsDueDay: view.recordsDueDay, period: view.latest ? periodView(view.latest, view.country) : null }] : [];
           }),
         },
         200,
