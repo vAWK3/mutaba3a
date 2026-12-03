@@ -38,6 +38,23 @@
     ]
   },
   {
+    "term": "Money in",
+    "he": "כסף נכנס",
+    "ruledOut": [
+      "הכנסות כספים"
+    ]
+  },
+  {
+    "term": "Settled",
+    "he": "נפרע",
+    "ruledOut": []
+  },
+  {
+    "term": "Billed",
+    "he": "חויב",
+    "ruledOut": []
+  },
+  {
     "term": "Payment",
     "he": "תשלום",
     "ruledOut": [
@@ -99,6 +116,13 @@
     "he": "המרה",
     "ruledOut": [
       "קונברסיה"
+    ]
+  },
+  {
+    "term": "Currency exchange",
+    "he": "החלפת מטבע",
+    "ruledOut": [
+      "המרות"
     ]
   },
   {

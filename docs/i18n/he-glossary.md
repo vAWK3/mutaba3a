@@ -15,9 +15,12 @@ Rules
 |---|---|---|---|---|
 | הוצאה | مصروف | Expense | Plural הוצאות. | עלות, תשלום יוצא |
 | הכנסה | دخل | Income | Plural הכנסות. Not profit. | רווח |
-| חוב פתוח | المستحق | Owed | Income not yet fully paid; the page title is "חובות פתוחים". The balance on a statement stays "יתרה לתשלום". | חייבים, לקוחות חייבים |
+| חוב פתוח | المستحق | Owed | Income not yet fully received; a view inside Income (ADR-426); the page title is "חובות פתוחים". The balance on a statement stays "יתרה לתשלום". | חייבים, לקוחות חייבים |
 | באיחור | متأخر | Overdue | Owed past its due date. | פיגור |
-| התקבל | المقبوض | Received | Money in. Column "סה״כ שהתקבל", date "תאריך התשלום" (existing). | נגבה, הגיע |
+| התקבל | المستلَم | Received | Money arriving: the nav label, and the column that was "Paid" (ADR-426). Column "סה״כ שהתקבל", date "תאריך התשלום" (existing). | נגבה, הגיע |
+| כסף נכנס | الداخل | Money in | The title of the Received page (ADR-426). In-app only; official exports say "תקבולים". | הכנסות כספים |
+| נפרע | مسدّد | Settled | Status of an income fully received (was "שולם"). Also in exports. |  |
+| חויב | المفوتَر | Billed | The gross on an income row (was "סכום"). |  |
 | תשלום | دفعة | Payment |  | תשלומית |
 | החזר | استرداد | Refund | Existing (statement). | השבה |
 | יתרה | الرصيד | Balance | Existing. Opening "יתרת פתיחה". | מאזן |
@@ -26,7 +29,8 @@ Rules
 | מטבע | العملة | Currency |  | מטבע חוץ |
 | מע״מ | ضريبة القيمة المضافة | VAT | Existing. | מס ערך מוסף |
 | שער חליפין | سعر الصرف | Exchange rate |  | שער המרה |
-| המרה | تحويل عملة | Conversion | Currency conversion. | קונברסיה |
+| המרה | تحويل عملة | Conversion | Showing an amount in the base currency ("סכום לאחר המרה"). | קונברסיה |
+| החלפת מטבע | صرف العملات | Currency exchange | The trade of one currency for another: the page and its records (ADR-426). | המרות |
 | לתשלום עד | تاريخ الاستحقاق | Due date | Existing on documents. A table column may use "תאריך פירעון" (existing, accountant statement). |  |
 | אסמכתא | مرجع | Reference | Existing (payment reference). | רפרנס |
 
@@ -99,3 +103,7 @@ Rules
 | נטען… | جارٍ التحميل… | Loading | Existing pattern "… נטען…". |  |
 | הקישור הזה כבר לא פעיל | هذا الرابط لم يعد فعّالًا | This link is no longer active | Existing. |  |
 | אינו מסמך מס | ليس مستندًا ضريبيًا | Not a tax document | Existing. |  |
+
+## Two registers (ADR-426)
+
+In-app text, emails, push and the landing use the ordinary words above. Official exports (ledger card, statements, report PDFs, accountant exports) use accounting words: הכנסות (Revenue), חייבים (Accounts receivable), תקבולים (Cash receipts), נפרע (Settled), החלפת מטבע. The lint scans the app and email copy, not the export labels, so "חייבים" and "תקבולים" stay ruled out for the app only.
