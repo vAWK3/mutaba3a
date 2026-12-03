@@ -6,7 +6,7 @@ import { toExpenseReceipt, translate } from './prisma.js';
 import { recordUsageTx } from './prisma-usage.js';
 
 /**
- * MUT-1073 (epic MUT-1067, ADR-381): inbound emails on Postgres. `file` is the one transaction that turns an email into
+ * MUT-1073 (epic MUT-1067, ADR-383): inbound emails on Postgres. `file` is the one transaction that turns an email into
  * receipts: the row is locked (FOR UPDATE) and must still be in a `from` outcome, so a retried task and a racing
  * release can't both file it; each receipt's EMAIL_RECEIPT goes through `recordUsageTx` with the cap, so two emails at
  * cap − 1 file exactly one (the counter's conditional upsert) and a cap reached mid-way rolls the whole email back.
@@ -118,6 +118,7 @@ export function prismaInboundEmails(prisma: () => PrismaClient): InboundEmailRep
                   createdAt: at,
                   completedAt: at,
                   contentSha256: r.contentSha256,
+                  objectGeneration: r.objectGeneration,
                   source: 'EMAIL',
                   inboundEmailId: input.inboundEmailId,
                   ...(input.read ? { readStatus: input.read, ...(input.read === 'PENDING' ? { readRequestedAt: at } : {}) } : {}),

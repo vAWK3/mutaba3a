@@ -16,7 +16,7 @@ import pino from 'pino';
 import { ADMIN, get, harness, json, passwordSignIn, person, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
- * MUT-1073 (epic MUT-1067, ADR-381): the intake end to end on the memory store, through the webhook, the inline task
+ * MUT-1073 (epic MUT-1067, ADR-383): the intake end to end on the memory store, through the webhook, the inline task
  * and Recent emails. Mail is the spike's synthetic fixtures (DKIM keys pinned by their dns.json); `manual-gmail` is
  * Alice forwarding a body-only email to receipts@ under her gmail.com signature.
  */
@@ -229,7 +229,7 @@ describe('MUT-1073 the store\'s file transaction', () => {
     const usage = { subjectKey, plan: 'solo' as const, door: 'JOB' as const, actorUserId: p.id };
     const fileOne = (inboundEmailId: string) =>
       store.inboundEmails.file(
-        { inboundEmailId, organizationId: p.organizationId, uploadedByUserId: p.id, receivedOn: '2026-10-27', receipts: [{ id: randomUUID(), filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: 'k', contentSha256: randomUUID().replace(/-/g, '').padEnd(64, '0') }], read: null, usage, usageDetail: 'MANUAL', cap: 1, from: ['RECEIVED'], requestId: null },
+        { inboundEmailId, organizationId: p.organizationId, uploadedByUserId: p.id, receivedOn: '2026-10-27', receipts: [{ id: randomUUID(), filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: 'k', contentSha256: randomUUID().replace(/-/g, '').padEnd(64, '0'), objectGeneration: null }], read: null, usage, usageDetail: 'MANUAL', cap: 1, from: ['RECEIVED'], requestId: null },
         h.clock.now,
       );
     const results = await Promise.all(rows.map(fileOne));

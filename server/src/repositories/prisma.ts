@@ -26,6 +26,7 @@ import { ForeignKeyViolation, InsufficientCapacity, LockConflict, StateConflict,
 import { resolveClaim } from './idempotency-claim.js';
 import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { prismaRecordsExport } from './prisma-records-export.js';
+import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
 import { handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
 import { GRACE_MS, isDueForPurge } from '../accounts/closure.js';
@@ -257,6 +258,7 @@ import type {
   BillPaymentView,
   BillRecord,
   BillRepository,
+  ScanRepository,
 } from './ports.js';
 import { CAPTURE_UNDO_REASON, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
@@ -2843,8 +2845,9 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return toPage(rows, page);
     },
-    complete: async (organizationId, id, at) => {
-      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: at } });
+    complete: async (organizationId, id, at, generation) => {
+      // MUT-56 (OV-7): the generation rides the same conditional UPDATE as the flip, so no later writer can race it.
+      await this.prisma.attachment.updateMany({ where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' }, data: { status: 'READY', completedAt: at, objectGeneration: generation ?? null } });
       return this.prisma.attachment.findFirst({ where: { id, organizationId, deletedAt: null } });
     },
     softDelete: async (organizationId, id, at) => {
@@ -2852,6 +2855,8 @@ export class PrismaLedgerStore implements LedgerStore {
       return this.prisma.attachment.findFirst({ where: { id, organizationId } });
     },
   };
+
+  readonly scans: ScanRepository = prismaScans(() => this.prisma);
 
   readonly idempotency: IdempotencyRepository = {
     claim: async ({ organizationId, key, operation, fingerprint, at }): Promise<IdempotencyClaim> => {
@@ -3784,6 +3789,7 @@ export class PrismaLedgerStore implements LedgerStore {
               data: {
                 organizationId: targetOrganizationId,
                 storageKey: params.receiptKeys[r.id]!,
+                ...RESCAN_AFTER_COPY(),
                 version: { increment: 1 },
                 ...(approved !== null && typeof approved === 'object' ? { approved: { ...(approved as Prisma.JsonObject), categoryId: params.approvedCategoryId } } : {}),
               },
@@ -4270,10 +4276,10 @@ export class PrismaLedgerStore implements LedgerStore {
     getById: async (organizationId, id, scope) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null, ...uploadedWhere(scope) } })),
     listByExpense: async (organizationId, expenseId) =>
       (await this.prisma.expenseReceipt.findMany({ where: { organizationId, expenseId, status: 'READY', deletedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toExpenseReceipt),
-    complete: async (organizationId, id, at, read, usage) => {
+    complete: async (organizationId, id, at, read, usage, generation) => {
       // MUT-441 (R10 #5): the reading state rides the same UPDATE as the flip, so a READY receipt is never left unasked.
       const reading = read ? { readStatus: read, ...(read === 'PENDING' ? { readRequestedAt: at } : {}) } : {};
-      const flip = { where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' as const }, data: { status: 'READY' as const, completedAt: at, ...reading } };
+      const flip = { where: { id, organizationId, deletedAt: null, status: 'PENDING_UPLOAD' as const }, data: { status: 'READY' as const, completedAt: at, objectGeneration: generation ?? null, ...reading } };
       if (usage) {
         // MUT-735 (ADR-281): the scan counts with the flip, in its transaction; only the call that flipped it counts.
         await this.prisma.$transaction(async (tx) => {
@@ -4467,7 +4473,7 @@ export class PrismaLedgerStore implements LedgerStore {
       if (expenseIds.length === 0) return [];
       const rows = await this.prisma.expenseReceipt.findMany({
         where: { organizationId, expenseId: { in: [...expenseIds] }, status: 'READY', deletedAt: null },
-        select: { id: true, expenseId: true, mimeType: true, sizeBytes: true, storageKey: true, createdAt: true },
+        select: { id: true, expenseId: true, mimeType: true, sizeBytes: true, storageKey: true, createdAt: true, scanStatus: true, objectGeneration: true },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       return rows.flatMap((r) => (r.expenseId ? [{ ...r, expenseId: r.expenseId }] : []));
@@ -4571,7 +4577,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const { storageKey: previousStorageKey } = await tx.expenseReceipt.findUniqueOrThrow({ where: { id: params.receiptId }, select: { storageKey: true } });
         const { count } = await tx.expenseReceipt.updateMany({
           where: { id: params.receiptId, organizationId: params.organizationId, filingStatus: 'TO_REVIEW', status: 'READY', deletedAt: null },
-          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, version: { increment: 1 } },
+          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, version: { increment: 1 } },
         });
         // The row is locked, so this can't happen short of a bug; throwing rolls the move back.
         if (count !== 1) throw new Error(`receipt ${params.receiptId} changed under its lock`);
@@ -4589,7 +4595,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (!receiptRow || receiptRow.deletedAt) return { kind: 'receipt_not_found' as const };
           if (receiptRow.status === 'READY') return { kind: 'already_ready' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: params.receiptId } })) };
           if ((await countReadyOnExpense(tx, params.organizationId, params.expenseId)) >= params.maxReceipts) return { kind: 'too_many_receipts' as const };
-          const receipt = await tx.expenseReceipt.update({ where: { id: params.receiptId }, data: { status: 'READY', completedAt: at } });
+          const receipt = await tx.expenseReceipt.update({ where: { id: params.receiptId }, data: { status: 'READY', completedAt: at, objectGeneration: params.generation ?? null } });
           // MUT-735 (ADR-281): the scan counts with the flip, under the same locks.
           if (params.usage) await recordUsageTx(tx, usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: params.receiptId, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
           return { kind: 'completed' as const, receipt: toExpenseReceipt(receipt) };

@@ -34,7 +34,7 @@ import { splitReceipts, type SplitResult } from './split.js';
 import { arrivalSubject, unwrapOriginal, type Original } from './unwrap.js';
 
 /**
- * MUT-1073 (epic MUT-1067, ADR-381): an inbound email into To-review receipts, once, safely. Runs in the Cloud Task
+ * MUT-1073 (epic MUT-1067, ADR-383): an inbound email into To-review receipts, once, safely. Runs in the Cloud Task
  * (POST /jobs/v1/email/inbound) on the raw bytes the webhook stored first; the release and the clean-up reuse its
  * file stage.
  *

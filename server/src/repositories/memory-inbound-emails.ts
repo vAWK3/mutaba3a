@@ -99,6 +99,8 @@ export class MemoryInboundEmails implements InboundEmailRepository {
       readStatus: input.read ?? 'NONE',
       ...(input.read === 'PENDING' ? { readRequestedAt: at } : {}),
       contentSha256: r.contentSha256,
+      objectGeneration: r.objectGeneration,
+      scanStatus: 'PENDING',
       source: 'EMAIL',
       inboundEmailId: input.inboundEmailId,
     }));

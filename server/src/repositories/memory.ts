@@ -273,6 +273,9 @@ import type {
   BillPaymentView,
   BillRecord,
   BillRepository,
+  ScanRepository,
+  ScanState,
+  ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { CAPTURE_UNDO_REASON, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
@@ -3345,12 +3348,14 @@ export class MemoryLedgerStore implements LedgerStore {
         ),
         page,
       ),
-    complete: async (organizationId, id, at) => {
+    complete: async (organizationId, id, at, generation) => {
       const f = this.files.get(id);
       if (!f || f.organizationId !== organizationId || f.deletedAt) return null;
       if (f.status !== 'READY') {
         f.status = 'READY';
         f.completedAt = at;
+        // MUT-56: only when sent, so a local-mode record (no scanner, no generation) keeps the local records format.
+        if (generation) Object.assign(f, { objectGeneration: generation });
       }
       return { ...f };
     },
@@ -3361,6 +3366,74 @@ export class MemoryLedgerStore implements LedgerStore {
       return { ...f };
     },
   };
+
+  /** MUT-56: the scan state machine over both file maps. A record with no scan fields (made before any scan) reads as PENDING. */
+  readonly scans: ScanRepository = {
+    claimNext: async (now, leaseMs) => {
+      for (const kind of ['attachment', 'expense_receipt'] as const) {
+        const rows: Array<AttachmentRecord | ExpenseReceiptRecord> = kind === 'attachment' ? [...this.files.values()] : [...this.expReceipts.values()];
+        const due = rows
+          .filter((r) => (r.scanStatus ?? 'PENDING') === 'PENDING' && r.status === 'READY' && !r.deletedAt && r.storageKey !== '' && (!r.scanLeaseUntil || r.scanLeaseUntil < now))
+          .sort((a, b) => (a.scanQueuedAt?.getTime() ?? 0) - (b.scanQueuedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1));
+        const r = due[0];
+        if (!r) continue;
+        Object.assign(r, { scanStatus: 'PENDING', scanLeaseUntil: new Date(now.getTime() + leaseMs), scanAttempts: (r.scanAttempts ?? 0) + 1, scanQueuedAt: r.scanQueuedAt ?? now });
+        return scanTargetOf(kind, r, now);
+      }
+      return null;
+    },
+    failExhausted: async (now, maxAttempts, maxAgeMs) => {
+      const failed: ScanTarget[] = [];
+      for (const kind of ['attachment', 'expense_receipt'] as const) {
+        const rows: Array<AttachmentRecord | ExpenseReceiptRecord> = kind === 'attachment' ? [...this.files.values()] : [...this.expReceipts.values()];
+        for (const r of rows) {
+          if ((r.scanStatus ?? 'PENDING') !== 'PENDING' || r.status !== 'READY' || r.deletedAt) continue;
+          if (r.scanLeaseUntil && r.scanLeaseUntil >= now) continue;
+          const old = r.scanQueuedAt ? now.getTime() - r.scanQueuedAt.getTime() > maxAgeMs : false;
+          if ((r.scanAttempts ?? 0) >= maxAttempts || old) {
+            Object.assign(r, { scanStatus: 'FAILED', scanLeaseUntil: null });
+            failed.push(scanTargetOf(kind, r, now));
+          }
+        }
+      }
+      return failed;
+    },
+    pinGeneration: async (t, generation) => {
+      const r = this.scanRow(t);
+      if (r && (r.scanStatus ?? 'PENDING') === 'PENDING' && !r.deletedAt && !r.objectGeneration) r.objectGeneration = generation;
+    },
+    applyVerdict: async (t, generation, v, at) => {
+      const r = this.scanRow(t);
+      if (!r || (r.scanStatus ?? 'PENDING') !== 'PENDING' || r.deletedAt) return false;
+      if (r.objectGeneration && r.objectGeneration !== generation) return false;
+      Object.assign(r, { scanStatus: v.verdict, objectGeneration: generation, scanLeaseUntil: null, scannedAt: at, scanEngine: v.engine.slice(0, 80) });
+      return true;
+    },
+    markFailed: async (t) => {
+      const r = this.scanRow(t);
+      if (!r || (r.scanStatus ?? 'PENDING') !== 'PENDING') return false;
+      Object.assign(r, { scanStatus: 'FAILED', scanLeaseUntil: null });
+      return true;
+    },
+    rescan: async (kind, id, at) => {
+      const r = kind === 'attachment' ? this.files.get(id) : this.expReceipts.get(id);
+      if (!r || r.scanStatus !== 'FAILED' || r.deletedAt) return false;
+      Object.assign(r, { scanStatus: 'PENDING', scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: at });
+      return true;
+    },
+    report: async () => {
+      const count = (rows: Array<AttachmentRecord | ExpenseReceiptRecord>) => {
+        const out = { PENDING: 0, CLEAN: 0, INFECTED: 0, FAILED: 0 };
+        for (const r of rows) if (r.status === 'READY' && !r.deletedAt) out[r.scanStatus ?? 'PENDING'] += 1;
+        return out;
+      };
+      return { attachments: count([...this.files.values()]), expenseReceipts: count([...this.expReceipts.values()]) };
+    },
+  };
+
+  private scanRow(t: ScanTarget): AttachmentRecord | ExpenseReceiptRecord | undefined {
+    return t.kind === 'attachment' ? this.files.get(t.id) : this.expReceipts.get(t.id);
+  }
 
   readonly idempotency: IdempotencyRepository = {
     claim: async ({ organizationId, key, operation, fingerprint, at }): Promise<IdempotencyClaim> => {
@@ -4649,6 +4722,7 @@ export class MemoryLedgerStore implements LedgerStore {
         previousStorageKeys.push(r.storageKey);
         r.organizationId = params.targetOrganizationId;
         r.storageKey = params.receiptKeys[r.id]!;
+        Object.assign(r, rescanFields(r));
         if (r.approved) r.approved = { ...r.approved, categoryId: params.approvedCategoryId };
         r.version += 1;
       }
@@ -4978,10 +5052,11 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((r) => r.organizationId === organizationId && r.expenseId === expenseId && r.status === 'READY' && !r.deletedAt)
         .sort(compareByCreatedAtThenId)
         .map((r) => ({ ...r })),
-    complete: async (organizationId, id, at, read, usage) => {
+    complete: async (organizationId, id, at, read, usage, generation) => {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return null;
       if (r.status !== 'READY') {
+        if (generation) Object.assign(r, { objectGeneration: generation });
         // MUT-731 (ADR-284): at Starter's cap nothing flips (the memory store refuses before writing).
         if (usage) this.refuseAtScanCap(usage, at);
         r.status = 'READY';
@@ -5144,7 +5219,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return [...this.expReceipts.values()]
         .filter((r): r is ExpenseReceiptRecord & { expenseId: string } => r.expenseId !== null && wanted.has(r.expenseId) && r.organizationId === organizationId && r.status === 'READY' && !r.deletedAt)
         .sort(compareByCreatedAtThenId)
-        .map((r): PeriodReceiptRecord => ({ id: r.id, expenseId: r.expenseId, mimeType: r.mimeType, sizeBytes: r.sizeBytes, storageKey: r.storageKey, createdAt: r.createdAt }));
+        .map((r): PeriodReceiptRecord => ({ id: r.id, expenseId: r.expenseId, mimeType: r.mimeType, sizeBytes: r.sizeBytes, storageKey: r.storageKey, createdAt: r.createdAt, ...(r.scanStatus !== undefined ? { scanStatus: r.scanStatus } : {}), ...(r.objectGeneration !== undefined ? { objectGeneration: r.objectGeneration } : {}) }));
     },
     countReadyByExpenseIds: async (organizationIds, expenseIds) => {
       const counts = new Map<string, number>();
@@ -5231,7 +5306,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
       const previousStorageKey = r.storageKey;
-      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null });
+      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null }, rescanFields(r));
       r.version += 1;
       return { kind: 'moved', receipt: { ...r }, previousStorageKey };
     },
@@ -5253,6 +5328,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (params.usage) this.refuseAtScanCap(params.usage, at);
       r.status = 'READY';
       r.completedAt = at;
+      if (params.generation) Object.assign(r, { objectGeneration: params.generation });
       if (params.usage) this.usage.recordNow(usageEvent(params.usage, { kind: 'SCAN', detail: 'EXPENSE', entityKey: r.id, organizationId: params.organizationId }, at), hardCapOf(params.usage.plan, 'SCANS', params.usage.caps, params.usage.limits));
       return { kind: 'completed', receipt: { ...r } };
     },
@@ -5461,7 +5537,7 @@ export class MemoryLedgerStore implements LedgerStore {
     findExportableReceipt: async (organizationId, id) => {
       const row = this.expReceipts.get(id);
       if (!row || row.organizationId !== organizationId || row.status !== 'READY' || row.deletedAt || !row.storageKey) return null;
-      return { storageKey: row.storageKey, mimeType: row.mimeType, sizeBytes: row.sizeBytes };
+      return { storageKey: row.storageKey, mimeType: row.mimeType, sizeBytes: row.sizeBytes, objectGeneration: row.objectGeneration ?? null, ...(row.scanStatus ? { scanStatus: row.scanStatus } : {}) };
     },
   };
 
@@ -6872,4 +6948,13 @@ function assertBillColumns(b: BillRecord): void {
   if ((b.status === 'SETTLED') !== (b.paidMinor === b.grossMinor)) throw new Error('violates check constraint "bills_settled_when_paid"');
   if (b.dueDate < b.issueDate) throw new Error('violates check constraint "bills_due_after_issue"');
   assertExpenseVatColumns({ vatTreatment: b.vatTreatment, vatRateBasisPoints: b.vatRateBasisPoints, netMinor: b.netMinor, vatMinor: b.vatMinor, amountMinor: b.grossMinor });
+}
+
+function scanTargetOf(kind: ScanTarget['kind'], r: AttachmentRecord | ExpenseReceiptRecord, now: Date): ScanTarget {
+  return { kind, id: r.id, organizationId: r.organizationId, storageKey: r.storageKey, objectGeneration: r.objectGeneration ?? null, scanAttempts: r.scanAttempts ?? 0, scanQueuedAt: r.scanQueuedAt ?? now, filename: r.filename };
+}
+
+/** MUT-56: a copied object (a moved receipt) is scanned again, from the start. Only a row that carries scan state gets it, so a local-mode record keeps its format. */
+function rescanFields(r: ScanState): ScanState {
+  return r.scanStatus === undefined && r.objectGeneration === undefined ? {} : { scanStatus: 'PENDING', objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null };
 }

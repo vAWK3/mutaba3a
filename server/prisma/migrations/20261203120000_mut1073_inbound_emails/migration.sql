@@ -1,4 +1,4 @@
--- MUT-1073 (epic MUT-1067, ADR-381): receipts by email, the intake. Additive: one new table and two columns on
+-- MUT-1073 (epic MUT-1067, ADR-383): receipts by email, the intake. Additive: one new table and two columns on
 -- expense_receipts (`contentSha256` is MUT-1092's, already added by 20261203090000). Old code ignores all of it.
 -- `source` backfills to UPLOAD through its default (a constant default: no table rewrite on Postgres 11+).
 -- Rollback: ALTER TABLE "expense_receipts" DROP COLUMN "inboundEmailId", DROP COLUMN "source"; DROP TABLE "inbound_emails";

@@ -134,6 +134,26 @@ describe('exportHostedRecords', () => {
     expect((await decodeRecordsArchive(blob)).missing).toHaveLength(2);
   });
 
+  it('says receipts still being checked or blocked by the malware scan apart from files that could not be downloaded (MUT-56)', async () => {
+    const { personal, transport, bytes } = await hosted();
+    const refuse = (scanStatus: string) => new ApiError(422, 'VALIDATION_FAILED', 'not checked', { reason: 'ATTACHMENT_NOT_READY', scanStatus });
+    let n = 0;
+    transport.receipt = async (_profileId, receiptId) => {
+      n += 1;
+      if (n === 1) throw refuse('PENDING');
+      if (n === 2) throw refuse('INFECTED');
+      if (n === 3) throw refuse('FAILED');
+      return new Response(bytes.get(receiptId)!);
+    };
+
+    const { blob, missingReceipts, uncheckedReceipts, blockedReceipts } = await exportHostedRecords({ profileIds: [personal], transport, sleep: noSleep, concurrency: 1 });
+
+    expect([missingReceipts, uncheckedReceipts, blockedReceipts]).toEqual([0, 1, 2]);
+    // A refusal is the server's answer, not a flaky download: it is not retried.
+    expect(n).toBe(3);
+    expect((await decodeRecordsArchive(blob)).missing).toHaveLength(3);
+  });
+
   it('stops when cancelled: the in-flight request is aborted and nothing is returned', async () => {
     const { personal, transport } = await hosted();
     const controller = new AbortController();

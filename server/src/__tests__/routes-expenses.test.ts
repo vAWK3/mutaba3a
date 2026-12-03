@@ -7,6 +7,7 @@ import { GENERAL_PRESET, LAW_FIRM_PRESET, PERSONAL_PRESET } from '../expenses/pr
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /** MUT-42: expenses on hosted profiles — session-only routes, receipts, categories, summary. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -772,6 +773,7 @@ describe('expense receipts', () => {
     expect(receipt).toMatchObject({ status: 'READY', expenseId: e.id, filename: 'receipt.pdf', uploadedByUserId: p.userId });
     const detail = await read(await h.app.request(`/v1/expenses/${e.id}`, { headers: p.as(a.org.id) }));
     expect(detail.receipts.map((r: Loose) => r.id)).toEqual([receipt.id]);
+    await scanAll(h.store, h.storage);
     const download = await read(await h.app.request(`/v1/expenses/${e.id}/receipts/${receipt.id}/download`, { headers: p.as(a.org.id) }));
     expect(new Date(download.expiresAt).getTime() - h.clock.now.getTime()).toBe(TTL * 1000);
     expect(download).toMatchObject({ filename: 'receipt.pdf', mimeType: 'application/pdf' });

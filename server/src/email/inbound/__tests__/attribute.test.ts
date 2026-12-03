@@ -8,7 +8,7 @@ import { cloudflareVerdict, orgDomain, verifyDkim, type ResolveTxt } from '../au
 import { splitMessage, toBinary } from '../mime.js';
 
 /**
- * MUT-1073: the D3 rules (ADR-381) over the spike's SYNTHETIC fixtures (spike-1068/fixtures, keys made when they were
+ * MUT-1073: the D3 rules (ADR-383) over the spike's SYNTHETIC fixtures (spike-1068/fixtures, keys made when they were
  * written, published only in dns.json). The real anonymised samples (spike §7) go to server/test/fixtures/inbound/ and
  * join these once Basel's live test has run. Each envelope names the outcome the spike proved.
  */

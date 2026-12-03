@@ -336,6 +336,8 @@ export const STORE_ACCESS: StoreAccess = {
     complete: { write: 'attachments' },
     softDelete: { write: 'attachments' },
   },
+  // MUT-56: the scan sweep's and the operator's: jobs run on the unguarded store, so no key or session ever reaches these.
+  scans: { claimNext: 'operator', failExhausted: 'operator', pinGeneration: 'operator', applyVerdict: 'operator', markFailed: 'operator', rescan: 'operator', report: 'operator' },
   feeProposals: { create: { write: 'agreements' }, getById: 'read', list: 'read', findOpenByProject: 'read', transition: { write: 'agreements' } },
   // MUT-42: the session's whole write surface, and nothing an API key may even read.
   expenses: {

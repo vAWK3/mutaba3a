@@ -57,7 +57,13 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
     const id = randomUUID();
     return { id, doc, storageKey: receiptStorageKey(organization.id, id) };
   });
-  for (const f of files) await deps.storage.write(f.storageKey, f.doc.bytes, f.doc.mimeType);
+  const generations = new Map<string, string | null>();
+  for (const f of files) {
+    await deps.storage.write(f.storageKey, f.doc.bytes, f.doc.mimeType);
+    // MUT-56 (ADR-381): pinned to the bytes written, as an upload's complete pins its object; the scan sweep then
+    // scans exactly these (the receipt starts PENDING and is served only once CLEAN).
+    generations.set(f.id, (await deps.storage.head(f.storageKey))?.generation ?? null);
+  }
   const removeWritten = async () => {
     for (const f of files) await deps.storage.remove(f.storageKey).catch(deps.reportError);
   };
@@ -73,7 +79,7 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
         organizationId: organization.id,
         uploadedByUserId: input.uploadedByUserId,
         receivedOn: input.receivedOn,
-        receipts: files.map((f) => ({ id: f.id, filename: f.doc.filename, mimeType: f.doc.mimeType, sizeBytes: f.doc.bytes.byteLength, storageKey: f.storageKey, contentSha256: f.doc.sha256 })),
+        receipts: files.map((f) => ({ id: f.id, filename: f.doc.filename, mimeType: f.doc.mimeType, sizeBytes: f.doc.bytes.byteLength, storageKey: f.storageKey, contentSha256: f.doc.sha256, objectGeneration: generations.get(f.id) ?? null })),
         read,
         usage: input.usage,
         usageDetail: input.mode,

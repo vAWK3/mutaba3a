@@ -1,5 +1,5 @@
 /**
- * MTB3A inbound mail (MUT-1073, ADR-381; spike MUT-1068 §4.4): the Cloudflare Email Worker behind the Email Routing
+ * MTB3A inbound mail (MUT-1073, ADR-383; spike MUT-1068 §4.4): the Cloudflare Email Worker behind the Email Routing
  * rule `receipts@mtb3a.com` (catch-all: drop). It never parses or stores mail: it streams the raw message to the API
  * and signs the envelope, not the body (hashing 25 MiB busts the Free plan's CPU budget; TLS carries the body's
  * integrity, and the API checks the size it read against the signed size).

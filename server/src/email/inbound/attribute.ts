@@ -3,7 +3,7 @@ import { cloudflareVerdict, dmarc, fromAddress, orgDomain, verifyArc, verifyDkim
 import { allHeaders, firstHeader, headerText, type Message } from './mime.js';
 
 /**
- * MUT-1073 (spike MUT-1068 §4, plan D3, ADR-381): who sent an inbound email, ported from the spike's `attribute.mjs`.
+ * MUT-1073 (spike MUT-1068 §4, plan D3, ADR-383): who sent an inbound email, ported from the spike's `attribute.mjs`.
  *
  *   0. Cloudflare's FIRST Authentication-Results (authserv-id mx.cloudflare.net), never one further down. SPF is its
  *      verdict (only the MX can check it); DKIM, DMARC and ARC we recompute; DMARC must pass in both.

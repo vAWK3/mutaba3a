@@ -1531,6 +1531,14 @@ enum AttachmentStatus {
   READY
 }
 
+/// MUT-56: the malware scan's outcome for a stored file. INFECTED is the ticket's QUARANTINED.
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  FAILED
+}
+
 /// A file in the private attachments bucket (M6). Bytes never pass through the API; the key is org/{organizationId}/{id}.
 model Attachment {
   id              String           @id @default(uuid()) @db.Uuid
@@ -1552,7 +1560,18 @@ model Attachment {
   createdAt       DateTime         @default(now())
   completedAt     DateTime?
   deletedAt       DateTime?
+  /// MUT-56: the malware scan, apart from `status` (READY = uploaded). Served only when READY and CLEAN.
+  scanStatus      ScanStatus       @default(PENDING)
+  /// The object version the scan read and every download is pinned to; null until `complete` or the sweep pins it.
+  objectGeneration String?
+  scanAttempts    Int              @default(0)
+  scanLeaseUntil  DateTime?
+  /// When the scan clock started (migration, `complete`, `rescan`); the 30-minute give-up is measured from here.
+  scanQueuedAt    DateTime?
+  scannedAt       DateTime?
+  scanEngine      String?          @db.VarChar(80)
 
+  @@index([scanStatus, scanQueuedAt])
   @@index([organizationId, customerId, createdAt])
   @@index([organizationId, projectId, createdAt])
   @@index([organizationId, paymentId, createdAt])
@@ -1876,7 +1895,16 @@ model ExpenseReceipt {
   /// email row goes (its outcome row is kept while any receipt points at it, so in practice with the profile).
   inboundEmailId     String?             @db.Uuid
   inboundEmail       InboundEmail?       @relation(fields: [inboundEmailId], references: [id], onDelete: SetNull)
+  /// MUT-56: the malware scan (see Attachment). Served only when READY and CLEAN.
+  scanStatus         ScanStatus          @default(PENDING)
+  objectGeneration   String?
+  scanAttempts       Int                 @default(0)
+  scanLeaseUntil     DateTime?
+  scanQueuedAt       DateTime?
+  scannedAt          DateTime?
+  scanEngine         String?             @db.VarChar(80)
 
+  @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
   @@index([organizationId, expenseId, createdAt])
   /// MUT-1092: copies of one file within a profile (the books check's R1).
@@ -3303,7 +3331,7 @@ model ReceiptEmailSender {
   @@map("receipt_email_senders")
 }
 
-/// MUT-1073 (epic MUT-1067, ADR-381): one email a verified sender forwarded to receipts@mtb3a.com. Unknown, spoofed and
+/// MUT-1073 (epic MUT-1067, ADR-383): one email a verified sender forwarded to receipts@mtb3a.com. Unknown, spoofed and
 /// unattributable mail never gets a row (only a log count). One unique index lives in the migration only: a profile
 /// holds a Message-ID once among its non-duplicate rows (`dedupeKey`, NULL on a DUPLICATE row).
 model InboundEmail {

@@ -288,6 +288,22 @@ fi
 if [[ "${OCR_ENABLED}" == "true" ]]; then
   ocr_release_image "${OCR_IMAGE}" "${HEAD_SHA}" "${TREE_DIRTY}" "${SERVER_DIR}"
 fi
+# ---------------------------------------------------------------------------
+# 2c. MUT-56: the malware scanner image (server/scanner), always: the API refuses to start without SCANNER_URL.
+# Tagged with the API's short sha, so the terraform default (scanner_image_tag = image_tag) finds it and a rollback to a
+# commit finds that commit's scanner. Never pushed over an existing tag.
+# ---------------------------------------------------------------------------
+SCANNER_IMAGE="${REGISTRY}/mutaba3a-scanner:${SHORT_SHA}"
+if docker manifest inspect "${SCANNER_IMAGE}" >/dev/null 2>&1; then
+  info "reusing ${SCANNER_IMAGE}: the tag already exists"
+else
+  info "building ${SCANNER_IMAGE} with the local docker daemon"
+  gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+  docker build --platform linux/amd64 --label "org.opencontainers.image.revision=${HEAD_SHA}" --label "dirty=${TREE_DIRTY}" \
+    -t "${SCANNER_IMAGE}" "${SERVER_DIR}/scanner"
+  info "pushing ${SCANNER_IMAGE}"
+  docker push "${SCANNER_IMAGE}"
+fi
 pushd "${SERVER_DIR}" >/dev/null
 
 # ---------------------------------------------------------------------------

@@ -14,7 +14,7 @@ import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
 import { ErrorEnvelopeSchema, InboundEmailAcceptedSchema } from '../schemas.js';
 
 /**
- * MUT-1073 (epic MUT-1067, ADR-381): where receipts@mtb3a.com's mail comes in.
+ * MUT-1073 (epic MUT-1067, ADR-383): where receipts@mtb3a.com's mail comes in.
  *
  *   POST /v1/email/inbound                     the Cloudflare Email Worker: raw MIME + the signed envelope (envelope.ts).
  *                                              Signature, clock and size are checked before a byte is parsed; a failure

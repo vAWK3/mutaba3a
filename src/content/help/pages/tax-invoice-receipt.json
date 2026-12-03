@@ -1,0 +1,85 @@
+{
+  "slug": "tax-invoice-receipt",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "ما هي الفاتورة الضريبية والإيصال؟",
+    "en": "What is a tax invoice-receipt?",
+    "he": "מהי חשבונית מס קבלה?"
+  },
+  "description": {
+    "ar": "الفاتورة الضريبية والإيصال مستند واحد يثبت البيع والدفع معًا. متى تستخدمه وما يسجله «متابعة» فيه.",
+    "en": "A tax invoice-receipt is one document that records the sale and the payment. When to use it and what MTB3A records in it.",
+    "he": "חשבונית מס קבלה היא מסמך אחד שמתעד את המכירה ואת התשלום. מתי משתמשים בה ומה MTB3A רושמת בה."
+  },
+  "lead": {
+    "ar": "الفاتورة الضريبية والإيصال مستند واحد يجمع الفاتورة الضريبية وإثبات الدفع، وتصدره حين يدفع العميل ولا توجد فاتورة.",
+    "en": "A tax invoice-receipt is one document that is both the tax invoice and the proof of payment, issued when the client pays and no invoice exists.",
+    "he": "חשבונית מס קבלה היא מסמך אחד שהוא גם חשבונית מס וגם אישור תשלום, ומוציאים אותה כשהלקוח משלם ואין חשבונית."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "متى تستخدمه",
+        "en": "When to use it",
+        "he": "מתי משתמשים בה"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "حين يدفع العميل ثمن شيء لم تصدر عنه فاتورة بعد.",
+          "en": "When the client pays for something you haven't invoiced yet.",
+          "he": "כשהלקוח משלם על דבר שטרם הופקה עבורו חשבונית."
+        },
+        {
+          "ar": "بعد طلب دفع: يصدر «متابعة» فاتورة ضريبية وإيصالًا عن كل دفعة.",
+          "en": "After a payment request: MTB3A issues a tax invoice-receipt for each payment.",
+          "he": "אחרי דרישת תשלום: MTB3A מפיקה חשבונית מס קבלה לכל תשלום."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "ما يسجله «متابعة»",
+        "en": "What MTB3A records",
+        "he": "מה MTB3A רושמת"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "طريقة الدفع (بنك أو نقد)، والمرجع، وتاريخ الاستلام. ولأنها فاتورة ضريبية أيضًا، قد تحتاج إلى رقم تخصيص.",
+        "en": "The payment method (bank or cash), the reference and the date received. Because it is also a tax invoice, it may need an allocation number.",
+        "he": "אמצעי התשלום (בנק או מזומן), האסמכתא ותאריך הקבלה. מכיוון שהיא גם חשבונית מס, ייתכן שתזדקק למספר הקצאה."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "which-document-when",
+    "tax-invoice",
+    "receipt",
+    "allocation-number-when-required"
+  ]
+}
