@@ -66,7 +66,7 @@ features:
       - Type a new address and press Send link
       - Add an address that another account already receives from
     expect:
-      - "\"Link sent to {address}\" shows and the row reads Waiting for confirmation; the add was POSTed with the profile; the pending row says "Verify this address first, then resend from Gmail.""
+      - "\"Link sent to {address}\" shows and the row reads Waiting for confirmation; the add was POSTed with the profile; the pending row says \"Verify this address first, then resend from Gmail.\""
       - The second address is refused with "This address is already on another account." and nobody is named
   - id: remove-undo
     title: Removing an address waits for Undo; Undo keeps it; the account email has no Remove
