@@ -1,4 +1,4 @@
--- MUT-1102 (epic MUT-1101, ADR-381): the pilot-end notices, one per recipient, pilot grant, stage and channel. Additive: one new table. Old code ignores it.
+-- MUT-1102 (epic MUT-1101, ADR-388): the pilot-end notices, one per recipient, pilot grant, stage and channel. Additive: one new table. Old code ignores it.
 -- Rollback: DROP TABLE "pilot_end_notices";
 
 -- CreateTable

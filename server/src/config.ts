@@ -164,7 +164,7 @@ const envSchema = z.object({
    */
   STARTER_PLAN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1102 (epic MUT-1101, ADR-381, plan T16): the pilot's end. Only exactly "true" turns it on: a pilot grant that
+   * MUT-1102 (epic MUT-1101, ADR-388, plan T16): the pilot's end. Only exactly "true" turns it on: a pilot grant that
    * ended by expiry keeps its tier for 7 Asia/Jerusalem days (the pilot grace), GET /v1/billing reports the pilot's stage,
    * and (MUT-1104, MUT-1105, MUT-1107) the pilot-end mails, push and offer run. Off is today's product exactly. Switched
    * on in the release before 28 Jan 2027, after a production dry run.
@@ -344,6 +344,11 @@ const envSchema = z.object({
    */
   ACCOUNTANT_ACCESS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1098 (ADR-387): the kill switch for co-owner invites. Off (default): every owner-invite route answers 404 and
+   * the profile responses carry `ownerInvites: null`, so clients hide Invite. Terraform sets it on at release.
+   */
+  OWNER_INVITES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-764 (accountant channel, epic MUT-762): an operator-approved accountant creates a customer's account. Off,
    * POST /v1/accountant/customers answers 404 for everyone (the server deploys dark). Only "true" turns it on.
    */
@@ -359,6 +364,22 @@ const envSchema = z.object({
   PARTNER_ATTRIBUTE_PILOT: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   /** MUT-782 (ADR-343): VAT period reminders and "all receipts sent". Off: every route and the daily job answer 404. */
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status
+   * `reminderDefaults.flags.reminders`; off (the default, until the privacy policy MUT-616 is approved) the apps plan none.
+   * The routes stay on either way (they only store answers and preferences).
+   */
+  REMINDERS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-603: the slot a phone starts on before it has learned one; tuned here without an app release. */
+  REMINDER_DEFAULT_SLOT: z.enum(['morning', 'afternoon', 'evening']).default('morning'),
+  /** MUT-603 (Basel, MUT-601): system reminders per person, at most this many a day and a week. */
+  REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
+  /**
+   * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
+   * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
+   */
+  DAILY_CHECKIN_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-780 (ADR-350): phone push through Firebase Cloud Messaging. `FCM_PROJECT_ID` turns it on; unset = push is dark
    * (POST /v1/push-devices answers 404, the sweep sends no push). Sending uses the runtime's own identity (Cloud Run's

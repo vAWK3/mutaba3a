@@ -5,14 +5,14 @@ import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/Hoste
 import { ApiError } from '../../../api/client';
 import { MailOffPage } from '../MailOffPage';
 
-const hoisted = vi.hoisted(() => ({ hash: 'tok.sig', search: {} as Record<string, unknown>, navigate: vi.fn(), mailPreference: vi.fn(), offerMailPreference: vi.fn() }));
+const hoisted = vi.hoisted(() => ({ hash: 'tok.sig', search: {} as Record<string, unknown>, navigate: vi.fn(), mailPreference: vi.fn(), offerMailPreference: vi.fn(), categoryMailPreference: vi.fn() }));
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const real = await importOriginal<typeof import('@tanstack/react-router')>();
   return { ...real, useLocation: () => ({ hash: hoisted.hash, search: hoisted.search, pathname: '/mail-off' }), useNavigate: () => hoisted.navigate };
 });
 vi.mock('../../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/client')>();
-  return { ...real, api: { ...real.api, mailPreference: hoisted.mailPreference, offerMailPreference: hoisted.offerMailPreference } };
+  return { ...real, api: { ...real.api, mailPreference: hoisted.mailPreference, offerMailPreference: hoisted.offerMailPreference, categoryMailPreference: hoisted.categoryMailPreference } };
 });
 vi.mock('../../../components/Brand', () => ({ LanguageSwitch: () => null, Wordmark: () => null }));
 
@@ -32,6 +32,7 @@ beforeEach(() => {
   hoisted.navigate.mockReset();
   hoisted.mailPreference.mockReset();
   hoisted.offerMailPreference.mockReset();
+  hoisted.categoryMailPreference.mockReset();
 });
 
 /** MUT-535 (D8): the monthly summary's turn-it-off page. */
@@ -54,11 +55,11 @@ describe('MailOffPage', () => {
     expect(await screen.findByRole('heading', { name: 'The monthly summary is on.' })).toBeInTheDocument();
   });
 
-  it('points at You › Account when the link no longer works', async () => {
+  it('points at You › Notifications when the link no longer works', async () => {
     hoisted.mailPreference.mockRejectedValue(new ApiError(404, 'NOT_FOUND' as never, 'This link no longer works', null, null, null));
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
-    expect(await screen.findByText('This link no longer works. You can turn it off in You › Account.')).toBeInTheDocument();
+    expect(await screen.findByText('This link no longer works. You can turn it off in You › Notifications.')).toBeInTheDocument();
   });
 
   it('says so when the server can’t be reached, and lets the person try again', async () => {
@@ -72,7 +73,7 @@ describe('MailOffPage', () => {
   it('with no token at all, says the link doesn’t work', () => {
     hoisted.hash = '';
     show();
-    expect(screen.getByText('This link no longer works. You can turn it off in You › Account.')).toBeInTheDocument();
+    expect(screen.getByText('This link no longer works. You can turn it off in You › Notifications.')).toBeInTheDocument();
   });
 
   it('reads in Arabic', () => {
@@ -103,5 +104,30 @@ describe('MailOffPage for offers', () => {
     hoisted.search = { mail: 'offers' };
     show('ar');
     expect(screen.getByRole('heading', { name: 'إيقاف عروض متابعة؟' })).toBeInTheDocument();
+  });
+});
+
+/** MUT-615: the reminder mail categories use the same page, asked first, with their own switch. */
+describe('MailOffPage for a reminder mail category', () => {
+  it('asks first, turns the category off with the token, confirms it, and offers to turn it back on', async () => {
+    hoisted.search = { mail: 'period-notices' };
+    hoisted.categoryMailPreference.mockResolvedValueOnce({ category: 'periodNotices', on: false }).mockResolvedValueOnce({ category: 'periodNotices', on: true });
+    show();
+    expect(screen.getByRole('heading', { name: 'Turn off “Periods”?' })).toBeInTheDocument();
+    expect(hoisted.categoryMailPreference).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
+    expect(hoisted.categoryMailPreference).toHaveBeenCalledWith('tok.sig', 'periodNotices', false);
+    expect(await screen.findByRole('heading', { name: 'Turned off: Periods' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Turn it back on' }));
+    expect(hoisted.categoryMailPreference).toHaveBeenLastCalledWith('tok.sig', 'periodNotices', true);
+    expect(await screen.findByRole('heading', { name: 'Turned on: Periods' })).toBeInTheDocument();
+  });
+
+  it('says the link no longer works on a 404, pointing at You › Notifications', async () => {
+    hoisted.search = { mail: 'accountant-notices' };
+    hoisted.categoryMailPreference.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'gone'));
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
+    expect(await screen.findByText(/You › Notifications/)).toBeInTheDocument();
   });
 });

@@ -7,8 +7,8 @@ import type { Step } from './qa';
  * stubbed portal specs and the live ones.
  */
 
-export type YouPart = 'profiles' | 'account' | 'app';
-const PART_INDEX: Record<YouPart, number> = { profiles: 0, account: 1, app: 2 };
+export type YouPart = 'profiles' | 'account' | 'notifications' | 'app';
+const PART_INDEX: Record<YouPart, number> = { profiles: 0, account: 1, notifications: 2, app: 3 };
 
 export async function openYou(page: Page, part: YouPart = 'account'): Promise<void> {
   const island = page.locator('.hp-island');

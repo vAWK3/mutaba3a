@@ -32,6 +32,7 @@ function heCustomers(n: number): string {
 }
 
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
+  daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
   unclaimed_digest: {
     en: ({ waiting = 0, removingSoon = 0 }) => ({
       title: EN_TITLE,
@@ -47,6 +48,26 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     }),
   },
 };
+
+/** MUT-1002 (copy deck MUT-602, `reminders.notif.dailyCheckin.v1..v3`): no count, no amount, no name; `variant` 1..3. */
+const CHECKIN: Record<UserLocale, Record<1 | 2 | 3, PushCopy>> = {
+  ar: {
+    1: { title: 'شيء للتسجيل من اليوم؟', body: 'صورة الإيصال تكفي' },
+    2: { title: 'دفعت شيئًا للعمل اليوم؟', body: 'سجّله الآن والإيصال بين يديك' },
+    3: { title: 'دقيقة لدفاتر اليوم', body: 'شيء للتسجيل أم لا شيء اليوم؟' },
+  },
+  en: {
+    1: { title: 'Anything to log from today?', body: 'A receipt photo is enough' },
+    2: { title: 'Paid for anything for work today?', body: 'Log it while the receipt is at hand' },
+    3: { title: 'A minute for today’s books', body: 'Something to log, or nothing today?' },
+  },
+  he: {
+    1: { title: 'יש משהו לרשום מהיום?', body: 'צילום של הקבלה מספיק' },
+    2: { title: 'שילמתם היום על משהו לעבודה?', body: 'רשמו עכשיו, כשהקבלה עוד ביד' },
+    3: { title: 'דקה לספרים של היום', body: 'יש משהו לרשום, או שהיום אין?' },
+  },
+};
+const checkinCopy = (locale: UserLocale) => (v: Vars): PushCopy => CHECKIN[locale][v.variant === 2 || v.variant === 3 ? v.variant : 1];
 
 export function renderPush(kind: PushKind, vars: Vars, locale: UserLocale): PushCopy {
   const copy = COPY[kind];

@@ -11,7 +11,7 @@ import { coveringState, pausedNow, periodOver, profilePlanSubscriptions, type En
 import type { LimitsTable } from './plan-limits.js';
 import { PLAN_LIMITS, PLAN_NAMES, type PlanLimits, type PlanName } from './plans.js';
 
-// MUT-1102 (ADR-381): the pilot's end (stages, the 7-day grace), pure and shared.
+// MUT-1102 (ADR-388): the pilot's end (stages, the 7-day grace), pure and shared.
 export { PILOT_GRACE_DAYS, PILOT_STAGES, PILOT_TIMEZONE, inPilotGrace, pilotGraceEndsAtOf, pilotLastDayOf, pilotStageOf, type PilotStage } from './pilot-end.js';
 
 /** Plan premise 1: Business for 60 days from the grant, unless the operator gives another end. */

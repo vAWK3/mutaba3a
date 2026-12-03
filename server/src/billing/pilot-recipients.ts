@@ -1,5 +1,5 @@
 /**
- * MUT-1102 (epic MUT-1101, ADR-381, plan T6): who hears about a creator's pilot ending. The creator, and every OWNER
+ * MUT-1102 (epic MUT-1101, ADR-388, plan T6): who hears about a creator's pilot ending. The creator, and every OWNER
  * member of the creator's co-ownable business profiles (ADR-163 `canCoOwn`), ACTIVE and not closing their account,
  * each once. Co-owned profiles follow the creator's entitlement (resolveEntitlement reads `ownerUserId`), so they follow
  * the creator's stage too. Read by the pilot-end jobs (MUT-1104 mail, MUT-1107 push) and the operator list (MUT-1108).

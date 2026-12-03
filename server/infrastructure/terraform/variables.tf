@@ -119,6 +119,12 @@ variable "accountant_access_enabled" {
   default     = true
 }
 
+variable "owner_invites_enabled" {
+  description = "MUT-1098 (ADR-387, epic MUT-1097): sets OWNER_INVITES=true, the switch for co-owner invites (a Business profile's main owner invites partners by email; /owner-invite links; `ownerInvites` on the profile responses). false (default) until the release that ships the portal and phone screens (MUT-1099/1100): every owner-invite route answers 404 and clients hide Invite. Deploy the API at least a day before the phone release that opens /owner-invite links (Apple's AASA cache)."
+  type        = bool
+  default     = false
+}
+
 variable "share_links_enabled" {
   description = "MUT-560/MUT-558 (ADR-247; MUT-577/579): sets SHARE_LINKS=true, the global switch for one-time PIN share links. true (default): on, gated per owner by the same `accountant_access` grant. false = the kill switch: every share-link route answers 404 and live links stop opening."
   type        = bool
@@ -600,7 +606,7 @@ variable "starter_plan" {
 }
 
 variable "pilot_end" {
-  description = "MUT-1102 (epic MUT-1101, ADR-381): sets PILOT_END=true: a pilot grant that ended by expiry keeps its tier for 7 Asia/Jerusalem days (the pilot grace), GET /v1/billing reports the pilot's stage, and the pilot-end mails, push and offer run (MUT-1104, MUT-1105, MUT-1107). false (default) = today's drop to Starter at the end. On in the release before 28 Jan 2027, after a production dry run."
+  description = "MUT-1102 (epic MUT-1101, ADR-388): sets PILOT_END=true: a pilot grant that ended by expiry keeps its tier for 7 Asia/Jerusalem days (the pilot grace), GET /v1/billing reports the pilot's stage, and the pilot-end mails, push and offer run (MUT-1104, MUT-1105, MUT-1107). false (default) = today's drop to Starter at the end. On in the release before 28 Jan 2027, after a production dry run."
   type        = bool
   default     = false
 }
@@ -676,6 +682,12 @@ variable "fcm_project_id" {
 
 variable "vat_period_reminders" {
   description = "MUT-782 (ADR-343): sets VAT_PERIOD_REMINDERS=true: when a client's VAT period ends, its owners are asked whether all receipts are sent and the accountant gets a digest; the client says Done, the accountant confirms or asks for more. Adds the daily sweep job (POST /jobs/v1/vat-periods/sweep). false (default) = every route and the job answer 404. Needs the MUT-782 migration applied first and a working mailer."
+  type        = bool
+  default     = false
+}
+
+variable "daily_checkin" {
+  description = "MUT-1002 (ADR-385): sets DAILY_CHECKIN_ENABLED=true: the apps offer the opt-in daily expense check-in and the 15-minute sweep (POST /jobs/v1/daily-checkin/sweep) sends it. false (default) = the sweep answers 404. Turn on only after the privacy policy (MUT-616) is approved; needs the MUT-1002 migration applied, push (fcm_project_id) for the push channel and MUT-615 for the mail channel."
   type        = bool
   default     = false
 }

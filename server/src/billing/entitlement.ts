@@ -7,7 +7,7 @@
  *   1 MALAFAT   CONNECTED Malafat integration          → ACTIVE (Malafat's add-on pays, MAL-870)
  *   2 OPERATOR  an unrevoked, unexpired grant           → ACTIVE
  *   3 STRIPE    a covering subscription, active/past_due → ACTIVE / GRACE (until its period end + 7 days, MUT-360)
- *   3b PILOT_GRACE (MUT-1102, ADR-381, PILOT_END on) the owner's own pilot grant ended by expiry within the grace
+ *   3b PILOT_GRACE (MUT-1102, ADR-388, PILOT_END on) the owner's own pilot grant ended by expiry within the grace
  *               (7 local days), no live grant, never paid   → ACTIVE, the grant's tier, until the grace ends
  *   4 TRIAL     trialStartedAt + 14 days > now          → ACTIVE
  *   5 STRIPE    a pause running now (MUT-532)           → READ_ONLY until it resumes, `paused`
@@ -153,7 +153,7 @@ export interface BillingFacts {
 /** MUT-731 (ADR-284): the server's STARTER_PLAN. Off resolves exactly as before Starter existed. */
 export interface ResolveOptions {
   starter: boolean;
-  /** MUT-1102 (ADR-381, plan T16): the server's PILOT_END. Off (or absent) resolves exactly as before the pilot grace. */
+  /** MUT-1102 (ADR-388, plan T16): the server's PILOT_END. Off (or absent) resolves exactly as before the pilot grace. */
   pilotEnd?: boolean;
 }
 
@@ -202,7 +202,7 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   const covering = bestSubscription(subscriptions.filter((s) => coveringState(s) !== undefined && !periodOver(s, now) && !pausedNow(s, now)));
   if (covering) return { state: coveringState(covering)!, source: 'STRIPE', tier: covering.tier, until: covering.currentPeriodEnd };
 
-  // MUT-1102 (ADR-381, plan T1): after a paid plan, before the trial and the lapse rows.
+  // MUT-1102 (ADR-388, plan T1): after a paid plan, before the trial and the lapse rows.
   const grace = options.pilotEnd === true ? pilotGraceGrant(profile, facts.grants, facts.subscriptions, now) : undefined;
   if (grace) return { state: 'ACTIVE', source: 'PILOT_GRACE', tier: grace.tier, until: pilotGraceEndsAtOf(grace.expiresAt) };
 
@@ -268,7 +268,7 @@ function deliberateCancelAfterPaying(s: SubscriptionFact): boolean {
 }
 
 /**
- * MUT-1102 (ADR-381, plan T1, T7): the pilot grant whose grace covers the profile now, if any. Only the owner's own
+ * MUT-1102 (ADR-388, plan T1, T7): the pilot grant whose grace covers the profile now, if any. Only the owner's own
  * pilot grants count (a person-grant with a cohort; ACCOUNTANT is already left out), so co-owned profiles follow their
  * creator (ADR-163). The grant whose end is the latest decides: it must have ended by expiry, never be revoked (a revoke
  * ends the pilot at once, also one made during the grace or a revoked extension after an expired grant) and be inside

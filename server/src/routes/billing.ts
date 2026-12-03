@@ -156,7 +156,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         'else the expected prices (`pricesExpected` true); null otherwise. ' +
         '`pilotEnded` (MUT-753): the pilot that ended (expired or revoked) in the last 30 days, while no pilot runs, no other grant covers the person ' +
         'and they don’t pay; null otherwise. ' +
-        'MUT-1102 (ADR-381, PILOT_END on): `pilot.stage` is the countdown (d30, d14, d7, d1, end, on Asia/Jerusalem days); a pilot that ended by ' +
+        'MUT-1102 (ADR-388, PILOT_END on): `pilot.stage` is the countdown (d30, d14, d7, d1, end, on Asia/Jerusalem days); a pilot that ended by ' +
         'expiry keeps its tier for 7 days (`billing.source` still says OPERATOR) and `pilotEnded` adds `graceEndsAt` and `stage` (grace, grace_over).',
       security: SESSION_ONLY,
       responses: { 200: { description: 'Billing', content: { 'application/json': { schema: BillingOverviewSchema } } }, 401: refusedResponses[401], 403: refusedResponses[403] },
@@ -594,7 +594,7 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
     // MUT-761 (amends ADR-330): the catalog GET already read (no second provider call), else the file as Expected.
     pricesExpected: prices.expected,
     plans: pilotPlansOf(prices.prices, await limitsOf(store, now)),
-    // MUT-1102 (ADR-381, plan T4): the countdown stage, with PILOT_END on only (off: the shape of before, byte for byte).
+    // MUT-1102 (ADR-388, plan T4): the countdown stage, with PILOT_END on only (off: the shape of before, byte for byte).
     ...(store.billing.pilotEnd ? { stage: pilotStageOf({ createdAt: pilot.grantCreatedAt, endsAt: pilot.endsAt }, now) } : {}),
   };
 }
@@ -604,7 +604,7 @@ function pilotFactsOf(userId: string, owned: Awaited<ReturnType<typeof ownedWith
 }
 
 /**
- * MUT-753 (ADR-330): GET /v1/billing's `pilotEnded`. MUT-1102 (ADR-381, plan T3/T4), with PILOT_END on: a pilot that
+ * MUT-753 (ADR-330): GET /v1/billing's `pilotEnded`. MUT-1102 (ADR-388, plan T3/T4), with PILOT_END on: a pilot that
  * ended by expiry also carries `graceEndsAt` and `stage` (grace, then grace_over); a revoked one carries neither (a
  * revoke has no grace). Off: the shape of before, byte for byte.
  */

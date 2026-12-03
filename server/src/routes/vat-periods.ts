@@ -4,6 +4,11 @@ import { clientBooksOf } from '../accountants/grants.js';
 import { assertClientReadable, type AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
+import { notifyAccountantsPeriodReady } from '../vat-periods/period-ready-mail.js';
+import { setupLinkOrigin } from '../auth/account-setup.js';
+import type { SessionSettings } from '../auth/middleware.js';
+import type { Mailer } from '../email/ports.js';
+import type { Logger } from '../logger.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import type { AuditEventInput, LedgerStore, VatClientView, VatPeriodRecord } from '../repositories/ports.js';
 import {
@@ -91,7 +96,7 @@ function audit(organizationId: string, actorId: string, action: string, periodKe
  * `store` is the one routes get (beneath the principal guard for the caller's own acts); `baseStore` is the store under
  * every guard, which the plan check reads (`countActiveBefore` is operator-only), as authenticate() does.
  */
-export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: LedgerStore; accountantPlan?: AccountantPlanConfig }): OpenAPIHono<AppEnv> {
+export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: LedgerStore; accountantPlan?: AccountantPlanConfig; mail?: { mailer: Mailer; logger: Logger; settings: SessionSettings } }): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
   const planConfig = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const app = new OpenAPIHono<AppEnv>();
@@ -151,14 +156,14 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       path: '/v1/profiles/{profileId}/vat-periods/{periodKey}/done',
       tags: ['VAT periods'],
       summary: 'All receipts for this period are sent',
-      description: 'MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. Additive since 1.215.0-mut782.',
+      description: 'MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. MUT-613 (since 1.247.0): this is the owner\'s "Send to my accountant": every accountant with an ACTIVE grant gets one mail (counts only, no amounts), at most one per period per day, unless they turned accountant notices off; a repeat the same day mails no one again, a repeat on a later day (after edits) does. With no ACTIVE accountant: 409 CONFLICT, details.reason NO_ACCOUNTANT, and nothing changes. Additive since 1.215.0-mut782.',
       security: SESSION_ONLY,
       request: { params: VatPeriodKeyParamSchema },
       responses: {
         200: { description: 'The period now', content: { 'application/json': { schema: VatPeriodViewSchema } } },
         403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER'),
         404: errorResponse('No such profile or period for you, or VAT period reminders are off on this server'),
-        409: errorResponse('VAT_PERIOD_STATE: the period is confirmed'),
+        409: errorResponse('VAT_PERIOD_STATE: the period is confirmed; or CONFLICT with details.reason NO_ACCOUNTANT (MUT-613)'),
       },
     }),
     async (c) => {
@@ -167,10 +172,24 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       const organization = await ownedProfileOf(store, user.id, profileId);
       const { view } = await periodOf(organization.id, periodKey);
       const at = c.get('now')();
+      // MUT-613: "Send to my accountant" needs an accountant to send to; the apps route to the invite offer or the period download
+      if (!(await store.accountantGrants.listByOrganization(organization.id)).some((g) => g.status === 'ACTIVE')) {
+        throw new ApiError('CONFLICT', 'No accountant has access to this profile yet', { reason: 'NO_ACCOUNTANT' });
+      }
       const result = await store.vatPeriods.markDone({ organizationId: organization.id, periodKey, userId: user.id, at, audit: [audit(organization.id, user.id, 'vat_period.client_done', periodKey, {}, c.get('requestId'))] });
       if (result === 'not_found') throw new ApiError('NOT_FOUND', 'Not found');
       if (result === 'state') throw new ApiError('VAT_PERIOD_STATE', 'This period is already confirmed');
       const record = await store.vatPeriods.recordOf(organization.id, periodKey);
+      // MUT-613: every accountant with access hears it, once a day at most (marking again after edits tells them again)
+      if (options.mail) {
+        await notifyAccountantsPeriodReady(
+          { store: baseStore, mailer: options.mail.mailer, logger: options.mail.logger, pepper: options.mail.settings.pepper, portalOrigin: setupLinkOrigin(options.mail.settings.portalOrigin, c.req.url) },
+          organization,
+          periodKey,
+          view.country,
+          at,
+        );
+      }
       return c.json(viewOrThrow(record!, view.country), 200);
     },
   );
@@ -199,7 +218,7 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
         {
           items: profileIds.flatMap((profileId) => {
             const view = views.get(profileId);
-            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, period: view.latest ? periodView(view.latest, view.country) : null }] : [];
+            return view ? [{ profileId, kind: effectiveKind(view), chosenKind: view.chosenKind, setBy: view.setBy, recordsDueDay: view.recordsDueDay, period: view.latest ? periodView(view.latest, view.country) : null }] : [];
           }),
         },
         200,

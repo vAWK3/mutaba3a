@@ -118,6 +118,8 @@ export type AppEnv = {
     maxOwnedProfiles: number | undefined;
     /** MUT-559 (app-shell.ts, from ACCOUNTANT_ACCESS): whether /v1/me lists the person's `clients`. */
     accountantAccess: boolean;
+    /** MUT-1098 (app-shell.ts, from OWNER_INVITES): whether the profile responses list `ownerInvites`. */
+    ownerInvites: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

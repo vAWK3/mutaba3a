@@ -471,7 +471,7 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
       const extras = [sub.cancelAtPeriodEnd ? 'cancels at period end' : null, sub.priceLookupKey, sub.payerUserId === null ? 'payer not linked' : sub.payerUserId !== s.user.id ? 'paid by someone else' : null].filter(Boolean);
       out(`  subscription ${sub.stripeSubscriptionId} ${sub.tier} ${sub.status} until ${sub.currentPeriodEnd.slice(0, 10)}${extras.length > 0 ? ` (${extras.join(', ')})` : ''}`);
     }
-    // MUT-1102 (ADR-381): the pilot grace goes out as OPERATOR; name it here, with the day it ends.
+    // MUT-1102 (ADR-388): the pilot grace goes out as OPERATOR; name it here, with the day it ends.
     const sourceOf = (p: (typeof s.profiles)[number]) => (p.pilotGraceUntil ? `PILOT_GRACE until ${p.pilotGraceUntil}` : p.billing.source);
     for (const p of s.profiles) out(`  profile ${p.name}: now ${p.billing.state} ${sourceOf(p)} · without grants ${p.billingWithoutGrants.state} ${p.billingWithoutGrants.source}`);
     // MUT-362 (eng review D9): a consumer may have paid from a country not open to consumers.

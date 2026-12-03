@@ -3,7 +3,7 @@ import { grantSource, resolveEntitlement, wireSource, type BillingFacts, type Gr
 import { serializeEntitlement } from '../coverage.js';
 
 /**
- * MUT-1102 (epic MUT-1101, ADR-381, plan T1/T3/T7/T16): the 7-day pilot grace in resolveEntitlement. A pilot grant
+ * MUT-1102 (epic MUT-1101, ADR-388, plan T1/T3/T7/T16): the 7-day pilot grace in resolveEntitlement. A pilot grant
  * that ended by expiry keeps its tier until the end of the 7th Asia/Jerusalem day after the last day, then the normal
  * order (Starter with STARTER_PLAN on).
  */

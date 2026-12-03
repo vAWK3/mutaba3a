@@ -1,4 +1,4 @@
-# MUT-1102 (ADR-381): the pilot's end ships off. PILOT_END reaches Cloud Run only once `pilot_end` is set, so merging
+# MUT-1102 (ADR-388): the pilot's end ships off. PILOT_END reaches Cloud Run only once `pilot_end` is set, so merging
 # changes nobody's pilot until the operator turns it on. Providers are mocked:
 #   terraform init -backend=false && terraform test
 

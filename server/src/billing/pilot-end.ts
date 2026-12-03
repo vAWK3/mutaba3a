@@ -1,5 +1,5 @@
 /**
- * MUT-1102 (epic MUT-1101, ADR-381): the pilot's end. Pure date rules, shared by the entitlement (the 7-day grace),
+ * MUT-1102 (epic MUT-1101, ADR-388): the pilot's end. Pure date rules, shared by the entitlement (the 7-day grace),
  * GET /v1/billing (`pilot.stage`, `pilotEnded.graceEndsAt` and `.stage`), the mail and push jobs (MUT-1104, MUT-1107)
  * and the operator's Pilot ending list (MUT-1108), so none of them can disagree about a day.
  *

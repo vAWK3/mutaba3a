@@ -10,6 +10,7 @@ import { YouAccount } from './YouAccount';
 import { YouApp } from './YouApp';
 import { YouEnd } from './YouEnd';
 import { YouGetStarted } from './YouGetStarted';
+import { YouNotifications } from './YouNotifications';
 import { YouProfiles } from './YouProfiles';
 
 /**
@@ -28,6 +29,7 @@ export function YouPage({ part, profile, search }: { part: YouPart; profile: Hos
   const tabs = [
     { to: youPath(profileId, 'profiles'), label: t('hosted.you.parts.profiles'), exact: true },
     { to: youPath(profileId, 'account'), label: t('hosted.you.parts.account') },
+    { to: youPath(profileId, 'notifications'), label: t('hosted.you.parts.notifications') },
     { to: youPath(profileId, 'app'), label: t('hosted.you.parts.app') },
     ...(getStarted ? [{ to: youPath(profileId, 'get-started'), label: t('hosted.you.parts.getStarted') }] : []),
   ].map((tab) => ({ ...tab, search: { ...(search.from ? { from: search.from } : {}), ...(search.back ? { back: search.back } : {}) } }));
@@ -38,6 +40,7 @@ export function YouPage({ part, profile, search }: { part: YouPart; profile: Hos
       <SectionTabs variant="segmented" label={t('hosted.you.title')} tabs={tabs} />
       {part === 'profiles' && <YouProfiles active={profile} />}
       {part === 'account' && <YouAccount profile={profile} search={search} />}
+      {part === 'notifications' && <YouNotifications />}
       {part === 'end' && <YouEnd />}
       {part === 'app' && <YouApp profile={profile} />}
       {part === 'get-started' && <YouGetStarted profileId={profileId} />}

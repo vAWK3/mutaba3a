@@ -50,7 +50,7 @@ function starterOn(store: Pick<LedgerStore, 'billing'>): boolean {
   return store.billing.starterPlan === true;
 }
 
-/** MUT-731 STARTER_PLAN and MUT-1102 PILOT_END (ADR-381), as the store was built with them: every reader agrees. */
+/** MUT-731 STARTER_PLAN and MUT-1102 PILOT_END (ADR-388), as the store was built with them: every reader agrees. */
 function resolveOptionsOf(store: Pick<LedgerStore, 'billing'>): ResolveOptions {
   return { starter: starterOn(store), pilotEnd: store.billing.pilotEnd === true };
 }

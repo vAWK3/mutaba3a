@@ -261,7 +261,7 @@ export function adminBillingRoutes(store: LedgerStore, options: AdminBillingOpti
           })),
           profiles: owned.map((o) => {
             const e = entitlements.get(o.id)!;
-            // MUT-1102 (ADR-381): the wire says OPERATOR during the pilot grace; the operator's view names it.
+            // MUT-1102 (ADR-388): the wire says OPERATOR during the pilot grace; the operator's view names it.
             const pilotGraceUntil = e.current.source === 'PILOT_GRACE' ? (e.current.until?.toISOString() ?? null) : null;
             return { id: o.id, name: o.name, billing: serializeEntitlement(e.current), billingWithoutGrants: serializeEntitlement(e.withoutGrants), pilotGraceUntil };
           }),

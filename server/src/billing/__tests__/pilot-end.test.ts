@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inPilotGrace, PILOT_GRACE_DAYS, pilotGraceEndsAtOf, pilotLastDayOf, pilotStageOf } from '../pilot-end.js';
 
 /**
- * MUT-1102 (epic MUT-1101, ADR-381, plan T2/T4): the pilot's stages and its 7-day grace, on Asia/Jerusalem days
+ * MUT-1102 (epic MUT-1101, ADR-388, plan T2/T4): the pilot's stages and its 7-day grace, on Asia/Jerusalem days
  * wherever the server runs. Every instant below is UTC; the comment gives the Jerusalem wall clock (+02 in winter,
  * +03 from 26 Mar 2027 02:00).
  */

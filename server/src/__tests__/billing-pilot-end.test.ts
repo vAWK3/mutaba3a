@@ -4,7 +4,7 @@ import { pilotRecipientsOf } from '../billing/pilot-recipients.js';
 import { ADMIN, get, harness, json, minutes, passwordSignIn, person, read, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
- * MUT-1102 (epic MUT-1101, ADR-381): the pilot grace and stages end to end (memory store), and what older clients see.
+ * MUT-1102 (epic MUT-1101, ADR-388): the pilot grace and stages end to end (memory store), and what older clients see.
  * The harness clock starts 27 Oct 2026 09:00Z (11:00 Jerusalem, +02 after the 25 Oct change).
  */
 const PILOT = { tier: 'BUSINESS', reason: 'pilot Nasser & Co', cohort: 'dec-2026' } as const;

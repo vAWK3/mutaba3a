@@ -69,6 +69,9 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     firmRequestedAt: null,
     // MUT-373: a profile you don't own lists no owners.
     owners: null,
+    // MUT-1098: no owner invites on a profile you don't own (and while OWNER_INVITES is off).
+    ownerInvites: null,
+    ownerLimit: 3,
     firmRequestedBy: null,
     // MUT-358/361: no billing in a test unless it says so (the signed-out shape; the lapse gate off).
     billing: null,

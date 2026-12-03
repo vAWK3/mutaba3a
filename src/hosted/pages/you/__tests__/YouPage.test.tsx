@@ -26,12 +26,12 @@ const part = (name: string) => screen.getByRole('navigation', { name: 'You' }).q
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the You page (MUT-425)', () => {
-  it('opens on Profiles, with the person in the header and the three parts as links', async () => {
+  it('opens on Profiles, with the person in the header and the four parts as links', async () => {
     portal(`/p/${ORG_A}/you`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' })).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getByText('nour@firm.ps')).toHaveAttribute('dir', 'ltr');
     const tabs = within(screen.getByRole('navigation', { name: 'You' })).getAllByRole('link');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
     expect(part('Profiles')).toBe(true);
   });
 
@@ -40,7 +40,7 @@ describe('the You page (MUT-425)', () => {
     renderPortal(`/p/${ORG_A}/you`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' })).toBeInTheDocument();
     const tabs = within(screen.getByRole('navigation', { name: 'You' })).getAllByRole('link');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'App']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
   });
 
   it('Profiles lists each profile with its kind, and marks the open one', async () => {
