@@ -712,6 +712,17 @@ export const STORE_ACCESS: StoreAccess = {
     restore: 'sessionOnly',
     remove: 'sessionOnly',
   },
+  // MUT-980 (epic MUT-977): an accountant's own templates, from their session on the /v1/clients routes; each call carries
+  // the caller's own id, so someone else's template reads as not found.
+  accountantMessageTemplates: {
+    list: 'sessionOnly',
+    get: 'sessionOnly',
+    create: 'sessionOnly',
+    update: 'sessionOnly',
+    archive: 'sessionOnly',
+    getOfficeName: 'sessionOnly',
+    setOfficeName: 'sessionOnly',
+  },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
   inboundEmails: {

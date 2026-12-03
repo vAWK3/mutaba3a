@@ -462,6 +462,9 @@ model User {
   billPayments        BillPayment[]
   /// MUT-1072: the person's receipts-by-email senders (an accountant's include the ones for clients' profiles).
   receiptEmailSenders ReceiptEmailSender[]
+  /// MUT-980 (epic MUT-977): the accountant's own message templates and their one setting (the office name).
+  accountantMessageTemplates AccountantMessageTemplate[]
+  accountantMessageSettings  AccountantMessageSettings?
   /// MUT-1073: emails this person's senders forwarded.
   inboundEmails       InboundEmail[]
   /// MUT-66: this person's unsorted captures, owned by them and by no profile.
@@ -3722,4 +3725,47 @@ model ConsentCount {
 enum ConsentChoice {
   YES
   NO
+}
+
+/// MUT-980 (epic MUT-977): an accountant's message template. Owned by the accountant (a person, not a profile). An edit
+/// adds a version (rows in AccountantMessageTemplateBody); a message already sent keeps the text it went with.
+/// `copiedFromStarter` is the starter's key (analytics only). Archived templates are hidden, never deleted.
+model AccountantMessageTemplate {
+  id                String   @id @db.Uuid
+  accountantUserId  String   @db.Uuid
+  accountant        User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  name              String   @db.VarChar(80)
+  currentVersion    Int
+  copiedFromStarter String?  @db.VarChar(40)
+  archivedAt        DateTime?
+  createdAt         DateTime
+  updatedAt         DateTime
+  bodies            AccountantMessageTemplateBody[]
+
+  @@index([accountantUserId, archivedAt])
+  @@map("accountant_message_templates")
+}
+
+/// MUT-980: one row per version and language. The body holds tokens ({{clientName}}, ...); never logged.
+model AccountantMessageTemplateBody {
+  templateId String                    @db.Uuid
+  template   AccountantMessageTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  version    Int
+  /// ar | en | he (CHECK)
+  locale     String                    @db.VarChar(5)
+  body       String                    @db.VarChar(1000)
+  createdAt  DateTime
+
+  @@id([templateId, version, locale])
+  @@map("accountant_message_template_bodies")
+}
+
+/// MUT-980: the accountant's office name, one of the fixed message variables.
+model AccountantMessageSettings {
+  accountantUserId String   @id @db.Uuid
+  accountant       User     @relation(fields: [accountantUserId], references: [id], onDelete: Cascade)
+  officeName       String?  @db.VarChar(80)
+  updatedAt        DateTime
+
+  @@map("accountant_message_settings")
 }

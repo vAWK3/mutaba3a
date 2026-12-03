@@ -6058,6 +6058,514 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/message-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your message templates
+         * @description MUT-980 (epic MUT-977). The templates you own that are not archived, most recently edited first, each with its current version in every language it has. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your templates */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplateList"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Write a message template
+         * @description MUT-980. Version 1. Variables are the six fixed ones; any other `{{name}}` is 422 UNKNOWN_VARIABLE; a currency beside a number is 422 AMOUNT_NOT_ALLOWED; no text in any language is 422 EMPTY_BODY. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMessageTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description The new template */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-templates/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ready-made templates
+         * @description MUT-980 (the copy is MUT-979). The same for every accountant, in Arabic, English and Hebrew. Use one as it is by copying it into your own templates. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The starters */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageStarterList"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-templates/starters/{key}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a ready-made template into your own
+         * @description MUT-980. A new template owned by you, with the starter's three languages, named as the starter in your language unless you give a name. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CopyMessageStarterRequest"];
+                };
+            };
+            responses: {
+                /** @description Your new template */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description No such starter, not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of your templates, at a version
+         * @description MUT-980. The current version, or the one asked for with `?version=`. Archived templates are readable. Someone else's template is 404. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    version?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The template */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description Not your template, no such version, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a template (adds a version)
+         * @description MUT-980. `If-Match` is the `currentVersion` you read; the write adds version+1 (409 CONFLICT, details.reason VERSION_MISMATCH when it moved). `bodies`, when given, replaces every language. Messages already sent keep the text they were sent with. An archived template is 404. Additive since 1.264.0-mut980.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMessageTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description The template at its new version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTemplate"];
+                    };
+                };
+                /** @description Not your template (or archived), or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH, details.currentVersion */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/clients/message-templates/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a template
+         * @description MUT-980. Hides it from the list; nothing is deleted. A repeat answers 204 too. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Archived */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not your template, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/message-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your office name
+         * @description MUT-980. The value of the {{officeName}} variable. Additive since 1.264.0-mut980.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSettings"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set your office name
+         * @description MUT-980. At most 80 characters; empty or null clears it. Additive since 1.264.0-mut980.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetMessageSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description The settings now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageSettings"];
+                    };
+                };
+                /** @description Not an accountant with an active client, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/messages/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The message as one of your clients would read it
+         * @description MUT-980. Give `bodies` (what the editor holds) or `templateId` (+ `version`), and the client's `profileId`. `text` is exactly what the send will produce for that client (the same fill): known variables filled (Latin names isolated for right-to-left text), the rest dropped and listed in `missing`. Never an amount; never a `{{`. The client must have an ACTIVE grant to you, else 404; past the free client books of a lapsed Accountant plan, 402. Additive since 1.264.0-mut980.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PreviewMessageRequest"];
+                };
+            };
+            responses: {
+                /** @description The preview */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PreviewMessageResponse"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, not your template, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED (neither or both of bodies and templateId), EMPTY_BODY or UNKNOWN_VARIABLE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/reporting-rhythm": {
         parameters: {
             query?: never;
@@ -39691,6 +40199,86 @@ export interface components {
             decision: "CONFIRMED" | "MORE_NEEDED";
             note?: string;
             missingCount?: number;
+        };
+        MessageTemplateList: {
+            items: components["schemas"]["MessageTemplate"][];
+        };
+        MessageTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            currentVersion: number;
+            version: number;
+            bodies: components["schemas"]["MessageBodies"];
+            copiedFromStarter: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description MUT-980: one body per language (ar, en, he), each at most 1000 characters, with only the fixed variables {{clientName}} {{businessName}} {{accountantName}} {{officeName}} {{vatPeriod}} {{vatDueDate}}. Blank languages are left out; at least one must remain (422 EMPTY_BODY). No amounts (422 AMOUNT_NOT_ALLOWED), no other variable (422 UNKNOWN_VARIABLE, details.names). */
+        MessageBodies: {
+            ar?: string;
+            en?: string;
+            he?: string;
+        };
+        CreateMessageTemplateRequest: {
+            name: string;
+            bodies: components["schemas"]["MessageBodies"];
+        };
+        MessageStarterList: {
+            items: components["schemas"]["MessageStarter"][];
+        };
+        MessageStarter: {
+            key: string;
+            name: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+            bodies: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+        };
+        CopyMessageStarterRequest: {
+            name?: string;
+        };
+        UpdateMessageTemplateRequest: {
+            name?: string;
+            bodies?: components["schemas"]["MessageBodies"] & unknown;
+        };
+        MessageSettings: {
+            officeName: string | null;
+        };
+        SetMessageSettingsRequest: {
+            /** @description The office name variable; empty or null clears it (the variable is then dropped from messages). */
+            officeName: string | null;
+        };
+        PreviewMessageResponse: {
+            /**
+             * @description The language of `text`: the asked (or the owner's) language when the message has a body in it, else the first of ar, en, he that has one.
+             * @enum {string}
+             */
+            locale: "ar" | "en" | "he";
+            text: string;
+            /** @description The variables this client has no value for; each was dropped from `text`. */
+            missing: ("clientName" | "businessName" | "accountantName" | "officeName" | "vatPeriod" | "vatDueDate")[];
+        };
+        PreviewMessageRequest: {
+            bodies?: components["schemas"]["MessageBodies"];
+            /** Format: uuid */
+            templateId?: string;
+            /** @description With templateId: a past version (default: the current one). */
+            version?: number;
+            /** Format: uuid */
+            profileId: string;
+            /**
+             * @description Default: the client owner's language.
+             * @enum {string}
+             */
+            locale?: "ar" | "en" | "he";
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];

@@ -212,6 +212,17 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',
   'GET /v1/clients/{profileId}/vat-periods/{periodKey}/missing-receipts',
+  // MUT-980 (epic MUT-977): the accountant's message templates, the office name and the preview.
+  'GET /v1/clients/message-templates',
+  'POST /v1/clients/message-templates',
+  'GET /v1/clients/message-templates/starters',
+  'POST /v1/clients/message-templates/starters/{key}/copy',
+  'GET /v1/clients/message-templates/{id}',
+  'PATCH /v1/clients/message-templates/{id}',
+  'POST /v1/clients/message-templates/{id}/archive',
+  'GET /v1/clients/message-settings',
+  'PUT /v1/clients/message-settings',
+  'POST /v1/clients/messages/preview',
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   'PUT /v1/profiles/{profileId}/reporting-rhythm',
   'GET /v1/profiles/{profileId}/period-status',
@@ -586,6 +597,7 @@ beforeAll(async () => {
     accountantAccess: true,
     accountantProvisioning: true,
     vatPeriodReminders: true,
+    accountantMessages: true,
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },

@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.264.0-mut1135
+  version: 1.265.0-mut1135
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_LINK_UNAVAILABLE, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1109,6 +1109,9 @@ components:
                 - TERMS_NOT_FINAL
                 - SETUP_LINK_UNUSABLE
                 - VALIDATION_FAILED
+                - AMOUNT_NOT_ALLOWED
+                - EMPTY_BODY
+                - UNKNOWN_VARIABLE
                 - SENDER_ADDRESS_REFUSED
                 - SENDER_LIMIT
                 - IDEMPOTENCY_KEY_REUSED
@@ -3196,6 +3199,204 @@ components:
           maximum: 9999
       required:
         - decision
+    MessageTemplateList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageTemplate"
+      required:
+        - items
+    MessageTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currentVersion:
+          type: integer
+        version:
+          type: integer
+        bodies:
+          $ref: "#/components/schemas/MessageBodies"
+        copiedFromStarter:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - currentVersion
+        - version
+        - bodies
+        - copiedFromStarter
+        - createdAt
+        - updatedAt
+    MessageBodies:
+      type: object
+      properties:
+        ar:
+          type: string
+          maxLength: 1000
+        en:
+          type: string
+          maxLength: 1000
+        he:
+          type: string
+          maxLength: 1000
+      description: "MUT-980: one body per language (ar, en, he), each at most 1000 characters, with only the fixed variables {{clientName}} {{businessName}} {{accountantName}} {{officeName}} {{vatPeriod}} {{vatDueDate}}. Blank languages are left out; at least one must remain (422 EMPTY_BODY). No amounts (422 AMOUNT_NOT_ALLOWED), no other variable (422 UNKNOWN_VARIABLE, details.names)."
+    CreateMessageTemplateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        bodies:
+          $ref: "#/components/schemas/MessageBodies"
+      required:
+        - name
+        - bodies
+    MessageStarterList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageStarter"
+      required:
+        - items
+    MessageStarter:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: object
+          properties:
+            ar:
+              type: string
+            en:
+              type: string
+            he:
+              type: string
+          required:
+            - ar
+            - en
+            - he
+        bodies:
+          type: object
+          properties:
+            ar:
+              type: string
+            en:
+              type: string
+            he:
+              type: string
+          required:
+            - ar
+            - en
+            - he
+      required:
+        - key
+        - name
+        - bodies
+    CopyMessageStarterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+    UpdateMessageTemplateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        bodies:
+          allOf:
+            - $ref: "#/components/schemas/MessageBodies"
+            - description: Replaces every language of the template (the new version holds exactly these).
+    MessageSettings:
+      type: object
+      properties:
+        officeName:
+          type: string
+          nullable: true
+      required:
+        - officeName
+    SetMessageSettingsRequest:
+      type: object
+      properties:
+        officeName:
+          type: string
+          nullable: true
+          maxLength: 80
+          description: The office name variable; empty or null clears it (the variable is then dropped from messages).
+      required:
+        - officeName
+    PreviewMessageResponse:
+      type: object
+      properties:
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          description: "The language of `text`: the asked (or the owner's) language when the message has a body in it, else the first of ar, en, he that has one."
+        text:
+          type: string
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+              - clientName
+              - businessName
+              - accountantName
+              - officeName
+              - vatPeriod
+              - vatDueDate
+          description: The variables this client has no value for; each was dropped from `text`.
+      required:
+        - locale
+        - text
+        - missing
+    PreviewMessageRequest:
+      type: object
+      properties:
+        bodies:
+          $ref: "#/components/schemas/MessageBodies"
+        templateId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+          description: "With templateId: a past version (default: the current one)."
+        profileId:
+          type: string
+          format: uuid
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          description: "Default: the client owner's language."
+      required:
+        - profileId
     ReportingRhythm:
       type: object
       properties:
@@ -26964,6 +27165,321 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "VAT_PERIOD_STATE: the period is already confirmed; or CONFLICT with details.reason ASK_LIMIT (MUT-614)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/message-templates:
+    get:
+      tags:
+        - Accountant messages
+      summary: Your message templates
+      description: MUT-980 (epic MUT-977). The templates you own that are not archived, most recently edited first, each with its current version in every language it has. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Your templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplateList"
+        "404":
+          description: Not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Accountant messages
+      summary: Write a message template
+      description: MUT-980. Version 1. Variables are the six fixed ones; any other `{{name}}` is 422 UNKNOWN_VARIABLE; a currency beside a number is 422 AMOUNT_NOT_ALLOWED; no text in any language is 422 EMPTY_BODY. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMessageTemplateRequest"
+      responses:
+        "201":
+          description: The new template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplate"
+        "404":
+          description: Not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/message-templates/starters:
+    get:
+      tags:
+        - Accountant messages
+      summary: The ready-made templates
+      description: MUT-980 (the copy is MUT-979). The same for every accountant, in Arabic, English and Hebrew. Use one as it is by copying it into your own templates. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The starters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageStarterList"
+        "404":
+          description: Not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/message-templates/starters/{key}/copy:
+    post:
+      tags:
+        - Accountant messages
+      summary: Copy a ready-made template into your own
+      description: MUT-980. A new template owned by you, with the starter's three languages, named as the starter in your language unless you give a name. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 40
+          required: true
+          name: key
+          in: path
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyMessageStarterRequest"
+      responses:
+        "201":
+          description: Your new template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplate"
+        "404":
+          description: No such starter, not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/message-templates/{id}:
+    get:
+      tags:
+        - Accountant messages
+      summary: One of your templates, at a version
+      description: MUT-980. The current version, or the one asked for with `?version=`. Archived templates are readable. Someone else's template is 404. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: integer
+            minimum: 1
+          required: false
+          name: version
+          in: query
+      responses:
+        "200":
+          description: The template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplate"
+        "404":
+          description: Not your template, no such version, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Accountant messages
+      summary: Edit a template (adds a version)
+      description: MUT-980. `If-Match` is the `currentVersion` you read; the write adds version+1 (409 CONFLICT, details.reason VERSION_MISMATCH when it moved). `bodies`, when given, replaces every language. Messages already sent keep the text they were sent with. An archived template is 404. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMessageTemplateRequest"
+      responses:
+        "200":
+          description: The template at its new version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplate"
+        "404":
+          description: Not your template (or archived), or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH, details.currentVersion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/message-templates/{id}/archive:
+    post:
+      tags:
+        - Accountant messages
+      summary: Archive a template
+      description: MUT-980. Hides it from the list; nothing is deleted. A repeat answers 204 too. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Archived
+        "404":
+          description: Not your template, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/message-settings:
+    get:
+      tags:
+        - Accountant messages
+      summary: Your office name
+      description: MUT-980. The value of the {{officeName}} variable. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSettings"
+        "404":
+          description: Not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Accountant messages
+      summary: Set your office name
+      description: MUT-980. At most 80 characters; empty or null clears it. Additive since 1.264.0-mut980.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMessageSettingsRequest"
+      responses:
+        "200":
+          description: The settings now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSettings"
+        "404":
+          description: Not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/messages/preview:
+    post:
+      tags:
+        - Accountant messages
+      summary: The message as one of your clients would read it
+      description: "MUT-980. Give `bodies` (what the editor holds) or `templateId` (+ `version`), and the client's `profileId`. `text` is exactly what the send will produce for that client (the same fill): known variables filled (Latin names isolated for right-to-left text), the rest dropped and listed in `missing`. Never an amount; never a `{{`. The client must have an ACTIVE grant to you, else 404; past the free client books of a lapsed Accountant plan, 402. Additive since 1.264.0-mut980."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewMessageRequest"
+      responses:
+        "200":
+          description: The preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewMessageResponse"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, not your template, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED (neither or both of bodies and templateId), EMPTY_BODY or UNKNOWN_VARIABLE
           content:
             application/json:
               schema:

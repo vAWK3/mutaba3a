@@ -3500,6 +3500,8 @@ export interface LedgerStore {
    * person's own (sessionOnly); the intake (MUT-1073) matches a forward's sender beneath the guard.
    */
   receiptEmailSenders: ReceiptEmailSenderRepository;
+  /** MUT-980 (epic MUT-977): the accountant's message templates, their versions and languages, and the office name. */
+  accountantMessageTemplates: AccountantMessageTemplateRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
@@ -7740,4 +7742,53 @@ export interface InboundEmailRepository {
   deleteOutcomeRowsBefore(before: Date): Promise<number>;
   /** The live receipts filed from each email, oldest first. */
   receiptIdsOf(ids: readonly string[]): Promise<Map<string, string[]>>;
+}
+
+// ---- MUT-980 (epic MUT-977): accountant message templates ----
+
+export type AccountantMessageLocale = 'ar' | 'en' | 'he';
+export type AccountantMessageBodies = Partial<Record<AccountantMessageLocale, string>>;
+
+/** A template as the accountant reads it: the bodies are those of `version` (the current one unless one was asked for). */
+export interface AccountantMessageTemplateRecord {
+  id: string;
+  accountantUserId: string;
+  name: string;
+  /** The latest version of the template; `version` below is the one these bodies belong to. */
+  currentVersion: number;
+  version: number;
+  bodies: AccountantMessageBodies;
+  copiedFromStarter: string | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewAccountantMessageTemplate {
+  id: string;
+  accountantUserId: string;
+  name: string;
+  bodies: AccountantMessageBodies;
+  copiedFromStarter: string | null;
+  at: Date;
+}
+
+export type UpdateAccountantMessageTemplateResult =
+  | { kind: 'updated'; template: AccountantMessageTemplateRecord }
+  | { kind: 'not_found' }
+  | { kind: 'version_mismatch'; currentVersion: number };
+
+/** Every method takes the accountant's own id: someone else's template is `null` / `not_found`, as if it did not exist. */
+export interface AccountantMessageTemplateRepository {
+  /** The accountant's templates that are not archived, most recently edited first, with their current bodies. */
+  list(accountantUserId: string): Promise<AccountantMessageTemplateRecord[]>;
+  /** One template (archived ones too) at `version`, or its current one; null for an unknown template or version. */
+  get(accountantUserId: string, id: string, version?: number): Promise<AccountantMessageTemplateRecord | null>;
+  create(input: NewAccountantMessageTemplate): Promise<AccountantMessageTemplateRecord>;
+  /** Writes version+1 when `expectedVersion` is still the current one. `bodies` replaces the whole set of languages. An archived template is not found. */
+  update(input: { accountantUserId: string; id: string; expectedVersion: number; name?: string; bodies?: AccountantMessageBodies; at: Date }): Promise<UpdateAccountantMessageTemplateResult>;
+  /** Hides the template; true when it was the accountant's (a repeat is true and changes nothing). */
+  archive(input: { accountantUserId: string; id: string; at: Date }): Promise<boolean>;
+  getOfficeName(accountantUserId: string): Promise<string | null>;
+  setOfficeName(input: { accountantUserId: string; officeName: string | null; at: Date }): Promise<void>;
 }

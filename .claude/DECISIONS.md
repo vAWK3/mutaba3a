@@ -8374,7 +8374,7 @@ Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per
 
 ## ADR-391: A Statement's Confirm Writes Every Row in One Transaction; Undo Is Decided by the Entries' State, Not a Timer; Needs Receipt Is a Query (MUT-1135, epic MUT-790; amends ADR-362)
 
-**Date**: 2026-12-03 · **Status**: Accepted (the MUT-790 plan §3, review finding R5; technical choices taken by the epic-ops builder per RULES §3). API 1.264.0-mut1135, migration `20261203210000_mut1135_statement_confirm`, ships dark (`BANK_STATEMENTS`).
+**Date**: 2026-12-03 · **Status**: Accepted (the MUT-790 plan §3, review finding R5; technical choices taken by the epic-ops builder per RULES §3). API 1.265.0-mut1135, migration `20261203220000_mut1135_statement_confirm`, ships dark (`BANK_STATEMENTS`).
 
 **Decisions**:
 1. **One transaction under the read's row lock.** `POST …/reads/{id}/confirm` locks the read (`FOR UPDATE`), checks it is DONE or REVIEW at the version the entries were worked out from (a choice saved meanwhile → one re-plan, then 409 VERSION_MISMATCH), and writes every row or nothing: EXPENSE rows become expenses, INCOME rows a Received, LINK rows a mark on the chosen expense (`statementLinkConfirmId`; its own lock, no version move: a mark, not an edit), SKIP rows only their key. A second Confirm (another device) finds the read CONFIRMED: 409 ALREADY_CONFIRMED.

@@ -4355,7 +4355,7 @@ export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 /**
  * MUT-436 (ADR-201): a stored capture source, as responses carry it — every input value, plus 'mcp' (the person's own
  * Claude), which only the MCP tools write. Requests keep CaptureSourceSchema, so no client can claim 'mcp'.
- * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.264.0-mut1135).
+ * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135).
  */
 export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement']).openapi('StoredCaptureSource');
 export type StoredCaptureSource = z.infer<typeof StoredCaptureSourceSchema>;
@@ -7675,3 +7675,72 @@ export const VerifyReceiptEmailSenderResponseSchema = z
     profileName: z.string().nullable(),
   })
   .openapi('VerifyReceiptEmailSenderResponse');
+
+// ---- MUT-980 (epic MUT-977): accountant message templates and preview ----
+
+const MessageBodyText = z.string().max(1000);
+const MessageBodiesShape = z.object({ ar: MessageBodyText.optional(), en: MessageBodyText.optional(), he: MessageBodyText.optional() });
+
+export const MessageBodiesSchema = MessageBodiesShape.openapi('MessageBodies', {
+  description: 'MUT-980: one body per language (ar, en, he), each at most 1000 characters, with only the fixed variables {{clientName}} {{businessName}} {{accountantName}} {{officeName}} {{vatPeriod}} {{vatDueDate}}. Blank languages are left out; at least one must remain (422 EMPTY_BODY). No amounts (422 AMOUNT_NOT_ALLOWED), no other variable (422 UNKNOWN_VARIABLE, details.names).',
+});
+
+export const MessageTemplateSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    /** The template's latest version; `version` is the one `bodies` belongs to. */
+    currentVersion: z.number().int(),
+    version: z.number().int(),
+    bodies: MessageBodiesSchema,
+    /** The starter this was copied from, when it was. */
+    copiedFromStarter: z.string().nullable(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('MessageTemplate');
+
+export const MessageTemplateListResponseSchema = z.object({ items: z.array(MessageTemplateSchema) }).openapi('MessageTemplateList');
+
+export const MessageTemplateIdParamSchema = z.object({ id: z.string().uuid().openapi({ param: { name: 'id', in: 'path' } }) });
+export const MessageTemplateVersionQuerySchema = z.object({ version: z.coerce.number().int().min(1).optional().openapi({ param: { name: 'version', in: 'query' } }) });
+
+export const CreateMessageTemplateRequestSchema = z.object({ name: z.string().trim().min(1).max(80), bodies: MessageBodiesSchema }).openapi('CreateMessageTemplateRequest');
+
+export const UpdateMessageTemplateRequestSchema = z
+  .object({ name: z.string().trim().min(1).max(80).optional(), bodies: MessageBodiesSchema.optional().openapi({ description: 'Replaces every language of the template (the new version holds exactly these).' }) })
+  .openapi('UpdateMessageTemplateRequest');
+
+export const MessageStarterSchema = z
+  .object({
+    key: z.string(),
+    name: z.object({ ar: z.string(), en: z.string(), he: z.string() }),
+    bodies: z.object({ ar: z.string(), en: z.string(), he: z.string() }),
+  })
+  .openapi('MessageStarter');
+export const MessageStarterListResponseSchema = z.object({ items: z.array(MessageStarterSchema) }).openapi('MessageStarterList');
+export const MessageStarterKeyParamSchema = z.object({ key: z.string().min(1).max(40).openapi({ param: { name: 'key', in: 'path' } }) });
+export const CopyMessageStarterRequestSchema = z.object({ name: z.string().trim().min(1).max(80).optional() }).openapi('CopyMessageStarterRequest');
+
+export const MessageSettingsSchema = z.object({ officeName: z.string().nullable() }).openapi('MessageSettings');
+export const SetMessageSettingsRequestSchema = z
+  .object({ officeName: z.string().trim().max(80).nullable().openapi({ description: 'The office name variable; empty or null clears it (the variable is then dropped from messages).' }) })
+  .openapi('SetMessageSettingsRequest');
+
+export const PreviewMessageRequestSchema = z
+  .object({
+    bodies: MessageBodiesSchema.optional(),
+    templateId: z.string().uuid().optional(),
+    version: z.number().int().min(1).optional().openapi({ description: 'With templateId: a past version (default: the current one).' }),
+    profileId: z.string().uuid(),
+    locale: z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'Default: the client owner\'s language.' }),
+  })
+  .openapi('PreviewMessageRequest');
+
+export const PreviewMessageResponseSchema = z
+  .object({
+    locale: z.enum(['ar', 'en', 'he']).openapi({ description: 'The language of `text`: the asked (or the owner\'s) language when the message has a body in it, else the first of ar, en, he that has one.' }),
+    text: z.string(),
+    missing: z.array(z.enum(['clientName', 'businessName', 'accountantName', 'officeName', 'vatPeriod', 'vatDueDate'])).openapi({ description: 'The variables this client has no value for; each was dropped from `text`.' }),
+  })
+  .openapi('PreviewMessageResponse');
