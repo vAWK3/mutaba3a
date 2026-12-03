@@ -86,7 +86,7 @@ CREATE INDEX "accountant_message_sends_status_scheduledFor_idx" ON "accountant_m
 CREATE INDEX "accountant_message_sends_accountantUserId_createdAt_idx" ON "accountant_message_sends"("accountantUserId", "createdAt");
 CREATE UNIQUE INDEX "accountant_messages_sendId_organizationId_recipientUserId_key" ON "accountant_messages"("sendId", "organizationId", "recipientUserId");
 CREATE INDEX "accountant_messages_recipientUserId_createdAt_idx" ON "accountant_messages"("recipientUserId", "createdAt");
-CREATE INDEX "accountant_messages_accountantUserId_organizationId_createdAt_idx" ON "accountant_messages"("accountantUserId", "organizationId", "createdAt");
+CREATE INDEX "accountant_messages_accountantUserId_organizationId_created_idx" ON "accountant_messages"("accountantUserId", "organizationId", "createdAt");
 CREATE INDEX "accountant_message_deliveries_status_notBefore_idx" ON "accountant_message_deliveries"("status", "notBefore");
 
 -- AddForeignKey
