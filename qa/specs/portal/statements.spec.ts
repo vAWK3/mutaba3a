@@ -22,7 +22,7 @@ test('Review a statement in one table and Confirm once, then Undo and Confirm ag
     await expect(sections).toHaveCount(5);
     await expect(page.getByRole('region', { name: 'To decide' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Already in your books' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Couldn’t read' })).toBeVisible();
+    await expect(page.getByRole('region', { name: "Couldn't read" })).toBeVisible();
     await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 0 income · 1 linked · 2 skipped');
   });
 
@@ -58,7 +58,7 @@ test('Upload a statement: a non-PDF is refused by name, a PDF is read and opens,
 
   await step('A JPEG is refused with its name and nothing is sent', async () => {
     await input.setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') });
-    await expect(page.getByText('photo.jpg isn’t a PDF')).toBeVisible();
+    await expect(page.getByText("photo.jpg isn't a PDF")).toBeVisible();
     expect(api.calls('POST', /\/reads$/)).toHaveLength(0);
   });
 
