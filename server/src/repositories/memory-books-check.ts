@@ -3,7 +3,9 @@ import type { Finding, RunCounts } from '../books-check/types.js';
 import { registrationKey } from '../vendors/keys.js';
 import type {
   BooksCheckFindingRecord,
+  BooksCheckFixAllRecord,
   BooksCheckRepository,
+  BooksCheckUndoStep,
   BooksCheckRunRecord,
   ConversionRecord,
   ExpenseReceiptRecord,
@@ -27,6 +29,8 @@ const byRuleThenKey = (a: BooksCheckFindingRecord, b: BooksCheckFindingRecord) =
 export class MemoryBooksCheck implements BooksCheckRepository {
   readonly #runs = new Map<string, BooksCheckRunRecord>();
   readonly #findings = new Map<string, BooksCheckFindingRecord>();
+  readonly #inverse = new Map<string, BooksCheckUndoStep[]>();
+  readonly #fixAlls = new Map<string, BooksCheckFixAllRecord>();
   readonly #dismissals = new Map<string, { organizationId: string; subjectKey: string; dataFingerprint: string; dismissedByUserId: string | null; dismissedAt: Date }>();
 
   constructor(private readonly sources: MemoryBooksCheckSources) {}
@@ -161,6 +165,136 @@ export class MemoryBooksCheck implements BooksCheckRepository {
         const [organizationId, uploadBatchId] = key.split('\n') as [string, string];
         return { organizationId, uploadBatchId };
       });
+  };
+
+  // ---- MUT-1094 ----
+
+  #receipt(organizationId: string, id: string): ExpenseReceiptRecord | undefined {
+    return [...this.sources.receipts()].find((r) => r.id === id && r.organizationId === organizationId);
+  }
+
+  #expense(organizationId: string, id: string): ExpenseRecord | undefined {
+    return [...this.sources.expenses()].find((e) => e.id === id && e.organizationId === organizationId);
+  }
+
+  getFinding: BooksCheckRepository['getFinding'] = async (organizationId, id) => {
+    const f = this.#findings.get(id);
+    return f && f.organizationId === organizationId ? structuredClone(f) : null;
+  };
+
+  versionsOf: BooksCheckRepository['versionsOf'] = async (organizationId, receiptIds, expenseIds) => {
+    const rs = new Set(receiptIds);
+    const es = new Set(expenseIds);
+    return [
+      ...[...this.sources.receipts()].filter((r) => r.organizationId === organizationId && rs.has(r.id) && r.deletedAt === null),
+      ...[...this.sources.expenses()].filter((e) => e.organizationId === organizationId && es.has(e.id) && e.deletedAt === null),
+    ].map((r) => ({ id: r.id, version: r.version }));
+  };
+
+  markApplied: BooksCheckRepository['markApplied'] = async (id, change) => {
+    const f = this.#findings.get(id);
+    if (!f || f.status !== 'OPEN') return false;
+    Object.assign(f, { status: 'APPLIED', appliedAt: change.at, appliedByUserId: change.userId, fixAllId: change.fixAllId ?? null });
+    this.#inverse.set(id, structuredClone(change.inverse));
+    return true;
+  };
+
+  setFindingStatus: BooksCheckRepository['setFindingStatus'] = async (id, from, to) => {
+    const f = this.#findings.get(id);
+    if (!f || f.status !== from) return false;
+    f.status = to;
+    return true;
+  };
+
+  dismiss: BooksCheckRepository['dismiss'] = async (organizationId, subjectKey, dataFingerprint, userId, at) => {
+    this.putDismissal(organizationId, subjectKey, dataFingerprint, at, userId);
+  };
+
+  inverseOf: BooksCheckRepository['inverseOf'] = async (id) => structuredClone(this.#inverse.get(id) ?? null);
+
+  createFixAll: BooksCheckRepository['createFixAll'] = async (input) => {
+    const row: BooksCheckFixAllRecord = { id: randomUUID(), runId: input.runId, organizationId: input.organizationId, appliedByUserId: input.userId, appliedAt: input.at, undoneAt: null, findingIds: [...input.findingIds] };
+    this.#fixAlls.set(row.id, row);
+    for (const fid of input.findingIds) {
+      const f = this.#findings.get(fid);
+      if (f) f.fixAllId = row.id;
+    }
+    return structuredClone(row);
+  };
+
+  getFixAll: BooksCheckRepository['getFixAll'] = async (organizationId, id) => {
+    const row = this.#fixAlls.get(id);
+    return row && row.organizationId === organizationId ? structuredClone(row) : null;
+  };
+
+  markFixAllUndone: BooksCheckRepository['markFixAllUndone'] = async (id, at) => {
+    const row = this.#fixAlls.get(id);
+    if (!row || row.undoneAt) return false;
+    row.undoneAt = at;
+    return true;
+  };
+
+  deleteReceipt: BooksCheckRepository['deleteReceipt'] = async (organizationId, receiptId, expectedVersion, at, purgeAfter) => {
+    const r = this.#receipt(organizationId, receiptId);
+    if (!r || r.deletedAt) return { kind: 'not_found' };
+    if (r.version !== expectedVersion) return { kind: 'stale' };
+    Object.assign(r, { deletedAt: at, purgeAfter, version: r.version + 1 });
+    return { kind: 'done', version: r.version };
+  };
+
+  restoreReceipt: BooksCheckRepository['restoreReceipt'] = async (organizationId, receiptId, expectedVersion, at) => {
+    const r = this.#receipt(organizationId, receiptId);
+    if (!r || !r.deletedAt) return { kind: 'not_found' };
+    if (!r.purgeAfter || r.purgeAfter <= at) return { kind: 'gone' };
+    if (r.version !== expectedVersion) return { kind: 'stale' };
+    Object.assign(r, { deletedAt: null, purgeAfter: null, version: r.version + 1 });
+    return { kind: 'done', version: r.version };
+  };
+
+  unfileReceipt: BooksCheckRepository['unfileReceipt'] = async (organizationId, receiptId, expenseId, expectedVersion) => {
+    const r = this.#receipt(organizationId, receiptId);
+    if (!r || r.deletedAt || r.filingStatus !== 'FILED' || r.expenseId !== expenseId) return { kind: 'not_found' };
+    if (r.version !== expectedVersion) return { kind: 'stale' };
+    Object.assign(r, { expenseId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
+    return { kind: 'done', version: r.version };
+  };
+
+  deleteExpense: BooksCheckRepository['deleteExpense'] = async (organizationId, expenseId, expectedVersion, at) => {
+    const e = this.#expense(organizationId, expenseId);
+    if (!e || e.deletedAt) return { kind: 'not_found' };
+    if (e.billPaymentId) return { kind: 'posted' };
+    if (e.version !== expectedVersion) return { kind: 'stale' };
+    Object.assign(e, { deletedAt: at, version: e.version + 1, updatedAt: at });
+    const receipts: Array<{ id: string; version: number }> = [];
+    for (const r of this.sources.receipts()) {
+      if (r.organizationId !== organizationId || r.expenseId !== expenseId || r.deletedAt || r.status !== 'READY') continue;
+      Object.assign(r, { expenseId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
+      receipts.push({ id: r.id, version: r.version });
+    }
+    return { kind: 'done', version: e.version, receipts };
+  };
+
+  restoreExpense: BooksCheckRepository['restoreExpense'] = async (organizationId, expenseId, expectedVersion, receipts, at) => {
+    const e = this.#expense(organizationId, expenseId);
+    if (!e || !e.deletedAt) return { kind: 'not_found' };
+    if (e.version !== expectedVersion) return { kind: 'stale' };
+    Object.assign(e, { deletedAt: null, version: e.version + 1, updatedAt: at });
+    for (const { id, version } of receipts) {
+      const r = this.#receipt(organizationId, id);
+      if (r && !r.deletedAt && r.filingStatus === 'TO_REVIEW' && r.version === version) Object.assign(r, { expenseId, filingStatus: 'FILED', version: r.version + 1 });
+    }
+    return { kind: 'done', version: e.version };
+  };
+
+  receiptsDuePurge: BooksCheckRepository['receiptsDuePurge'] = async (now, limit) =>
+    [...this.sources.receipts()]
+      .filter((r) => r.deletedAt && r.purgeAfter && r.purgeAfter <= now)
+      .sort((a, b) => a.purgeAfter!.getTime() - b.purgeAfter!.getTime())
+      .slice(0, limit)
+      .map((r) => ({ id: r.id, storageKey: r.storageKey }));
+
+  markReceiptPurged: BooksCheckRepository['markReceiptPurged'] = async (id) => {
+    for (const r of this.sources.receipts()) if (r.id === id) r.purgeAfter = null;
   };
 
   /** Test seam until MUT-1094's dismiss route: a dismissal as the route will write it. */

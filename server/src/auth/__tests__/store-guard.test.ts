@@ -151,8 +151,9 @@ describe('STORE_ACCESS', () => {
       'billingInvoices.getByProviderId',
       'billingInvoices.listByUser',
       'billingInvoices.recordPaid',
-      // MUT-1061: the books-check batch job and the read sweep act for no principal.
-      'booksCheck.getRun',
+      // MUT-1061: the read sweep acts for no principal. MUT-1094: the daily prune of the files of deleted receipts.
+      'booksCheck.markReceiptPurged',
+      'booksCheck.receiptsDuePurge',
       'booksCheck.settledBatchesWithoutRun',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',

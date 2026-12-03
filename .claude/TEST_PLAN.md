@@ -5607,6 +5607,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/repositories/__tests__/store-contract-security.ts` (memory + Postgres): first/new/known, atomic counting under 12 parallel calls, unseen/seen/mailed, incident dedupe and close, coverage, prune.
 - `server/infrastructure/terraform/tests/security_alerts.tftest.hcl`, `auth_log.tftest.hcl` (sink enabled).
 
+## MUT-1094 — books check apply, Fix all, Undo (2026-12-03, run: memory + Postgres)
+- `server/src/books-check/__tests__/apply.test.ts`: the synthetic batch seeded into a store; Fix all (2 R1, 1 R2, 17 R5, nothing approved), Undo back to the same books; an edit after the check skips exactly that item (STALE); an edit after the fix leaves exactly that item not undone; UNDO_EXPIRED after 30 days; the prune keeps files inside the window, removes them after, and a purged copy can't come back; one finding: apply, re-apply STALE, Undo, dismiss holds on the next run; R6 delete-extra apply and Undo; OPEN_EXPENSE has no fix.
+- `store-contract-books-check.ts` (memory + Postgres): versioned delete/restore/unfile of receipts, delete/restore of an extra expense with its receipts relinked, applied findings' undo steps, Fix all rows, dismissal upserts.
+- `routes-books-check.test.ts`: apply with Idempotency-Key replay, 409 BOOKS_CHECK_STALE, Undo, Fix all and its Undo, 403 PLAN_REQUIRED with nextPlan, 404 while off. `routes-usage-prune.test.ts`: the new count.
+
 ## MUT-1061 — books check after a batch finishes reading (2026-12-03, run: memory + Postgres)
 - `server/src/books-check/__tests__/batch.test.ts` (through the real reader): a batch of 3 with a failed read (one run after the last read; redelivered job runs nothing), a batch of 2 (never), two reads ending together (one run), an AI read pending (holds the batch; its end starts the run), the 30-minute give-up (the sweep fails the read and starts the run once), receipts with no batch, a dead queue (checked at once).
 - `store-contract-books-check.ts`: batch receipts and pending reads, a batch run beside a running one, settled batches without a run, findings of a run after a later run staled them.

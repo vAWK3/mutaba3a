@@ -238,3 +238,46 @@ describe('MUT-1061 a batch', () => {
     expect((await off.app.request('/jobs/v1/books-check/run', json({ runId: run.id }, { authorization: 'Bearer google' }))).status).toBe(404);
   });
 });
+
+describe('MUT-1094 fixes over HTTP', () => {
+  const post = (h: Harness, headers: Record<string, string>, path: string, key = `key-mut1094-${++seq}`) => h.app.request(path, { method: 'POST', headers: { ...headers, 'idempotency-key': key } });
+
+  it('apply files the receipt (replayed with the same key: the same answer), then 409 BOOKS_CHECK_STALE; Fix all and its Undo', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { expenseId, receiptId } = await seedMatch(h, p);
+    await run(h, p.as());
+    const latest = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
+    const r5 = latest.findings.find((f: Loose) => f.rule === 'R5');
+    const first = await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, 'same-key');
+    expect(first.status).toBe(200);
+    const body = await read(first);
+    expect(body).toEqual({ finding: expect.objectContaining({ id: r5.id, status: 'APPLIED' }), affected: { receipts: [receiptId], expenses: [expenseId] } });
+    expect(await read(await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, 'same-key'))).toEqual(body);
+    const again = await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`);
+    expect(again.status).toBe(409);
+    expect((await read(again)).error.code).toBe('BOOKS_CHECK_STALE');
+    expect((await read(await h.app.request(`/v1/receipts/${receiptId}`, { headers: p.as() }))).filingStatus).toBe('FILED');
+    expect(await read(await post(h, p.as(), `/v1/books-check/findings/${r5.id}/undo`))).toEqual({ undone: true });
+    expect((await read(await h.app.request(`/v1/receipts/${receiptId}`, { headers: p.as() }))).filingStatus).toBe('TO_REVIEW');
+
+    const next = (await read(await run(h, p.as()))).run;
+    const fix = await read(await post(h, p.as(), `/v1/books-check/runs/${next.id}/fix-all`));
+    expect(fix.applied.map((a: Loose) => a.finding.rule)).toEqual(['R5']);
+    expect(fix.skipped).toEqual([]);
+    expect(await read(await post(h, p.as(), `/v1/books-check/fix-alls/${fix.fixAll.id}/undo`))).toEqual({ undone: [fix.applied[0].finding.id], notUndone: [] });
+  });
+
+  it('free plan: 403 PLAN_REQUIRED with the next plan; off: 404', async () => {
+    const h = harness();
+    const p = await personOn(h, null);
+    await seedMatch(h, p);
+    const { run: done } = await read(await run(h, p.as()));
+    const refused = await post(h, p.as(), `/v1/books-check/runs/${done.id}/fix-all`);
+    expect(refused.status).toBe(403);
+    expect((await read(refused)).error).toMatchObject({ code: 'PLAN_REQUIRED', details: { feature: 'booksCheck', nextPlan: 'solo' } });
+    const off = harness({ booksCheck: false });
+    const q = await personOn(off, 'SOLO');
+    expect((await post(off, q.as(), `/v1/books-check/findings/${done.id}/apply`)).status).toBe(404);
+  });
+});
