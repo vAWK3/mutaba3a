@@ -672,7 +672,7 @@ const MembersLimitSchema = z.number().int().optional().openapi({ description: 'M
 
 /** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
 const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
-const AccountantMessagesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-981: client books an accountant\'s messages reach a month, a hard cap. Additive since 1.265.0-mut981.' });
+const AccountantMessagesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-981: client books an accountant\'s messages reach a month, a hard cap. Additive since 1.266.0-mut981.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
@@ -1459,7 +1459,7 @@ export const HostedProfileSchema = z
      * off (hide Invite). Additive since 1.253.0-mut1098.
      */
     ownerInvites: z.array(OwnerInviteSchema).nullable(),
-    /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). */
+    /** MUT-1098: the most owners this profile may have, its main owner included (owners + pending invites never pass it). MUT-704: with PAID_BUSINESS_CAPS on, for a profile you created it follows your plan (Starter and Solo 1, Business and Firm 3); owners already there are never removed. */
     ownerLimit: z.number().int().min(1),
     /** MUT-182: PERSONAL or BUSINESS on an owned profile (it picks the expense categories); null on a profile you don't own. Unnamed, so the request-side ProfileType component stays non-null. */
     type: z.enum(['PERSONAL', 'BUSINESS']).nullable(),
@@ -1954,7 +1954,7 @@ export const MeSchema = z
      * since 1.232.0-mut1013.
      */
     receiptAi: ReceiptAiSchema.optional(),
-    /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.265.0-mut981. */
+    /** MUT-981: unread messages from the person's accountants; absent when there are none. Additive since 1.266.0-mut981. */
     unreadAccountantMessages: z.number().int().optional(),
     /**
      * MUT-1112 (ADR-386): each person-scope consent with the person's answer and whether to ask it, as GET
@@ -3456,6 +3456,13 @@ export const CONFLICT_REASONS = [
   'BILL_HAS_PAYMENTS',
   'POSTED_BY_BILL',
   'RECEIPT_NOT_READY',
+  // MUT-1135 (epic MUT-790): a statement's Confirm and Undo. STATEMENT_NOT_READY (also MUT-792's choices) while reading
+  // or failed; ALREADY_CONFIRMED by another request; STATEMENT_NOT_CONFIRMED for an Undo; UNDO_TOO_LATE once an entry
+  // it made was touched.
+  'STATEMENT_NOT_READY',
+  'ALREADY_CONFIRMED',
+  'STATEMENT_NOT_CONFIRMED',
+  'UNDO_TOO_LATE',
 ] as const;
 export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
@@ -4351,8 +4358,9 @@ export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 /**
  * MUT-436 (ADR-201): a stored capture source, as responses carry it — every input value, plus 'mcp' (the person's own
  * Claude), which only the MCP tools write. Requests keep CaptureSourceSchema, so no client can claim 'mcp'.
+ * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135).
  */
-export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat']).openapi('StoredCaptureSource');
+export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement']).openapi('StoredCaptureSource');
 export type StoredCaptureSource = z.infer<typeof StoredCaptureSourceSchema>;
 /** MUT-61: who put a payment on the ledger — Malafat's integration, or a person capturing money they were handed. */
 export const PaymentOriginSchema = z.enum(['integration', 'capture', 'issued_document']).openapi('PaymentOrigin');
@@ -6686,7 +6694,7 @@ export const IssueDueRequestSchema = z
  */
 export const PlanLimitDetailsSchema = z
   .object({
-    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.265.0-mut981.' }),
+    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
     plan: z.string(),
     nextPlan: z.enum(['solo', 'business', 'firm']).nullable(),
     canUpgrade: z.boolean(),
@@ -6779,7 +6787,7 @@ const UsageMonthQuery = z
 
 const UsageMeterViewSchema = z
   .object({
-    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). MUT-981: `acct_messages`, client books an accountant's messages reached (additive since 1.265.0-mut981). */
+    /** MUT-1013: `ai_reads` added (additive since 1.232.0-mut1013). MUT-1072: `email_receipts` (additive since 1.260.0-mut1072). MUT-981: `acct_messages`, client books an accountant's messages reached (additive since 1.266.0-mut981). */
     meter: z.enum(['documents', 'scans', 'ai_reads', 'email_receipts', 'acct_messages']),
     used: z.number().int().nonnegative(),
     limit: z.number().int().nonnegative().nullable(),
@@ -6883,7 +6891,7 @@ export const UsagePruneSummarySchema = z
     deleted: z.object({ events: z.number().int(), counters: z.number().int(), routes: z.number().int() }),
     before: z.object({ eventsMonth: z.string(), countersMonth: z.string(), routesDay: z.string() }),
     retention: z.object({ eventMonths: z.number().int(), counterMonths: z.number().int(), routeDays: z.number().int() }),
-    /** MUT-981: accountant message sends and their deliveries older than the same 13 months (the messages clients read stay). Additive since 1.265.0-mut981. */
+    /** MUT-981: accountant message sends and their deliveries older than the same 13 months (the messages clients read stay). Additive since 1.266.0-mut981. */
     accountantMessages: z.object({ sends: z.number().int(), deliveries: z.number().int() }).optional(),
   })
   .openapi('UsagePruneSummary');

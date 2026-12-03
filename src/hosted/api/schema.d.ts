@@ -4916,7 +4916,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a partner to own this Business profile with you
-         * @description MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.253.0-mut1098.
+         * @description MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. MUT-704: with PAID_BUSINESS_CAPS on, `limit` is the creator’s plan: Starter and Solo 1 (no partners), Business and Firm 3, and the refusal adds `plan` and `nextPlan` so a client can offer a move up; owners a profile already has are never removed. Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.253.0-mut1098.
          */
         post: {
             parameters: {
@@ -6577,7 +6577,7 @@ export interface paths {
         put?: never;
         /**
          * Who a message would go to (the Check step)
-         * @description MUT-981. The one recipient list the send uses: your readable client books through the filter, each with its language, the variables it has no value for (with `message`), the channels its owner gets, and whether cadence leaves it out (one message a client book a day, 3 a week). `count` is the rows not left out; `cap` is this month's use of your plan's limit. Additive since 1.265.0-mut981.
+         * @description MUT-981. The one recipient list the send uses: your readable client books through the filter, each with its language, the variables it has no value for (with `message`), the channels its owner gets, and whether cadence leaves it out (one message a client book a day, 3 a week). `count` is the rows not left out; `cap` is this month's use of your plan's limit. Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -6636,7 +6636,7 @@ export interface paths {
         };
         /**
          * Your scheduled or sent messages
-         * @description MUT-981. `state=scheduled`: what waits to go, soonest first; `state=sent` (default): everything else, newest first. Pages with `after` = `nextAfter`. Additive since 1.265.0-mut981.
+         * @description MUT-981. `state=scheduled`: what waits to go, soonest first; `state=sent` (default): everything else, newest first. Pages with `after` = `nextAfter`. Additive since 1.266.0-mut981.
          */
         get: {
             parameters: {
@@ -6676,7 +6676,7 @@ export interface paths {
         put?: never;
         /**
          * Send a message to client books, now or at a time
-         * @description MUT-981. Needs `Idempotency-Key`. The recipients are resolved again: if they are not exactly `confirmedIds`, 409 RECIPIENTS_CHANGED (`details.count`); check again. Client books missing a variable go only when in `sendAnyway`. Over your plan's monthly limit (used + scheduled this month + these): 409 PLAN_LIMIT (`limit: accountantMessages`). More than 20 sends a day: 429 RATE_LIMITED. A scheduled time must be 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS) and not past (422 PAST); without one it goes now: in the app at once, push and email at 08:30 when it is night. Additive since 1.265.0-mut981.
+         * @description MUT-981. Needs `Idempotency-Key`. The recipients are resolved again: if they are not exactly `confirmedIds`, 409 RECIPIENTS_CHANGED (`details.count`); check again. Client books missing a variable go only when in `sendAnyway`. Over your plan's monthly limit (used + scheduled this month + these): 409 PLAN_LIMIT (`limit: accountantMessages`). More than 20 sends a day: 429 RATE_LIMITED. A scheduled time must be 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS) and not past (422 PAST); without one it goes now: in the app at once, push and email at 08:30 when it is night. Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -6753,7 +6753,7 @@ export interface paths {
         };
         /**
          * One send, a row per client book
-         * @description MUT-981. Each row: the client book, its language, the variables it had no value for, whether it was read, and each channel's state (PENDING, SENT, FAILED, SKIPPED with a reason). A FAILED row may be retried. Someone else's send is 404. Additive since 1.265.0-mut981.
+         * @description MUT-981. Each row: the client book, its language, the variables it had no value for, whether it was read, and each channel's state (PENDING, SENT, FAILED, SKIPPED with a reason). A FAILED row may be retried. Someone else's send is 404. Additive since 1.266.0-mut981.
          */
         get: {
             parameters: {
@@ -6805,7 +6805,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a scheduled send
-         * @description MUT-981. Only while it is SCHEDULED; once it is going out, 409 CONFLICT (`details.reason` NOT_SCHEDULED). A cancelled send never goes. Additive since 1.265.0-mut981.
+         * @description MUT-981. Only while it is SCHEDULED; once it is going out, 409 CONFLICT (`details.reason` NOT_SCHEDULED). A cancelled send never goes. Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -6864,7 +6864,7 @@ export interface paths {
         put?: never;
         /**
          * Send one client's failed deliveries again
-         * @description MUT-981. Only that client's FAILED push or email goes again (at 08:30 when it is night); every other row is untouched. A suppressed address can't be retried. Nothing to retry: 409 CONFLICT (`details.reason` NOTHING_TO_RETRY). Additive since 1.265.0-mut981.
+         * @description MUT-981. Only that client's FAILED push or email goes again (at 08:30 when it is night); every other row is untouched. A suppressed address can't be retried. Nothing to retry: 409 CONFLICT (`details.reason` NOTHING_TO_RETRY). Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -6920,7 +6920,7 @@ export interface paths {
         };
         /**
          * Messages from your accountants
-         * @description MUT-981. Yours only, newest first; pages with `cursor` = `nextCursor`. `unread` counts the unread ones. Nothing here names anyone else who got the same message. Additive since 1.265.0-mut981.
+         * @description MUT-981. Yours only, newest first; pages with `cursor` = `nextCursor`. `unread` counts the unread ones. Nothing here names anyone else who got the same message. Additive since 1.266.0-mut981.
          */
         get: {
             parameters: {
@@ -6981,7 +6981,7 @@ export interface paths {
         };
         /**
          * One message from your accountant
-         * @description MUT-981. Yours only; anyone else's is 404. Reading it does not mark it read (POST …/read does). Additive since 1.265.0-mut981.
+         * @description MUT-981. Yours only; anyone else's is 404. Reading it does not mark it read (POST …/read does). Additive since 1.266.0-mut981.
          */
         get: {
             parameters: {
@@ -7033,7 +7033,7 @@ export interface paths {
         put?: never;
         /**
          * Mark a message read
-         * @description MUT-981. The first read is kept; a repeat answers 204 too. Additive since 1.265.0-mut981.
+         * @description MUT-981. The first read is kept; a repeat answers 204 too. Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -7079,7 +7079,7 @@ export interface paths {
         };
         /**
          * Your accountants and whether their messages reach you by email
-         * @description MUT-981. One row per accountant who reads one of your profiles, and any you muted. `muted`: their messages don't come by email (or WhatsApp); they still arrive in the app. Additive since 1.265.0-mut981.
+         * @description MUT-981. One row per accountant who reads one of your profiles, and any you muted. `muted`: their messages don't come by email (or WhatsApp); they still arrive in the app. Additive since 1.266.0-mut981.
          */
         get: {
             parameters: {
@@ -7128,7 +7128,7 @@ export interface paths {
         get?: never;
         /**
          * Mute or unmute one accountant's messages by email
-         * @description MUT-981. Only for an accountant on your list (GET …/accountant-message-mutes); anyone else is 404. Idempotent, so no Idempotency-Key. Additive since 1.265.0-mut981.
+         * @description MUT-981. Only for an accountant on your list (GET …/accountant-message-mutes); anyone else is 404. Idempotent, so no Idempotency-Key. Additive since 1.266.0-mut981.
          */
         put: {
             parameters: {
@@ -7183,7 +7183,7 @@ export interface paths {
         put?: never;
         /**
          * The mute page of an accountant's message (from its email link)
-         * @description MUT-981. The token from the link's fragment names you and one accountant. Without `muted`, it only reads: the accountant's name and whether they are muted (the page asks first). With it, it mutes or unmutes that accountant by email; messages still arrive in the app. An unknown or voided token answers 404. Additive since 1.265.0-mut981.
+         * @description MUT-981. The token from the link's fragment names you and one accountant. Without `muted`, it only reads: the accountant's name and whether they are muted (the page asks first). With it, it mutes or unmutes that accountant by email; messages still arrive in the app. An unknown or voided token answers 404. Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -7253,7 +7253,7 @@ export interface paths {
         put?: never;
         /**
          * One-click mute of one accountant's messages by email (RFC 8058)
-         * @description MUT-981. The List-Unsubscribe URL of an accountant's message. A mail client posts `List-Unsubscribe=One-Click` with no page and no origin, so there is no same-origin check; the token can only mute that one accountant for that one person. The client address's budget applies. Additive since 1.265.0-mut981.
+         * @description MUT-981. The List-Unsubscribe URL of an accountant's message. A mail client posts `List-Unsubscribe=One-Click` with no page and no origin, so there is no same-origin check; the token can only mute that one accountant for that one person. The client address's budget applies. Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -7312,7 +7312,7 @@ export interface paths {
         put?: never;
         /**
          * Every minute: send what is due and deliver push and email (Cloud Scheduler)
-         * @description MUT-981. Takes the scheduled sends whose time has come (and any stuck for 10 minutes), writes each client's message once, counts the plan's use, and delivers up to 200 waiting push and email rows. Two runs at once never send anything twice. Counts only. 404 while ACCOUNTANT_MESSAGES is off. Additive since 1.265.0-mut981.
+         * @description MUT-981. Takes the scheduled sends whose time has come (and any stuck for 10 minutes), writes each client's message once, counts the plan's use, and delivers up to 200 waiting push and email rows. Two runs at once never send anything twice. Counts only. 404 while ACCOUNTANT_MESSAGES is off. Additive since 1.266.0-mut981.
          */
         post: {
             parameters: {
@@ -12322,6 +12322,183 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/needs-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expenses from a statement that still need a receipt (MUT-1135)
+         * @description Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NeedsReceiptPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/expenses/{expenseId}/receipt-waived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an expense No receipt, or clear the mark (MUT-1135)
+         * @description `{waived: true}` takes the expense off Needs receipt; `false` puts it back. The same value again changes nothing (the version stays). An expense marked No receipt can no longer be undone with its statement’s Confirm. 409 POSTED_BY_BILL for an expense a bill payment posted. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReceiptWaivedRequest"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptWaivedResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -26611,6 +26788,193 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write a reviewed statement to the books, in one transaction (MUT-1135)
+         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Confirmed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementConfirmResult"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bank-statements/reads/{readId}/confirm/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back what Confirm wrote, while none of it was touched (MUT-1135)
+         * @description Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. 409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Back in review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRead"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -42355,7 +42719,7 @@ export interface components {
         /** @enum {string} */
         InboxEntryKind: "income" | "expense";
         /** @enum {string|null} */
-        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | null;
+        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
         InboxCount: {
             count: number;
         };
@@ -42584,6 +42948,40 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        NeedsReceiptPage: {
+            /** @description Newest statement month first; within one, newest date first. A month may continue on the next page. */
+            groups: {
+                /** @description YYYY-MM of the statement. */
+                statementMonth: string;
+                items: components["schemas"]["Expense"][];
+            }[];
+            /** @description Where invoicing is off for the profile: income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages. */
+            needsInvoice: components["schemas"]["NeedsInvoiceItem"][] | null;
+            nextCursor: string | null;
+        };
+        NeedsInvoiceItem: {
+            /** Format: uuid */
+            id: string;
+            amount: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            /** Format: date */
+            occurredOn: string;
+            /** Format: uuid */
+            customerId: string | null;
+            notes: string | null;
+            version: number;
+            statementMonth: string;
+        };
+        ReceiptWaivedResponse: {
+            /** Format: uuid */
+            id: string;
+            receiptWaived: boolean;
+            version: number;
+        };
+        ReceiptWaivedRequest: {
+            waived: boolean;
         };
         Customer: {
             /** Format: uuid */
@@ -42922,7 +43320,7 @@ export interface components {
              * @description The capture surface; 'malafat' = recorded by Malafat acting as the person (MUT-596). Null for `integration`.
              * @enum {string|null}
              */
-            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | null;
+            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
             /** @description Who captured it: null for payments recorded through the API key, and once that person's account is gone. */
             capturedBy: {
                 /** Format: uuid */
@@ -44812,7 +45210,7 @@ export interface components {
         };
         PlanLimitDetails: {
             /**
-             * @description MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.265.0-mut981.
+             * @description MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.
              * @enum {string}
              */
             limit: "documents" | "scans" | "businesses" | "partners" | "taxAuthority" | "members" | "accountantMessages";
@@ -45401,7 +45799,7 @@ export interface components {
             aiReadsPerMonth?: number;
             /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
             emailReceiptsPerMonth?: number;
-            /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+            /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
             accountantMessagesPerMonth?: number;
             /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
             members?: number;
@@ -45476,7 +45874,7 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
-                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -46007,6 +46405,26 @@ export interface components {
                  */
                 sign?: "IN" | "OUT";
             }[];
+        };
+        StatementConfirmResult: {
+            /** Format: uuid */
+            readId: string;
+            /** Format: uuid */
+            confirmId: string;
+            /** @enum {string} */
+            status: "CONFIRMED";
+            /** @description YYYY-MM of the statement (Needs receipt groups by it). */
+            statementMonth: string;
+            counts: components["schemas"]["StatementConfirmCounts"];
+        };
+        StatementConfirmCounts: {
+            addedExpense: number;
+            addedIncome: number;
+            linked: number;
+            /** @description Every row skipped, duplicates included. */
+            skipped: number;
+            /** @description Rows skipped because an earlier statement already took them. */
+            duplicates: number;
         };
         StatementReadJobResult: {
             /** @enum {string} */
@@ -47455,7 +47873,7 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
-                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -47469,7 +47887,7 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
-                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -47483,7 +47901,7 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
-                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;
@@ -47497,7 +47915,7 @@ export interface components {
                     aiReadsPerMonth?: number;
                     /** @description MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072. */
                     emailReceiptsPerMonth?: number;
-                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.265.0-mut981. */
+                    /** @description MUT-981: client books an accountant's messages reach a month, a hard cap. Additive since 1.266.0-mut981. */
                     accountantMessagesPerMonth?: number;
                     /** @description MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306. */
                     members?: number;

@@ -72,6 +72,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.22.0': '8ece3f094475ca77f48fa6274e796963c04ccd824edc87c84c4ba73506eec52e',
   // MUT-1130: member_invited and invite_accepted (portal; the phone adds itself in MUT-1131), the members plan limit.
   '2.23.0': 'c8adff59c51a703c7a69bcc40bd3c1a9db8961ef9ecde399e04d1d88463940c9',
+  // MUT-1135: statement_confirmed (row counts), statement_confirm_undone and needs_receipt_waived, before any code sends them.
+  '2.24.0': '8f1d6f4e6578004cb318354284b806e29aac442eeae04e50ad927371c2d7126e',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -323,6 +325,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       invite_offer_answered: ['portal', 'ios', 'android'],
       prompt_shown: ['portal', 'ios', 'android'],
       prompt_answered: ['portal', 'ios', 'android'],
+      // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
+      statement_confirmed: ['portal', 'ios', 'android'],
+      statement_confirm_undone: ['portal', 'ios', 'android'],
+      needs_receipt_waived: ['portal', 'ios', 'android'],
       // MUT-582: the partner funnel (the link page is the portal's; the rest follow on the phone with MUT-584).
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],

@@ -212,7 +212,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       tags: ['Accountant messages'],
       summary: 'Who a message would go to (the Check step)',
       description:
-        'MUT-981. The one recipient list the send uses: your readable client books through the filter, each with its language, the variables it has no value for (with `message`), the channels its owner gets, and whether cadence leaves it out (one message a client book a day, 3 a week). `count` is the rows not left out; `cap` is this month\'s use of your plan\'s limit. Additive since 1.265.0-mut981.',
+        'MUT-981. The one recipient list the send uses: your readable client books through the filter, each with its language, the variables it has no value for (with `message`), the channels its owner gets, and whether cadence leaves it out (one message a client book a day, 3 a week). `count` is the rows not left out; `cap` is this month\'s use of your plan\'s limit. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { body: { required: true, content: { 'application/json': { schema: MessageRecipientsRequestSchema } } } },
       responses: {
@@ -250,7 +250,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       description:
         'MUT-981. Needs `Idempotency-Key`. The recipients are resolved again: if they are not exactly `confirmedIds`, 409 RECIPIENTS_CHANGED (`details.count`); check again. Client books missing a variable go only when in `sendAnyway`. ' +
         'Over your plan\'s monthly limit (used + scheduled this month + these): 409 PLAN_LIMIT (`limit: accountantMessages`). More than 20 sends a day: 429 RATE_LIMITED. ' +
-        'A scheduled time must be 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS) and not past (422 PAST); without one it goes now: in the app at once, push and email at 08:30 when it is night. Additive since 1.265.0-mut981.',
+        'A scheduled time must be 08:30 to 20:30 in Jerusalem (422 QUIET_HOURS) and not past (422 PAST); without one it goes now: in the app at once, push and email at 08:30 when it is night. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       middleware: [identityIdempotent(options.store, 'accountantMessages.send')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: CreateMessageSendRequestSchema } } } },
@@ -324,7 +324,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/clients/messages',
       tags: ['Accountant messages'],
       summary: 'Your scheduled or sent messages',
-      description: 'MUT-981. `state=scheduled`: what waits to go, soonest first; `state=sent` (default): everything else, newest first. Pages with `after` = `nextAfter`. Additive since 1.265.0-mut981.',
+      description: 'MUT-981. `state=scheduled`: what waits to go, soonest first; `state=sent` (default): everything else, newest first. Pages with `after` = `nextAfter`. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { query: MessageSendListQuerySchema },
       responses: {
@@ -346,7 +346,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/clients/messages/{id}',
       tags: ['Accountant messages'],
       summary: 'One send, a row per client book',
-      description: 'MUT-981. Each row: the client book, its language, the variables it had no value for, whether it was read, and each channel\'s state (PENDING, SENT, FAILED, SKIPPED with a reason). A FAILED row may be retried. Someone else\'s send is 404. Additive since 1.265.0-mut981.',
+      description: 'MUT-981. Each row: the client book, its language, the variables it had no value for, whether it was read, and each channel\'s state (PENDING, SENT, FAILED, SKIPPED with a reason). A FAILED row may be retried. Someone else\'s send is 404. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { params: MessageSendIdParamSchema },
       responses: {
@@ -386,7 +386,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/clients/messages/{id}/cancel',
       tags: ['Accountant messages'],
       summary: 'Cancel a scheduled send',
-      description: 'MUT-981. Only while it is SCHEDULED; once it is going out, 409 CONFLICT (`details.reason` NOT_SCHEDULED). A cancelled send never goes. Additive since 1.265.0-mut981.',
+      description: 'MUT-981. Only while it is SCHEDULED; once it is going out, 409 CONFLICT (`details.reason` NOT_SCHEDULED). A cancelled send never goes. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { params: MessageSendIdParamSchema },
       responses: {
@@ -411,7 +411,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/clients/messages/{id}/messages/{messageId}/retry',
       tags: ['Accountant messages'],
       summary: 'Send one client\'s failed deliveries again',
-      description: 'MUT-981. Only that client\'s FAILED push or email goes again (at 08:30 when it is night); every other row is untouched. A suppressed address can\'t be retried. Nothing to retry: 409 CONFLICT (`details.reason` NOTHING_TO_RETRY). Additive since 1.265.0-mut981.',
+      description: 'MUT-981. Only that client\'s FAILED push or email goes again (at 08:30 when it is night); every other row is untouched. A suppressed address can\'t be retried. Nothing to retry: 409 CONFLICT (`details.reason` NOTHING_TO_RETRY). Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { params: MessageRetryParamSchema },
       responses: {
@@ -441,7 +441,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/me/accountant-messages',
       tags: ['Accountant messages'],
       summary: 'Messages from your accountants',
-      description: 'MUT-981. Yours only, newest first; pages with `cursor` = `nextCursor`. `unread` counts the unread ones. Nothing here names anyone else who got the same message. Additive since 1.265.0-mut981.',
+      description: 'MUT-981. Yours only, newest first; pages with `cursor` = `nextCursor`. `unread` counts the unread ones. Nothing here names anyone else who got the same message. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { query: ReceivedMessageListQuerySchema },
       responses: {
@@ -465,7 +465,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/me/accountant-messages/{id}',
       tags: ['Accountant messages'],
       summary: 'One message from your accountant',
-      description: 'MUT-981. Yours only; anyone else\'s is 404. Reading it does not mark it read (POST …/read does). Additive since 1.265.0-mut981.',
+      description: 'MUT-981. Yours only; anyone else\'s is 404. Reading it does not mark it read (POST …/read does). Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { params: ReceivedMessageIdParamSchema },
       responses: {
@@ -486,7 +486,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/me/accountant-messages/{id}/read',
       tags: ['Accountant messages'],
       summary: 'Mark a message read',
-      description: 'MUT-981. The first read is kept; a repeat answers 204 too. Additive since 1.265.0-mut981.',
+      description: 'MUT-981. The first read is kept; a repeat answers 204 too. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { params: ReceivedMessageIdParamSchema },
       responses: {
@@ -518,7 +518,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/me/accountant-message-mutes',
       tags: ['Accountant messages'],
       summary: 'Your accountants and whether their messages reach you by email',
-      description: 'MUT-981. One row per accountant who reads one of your profiles, and any you muted. `muted`: their messages don\'t come by email (or WhatsApp); they still arrive in the app. Additive since 1.265.0-mut981.',
+      description: 'MUT-981. One row per accountant who reads one of your profiles, and any you muted. `muted`: their messages don\'t come by email (or WhatsApp); they still arrive in the app. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'The accountants', content: { 'application/json': { schema: MessageMuteListSchema } } },
@@ -534,7 +534,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       path: '/v1/me/accountant-message-mutes/{accountantUserId}',
       tags: ['Accountant messages'],
       summary: 'Mute or unmute one accountant\'s messages by email',
-      description: 'MUT-981. Only for an accountant on your list (GET …/accountant-message-mutes); anyone else is 404. Idempotent, so no Idempotency-Key. Additive since 1.265.0-mut981.',
+      description: 'MUT-981. Only for an accountant on your list (GET …/accountant-message-mutes); anyone else is 404. Idempotent, so no Idempotency-Key. Additive since 1.266.0-mut981.',
       security: SESSION_ONLY,
       request: { params: MessageMuteParamSchema, body: { required: true, content: { 'application/json': { schema: SetMessageMuteRequestSchema } } } },
       responses: {
@@ -580,7 +580,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       tags: ['Accountant messages'],
       summary: 'The mute page of an accountant\'s message (from its email link)',
       description:
-        'MUT-981. The token from the link\'s fragment names you and one accountant. Without `muted`, it only reads: the accountant\'s name and whether they are muted (the page asks first). With it, it mutes or unmutes that accountant by email; messages still arrive in the app. An unknown or voided token answers 404. Additive since 1.265.0-mut981.',
+        'MUT-981. The token from the link\'s fragment names you and one accountant. Without `muted`, it only reads: the accountant\'s name and whether they are muted (the page asks first). With it, it mutes or unmutes that accountant by email; messages still arrive in the app. An unknown or voided token answers 404. Additive since 1.266.0-mut981.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: MessageMuteByLinkRequestSchema } } } },
       responses: {
@@ -612,7 +612,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       tags: ['Accountant messages'],
       summary: 'One-click mute of one accountant\'s messages by email (RFC 8058)',
       description:
-        'MUT-981. The List-Unsubscribe URL of an accountant\'s message. A mail client posts `List-Unsubscribe=One-Click` with no page and no origin, so there is no same-origin check; the token can only mute that one accountant for that one person. The client address\'s budget applies. Additive since 1.265.0-mut981.',
+        'MUT-981. The List-Unsubscribe URL of an accountant\'s message. A mail client posts `List-Unsubscribe=One-Click` with no page and no origin, so there is no same-origin check; the token can only mute that one accountant for that one person. The client address\'s budget applies. Additive since 1.266.0-mut981.',
       security: [],
       request: { query: MessageUnsubscribeQuerySchema },
       responses: {
@@ -639,7 +639,7 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
       tags: ['Accountant messages'],
       summary: 'Every minute: send what is due and deliver push and email (Cloud Scheduler)',
       description:
-        'MUT-981. Takes the scheduled sends whose time has come (and any stuck for 10 minutes), writes each client\'s message once, counts the plan\'s use, and delivers up to 200 waiting push and email rows. Two runs at once never send anything twice. Counts only. 404 while ACCOUNTANT_MESSAGES is off. Additive since 1.265.0-mut981.',
+        'MUT-981. Takes the scheduled sends whose time has come (and any stuck for 10 minutes), writes each client\'s message once, counts the plan\'s use, and delivers up to 200 waiting push and email rows. Two runs at once never send anything twice. Counts only. 404 while ACCOUNTANT_MESSAGES is off. Additive since 1.266.0-mut981.',
       security: [{ jobToken: [] }],
       responses: {
         200: { description: 'The run\'s counts', content: { 'application/json': { schema: AccountantMessageDispatchSummarySchema } } },

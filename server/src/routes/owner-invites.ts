@@ -9,6 +9,8 @@ import { requestClientIp, sessionDigest } from '../auth/sessions.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
+import { nextPlanFor } from '../billing/plan-limit.js';
+import { creatorOwnerCap } from '../billing/owner-cap.js';
 import {
   OWNER_INVITE_SIGNUP_TRIAL,
   OWNER_INVITE_TTL_MS,
@@ -118,7 +120,7 @@ function managedInMalafat(): ApiError {
 }
 
 /** One answer per refusal (AC1–AC3). */
-export function ownerInviteRefusalError(refusal: OwnerInviteRefusal | OwnerInviteAcceptRefusal): ApiError {
+export function ownerInviteRefusalError(refusal: OwnerInviteRefusal | OwnerInviteAcceptRefusal, offer: { plan: string; nextPlan: string | null } | null = null): ApiError {
   switch (refusal.kind) {
     case 'managed_in_malafat':
       return managedInMalafat();
@@ -141,7 +143,7 @@ export function ownerInviteRefusalError(refusal: OwnerInviteRefusal | OwnerInvit
     case 'already_invited':
       return new ApiError('CONFLICT', 'This address is already invited to this profile', { reason: 'ALREADY_INVITED' });
     case 'limit':
-      return new ApiError('CONFLICT', 'This profile has all the owners it can', { reason: 'OWNER_LIMIT', limit: 'limit' in refusal ? refusal.limit : MAX_PROFILE_OWNERS });
+      return new ApiError('CONFLICT', 'This profile has all the owners it can', { reason: 'OWNER_LIMIT', limit: 'limit' in refusal ? refusal.limit : MAX_PROFILE_OWNERS, ...(offer ? { plan: offer.plan, nextPlan: offer.nextPlan } : {}) });
     case 'email_mismatch':
       return new ApiError('INVITE_EMAIL_MISMATCH', 'This invite is for another address; sign in with it to accept', { maskedEmail: maskEmail(refusal.inviteEmail) });
   }
@@ -210,7 +212,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Profiles'],
       summary: 'Invite a partner to own this Business profile with you',
       description:
-        'MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. ' +
+        'MUT-1098 (ADR-387). The main owner only (403 READ_ONLY_PROFILE, details.reason NOT_CREATOR; MANAGED_IN_MALAFAT on a Malafat-synced firm). Mails the address alone a link that works for 14 days (`/owner-invite#token`); the link is never returned. A pending invite holds an owner seat: owners plus pending invites never pass `ownerLimit` (409 CONFLICT OWNER_LIMIT {limit}), checked under the profile’s row lock. MUT-704: with PAID_BUSINESS_CAPS on, `limit` is the creator’s plan: Starter and Solo 1 (no partners), Business and Firm 3, and the refusal adds `plan` and `nextPlan` so a client can offer a move up; owners a profile already has are never removed. ' +
         'Refused: your own address (422 SELF_INVITE), a disposable or relay address (422 INVITE_ADDRESS_REFUSED), an owner (409 ALREADY_OWNER), an address already invited here (409 ALREADY_INVITED), a member with another role (409 ROLE_CHANGE_NOT_SUPPORTED), a disabled account (409 USER_DISABLED), your personal profile (409 PERSONAL_PROFILE), a Personal-type profile (409 NOT_BUSINESS). 20 invites an hour (429). Since 1.253.0-mut1098.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'ownerInvites.invite')] as const,
@@ -239,6 +241,8 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       if (isRefusedInviteDomain(domainOf(email))) throw new ApiError('VALIDATION_FAILED', 'Invite your partner’s own address, not a throwaway or forwarding one', { reason: 'INVITE_ADDRESS_REFUSED' });
       const token = generateSetupToken();
       const requestId = c.get('requestId');
+      // MUT-704: the seats follow the creator's plan (the main owner is the creator): Solo none, Business and Firm two.
+      const { cap: planCap, plan } = await creatorOwnerCap(store, user.id, now);
       const result = await store.ownerInvites.invite({
         organizationId: organization.id,
         actorId: user.id,
@@ -248,10 +252,11 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         tokenDigest: sessionDigest(settings.pepper, token),
         at: now,
         expiresAt: new Date(now.getTime() + OWNER_INVITE_TTL_MS),
+        planCap,
         auditFor: (invite) => [ownerInviteAudit(invite, 'owner_invite.invited', user.id, requestId)],
       });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
-      if (result.kind !== 'created') throw ownerInviteRefusalError(result);
+      if (result.kind !== 'created') throw ownerInviteRefusalError(result, planCap !== null ? { plan, nextPlan: nextPlanFor(plan) } : null);
       await sendInvite(c, result.invite, token, user, organization);
       return c.json(ownerInviteView(result.invite, now)!, 201);
     },

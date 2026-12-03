@@ -27,6 +27,7 @@ import {
   UpdateProfileResponseSchema,
 } from '../schemas.js';
 import { hostedProfileFor } from '../serializers.js';
+import { creatorOwnerCap } from '../billing/owner-cap.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 /**
@@ -83,7 +84,9 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-1098: the profile's owner invites, only while OWNER_INVITES is on (`invitesAt` null = off).
       invitesAt ? store.ownerInvites.listFor([organization.id]) : null,
     ]);
-    return hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null);
+    // MUT-704: the creator's plan decides how many owners the business may have (the legacy cap off the flag).
+    const planOwnerCap = profileOwnerOf(organization) === user.id ? (await creatorOwnerCap(store, user.id, invitesAt ?? new Date())).cap : null;
+    return hostedProfileFor(organization, null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap);
   }
 
   /** How many people own the profile (the preview's early answer; PATCH decides under the row lock). */
