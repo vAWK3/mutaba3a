@@ -2620,7 +2620,7 @@ export class FakeApi {
       if (type !== 'report' && type !== 'receipts') return json({ error: { code: 'VALIDATION_FAILED', message: 'type', details: [{ path: ['type'] }] } }, 422);
       const ticket = `qa-ticket-${type}-${q('from')}-${q('to')}`;
       const filename = type === 'report' ? `mtb3a-${q('from')}-${q('to')}.xlsx` : `mtb3a-receipts-${q('from')}-${q('to')}.zip`;
-      return json({ type, ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename, estimate: { expenses: 84, income: 12, receipts: 29, receiptBytes: 12_900_000 } });
+      return json({ type, ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename, estimate: { expenses: 84, income: 12, receipts: 29, receiptBytes: 12_900_000 }, issued: 0 });
     }
     if (e.method === 'POST' && id === 'stream') {
       const ticket = new URLSearchParams(String(e.body ?? '')).get('ticket') ?? (e.body as { ticket?: string } | null)?.ticket ?? '';

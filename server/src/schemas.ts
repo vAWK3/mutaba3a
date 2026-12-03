@@ -6288,7 +6288,12 @@ export const OAuthGrantListSchema = z
 
 // ---- MUT-314 (ADR-248): period downloads ------------------------------------------
 
-const downloadType = z.enum(['report', 'receipts']).openapi({ description: '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.' });
+const downloadType = z.enum(['report', 'receipts', 'documents']).openapi({
+  description:
+    '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents\' signed PDFs, `<type>-<number>.pdf` in the download\'s language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don\'t know.',
+});
+/** MUT-1170: a share link's download is never `documents` (its visitor doesn't see issued documents). */
+const linkDownloadType = z.enum(['report', 'receipts']).openapi({ description: '`report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.' });
 const downloadLang = z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'Headers and sheet names; the person’s language (the visitor’s Accept-Language on a link) when absent.' });
 const downloadAsOf = z.string().datetime({ offset: true }).optional().openapi({ description: 'Rows logged after this moment are left out (no later than now, at most 24 hours back; default now). Pass the same value to both downloads from one screen so their Refs agree.' });
 
@@ -6314,6 +6319,7 @@ export const PeriodDownloadTicketSchema = z
         income: z.number().int(),
         receipts: z.number().int(),
         receiptBytes: z.number().int().openapi({ description: 'The receipts zip is about this size.' }),
+        issued: z.number().int().openapi({ description: 'Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can\'t read them or a profile that doesn\'t issue.' }),
       })
       .openapi({ description: 'What the period holds, as of `asOf`.' }),
   })
@@ -6327,7 +6333,7 @@ export const PeriodDownloadStreamRequestSchema = z
   })
   .openapi('PeriodDownloadStreamRequest');
 
-export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type: downloadType, lang: downloadLang, asOf: downloadAsOf }).strict().openapi('ShareLinkDownloadTicketRequest');
+export const ShareLinkDownloadTicketRequestSchema = z.object({ viewerToken, type: linkDownloadType, lang: downloadLang, asOf: downloadAsOf }).strict().openapi('ShareLinkDownloadTicketRequest');
 
 // ---- MUT-568 (ADR-260): the issuing core ---------------------------------------------------------------------------
 

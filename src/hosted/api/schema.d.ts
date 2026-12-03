@@ -23723,13 +23723,13 @@ export interface paths {
         };
         /**
          * Start a period download: its size, and a ticket for the stream
-         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Over 30 starts an hour: 429. Over the report's row cap or the zip's byte cap: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
+         * @description MUT-314 (ADR-248). Whole calendar months (`from`…`to`, YYYY-MM, at most 24, never past the profile's current month) of the profile named by X-Mutaba3a-Profile. `type=report` is the Excel report (Expenses, Income and a per-currency Summary, always both sheets); `type=receipts` the receipt files, named by Ref, with index.csv. Since 1.284.0 (MUT-1170) `type=documents`: one zip with `receipts/` (what the receipts zip holds), `issued/` (every document issued in the months, cancelled payment requests too: the signed original as kept, else a signed copy) and one index.csv with a Kind column; `issued/` only for someone who can read the profile's issued documents, and `estimate.issued` counts them (0 otherwise). Over 30 starts an hour: 429. Over the row cap, the zip's byte cap or (documents) 500 issued documents: 422 VALIDATION_FAILED, details.reason PERIOD_TOO_LARGE with { type, limit, estimate }: pick a shorter period. Owners, members and accountants alike; a lapsed profile still downloads.
          */
         get: {
             parameters: {
                 query: {
-                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. */
-                    type: "report" | "receipts";
+                    /** @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know. */
+                    type: "report" | "receipts" | "documents";
                     /** @description First month, YYYY-MM (inclusive). */
                     from: string;
                     /** @description Last month, YYYY-MM (inclusive): at most 24 months on, never past the current month. */
@@ -48866,10 +48866,10 @@ export interface components {
         };
         PeriodDownloadTicket: {
             /**
-             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv.
+             * @description `report`: the Excel report (Expenses, Income, Summary). `receipts`: the receipt files, named by Ref, with index.csv. `documents` (since 1.284.0, MUT-1170): `receipts/` as the receipts zip, `issued/` (the issued documents' signed PDFs, `<type>-<number>.pdf` in the download's language) and one index.csv with Kind (receipt / issued), Status (ok / missing) and Original or copy columns. Clients skip a type they don't know.
              * @enum {string}
              */
-            type: "report" | "receipts";
+            type: "report" | "receipts" | "documents";
             /** @description POST it (with a share link’s viewer token) to /v1/period-downloads/stream within 120 seconds. Never put it in a URL. */
             ticket: string;
             /** Format: date-time */
@@ -48883,6 +48883,8 @@ export interface components {
                 receipts: number;
                 /** @description The receipts zip is about this size. */
                 receiptBytes: number;
+                /** @description Since 1.284.0 (MUT-1170): the issued documents a documents zip holds; 0 for someone who can't read them or a profile that doesn't issue. */
+                issued: number;
             };
         };
         PeriodDownloadStreamRequest: {

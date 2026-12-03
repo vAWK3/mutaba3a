@@ -614,7 +614,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.284.0-mut834';
+export const API_VERSION = '1.285.0-mut1170';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -994,6 +994,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantAccess,
       accountantPlan,
       shareLinks: deps.shareLinks ?? false,
+      // MUT-1170: the documents zip's signed copies, the same renderer and signer as the issuing routes.
+      issuedPdf: portalRouteDeps.issuedPdf ?? null,
       logger: deps.logger,
     }),
   );

@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-03 — Period download: the Documents zip, receipts plus issued documents (MUT-1170, epic MUT-966, API 1.285.0-mut1170, ADR-431) — TESTED (server)
+**Why:** Basel's MUT-1091 pick: the period download exports all documents, receipts and invoices.
+- **API:** `GET /v1/period-downloads/ticket?type=documents` (same access, months rule and mint limit); the estimate adds `issued`; PERIOD_TOO_LARGE also over `PERIOD_DOWNLOAD_POLICY.maxIssuedDocuments` (500). The share link's ticket stays `report|receipts`. `type=receipts` unchanged.
+- **Zip:** `period-pack/receipts-zip.ts` has one streaming writer for both zips; `documentsZip` adds `issued/` (kept signed original, else a signed copy made for the zip) and an index with Kind, Status and Original or copy (`columns.ts` `DOCUMENTS_INDEX_COLUMNS`, ar/en/he). `rows.ts` `collectIssued`. Store: `issuing.countInRange` (memory, Postgres, store guard).
+- **Tests:** `__tests__/routes-period-downloads-documents.test.ts` (both folders and the index, mixed originals and copies, signing outage, cap, no invoicing, invoicing off after the mint, accountant, share link refused, audit, read-only guard), `routes-delegated.test.ts` (delegated mint: no issued), `writability-routes.test.ts` (documents mint writes nothing, no cross-profile id), issuing store contract (`countInRange`).
+
 ## 2026-12-04 — Portal: invite a partner, pending invitations, Hand over, and the /owner-invite page (MUT-1099, epic MUT-1097, contract 2.26.0) — TESTED (unit; QA specs written, not run)
 **Why:** the main owner manages partners on the portal; an invitee accepts on `/owner-invite` (layout A "Owners, in place", Q2 = B).
 - Owners section (`ProfileOwnersSection.tsx`, rules in `data/ownerInvites.ts`): "Main owner" tag, Invite a partner in place, pending rows with Cancel, declined/ended rows with Invite again and Dismiss, "{n} of {limit} owners", Hand over (named directly with one co-owner, chosen with two), the waiting row with Cancel request, the receiver's Take over / Decline card (PLAN_LIMIT line + Plans). OWNER_INVITES off (`ownerInvites` null): unchanged, with the write-to-us line.

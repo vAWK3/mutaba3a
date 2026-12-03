@@ -464,4 +464,17 @@ describe('switching profiles never leaks one profile’s figures into another (a
       }
     },
   );
+
+  it('MUT-1170: a documents mint writes nothing, and the other profile’s organization id never reaches the store', async () => {
+    for (const [mine, theirs] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      h.calls.length = 0;
+      const res = await h.app.request('/v1/period-downloads/ticket?type=documents&from=2026-10&to=2026-10', { headers: as(mine.org.id) });
+      expect(res.status).toBe(200);
+      expect(writes(h.calls)).toEqual([]);
+      expect(h.calls.filter((call) => bigintSafe(call.args).includes(theirs.org.id)).map((call) => `${call.repo}.${call.method}`)).toEqual([]);
+    }
+  });
 });
