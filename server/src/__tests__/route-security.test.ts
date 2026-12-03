@@ -186,6 +186,11 @@ const PROFILE_OPERATIONS = [
   'POST /v1/profiles/{profileId}/owner-invites',
   'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
   'POST /v1/owner-invites/accept',
+  // MUT-834: the handover request, its cancel, and the co-owner's in-app answer.
+  'POST /v1/profiles/{profileId}/handover',
+  'DELETE /v1/profiles/{profileId}/handover',
+  'POST /v1/owner-invites/{inviteId}/accept-handover',
+  'POST /v1/owner-invites/{inviteId}/decline-handover',
 ];
 
 /** MUT-559 (ADR-245): an owner's accountants, and an accountant accepting or leaving — session-only, no X-Mutaba3a-Profile. */

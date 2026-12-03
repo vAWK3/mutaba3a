@@ -53,7 +53,8 @@ variables {
 }
 
 run "only_the_api_and_the_scheduler_invoker_may_call_the_scanner" {
-  command = plan
+  # apply (mocked): the overridden service-account emails are only known after apply (override_during needs 1.11; CI runs 1.9).
+  command = apply
 
   assert {
     condition = (
@@ -96,13 +97,16 @@ run "the_api_writes_quarantine_but_cannot_read_it" {
   }
 
   assert {
-    condition     = google_storage_bucket.quarantine.lifecycle_rule[0].condition[0].age == 30 && google_storage_bucket.quarantine.lifecycle_rule[0].action[0].type == "Delete"
+    condition = anytrue([for r in google_storage_bucket.quarantine.lifecycle_rule :
+      anytrue([for c in r.condition : c.age == 30]) && anytrue([for a in r.action : a.type == "Delete"])
+    ])
     error_message = "Quarantined objects are deleted after 30 days."
   }
 }
 
 run "the_scanner_reaches_only_the_mirror" {
-  command = plan
+  # apply (mocked): reads overridden values only known after apply.
+  command = apply
 
   assert {
     condition     = google_storage_bucket_iam_member.scanner_mirror.bucket == google_storage_bucket.clamav_mirror.name && google_storage_bucket_iam_member.scanner_mirror.member == "serviceAccount:mutaba3a-scanner@test-project.iam.gserviceaccount.com"
@@ -133,7 +137,8 @@ run "the_scan_turns_on_with_the_variable" {
 }
 
 run "the_sweep_runs_every_minute_and_the_api_is_wired" {
-  command = plan
+  # apply (mocked): reads overridden values only known after apply.
+  command = apply
 
   assert {
     condition     = google_cloud_scheduler_job.attachment_scan_sweep.schedule == "* * * * *"

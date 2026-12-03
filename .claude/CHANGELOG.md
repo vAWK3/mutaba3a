@@ -5,6 +5,24 @@
 
 ---
 
+## 2026-12-04 — Handover: the main owner hands a co-owned profile over, then may leave (MUT-834, epic MUT-1097, API 1.284.0-mut834, ADR-387 amendment) — TESTED (server)
+**Why:** the creator of a shared Business profile could never leave it (409 CREATOR_CANNOT_LEAVE, TD-194); Basel's Q2 = B: the co-owner accepts within 14 days.
+- **Server:** `co-owners.ts` `handoverRefusal`, `handoverRequestRefusal`, `ownerTransferredAudit`; stores `memberships.handOver`, `ownerInvites.requestHandover|answerHandover`, shared writes `handOverTx` / `applyHandOver` (also the purge's transfer); removing or leaving ends a pending request to that person. `billing/owner-cap.ts` `businessCapFor` (POST /v1/profiles uses it too).
+- **API:** `POST|DELETE /v1/profiles/{id}/handover`, `POST /v1/owner-invites/{inviteId}/accept-handover|decline-handover`, the HANDOVER token through `/v1/owner-invites/accept|decline`; `/v1/me` `handoverOffers` (additive); `POST /admin/v1/organizations/{id}/handover`; CLI `npm run transfer:owner`; `profile-rows.sh purge-user` points to it. Mails `owner-handover`, `owner-handed-over` (ar/en/he).
+- **Tests:** `handover-rules.test.ts`, `routes-handover.test.ts`, store contract `store-contract-handover.ts` (memory + Postgres, incl. a handover racing an invite accept and a removal, and the purge), `users-cli.test.ts`, template maps, store-guard / route-security / no-self-registration / billing gate lists.
+
+## 2026-12-04 — Portal: the consent engine and the usage ask, replacing the banner (MUT-1115, epic MUT-1110, ADR-386) — TESTED (unit; QA specs written)
+**Why:** one answer per person, kept with the account (MUT-1112), asked in Basel's picked form (portal B: a non-modal drawer) with illustrated lists and equal buttons.
+- Portal: `src/hosted/consent/` (`catalog.ts` imports the server's `catalog.json` and `shouldAsk`, the eslint ban allows exactly those two files; `ConsentAsk.tsx` draws any catalog entry; `useUsageAsk.ts`: Home only, no overlay open, server copy says ask). `HostedShell` mounts it where `UsagePrompt` was; `syncPortalUsage(userId, consent)` reads `/v1/me` `consents` (a v1 choice kept in `localStorage` is uploaded once as `legacy`; an answer the server couldn't take is kept and resent); `choosePortalUsage` PUTs `/v1/me/consents/usage_analytics` (`prompt` or `settings`). A decline is now an answer, kept.
+- Removed: `UsagePrompt.tsx`, `hosted.usage.title/body/turnOn/decline`, `.hp-usage-prompt*` CSS. The You › App switch reads "Share usage counts".
+- Art: `consent-usage-portal-drawer` and `consent-never-52` (+ `-rtl`) from Claude Design, as scenes. Strings ar and en (the portal has no Hebrew file).
+- Tests: `UsageConsent.test.tsx` (17), `portalAnalytics*.test.ts`; release-qa `portal.usage-analytics` (prompt-silent-until-chosen, decline-final, keyboard, opt-in-counts), FakeApi `usageConsent`.
+- No API change (contract 1.281.0 already carries `consents` and the PUT).
+
+## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
+**Why:** Basel chose to send the three help clusters to the accountant before they publish.
+- `docs/help/review/2026-12-accountant-review.md`: all 17 pages in ar, en and he (where written), the dated rules and the editor's open questions first. Generated from the help catalog; docs only, no code.
+
 ## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.283.0-mut1156, ADR-422) — NOT YET QA'd
 **Why:** the registration's uniform file must match bookkeeping software, not only the document module (Basel, 2026-12-03).
 - Server: `jurisdictions/il/uniform-file/` gains `accounts.ts` (chart and trial-balance groups), `journal.ts` (documents and expenses → balanced entries), B100 in `layout.ts` (317 wide), and `export.ts` writes B100, B110 balances (opening from history, income/expense from 1 January, RETAINED) and A000 1013 = 2, 1014 = 1; `report.ts` prints the trial balance. `routes/issuing.ts` reads expenses, categories, Owed settlement and refunds for the download; the closed-profile archive stays documents only.
@@ -31,6 +49,7 @@
 - `variables.tf`: `email_receipts` (false), `email_receipts_all_paid` (false), `email_receipts_auto_forward` (true; false sets the kill switch). `main.tf`: the env, `INBOUND_HMAC_SECRET` mounted only while on, preconditions (`email_receipts` needs `server_ocr_enabled`, so config.ts gets READ_QUEUE, API_ORIGIN, READ_INVOKER_SA; `email_receipts_all_paid` needs `email_receipts`).
 - `docs/operations/before-release.md` MUT-1080: Basel's go-live order, the Cloudflare Worker (`wrangler`), Email Routing rule and catch-all, apex MX/SPF, the turn-off, and the 25 MiB `dev-inbound` check.
 - Tests: `tests/email_receipts.tftest.hcl` (off by default, on, stage 3 and kill switch, both preconditions).
+- Fixed `tests/scanner.tftest.hcl` (MUT-56), red on HEAD: three runs read overridden values only known after apply (now mocked `apply`; `override_during` needs Terraform 1.11, CI runs 1.9.8), and the quarantine lifecycle assertion indexed a set. Full `terraform test`: 171 passed.
 
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
