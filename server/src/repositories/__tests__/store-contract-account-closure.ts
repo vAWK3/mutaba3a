@@ -160,6 +160,27 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       await store.billing.saveSubscription({ stripeCustomerId: customer, stripeSubscriptionId: `sub_${unique()}`, tier: 'FREELANCER', organizationId: null, status: 'canceled', currentPeriodEnd: plus(DAY), cancelAtPeriodEnd: false, priceLookupKey: null, founderUntil: null, stripeUpdatedAt: T0, at: T0, audit: { profileIds: [], source: 'webhook', eventId: null, requestId: null } });
       const signup = await store.accountSetup.issueSignup({ email: user.email, locale: 'en', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: digest(), at: T0, expiresAt: plus(DAY) });
 
+      // MUT-980: the person's message templates (every version) and office name.
+      const template = await store.accountantMessageTemplates.create({ id: randomUUID(), accountantUserId: user.id, name: 'Receipts', bodies: { en: 'Hi {{clientName}}' }, copiedFromStarter: null, at: T0 });
+      await store.accountantMessageTemplates.update({ accountantUserId: user.id, id: template.id, expectedVersion: 1, bodies: { en: 'Hello {{clientName}}' }, at: plus(1000) });
+      await store.accountantMessageTemplates.setOfficeName({ accountantUserId: user.id, officeName: 'Hadi & Co', at: T0 });
+
+      // MUT-981: as an accountant the person wrote to the partner (on the shared profile, which passes on) and the
+      // partner wrote to them (on their own profile, which goes); each muted the other.
+      const msgLimits = (accountantId: string) => ({ subjectKey: `user:${accountantId}`, month: '2026-12', monthFrom: plus(-40 * DAY), monthTo: plus(40 * DAY), cap: null, dailySends: 20, dayFrom: plus(-DAY), dayTo: plus(DAY), cadence: { perDay: 9, perWeek: 9, dayFrom: plus(-DAY), dayTo: plus(DAY), weekFrom: plus(-7 * DAY), weekTo: plus(7 * DAY) } });
+      const msgSend = async (accountantId: string, bookId: string, recipientId: string) => {
+        const r = await store.accountantMessages.createSend({ id: randomUUID(), accountantUserId: accountantId, templateId: null, templateVersion: null, bodies: { en: 'x' }, filter: { kind: 'all' }, scheduledFor: T0, whatsapp: false, recipientProfileIds: [bookId], idempotencyKeyDigest: digest(), at: T0 }, msgLimits(accountantId));
+        if (r.kind !== 'created') throw new Error(r.kind);
+        await store.accountantMessages.claimDue({ now: T0, staleBefore: plus(-DAY), limit: 1000 });
+        const id = randomUUID();
+        await store.accountantMessages.materialize({ sendId: r.send.id, messages: [{ id, organizationId: bookId, recipientUserId: recipientId, accountantName: 'A', locale: 'en', body: 'Hello', missingVars: [], deliveries: [{ channel: 'APP', status: 'SENT', reason: null, notBefore: null }] }], usage: { stamp: { subjectKey: `user:${accountantId}`, plan: 'none', door: 'JOB', actorUserId: accountantId }, cap: null, organizationIds: [bookId] }, at: T0 });
+        return { sendId: r.send.id, messageId: id };
+      };
+      const wrote = await msgSend(user.id, shared.id, partner.user.id);
+      const received = await msgSend(partner.user.id, personalOrganization.id, user.id);
+      await store.accountantMessages.setMute({ recipientUserId: user.id, accountantUserId: partner.user.id, muted: true, source: 'SETTINGS', at: T0 });
+      await store.accountantMessages.setMute({ recipientUserId: partner.user.id, accountantUserId: user.id, muted: true, source: 'SETTINGS', at: T0 });
+
       await close(store, user, session.id);
       const plan = await store.accountPurge.planOf(user.id);
       expect(plan).toMatchObject({ userId: user.id, transfers: [{ organizationId: shared.id, toUserId: partner.user.id }], leaveProfileIds: [firm.id], stripeCustomerIds: [customer] });
@@ -181,6 +202,16 @@ export function describeLedgerStoreAccountClosureContract(name: string, makeStor
       expect(await store.billing.getAccount(customer)).toBeNull();
       expect(await store.billing.listGrants({ userId: user.id })).toEqual([]);
       expect(await store.accountSetup.findByDigest(signup.tokenDigest)).toBeNull();
+      expect(await store.accountantMessageTemplates.get(user.id, template.id)).toBeNull();
+      expect(await store.accountantMessageTemplates.get(user.id, template.id, 1)).toBeNull();
+      expect(await store.accountantMessageTemplates.list(user.id)).toEqual([]);
+      expect(await store.accountantMessageTemplates.getOfficeName(user.id)).toBeNull();
+      // MUT-981: their sends and mutes go; what they wrote stays with its reader, without them; what they received goes.
+      expect(await store.accountantMessages.getSend(user.id, wrote.sendId)).toBeNull();
+      expect(await store.accountantMessages.getReceived(partner.user.id, wrote.messageId)).toMatchObject({ body: 'Hello', accountantUserId: null });
+      expect(await store.accountantMessages.getReceived(user.id, received.messageId)).toBeNull();
+      expect(await store.accountantMessages.listMutes(partner.user.id)).toEqual([]);
+      expect(await store.accountantMessages.unreadCount(user.id)).toBe(0);
 
       // Their own profiles, with everything in them, and their bucket prefixes queued.
       expect(await store.organizations.getById(personalOrganization.id)).toBeNull();

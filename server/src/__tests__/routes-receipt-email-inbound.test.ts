@@ -79,7 +79,7 @@ function deliver(h: Harness, raw: Buffer, envelope: { from: string; to?: string 
 
 /** The pipeline's dependencies for the jobs called directly (the release and the expiry). */
 function pipelineDeps(h: Harness, storage: MemoryAttachmentStorage): InboundPipelineDeps {
-  return { store: h.store, storage, resolveTxt, config: ON, accountantAccess: false, autoForward: false, reading: null, mailer: null, plansLink: 'https://portal.example.test/plans', logger: pino({ level: 'silent' }), reportError: () => undefined, now: () => h.clock.now, renderBody: async () => PDF };
+  return { store: h.store, storage, resolveTxt, config: ON, accountantAccess: false, autoForward: false, gmailConfirmations: null, receiptsLink: null, reading: null, mailer: null, plansLink: 'https://portal.example.test/plans', logger: pino({ level: 'silent' }), reportError: () => undefined, now: () => h.clock.now, renderBody: async () => PDF };
 }
 
 const arrivals = async (h: Harness, token: string): Promise<Loose[]> => (await read(await get(h, '/v1/receipt-email/arrivals', token))).arrivals;
@@ -124,6 +124,20 @@ describe('MUT-1073 filing', () => {
     // The quarantine copy is gone; the original is kept under the profile.
     expect([...storage.objects.keys()].some((k) => k.startsWith('inbound/quarantine/'))).toBe(false);
     expect([...storage.objects.keys()].some((k) => k.startsWith(`org/${p.organizationId}/inbound-emails/`))).toBe(true);
+  });
+
+  it('MUT-1140: a header block past the field or byte cap is refused, and nothing is stored', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    const many = Buffer.concat([Buffer.from(Array.from({ length: 400 }, (_, i) => `X-Pad-${i}: 1\r\n`).join('')), fixture('manual-gmail')]);
+    const big = Buffer.concat([Buffer.from(`X-Pad: ${'a'.repeat(200_000)}\r\n`), fixture('manual-gmail')]);
+    expect((await deliver(h, many, { from: 'alice@gmail.com' })).status).toBe(202);
+    expect((await deliver(h, big, { from: 'alice@gmail.com' })).status).toBe(202);
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect(await store.inboundEmails.listForUser(p.id, 20)).toHaveLength(0);
+    expect(storage.objects.size).toBe(0);
   });
 
   it('forwarding the same email twice files once (same bytes: DUPLICATE)', async () => {

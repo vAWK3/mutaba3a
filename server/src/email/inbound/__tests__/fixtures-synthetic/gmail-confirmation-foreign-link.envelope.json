@@ -1,0 +1,6 @@
+{
+  "to": "receipts@mtb3a.com",
+  "from": "3abc@google.com",
+  "expect": "DROP",
+  "note": "a confirmation link must be on mail-settings.google.com or mail.google.com"
+}

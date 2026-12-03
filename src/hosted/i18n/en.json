@@ -2690,12 +2690,14 @@
           "PERIOD_DOWNLOAD": "Period downloads",
           "UNIFORM_FILE": "Uniform files",
           "MCP_TOOL_CALL": "Agent calls",
-          "MAIL_SENT": "Emails"
+          "MAIL_SENT": "Emails",
+          "ACCOUNTANT_MESSAGE": "Accountant messages"
         },
         "meter": {
           "documents": "Documents",
           "scans": "Scans",
-          "ai_reads": "AI reads"
+          "ai_reads": "AI reads",
+          "acct_messages": "Accountant messages"
         },
         "level": {
           "ok": "OK",

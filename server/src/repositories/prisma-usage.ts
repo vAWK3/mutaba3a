@@ -59,6 +59,42 @@ export async function recordUsageTx(tx: Tx, event: UsageEventInput, cap: number 
   return { kind: 'recorded', count: Number(row.count) };
 }
 
+/**
+ * MUT-981: several events of one metered kind in the caller's transaction, all or none. The events not recorded before
+ * are inserted; the counter then moves by their number in one conditional upsert, `count + n <= cap` (Postgres re-checks
+ * it on the locked row, so two sends racing near the cap can't both pass). At the cap it throws UsageCapReached and the
+ * caller's transaction rolls the events back. The events share one subject, month and kind.
+ */
+export async function recordUsageManyTx(tx: Tx, events: readonly UsageEventInput[], cap: number | null): Promise<{ added: number; count: number | null }> {
+  let added = 0;
+  for (const event of events) {
+    const inserted = await tx.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO "usage_events" ("id", "occurredAt", "month", "subjectKey", "actorUserId", "organizationId", "kind", "detail", "plan", "door", "entityKey")
+      VALUES (${randomUUID()}::uuid, ${event.occurredAt}, ${event.month}, ${event.subjectKey}, ${event.actorUserId}::uuid, ${event.organizationId}::uuid,
+              ${event.kind}, ${event.detail}, ${event.plan}, ${event.door}, ${event.entityKey})
+      ON CONFLICT ("kind", "entityKey") DO NOTHING
+      RETURNING "id"`;
+    added += inserted.length;
+  }
+  const first = events[0];
+  const meter = first ? meterOf(first.kind) : null;
+  if (!first || !meter || added === 0) return { added, count: null };
+  if (cap !== null && added > cap) throw new UsageCapReached(0, cap);
+  const counted = await tx.$queryRaw<Array<{ count: number }>>`
+    INSERT INTO "usage_counters" ("subjectKey", "month", "meter", "count", "plan", "updatedAt")
+    VALUES (${first.subjectKey}, ${first.month}, ${meter}, ${added}, ${first.plan}, ${first.occurredAt})
+    ON CONFLICT ("subjectKey", "month", "meter") DO UPDATE
+      SET "count" = "usage_counters"."count" + ${added}::int, "plan" = EXCLUDED."plan", "updatedAt" = EXCLUDED."updatedAt"
+      WHERE ${cap}::int IS NULL OR "usage_counters"."count" + ${added}::int <= ${cap}::int
+    RETURNING "count"`;
+  const [row] = counted;
+  if (!row) {
+    const [current] = await tx.$queryRaw<Array<{ count: number }>>`SELECT "count" FROM "usage_counters" WHERE "subjectKey" = ${first.subjectKey} AND "month" = ${first.month} AND "meter" = ${meter}`;
+    throw new UsageCapReached(current?.count ?? 0, cap ?? 0);
+  }
+  return { added, count: Number(row.count) };
+}
+
 const asPlan = (plan: string): UsagePlan => ((USAGE_PLANS as readonly string[]).includes(plan) ? (plan as UsagePlan) : 'none');
 
 const toCounter = (r: { subjectKey: string; month: string; meter: string; count: number; plan: string }): UsageCounterRecord => ({

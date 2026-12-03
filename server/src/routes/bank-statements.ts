@@ -8,6 +8,9 @@ import { MAX_ATTACHMENT_BYTES } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { STATEMENT_RETENTION_MS, statementStorageKey, type StatementReader } from '../bank-statements/job.js';
 import { dateRangeOf, paymentText, rowKeyHash, suggest, type RowResult, type SuggestCandidate } from '../bank-statements/suggest.js';
+import { planConfirm, statementMonthOf } from '../bank-statements/confirm.js';
+import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
+import type { Logger } from '../logger.js';
 import type { StatementReading } from '../bank-statements/types.js';
 import { addDays, isIsoDate, type IsoDate } from '../dates.js';
 import { ifMatch } from '../if-match.js';
@@ -15,7 +18,7 @@ import { isMalafatFirm } from '../personal-profile.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { ApiError } from '../errors.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
-import type { BankStatementReadRecord, CustomerRecord, ExpenseCursor, ExpenseRecord, PaymentRecord, LedgerStore, PageCursor, StatementChoiceChange, StatementChoiceRecord, UsageStamp } from '../repositories/ports.js';
+import type { AuditEventInput, BankStatementReadRecord, CustomerRecord, ExpenseCursor, ExpenseRecord, PaymentRecord, LedgerStore, PageCursor, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
@@ -23,7 +26,7 @@ import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { requestUsage } from '../usage/request.js';
 import { invoiceFileType } from './external-invoices.js';
 import { PERSON } from './security.js';
-import { conflictResponse, errorResponses, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
+import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { IfMatchHeaderSchema } from '../schemas.js';
 
 /**
@@ -32,10 +35,12 @@ import { IfMatchHeaderSchema } from '../schemas.js';
  *   POST   /v1/bank-statements/reads            the raw PDF or photo (at most 10 MB); 202 with the read, reading in the background
  *   GET    /v1/bank-statements/reads/{readId}   status, pages read so far, and once DONE the rows and the rows it couldn't read
  *   PUT    /v1/bank-statements/reads/{readId}/choices   MUT-792: the person's per-row choices (If-Match on `version`)
- *   DELETE /v1/bank-statements/reads/{readId}   the read and its file, now (MUT-793's Confirm calls it too)
+ *   POST   /v1/bank-statements/reads/{readId}/confirm        MUT-1135: write the rows to the books, one transaction (Idempotency-Key)
+ *   POST   /v1/bank-statements/reads/{readId}/confirm/undo   MUT-1135: take back exactly what Confirm wrote, while untouched
+ *   DELETE /v1/bank-statements/reads/{readId}   the read and its file, now
  *   POST   /jobs/v1/bank-statements/read        Cloud Tasks: read the next two pages; no body: the sweep (Scheduler)
  *
- * Nothing becomes an income or an expense here: MUT-792 suggests and stores the person's choices, MUT-1135 confirms. Signed in only (hosted, outside
+ * MUT-792 suggests and stores the person's choices; MUT-1135's Confirm writes them to the books. Signed in only (hosted, outside
  * PORTAL_ROUTES: the signed-out portal has no OCR service). The same file sent again to the same profile is the same
  * read. One read counts as one scan on the plan's monthly scans (Basel, 2026-11-29). An unconfirmed read and its file
  * are deleted after 7 days. Statement text is never logged: errors carry fixed codes.
@@ -47,6 +52,35 @@ export interface BankStatementRouteOptions {
   reader: StatementReader;
   /** Null: no audience or invoker is configured; the job route answers 503 JOBS_NOT_CONFIGURED. */
   verifier: ReadJobVerifier | null;
+  /** MUT-1135: where a failed file delete after Confirm is noted (ids and a code only). */
+  logger?: Logger;
+}
+
+/** MUT-1135: what Confirm answers: counts only, never an amount or a description (the no-totals rule). */
+const ConfirmCountsSchema = z
+  .object({
+    addedExpense: z.number().int(),
+    addedIncome: z.number().int(),
+    linked: z.number().int(),
+    skipped: z.number().int().openapi({ description: 'Every row skipped, duplicates included.' }),
+    duplicates: z.number().int().openapi({ description: 'Rows skipped because an earlier statement already took them.' }),
+  })
+  .openapi('StatementConfirmCounts');
+
+const ConfirmResultSchema = z
+  .object({
+    readId: z.string().uuid(),
+    confirmId: z.string().uuid(),
+    status: z.literal('CONFIRMED'),
+    statementMonth: z.string().openapi({ description: 'YYYY-MM of the statement (Needs receipt groups by it).' }),
+    counts: ConfirmCountsSchema,
+  })
+  .openapi('StatementConfirmResult');
+
+/** MUT-1135: a Confirm's request, as stored on it: a retry of the same request (after a 5xx released the key) is told from another. */
+function confirmRequestKey(c: Context<AppEnv>): string | null {
+  const key = c.req.header(IDEMPOTENCY_HEADER);
+  return key ? createHash('sha256').update(`${claimKeyFor(c.get('auth'), key)}\nstatement-confirm`).digest('hex') : null;
 }
 
 const MoneySchema = z.object({ amountMinor: z.string().regex(/^\d+$/), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']) });
@@ -298,6 +332,12 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
   async function present(c: Context<AppEnv>, record: BankStatementReadRecord) {
     const reading = record.result;
     if (!reading || (record.status !== 'DONE' && record.status !== 'REVIEW' && record.status !== 'CONFIRMED')) return serializeStatementRead(record);
+    const { results, choices } = await decisions(c, record, reading);
+    return serializeStatementRead(record, decorate(reading, results, choices));
+  }
+
+  /** Each row's suggestion (with its matches) and the person's stored choice. */
+  async function decisions(c: Context<AppEnv>, record: BankStatementReadRecord, reading: StatementReading) {
     const { organization } = sessionAuth(c);
     const range = dateRangeOf(reading);
     const hasMoneyIn = reading.transactions.some((t) => !t.amountMinor.startsWith('-'));
@@ -326,7 +366,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       malafat: isMalafatFirm(organization),
     });
     const byKey = new Map([...results.transactions, ...results.undecided].map((r) => [r.rowKey, r] as const));
-    return serializeStatementRead(record, decorate(reading, byKey, new Map(choices.map((x) => [x.rowKey, x]))));
+    return { results: byKey as ReadonlyMap<string, RowResult>, choices: new Map(choices.map((x) => [x.rowKey, x] as const)) as ReadonlyMap<string, StatementChoiceRecord> };
   }
 
   function audit(c: Context<AppEnv>, action: string, readId: string) {
@@ -545,6 +585,142 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       if (saved.kind === 'stale') return moved(saved.record);
       await audit(c, 'bank_statement.choices_saved', readId);
       return c.json(await present(c, saved.record), 200);
+    },
+  );
+
+  // ---- MUT-1135: Confirm and Undo ----------------------------------------------------------------------------------
+
+  /** Audit rows: who did it and what it made, by id and count; nothing the statement says. */
+  function confirmAudit(c: Context<AppEnv>, readId: string, made: StatementConfirmMade, counts: StatementConfirmCounts | null): AuditEventInput[] {
+    const { organization, user } = sessionAuth(c);
+    const base = { organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, requestId: c.get('requestId') };
+    const ref = { confirmId: made.confirmId };
+    if (counts) {
+      return [
+        { ...base, action: 'bank_statement.confirmed', entityType: 'bank_statement_read', entityId: readId, metadata: { ...ref, ...counts, linkedExpenseIds: made.linkedExpenseIds } },
+        ...made.expenseIds.map((id) => ({ ...base, action: 'expense.created', entityType: 'expense', entityId: id, metadata: { ...ref, captureSource: 'statement' } })),
+        ...made.paymentIds.map((id) => ({ ...base, action: 'income.received', entityType: 'payment', entityId: id, metadata: { ...ref, origin: 'CAPTURE', captureSource: 'statement' } })),
+      ];
+    }
+    return [
+      { ...base, action: 'bank_statement.confirm_undone', entityType: 'bank_statement_read', entityId: readId, metadata: { ...ref, expenses: made.expenseIds.length, incomes: made.paymentIds.length, linked: made.linkedExpenseIds.length } },
+      ...made.expenseIds.map((id) => ({ ...base, action: 'expense.deleted', entityType: 'expense', entityId: id, metadata: { ...ref, reason: 'statement_undo' } })),
+      ...made.paymentIds.map((id) => ({ ...base, action: 'payment.reversed', entityType: 'payment', entityId: id, metadata: { ...ref, reason: 'statement_undo', allocationsUndone: 0 } })),
+    ];
+  }
+
+  /** The categories and clients the entries name are still this profile's (they may have gone since the choice). */
+  async function assertStillOurs(c: Context<AppEnv>, categoryIds: readonly string[], customerIds: readonly string[]): Promise<void> {
+    const { organization } = sessionAuth(c);
+    for (const id of categoryIds) {
+      if (!(await store.expenseCategories.getById(organization.id, id))) throw invalid('categoryId', 'CATEGORY_NOT_FOUND', 'A category chosen is no longer on this profile');
+    }
+    for (const id of customerIds) {
+      if (!(await store.customers.getById(organization.id, id))) throw invalid('customerId', 'CUSTOMER_NOT_FOUND', 'A client chosen is no longer on this profile');
+    }
+  }
+
+  /** A read already confirmed: the same request again (a retry after a 5xx) answers its counts; anything else is 409. */
+  async function confirmedAlready(c: Context<AppEnv>, read: BankStatementReadRecord, requestKey: string | null) {
+    const { organization } = sessionAuth(c);
+    const confirm = read.confirmId ? await store.bankStatementReads.confirmOf(organization.id, read.confirmId) : null;
+    if (confirm && requestKey && confirm.requestKey === requestKey) {
+      return c.json({ readId: read.id, confirmId: confirm.id, status: 'CONFIRMED' as const, statementMonth: confirm.statementMonth, counts: confirm.counts }, 200);
+    }
+    throw new ApiError('CONFLICT', 'This statement is already confirmed', { reason: 'ALREADY_CONFIRMED' });
+  }
+
+  /** Confirm deletes the file at once; a failed delete is left to the 7-day sweep (the key stays on the read). */
+  async function removeFile(c: Context<AppEnv>, read: BankStatementReadRecord): Promise<void> {
+    if (!read.storageKey || !options.storage) return;
+    const { organization } = sessionAuth(c);
+    try {
+      await options.storage.remove(read.storageKey);
+      await store.bankStatementReads.fileRemoved(organization.id, read.id, read.storageKey);
+    } catch {
+      options.logger?.warn({ requestId: c.get('requestId'), readId: read.id, code: 'STATEMENT_FILE_REMOVE_FAILED' }, 'statement file kept for the sweep');
+    }
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/bank-statements/reads/{readId}/confirm',
+      tags: ['Bank statements'],
+      summary: 'Write a reviewed statement to the books, in one transaction (MUT-1135)',
+      description:
+        'Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; ' +
+        'LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. ' +
+        'A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. ' +
+        'Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile); ' +
+        '422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). ' +
+        '403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write'), idempotent(store, 'bank-statements.confirm')] as const,
+      request: { params: ReadIdParamSchema, headers: IdempotencyHeaderSchema },
+      responses: { 200: json('Confirmed', ConfirmResultSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertStatementRole(c);
+      const { organization, user } = sessionAuth(c);
+      const readId = c.req.valid('param').readId;
+      const requestKey = confirmRequestKey(c);
+      // One more pass when a choice is saved between working out the entries and taking the read's lock.
+      for (let attempt = 0; ; attempt += 1) {
+        const read = await store.bankStatementReads.get(organization.id, readId);
+        if (!read) throw new ApiError('NOT_FOUND', 'No such statement read');
+        if (read.status === 'CONFIRMED') return confirmedAlready(c, read, requestKey);
+        if ((read.status !== 'DONE' && read.status !== 'REVIEW') || !read.result) throw new ApiError('CONFLICT', 'The statement is not ready to confirm', { reason: 'STATEMENT_NOT_READY' });
+        const reading = read.result;
+        const { results, choices } = await decisions(c, read, reading);
+        const planned = planConfirm(reading, results, choices, { malafat: isMalafatFirm(organization), requestId: c.get('requestId') });
+        if (planned.kind === 'refused') throw invalid('choices', planned.refusal.reason, 'A row can’t be written as chosen');
+        const { plan } = planned;
+        await assertStillOurs(c, plan.categoryIds, plan.customerIds);
+        const now = c.get('now')();
+        const statementMonth = statementMonthOf(reading) ?? usageMonthOf(now);
+        const result = await store.bankStatementReads.confirm({
+          organizationId: organization.id, readId, expectedVersion: read.version, confirmId: randomUUID(), statementMonth, requestKey, userId: user.id, at: now,
+          entries: plan.entries, counts: plan.counts, audit: (made) => confirmAudit(c, readId, made, plan.counts),
+        });
+        if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
+        if (result.kind === 'already_confirmed') return confirmedAlready(c, result.record, requestKey);
+        if (result.kind === 'not_ready') throw new ApiError('CONFLICT', 'The statement is not ready to confirm', { reason: 'STATEMENT_NOT_READY' });
+        if (result.kind === 'link_gone') throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'An expense a row links to is gone');
+        if (result.kind === 'stale') {
+          if (attempt === 0) continue;
+          throw versionMismatch(result.record.version);
+        }
+        await removeFile(c, read);
+        return c.json({ readId, confirmId: result.confirm.id, status: 'CONFIRMED' as const, statementMonth: result.confirm.statementMonth, counts: result.confirm.counts }, 200);
+      }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/bank-statements/reads/{readId}/confirm/undo',
+      tags: ['Bank statements'],
+      summary: 'Take back what Confirm wrote, while none of it was touched (MUT-1135)',
+      description:
+        'Deletes exactly the expenses Confirm made, takes back the income it recorded (as an undone capture), removes its LINK marks and the row keys it stored, and puts the read back to REVIEW with its choices. ' +
+        'Only while every entry it made is untouched: not edited, deleted, marked No receipt, given a receipt, an invoice or an allocation (409 UNDO_TOO_LATE otherwise; nothing changes). The server checks the entries, not the time. ' +
+        '409 STATEMENT_NOT_CONFIRMED when the read is not confirmed; 404 once the read is gone (day 7). Needs Idempotency-Key. Answers the read.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write'), idempotent(store, 'bank-statements.confirm-undo')] as const,
+      request: { params: ReadIdParamSchema, headers: IdempotencyHeaderSchema },
+      responses: { 200: json('Back in review', StatementReadSchema), ...conflictResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertStatementRole(c);
+      const { organization } = sessionAuth(c);
+      const readId = c.req.valid('param').readId;
+      const result = await store.bankStatementReads.undoConfirm({ organizationId: organization.id, readId, at: c.get('now')(), audit: (made) => confirmAudit(c, readId, made, null) });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
+      if (result.kind === 'not_confirmed') throw new ApiError('CONFLICT', 'This statement is not confirmed', { reason: 'STATEMENT_NOT_CONFIRMED' });
+      if (result.kind === 'too_late') throw new ApiError('CONFLICT', 'An entry from this statement was changed since', { reason: 'UNDO_TOO_LATE' });
+      return c.json(await present(c, result.record), 200);
     },
   );
 

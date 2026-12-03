@@ -33,6 +33,12 @@ function heCustomers(n: number): string {
 
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
   daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
+  // MUT-981 (epic MUT-977, copy deck MUT-979): a lock screen shows only that a message came; never its text or a name.
+  accountant_message: {
+    ar: () => ({ title: AR_TITLE, body: 'رسالة جديدة من محاسبك' }),
+    en: () => ({ title: EN_TITLE, body: 'New message from your accountant' }),
+    he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מרואה החשבון' }),
+  },
   unclaimed_digest: {
     en: ({ waiting = 0, removingSoon = 0 }) => ({
       title: EN_TITLE,

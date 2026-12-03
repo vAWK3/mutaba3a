@@ -8,6 +8,8 @@ import { usageEvent } from '../usage/event.js';
 import { MemoryUsage } from './memory-usage.js';
 import { MemoryPartners } from './memory-partners.js';
 import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
+import { MemoryAccountantMessageTemplates } from './memory-accountant-message-templates.js';
+import { MemoryAccountantMessages } from './memory-accountant-messages.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryConsents } from './memory-consents.js';
@@ -178,6 +180,8 @@ import type {
   BankStatementReadRecord,
   BankStatementReadRepository,
   StatementChoiceRecord,
+  StatementConfirmMade,
+  StatementConfirmRecord,
   StatementRowKeyRecord,
   FeaturesRepository,
   OAuthAuthorizationRequestRecord,
@@ -295,7 +299,7 @@ import type {
   ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
-import { CAPTURE_UNDO_REASON, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
@@ -1309,6 +1313,7 @@ export class MemoryLedgerStore implements LedgerStore {
         ownerCount: ownerIdsOf(organization, members).length,
         invites: onProfile,
         at: input.at,
+        planCap: input.planCap ?? null,
       });
       if (refusal) return refusal;
       if ([...this.ownerInviteMap.values()].some((i) => i.tokenDigest === input.tokenDigest)) throw new UniqueViolation('owner_invites.tokenDigest');
@@ -4750,6 +4755,16 @@ export class MemoryLedgerStore implements LedgerStore {
       return { reversed: { ...payment }, ...created };
     },
     findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.clientRequestKey === clientRequestKey)),
+    statementIncomeWithoutInvoice: async (organizationId, limit) =>
+      [...this.pays.values()]
+        .filter(
+          (p) =>
+            p.organizationId === organizationId && p.status === 'POSTED' && p.statementConfirmId &&
+            ![...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt),
+        )
+        .sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? 1 : -1) : a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(p.statementConfirmId!)?.statementMonth ?? '' })),
     findReplacedBy: async (organizationId, paymentId) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.replacesPaymentId === paymentId && p.status === 'POSTED')),
     capture: async (input, at) => {
       const { payment } = await this.payments.create({ ...input, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] }, at);
@@ -5123,6 +5138,28 @@ export class MemoryLedgerStore implements LedgerStore {
     getById: async (organizationId, id, options) => {
       const e = this.exps.get(id);
       return e && e.organizationId === organizationId && !e.deletedAt && (!options?.withReceipt || this.hasReadyReceipt(e.id)) && ownsRow(e, options) ? { ...e } : null;
+    },
+    needsReceipt: async (organizationId, page) => {
+      const monthOf = (e: ExpenseRecord) => this.statementConfirmMap.get(e.statementConfirmId ?? '')?.statementMonth ?? '';
+      const key = (month: string, occurredOn: string, id: string) => [month, occurredOn, id] as const;
+      const before = (a: readonly string[], b: readonly string[]) => (a[0] !== b[0] ? a[0]! < b[0]! : a[1] !== b[1] ? a[1]! < b[1]! : a[2]! < b[2]!);
+      const c = page.cursor;
+      const rows = [...this.exps.values()]
+        .filter((e) => e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.statementConfirmId && !this.hasReadyReceipt(e.id))
+        .map((e) => ({ expense: e, statementMonth: monthOf(e) }))
+        .filter((x) => !c || before(key(x.statementMonth, x.expense.occurredOn, x.expense.id), key(c.statementMonth, c.occurredOn, c.id)))
+        .sort((a, b) => (before(key(a.statementMonth, a.expense.occurredOn, a.expense.id), key(b.statementMonth, b.expense.occurredOn, b.expense.id)) ? 1 : -1))
+        .slice(0, page.limit + 1);
+      const items = rows.slice(0, page.limit).map((x) => ({ expense: { ...x.expense }, statementMonth: x.statementMonth }));
+      const last = items[items.length - 1];
+      return { items, nextCursor: rows.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
+    },
+    setReceiptWaived: async (organizationId, id, waived, at) => {
+      const e = this.exps.get(id);
+      if (!e || e.organizationId !== organizationId || e.deletedAt) return null;
+      if ((e.receiptWaived ?? false) === waived) return { record: { ...e }, changed: false };
+      Object.assign(e, { receiptWaived: waived, version: e.version + 1, updatedAt: at });
+      return { record: { ...e }, changed: true };
     },
     list: async (organizationId, filter: ExpenseFilter, page) => {
       const rows = [...this.exps.values()]
@@ -5822,6 +5859,16 @@ export class MemoryLedgerStore implements LedgerStore {
     (organizationId) => this.orgs.has(organizationId),
   );
 
+  // ---- MUT-980 (epic MUT-977): accountant message templates ----
+  readonly accountantMessageTemplates: MemoryAccountantMessageTemplates = new MemoryAccountantMessageTemplates((userId) => this.people.has(userId));
+
+  // ---- MUT-981 (epic MUT-977): accountant messages: sends, what clients read, deliveries, mutes ----
+  readonly accountantMessages: MemoryAccountantMessages = new MemoryAccountantMessages({
+    usage: this.usage,
+    personExists: (userId) => this.people.has(userId),
+    organizationExists: (organizationId) => this.orgs.has(organizationId),
+  });
+
   // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
     personExists: (userId) => this.people.has(userId),
@@ -5926,13 +5973,116 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-792: readId → rowKey → choice. Dropped with the read. */
   private readonly statementChoiceMap = new Map<string, Map<string, StatementChoiceRecord>>();
   /** MUT-792: `${organizationId}:${rowKeySha256}`. */
-  private readonly statementRowKeyMap = new Map<string, StatementRowKeyRecord & { organizationId: string; entryId: string | null; confirmedAt: Date }>();
+  private readonly statementRowKeyMap = new Map<string, StatementRowKeyRecord & { organizationId: string; entryId: string | null; confirmedAt: Date; confirmId?: string | null }>();
+  /** MUT-1135: Confirms by id. */
+  private readonly statementConfirmMap = new Map<string, StatementConfirmRecord>();
 
   private statementReadCopy(r: BankStatementReadRecord): BankStatementReadRecord {
     return { ...r, windows: structuredClone(r.windows), result: r.result ? structuredClone(r.result) : null };
   }
 
   readonly bankStatementReads: BankStatementReadRepository = {
+    // MUT-1135: no await between the checks and the writes (the memory store's stand-in for the read's row lock), and
+    // every check before the first write, since the memory store has no rollback: a refusal writes nothing.
+    confirm: async (input) => {
+      const { organizationId, readId, confirmId, userId, at } = input;
+      const r = this.statementReadMap.get(readId);
+      if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
+      if (r.status === 'CONFIRMED') {
+        const confirm = r.confirmId ? this.statementConfirmMap.get(r.confirmId) : undefined;
+        return { kind: 'already_confirmed', record: this.statementReadCopy(r), confirm: confirm ? structuredClone(confirm) : null };
+      }
+      if ((r.status !== 'DONE' && r.status !== 'REVIEW') || !r.result) return { kind: 'not_ready', record: this.statementReadCopy(r) };
+      if (r.version !== input.expectedVersion) return { kind: 'stale', record: this.statementReadCopy(r) };
+      if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('bank_statement_confirms.organizationId');
+      for (const entry of input.entries) {
+        if (entry.kind === 'expense') {
+          // The Postgres foreign keys.
+          if (entry.expense.categoryId !== null && !this.expCats.has(entry.expense.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
+          if (entry.expense.vendorId && !this.vendorMap.has(entry.expense.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
+          assertExpenseVatColumns({ ...entry.expense, organizationId } as unknown as ExpenseRecord);
+        } else if (entry.kind === 'income') {
+          this.assertPaymentRefs({ ...entry.income, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] });
+        } else if (entry.kind === 'link') {
+          const e = this.exps.get(entry.expenseId);
+          if (!e || e.organizationId !== organizationId || e.deletedAt) return { kind: 'link_gone', expenseId: entry.expenseId };
+        }
+      }
+      const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [] };
+      const keys: Array<{ rowKeySha256: string; entryKind: StatementRowKeyRecord['entryKind']; entryId: string | null }> = [];
+      for (const entry of input.entries) {
+        if (entry.kind === 'expense') {
+          const record: ExpenseRecord = {
+            id: randomUUID(), ...entry.expense, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId,
+            vendorId: entry.expense.vendorId ?? null, allocationNumber: entry.expense.allocationNumber ?? null, occurredTime: entry.expense.occurredTime ?? null,
+            version: 1, createdAt: at, updatedAt: at, deletedAt: null,
+          };
+          this.exps.set(record.id, record);
+          made.expenseIds.push(record.id);
+          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: record.id });
+        } else if (entry.kind === 'income') {
+          const { payment } = this.insertPayment(
+            { ...entry.income, organizationId, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
+            at,
+          );
+          made.paymentIds.push(payment.id);
+          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'income', entryId: payment.id });
+        } else if (entry.kind === 'link') {
+          this.exps.get(entry.expenseId)!.statementLinkConfirmId = confirmId;
+          made.linkedExpenseIds.push(entry.expenseId);
+          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
+        } else {
+          keys.push({ rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
+        }
+      }
+      for (const k of keys) {
+        const id = `${organizationId}:${k.rowKeySha256}`;
+        // A key already recorded stays its first Confirm's.
+        if (!this.statementRowKeyMap.has(id)) this.statementRowKeyMap.set(id, { ...k, organizationId, statementMonth: input.statementMonth, confirmedAt: at, confirmId });
+      }
+      const confirm: StatementConfirmRecord = {
+        id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: { ...input.counts }, confirmedByUserId: userId, confirmedAt: at, undoneAt: null,
+      };
+      this.statementConfirmMap.set(confirmId, confirm);
+      Object.assign(r, { status: 'CONFIRMED', confirmId, confirmedAt: at, windows: [], version: r.version + 1, updatedAt: at });
+      for (const event of input.audit(made)) void this.audit.append(event);
+      return { kind: 'confirmed', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };
+    },
+    confirmOf: async (organizationId, confirmId) => {
+      const confirm = this.statementConfirmMap.get(confirmId);
+      return confirm && confirm.organizationId === organizationId ? structuredClone(confirm) : null;
+    },
+    undoConfirm: async (input) => {
+      const { organizationId, readId, at } = input;
+      const r = this.statementReadMap.get(readId);
+      if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
+      const confirmId = r.confirmId ?? null;
+      if (r.status !== 'CONFIRMED' || !confirmId) return { kind: 'not_confirmed', record: this.statementReadCopy(r) };
+      const expenses = [...this.exps.values()].filter((e) => e.organizationId === organizationId && e.statementConfirmId === confirmId);
+      const payments = [...this.pays.values()].filter((p) => p.organizationId === organizationId && p.statementConfirmId === confirmId);
+      const touchedExpense = (e: ExpenseRecord) => e.deletedAt !== null || e.version !== 1 || e.receiptWaived === true || [...this.expReceipts.values()].some((x) => x.expenseId === e.id && !x.deletedAt);
+      const touchedPayment = (p: PaymentRecord) =>
+        p.status !== 'POSTED' || p.origin !== 'CAPTURE' || p.version !== 1 || p.allocatedMinor !== 0n ||
+        [...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt);
+      if (expenses.some(touchedExpense) || payments.some(touchedPayment)) return { kind: 'too_late', record: this.statementReadCopy(r) };
+      for (const e of expenses) Object.assign(e, { deletedAt: at, version: e.version + 1, updatedAt: at });
+      for (const p of payments) Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, reversalReasonCode: null, version: p.version + 1, updatedAt: at });
+      const linked = [...this.exps.values()].filter((e) => e.organizationId === organizationId && e.statementLinkConfirmId === confirmId);
+      for (const e of linked) e.statementLinkConfirmId = null;
+      for (const [id, k] of this.statementRowKeyMap) if (k.organizationId === organizationId && k.confirmId === confirmId) this.statementRowKeyMap.delete(id);
+      const confirm = this.statementConfirmMap.get(confirmId)!;
+      confirm.undoneAt = at;
+      Object.assign(r, { status: 'REVIEW', confirmId: null, confirmedAt: null, version: r.version + 1, updatedAt: at });
+      const made: StatementConfirmMade = {
+        confirmId, expenseIds: expenses.map((e) => e.id).sort(), paymentIds: payments.map((p) => p.id).sort(), linkedExpenseIds: linked.map((e) => e.id).sort(),
+      };
+      for (const event of input.audit(made)) void this.audit.append(event);
+      return { kind: 'undone', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };
+    },
+    fileRemoved: async (organizationId, id, storageKey) => {
+      const r = this.statementReadMap.get(id);
+      if (r && r.organizationId === organizationId && r.storageKey === storageKey) r.storageKey = null;
+    },
     choices: async (readId) => [...(this.statementChoiceMap.get(readId)?.values() ?? [])].map((c) => ({ ...c, link: c.link ? { ...c.link } : null })),
     saveChoices: async (organizationId, readId, expectedVersion, changes, _by, at) => {
       const r = this.statementReadMap.get(readId);
@@ -6130,6 +6280,10 @@ export class MemoryLedgerStore implements LedgerStore {
       this.partners.forgetPerson(userId);
       // MUT-1072: the person's senders, and every sender pointing to a deleted profile.
       this.receiptEmailSenders.forget(userId, deleted);
+      // MUT-980: their message templates and office name.
+      this.accountantMessageTemplates.forget(userId);
+      // MUT-981: their sends and mutes, the messages they received or that went to a deleted profile; their name leaves the rest.
+      this.accountantMessages.forget(userId, deleted);
       // MUT-1073: their forwarded emails, and every one in a deleted profile.
       this.inboundEmails.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.

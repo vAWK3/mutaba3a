@@ -41,6 +41,19 @@ describe('CloudTasksDispatcher', () => {
     expect(JSON.stringify(created)).not.toMatch(/x-job-token/i);
   });
 
+  it('MUT-1148: the inbound-mail job gets a 180 s deadline, the statement job keeps 60 s, an option overrides', async () => {
+    const base = { queue: QUEUE, apiOrigin: 'https://api.example.test', invokerServiceAccount: 'reads@p.iam.gserviceaccount.com', audience: 'https://api.example.test' };
+    const inbound = tasks();
+    await new CloudTasksDispatcher({ ...base, client: inbound.client, jobPath: '/jobs/v1/email/inbound', idField: 'inboundId' }).enqueue('in1', 0);
+    expect(inbound.created[0]!.task.dispatchDeadline).toEqual({ seconds: 180 });
+    const statement = tasks();
+    await new CloudTasksDispatcher({ ...base, client: statement.client, jobPath: '/jobs/v1/bank-statements/read', idField: 'readId' }).enqueue('s1', 0);
+    expect(statement.created[0]!.task.dispatchDeadline).toEqual({ seconds: 60 });
+    const custom = tasks();
+    await new CloudTasksDispatcher({ ...base, client: custom.client, dispatchDeadlineSeconds: 90 }).enqueue('r1', 0);
+    expect(custom.created[0]!.task.dispatchDeadline).toEqual({ seconds: 90 });
+  });
+
   it('MUT-1009: the AI phase is its own task: `<id>-ai-<attempt>`, `phase: ai` in the body, a 180 s deadline', async () => {
     const { client, created } = tasks();
     const dispatcher = new CloudTasksDispatcher({ queue: QUEUE, apiOrigin: 'https://api.example.test', invokerServiceAccount: 'reads@p.iam.gserviceaccount.com', audience: 'https://api.example.test', client });
