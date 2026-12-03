@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-03 — Receipts by email: help page and privacy draft (MUT-1079, epic MUT-1067)
+**Why:** the feature needs a help page and a privacy paragraph before stage 2 (MUT-1080).
+- **Help page** `forward-receipts-by-email` (ar, en, he), status `draft`: it is not built in production until it is published with the feature (Gmail-only automatic forwarding stays out of the claim until MUT-1088). Covered by the existing web-built help flows (`qa/features/web-built/help.yaml` paths) and `src/content/help/__tests__/forwardReceiptsByEmail.test.ts`.
+- **Privacy paragraph** drafted in `docs/legal/drafts/privacy-receipts-by-email.md` (en, ar, he) with the facts it rests on. Not in the live policy: Basel approves the wording first.
+- **Files.** `src/content/help/pages/forward-receipts-by-email.json`, `src/content/help/__tests__/forwardReceiptsByEmail.test.ts`, `docs/legal/drafts/privacy-receipts-by-email.md`.
+
+---
+
 ## 2026-12-03 — The simulator fixture carries payment requests (300) (MUT-567, MUT-569, MUT-662)
 **Why:** MTB3A issues payment requests since MUT-662, but the file Basel uploads to the Tax Authority's simulator for the registration (MUT-567) had none, and the registration system now checks the uploaded file itself (Tax Authority notice 25/11/2026).
 - **Fixture test:** a payment request every 7 days (2 lines, due in 14 days); every other one is paid a week later by an invoice-receipt with `appliesToDocumentId`. The test now expects types 300, 305, 320, 330 and 400.
