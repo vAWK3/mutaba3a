@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displaySenderEmail, isOwnAddress, reconcileOf, senderEmailKey, senderVerifyUrl, senderViewOf, verifiable } from '../senders.js';
+import { displaySenderEmail, isOwnAddress, RECEIPTS_ADDRESS, reconcileOf, senderEmailKey, senderVerifyUrl, senderViewOf, verifiable } from '../senders.js';
 
 /** MUT-1072: the sender rules, pure (spike-1068.md §4.1 and §9 for the key). */
 describe('MUT-1072 senderEmailKey', () => {
@@ -26,7 +26,7 @@ describe('MUT-1072 senderEmailKey', () => {
 describe('MUT-1072 isOwnAddress', () => {
   it('refuses the receipts address and anything on our domain', () => {
     expect(isOwnAddress('receipts@mtb3a.com')).toBe(true);
-    expect(isOwnAddress('x@notify.mtb3a.com')).toBe(true);
+    expect(isOwnAddress(`x@notify.${RECEIPTS_ADDRESS.slice(RECEIPTS_ADDRESS.indexOf('@') + 1)}`)).toBe(true);
     expect(isOwnAddress('x@notmtb3a.com')).toBe(false);
   });
 });
@@ -53,7 +53,7 @@ describe('MUT-1072 senderViewOf and verifiable', () => {
 
 describe('MUT-1072 senderVerifyUrl', () => {
   it('puts the token in the fragment, never the path or query', () => {
-    expect(senderVerifyUrl('https://app.mtb3a.com/', 'tok')).toBe('https://app.mtb3a.com/verify-sender#t=tok');
+    expect(senderVerifyUrl('https://app.example.test/', 'tok')).toBe('https://app.example.test/verify-sender#t=tok');
   });
 });
 

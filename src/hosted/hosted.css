@@ -1204,6 +1204,14 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-passkey-empty h3 { margin: 0 0 var(--space-1); font-size: var(--text-body); }
 .hp-passkey-empty p { margin: 0; }
 .hp-passkey-stepup { margin-top: var(--space-4); }
+/* MUT-1130: Firm › Members. The rows are the passkey list's; only the head, the role select and the row's refusal are new. */
+.hp-member-head { display: flex; align-items: center; gap: var(--space-3); }
+.hp-member-list { margin-block-start: var(--space-4); }
+.hp-member-you { margin-inline-start: var(--space-2); }
+.hp-member-role { width: auto; min-width: 9rem; min-height: 44px; }
+.hp-member-row > .hp-passkey-text { flex-basis: 10rem; }
+.hp-member-error { flex: 1 1 100%; display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+@media (max-width: 480px) { .hp-member-head { flex-wrap: wrap; } .hp-member-role { flex: 1 1 100%; } }
 .hp-passkey-stepup > p { margin: 0 0 var(--space-2); }
 .hp-passkey-limit { margin: 0; margin-inline-end: auto; }
 

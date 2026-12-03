@@ -31,9 +31,9 @@ test('A firm bookkeeper keeps the whole portal', { tag: '@portal.firm-roles.book
   await step('As a firm bookkeeper, open the profile', async () => {
     await openSignedInPortal(page, { profiles: [firmAs('BOOKKEEPER')], path: `/p/${OFFICE_A}` });
   });
-  await step('Home opens, and the pill shows Home, Owed, Paid, Spent and Clients', async () => {
+  await step('Home opens, and the pill shows Home, Owed, Paid, Spent, Clients and Firm', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     const pill = page.getByRole('navigation', { name: 'Sections' });
-    await expect(pill.getByRole('link')).toHaveCount(5);
+    await expect(pill.getByRole('link')).toHaveCount(6);
   });
 });

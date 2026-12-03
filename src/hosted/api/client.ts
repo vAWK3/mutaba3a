@@ -228,6 +228,16 @@ export type MalafatConsentRequest = Schemas['MalafatConsentRequest'];
 export type ConnectedApp = Schemas['ConnectedApp'];
 /** MUT-596: who is on a profile, read-only; a Malafat firm's seats. */
 export type ProfileMembers = Schemas['ProfileMembers'];
+/** MUT-1130 (MUT-306): one row of that list, a member or a pending invitation. */
+export type ProfileMember = Schemas['ProfileMember'];
+export type FirmRole = NonNullable<Schemas['MembershipRole']>;
+export type FirmInviteRequest = Schemas['FirmInviteRequest'];
+export type FirmInviteSent = Schemas['FirmInviteSent'];
+export type FirmInvitationCheck = Schemas['FirmInvitationCheck'];
+export type FirmInvitationRedeemRequest = Schemas['FirmInvitationRedeemRequest'];
+export type FirmInvitationAccepted = Schemas['FirmInvitationAccepted'];
+/** MUT-1130: an invitation to a firm waiting for the signed-in person (`GET /v1/me` `invitations`). */
+export type MeFirmInvitation = Schemas['MeFirmInvitation'];
 export type SignupRequest = Schemas['SignupRequest'];
 export type AccountRecoveryRequest = Schemas['AccountRecoveryRequest'];
 export type SignInCodeRequest = Schemas['SignInCodeRequest'];
@@ -487,11 +497,12 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
  */
 // MUT-434: connecting an agent (/v1/oauth) is the server's alone: the agent talks to the hosted service, never this page.
 // MUT-562: an accountant invite and a share link are the server's too: public pages a stranger opens, signed in or not.
+// MUT-1130: a firm invitation's check, redeem, accept and decline are the server's too (the same public page, signed in or not).
 // MUT-596: Sign in with Malafat (office, exchange, link, consent) is the server's: the page is signed out while it runs.
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|share-links|join|auth\/malafat|mail-preferences|two-factor)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -852,6 +863,18 @@ export const api = {
   revokeConnectedApp: (grantId: string) => request<void>('DELETE', `/v1/me/connected-apps/${encodeURIComponent(grantId)}`),
   /** MUT-596: who is on the profile, read-only (a Malafat firm's seats, managed in Malafat). */
   profileMembers: (profileId: string, signal?: AbortSignal) => request<ProfileMembers>('GET', '/v1/members', { profileId, signal }),
+  // MUT-1130 (MUT-306): a firm owner invites, re-sends, withdraws, re-roles and removes; an invitee checks, redeems, accepts or declines.
+  inviteFirmMember: (profileId: string, body: FirmInviteRequest) => request<FirmInviteSent>('POST', '/v1/members/invitations', { profileId, body }),
+  resendFirmInvite: (profileId: string, invitationId: string) =>
+    request<FirmInviteSent>('POST', `/v1/members/invitations/${encodeURIComponent(invitationId)}/resend`, { profileId }),
+  revokeFirmInvite: (profileId: string, invitationId: string) => request<void>('POST', `/v1/members/invitations/${encodeURIComponent(invitationId)}/revoke`, { profileId }),
+  setMemberRole: (profileId: string, userId: string, role: FirmRole) =>
+    request<Schemas['MemberRole']>('PATCH', `/v1/members/${encodeURIComponent(userId)}`, { profileId, body: { role } }),
+  removeMember: (profileId: string, userId: string) => request<void>('DELETE', `/v1/members/${encodeURIComponent(userId)}`, { profileId }),
+  checkFirmInvitation: (token: string, signal?: AbortSignal) => request<FirmInvitationCheck>('POST', '/v1/invitations/check', { body: { token }, signal }),
+  redeemFirmInvitation: (body: FirmInvitationRedeemRequest) => request<Schemas['FirmInvitationRedeemed']>('POST', '/v1/invitations/redeem', { body }),
+  acceptFirmInvitation: (invitationId: string) => request<FirmInvitationAccepted>('POST', `/v1/invitations/${encodeURIComponent(invitationId)}/accept`),
+  declineFirmInvitation: (invitationId: string) => request<void>('POST', `/v1/invitations/${encodeURIComponent(invitationId)}/decline`),
   /** MUT-368: which self-service doors this server opens (public; says nothing about any account). */
   selfService: (signal?: AbortSignal) => request<SelfServiceDoors>('GET', '/v1/self-service', { signal }),
   /** MUT-366/368: always 202 {status:"sent"} for an address, whatever exists; 404 while signup is closed. */

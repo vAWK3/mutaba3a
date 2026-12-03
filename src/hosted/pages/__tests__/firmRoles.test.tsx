@@ -64,7 +64,7 @@ describe('a firm submitter', () => {
 describe('a firm bookkeeper', () => {
   it('keeps the whole pill and home', async () => {
     const { router } = portal(`/p/${ORG_A}`, BOOKKEEPER);
-    expect(await pillItems()).toEqual(['Home', 'Owed', 'Paid', 'Spent', 'Clients']);
+    expect(await pillItems()).toEqual(['Home', 'Owed', 'Paid', 'Spent', 'Clients', 'Firm']);
     expect(locationOf(router)).toBe(`/p/${ORG_A}`);
   });
 });
