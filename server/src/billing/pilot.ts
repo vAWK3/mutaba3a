@@ -11,6 +11,9 @@ import { coveringState, pausedNow, periodOver, profilePlanSubscriptions, type En
 import type { LimitsTable } from './plan-limits.js';
 import { PLAN_LIMITS, PLAN_NAMES, type PlanLimits, type PlanName } from './plans.js';
 
+// MUT-1102 (ADR-388): the pilot's end (stages, the 7-day grace), pure and shared.
+export { PILOT_GRACE_DAYS, PILOT_STAGES, PILOT_TIMEZONE, inPilotGrace, pilotGraceEndsAtOf, pilotLastDayOf, pilotStageOf, type PilotStage } from './pilot-end.js';
+
 /** Plan premise 1: Business for 60 days from the grant, unless the operator gives another end. */
 export const PILOT_DEFAULT_DAYS = 60;
 /**
@@ -32,6 +35,8 @@ export interface Pilot {
   startedAt: Date;
   endsAt: Date;
   referredByUserId: string | null;
+  /** MUT-1102: the live grant's creation, so a short extension skips the stages it never had days for. */
+  grantCreatedAt: Date;
 }
 
 export interface PilotFacts {
@@ -68,7 +73,7 @@ export function pilotOf(facts: PilotFacts, now: Date): Pilot | null {
   const latest = [...live].sort((a, b) => b.expiresAt.getTime() - a.expiresAt.getTime())[0];
   if (!latest) return null;
   const starts = facts.grants.filter((g) => g.userId === facts.userId && g.tier !== 'ACCOUNTANT' && g.cohort !== null).map((g) => g.createdAt.getTime());
-  return { cohort: latest.cohort, startedAt: new Date(Math.min(...starts)), endsAt: latest.expiresAt, referredByUserId: latest.referredByUserId };
+  return { cohort: latest.cohort, startedAt: new Date(Math.min(...starts)), endsAt: latest.expiresAt, referredByUserId: latest.referredByUserId, grantCreatedAt: latest.createdAt };
 }
 
 /**
@@ -79,6 +84,8 @@ export const PILOT_ENDED_SHOWN_DAYS = 30;
 export interface PilotEnded {
   cohort: string;
   endedAt: Date;
+  /** MUT-1102: the grant was revoked (a revoke ends the pilot at once: no grace, no stage). */
+  revoked: boolean;
 }
 
 /**
@@ -90,11 +97,11 @@ export function pilotEndedOf(facts: PilotFacts, now: Date): PilotEnded | null {
   if (facts.sources.includes('OPERATOR') || payingNow(facts.subscriptions, now)) return null;
   const ends = facts.grants
     .filter((g): g is PilotGrantFact & { cohort: string } => g.userId === facts.userId && g.tier !== 'ACCOUNTANT' && g.cohort !== null)
-    .map((g) => ({ cohort: g.cohort, endedAt: endOf(g) }));
+    .map((g) => ({ cohort: g.cohort, endedAt: endOf(g), revoked: g.revokedAt !== null }));
   if (ends.some((e) => e.endedAt === null || e.endedAt > now)) return null;
   const latest = [...ends].sort((a, b) => b.endedAt!.getTime() - a.endedAt!.getTime())[0];
   if (!latest || now.getTime() - latest.endedAt!.getTime() > PILOT_ENDED_SHOWN_DAYS * DAY_MS) return null;
-  return { cohort: latest.cohort, endedAt: latest.endedAt! };
+  return { cohort: latest.cohort, endedAt: latest.endedAt!, revoked: latest.revoked };
 }
 
 /** A grant's end: the revoke, else the expiry, whichever came first; null when it never ends. */

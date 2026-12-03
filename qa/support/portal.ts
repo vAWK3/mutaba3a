@@ -94,6 +94,9 @@ export function hostedProfile(p: StubProfile) {
     owned: p.owned,
     owners: p.owned ? (p.owners ?? [{ userId: QA_USER_ID, name: 'Nour Haddad', email: 'nour@office.ps', creator: true }]) : null,
     firmRequestedBy: null,
+    // MUT-1098: owner invites are off in the stub until MUT-1099's flows turn them on.
+    ownerInvites: null,
+    ownerLimit: 3,
     type: p.type,
     version: 1,
     firm: p.firm ?? false,

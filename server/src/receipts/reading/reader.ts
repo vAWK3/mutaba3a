@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import type { Logger } from '../../logger.js';
 import type { ExpenseReceiptRecord, FinishReadOutcome, LedgerStore, ReadIdentifiers, ReadSkipReason, ReceiptReadRequest, ReceiptSuggestion } from '../../repositories/ports.js';
@@ -56,6 +57,8 @@ export interface ReceiptReader extends ReceiptReadTrigger {
   readOne(receiptId: string): Promise<ReadJobStatus>;
   /** MUT-1009: the job's `phase: 'ai'`; `none` where the AI fallback is off. */
   readAi(receiptId: string): Promise<ReadJobStatus>;
+  /** MUT-1092: the job's `phase: 'hash'`: store the content hash of a receipt no OCR read is coming for. */
+  readHash(receiptId: string): Promise<ReadJobStatus>;
   sweep(): Promise<SweepSummary>;
   backlog(userId?: string): Promise<number>;
 }
@@ -132,11 +135,37 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     // MUT-1009: nothing left for OCR to read (the phone's suggestion was complete) may still be the AI's: a phone OCR
     // total under the re-check threshold. The AI phase asks only for an opted-in uploader.
     if (receipt.readStatus === 'SKIPPED' && ai) {
+      await hashIfNeeded(receipt);
       await ai.afterOcr(receipt);
       return;
     }
+    if (receipt.readStatus !== 'PENDING') await hashIfNeeded(receipt);
     if (receipt.readStatus !== 'PENDING' || (receipt.readLeaseUntil && receipt.readLeaseUntil >= at)) return;
     await enqueue(receipt.id, receipt.readAttempts ?? 0);
+  }
+
+  /**
+   * MUT-1092 (D12): a receipt with no OCR read coming (SERVER_OCR off, SKIPPED, a complete phone suggestion) still gets
+   * its content hash, in a job of its own; a receipt that will be read gets it from that read's one download. Best
+   * effort and idempotent (the task name dedupes; a hash is stored once), so a failed ask only leaves the backfill.
+   */
+  async function hashIfNeeded(receipt: ExpenseReceiptRecord): Promise<void> {
+    if (receipt.contentSha256 || receipt.deletedAt || receipt.status !== 'READY') return;
+    try {
+      await dispatcher.enqueue(receipt.id, 0, 'hash');
+    } catch {
+      logger.warn({ receiptId: receipt.id, code: 'hash_enqueue_failed' }, 'receipt hash not queued; the backfill will');
+    }
+  }
+
+  /** The hash of stored bytes: SHA-256, lowercase hex. Never logged. */
+  function sha256Of(bytes: Uint8Array): string {
+    return createHash('sha256').update(bytes).digest('hex');
+  }
+
+  /** A receipt is at most 10 MB (RECEIPT_UPLOAD limits), so one buffer serves the hash and the OCR call (one download). */
+  async function bytesOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+    return new Uint8Array(await scrubbed('unavailable', () => new Response(stream).arrayBuffer()));
   }
 
   function exhausted(receipt: ExpenseReceiptRecord, at: Date, attemptsDone: number): boolean {
@@ -211,7 +240,11 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string }> {
     const body = await scrubbed('unavailable', () => storage.read(receipt.storageKey));
     if (!body) throw new OcrReadError('missing');
-    const result = await ocr.read({ body, contentType: receipt.mimeType, hint: receipt.captureHint === 'SCANNED' ? 'scanned' : 'photo' });
+    const bytes = await bytesOf(body);
+    // MUT-1092 (D12): hashed before OCR, from the same download; stored once and best effort (a failed write only
+    // leaves the backfill), so a hash problem never fails a read.
+    if (!receipt.contentSha256) await receipts.setContentHash(receipt.id, sha256Of(bytes)).catch(() => false);
+    const result = await ocr.read({ body: bytes, contentType: receipt.mimeType, hint: receipt.captureHint === 'SCANNED' ? 'scanned' : 'photo' });
     const learned = await buyerIds(receipt);
     const options = { readerVersion: serverReaderVersion(result.engine), receivedOn: receipt.receivedOn, buyerIds: learned };
     const reading = await scrubbed('extract_failed', () => readReceipt({ lines: result.lines, pdfText: result.pdfText, qr: result.qr }, options));
@@ -306,6 +339,19 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     return ai ? ai.readAi(receiptId) : 'none';
   }
 
+  /** MUT-1092: the hash-only job; any state of the receipt may be hashed (a filed one too), a gone one has nothing to hash. */
+  async function readHash(receiptId: string): Promise<ReadJobStatus> {
+    return scrubbed('store_failed', async () => {
+      const receipt = await receipts.getForJob(receiptId);
+      if (!receipt || receipt.deletedAt || receipt.contentSha256) return 'none';
+      const body = await scrubbed('unavailable', () => storage.read(receipt.storageKey));
+      if (!body) return 'none';
+      await receipts.setContentHash(receipt.id, sha256Of(await bytesOf(body)));
+      logger.info({ receiptId, status: 'done' }, 'receipt hashed');
+      return 'done';
+    });
+  }
+
   /** R5, MUT-659: To-review receipts that were never read (one person's, or everyone's) are asked for once. Idempotent. */
   async function backlog(userId?: string): Promise<number> {
     const ids = await receipts.markBacklogPending(userId ? { userId } : {}, now());
@@ -314,5 +360,5 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     return ids.length;
   }
 
-  return { decide, requested, readOne, readAi, sweep, backlog };
+  return { decide, requested, readOne, readAi, readHash, sweep, backlog };
 }

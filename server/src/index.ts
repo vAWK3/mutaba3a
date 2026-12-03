@@ -67,7 +67,8 @@ const reporter = createSentryReporter({
   release: apiRelease(serverPackageVersion(), config.SERVICE_VERSION),
 });
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
+// MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
 const rateLimiter = new SlidingWindowRateLimiter(config.RATE_LIMIT_PER_MINUTE);
 const signInThrottle = new SignInThrottle();
 const signInIpLimiter = new SlidingWindowRateLimiter(SIGN_IN_POLICY.ipPerMinute);
@@ -286,10 +287,11 @@ const app = createApp({
   bankStatements,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
+  ownerInvites: config.OWNER_INVITES,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
-  reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK } },
+  reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },
   partnerProgram: { on: config.PARTNER_PROGRAM, attributeProvisioned: config.PARTNER_ATTRIBUTE_PROVISIONED, attributePilot: config.PARTNER_ATTRIBUTE_PILOT },
   malafatDelegation: config.MALAFAT_DELEGATION,
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,

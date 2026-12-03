@@ -40,6 +40,8 @@ export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_
  * `was`), made a share link (`share_link_created`: period, expires_in_days) or turned one off (`share_link_revoked`); and the owner's Download a period (`period_downloaded`, MUT-314). Definitions:
  * MUT-575's contract.
  */
+/** MUT-1004 (contract 2.21.0, MUT-1005): the daily check-in's ask and settings on the portal. */
+export type CheckinEvent = 'daily_checkin_prompt_shown' | 'daily_checkin_prompt_answered' | 'daily_checkin_setting_changed';
 export type AccountantEvent = 'accountant_invited' | 'accountant_revoked' | 'share_link_created' | 'share_link_revoked' | 'period_downloaded';
 /** MUT-418: the trial's card prompt, from the first-run step (`prompt: first_run`) or the Home banner (`prompt: banner`). */
 export type TrialCardPromptEvent = 'trial_card_prompt_shown' | 'trial_card_prompt_accepted' | 'trial_card_prompt_skipped';

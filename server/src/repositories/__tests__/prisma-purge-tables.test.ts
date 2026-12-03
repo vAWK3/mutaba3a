@@ -32,6 +32,7 @@ describe('MUT-333 catalog: tables and user columns added since', () => {
     expect(PURGE_USER_COLUMNS).toMatchObject({
       'statement_links.createdByUserId': 'anonymize',
       'billing_plan_changes.userId': 'delete',
+      'pilot_end_notices.userId': 'delete',
       'entitlement_grants.referredByUserId': 'anonymize',
       'users.provisionedByUserId': 'anonymize',
     });

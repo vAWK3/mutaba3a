@@ -60,6 +60,29 @@
     {
       "kind": "h2",
       "text": {
+        "ar": "مثالان",
+        "en": "Two examples",
+        "he": "שתי דוגמאות"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "أنهيت عملًا وسيدفع العميل آخر الشهر: أصدر فاتورة ضريبية الآن، ثم إيصالًا عند وصول الدفع.",
+          "en": "You finished a job and the client will pay at month end: issue a tax invoice now, then a receipt when the payment arrives.",
+          "he": "סיימתם עבודה והלקוח ישלם בסוף החודש: מוציאים עכשיו חשבונית מס, ואחר כך קבלה כשהתשלום מגיע."
+        },
+        {
+          "ar": "دفع العميل نقدًا أو بتحويل عند التسليم: أصدر فاتورة ضريبية وإيصالًا في مستند واحد.",
+          "en": "The client paid in cash or by transfer at handover: issue one tax invoice-receipt.",
+          "he": "הלקוח שילם במזומן או בהעברה במסירה: מוציאים חשבונית מס קבלה אחת."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
         "ar": "المشتغل المعفى",
         "en": "Exempt dealers",
         "he": "עוסק פטור"

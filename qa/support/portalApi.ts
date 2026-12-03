@@ -701,11 +701,13 @@ export interface StubGrant {
   id: string;
   email: string;
   name: string | null;
-  status: 'pending' | 'expired' | 'active';
+  status: 'pending' | 'expired' | 'active' | 'left';
   invitedAt: string;
   expiresAt: string;
   acceptedAt: string | null;
   lastViewedAt: string | null;
+  /** MUT-612: when the accountant left, on a `left` row. */
+  leftAt?: string | null;
 }
 
 /** The most pending and active accountants one profile may have (the server's default). */
@@ -1027,6 +1029,8 @@ export class FakeApi {
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
+  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
@@ -1112,6 +1116,8 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
+    this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
+    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
     this.countryLocked = seed.countryLocked ?? false;
@@ -2033,6 +2039,21 @@ export class FakeApi {
   }
 
   /** MUT-646: the invoicing setup's routes, the way the server answers them (the gate's own rules: details and numbering). */
+  private mailPrefsAnswer(id: string, method: string, body: unknown) {
+    const state = this.mailPrefs;
+    if (!state) return notFound();
+    if (id === 'monthly-summary-mail') {
+      if (method === 'PATCH') state.monthlySummary = Boolean((body as { on?: boolean } | undefined)?.on);
+      return json({ on: state.monthlySummary });
+    }
+    if (method === 'PUT') {
+      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      state[change.category] = change.on;
+      return json({ category: change.category, on: change.on });
+    }
+    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin } });
+  }
+
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
   private getStartedAnswer(method: string, sub: string | undefined) {
     const state = this.getStarted;

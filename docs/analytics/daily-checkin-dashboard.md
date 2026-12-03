@@ -65,8 +65,19 @@ there, and compare the same installs before and after on the trend of the opted-
 
 ### Send log (server, operator query, MUT-1002)
 
-Counts only, per channel and day, no body and no address; the table and its name come with MUT-1002's migration. The
-query is added to this page with that ticket.
+Counts only, per channel and day, no body and no address (table `daily_checkin_sends`, MUT-1002). From `server/`,
+`npm run db:psql` against production, then:
+
+```sql
+SELECT "localDate", channel, result, count(*)
+  FROM daily_checkin_sends
+ WHERE "localDate" >= to_char(now() - interval '14 days', 'YYYY-MM-DD')
+ GROUP BY 1, 2, 3
+ ORDER BY 1 DESC, 2, 3;
+```
+
+`SENT` rows are the sends (the denominator of send-to-open); `LOGGED_TODAY` are the days skipped because the person had
+already logged; `NO_DEVICE` (push with no live phone) and `MAIL_UNAVAILABLE` (mail before MUT-615) are the others.
 
 ## Order of work
 

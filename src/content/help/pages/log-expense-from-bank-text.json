@@ -1,0 +1,101 @@
+{
+  "slug": "log-expense-from-bank-text",
+  "type": "explainer",
+  "cluster": "receipts",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "title": {
+    "ar": "كيف أسجل مصروفًا من رسالة البنك؟",
+    "en": "How do I log an expense from a bank text?"
+  },
+  "description": {
+    "ar": "شارك رسالة البنك أو رسالة الدفع مع «متابعة» ليبدأ المصروف منها. الخطوات، وما يُفعل إن لم يُعثر على المبلغ.",
+    "en": "Share a bank or payment message to MTB3A and start the expense from it. The steps, and what to do when no amount is found."
+  },
+  "lead": {
+    "ar": "يمكنك أن تبدأ مصروفًا من نص رسالة وصلتك من البنك أو من تطبيق دفع، دون أن تكتب المبلغ بنفسك. الميزة في تطبيق «متابعة» على الهاتف.",
+    "en": "You can start an expense from the text of a message from your bank or a payment app, without typing the amount. The feature is in the MTB3A phone app."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "الخطوات",
+        "en": "Steps"
+      }
+    },
+    {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+        {
+          "ar": "افتح الرسالة في تطبيق الرسائل أو تطبيق البنك وحدّد نصها، ثم اضغط «مشاركة».",
+          "en": "Open the message in your messages or bank app, select its text and press Share."
+        },
+        {
+          "ar": "اختر «متابعة» من قائمة المشاركة.",
+          "en": "Choose MTB3A in the share list."
+        },
+        {
+          "ar": "يفتح التطبيق شاشة المراجعة بالمبلغ الذي وُجد في النص.",
+          "en": "The app opens the review screen with the amount found in the text."
+        },
+        {
+          "ar": "راجع المبلغ والتفاصيل ثم احفظ.",
+          "en": "Check the amount and details, then save."
+        }
+      ]
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "إن لم يُعثر على المبلغ",
+        "en": "If no amount is found"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "يعرض التطبيق عبارة «لم يُعثر على مبلغ في النص المشارَك. اكتبه» ويعرض النص المشارَك. اكتب المبلغ بنفسك ثم احفظ.",
+        "en": "The app says \"No amount found in the shared text. Type it in.\" and shows the shared text. Type the amount, then save."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "إن شاركتَ أكثر من عنصر",
+        "en": "If you share more than one item"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "تُراجَع العناصر واحدًا بعد الآخر، ويمكنك أن تضغط «تخطّي» فلا يُحفظ شيء من ذلك العنصر.",
+        "en": "They are reviewed one after another. Press Skip and nothing is saved from that item."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "بعد ذلك",
+        "en": "After that"
+      }
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "أضِف صورة الإيصال لاحقًا إن توفرت. راجع «كيف أمسح إيصالًا بالهاتف؟».",
+        "en": "Add the receipt photo later if you have it. See \"How do I scan a receipt with my phone?\""
+      }
+    }
+  ],
+  "sources": [],
+  "citesRule": false,
+  "related": [
+    "scan-a-receipt",
+    "keep-receipts-for-your-accountant"
+  ]
+}
