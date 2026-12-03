@@ -932,6 +932,8 @@ export const api = {
   /** MUT-611 (ADR-384): the one feature prompt to offer now on the portal, or null. */
   nextPrompt: (signal?: AbortSignal) => request<Schemas['NextPromptResponse']>('GET', '/v1/me/prompts/next?surface=portal', { signal }),
   /** MUT-611: Show me how = accept, Not now = stop; each ends the prompt for good, on every device. */
+  /** MUT-1152 (MUT-1151): every security alert up to `through` (the newest shown one's `at`) leaves Me. Idempotent. */
+  securityAlertsSeen: (through: string) => request<void>('POST', '/v1/me/security-alerts/seen', { body: { through } }),
   answerFeaturePrompt: (key: string, answer: 'accept' | 'stop') => request<Schemas['PromptState']>('POST', `/v1/me/prompts/${encodeURIComponent(key)}/answer`, { body: { answer } }),
   /** Dismiss the card for good, on every device; idempotent, so no Idempotency-Key. The steps stay listed for the hub. */
   dismissGetStarted: () => request<Schemas['GetStarted']>('POST', '/v1/me/get-started/dismiss'),

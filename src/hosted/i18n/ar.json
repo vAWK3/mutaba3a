@@ -5696,6 +5696,20 @@
         "retry": "حاول مجددًا"
       },
       "cardClose": "إغلاق"
+    },
+    "securityAlert": {
+      "locked_out": "قُفل حسابك بعد عدة محاولات دخول خاطئة · {when}",
+      "two_factor_failed": "أُدخلت كلمة مرورك مع عدة رموز تحقق خاطئة · {when}",
+      "new_device": "تسجيل دخول جديد: {device} · {when}",
+      "two_factor_off": "تم إيقاف التحقق بخطوتين · {when}",
+      "two_factor_reset": "أُعيد ضبط التحقق بخطوتين · {when}",
+      "tax_authority_connected": "رُبط {profile} بسلطة الضرائب · {when}",
+      "tax_authority_disconnected": "أُلغي ربط {profile} بسلطة الضرائب · {when}",
+      "tax_authority_refresh_refused": "رفضت سلطة الضرائب ربط {profile} · {when}",
+      "unnamedDevice": "جهاز جديد",
+      "unnamedProfile": "عملك",
+      "changePassword": "تغيير كلمة المرور",
+      "itWasMe": "كنت أنا"
     }
   }
 }
