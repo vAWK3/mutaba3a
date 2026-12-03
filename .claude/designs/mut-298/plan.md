@@ -69,8 +69,8 @@ measure in `test:db`.
 ## 2. Build order
 
 ```
-MUT-306 server ─┬─ MUT-306a portal Members + accept page
-                └─ MUT-306b phone accept sheet + "Invited" in switcher
+MUT-306 server ─┬─ MUT-1130 portal Members + accept page
+                └─ MUT-1131 phone accept sheet + "Invited" in switcher
 MUT-315 research (independent)
 -- after Q1 (D13) --
 MUT-307 approval ─┬─ MUT-311 reimbursements (also needs the pick)
@@ -124,7 +124,7 @@ stays green. Heavy runs through `heavy`; `SENTRY_ENABLED=false POSTHOG_ENABLED=f
 - **Telemetry:** server emits nothing; clients send `member_invited`, `invite_accepted`.
 - **ADR:** ADR-099 amendment "invites" (Invitation table as pending state; seat count rule).
 
-### MUT-306a (new) · Portal: Firm › Members and the "Join {firm}?" page (Build: sonnet. Size: M)
+### MUT-1130 · Portal: Firm › Members and the "Join {firm}?" page (Build: sonnet. Size: M)
 
 Approved frame 3 + DR12, refined by `ux.md` §3.1 (U4 undo on role change, U9 no explainer sub-lines).
 Firm nav item (owners and bookkeepers; bookkeepers see the list read-only). Invite drawer (email + role select) →
@@ -136,7 +136,7 @@ QA: `qa/features/portal/members.yaml` ids `members.invite`, `members.accept`, `m
 `members.seat-limit`, `members.last-owner`; ar RTL at 375 px; light/dark. Events `member_invited`,
 `invite_accepted`. Depends on MUT-306.
 
-### MUT-306b (new) · Phone: accept an invitation, "Invited" in the profile switcher (Build: sonnet. Size: M)
+### MUT-1131 · Phone: accept an invitation, "Invited" in the profile switcher (Build: sonnet. Size: M)
 
 mutaba3a-flutter. Read `/v1/me` `invitations`; the switcher lists them as "Invited"; tapping opens a sheet
 "Join {firm}?" Accept / Decline; after accept the firm appears with the role, submitter lands on Expenses (DR2).
@@ -223,7 +223,7 @@ the GETs; writes 403 `ACCOUNTANT_READ_ONLY`; client books desk shows "We owe" pe
 1. *Invites leak account existence?* Same 202 and same work path for known/unknown (D3); test asserts identical body.
 2. *Seat race:* two invites at once past the limit → count under the org row lock (`lockOrganization`).
 3. *Removed member's phone outbox* keeps sending → server refuses 403 (no membership); the outbox shows "You're no
-   longer in {firm}" and keeps the entry exportable. Added to 306b AC.
+   longer in {firm}" and keeps the entry exportable. Added to MUT-1131 AC.
 4. *MUT-960 drops the firm flag* → single `teamFeaturesOn` helper (risk 1).
 5. *Approval vs posting:* bill-payment posted expenses always APPROVED, else payables and spend disagree. Test.
 6. *Close lock deadlock:* FOR SHARE on writes + UPDATE on close only; no write takes the org row FOR UPDATE except
@@ -231,3 +231,11 @@ the GETs; writes 403 `ACCOUNTANT_READ_ONLY`; client books desk shows "We owe" pe
 7. *Staff bill on approval toggled off later:* PENDING rows stay pending (brief §5.3), so no staff bill until decided. Test.
 8. *VAT double count:* bills' VAT by issue date, posted expenses excluded (D9). Test with a half-paid bill.
 9. *Copy:* no explainer lines (U9), no amounts on Home rows, compliance guard on new keys.
+
+## 5. Records
+
+- Jira (2026-12-03): MUT-1130 and MUT-1131 created (MUT-306 blocks both); MUT-306 rewritten; plan comments on
+  306, 1130, 1131, 315, 307, 311, 312, 313, 798, 799, 800; MUT-301 marked as delivered by MUT-490.
+- Planned: MUT-306, MUT-1130, MUT-1131, MUT-315 and the epic.
+- Basel's inbox: decision `mut-298-1203063021-mac-2` (Q1–Q5); A/B/C pick queued at
+  `~/Work/tools/epic-ops/state/publish-queue/MUT-298-wireframes.{html,json}`.
