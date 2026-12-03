@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import type { StatementRead } from '../../api/client';
+import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
+
+/** MUT-793/794: Spent › Statements (review table, one Confirm, Undo) and Needs receipt. */
+
+const READ = 'a0000000-0000-4000-8000-000000000001';
+const E1 = 'e0000000-0000-4000-8000-000000000001';
+const CAT = 'c0000000-0000-4000-8000-00000000000a';
+const BASE = `/p/${ORG_A}/expenses`;
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const suggestion = (over: object = {}) => ({ choice: 'EXPENSE', reason: null, categoryId: CAT, ...over });
+
+function read(over: Partial<StatementRead> = {}): StatementRead {
+  return {
+    id: READ,
+    status: 'DONE',
+    version: 3,
+    failReason: null,
+    pagesTotal: 2,
+    pagesDone: 2,
+    expiresAt: '2026-12-10T00:00:00Z',
+    createdAt: '2026-12-03T00:00:00Z',
+    reading: {
+      kind: 'card',
+      accountTail: '4821',
+      statementDate: '2026-12-02',
+      currency: 'ILS',
+      transactions: [
+        { page: 1, date: '2026-11-03', description: 'SUPER-PHARM', category: null, amountMinor: '-4500', currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: 'k1', suggestion: suggestion(), matches: [], choice: null },
+        { page: 1, date: '2026-11-04', description: 'PAPER SHOP', category: null, amountMinor: '-900', currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: 'k2', suggestion: { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: E1 } }, matches: [{ kind: 'expense', id: E1, score: 0.9, daysApart: 0, reasons: ['amount'], vendorMatch: 'similar', occurredOn: '2026-11-04', vendor: 'Paper' }], choice: null },
+        { page: 1, date: '2026-11-05', description: 'ISRACARD', category: null, amountMinor: '-10000', currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: 'k3', suggestion: { choice: 'SKIP', reason: 'cardTotal' }, matches: [], choice: null },
+      ],
+      unreadable: [{ page: 2, text: '12/11 ?? ??', reason: 'amount_unreadable' }],
+      undecided: [{ page: 2, date: '2026-11-06', description: 'TRANSFER X', amountMinor: '7000', currency: 'ILS', rowKey: 'u1', suggestion: { choice: 'SKIP', reason: 'sign' }, matches: [], choice: null }],
+      checks: [],
+    },
+    ...over,
+  } as StatementRead;
+}
+
+function portal(path: string, world: { read?: StatementRead; list?: Handler; routes?: Record<string, Handler>; expenses?: 'read-write' | 'read' } = {}) {
+  let current = world.read ?? read();
+  const routes: Record<string, Handler> = {
+    'GET /v1/me': () => ok(me([profile({ writerOfRecord: null, owned: true, access: { payments: 'read-write', expenses: world.expenses ?? 'read-write', capture: 'read-write' } })])),
+    ...emptyProfileRoutes(),
+    'GET /v1/expense-categories': () => ok({ items: [{ id: CAT, name: 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] }),
+    'GET /v1/receipts/counts': () => ok({ toReview: 0, filed: 0 }),
+    'GET /v1/expenses/needs-receipt': () => ok({ groups: [], needsInvoice: null, nextCursor: null }),
+    'GET /v1/bank-statements/reads': world.list ?? (() => ok({ items: [{ id: READ, status: current.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, expiresAt: '2026-12-10T00:00:00Z', createdAt: '2026-12-03T00:00:00Z' }] })),
+    [`GET /v1/bank-statements/reads/${READ}`]: () => ok(current),
+    ...world.routes,
+  };
+  const api = stubApi(routes);
+  return { ...renderPortal(path), api, setRead: (r: StatementRead) => (current = r) };
+}
+
+describe('Spent › Statements (MUT-793)', () => {
+  it('shows the Statements tab and the list only where the server has statements on', async () => {
+    const on = portal(`${BASE}/statements`);
+    expect(await screen.findByText(/4 rows to review/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Statements' })).toBeTruthy();
+    expect(screen.getByText(/Card ••4821/)).toBeTruthy();
+    on.unmount();
+    portal(`${BASE}/groups`, { list: () => fail(404, 'NOT_FOUND') });
+    await screen.findByRole('link', { name: 'Expenses' });
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Statements' })).toBeNull());
+  });
+
+  it('refuses a file that is not a PDF by name, and sends nothing', async () => {
+    const { api } = portal(`${BASE}/statements`);
+    const input = await screen.findByTestId('statement-input');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })] } });
+    expect(await screen.findByText("photo.jpg isn't a PDF")).toBeTruthy();
+    expect(api.count('POST /v1/bank-statements/reads')).toBe(0);
+  });
+
+  it('sections the rows by suggestion, leads with To decide, and counts what Confirm will write', async () => {
+    portal(`${BASE}/statements/${READ}`);
+    const sections = await screen.findAllByRole('region');
+    expect(sections.map((s) => s.getAttribute('data-section'))).toEqual(['decide', 'add', 'inBooks', 'skipped', 'unreadable']);
+    expect(screen.getByTestId('statement-counts').textContent).toBe('1 expenses · 0 income · 1 linked · 2 skipped');
+  });
+
+  it('saves a changed choice per row with the read’s version, and Confirm writes once with an Idempotency-Key, then Undo', async () => {
+    let saved: unknown = null;
+    const { api, user } = portal(`${BASE}/statements/${READ}`, {
+      routes: {
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: ({ body, headers }) => {
+          saved = { body, ifMatch: headers.get('if-match') };
+          return ok(read({ version: 4 }));
+        },
+        [`POST /v1/bank-statements/reads/${READ}/confirm`]: ({ headers }) => {
+          expect(headers.get('idempotency-key')).toBeTruthy();
+          return ok({ readId: READ, confirmId: 'c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: 0, linked: 1, skipped: 2, duplicates: 0 } });
+        },
+        [`POST /v1/bank-statements/reads/${READ}/confirm/undo`]: () => ok(read({ status: 'REVIEW', version: 6 })),
+      },
+    });
+    const decide = await screen.findByRole('region', { name: 'To decide' });
+    const choice = within(decide).getByRole('combobox', { name: 'Choice' });
+    await user.selectOptions(choice, 'INCOME');
+    await waitFor(() => expect(saved).toBeTruthy());
+    expect(saved).toEqual({ body: { choices: [{ rowKey: 'u1', choice: 'INCOME', sign: 'IN' }] }, ifMatch: '3' });
+    expect(api.count('POST /v1/bank-statements/reads/' + READ + '/confirm')).toBe(0);
+
+    await user.click(screen.getByTestId('statement-confirm'));
+    const summary = await screen.findByTestId('statement-summary');
+    expect(summary.textContent).toContain('1 expenses · 0 income · 1 linked · 2 skipped');
+    await user.click(screen.getByTestId('statement-undo'));
+    await waitFor(() => expect(screen.queryByTestId('statement-summary')).toBeNull());
+    expect(api.count(`POST /v1/bank-statements/reads/${READ}/confirm/undo`)).toBe(1);
+  });
+
+  it('an accountant reads the review and has no Confirm and no way to change a row', async () => {
+    portal(`${BASE}/statements/${READ}`, { expenses: 'read' });
+    const decide = await screen.findByRole('region', { name: 'To decide' });
+    expect((within(decide).getByRole('combobox', { name: 'Choice' }) as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.queryByTestId('statement-confirm')).toBeNull();
+  });
+});
+
+describe('Spent › Needs receipt (MUT-794)', () => {
+  const expense = { id: E1, occurredOn: '2026-11-03', title: 'SUPER-PHARM', vendor: null, amount: '45.00', currency: 'ILS', categoryId: CAT };
+
+  it('lists entries from a statement, marks one No receipt with Undo, and attaches to the existing entry', async () => {
+    const waived: unknown[] = [];
+    const { user } = portal(`${BASE}/needs-receipt`, {
+      routes: {
+        'GET /v1/expenses/needs-receipt': () => ok({ groups: [{ statementMonth: '2026-11', items: [expense] }], needsInvoice: null, nextCursor: null }),
+        [`POST /v1/expenses/${E1}/receipt-waived`]: ({ body }) => {
+          waived.push(body);
+          return ok({ id: E1, receiptWaived: true, version: 2 });
+        },
+      },
+    });
+    const rows = await screen.findAllByTestId('needs-receipt-row');
+    expect(rows).toHaveLength(1);
+    await user.click(within(rows[0]!).getByRole('button', { name: 'No receipt' }));
+    await waitFor(() => expect(waived).toEqual([{ waived: true }]));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(waived).toEqual([{ waived: true }, { waived: false }]));
+  });
+
+  it('shows the Home groups: Needs receipt with a count and no amounts, and Statement to review', async () => {
+    portal(`/p/${ORG_A}`, {
+      routes: { 'GET /v1/expenses/needs-receipt': () => ok({ groups: [{ statementMonth: '2026-11', items: [expense] }], needsInvoice: null, nextCursor: null }) },
+    });
+    const group = await screen.findByRole('region', { name: 'Needs receipt' });
+    expect(within(group).getByText('SUPER-PHARM')).toBeTruthy();
+    expect(group.textContent).not.toContain('45');
+    expect(screen.getByRole('region', { name: /4 rows to review/ })).toBeTruthy();
+  });
+});

@@ -303,6 +303,33 @@ export function prismaPayroll(client: () => PrismaClient): PayrollRepository {
       return rows.flatMap((r) => (r.idNumberDigest ? [{ id: r.id, idNumberDigest: r.idNumberDigest }] : []));
     },
 
+    listPurgeable: async (input) =>
+      client().employee.findMany({ where: { endOn: { lte: input.endedOnOrBefore } }, orderBy: [{ endOn: 'asc' }, { id: 'asc' }], take: input.limit, select: { id: true, organizationId: true } }),
+
+    claimForPurge: async (input) =>
+      client().$transaction(async (tx) => {
+        // The end day is part of the predicate: a re-hire committed first leaves nothing to claim (the update re-checks it under the row lock).
+        const { count } = await tx.employee.updateMany({
+          where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: null, endOn: { lte: input.endedOnOrBefore } },
+          data: { deletedAt: input.at, updatedAt: input.at, idNumberSealed: null, idNumberDigest: null, idNumberLast4: null },
+        });
+        if (count === 1) return true;
+        return (await tx.employee.count({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: { not: null }, endOn: { lte: input.endedOnOrBefore } } })) === 1;
+      }),
+
+    listFileKeys: async (organizationId, employeeId) =>
+      (await client().attachment.findMany({ where: { organizationId, employeeId, kind: { in: [...PAYROLL_FILE_KINDS] } }, select: { storageKey: true } })).map((row) => row.storageKey),
+
+    purgeEmployee: async (input) =>
+      client().$transaction(async (tx) => {
+        const payslips = await tx.payslip.count({ where: { organizationId: input.organizationId, employeeId: input.employeeId } });
+        const { count } = await tx.employee.deleteMany({ where: { id: input.employeeId, organizationId: input.organizationId, deletedAt: { not: null }, endOn: { lte: input.endedOnOrBefore } } });
+        if (count !== 1) return null;
+        const files = await tx.attachment.deleteMany({ where: { organizationId: input.organizationId, employeeId: input.employeeId, kind: { in: [...PAYROLL_FILE_KINDS] } } });
+        await tx.auditEvent.createMany({ data: auditData([input.audit], input.at) });
+        return { files: files.count, payslips };
+      }),
+
     recordIdView: async (input) => {
       const seen = await client().auditEvent.findFirst({
         where: { organizationId: input.organizationId, entityType: input.audit.entityType, entityId: input.employeeId, action: input.audit.action, actorId: input.userId, createdAt: { gte: input.dayStart } },

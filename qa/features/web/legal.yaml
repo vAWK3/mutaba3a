@@ -145,6 +145,22 @@ features:
       - The accountant section says the invite works for 14 days, the access is read-only and revocable, and downloaded files are the accountant's copy
       - The share-links section names the PIN of 4 to 8 digits, at most 3 devices, the lock after 5 wrong PINs and the deletion of device records 30 days after a link ends
       - The Arabic page reads right to left with the same sections, and the English page says MTB3A, never Mutaba3a
+  - id: privacy-reminders
+    title: The privacy policy says what reminders, the reporting rhythm, push tokens, the daily check-in and the new mails involve, in English and Arabic (MUT-616, epic MUT-601; wording pending Basel's approval)
+    tier: secondary
+    tickets: [MUT-616, MUT-601]
+    paths:
+      - src/pages/landing/PrivacyPolicyPage.tsx
+      - src/lib/i18n/translations/en/landing.json
+      - src/lib/i18n/translations/ar/landing.json
+    steps:
+      - Open /privacy in English and read "Reminders and the daily check-in" and "Emails we send"
+      - Open it in Arabic and read «التذكيرات وسؤال آخر اليوم» and «الرسائل التي نرسلها»
+    expect:
+      - The reminders section follows "Anonymous usage counts"; it says reminders are scheduled on the phone, name a period and a count and never a client or an amount, and that the rhythm is stored only to time them
+      - It names push notification tokens (deleted on sign-out and account close), the opt-in daily check-in email and push, and what reaches PostHog only with anonymous usage
+      - The email section lists the accountant, period, receipts and check-in mails and the renewal and failed-card notices, and says each has a one-click unsubscribe
+      - The Arabic page reads right to left with the same sections, no horizontal scroll, and the English page says MTB3A, never Mutaba3a
   - id: partner-terms-status
     title: /partner-terms shows the draft line until the operator makes the terms final, then "In force from <date>" with Levantine months in Arabic (MUT-1065)
     tier: secondary

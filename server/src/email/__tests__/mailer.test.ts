@@ -42,7 +42,25 @@ function harness(overrides: Partial<MailerOptions> = {}) {
 }
 
 const LINK = 'https://portal.example.test/setup#tok';
+const PILOT_END_VARS = {
+  role: 'creator' as const,
+  managerName: null,
+  plan: 'business' as const,
+  endsOn: { year: 2027, month: 2, day: 28 },
+  graceEndsOn: { year: 2027, month: 3, day: 7 },
+  starterOn: { year: 2027, month: 3, day: 8 },
+  recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 1100 },
+  offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 28 } },
+  link: 'https://portal.example.test/?billing=true&pilot_mail=d7',
+  offLink: 'https://portal.example.test/mail-off?mail=pilot-end#tok',
+};
 const vars = {
+  'pilot-end-d30': PILOT_END_VARS,
+  'pilot-end-d14': PILOT_END_VARS,
+  'pilot-end-d7': PILOT_END_VARS,
+  'pilot-end-d1': PILOT_END_VARS,
+  'pilot-end-end': PILOT_END_VARS,
+  'pilot-end-grace-over': PILOT_END_VARS,
   'finish-signup': { link: LINK, validHours: 24 },
   'account-exists': { signInLink: 'https://portal.example.test/', recoverLink: 'https://portal.example.test/recover' },
   'reset-password': { link: LINK, validHours: 1 },
@@ -67,6 +85,8 @@ const vars = {
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: 'https://portal.example.test/firm-invite#tok_ABC123def' },
   'owner-invite': { inviterName: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
+  'owner-handover': { name: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
   'customer-setup': { accountantName: 'Hadi Khatib', businessName: 'Café Nour', link: 'https://portal.example.test/setup#tok_ABC123def', validDays: 14 },
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: 'https://portal.example.test/client-books/x?from=2026-09&to=2026-10', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },

@@ -26,6 +26,8 @@ import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
 import type { SenderDisabledReason, SenderStatus } from '../receipt-email/senders.js';
 import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
+import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
+import type { HandoverRefusal } from '../co-owners.js';
 
 /**
  * Storage ports for the Milestone 1 control tables.
@@ -65,6 +67,13 @@ export interface Organization {
   firmRequestedByUserId: string | null;
   /** MUT-594 (ADR-254 D2): members come from Malafat's sync since this instant; null = managed in MTB3A. */
   memberSyncAt: Date | null;
+  /**
+   * MUT-307 (firm-books §5.1): a submitter's new expense waits for approval while this is on and team features are on
+   * (approval.ts `initialApprovalFor`). Optional: absent reads false (a device's snapshot never carries it).
+   */
+  requireApproval?: boolean;
+  /** MUT-312 (firm-books §9): months up to and including this one (YYYY-MM) are closed. Optional: absent reads null. */
+  closedThroughMonth?: string | null;
   /** MUT-788: the business's address (four nullable columns); all null when it has none. */
   addressLine1: string | null;
   city: string | null;
@@ -341,7 +350,36 @@ export interface OrganizationRepository {
   declineFirmRequest(id: string, at: Date, audit: FirmAudit): Promise<DeclineFirmRequestResult>;
   /** MUT-300 (operator): pending requests (firm features still off), oldest request first; the cursor's createdAt is `firmRequestedAt`. */
   listFirmRequests(page: PageRequest): Promise<Page<Organization>>;
+  /**
+   * MUT-307 (firm-books §5.1, §5.3): an owner turns approval on or off, under the row lock, audited
+   * `firm.approval_changed` in the same transaction. Unchanged = no write and no audit row. Never touches an expense:
+   * turning it off leaves PENDING rows pending. No version bump (not a profile field edit; the owner's open forms keep
+   * their If-Match).
+   */
+  setRequireApproval(id: string, requireApproval: boolean, at: Date, audit: FirmAudit): Promise<{ kind: 'updated'; organization: Organization; changed: boolean } | { kind: 'not_found' }>;
+  /**
+   * MUT-312 (firm-books §9.1, DR10): close `month` under the row lock (an UPDATE, so it waits for in-flight expense
+   * writes holding FOR SHARE). `expectedThrough` is the watermark the route checked the month against: a different
+   * one (another close or a reopen committed meanwhile) answers `moved`. Refused while the month has PENDING expenses
+   * (`pending`, ids ≤ 50). Audited `period.closed` in the same transaction.
+   */
+  closeMonth(id: string, month: string, expectedThrough: string | null, at: Date, audit: FirmAudit): Promise<CloseMonthResult>;
+  /**
+   * MUT-312 (§9.1): an owner reopens the latest closed month (`month` must equal the watermark, else `not_latest`),
+   * lowering the watermark by one, audited `period.reopened` with the reason, in one transaction.
+   */
+  reopenMonth(id: string, month: string, reason: string, at: Date, audit: FirmAudit): Promise<ReopenMonthResult>;
 }
+
+/** MUT-312: what a close answers. */
+export type CloseMonthResult =
+  | { kind: 'closed'; organization: Organization }
+  | { kind: 'pending'; count: number; ids: string[] }
+  | { kind: 'moved'; closedThrough: string | null }
+  | { kind: 'not_found' };
+
+/** MUT-312: what a reopen answers. */
+export type ReopenMonthResult = { kind: 'reopened'; organization: Organization } | { kind: 'not_latest'; closedThrough: string | null } | { kind: 'not_found' };
 
 export interface ApiKeyRepository {
   create(input: CreateApiKeyInput): Promise<ApiKeyRecord>;
@@ -1524,6 +1562,9 @@ export interface ReceivableFilter {
   currency?: string;
   dueBefore?: IsoDate;
   dueAfter?: IsoDate;
+  /** MUT-313: posted (`postingDate`) on or after / on or before this day. */
+  postedFrom?: IsoDate;
+  postedTo?: IsoDate;
   status?: ReceivableStatus;
 }
 
@@ -1980,9 +2021,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -2322,13 +2363,30 @@ export interface RemoveOwnerInput {
   requestId: string | null;
 }
 
+/** MUT-834: an immediate handover (the operator's). */
+export interface HandOverInput {
+  organizationId: string;
+  /** The main owner handing over; null = whoever is the main owner now (the operator). */
+  fromUserId: string | null;
+  toUserId: string;
+  /** The owned-profile cap the receiver is checked against (`ownedProfileCap`). */
+  maxOwnedProfiles: number;
+  /** The receiver's plan's business cap where one is enforced (`businessCapFor`), else null. */
+  businessCap: number | null;
+  reason: 'handover' | 'operator';
+  at: Date;
+  actor: { actorType: AuditActorType; actorId: string | null; requestId: string | null };
+}
+
+export type HandOverResult = { kind: 'handed_over'; organization: Organization; fromUserId: string } | { kind: 'not_found' } | HandoverRefusal;
+
 export type RemoveOwnerResult =
   | { kind: 'removed'; reason: 'left' | 'removed' }
   /** The caller can't see the profile, or the person named isn't a co-owner of it. */
   | { kind: 'not_found' }
   /** The caller is a member but not an owner. */
   | { kind: 'not_owner' }
-  /** The creator stays: there is no ownership transfer in v1 (eng review D3). */
+  /** The main owner can't leave while they are the main owner: they hand over first (MUT-834), then leave. */
   | { kind: 'creator_cannot_leave' }
   /** Only the creator removes someone else. */
   | { kind: 'not_creator' };
@@ -2392,6 +2450,14 @@ export interface MembershipRepository {
    * metadata.reason left|removed) in the same transaction (eng review A6).
    */
   removeOwner(input: RemoveOwnerInput): Promise<RemoveOwnerResult>;
+  /**
+   * MUT-834 (ADR-387 amendment): the main owner hands the profile over to a co-owner, at once (the operator's
+   * `transfer-owner`; a requested handover's accept runs the same writes through `ownerInvites.answerHandover`). One
+   * transaction under the organization's row lock: `handoverRefusal` on rows read there (the receiver's owned count
+   * included), then `ownerUserId` moves, the old main owner keeps (or gets) an OWNER membership, any pending handover
+   * request on the profile is cancelled, and `organization.owner_transferred` commits with it.
+   */
+  handOver(input: HandOverInput): Promise<HandOverResult>;
   /**
    * MUT-305 (§2.9, operator): changes a member's role where roles apply, under the organization's row lock, so two
    * changes can never leave a firm without an OWNER. Rules in firm.ts `setRoleRefusal`, shared by both stores.
@@ -2949,6 +3015,18 @@ export interface PilotEndNoticeInput {
   at: Date;
 }
 
+/**
+ * MUT-1104 (epic MUT-1101, ADR-388): a creator with a pilot grant that ends in the pilot-end window, with all their
+ * pilot grants (a cohort, not ACCOUNTANT; revoked and ended ones included) so the job can tell an extension from a revoke.
+ */
+export interface PilotEndCandidate {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  displayName: string;
+  grants: EntitlementGrantRecord[];
+}
+
 /** MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial's two dates. */
 export interface PaidTrialRecord {
   offeredAt: Date | null;
@@ -3212,6 +3290,11 @@ export interface BillingRepository {
    * ForeignKeyViolation on an unknown user or grant.
    */
   recordPilotEndNotice(input: PilotEndNoticeInput): Promise<{ notice: PilotEndNoticeRecord; changed: boolean }>;
+  /**
+   * MUT-1104: ACTIVE people (not closing their account) with a pilot grant whose expiry is in (endsAfter, endsUpTo], each with
+   * all their pilot grants, oldest expiry first. The pilot-end job's and the operator list's candidates.
+   */
+  pilotEndCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<PilotEndCandidate[]>;
   /** MUT-1102: every notice to these people, oldest first (the jobs' "already sent", the operator's "stage reached"). */
   pilotEndNoticesOf(userIds: readonly string[]): Promise<PilotEndNoticeRecord[]>;
   /**
@@ -3388,6 +3471,8 @@ export interface EmailRepository {
   finishDelivery(id: string, outcome: { providerId: string; at: Date } | { error: string; uncertain: boolean; at: Date }): Promise<void>;
   /** Deletes send-log rows created before `before`; returns how many. */
   pruneDeliveries(before: Date): Promise<number>;
+  /** MUT-1104: send-log rows created in [since, until] other than FAILED, the count the global cap uses (the pilot-end job's headroom). */
+  countDeliveries(window: { since: Date; until: Date }): Promise<number>;
 }
 
 // ---- MUT-333: the hard delete of a closed account (ADR-188) ----------------------------------------------------
@@ -3621,6 +3706,8 @@ export interface LedgerStore {
   planLimits: PlanLimitsRepository;
   /** MUT-1093 (epic MUT-1055): the ECB's reference rate on past days, kept for ever. Public market data. */
   fxDaily: FxDailyRateRepository;
+  /** MUT-1060 (ADR-432): books-check runs, their findings and the dismissals. */
+  booksCheck: BooksCheckRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
   shareLinks: ShareLinkRepository;
   /** MUT-665: live statement links. Owner routes from a session; the public page reads on the base store. */
@@ -4441,7 +4528,61 @@ export interface OwnerInviteRepository {
    * a DECLINED or ended one is dismissed. Anything else (accepted, cancelled, dismissed, another profile's) is not_found.
    */
   end(input: { organizationId: string; inviteId: string; actorId: string; at: Date; requestId: string | null }): Promise<EndOwnerInviteResult>;
+  /**
+   * MUT-834 (Q2 = B): the main owner asks a co-owner to take the profile over. Under the row lock: an expired request
+   * is closed first (the partial unique index allows one PENDING handover per profile), `handoverRequestRefusal`
+   * decides, then a PENDING HANDOVER invite (the receiver's address, `targetUserId`) is written with
+   * `owner_invite.invited` {kind HANDOVER}. Caps are checked at accept.
+   */
+  requestHandover(input: RequestHandoverInput): Promise<RequestHandoverResult>;
+  /**
+   * MUT-834: the receiver takes over or declines, by the invite id (signed in, in the app) or the mailed token. Under
+   * the row lock: only the target (`not_target`), only a PENDING, unexpired request whose sender is still the main
+   * owner (else `unusable` cancelled); an accept then runs `handoverRefusal` with the caps and the handover's writes
+   * (`organization.owner_transferred` reason handover, `owner_invite.accepted`); a decline marks it DECLINED.
+   */
+  answerHandover(input: AnswerHandoverInput): Promise<AnswerHandoverResult>;
 }
+
+/** MUT-834: a handover request (Q2 = B). */
+export interface RequestHandoverInput {
+  organizationId: string;
+  /** The main owner asking. */
+  actorId: string;
+  toUserId: string;
+  /** The receiver's app language: the request mail's. */
+  locale: UserLocale;
+  tokenDigest: string;
+  at: Date;
+  expiresAt: Date;
+  requestId: string | null;
+}
+
+export type RequestHandoverResult =
+  | { kind: 'created'; invite: OwnerInviteRecord }
+  | { kind: 'not_found' }
+  | { kind: 'handover_pending' }
+  | Extract<HandoverRefusal, { kind: 'managed_in_malafat' | 'not_co_ownable' | 'not_creator' | 'not_co_owner' }>;
+
+export interface AnswerHandoverInput {
+  by: { inviteId: string } | { tokenDigest: string };
+  userId: string;
+  answer: 'accept' | 'decline';
+  at: Date;
+  maxOwnedProfiles: number;
+  businessCap: number | null;
+  requestId: string | null;
+}
+
+export type AnswerHandoverResult =
+  | { kind: 'accepted'; invite: OwnerInviteRecord; organization: Organization; fromUserId: string }
+  /** The receiver already took this very request over: a retry answers as the first accept did. */
+  | { kind: 'already_accepted'; invite: OwnerInviteRecord }
+  | { kind: 'declined'; invite: OwnerInviteRecord }
+  /** Signed in as someone other than the co-owner asked. */
+  | { kind: 'not_target'; inviteEmail: string }
+  | OwnerInviteUnusable
+  | HandoverRefusal;
 
 // ---- MUT-433: per-user feature flags (ADR-196) -----------------------------
 
@@ -5083,6 +5224,14 @@ export interface ExpenseRecord {
   statementLinkConfirmId?: string | null;
   /** MUT-1135: "No receipt" (it leaves Needs receipt). Optional: absent reads false. */
   receiptWaived?: boolean;
+  /**
+   * MUT-307 (firm-books §5): only APPROVED rows count in money totals (`ExpenseFilter.approval`). Optional like the bill
+   * fields: absent reads APPROVED (a device's records never carry it). `rejectionReason` is set exactly when REJECTED.
+   */
+  approval?: ExpenseApproval;
+  decidedByUserId?: string | null;
+  decidedAt?: Date | null;
+  rejectionReason?: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -5116,10 +5265,23 @@ export interface CreateExpenseInput {
   occurredTime?: string | null;
   /** MUT-1135: set only by a statement Confirm (`bankStatementReads.confirm`). */
   statementConfirmId?: string | null;
+  /** MUT-307: approval.ts `initialApprovalFor` on every creation path; absent = APPROVED (bill postings, statements). */
+  approval?: ExpenseApproval;
+}
+
+/** MUT-307 (firm-books §5): an expense's approval. APPROVED is every row of a profile that doesn't require approval. */
+export type ExpenseApproval = 'APPROVED' | 'PENDING' | 'REJECTED';
+
+/** MUT-307: the approval columns a decision or a resubmit writes (approval.ts), through `expenses.update`. */
+export interface ExpenseApprovalPatch {
+  approval?: ExpenseApproval;
+  decidedByUserId?: string | null;
+  decidedAt?: Date | null;
+  rejectionReason?: string | null;
 }
 
 /** Absent key = unchanged; null = cleared. MUT-272: `currency` only ever arrives with `amountMinor` (`expensePatch`'s pair rule, ADR-096). */
-export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime'>>;
+export type UpdateExpensePatch = Partial<Pick<CreateExpenseInput, 'occurredOn' | 'amountMinor' | 'currency' | 'title' | 'vendor' | 'vendorId' | 'categoryId' | 'customerId' | 'projectId' | 'notes' | 'vatTreatment' | 'vatRateBasisPoints' | 'netMinor' | 'vatMinor' | 'allocationNumber' | 'occurredTime'>> & ExpenseApprovalPatch;
 
 // ---- MUT-254: vendors --------------------------------------------------------
 
@@ -5247,6 +5409,11 @@ export interface ExpenseFilter {
   withReceipt?: boolean;
   /** MUT-305 (O7): only expenses this person created. A firm SUBMITTER's reads always set it (firm-roles.ts `ownRowsView`). */
   createdByUserId?: string;
+  /**
+   * MUT-307 (firm-books §5.2): only rows in this approval state (a missing state reads APPROVED). Every money total
+   * passes APPROVED (approval.ts `COUNTED`); lists and row counts don't filter unless asked (the To approve queue).
+   */
+  approval?: ExpenseApproval;
 }
 
 /** MUT-305 (O7): a write or one-row read limited to the rows this person created; absent = any row of the profile. */
@@ -5673,6 +5840,8 @@ export interface ReceiptReadState {
   source?: ReceiptSource;
   /** MUT-1073: the forwarded email it was filed from; null for an upload. */
   inboundEmailId?: string | null;
+  /** MUT-1094: deleted by the books check; its file is kept until then (Undo). Never on the wire. */
+  purgeAfter?: Date | null;
 }
 
 /** MUT-1073 (epic MUT-1067): how a receipt arrived. */
@@ -6699,6 +6868,8 @@ export interface IssuingRepository {
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
+  /** MUT-1170: how many documents are dated `from`…`to` (both inclusive) and were issued at or before `issuedBy` (a period download's estimate). */
+  countInRange(organizationId: string, from: IsoDate, to: IsoDate, issuedBy: Date): Promise<number>;
   /** Records one produced copy and returns its index (0 = original); null for an unknown document. */
   recordCopy(organizationId: string, documentId: string, copy: { producedByUserId: string; channel: string; requestKey?: string | null }, at: Date): Promise<{ copyIndex: number } | null>;
   /** MUT-641: the signed original, or null until it was first produced. */
@@ -7235,6 +7406,9 @@ export interface BillFilter {
   dueOnOrBefore?: IsoDate;
   /** OPEN and due before this day (overdue as of it). */
   overdueAsOf?: IsoDate;
+  /** MUT-313: issued (`issueDate`) on or after / on or before this day (the VAT summary's invoice basis). */
+  issuedFrom?: IsoDate;
+  issuedTo?: IsoDate;
 }
 
 /** Soonest due first: (dueDate, id) ascending. */
@@ -7586,6 +7760,8 @@ export interface BankStatementReadRepository {
   create(input: CreateBankStatementReadInput): Promise<CreateBankStatementReadResult>;
   /** The profile's read, or null (another profile's is null too). */
   get(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
+  /** MUT-793: the profile's stored reads, newest first, at most `limit` (the portal's Statements list and Home group). */
+  listFor(organizationId: string, limit: number): Promise<BankStatementReadRecord[]>;
   /** The job's claim: a PENDING read whose lease is free gets one more attempt and a lease until `at + leaseMs`. */
   claim(id: string, at: Date, leaseMs: number): Promise<BankStatementReadClaim>;
   /** Adds a read window and moves `pagesDone`; the attempts, the lease and the give-up clock start over. */
@@ -7735,6 +7911,167 @@ export interface FxDailyRateRepository {
   get(date: string, base: string, quote: string): Promise<FxDailyRateRecord | null>;
   /** Insert or replace one (date, base, quote); the same published rate written twice changes nothing. */
   put(record: FxDailyRateRecord): Promise<void>;
+}
+
+// ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
+
+/** What one run reads of a profile (plan D2); snapshot.ts turns it into the engine's pure `Snapshot`. */
+export interface BooksCheckSnapshotRows {
+  /**
+   * Live READY receipts: every To-review one, every one created at or after `receiptsCreatedSince` (copies and pairs),
+   * and every one on an expense in the window (so an expense's receipts are all known).
+   */
+  receipts: ExpenseReceiptRecord[];
+  /** Live expenses dated on or after `expensesFrom`. */
+  expenses: ExpenseRecord[];
+  /** Live conversions dated on or after `conversionsFrom`. */
+  conversions: ConversionRecord[];
+  /** The profile's vendors, each with its names' keys. */
+  vendors: Array<{ id: string; registrationKey: string | null; lastCategoryId: string | null; nameKeys: string[] }>;
+}
+
+export interface BooksCheckSnapshotBounds {
+  expensesFrom: IsoDate;
+  conversionsFrom: IsoDate;
+  receiptsCreatedSince: Date;
+}
+
+export interface BooksCheckRunRecord {
+  id: string;
+  organizationId: string;
+  trigger: RunTrigger;
+  uploadBatchId: string | null;
+  status: RunStatus;
+  engineVersion: number;
+  /** Null while RUNNING, and on a FAILED run. */
+  counts: RunCounts | null;
+  startedAt: Date;
+  finishedAt: Date | null;
+  requestedByUserId: string | null;
+}
+
+export interface BooksCheckFindingRecord {
+  id: string;
+  runId: string;
+  organizationId: string;
+  rule: Rule;
+  confidence: Confidence;
+  subjectKey: string;
+  dataFingerprint: string;
+  subjectOn: IsoDate | null;
+  refs: FindingRefs;
+  action: FindingAction;
+  actionArgs: Finding['actionArgs'];
+  status: FindingStatus;
+  appliedAt: Date | null;
+  appliedByUserId: string | null;
+  fixAllId: string | null;
+}
+
+/** MUT-1094: one step an apply took, and what reverses it (`version` = the record's version right after the step). */
+export type BooksCheckUndoStep =
+  | { op: 'unfile'; receiptId: string; expenseId: string; version: number }
+  | { op: 'restoreReceipt'; receiptId: string; version: number }
+  | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }
+  | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> };
+
+export interface BooksCheckFixAllRecord {
+  id: string;
+  runId: string;
+  organizationId: string;
+  appliedByUserId: string | null;
+  appliedAt: Date;
+  undoneAt: Date | null;
+  findingIds: string[];
+}
+
+/** MUT-1094: a guarded write's outcome: done, the version moved (`stale`), or the row is gone or not in that state. */
+export type CheckWrite<T = { version: number }> = ({ kind: 'done' } & T) | { kind: 'stale' } | { kind: 'not_found' };
+
+export interface StartBooksCheckRunInput {
+  organizationId: string;
+  trigger: RunTrigger;
+  uploadBatchId: string | null;
+  engineVersion: number;
+  requestedByUserId: string | null;
+  startedAt: Date;
+}
+
+export interface BooksCheckRepository {
+  /** One profile's rows for a run, in a few indexed reads (no row per row). */
+  snapshot(organizationId: string, bounds: BooksCheckSnapshotBounds): Promise<BooksCheckSnapshotRows>;
+  /** The profile's dismissed subjects and the fingerprint each was dismissed at. */
+  dismissals(organizationId: string): Promise<Array<{ subjectKey: string; dataFingerprint: string }>>;
+  /**
+   * Begin a run, one at a time per profile (under the profile's advisory lock in Postgres): a RUNNING run started after
+   * `staleBefore` is returned as it is (`created: false`); an older RUNNING one is a run that died and becomes FAILED. With
+   * `uploadBatchId`, a run that batch already has (any status) is returned instead (one run per batch, unique index).
+   */
+  startRun(input: StartBooksCheckRunInput, staleBefore: Date): Promise<{ run: BooksCheckRunRecord; created: boolean }>;
+  /**
+   * In one transaction: the run's findings are inserted OPEN, the OPEN findings of the profile's earlier runs become
+   * STALE, and the run becomes DONE with its counts. Null when the run is not RUNNING (it was given up on meanwhile).
+   */
+  finishRun(runId: string, findings: readonly Finding[], counts: RunCounts, finishedAt: Date): Promise<BooksCheckRunRecord | null>;
+  /** RUNNING → FAILED; the profile's earlier findings stay as they were. */
+  failRun(runId: string, finishedAt: Date): Promise<void>;
+  /** The newest DONE run and its OPEN findings (by rule, then subjectKey); null before the first one. */
+  latest(organizationId: string): Promise<{ run: BooksCheckRunRecord; findings: BooksCheckFindingRecord[] } | null>;
+  /** The newest run of the profile in any status (a RUNNING one included), for "is one running". */
+  newestRun(organizationId: string): Promise<BooksCheckRunRecord | null>;
+  /** OPEN findings of the newest DONE run that name any of these receipts (the receipts' `checks`). */
+  openFindingsForReceipts(organizationId: string, receiptIds: readonly string[]): Promise<BooksCheckFindingRecord[]>;
+  /** MUT-1061: one run by id, on any profile (the job acts for no principal). */
+  getRun(runId: string): Promise<BooksCheckRunRecord | null>;
+  /** MUT-1061: every finding a run stored, whatever its status since (a batch's summary). */
+  findingsOfRun(organizationId: string, runId: string): Promise<BooksCheckFindingRecord[]>;
+  /** MUT-1061: the run an upload batch has, if any. */
+  runForBatch(organizationId: string, uploadBatchId: string): Promise<BooksCheckRunRecord | null>;
+  /**
+   * MUT-1061: an upload batch's live READY receipts and how many are still being read (`readStatus` or `aiReadStatus`
+   * PENDING) or ended FAILED. Ids sorted.
+   */
+  batchReceipts(organizationId: string, uploadBatchId: string): Promise<{ receiptIds: string[]; pending: number; failed: number }>;
+  /**
+   * MUT-1061: batches whose reads have all ended and that have no run yet: at least `minSize` live READY receipts with
+   * the same upload batch, the newest created at or after `since`, none PENDING. At most `limit`, oldest first. The
+   * sweep's way to close a batch a missed trigger left open.
+   */
+  settledBatchesWithoutRun(since: Date, minSize: number, limit: number): Promise<Array<{ organizationId: string; uploadBatchId: string }>>;
+
+  // ---- MUT-1094: apply, dismiss, Fix all, Undo ----
+  getFinding(organizationId: string, id: string): Promise<BooksCheckFindingRecord | null>;
+  /** The current versions of these live receipts and expenses (a deleted or missing one is absent), for the fingerprint. */
+  versionsOf(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[]): Promise<Array<{ id: string; version: number }>>;
+  /** OPEN → APPLIED with its undo steps (and its Fix all); false when it was no longer OPEN. */
+  markApplied(id: string, change: { at: Date; userId: string; inverse: BooksCheckUndoStep[]; fixAllId?: string | null }): Promise<boolean>;
+  /** Sets a status: OPEN → STALE or DISMISSED, APPLIED → UNDONE. False when the finding was not in `from`. */
+  setFindingStatus(id: string, from: 'OPEN' | 'APPLIED', to: 'STALE' | 'DISMISSED' | 'UNDONE'): Promise<boolean>;
+  /** Upsert the profile's dismissal of a subject at this fingerprint. */
+  dismiss(organizationId: string, subjectKey: string, dataFingerprint: string, userId: string, at: Date): Promise<void>;
+  /** The undo steps an applied finding stored (null before an apply). */
+  inverseOf(id: string): Promise<BooksCheckUndoStep[] | null>;
+  createFixAll(input: { runId: string; organizationId: string; userId: string; at: Date; findingIds: string[] }): Promise<BooksCheckFixAllRecord>;
+  getFixAll(organizationId: string, id: string): Promise<BooksCheckFixAllRecord | null>;
+  /** Sets `undoneAt` once; false when already undone. */
+  markFixAllUndone(id: string, at: Date): Promise<boolean>;
+  /** A receipt deleted by the books check: `deletedAt`, `purgeAfter` and version + 1, only at `expectedVersion`. */
+  deleteReceipt(organizationId: string, receiptId: string, expectedVersion: number, at: Date, purgeAfter: Date): Promise<CheckWrite>;
+  /** Undo of that: a deleted receipt whose file is still kept (`purgeAfter > at`) comes back, version + 1. */
+  restoreReceipt(organizationId: string, receiptId: string, expectedVersion: number, at: Date): Promise<CheckWrite | { kind: 'gone' }>;
+  /** Undo of a file: a FILED receipt on `expenseId` goes back To review, version + 1. */
+  unfileReceipt(organizationId: string, receiptId: string, expenseId: string, expectedVersion: number): Promise<CheckWrite>;
+  /**
+   * An extra expense the books check deleted: soft-deleted, version + 1, and its READY receipts back To review (each
+   * version + 1), only at `expectedVersion` and never one a bill posted (`posted`).
+   */
+  deleteExpense(organizationId: string, expenseId: string, expectedVersion: number, at: Date): Promise<CheckWrite<{ version: number; receipts: Array<{ id: string; version: number }> }> | { kind: 'posted' }>;
+  /** Undo of that: the expense comes back (version + 1) and the receipts it lost file onto it again while unchanged. */
+  restoreExpense(organizationId: string, expenseId: string, expectedVersion: number, receipts: ReadonlyArray<{ id: string; version: number }>, at: Date): Promise<CheckWrite>;
+  /** The daily prune: receipts whose kept file may go now. */
+  receiptsDuePurge(now: Date, limit: number): Promise<Array<{ id: string; storageKey: string }>>;
+  /** After the file went: `purgeAfter` cleared, so the receipt can no longer be restored. */
+  markReceiptPurged(id: string): Promise<void>;
 }
 
 // ---- MUT-1073 (epic MUT-1067, ADR-390): receipts by email, the intake ----
@@ -8322,7 +8659,25 @@ export interface PayrollRepository {
    */
   monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): Promise<Map<string, { active: number; withPayslip: number }>>;
   /** The profile's live employees whose ID digest is one of `digests`: id and digest only. */
-  employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>>;
+  employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>>;  /**
+   * MUT-1147 (ADR-396 d7): the retention sweep, on the unguarded store. Employees, live or already soft-deleted, whose end
+   * day is on or before `endedOnOrBefore` (an end day of null never is), oldest first, at most `limit`: ids only.
+   */
+  listPurgeable(input: { endedOnOrBefore: IsoDate; limit: number }): Promise<Array<{ id: string; organizationId: string }>>;
+  /**
+   * Step 1 of a purge, in one transaction that re-checks the end day (a re-hire that lands first wins): the employee is
+   * soft-deleted and their ID number's columns cleared, so nothing can reopen or change them. True when the employee is
+   * purgeable and claimed (also when an earlier run already claimed them); false when re-hired, ended later or gone.
+   */
+  claimForPurge(input: { organizationId: string; employeeId: string; endedOnOrBefore: IsoDate; at: Date }): Promise<boolean>;
+  /** The storage keys of every file row of the employee, soft-deleted ones included. */
+  listFileKeys(organizationId: string, employeeId: string): Promise<string[]>;
+  /**
+   * Step 3: after the objects are gone, one transaction deletes the employee row (items, upload links and payslips go with
+   * it), their file rows and writes `audit` once. Only a claimed employee whose end day is still old; null otherwise
+   * (nothing changes), so a repeat answers null.
+   */
+  purgeEmployee(input: { organizationId: string; employeeId: string; endedOnOrBefore: IsoDate; at: Date; audit: AuditEventInput }): Promise<{ files: number; payslips: number } | null>;
 }
 
 /** MUT-994 (ADR-396): one payslip filed for an employee and a month. Its id is its file's id. */

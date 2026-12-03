@@ -8,6 +8,8 @@ import { ProfileLogo } from '../../components/ProfileLogo';
 import { RowButton, RowGroup } from '../../components/YouRows';
 import { SharingEntryRow } from '../../components/SharingEntryRow';
 import { InvoicingEntryRow } from '../../components/InvoicingEntryRow';
+import { EmployeesEntryRow } from '../../components/EmployeesEntryRow';
+import { ScheduleEntryRow } from '../../components/ScheduleEntryRow';
 import { atProfileCap, canCreateProfile } from '../../data/profileRules';
 import { maySeeMembers } from '../../data/roleAccess';
 import { useMe } from '../../session/me';
@@ -83,8 +85,12 @@ export function YouProfiles({ active }: { active: HostedProfile | null }) {
       </RowGroup>
       {/* MUT-561: the open profile's Sharing page, for its owner on a server with accountant access */}
       {active && <SharingEntryRow profile={active} place="you" />}
+      {/* MUT-604: the open Business profile's accountant's schedule */}
+      {active && <ScheduleEntryRow profile={active} />}
       {/* MUT-646: the open profile's invoicing setup, where issuing is on for it */}
       {active && <InvoicingEntryRow profile={active} />}
+      {/* MUT-995: the open profile's Employees, for its owner where payroll is on */}
+      {active && <EmployeesEntryRow profile={active} />}
       {/* MUT-596: the open firm's members, read-only, when Malafat manages them */}
       {/* MUT-305: not for a firm submitter (the server answers 403) */}
       {active?.managedInMalafat && !local && maySeeMembers(active) && <MalafatMembersSection profileId={active.id} />}

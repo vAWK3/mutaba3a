@@ -5607,10 +5607,46 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/repositories/__tests__/store-contract-security.ts` (memory + Postgres): first/new/known, atomic counting under 12 parallel calls, unseen/seen/mailed, incident dedupe and close, coverage, prune.
 - `server/infrastructure/terraform/tests/security_alerts.tftest.hcl`, `auth_log.tftest.hcl` (sink enabled).
 
+## MUT-1094 — books check apply, Fix all, Undo (2026-12-03, run: memory + Postgres)
+- `server/src/books-check/__tests__/apply.test.ts`: the synthetic batch seeded into a store; Fix all (2 R1, 1 R2, 17 R5, nothing approved), Undo back to the same books; an edit after the check skips exactly that item (STALE); an edit after the fix leaves exactly that item not undone; UNDO_EXPIRED after 30 days; the prune keeps files inside the window, removes them after, and a purged copy can't come back; one finding: apply, re-apply STALE, Undo, dismiss holds on the next run; R6 delete-extra apply and Undo; OPEN_EXPENSE has no fix.
+- `store-contract-books-check.ts` (memory + Postgres): versioned delete/restore/unfile of receipts, delete/restore of an extra expense with its receipts relinked, applied findings' undo steps, Fix all rows, dismissal upserts.
+- `routes-books-check.test.ts`: apply with Idempotency-Key replay, 409 BOOKS_CHECK_STALE, Undo, Fix all and its Undo, 403 PLAN_REQUIRED with nextPlan, 404 while off. `routes-usage-prune.test.ts`: the new count.
+
+## MUT-1061 — books check after a batch finishes reading (2026-12-03, run: memory + Postgres)
+- `server/src/books-check/__tests__/batch.test.ts` (through the real reader): a batch of 3 with a failed read (one run after the last read; redelivered job runs nothing), a batch of 2 (never), two reads ending together (one run), an AI read pending (holds the batch; its end starts the run), the 30-minute give-up (the sweep fails the read and starts the run once), receipts with no batch, a dead queue (checked at once).
+- `store-contract-books-check.ts`: batch receipts and pending reads, a batch run beside a running one, settled batches without a run, findings of a run after a later run staled them.
+- `routes-books-check.test.ts`: `GET /v1/books-check/batches/{id}` (reading → done, 404), the job's OIDC, redelivery, 404 while off.
+
+## MUT-1060 — books check: engine, rules, stored report (2026-12-03, run: memory + Postgres)
+- `server/src/books-check/__tests__/engine.test.ts`: the synthetic نال batch (19/19 expenses found: 17 EXACT R5 via notes and a recorded conversion, the 153.03 slip SUGGESTED, the invoice + receipt pair as one EXACT R2; 2 R1 copies; 1 R3; nothing else), determinism under shuffled input, the hostile set (two same-day receipts, a 1% slip, FX-only, blank vendor, bill-posted, two candidates, dismissed then edited: no EXACT), rule cases R1/R2/R4/R6/R7, 5,000 expenses + 500 receipts under 3 s.
+- `server/src/books-check/__tests__/match.test.ts`: notes amounts, typing slips, document numbers, fingerprints.
+- `server/src/repositories/__tests__/store-contract-books-check.ts` (memory + Postgres): the snapshot window, one RUNNING run per profile and per batch, finish/stale/fail, receipts' open findings from the newest DONE run only. `migration-mut1060.test.ts` (files only).
+- `server/src/__tests__/routes-books-check.test.ts`: the switch (404, no Me field, no checks), full report and receipts' checks, 202 while running, month counts, counts-only for no plan and a running trial, SUBMITTER 403, logs without amounts or vendors.
+
 ## MUT-994 — payroll payslips and the desk's month status (2026-12-03)
 
 - `server/src/__tests__/routes-payroll-payslips.test.ts` (15): start, PUT, complete (audited with ids and the month, metered once, repeat changes nothing; BULK detail); replace keeps one live, earlier file kept and 404 to the owner; withdraw; month rules (not active, future, bad month); PDF ≤ 5 MB; cross-employee and document-kind files refused; owner and co-owner read and download (60 s, pinned generation, scan first) and every write is 403 NOT_ACCOUNTANT_ACTION; strangers and foreign payslips 404; desk counts across month boundaries (mid-month start, end on the month's first day and the day before, withdrawn ignored), own clients only, default month; match-ids scoping, 500 limit; flag off 404 before auth.
 - `repositories/__tests__/store-contract-payroll.ts` (memory and Postgres): supersede and keep, concurrent completes leave one live, month status, withdraw, digest match scoped to the profile, purge. `test:db` covers the partial unique index and the CHECK.
+
+## MUT-834 — Handover, server (2026-12-04, ADR-387 amendment) — run (memory + Postgres :54329)
+
+| Layer | File | Covers |
+|---|---|---|
+| Pure | `server/src/__tests__/handover-rules.test.ts` | refusal matrix (Malafat, personal, Personal type, operator firm, not main owner, not co-owner, self); PROFILE_LIMIT and PLAN_LIMIT at the boundary; request refusals; audit shape |
+| Store contract | `server/src/repositories/__tests__/store-contract-handover.ts` (memory + Postgres) | immediate handover, old main owner stays and may leave, counts move; refusals; caps; request → accept / decline / cancel / expire; only the receiver answers; removal ends the request; operator ends a pending one; purge reuses the writes; race of a handover, an invite accept and a removal (Postgres) |
+| Route | `server/src/__tests__/routes-handover.test.ts` | OWNER_INVITES off → 404 ×4; request (mail, row, `handoverOffers`), NOT_CREATOR / NOT_CO_OWNER / HANDOVER_PENDING, Idempotency replay; accept in app and by token (mismatch for others), decline, cancel, expiry, removal; PROFILE_LIMIT, PLAN_LIMIT on Starter; operator route + audit |
+| CLI | `server/src/scripts/__tests__/users-cli.test.ts` | `transfer-owner` |
+
+## MUT-1099 — Co-owners on the portal (2026-12-04) — unit run; QA specs written, not run
+
+| Layer | File | Covers |
+|---|---|---|
+| Rules | `src/hosted/data/__tests__/ownerInvites.test.ts` | ownersView by role and state (seats, closed rows, handover, off), refusal maps, Levantine day |
+| Page state | `src/hosted/pages/owner-invite/__tests__/ownerInviteState.test.ts` | every view, accept and signup refusals |
+| Page | `src/hosted/pages/owner-invite/__tests__/OwnerInvitePage.test.tsx` | signed out, signup, accept, decline, mismatch, already, ended, gone, handover PLAN_LIMIT |
+| Section | `src/hosted/components/__tests__/ProfileOwnersSection.test.tsx` | invite, refusal, seats line, cancel, closed rows, co-owner read-only, hand over (one, two), take-over card, flag off |
+| Release QA | `qa/specs/portal/profiles.spec.ts` | `@portal.profiles.co-owner-invite`, `-invite-cancel`, `-invite-accept`, `-invite-signup`, `-invite-wrong-account`, `-invite-ended`, `co-owner-handover` |
+
 
 ## MUT-1033 — the portal in Hebrew (2026-12-03)
 - `src/hosted/i18n/__tests__/parity.test.ts`: he/en parity (every key, same `{var}` names, plurals one/two/other, nothing empty) via `parityProblems(en, he, HEBREW)`; no Hebrew string without a Hebrew letter except names, units and codes that stay Latin.

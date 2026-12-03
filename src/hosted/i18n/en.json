@@ -964,7 +964,7 @@
       "owners": {
         "title": "Owners",
         "you": "You",
-        "creator": "Created this profile",
+        "creator": "Main owner",
         "addPartnerLead": "To add a partner,",
         "addPartnerLink": "write to us",
         "mailSubject": "Add a partner to {profile}",
@@ -983,17 +983,70 @@
         "leaving": "Leaving…",
         "removed": "{name} removed from {profile}",
         "left": "You left {profile}",
-        "creatorCannotLeave": "You can't leave a profile you created. Write to us to hand it over.",
-        "notCreator": "Only the person who created this profile can remove someone."
+        "creatorCannotLeave": "You're this profile's main owner. Hand it over to a co-owner first.",
+        "notCreator": "Only the person who created this profile can remove someone.",
+        "solo": "Only you own this profile.",
+        "invite": "Invite a partner",
+        "emailLabel": "Partner's email",
+        "send": "Send invitation",
+        "sending": "Sending…",
+        "sent": "Invitation sent to {email}",
+        "pending": "Pending · ends {date}",
+        "seats": "{n} of {limit} owners",
+        "cancel": "Cancel invitation",
+        "cancelAria": "Cancel the invitation to {email}",
+        "cancelTitle": "Cancel the invitation to {email}?",
+        "keep": "Keep",
+        "cancelling": "Cancelling…",
+        "cancelled": "Invitation cancelled",
+        "declinedRow": "Declined",
+        "endedRow": "Ended {date}",
+        "inviteAgain": "Invite again",
+        "dismiss": "Dismiss",
+        "dismissAria": "Dismiss {email}",
+        "errors": {
+          "email": "Enter a valid email.",
+          "self": "That's your own address.",
+          "addressRefused": "Use your partner's own address.",
+          "alreadyOwner": "{email} already owns this profile.",
+          "alreadyInvited": "This address already has an invitation.",
+          "otherRole": "This person already has another role on this profile.",
+          "disabled": "This account is disabled.",
+          "seatTaken": "This profile has all the owners it can.",
+          "notMainOwner": "Only the main owner can do this.",
+          "rateLimited": "Too many tries. Try again in a while.",
+          "generic": "Something went wrong. Try again."
+        },
+        "handover": {
+          "action": "Hand over",
+          "choose": "To whom?",
+          "title": "Hand over {profile} to {name}?",
+          "fact1": "{name} becomes the main owner.",
+          "fact2": "Billing moves to {name}.",
+          "confirm": "Hand over to {name}",
+          "waiting": "Handover to {name} · Waiting · ends {date}",
+          "cancel": "Cancel request",
+          "cancelTitle": "Cancel the handover request?",
+          "cancelled": "Request cancelled",
+          "declined": "{name} declined the handover",
+          "endsOnRemove": "The handover request ends."
+        },
+        "takeover": {
+          "title": "{name} asks you to take over {profile}",
+          "fact": "Billing moves to you.",
+          "accept": "Take over",
+          "accepting": "Taking over…",
+          "decline": "Decline",
+          "done": "You're now the main owner of {profile}",
+          "planLimit": "Your plan has room for {n} businesses.",
+          "plans": "Plans",
+          "profileLimit": "You already own as many profiles as one person can."
+        }
       },
       "shared": "Shared with {names}"
     },
     "usage": {
-      "title": "Share anonymous usage?",
-      "body": "Help us see which parts of MTB3A people use. Nothing you type is sent.",
-      "turnOn": "Share anonymous usage",
-      "decline": "Not now",
-      "toggle": "Share anonymous usage"
+      "toggle": "Share usage counts"
     },
     "receiptAi": {
       "toggle": "Read receipts with AI",
@@ -1309,7 +1362,9 @@
       "banner": {
         "text": "Firm features are on for {profile}.",
         "dismiss": "Dismiss"
-      }
+      },
+      "title": "Firm",
+      "sectionsLabel": "Firm sections"
     },
     "local": {
       "continueLead": "Or keep your records in this browser, without an account.",
@@ -2288,7 +2343,36 @@
         "firmsCount": "Firms · {count}",
         "you": "Your settings",
         "usage": "Usage",
-        "partners": "Partners"
+        "partners": "Partners",
+        "pilotEnding": "Pilot ending"
+      },
+      "pilotEnding": {
+        "listLabel": "Pilots ending",
+        "empty": "No pilots end in the next 30 days",
+        "daysLeft": "{count} days left",
+        "graceLeft": "Grace · {count} days left",
+        "paid": "Paid",
+        "mail": "Mailed: {stage}",
+        "pending": {
+          "capped": "mail waits",
+          "failed": "mail failed"
+        },
+        "plan": {
+          "solo": "Solo",
+          "business": "Business",
+          "firm": "Firm"
+        },
+        "transactions": "transactions",
+        "allocations": "allocation numbers",
+        "hours": "about {count} hours",
+        "minutes": "about {count} minutes",
+        "noRecap": "Nothing recorded",
+        "lastSignIn": "Last sign-in {time}",
+        "neverSignedIn": "Never signed in",
+        "coOwners": "Co-owners",
+        "whatsapp": "WhatsApp",
+        "copy": "Copy message",
+        "copied": "Copied"
       },
       "signups": {
         "listLabel": "Signups waiting for review",
@@ -2931,7 +3015,8 @@
       "views": {
         "label": "Show",
         "entries": "Entries",
-        "invoices": "Invoices"
+        "invoices": "Invoices",
+        "payroll": "Payroll"
       },
       "tabs": {
         "clients": "Clients",
@@ -3097,7 +3182,8 @@
       "sees": "Sees this profile’s expenses, income and receipts",
       "download": "Can download them for a period",
       "cannotChange": "Can’t add, change or delete anything",
-      "cannotSeeOther": "Doesn’t see your other profiles or your account"
+      "cannotSeeOther": "Doesn’t see your other profiles or your account",
+      "payroll": "Employees and payslips"
     },
     "sharing": {
       "title": "Sharing {profile}",
@@ -4229,7 +4315,8 @@
         "invoices": "Invoices",
         "status": "Status",
         "contact": "Contact",
-        "lastFiled": "Last filed"
+        "lastFiled": "Last filed",
+        "payslips": "Payslips {month}"
       },
       "next": {
         "newCode": "New code",
@@ -4348,7 +4435,8 @@
         "sent": "Sent all",
         "filed": "Filed"
       },
-      "viaLink": "Via your link"
+      "viaLink": "Via your link",
+      "payslipsLine": "Payslips {month}: {n} of {total}"
     },
     "accountantChannel": {
       "code": {
@@ -4936,6 +5024,26 @@
             "body": "Something is waiting in your books"
           }
         },
+        "streak": {
+          "v1": {
+            "title": {
+              "one": "{count} day in a row",
+              "other": "{count} days in a row"
+            },
+            "body": "Log today to continue it"
+          },
+          "v2": {
+            "title": "Your logging streak",
+            "body": {
+              "one": "{count} day · A receipt photo continues it",
+              "other": "{count} days · A receipt photo continues it"
+            }
+          },
+          "v3": {
+            "title": "Log something today",
+            "body": "One entry continues your streak"
+          }
+        },
         "actions": {
           "log": "Log",
           "nothingToday": "Nothing today",
@@ -4969,7 +5077,8 @@
           "receiptsRead": "Receipts to check",
           "bankTexts": "Bank texts",
           "quietDays": "Quiet days",
-          "owed": "Clients past due"
+          "owed": "Clients past due",
+          "streak": "Logging streak"
         },
         "bestTime": {
           "label": "Best time",
@@ -4984,7 +5093,8 @@
         "neverAsked": "Notifications aren’t on",
         "turnOn": "Turn on",
         "offline": "Offline",
-        "saveFailed": "Couldn’t save. Try again."
+        "saveFailed": "Couldn’t save. Try again.",
+        "tips": "Tips"
       }
     },
     "rhythm": {
@@ -4999,7 +5109,8 @@
       "row": "Accountant’s schedule",
       "value": "{rhythm} · by the {day}",
       "setBy": "Set by {accountant}",
-      "saveFailed": "Couldn’t save. Try again."
+      "saveFailed": "Couldn’t save. Try again.",
+      "accountant": "your accountant"
     },
     "period": {
       "closing": {
@@ -5126,7 +5237,8 @@
         "accountantNotices": "Accountant notices",
         "periodNotices": "Periods",
         "monthlySummary": "Monthly summary",
-        "dailyCheckin": "Daily check-in"
+        "dailyCheckin": "Daily check-in",
+        "pilotEnd": "Pilot ending"
       },
       "unsubscribed": "Unsubscribed",
       "turnBackOn": "Turn back on",
@@ -5168,7 +5280,31 @@
         "body": "Your books are at {host}"
       },
       "showMe": "Show me how",
-      "notNow": "Not now"
+      "notNow": "Not now",
+      "widgets": {
+        "title": "Log from your home screen",
+        "body": "Add the MTB3A widget, or ask Siri to log an expense"
+      },
+      "malafat": {
+        "title": "Legal work has its own place",
+        "body": "Malafat keeps files, deadlines and billing together"
+      },
+      "coOwners": {
+        "title": "Add a co-owner to this profile",
+        "body": "A partner sees it and manages it with you"
+      },
+      "taxAuthority": {
+        "title": "Connect the Tax Authority",
+        "body": "Connect once, then issue invoices from MTB3A"
+      },
+      "claude": {
+        "title": "Use MTB3A from Claude",
+        "body": "Connect Claude to ask about your books"
+      },
+      "invoicing": {
+        "title": "Issue your first invoice",
+        "body": "Invoicing is set up and ready"
+      }
     },
     "mailCategory": {
       "offAsk": "Turn off “{kind}”?",
@@ -5269,6 +5405,556 @@
       "unnamedProfile": "Your business",
       "changePassword": "Change password",
       "itWasMe": "It was me"
+    },
+    "statements": {
+      "tab": "Statements",
+      "title": "Statements",
+      "add": "Add statement",
+      "listLabel": "Statements",
+      "drop": "Drop a statement here",
+      "dropHint": "PDF · 20 pages max",
+      "chooseFile": "Choose file",
+      "uploading": "Uploading…",
+      "reading": "Reading…",
+      "pages": "{done} of {total} pages",
+      "kindCard": "Card ••{last4}",
+      "kindBank": "Account ••{last4}",
+      "untitled": "Statement",
+      "deletesOn": "Deleted on {date}",
+      "rowsToReview": {
+        "one": "{count} row to review",
+        "other": "{count} rows to review"
+      },
+      "confirmed": "Confirmed",
+      "failed": "Couldn't read",
+      "offline": "Offline",
+      "errors": {
+        "type": "{name} isn't a PDF",
+        "size": "{name} is over 10 MB",
+        "upload": "Couldn't upload {name}"
+      },
+      "sections": {
+        "decide": "To decide",
+        "add": "To add",
+        "inBooks": "Already in your books",
+        "skipped": "Skipped",
+        "unreadable": "Couldn't read"
+      },
+      "choice": {
+        "label": "Choice",
+        "expense": "Expense",
+        "income": "Income",
+        "link": "Link to existing",
+        "skip": "Skip"
+      },
+      "why": {
+        "sign": "In or out?",
+        "own": "Between your accounts",
+        "cardTotal": "Card total",
+        "dup": "Added from {month}'s statement",
+        "refund": "Refund",
+        "malafat": "Income comes from Malafat",
+        "match": "Same purchase"
+      },
+      "noClient": "No client",
+      "clientLabel": "Client",
+      "categoryLabel": "Category",
+      "noCategory": "No category",
+      "entryLabel": "Entry",
+      "descriptionLabel": "Description",
+      "dateLabel": "Date",
+      "moneyIn": "In",
+      "moneyOut": "Out",
+      "addByHand": "Add by hand",
+      "reviewLabel": "Statement rows",
+      "totalMismatch": "Rows read: {read} · Statement says {printed}",
+      "counts": "{e} expenses · {i} income · {l} linked · {s} skipped",
+      "confirm": "Confirm",
+      "confirmFailed": "Nothing was added. Try again.",
+      "doneTitle": "Done",
+      "fileDeleted": "The statement file is deleted.",
+      "undo": "Undo",
+      "undoTooLate": "Can't undo now",
+      "back": "Back to Statements",
+      "needsReceiptN": {
+        "one": "{count} needs a receipt",
+        "other": "{count} need a receipt"
+      },
+      "select": {
+        "all": "Select all",
+        "row": "Select row",
+        "count": "{count} selected"
+      },
+      "bulk": {
+        "choice": "Set choice",
+        "category": "Set category"
+      },
+      "failure": {
+        "title": "Couldn't read this statement",
+        "unreadable": "The file isn't clear",
+        "too_large": "More than 20 pages",
+        "too_many_rows": "More than 2,000 rows",
+        "generic": "Couldn't read the file",
+        "anotherFile": "Another file"
+      },
+      "gone": "Statement not found",
+      "homeToReview": {
+        "one": "Statement · {count} row to review",
+        "other": "Statement · {count} rows to review"
+      },
+      "needs": {
+        "tab": "Needs receipt",
+        "tabCount": "Needs receipt · {count}",
+        "title": "Needs receipt",
+        "empty": "Nothing needs a receipt.",
+        "invoiceTitle": "Needs invoice",
+        "attach": "Attach",
+        "noReceipt": "No receipt",
+        "attached": "Receipt attached",
+        "waived": "Marked No receipt",
+        "attachFailed": "Couldn't attach {name}",
+        "listLabel": "Entries from statements",
+        "fromStatement": "From statement",
+        "homeGroup": "Needs receipt · {count}",
+        "toReceived": "Open Received"
+      }
+    },
+    "consentAsk": {
+      "included": "Included",
+      "neverIncluded": "Never included",
+      "usage": {
+        "title": "Share usage counts?",
+        "taken1": "When you save something",
+        "taken2": "The entry's currency",
+        "taken3": "App version and language",
+        "taken4": "Device type and system",
+        "notTaken1": "Anything you type",
+        "notTaken2": "Amounts, names, contacts",
+        "notTaken3": "Your location",
+        "notTaken4": "Who you are",
+        "accept": "Share",
+        "decline": "Don't share"
+      }
+    },
+    "guestUpload": {
+      "hello": "Hi {firstName}",
+      "progress": "{n} of {total}",
+      "takePhoto": "Take a photo",
+      "chooseFile": "Choose a file",
+      "next": "Next",
+      "sending": "Sending",
+      "done": "Sent",
+      "dead": "This link has expired",
+      "loading": "Loading",
+      "retry": "Try again",
+      "unreachable": "Could not connect",
+      "errors": {
+        "type": "PDF, JPG, PNG or HEIC only",
+        "size": "File over 15 MB",
+        "failed": "Not sent"
+      }
+    },
+    "approval": {
+      "tab": "To approve",
+      "tabCount": "To approve · {count}",
+      "title": "To approve",
+      "waiting": "Waiting for approval",
+      "rejected": "Rejected",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reason": "Reason",
+      "saveRejection": "Save rejection",
+      "cancel": "Cancel",
+      "approvedLeft": {
+        "one": "Approved. {count} left.",
+        "other": "Approved. {count} left."
+      },
+      "rejectedLeft": {
+        "one": "Rejected. {count} left.",
+        "other": "Rejected. {count} left."
+      },
+      "empty": "Nothing to approve",
+      "rejectedBanner": "Rejected: {reason}",
+      "resubmit": "Resubmit",
+      "switch": "Approve submitters' expenses",
+      "refreshed": "Showing the latest",
+      "by": "{name}",
+      "home": {
+        "title": "Expenses to approve",
+        "seeAll": "expenses to approve",
+        "count": {
+          "one": "{count} expense",
+          "other": "{count} expenses"
+        }
+      },
+      "columns": {
+        "what": "What",
+        "who": "Who",
+        "date": "Date",
+        "amount": "Amount",
+        "actions": "Decision"
+      },
+      "reasonRequired": "Say why"
+    },
+    "close": {
+      "tab": "Month close",
+      "closeMonth": "Close {month}",
+      "closeAsk": "Close {month}?",
+      "closedFlash": "{month} closed",
+      "closed": "Closed",
+      "reopen": "Reopen",
+      "reason": "Reason",
+      "reopenMonth": "Reopen {month}",
+      "review": "Review",
+      "nothing": "Nothing to close yet",
+      "refused": "{month} is closed. Ask an owner to reopen it.",
+      "refusedOwner": "{month} is closed.",
+      "home": "{month} not closed",
+      "waiting": {
+        "one": "{count} waiting for approval",
+        "other": "{count} waiting for approval"
+      }
+    },
+    "employees": {
+      "title": "Employees",
+      "add": "Add employee",
+      "empty": "No employees yet",
+      "close": "Close",
+      "back": "Profiles",
+      "columns": {
+        "name": "Name",
+        "position": "Position",
+        "documents": "Documents",
+        "status": "Status"
+      },
+      "progress": "{n} of {total}",
+      "status": {
+        "active": "Active",
+        "left": "Left"
+      },
+      "newTitle": "New employee",
+      "parts": {
+        "label": "Employee parts",
+        "documents": "Documents",
+        "payslips": "Payslips",
+        "details": "Details"
+      },
+      "field": {
+        "firstName": "First name",
+        "lastName": "Last name",
+        "idNumber": "ID or passport number",
+        "position": "Position",
+        "startOn": "Start date",
+        "endOn": "End date"
+      },
+      "save": "Save",
+      "saved": "Saved",
+      "errors": {
+        "required": "Required",
+        "date": "Not a valid date",
+        "endBeforeStart": "Before the start date",
+        "idInvalid": "Not a valid number",
+        "idTaken": "Already used by another employee",
+        "unreachable": "Could not connect. Try again",
+        "refused": "Not saved",
+        "limit": "Employee limit reached",
+        "fileType": "PDF, JPG, PNG or HEIC only",
+        "fileSize": "File over 15 MB",
+        "payslipType": "PDF only",
+        "payslipSize": "File over 5 MB",
+        "payslipMonth": "Month not accepted"
+      },
+      "group": {
+        "start": "Start of job",
+        "leaving": "Leaving"
+      },
+      "item": {
+        "pending": "Missing",
+        "uploaded": "Received",
+        "confirmed": "Confirmed",
+        "na": "Not needed",
+        "checking": "Checking file",
+        "refused": "File refused",
+        "required": "Required"
+      },
+      "action": {
+        "upload": "Upload",
+        "replace": "Replace",
+        "view": "View",
+        "confirm": "Confirm",
+        "notNeeded": "Not needed",
+        "reopen": "Reopen"
+      },
+      "by": "Added by {name}",
+      "byAccountant": "Added by your accountant",
+      "link": {
+        "send": "Send upload link",
+        "new": "New link",
+        "field": "Upload link",
+        "share": "Share",
+        "live": "Link active until {date}",
+        "expired": "Link expired",
+        "revoke": "Revoke link",
+        "revoked": "Link revoked"
+      },
+      "payslips": {
+        "empty": "No payslips yet",
+        "download": "Download",
+        "checking": "Checking file",
+        "upload": "Upload payslip",
+        "withdraw": "Withdraw",
+        "month": "Month"
+      },
+      "payroll": {
+        "tab": "Payroll",
+        "month": "Month",
+        "monthPrev": "Previous month",
+        "monthNext": "Next month",
+        "count": "{n} of {total}",
+        "filed": "Filed",
+        "missing": "Missing",
+        "notActive": "Not employed",
+        "empty": "No employees yet"
+      }
+    },
+    "ownerInvite": {
+      "checking": "Opening the invitation…",
+      "invited": "{inviter} invited you to {profile}",
+      "handoverInvited": "{inviter} asks you to take over {profile}",
+      "forAddress": "For {masked} · ends {date}",
+      "signIn": "Sign in to accept",
+      "create": "Create an account",
+      "createJoin": "Create account and join",
+      "nameLabel": "Your name",
+      "passwordLabel": "Password",
+      "title": "Join {profile}?",
+      "handoverTitle": "Take over {profile}?",
+      "handoverFact": "Billing moves to you.",
+      "signedInAs": "Signed in as {email}.",
+      "accept": "Accept",
+      "takeOver": "Take over",
+      "decline": "Decline",
+      "accepting": "Accepting…",
+      "declined": "Invitation declined",
+      "mismatchTitle": "This invitation was sent to another address",
+      "mismatchBody": "Sent to {masked}. You're signed in as {email}.",
+      "signOut": "Sign out and use another account",
+      "back": "Back to MTB3A",
+      "alreadyTitle": "You already own {profile}",
+      "endedTitle": "This invitation has ended",
+      "goneTitle": "This invitation is no longer available",
+      "askAgain": "Ask {inviter} for a new one.",
+      "askAgainNoName": "Ask for a new one.",
+      "failed": "Couldn't open the invitation.",
+      "retry": "Try again",
+      "exists": "This address already has an account. Sign in to accept.",
+      "planLimit": "Your plan has room for {n} businesses.",
+      "plans": "Plans",
+      "profileLimit": "You already own as many profiles as one person can."
+    },
+    "msg": {
+      "title": "Messages",
+      "tabs": {
+        "scheduled": "Scheduled",
+        "sent": "Sent",
+        "templates": "Templates"
+      },
+      "tpl": {
+        "mine": "My templates",
+        "ready": "Ready-made",
+        "new": "New message",
+        "use": "Use",
+        "copy": "Copy",
+        "edit": "Edit",
+        "archive": "Archive",
+        "empty": "No messages yet",
+        "copyReady": "Copy a ready-made message",
+        "edited": "Edited {date}",
+        "version": "Version {n}",
+        "loadFailed": "Couldn't load",
+        "retry": "Retry",
+        "archiveFailed": "Couldn't archive",
+        "archiveConfirm": "Archive this message?"
+      },
+      "ed": {
+        "name": "Name",
+        "insert": "Insert",
+        "body": "Text",
+        "preview": "Preview",
+        "previewFor": "For client",
+        "noClient": "Choose a client",
+        "missing": "{n} missing",
+        "save": "Save",
+        "saved": "Saved",
+        "failed": "Couldn't save",
+        "stale": "Changed in another window",
+        "reload": "Reload",
+        "noAmounts": "No amounts",
+        "tooLong": "Text is too long",
+        "needText": "Write some text"
+      },
+      "lang": {
+        "ar": "العربية",
+        "en": "English",
+        "he": "עברית"
+      },
+      "var": {
+        "clientName": "Client name",
+        "businessName": "Business name",
+        "accountantName": "Accountant name",
+        "officeName": "Office name",
+        "vatPeriod": "VAT period",
+        "vatDueDate": "VAT due date"
+      },
+      "send": {
+        "cta": "Send a message",
+        "step": "Step {n} of 4",
+        "write": "Write a message",
+        "back": "Back",
+        "next": "Next",
+        "close": "Close",
+        "now": "Send now",
+        "schedule": "Schedule",
+        "day": "Day",
+        "time": "Time",
+        "button": "Send to {n} clients",
+        "scheduleButton": "Schedule for {n} clients",
+        "nobody": "No one to send to",
+        "failed": "Not sent. Try again",
+        "limit": "This month's message limit reached: {n} of {cap}",
+        "rate": "Too many sends today",
+        "timeBad": "Choose another time"
+      },
+      "step": {
+        "1": "Message",
+        "2": "Who",
+        "3": "Check",
+        "4": "Send"
+      },
+      "who": {
+        "all": "All clients",
+        "pick": "Choose clients",
+        "period": "By VAT period",
+        "noReceipts": "Haven't sent receipts",
+        "count": "Clients: {n}",
+        "none": "No clients here",
+        "kind": {
+          "MONTHLY": "Monthly",
+          "BIMONTHLY": "Every two months",
+          "YEARLY": "Yearly"
+        }
+      },
+      "check": {
+        "missing": "Missing details",
+        "leaveOut": "Leave out",
+        "sendAnyway": "Send anyway",
+        "capUse": "{n} of {cap} this month",
+        "today": "Already messaged today",
+        "week": "Already messaged this week",
+        "channels": "App {app} · Notification {push} · Email {email}",
+        "changed": "The count changed",
+        "of": "{n} / {total}",
+        "prev": "Previous",
+        "nextClient": "Next"
+      },
+      "sent": {
+        "empty": "No messages sent yet"
+      },
+      "scheduled": {
+        "empty": "No scheduled messages"
+      },
+      "list": {
+        "clients": "Clients: {n}"
+      },
+      "cancel": {
+        "action": "Cancel send",
+        "confirm": "Cancel this send?",
+        "keep": "Keep",
+        "failed": "Couldn't cancel"
+      },
+      "status": {
+        "PENDING": "Pending",
+        "SENT": "Sent",
+        "FAILED": "Failed",
+        "SKIPPED": "Skipped",
+        "CANCELLED": "Cancelled",
+        "SENDING": "Sending"
+      },
+      "detail": {
+        "read": "Read",
+        "retry": "Retry",
+        "retryFailed": "Couldn't retry"
+      },
+      "channel": {
+        "app": "App",
+        "push": "Notification",
+        "email": "Email",
+        "whatsapp": "WhatsApp"
+      },
+      "reason": {
+        "MUTED": "Muted",
+        "NO_DEVICE": "No device",
+        "NO_EMAIL": "No email",
+        "HAS_PUSH": "Notified",
+        "MAIL_OFF": "Email off",
+        "INACTIVE": "Inactive",
+        "GRANT_ENDED": "No longer shared",
+        "SUPPRESSED": "Email bounced",
+        "PROVIDER_ERROR": "Send error",
+        "INTERRUPTED": "Interrupted",
+        "QUIET_HOURS_DEFERRED": "At 08:30"
+      },
+      "client": {
+        "title": "From your accountant",
+        "empty": "No messages from your accountant",
+        "unread": "Unread",
+        "more": "More",
+        "back": "Messages",
+        "mute": "Email and WhatsApp",
+        "mutes": "Accountant messages",
+        "loadFailed": "Couldn't load",
+        "gone": "Message not found"
+      },
+      "mailOff": {
+        "ask": "Stop emails from {name}?",
+        "stop": "Stop these emails",
+        "done": "Emails from {name} stopped",
+        "on": "Turn back on",
+        "onDone": "Emails from {name} are back on",
+        "broken": "This link no longer works"
+      }
+    },
+    "vatSummary": {
+      "tab": "VAT",
+      "title": "VAT for your accountant",
+      "onSales": "On sales",
+      "onPurchases": "On purchases",
+      "difference": "Difference",
+      "noVat": {
+        "one": "{count} with no VAT recorded",
+        "other": "{count} with no VAT recorded"
+      },
+      "waiting": {
+        "one": "{count} waiting for approval",
+        "other": "{count} waiting for approval"
+      },
+      "closed": "Closed",
+      "mayChange": "May still change",
+      "empty": "No VAT in this period",
+      "rows": "Rows",
+      "net": "Net",
+      "vat": "VAT",
+      "matter": "Matter",
+      "previous": "Previous period",
+      "next": "Next period",
+      "loadMore": "Show more",
+      "date": "Date",
+      "party": "Client or vendor",
+      "amount": "Amount",
+      "sideLabel": "Rows behind",
+      "sales": "Sales",
+      "purchases": "Purchases",
+      "noVatTab": "No VAT recorded"
     }
   }
 }

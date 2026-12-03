@@ -125,7 +125,9 @@ describe('payroll access matrix (ADR-395)', () => {
     expect(ACCOUNTANT_DOMAINS.has('payroll' as never)).toBe(false);
     expect(accountantScopes().some((s) => s.startsWith('payroll'))).toBe(false);
     // MUT-993: the token lookup is the public routes' own, beneath the guard: refused under every guard ('operator').
-    for (const [method, access] of Object.entries(STORE_ACCESS.payroll)) expect(`${method}:${String(access)}`).toBe(`${method}:${method === 'findUploadLinkByDigest' ? 'operator' : 'sessionOnly'}`);
+    // MUT-1147: the retention sweep's four are a job beneath the guard, refused under every guard too.
+    const OPERATOR = new Set(['findUploadLinkByDigest', 'listPurgeable', 'claimForPurge', 'listFileKeys', 'purgeEmployee']);
+    for (const [method, access] of Object.entries(STORE_ACCESS.payroll)) expect(`${method}:${String(access)}`).toBe(`${method}:${OPERATOR.has(method) ? 'operator' : 'sessionOnly'}`);
   });
 
   it('a personal profile is 404 through both doors, even to its owner', async () => {

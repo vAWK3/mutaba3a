@@ -79,6 +79,8 @@ function harness() {
     receiptsLibrary: true,
     // MUT-314: period downloads (their mint is a session read).
     periodDownloads: true,
+    // MUT-1060: the books check's two session reads (latest, counts).
+    booksCheck: { fx: null },
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, base, calls, clock };
@@ -165,7 +167,7 @@ const isWrite = (a: MethodAccess | undefined) => typeof a === 'object' && 'write
 const writes = (calls: Call[]) => calls.filter((c) => isWrite(accessOf(c))).map((c) => `${c.repo}.${c.method}`);
 
 /** Reads that refuse a request without these query parameters (MUT-478: a statement is in one currency). */
-const REQUIRED_QUERY: Record<string, string> = { '/v1/customers/:customerId/statement': '?currency=ILS', '/v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10', '/v1/issuing/uniform-file': '?from=2026-10-01&to=2026-10-31' };
+const REQUIRED_QUERY: Record<string, string> = { '/v1/customers/:customerId/statement': '?currency=ILS', '/v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10', '/v1/issuing/uniform-file': '?from=2026-10-01&to=2026-10-31', '/v1/books-check/counts': '?month=2026-10', '/v1/summaries/vat': '?from=2026-10-01&to=2026-10-31', '/v1/summaries/vat/rows': '?from=2026-10-01&to=2026-10-31&currency=ILS&side=output' };
 
 function send(h: Harness, op: Operation, headers: Record<string, string>, ids: Record<string, string> = {}) {
   const path = op.path.replace(/:([A-Za-z]+)/g, (_m, name: string) => ids[name] ?? PLACEHOLDER) + (REQUIRED_QUERY[op.path] ?? '');
@@ -187,8 +189,8 @@ describe('every route sits inside the matrix', () => {
     // the customer statement (MUT-478), the period totals (MUT-483), one profile's feed (MUT-575) and the period
     // download's mint (MUT-314), an expense's move preview (MUT-589), and the 5 issuing reads (MUT-568) the PDF view (MUT-640), the business lookup (MUT-642),
     // the invoicing setup and its logo (MUT-646), the styles list (MUT-570), the Tax Authority connection's status (MUT-571),
-    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables).
-    expect(SESSION_READS.length).toBe(65);
+    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables), and the books check's 3 (MUT-1060: latest, counts; MUT-1061: a batch's summary), and the VAT summary's two (MUT-313).
+    expect(SESSION_READS.length).toBe(70);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -464,4 +466,17 @@ describe('switching profiles never leaks one profile’s figures into another (a
       }
     },
   );
+
+  it('MUT-1170: a documents mint writes nothing, and the other profile’s organization id never reaches the store', async () => {
+    for (const [mine, theirs] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      h.calls.length = 0;
+      const res = await h.app.request('/v1/period-downloads/ticket?type=documents&from=2026-10&to=2026-10', { headers: as(mine.org.id) });
+      expect(res.status).toBe(200);
+      expect(writes(h.calls)).toEqual([]);
+      expect(h.calls.filter((call) => bigintSafe(call.args).includes(theirs.org.id)).map((call) => `${call.repo}.${call.method}`)).toEqual([]);
+    }
+  });
 });

@@ -294,5 +294,49 @@ export function describeLedgerStorePayrollContract(name: string, makeStore: () =
       expect(await store.payroll.listLivePayslips(organization.id, e.employee.id)).toEqual([]);
       expect(await store.payroll.getPayslip(organization.id, slipId)).toBeNull();
     });
+
+    it('the retention sweep (MUT-1147): lists by end day, claims under a re-check, purges rows and files, audits once', async () => {
+      const store = await makeStore();
+      const { user, organization } = await owner(store);
+      const org = organization.id;
+      const old = await employee(store, org, user.id, { endOn: '2018-05-31' });
+      const edge = await employee(store, org, user.id, { endOn: '2019-11-06' });
+      const later = await employee(store, org, user.id, { endOn: '2019-11-07' });
+      const current = await employee(store, org, user.id);
+      if (old.kind !== 'ok' || edge.kind !== 'ok' || later.kind !== 'ok' || current.kind !== 'ok') throw new Error('employees');
+      const cutoff = '2019-11-06';
+
+      // Listed oldest end day first, the cutoff day included, a null or later end day never.
+      const listed = (await store.payroll.listPurgeable({ endedOnOrBefore: cutoff, limit: 10 })).filter((e) => e.organizationId === org);
+      expect(listed.map((e) => e.id)).toEqual([old.employee.id, edge.employee.id]);
+      expect((await store.payroll.listPurgeable({ endedOnOrBefore: cutoff, limit: 1 })).length).toBe(1);
+
+      // Claiming soft-deletes (and is safe to repeat); a later end day or none is never claimed.
+      const file = await fileOn(store, org, old.employee.id);
+      expect(await store.payroll.listFileKeys(org, old.employee.id)).toEqual([file.storageKey]);
+      expect(await store.payroll.claimForPurge({ organizationId: org, employeeId: old.employee.id, endedOnOrBefore: cutoff, at: plus(1) })).toBe(true);
+      expect(await store.payroll.getEmployee(org, old.employee.id)).toBeNull();
+      expect(await store.payroll.claimForPurge({ organizationId: org, employeeId: old.employee.id, endedOnOrBefore: cutoff, at: plus(2) })).toBe(true);
+      expect(await store.payroll.claimForPurge({ organizationId: org, employeeId: later.employee.id, endedOnOrBefore: cutoff, at: plus(3) })).toBe(false);
+      expect(await store.payroll.claimForPurge({ organizationId: org, employeeId: current.employee.id, endedOnOrBefore: cutoff, at: plus(3) })).toBe(false);
+
+      // A re-hire that lands before the claim wins: nothing is claimed, nothing purged.
+      const rehired = await store.payroll.updateEmployee({ organizationId: org, employeeId: edge.employee.id, patch: { endOn: null }, addItems: [], at: plus(4), audit: [] });
+      expect(rehired.kind).toBe('ok');
+      expect(await store.payroll.claimForPurge({ organizationId: org, employeeId: edge.employee.id, endedOnOrBefore: cutoff, at: plus(5) })).toBe(false);
+      const purge = (employeeId: string) => store.payroll.purgeEmployee({ organizationId: org, employeeId, endedOnOrBefore: cutoff, at: plus(6), audit: { organizationId: org, actorType: 'SYSTEM', actorId: null, action: 'payroll.employee.purged', entityType: 'employee', entityId: employeeId, metadata: { retentionYears: 7 }, requestId: null } });
+      expect(await purge(edge.employee.id)).toBeNull();
+      expect(await purge(later.employee.id)).toBeNull();
+
+      // Purging deletes the rows, the items and the files, writes one audit row, and a repeat does nothing.
+      expect(await purge(old.employee.id)).toEqual({ files: 1, payslips: 0 });
+      expect(await purge(old.employee.id)).toBeNull();
+      expect(await store.payroll.listItems(org, old.employee.id)).toEqual([]);
+      expect(await store.payroll.getFile(org, file.id)).toBeNull();
+      expect(await store.payroll.listFileKeys(org, old.employee.id)).toEqual([]);
+      expect((await store.audit.listByOrganization(org, 100)).filter((e) => e.action === 'payroll.employee.purged').map((e) => e.entityId)).toEqual([old.employee.id]);
+      expect(await store.payroll.getEmployee(org, edge.employee.id)).not.toBeNull();
+      expect(await store.payroll.listItems(org, later.employee.id)).not.toEqual([]);
+    });
   });
 }

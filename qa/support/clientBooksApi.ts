@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
 import { OFFICE_A, QA_TERMS_VERSION, meBody, office, openSignedInPortal, type StubProfile, type StubRoles } from './portal';
 import { STORAGE } from './portalApi';
+import type { MessagesStub } from './messagesStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -78,6 +79,8 @@ export interface StubClient {
   receiptsCantClaim?: number;
   /** The issued invoices the owner's `invoicing` feature lets the accountant read; absent = the read answers 404. */
   invoices?: StubInvoice[];
+  /** MUT-799: a firm client's payables as GET /v1/summaries/payables answers; absent = 409 (not a firm). */
+  payables?: { currency: string; outstanding: string; overdue: string }[];
 }
 
 export const RANA: StubClient = { profileId: STUDIO, name: 'Studio', ownerName: 'Rana Haddad', status: 'active', entriesThisMonth: 23, lastActivityAt: ago(0), ownerEmail: 'rana@studio.example', invoicesSince: 4, receiptsSince: 23 };
@@ -154,6 +157,12 @@ export interface ClientBooksOptions {
    * desk spec assumes; a client-book grant alone (`accountant: false`) opens no desk, corner or plan offer.
    */
   roles?: StubRoles;
+  /** MUT-982/983/984: the accountant message routes (qa/support/messagesStub.ts); absent = the switch is off and they answer 404. */
+  messages?: MessagesStub;
+  /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
+  features?: string[];
+  /** MUT-996: another stub's routes (qa/support/payrollApi.ts) answered before this one's; null = not theirs. */
+  extend?: (method: string, path: string, url: URL, body: Record<string, unknown> | null) => { status: number; contentType?: string; body: string } | null;
 }
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -207,14 +216,14 @@ export class ClientBooksApi {
     const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
       ...base,
-      user: { ...base.user, phone: this.ownPhone },
+      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}) },
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };
   }
 
   private ticket(type: string) {
-    return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'receipts.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024 } });
+    return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'receipts.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024 }, issued: 0 });
   }
 
   /** GET /v1/clients: the book with its activity, contact, last filed period and the counts since it. */
@@ -263,6 +272,10 @@ export class ClientBooksApi {
 
   private answer(method: string, path: string, url: URL, body: Record<string, unknown> | null, headers: Record<string, string>, language: 'en' | 'ar') {
     const key = `${method} ${path}`;
+    if (key !== 'GET /v1/me') {
+      const extended = this.options.extend?.(method, path, url, body);
+      if (extended) return extended;
+    }
     if (key === 'GET /v1/me') return this.signedIn ? json(this.me(language)) : error(401, 'UNAUTHENTICATED');
     if (key === 'GET /v1/billing') {
       const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 } } : {};
@@ -293,6 +306,16 @@ export class ClientBooksApi {
       this.signedIn = true;
       return json(this.me(language));
     }
+    // MUT-984: the email's mute page (public); 404 while no stub is mounted
+    if (key === 'POST /v1/mail-preferences/accountant-messages') return this.options.messages ? this.options.messages.byLink(body) : error(404, 'NOT_FOUND');
+    // MUT-982/983/984: accountant messages; 404 while no stub is mounted (ACCOUNTANT_MESSAGES off)
+    if (path.startsWith('/v1/clients/message') || path.startsWith('/v1/me/accountant-message') || path === '/v1/clients/messages' || path.startsWith('/v1/clients/messages/')) {
+      const stub = this.options.messages;
+      if (!stub) return error(404, 'NOT_FOUND');
+      if (method === 'PUT') stub.noteMute(body?.muted === true);
+      const active = this.clients.filter((c) => c.status === 'active').map((c) => c.profileId);
+      return stub.answer(method, path, body, headers, active) ?? stub.more(method, path, url.searchParams.get('state')) ?? error(404, 'NOT_FOUND');
+    }
     // MUT-768: the accountant's customers
     if (path.startsWith('/v1/accountant/customers')) return this.customerRoute(method, path, body);
     // MUT-783: the desk's VAT periods
@@ -319,11 +342,20 @@ export class ClientBooksApi {
       const one = client.invoices.find((i) => i.id === path.split('/').at(-1));
       return one ? json(full(one)) : error(404, 'NOT_FOUND');
     }
+    // MUT-799 (TD-390): a firm client's payables, read through that client's profile; 409 where the profile is not a firm
+    if (method === 'GET' && path === '/v1/summaries/payables' && headers['x-mutaba3a-profile'] !== OFFICE_A) {
+      const client = this.clients.find((c) => c.profileId === headers['x-mutaba3a-profile']);
+      if (!client?.payables) return error(409, 'CONFLICT');
+      const zero = (currency: string) => (currency === 'JOD' ? '0.000' : '0.00');
+      return json({ asOf: thisMonthDay(28), currencies: client.payables.map((b) => ({ ...b, openBills: 1, overdueBills: b.overdue === zero(b.currency) ? 0 : 1, aging: { notDue: zero(b.currency), days1To30: b.overdue, days31To60: zero(b.currency), days60Plus: zero(b.currency) } })) });
+    }
     if (method === 'DELETE' && path.startsWith('/v1/clients/')) {
       const id = path.split('/').at(-1);
       this.clients = this.clients.filter((c) => c.profileId !== id);
       return { status: 204, body: '' };
     }
+    // The phone reminders and mail groups on You › Notifications read these; this stub has none, so the group stays hidden (not an empty answer it would render).
+    if (['GET /v1/me/reminders', 'GET /v1/me/reminders/daily-checkin', 'GET /v1/me/mail-prefs', 'GET /v1/me/get-started'].includes(key)) return error(404, 'NOT_FOUND');
     const profile = headers['x-mutaba3a-profile'];
     if (profile && profile !== OFFICE_A) return this.clientRead(key, url, profile);
     // A share link's visitor

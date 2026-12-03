@@ -1,0 +1,105 @@
+import type { BillRecord, ExpenseRecord, ReceivableRecord } from '../repositories/ports.js';
+import { isClosedDate } from '../close/period.js';
+import type { IsoDate } from '../dates.js';
+
+/**
+ * MUT-313 (firm-books §7, D9, D11): the VAT summary for the accountant. Invoice basis, per currency, never summed:
+ *  - output (on sales): the VAT on receivables posted in the period;
+ *  - input (on purchases): the VAT on bills by issue date, plus the VAT on APPROVED expenses that no bill payment posted
+ *    (a bill's payment posts an expense for the same money; counting both would count a paid bill's VAT twice);
+ *  - unrecorded: a bill or an expense counted in a period that has no VAT recorded (treatment unknown), listed apart;
+ *  - difference: output minus input.
+ * Deleted, reversed (a reversed payment deletes the expense it posted), PENDING and REJECTED rows never reach here: the
+ * route reads through the stores' own filters. The summary is a figure for the accountant, never a return.
+ */
+
+export type VatSide = 'output' | 'input' | 'unrecorded';
+export type VatRowKind = 'receivable' | 'bill' | 'expense';
+
+export interface VatRow {
+  kind: VatRowKind;
+  id: string;
+  side: VatSide;
+  date: IsoDate;
+  currency: string;
+  netMinor: bigint | null;
+  vatMinor: bigint | null;
+  grossMinor: bigint;
+  title: string | null;
+  /** The vendor as typed (a bill or an expense); null for a receivable. */
+  vendor: string | null;
+  customerId: string | null;
+  projectId: string | null;
+}
+
+export interface VatBlock {
+  currency: string;
+  outputVatMinor: bigint;
+  inputVatMinor: bigint;
+  differenceMinor: bigint;
+  unrecordedCount: number;
+}
+
+export interface VatSources {
+  receivables: readonly ReceivableRecord[];
+  bills: readonly BillRecord[];
+  /** APPROVED expenses of the period (the route filters); bill-posted ones are dropped here. */
+  expenses: readonly ExpenseRecord[];
+}
+
+export function vatRowsOf({ receivables, bills, expenses }: VatSources): VatRow[] {
+  const rows: VatRow[] = [];
+  for (const r of receivables) {
+    rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, grossMinor: r.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
+  }
+  for (const b of bills) {
+    const recorded = b.vatTreatment !== null && b.vatMinor !== null;
+    rows.push({ kind: 'bill', id: b.id, side: recorded ? 'input' : 'unrecorded', date: b.issueDate, currency: b.currency, netMinor: b.netMinor, vatMinor: b.vatMinor, grossMinor: b.grossMinor, title: b.title, vendor: b.vendor, customerId: null, projectId: null });
+  }
+  for (const e of expenses) {
+    if (e.billPaymentId) continue;
+    const recorded = e.vatTreatment !== null && e.vatMinor !== null;
+    rows.push({ kind: 'expense', id: e.id, side: recorded ? 'input' : 'unrecorded', date: e.occurredOn, currency: e.currency, netMinor: e.netMinor, vatMinor: e.vatMinor, grossMinor: e.amountMinor, title: e.title, vendor: e.vendor, customerId: e.customerId, projectId: e.projectId });
+  }
+  return rows;
+}
+
+/** One block per currency that has a row, sorted by code. */
+export function vatBlocks(rows: readonly VatRow[]): VatBlock[] {
+  const blocks = new Map<string, VatBlock>();
+  for (const row of rows) {
+    const block = blocks.get(row.currency) ?? { currency: row.currency, outputVatMinor: 0n, inputVatMinor: 0n, differenceMinor: 0n, unrecordedCount: 0 };
+    if (row.side === 'output') block.outputVatMinor += row.vatMinor ?? 0n;
+    else if (row.side === 'input') block.inputVatMinor += row.vatMinor ?? 0n;
+    else block.unrecordedCount += 1;
+    blocks.set(row.currency, block);
+  }
+  return [...blocks.values()].map((b) => ({ ...b, differenceMinor: b.outputVatMinor - b.inputVatMinor })).sort((a, b) => (a.currency < b.currency ? -1 : 1));
+}
+
+/** Newest first; the kind and id keep the order total, so a cursor is exact. */
+export function compareVatRows(a: VatRow, b: VatRow): number {
+  if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+  if (a.kind !== b.kind) return a.kind < b.kind ? 1 : -1;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+export const vatCursorOf = (row: Pick<VatRow, 'date' | 'kind' | 'id'>): string => Buffer.from(`${row.date}|${row.kind}|${row.id}`).toString('base64url');
+
+/** The rows after `cursor` (a row the list ended on); an unreadable cursor starts from the top. */
+export function pageVatRows(sorted: readonly VatRow[], cursor: string | undefined, limit: number): { items: VatRow[]; nextCursor: string | null } {
+  let start = 0;
+  if (cursor) {
+    const [date, kind, id] = Buffer.from(cursor, 'base64url').toString().split('|');
+    if (date && kind && id) start = sorted.findIndex((r) => compareVatRows(r, { date, kind, id } as VatRow) > 0);
+    if (start < 0) start = sorted.length;
+  }
+  const items = sorted.slice(start, start + limit);
+  const last = items[items.length - 1];
+  return { items, nextCursor: last && start + limit < sorted.length ? vatCursorOf(last) : null };
+}
+
+/** D11: every month of the period is closed (the watermark reaches the period's last day). */
+export function periodClosed(closedThrough: string | null | undefined, to: IsoDate): boolean {
+  return isClosedDate(closedThrough, to);
+}
