@@ -124,6 +124,12 @@
 .hp-passkey-suggest-problem { color: var(--error); font-size: var(--text-label); }
 .hp-passkey-suggest-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-block-start: var(--space-1); }
 
+/* MUT-611: Home's one feature prompt: one line, its buttons beside it (under it on a phone). */
+.hp-feature-prompt { align-items: center; flex-wrap: wrap; }
+.hp-feature-prompt-icon { flex: none; color: var(--accent-2); }
+.hp-feature-prompt-title { margin: 0; flex: 1; min-width: 12rem; font-weight: var(--weight-medium); }
+.hp-feature-prompt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
 /* MUT-361: the lapse gate. A failed payment (warning) or a read-only profile above every page; a locked profile's one page. */
 .hp-banner-warning { background: var(--warning-subtle); border: 1px solid var(--warning-muted); }
 .hp-banner-warning .hp-banner-icon { color: var(--warning); }
@@ -2803,3 +2809,10 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
   .hp-partner-row-joined { grid-area: joined; font-size: var(--text-label); }
   .hp-partner-empty-art { width: 120px; }
 }
+
+/* MUT-1004: the daily check-in's days (a row of toggles) and its one calm Home offer */
+.hp-checkin-days { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
+.hp-checkin-days button { min-block-size: 44px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border, currentColor); background: transparent; }
+.hp-checkin-days button[aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
+.hp-checkin-offer { padding: var(--space-4); }
+.hp-checkin-offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }

@@ -48,16 +48,16 @@ features:
       - Press أعِد تشغيله
     expect:
       - The page asks first and changes nothing until pressed
-      - After the press it says أُوقف الملخّص الشهري, and You › Account's switch is off
+      - After the press it says أُوقف الملخّص الشهري, and You › Notifications' switch is off
       - After turning it back on the page says الملخّص الشهري مُفعَّل
   - id: monthly-summary-account-switch
-    title: You › Account's Monthly summary email switch - off, then on, kept after a reload
+    title: You › Notifications' Monthly summary email switch - off, then on, kept after a reload
     tier: secondary
     paths:
       - src/hosted/components/MonthlySummarySwitchRow.tsx
-      - src/hosted/pages/you/YouAccount.tsx
+      - src/hosted/pages/you/YouNotifications.tsx
     steps:
-      - A trialist opens You › Account
+      - A trialist opens You › Notifications
       - Turn Monthly summary email off and reload
       - Turn it on again
     expect:

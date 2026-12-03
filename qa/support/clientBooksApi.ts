@@ -346,6 +346,8 @@ export class ClientBooksApi {
       entry.chosenKind = body?.kind as StubVat['chosenKind'];
       return json({ kind: entry.chosenKind });
     }
+    // MUT-614: the default count of Ask for missing receipts (the QA client has three expenses without a receipt)
+    if (method === 'GET' && resource === 'vat-periods' && periodKey && entry.period?.periodKey === periodKey && path.endsWith('/missing-receipts')) return json({ count: 3 });
     if (method === 'POST' && resource === 'vat-periods' && periodKey && entry.period?.periodKey === periodKey) {
       if (entry.period.state === 'CONFIRMED') return error(409, 'VAT_PERIOD_STATE');
       const confirmed = body?.decision === 'CONFIRMED';

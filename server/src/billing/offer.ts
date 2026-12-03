@@ -17,7 +17,7 @@ import { PLAN_NAMES, type LegacyPlanName, type PlanName } from './plans.js';
  * MUT-532: `launch` is MUT-525's offer at Checkout; `stay` is the cancel flow's (D11). MUT-534 (D9): `comeback` is the
  * first invoice back after a paid lapse. The file's default is `launch`.
  */
-export type OfferKind = 'launch' | 'stay' | 'comeback';
+export type OfferKind = 'launch' | 'stay' | 'comeback' | 'pilot';
 /** MUT-703: a plan an offer may cover: one on sale, or the legacy Freelancer plan (never both in one entry). */
 export type OfferPlan = PlanName | LegacyPlanName;
 export const LEGACY_OFFER_PLAN: LegacyPlanName = 'freelancer';
@@ -28,9 +28,12 @@ interface OfferEntryBase {
   /** MUT-703: the plans whose products the coupon covers (`tier: "freelancer"` in the file is `["freelancer"]`). */
   plans: readonly OfferPlan[];
 }
-/** A launch offer (yearly) or the stay offer (monthly): each is for one interval. */
+/**
+ * A launch offer (yearly) or the stay offer (monthly): each is for one interval. MUT-1105 (ADR-388): `pilot` is the
+ * launch offer's twin for a pilot tester (yearly only), open to them until their own pilot ends.
+ */
 export interface IntervalOfferEntry extends OfferEntryBase {
-  kind: 'launch' | 'stay';
+  kind: 'launch' | 'stay' | 'pilot';
   couponId: string;
   interval: BillingInterval;
 }
@@ -118,7 +121,7 @@ export function parseOffers(raw: unknown): OfferEntry[] {
       if (!ok(entry[name])) throw new Error(`offers.json: offer ${i} ${name} ${rule}`);
       return entry[name] as string;
     };
-    const kind = (entry['kind'] === undefined ? 'launch' : field('kind', (v) => v === 'launch' || v === 'stay' || v === 'comeback', 'must be "launch", "stay" or "comeback"')) as OfferKind;
+    const kind = (entry['kind'] === undefined ? 'launch' : field('kind', (v) => v === 'launch' || v === 'stay' || v === 'comeback' || v === 'pilot', 'must be "launch", "stay", "comeback" or "pilot"')) as OfferKind;
     const id = field('id', (v) => typeof v === 'string' && OFFER_ID.test(v), 'must be lower-case letters, digits and dashes');
     const plans = plansOf(entry, i);
     if (kind === 'comeback') {
@@ -139,6 +142,8 @@ export function parseOffers(raw: unknown): OfferEntry[] {
     const interval = field('interval', (v) => v === 'month' || v === 'year', 'must be "month" or "year"') as BillingInterval;
     // MUT-532 (D10/D11): a stay coupon on a yearly plan would halve a renewal; it is monthly only.
     if (kind === 'stay' && interval !== 'month') throw new Error(`offers.json: offer ${i} interval must be "month" for a stay offer`);
+    // MUT-1105: the pilot offer is the launch offer's first year, so yearly only (monthly stays at the list price).
+    if (kind === 'pilot' && interval !== 'year') throw new Error(`offers.json: offer ${i} interval must be "year" for a pilot offer`);
     return { id, couponId, kind, interval, plans } satisfies IntervalOfferEntry;
   });
   if (new Set(entries.map((e) => e.id)).size !== entries.length) throw new Error('offers.json: an offer id is a duplicate');
@@ -154,10 +159,12 @@ export const OFFERS: readonly OfferEntry[] = parseOffers(offersFile);
  * replaces the coupon of its kind's entries, keeping their ids and plans (MUT-703: the come-back pair replaces the legacy
  * per-currency coupons only).
  */
-export function offersFor(overrides: { launch?: string | undefined; stay?: string | undefined; comeback?: Record<BillingCurrency, string> | undefined }): readonly OfferEntry[] {
-  if (!overrides.launch && !overrides.stay && !overrides.comeback) return OFFERS;
+export function offersFor(overrides: { launch?: string | undefined; stay?: string | undefined; comeback?: Record<BillingCurrency, string> | undefined; pilot?: string | undefined }): readonly OfferEntry[] {
+  if (!overrides.launch && !overrides.stay && !overrides.comeback && !overrides.pilot) return OFFERS;
   return OFFERS.map((entry): OfferEntry => {
     if (entry.kind === 'launch' && overrides.launch) return { ...entry, couponId: overrides.launch };
+    // MUT-1105: BILLING_PILOT_COUPON_ID, a QA run's own sandbox pilot coupon (refused on a live key environment).
+    if (entry.kind === 'pilot' && overrides.pilot) return { ...entry, couponId: overrides.pilot };
     if (entry.kind === 'stay' && overrides.stay) return { ...entry, couponId: overrides.stay };
     if (entry.kind === 'comeback' && 'couponIds' in entry && overrides.comeback) return { ...entry, couponIds: overrides.comeback };
     return entry;
@@ -260,6 +267,60 @@ export async function resolveOffer(
     if (offer) return offer;
   }
   return null;
+}
+
+// ---- MUT-1105 (epic MUT-1101, ADR-388, plan T13): the pilot offer ----------------------------------------------
+
+/** What the pilot offer needs of the person's pilot (`pilotOf`): its end. Null: no running pilot of their own. */
+export interface PilotOfferWindow {
+  endsAt: Date;
+}
+
+/**
+ * The pilot offer a coupon makes for one tester: the coupon's offer (`offerFromCoupon`, its own `redeem_by` far
+ * beyond any pilot) cut to the tester's window, which ends a Checkout's TTL (1 h) before the pilot's own end, so a
+ * Checkout opened at the last minute is still payable while the pilot runs. Not through the grace: once the pilot has
+ * ended `pilotOf` is null. Null with no pilot, no offer, or a window already closed. Pure.
+ */
+export function pilotOfferFor(base: Offer | null, pilot: PilotOfferWindow | null, now: Date): Offer | null {
+  if (!base || !pilot) return null;
+  const windowEnds = new Date(pilot.endsAt.getTime() - OFFER_END_MARGIN_MS);
+  const endsAt = windowEnds.getTime() < base.endsAt.getTime() ? windowEnds : base.endsAt;
+  if (now.getTime() >= endsAt.getTime()) return null;
+  return { ...base, endsAt };
+}
+
+/**
+ * The pilot offer on one plan and interval for a tester, from the coupon its entry names; null (no coupon read) without
+ * a pilot, so nobody else ever reads or gets it.
+ */
+export async function resolvePilotOffer(
+  entries: readonly OfferEntry[],
+  plan: OfferPlan,
+  interval: BillingInterval,
+  readCoupon: (couponId: string) => Promise<CouponFact | null>,
+  catalogs: OfferCatalogs,
+  pilot: PilotOfferWindow | null,
+  now: Date,
+): Promise<Offer | null> {
+  if (!pilot) return null;
+  const sold = productIdsOf(catalogFor(catalogs, plan));
+  if (sold.size === 0) return null;
+  for (const entry of entriesFor(entries, 'pilot', plan, interval) as IntervalOfferEntry[]) {
+    const offer = pilotOfferFor(offerFromCoupon(entry, await readCoupon(entry.couponId), productsOf(entry.plans, catalogs), now, sold), pilot, now);
+    if (offer) return offer;
+  }
+  return null;
+}
+
+/**
+ * One discount per Checkout (plan T13): the pilot offer when the tester gets it, else the launch offer. Both need the
+ * same eligibility (never a subscription that took money, the offer's interval), so the pilot never stacks on the
+ * launch and never reaches someone the launch would refuse.
+ */
+export function oneOfferOf(pilot: Offer | null, launch: Offer | null, subscriptions: readonly SubscriptionState[], interval: BillingInterval): Offer | null {
+  if (offerEligible(pilot, subscriptions, interval)) return pilot;
+  return launch;
 }
 
 /** MUT-534, MUT-703 (§13 Q6): a subscription that never took money and never will. */

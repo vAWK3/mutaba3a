@@ -98,7 +98,7 @@ test('Turn the monthly summary off from its mail, in Arabic, and back on', { tag
     expect(new URL(page.url()).hash).toBe('');
     expect((await (await page.request.get('/v1/me/monthly-summary-mail')).json()).on).toBe(true);
   });
-  await step('Press أوقفه: it is off, and You › Account’s switch says so', async () => {
+  await step('Press أوقفه: it is off, and You › Notifications’ switch says so', async () => {
     await page.getByRole('button', { name: 'أوقفه' }).click();
     await expect(page.getByRole('heading', { name: 'أُوقف الملخّص الشهري.' })).toBeVisible();
     expect((await (await page.request.get('/v1/me/monthly-summary-mail')).json()).on).toBe(false);
@@ -109,14 +109,14 @@ test('Turn the monthly summary off from its mail, in Arabic, and back on', { tag
   });
 });
 
-test('You › Account’s Monthly summary email switch - off, then on, kept after a reload', { tag: '@portal-live.monthly-summary.monthly-summary-account-switch' }, async ({ page, step }) => {
+test('You › Notifications’ Monthly summary email switch - off, then on, kept after a reload', { tag: '@portal-live.monthly-summary.monthly-summary-account-switch' }, async ({ page, step }) => {
   const month = lastMonth();
-  const person = await step('A trialist with last month recorded opens You › Account', async () => {
+  const person = await step('A trialist with last month recorded opens You › Notifications', async () => {
     const p = await finishSignupInPage(page, await requestSignup('en', 'summaryswitch'), 'en');
     await record(page, p.personalId, '/v1/income', { kind: 'received', amount: '400.00', currency: 'ILS', occurredOn: month.day(5) });
     // A new signup lands on the trial's welcome step (MUT-418); the person answers it first.
     await page.getByRole('dialog', { name: 'Your free trial' }).getByRole('button', { name: 'Not now' }).click();
-    await openYou(page, 'account');
+    await openYou(page, 'notifications');
     return p;
   });
   const toggle = page.getByRole('switch', { name: /Monthly summary email/ });
@@ -125,7 +125,7 @@ test('You › Account’s Monthly summary email switch - off, then on, kept afte
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await page.reload();
-    await openYou(page, 'account');
+    await openYou(page, 'notifications');
     await expect(page.getByRole('switch', { name: /Monthly summary email/ })).toHaveAttribute('aria-checked', 'false', { timeout: 30_000 });
     await runMailJob('monthly-summary-mail');
     expect(await summariesTo(person.email)).toHaveLength(0);

@@ -53,6 +53,8 @@ export const PURGE_PROFILE_TABLES = [
   'accountant_grants',
   // MUT-306: invitations into the deleted firm (also ON DELETE CASCADE).
   'firm_invitations',
+  // MUT-1098: invites to own the deleted profile (also ON DELETE CASCADE).
+  'owner_invites',
   // MUT-560: share links to the deleted profile (their viewers cascade; also ON DELETE CASCADE).
   'share_links',
   // MUT-594: the firm's Malafat seats (also ON DELETE CASCADE).
@@ -128,11 +130,17 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'billing_retention_events.userId': 'delete',
   // MUT-734: the person's plan changes (also ON DELETE CASCADE).
   'billing_plan_changes.userId': 'delete',
+  // MUT-1102 (ADR-388): the pilot-end notices sent to the person (also ON DELETE CASCADE, and with their grant's).
+  'pilot_end_notices.userId': 'delete',
   'inbox_entries.userId': 'delete',
   'memberships.userId': 'delete',
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
   'push_devices.userId': 'delete',
+  // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
+  'consent_answers.userId': 'delete',
+  // MUT-1002: the daily check-in send log.
+  'daily_checkin_sends.userId': 'delete',
   'sessions.userId': 'delete',
   'signup_reviews.userId': 'delete',
   'terms_acceptances.userId': 'delete',
@@ -166,6 +174,11 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-306: firm invitations the person sent or decided stay with the firm, without their name.
   'firm_invitations.invitedByUserId': 'anonymize',
   'firm_invitations.decidedByUserId': 'anonymize',
+  // MUT-1098: owner invites on surviving profiles keep their history with no person named (SET NULL). A PENDING invite to
+  // the person's address stays: it can only be accepted by a new account on that address, and it expires (plan T10).
+  'owner_invites.invitedByUserId': 'anonymize',
+  'owner_invites.acceptedUserId': 'anonymize',
+  'owner_invites.targetUserId': 'anonymize',
   // MUT-665: a statement link the person made on a profile that survives stays, revocable by the remaining owners.
   'statement_links.createdByUserId': 'anonymize',
   // MUT-763: accounts an accountant provisioned for customers stay, with no accountant on record (SET NULL).

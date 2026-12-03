@@ -222,30 +222,30 @@ test('each profile shows its invoicing logo in You › Profiles and Manage profi
   });
 });
 
-test('Get started is a fourth part of You only while the person has steps; without them its address goes to Profiles', { tag: '@portal.you.get-started-tab' }, async ({ page, step }) => {
+test('Get started is a fifth part of You only while the person has steps; without them its address goes to Profiles', { tag: '@portal.you.get-started-tab' }, async ({ page, step }) => {
   const tabs = page.locator('nav.hp-section-tabs--segmented').getByRole('link');
 
-  await step('With steps: Profiles, Account, App and Get started, and the last one opens the hub', async () => {
+  await step('With steps: Profiles, Account, Notifications, App and Get started, and the last one opens the hub', async () => {
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], getStarted: { steps: ['scan', 'claude'], done: ['scan'] } });
     await api.open(page, `/p/${OFFICE_A}/you`);
-    await expect(tabs).toHaveText(['Profiles', 'Account', 'App', 'Get started']);
-    await tabs.nth(3).click();
+    await expect(tabs).toHaveText(['Profiles', 'Account', 'Notifications', 'App', 'Get started']);
+    await tabs.nth(4).click();
     await expect(page).toHaveURL(/\/you\/get-started/);
     await expect(page.locator('.hp-you-box').getByRole('button')).toHaveCount(2);
   });
 
-  await step('With no steps: three parts, and /you/get-started goes to Profiles', async () => {
+  await step('With no steps: four parts, and /you/get-started goes to Profiles', async () => {
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], getStarted: { steps: [] } });
     await api.open(page, `/p/${OFFICE_A}/you/get-started`);
     await expect(page).not.toHaveURL(/get-started/);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you$`));
-    await expect(tabs).toHaveText(['Profiles', 'Account', 'App']);
+    await expect(tabs).toHaveText(['Profiles', 'Account', 'Notifications', 'App']);
   });
 
-  await step('On a server without Get started: the same three parts', async () => {
+  await step('On a server without Get started: the same four parts', async () => {
     const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await api.open(page, `/p/${OFFICE_A}/you`);
-    await expect(tabs).toHaveText(['Profiles', 'Account', 'App']);
+    await expect(tabs).toHaveText(['Profiles', 'Account', 'Notifications', 'App']);
   });
 });
 
@@ -268,3 +268,100 @@ test('The person\'s own phone number is set from You › Account', { tag: '@port
     await expect(page.getByRole('button', { name: /^Phone/ })).toContainText('+972 50 123 4567');
   });
 });
+
+test('You › Notifications: the Email group switches each mail category, and a category turned off reads Unsubscribed', { tag: '@portal.you.notifications-email' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: { periodNotices: false } });
+
+  await step('Open You › Notifications: the Email group lists Accountant notices, Periods and the Monthly summary email; Periods reads Unsubscribed', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you`);
+    await openYou(page, 'notifications');
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/notifications`));
+    await expect(page.getByRole('heading', { name: 'Email' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Accountant notices' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: /^Periods/ })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('main').getByText('Unsubscribed')).toBeVisible();
+    await expect(page.getByRole('switch', { name: /Monthly summary email/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('Turn Accountant notices off and Periods back on: each sends its own change and keeps after a reload', async () => {
+    await page.getByRole('switch', { name: 'Accountant notices' }).click();
+    await expect(page.getByRole('switch', { name: /^Accountant notices/ })).toHaveAttribute('aria-checked', 'false');
+    await page.getByRole('switch', { name: /^Periods/ }).click();
+    await expect(page.getByRole('switch', { name: /^Periods/ })).toHaveAttribute('aria-checked', 'true');
+    expect(api.calls('PUT', /^\/v1\/me\/mail-prefs$/).map((c) => c.body)).toEqual([
+      { category: 'accountantNotices', on: false },
+      { category: 'periodNotices', on: true },
+    ]);
+    await page.reload();
+    await expect(page.getByRole('switch', { name: /^Accountant notices/ })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('switch', { name: /^Periods/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('At 375 px there is no horizontal scroll', async () => {
+    await page.setViewportSize(PHONE);
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
+test('A reminder mail’s mail-off page asks first, turns that category off, and confirms it', { tag: '@portal.you.mail-off-category' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: {} });
+
+  await step('Open /mail-off?mail=period-notices: it asks, and nothing is sent yet', async () => {
+    await api.open(page, '/mail-off?mail=period-notices#good.token');
+    await expect(page.getByRole('heading', { name: 'Turn off “Periods”?' })).toBeVisible();
+    expect(api.calls('POST', /^\/v1\/mail-preferences\/category$/)).toHaveLength(0);
+  });
+
+  await step('Press Turn it off: it says Turned off: Periods and offers Turn it back on', async () => {
+    await page.getByRole('button', { name: 'Turn it off' }).click();
+    await expect(page.getByRole('heading', { name: 'Turned off: Periods' })).toBeVisible();
+    expect(api.last('POST', /^\/v1\/mail-preferences\/category$/)?.body).toEqual({ token: 'good.token', category: 'periodNotices', on: false });
+    await page.getByRole('button', { name: 'Turn it back on' }).click();
+    await expect(page.getByRole('heading', { name: 'Turned on: Periods' })).toBeVisible();
+  });
+
+  await step('A link that no longer works points at You › Notifications', async () => {
+    await api.open(page, '/mail-off?mail=accountant-notices#dead.token');
+    await page.getByRole('button', { name: 'Turn it off' }).click();
+    await expect(page.getByRole('main').getByText(/You › Notifications/)).toBeVisible();
+  });
+});
+
+test('You › Notifications: the Daily check-in group has the email switch, the time, the days and the phones (MUT-1004)', { tag: '@portal.you.notifications-checkin' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: {}, dailyCheckin: { phones: 1 } });
+
+  await step('Open You › Notifications: the group reads By email off, 19:30, Sun – Thu, and On for 1 phone', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you/notifications`);
+    const group = page.getByRole('region', { name: 'Daily check-in' });
+    await expect(group).toBeVisible();
+    await expect(group.getByRole('switch', { name: 'By email' })).toHaveAttribute('aria-checked', 'false');
+    await expect(group.getByRole('combobox', { name: 'Time' })).toHaveValue('19:30');
+    await expect(group.getByRole('button', { name: 'Sun' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(group.getByRole('button', { name: 'Fri' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(group).toContainText('On for 1 phone');
+  });
+
+  await step('Turn the email on, move the time and add Friday: each sends its own partial change, kept after a reload', async () => {
+    const group = page.getByRole('region', { name: 'Daily check-in' });
+    await group.getByRole('switch', { name: 'By email' }).click();
+    await expect(group.getByRole('switch', { name: 'By email' })).toHaveAttribute('aria-checked', 'true');
+    await group.getByRole('combobox', { name: 'Time' }).selectOption('18:00');
+    await group.getByRole('button', { name: 'Fri' }).click();
+    await expect(group.getByRole('button', { name: 'Fri' })).toHaveAttribute('aria-pressed', 'true');
+    expect(api.calls('PUT', /^\/v1\/me\/reminders\/daily-checkin$/).map((c) => c.body)).toEqual([{ email: true }, { time: '18:00' }, { days: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri'] }]);
+    await page.reload();
+    const again = page.getByRole('region', { name: 'Daily check-in' });
+    await expect(again.getByRole('switch', { name: 'By email' })).toHaveAttribute('aria-checked', 'true');
+    await expect(again.getByRole('combobox', { name: 'Time' })).toHaveValue('18:00');
+  });
+
+  await step('At 375 px there is no horizontal scroll; in Arabic it reads right to left', async () => {
+    await page.setViewportSize(PHONE);
+    await expectNoHorizontalOverflow(page);
+    await api.open(page, `/p/${OFFICE_A}/you/notifications`, 'ar');
+    await expect(page.getByRole('region', { name: 'سؤال آخر اليوم' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expectNoHorizontalOverflow(page);
+  });
+});
+

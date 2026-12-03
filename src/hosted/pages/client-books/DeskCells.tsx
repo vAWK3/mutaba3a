@@ -7,7 +7,7 @@ import type { Pill, PillKind } from './deskRules';
  */
 const TONE: Record<PillKind, BadgeVariant> = { late: 'error', due: 'warning', waiting: 'neutral', sent: 'info', filed: 'success', none: 'neutral' };
 
-/** The single most urgent word on a row ("Late 3d", "Due in 4d", "Waiting", "Sent all", "Filed"). */
+/** The single most urgent word on a row ("Late 3d", "Due in 4d", "Waiting", "Ready", "Filed"). */
 export function DeskPill({ pill }: { pill: Pill }) {
   const { t } = useLanguage();
   if (pill.kind === 'none') return null;

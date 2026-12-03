@@ -182,7 +182,8 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
     if (!live.discounted) return null;
     for (const couponId of live.couponIds) {
       const offer = offerOfCoupon(options.offers ?? OFFERS, couponId);
-      if (offer) return offer;
+      // MUT-1105: the pilot offer is the launch's first year for a tester; on the wire it is a launch offer.
+      if (offer) return { id: offer.id, kind: offer.kind === 'pilot' ? ('launch' as const) : offer.kind };
     }
     options.logger.warn({ subscriptionId: live.id, couponIds: live.couponIds }, 'an upgrade drops a discount that is none of offers.json');
     return null;

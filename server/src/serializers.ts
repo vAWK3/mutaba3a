@@ -4,7 +4,8 @@ import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth
 import { firmRoleOf } from './auth/firm-roles.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
-import { ownsProfile, profileTypeOf } from './personal-profile.js';
+import { ownerCapOf, ownerInvitesOf } from './co-owner-invites.js';
+import { canCoOwn, ownsProfile, profileTypeOf } from './personal-profile.js';
 import type { IsoDate } from './dates.js';
 import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 import { windowEnd } from './expenses/groups.js';
@@ -21,6 +22,7 @@ import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js
 import type { PayablesCurrency } from './bills/aging.js';
 import { scanReporting } from './attachments/scan/flag.js';
 import type {
+  OwnerInviteRecord,
   IssuedDocumentLineRecord,
   IssuedDocumentRecord,
   IssuerDetailsRecord,
@@ -108,6 +110,8 @@ export function hostedProfileFor(
   ownerEntries: readonly ProfileOwnerEntry[],
   /** MUT-646: the profile has a current issuer logo (`issuing.logoOrganizationIds`, batched by the caller). */
   hasLogo: boolean,
+  /** MUT-1098: `ownerInvites.listFor` for this profile (or more), read for owned profiles only; null while OWNER_INVITES is off. */
+  invites: { rows: readonly OwnerInviteRecord[]; at: Date } | null = null,
 ) {
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
   // MUT-305 (R1): the role that applies here (firm features on, or members synced by Malafat), else null.
@@ -135,6 +139,10 @@ export function hostedProfileFor(
     // ownsProfile / profileTypeOf: an unstamped MUT-120 profile the old revision wrote is still the caller's, PERSONAL (qa-reconcile D1).
     owned,
     owners,
+    // MUT-1098 (ux A1): every owner sees the invites (the main owner acts on them); null off a profile you own, on one
+    // that can't be co-owned, and while OWNER_INVITES is off (clients hide Invite then).
+    ownerInvites: owned && invites && canCoOwn(organization) ? ownerInvitesOf(organization.id, invites.rows, invites.at) : null,
+    ownerLimit: ownerCapOf(organization),
     type: profileTypeOf(organization),
     version: organization.version,
     // MUT-300: firm features are on in place (eng review D4), so an owned profile can be a firm too. The role only
@@ -646,6 +654,7 @@ export function serializeExpense(e: ExpenseRecord, context: ExpenseContext) {
   return {
     id: e.id,
     occurredOn: e.occurredOn,
+    occurredTime: e.occurredTime ?? null,
     amount: formatMoney({ minor: e.amountMinor, currency: e.currency as Currency }),
     currency: e.currency as Currency,
     title: e.title,

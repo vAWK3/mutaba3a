@@ -249,6 +249,9 @@ model Organization {
   accountantGrants   AccountantGrant[]
   /// MUT-306: staff invited to this firm (pending until accepted; the membership is created on accept).
   firmInvitations    FirmInvitation[]
+  accountantGrants AccountantGrant[]
+  /// MUT-1098 (ADR-387): invites to own this profile.
+  ownerInvites     OwnerInvite[]
   /// MUT-560 (ADR-247): one-time share links to a period of this profile.
   shareLinks         ShareLink[]
   /// MUT-665: live statement links to this profile's clients.
@@ -364,6 +367,9 @@ model User {
   getStartedDismissedAt           DateTime?
   /// ADR-279: promotional mail (the come-back offer): 'OFF' once opted out; NULL = the default (on).
   offerMail                       String?    @db.VarChar(8)
+  /// MUT-615 (ADR-384): the reminder mail categories a person turned off: `{ accountantNotices?, periodNotices?, dailyCheckin?: 'OFF' }`;
+  /// absent = on. The monthly summary and promotional mail keep their own columns above. Account, security and billing mail have no switch.
+  mailPrefs                       Json?
   /// MUT-735 (ADR-281, Basel 2026-11-25): MUT-733's over-cap gift is one per account, ever. When it was used, and on
   /// which meter (DOCUMENTS | SCANS) and usage month (YYYY-MM). Nothing writes these until MUT-733; NULL = not used.
   overCapGiftUsedAt               DateTime?
@@ -464,6 +470,8 @@ model User {
   entitlementGrants   EntitlementGrant[]      @relation("GrantCovers")
   /// MUT-752 (ADR-296): pilot grants this person (an accountant) referred.
   referredPilotGrants EntitlementGrant[]      @relation("PilotReferrals")
+  /// MUT-1102 (ADR-388): the pilot-end notices sent (or not) to this person.
+  pilotEndNotices     PilotEndNotice[]
   retentionEvents     BillingRetentionEvent[]
   planChanges         BillingPlanChange[]
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
@@ -484,6 +492,8 @@ model User {
   /// MUT-115 (ADR-190): this person's passkeys, and the creation challenges they asked for.
   passkeys           Passkey[]
   pushDevices        PushDevice[]
+  /// MUT-1002: the daily check-in's send log (no body); cascades on the user row (ADR-188).
+  dailyCheckinSends  DailyCheckinSend[]
   webauthnChallenges WebauthnChallenge[]
 
   /// MUT-559 (ADR-245): the profiles this person reads as an accountant, and the invites they sent as an owner.
@@ -492,6 +502,12 @@ model User {
   /// MUT-306: firm invitations this person sent as an owner, and those they accepted or declined.
   firmInvitationsSent    FirmInvitation[]         @relation("FirmInvitationsSent")
   firmInvitationsDecided FirmInvitation[]         @relation("FirmInvitationsDecided")
+  accountantGrants       AccountantGrant[]       @relation("AccountantGrants")
+  accountantInvitesSent  AccountantGrant[]       @relation("AccountantInvitesSent")
+  /// MUT-1098 (ADR-387): owner invites this person sent as a main owner, accepted, or (MUT-834) was asked to take over by.
+  ownerInvitesSent       OwnerInvite[]           @relation("OwnerInvitesSent")
+  ownerInvitesAccepted   OwnerInvite[]           @relation("OwnerInvitesAccepted")
+  ownerHandoverOffers    OwnerInvite[]           @relation("OwnerHandoverOffers")
   /// MUT-560 (ADR-247): the share links this person created as an owner.
   shareLinksCreated      ShareLink[]              @relation("ShareLinksCreated")
   /// MUT-665: the statement links this person created as an owner.
@@ -510,6 +526,8 @@ model User {
   partnerTerms           PartnerTermsAcceptance[]
   /// MUT-581: the person's paid invoices (the mirror keeps the row, without them, when they are deleted).
   billingInvoices        BillingInvoice[]
+  /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
+  consentAnswers         ConsentAnswer[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -1644,6 +1662,8 @@ model Expense {
   organization       Organization     @relation(fields: [organizationId], references: [id])
   /// Calendar date in the organization timezone, YYYY-MM-DD.
   occurredOn         String           @db.VarChar(10)
+  /// MUT-1059 (epic MUT-1055): the time printed on the receipt it was approved from, HH:MM (24h); null = none. CHECK (raw SQL).
+  occurredTime       String?          @db.VarChar(5)
   amountMinor        BigInt
   currency           String           @db.VarChar(3)
   title              String?
@@ -2281,10 +2301,38 @@ model EntitlementGrant {
   grantedBy        String        @db.VarChar(64)
   createdAt        DateTime      @default(now())
   revokedAt        DateTime?
+  /// MUT-1102 (ADR-388): the pilot-end series of this pilot grant.
+  pilotEndNotices  PilotEndNotice[]
 
   @@index([userId])
   @@index([organizationId])
   @@map("entitlement_grants")
+}
+
+/// MUT-1102 (epic MUT-1101, ADR-388, plan T5): one pilot-end notice per recipient, pilot grant, stage and channel, so
+/// each stage reaches a person at most once (co-owners have their own rows). Written by the pilot-end jobs (MUT-1104
+/// mail, MUT-1107 push), read by the operator's Pilot ending list (MUT-1108) and the dry runs. `sent` is final; other
+/// outcomes are replaced by a later run. stage/channel/outcome are CHECKed text (the migration), so a new value is a
+/// CHECK change, not an enum migration.
+model PilotEndNotice {
+  id      String           @id @db.Uuid
+  userId  String           @db.Uuid
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grantId String           @db.Uuid
+  grant   EntitlementGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  /// d30 | d14 | d7 | d1 | end | grace_over
+  stage   String           @db.VarChar(16)
+  /// MAIL | PUSH
+  channel String           @db.VarChar(8)
+  /// sent | skipped | capped | failed | suppressed
+  outcome String           @db.VarChar(16)
+  /// Why it wasn't sent (superseded, paid, revoked, topic-off, budget, …); null when sent.
+  reason  String?          @db.VarChar(64)
+  at      DateTime
+
+  @@unique([userId, grantId, stage, channel])
+  @@index([grantId])
+  @@map("pilot_end_notices")
 }
 
 /// MUT-433 (ADR-196): a per-user feature flag the operator turned on. One row per person and feature: a grant after a
@@ -2650,6 +2698,51 @@ model FirmInvitation {
   @@index([organizationId, status])
   @@index([email, status])
   @@map("firm_invitations")
+/// MUT-1098 (ADR-387): what an owner invite is. HANDOVER is reserved for MUT-834 (a main owner hands the profile over).
+enum OwnerInviteKind {
+  CO_OWNER
+  HANDOVER
+}
+
+enum OwnerInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// MUT-1098 (ADR-387): an invite to own a Business profile (epic MUT-1097). Never a pending Membership: accept makes
+/// one under the organization's row lock. A PENDING, unexpired CO_OWNER invite holds an owner seat (co-owner-invites.ts).
+model OwnerInvite {
+  id              String            @id @default(uuid()) @db.Uuid
+  organizationId  String            @db.Uuid
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind            OwnerInviteKind   @default(CO_OWNER)
+  /// Normalised (trim, NFKC, lower-case), like users.email.
+  inviteEmail     String
+  /// 'en' | 'ar' | 'he': the inviter's app language at send time.
+  locale          String            @db.VarChar(5)
+  /// SET NULL when the main owner's account is deleted.
+  invitedByUserId String?           @db.Uuid
+  invitedBy       User?             @relation("OwnerInvitesSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  /// HANDOVER only (MUT-834): the co-owner asked to take over.
+  targetUserId    String?           @db.Uuid
+  target          User?             @relation("OwnerHandoverOffers", fields: [targetUserId], references: [id], onDelete: SetNull)
+  status          OwnerInviteStatus @default(PENDING)
+  /// HMAC of the invite token (sessionDigest); kept after the invite ends so a stale link says why (AC6).
+  tokenDigest     String?           @unique @db.VarChar(64)
+  /// createdAt + 14 days. Expiry is computed, never swept.
+  expiresAt       DateTime
+  acceptedUserId  String?           @db.Uuid
+  acceptedUser    User?             @relation("OwnerInvitesAccepted", fields: [acceptedUserId], references: [id], onDelete: SetNull)
+  /// Accepted, declined or cancelled at.
+  endedAt         DateTime?
+  /// The main owner removed a declined or ended row from the Owners section.
+  dismissedAt     DateTime?
+  createdAt       DateTime
+
+  @@index([organizationId, status])
+  @@map("owner_invites")
 }
 
 /// MUT-560 (ADR-247): which money dates a share link shows. Resolved once at creation into periodFrom/periodTo
@@ -3216,6 +3309,31 @@ model PushDevice {
   @@map("push_devices")
 }
 
+/// MUT-1002 (ADR-385): the daily check-in's channels.
+enum DailyCheckinChannel {
+  PUSH
+  EMAIL
+}
+
+/// MUT-1002 (ADR-385): one row per person, local day and channel the daily check-in was due on: what happened, never
+/// what was said (no body, no address). The unique key is the sweep's idempotency: only the insert that wins sends.
+/// `result`: SENT, FAILED, NO_DEVICE (push with no live phone), LOGGED_TODAY (skipped: an expense was logged that day),
+/// MAIL_UNAVAILABLE (the mail channel is not wired yet, MUT-615), or PENDING while the send is in flight.
+/// Cascades with the person (ADR-188); the operator counts rows per channel and day (docs/analytics/daily-checkin-dashboard.md).
+model DailyCheckinSend {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  localDate String              @db.VarChar(10)
+  channel   DailyCheckinChannel
+  result    String              @db.VarChar(20)
+  createdAt DateTime
+
+  @@unique([userId, localDate, channel])
+  @@index([localDate])
+  @@map("daily_checkin_sends")
+}
+
 /// MUT-782 (ADR-343): how often a client profile files VAT. The accountant's choice is stored in `vat_period_settings`;
 /// without one the profile follows its dealer type (jurisdictions/il/vat-periods.ts). NONE never pings.
 enum VatPeriodKind {
@@ -3278,6 +3396,9 @@ model VatPeriodRecord {
   reviewedByUserId String?        @db.Uuid
   /// The accountant's note on Ask for more.
   note             String?        @db.VarChar(200)
+  /// MUT-614: how many times the accountant asked on this period (at most 2), and how many receipts the last ask named.
+  askedCount       Int            @default(0)
+  missingCount     Int?
 
   @@unique([organizationId, periodKey])
   @@index([state, followUpDueAt])
@@ -3348,4 +3469,59 @@ model PlanLimitChange {
 
   @@index([plan, field, effectiveFrom])
   @@map("plan_limit_changes")
+}
+
+/// MUT-1093 (epic MUT-1055, D6): the ECB's reference rate on a past day, kept for ever (a published rate never changes),
+/// so the books check never asks the provider twice. Stored per 1 EUR (`base` is always EUR, `quote` USD or ILS); any
+/// pair, and JOD through its USD peg, is derived in code (fx-history.ts). `date` is the day asked for, `publishedOn` the
+/// day the ECB published the rate (they differ on weekends and TARGET holidays); both days are stored, so a Saturday is
+/// one lookup. Public market data: no profile, no person.
+model FxDailyRate {
+  date        String   @db.VarChar(10)
+  base        String   @db.VarChar(3)
+  quote       String   @db.VarChar(3)
+  rate        Decimal  @db.Decimal(18, 8)
+  publishedOn String   @db.VarChar(10)
+  /// `ECB`.
+  source      String   @db.VarChar(8)
+  fetchedAt   DateTime
+
+  @@id([date, base, quote])
+  @@map("fx_daily_rates")
+}
+
+/// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
+/// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
+/// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
+/// Deleted with the person (cascade, and the purge).
+model ConsentAnswer {
+  userId     String        @db.Uuid
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentId  String        @db.VarChar(48)
+  version    Int
+  choice     ConsentChoice
+  source     String        @db.VarChar(16)
+  surface    String        @db.VarChar(16)
+  answeredAt DateTime
+
+  @@id([userId, consentId])
+  @@map("consent_answers")
+}
+
+/// MUT-1112 (ADR-386): anonymous answer counts to the consent screens: no person, no time. Only prompt answers count,
+/// once per new or changed answer (person scope) or per Idempotency-Key (device scope). Kept when an account closes.
+model ConsentCount {
+  consentId String        @db.VarChar(48)
+  version   Int
+  surface   String        @db.VarChar(16)
+  choice    ConsentChoice
+  count     Int           @default(0)
+
+  @@id([consentId, version, surface, choice])
+  @@map("consent_counts")
+}
+
+enum ConsentChoice {
+  YES
+  NO
 }

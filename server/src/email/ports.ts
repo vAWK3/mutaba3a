@@ -11,7 +11,7 @@ import type { UserLocale } from '../repositories/ports.js';
  * mails may name the launch offer's percent and last day, and `offer-renewing-soon` names the subscription's own
  * yearly price and renewal day, because a renewal notice must state them. MUT-534 (ADR-243 override log):
  * `comeback-offer` names the come-back prices. MUT-559 (ADR-245 override log): `accountant-invite` names the last day
- * its link works, a calendar day and never a money date. MUT-535 (ADR-259 override log): `monthly-summary` names the
+ * its link works, a calendar day and never a money date; so does MUT-1098's `owner-invite` (ADR-387 override log). MUT-535 (ADR-259 override log): `monthly-summary` names the
  * person's own amounts, per profile and per currency (what came in last month, what is still owed and overdue) and the
  * yearly saving; never a client's name or a single entry. Money records still never appear in any other mail.
  */
@@ -36,6 +36,8 @@ export const TEMPLATE_IDS = [
   'comeback-offer',
   'accountant-invite',
   'firm-invite',
+  'owner-invite',
+  'owner-invite-accepted',
   'sign-in-code',
   'monthly-summary',
   'two-factor-code',
@@ -47,6 +49,10 @@ export const TEMPLATE_IDS = [
   'accountant-unclaimed-digest',
   'vat-period-client',
   'vat-period-accountant-digest',
+  'period-ready',
+  'receipts-requested',
+  'accountant-accepted',
+  'daily-checkin',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -94,6 +100,9 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   'tax-authority-reconnect',
   // MUT-734: one per scheduled change, which only the signed-in person asks for.
   'plan-change-scheduled',
+  // MUT-1002: only the 15-minute sweep sends it, at most one a day per person (its own send log), and only to a person
+  // who turned it on; a stranger asking for signup links to the address must not cap it away.
+  'daily-checkin',
 ]);
 
 export interface TemplateVars {
@@ -189,6 +198,15 @@ export interface TemplateVars {
    */
   'firm-invite': { inviterName: string; firmName: string; link: string };
   /**
+   * MUT-1098 (ADR-387): a profile's main owner invites a partner to own it with them. `link` is
+   * `{portal}/owner-invite#{token}` (the token in the fragment); `expiresOn` is the last day it works (14 days, in the
+   * profile's zone; ADR-387 override log: a calendar day, never a money date). Only ever sent to the invitee; not exempt
+   * from the per-recipient cap.
+   */
+  'owner-invite': { inviterName: string; profileName: string; link: string; expiresOn: CalendarDay };
+  /** MUT-1098: to the main owner, once, when the partner accepts. `link` opens the profile in the portal. */
+  'owner-invite-accepted': { name: string; profileName: string; link: string };
+  /**
    * MUT-765 (accountant channel, ADR-294): the setup link of an account an accountant created, naming him and the
    * business. `validDays` is how long the link works (14); `reminder` (MUT-767) words it as a reminder with a fresh link.
    * The claim code is never in the mail: the accountant says it to the customer.
@@ -205,9 +223,29 @@ export interface TemplateVars {
    * MUT-782 (ADR-343): to a client profile's owner when a VAT period ends (and again as a follow-up): are all receipts
    * sent? `period` names the months; `dueOn` is the filing day, the filing day. No amount.
    */
+  /**
+   * MUT-613 (MUT-601, ADR-384): to every accountant with an ACTIVE grant when the owner sends a period ("Send to my
+   * accountant" is the Done). The profile's name, the period, two counts and one link to the client's books, where the
+   * Excel report and receipts download. No amounts. `offLink` is the accountant-notices category's mail-off page.
+   */
+  'period-ready': { profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; expenses: number; withReceipt: number; link: string; offLink: string };
+  /**
+   * MUT-614 (MUT-601, ADR-384): to an owner when their accountant asks for missing receipts on a period. From the accountant's
+   * name, not MTB3A's: the count, the period, the accountant's note (if any) and one link to the profile's receipts. No amounts.
+   * `offLink` is the accountant-notices category's mail-off page.
+   */
+  'receipts-requested': { accountantName: string; profileName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; count: number; note: string | null; link: string; offLink: string };
+  /**
+   * MUT-612 (MUT-601, ADR-384): to an owner when their accountant accepts the invite. `link` is the profile's Sharing page,
+   * `offLink` the mail-off page of the accountant-notices category. An account mail with its own switch: no amounts, and
+   * the accountant's name is in the mail only (never on a lock screen).
+   */
+  'accountant-accepted': { accountantName: string; profileName: string; link: string; offLink: string };
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
   'vat-period-accountant-digest': { ended: number; deskLink: string };
+  /** MUT-1002: the opt-in daily check-in; `variant` picks the deck's wording (MUT-602), `offLink` turns it off (MUT-615). */
+  'daily-checkin': { variant: 1 | 2 | 3; link: string; offLink: string };
   /**
    * MUT-535 (ADR-259): the monthly summary. `month` is the month reported; `asOf` the day owed and overdue are read on;
    * one panel per profile (never empty); `yearly` (MUT-531's line) the saving in minor units of the subscription's

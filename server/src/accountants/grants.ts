@@ -29,9 +29,11 @@ export function isLiveGrant(grant: Pick<AccountantGrantRecord, 'status' | 'invit
   return grant.status === 'ACTIVE' || (grant.status === 'PENDING' && grant.inviteExpiresAt > at);
 }
 
-/** How the owner's list shows a live grant. */
-export function grantStatusView(grant: Pick<AccountantGrantRecord, 'status' | 'inviteExpiresAt'>, at: Date): 'pending' | 'expired' | 'active' {
+/** How the owner's list shows a grant: the live ones, and (MUT-612) one the accountant left, as a quiet line. */
+export const LEFT_LINE_DAYS = 30;
+export function grantStatusView(grant: Pick<AccountantGrantRecord, 'status' | 'inviteExpiresAt'>, at: Date): 'pending' | 'expired' | 'active' | 'left' {
   if (grant.status === 'ACTIVE') return 'active';
+  if (grant.status === 'LEFT') return 'left';
   return grant.inviteExpiresAt > at ? 'pending' : 'expired';
 }
 
