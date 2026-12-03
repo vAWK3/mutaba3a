@@ -213,6 +213,7 @@ describe('STORE_ACCESS', () => {
       'inboundEmails.listHeld',
       'inboundEmails.listHeldExpired',
       'inboundEmails.listStuck',
+      'inboundEmails.orderSeen',
       'inboundEmails.saveGmailConfirmation',
       'inboundEmails.settle',
       'inboundEmails.start',

@@ -1,7 +1,7 @@
 import type { AiRecheck, ApprovedReceiptFields, ReceiptEditRates, ReceiptFieldEditRates, ReceiptSuggestion, SuggestionSource } from '../repositories/ports.js';
 
 /** MUT-1009: every source a suggested field can name, so each has its rates (zero when unused). */
-export const SUGGESTION_SOURCES: readonly SuggestionSource[] = ['qr', 'pdf-text', 'ocr', 'vendor', 'ai'];
+export const SUGGESTION_SOURCES: readonly SuggestionSource[] = ['qr', 'pdf-text', 'ocr', 'vendor', 'ai', 'rules'];
 
 export interface EditRateRow {
   suggested: ReceiptSuggestion | null;

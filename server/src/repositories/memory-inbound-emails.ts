@@ -55,6 +55,8 @@ export class MemoryInboundEmails implements InboundEmailRepository {
       rawStorageKey: input.rawStorageKey,
       heldUntil: null,
       filedAt: null,
+      shop: input.shop ?? null,
+      orderRefHash: input.orderRefHash ?? null,
       receivedAt: input.receivedAt,
       createdAt: at,
       updatedAt: at,
@@ -62,6 +64,9 @@ export class MemoryInboundEmails implements InboundEmailRepository {
     this.#rows.set(row.id, row);
     return { kind: 'created', email: { ...row } };
   };
+
+  orderSeen: InboundEmailRepository['orderSeen'] = async (organizationId, shop, orderRefHash, exceptId) =>
+    [...this.#rows.values()].some((r) => r.id !== exceptId && r.organizationId === organizationId && r.shop === shop && r.orderRefHash === orderRefHash && ['RECEIVED', 'FILED', 'OVER_CAP'].includes(r.outcome));
 
   getById: InboundEmailRepository['getById'] = async (id) => {
     const row = this.#rows.get(id);

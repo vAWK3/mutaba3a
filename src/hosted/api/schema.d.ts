@@ -47196,87 +47196,87 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             totalMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             currency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             vatMinor?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             vatRateBasisPoints?: {
                 value: number;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             vendorName?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             registrationNo?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             phone?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             email?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             allocationNumber?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             unsupportedCurrency?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             categoryId?: {
                 /** Format: uuid */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             time?: {
                 /** @example 14:32 */
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
             documentNumber?: {
                 value: string;
                 /** @enum {string} */
-                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai";
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "rules";
                 confidence: number;
             };
         } | null;
@@ -50065,6 +50065,24 @@ export interface components {
                     };
                 };
                 ai: {
+                    date: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    amount: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    currency: {
+                        suggested: number;
+                        edited: number;
+                    };
+                    vendor: {
+                        suggested: number;
+                        edited: number;
+                    };
+                };
+                rules: {
                     date: {
                         suggested: number;
                         edited: number;

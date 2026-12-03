@@ -5549,7 +5549,8 @@ export type ReceiptFilingStatus = 'TO_REVIEW' | 'FILED';
 
 /** Firm-books brief §6.1: one field a device's reader suggests, with where it came from and how sure it is. */
 /** MUT-1009: `ai`, a field the AI fallback read (Claude on Vertex AI, for an opted-in person). */
-export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai';
+/** MUT-1074: `rules` is a field read from an order email's body by schema.org markup or a shop's rules. */
+export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'rules';
 export interface SuggestedField<T> {
   value: T;
   source: SuggestionSource;
@@ -7753,6 +7754,8 @@ export interface InboundEmailRecord {
   rawStorageKey: string | null;
   heldUntil: Date | null;
   filedAt: Date | null;
+  shop?: string | null;
+  orderRefHash?: string | null;
   receivedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -7768,7 +7771,10 @@ export interface NewInboundEmail {
   /** False for a DUPLICATE row (no dedupeKey). */
   dedupe: boolean;
   subjectKey: string;
-  outcome: 'RECEIVED' | 'DUPLICATE' | 'NO_RECEIPT';
+  outcome: 'RECEIVED' | 'DUPLICATE' | 'NO_RECEIPT' | 'NOT_A_PURCHASE';
+  /** MUT-1074: the known shop and a hash of its order reference (the same order files once per profile). */
+  shop?: string | null;
+  orderRefHash?: string | null;
   mode: InboundEmailMode;
   subject: string | null;
   originalDate: Date | null;
@@ -7831,6 +7837,8 @@ export interface InboundEmailRepository {
   /** Insert, or answer the row this profile already holds for that Message-ID (a DUPLICATE row always inserts). */
   start(input: NewInboundEmail, at: Date): Promise<StartInboundEmailResult>;
   getById(id: string): Promise<InboundEmailRecord | null>;
+  /** MUT-1074: whether this profile already holds an email of this shop and order reference that filed (or is filing) receipts, other than `exceptId`. */
+  orderSeen(organizationId: string, shop: string, orderRefHash: string, exceptId: string): Promise<boolean>;
   /**
    * One transaction: lock the row; refuse unless its outcome is in `from`; insert the receipts READY and To review with
    * source EMAIL; record one EMAIL_RECEIPT each under `cap` (UsageCapReached rolls all back: `cap_reached`); the row

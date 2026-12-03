@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED
+**Why:** AliExpress, Amazon, SHEIN, ASOS, eBay and Next put the total only in the HTML body (epic MUT-1067).
+- Server: `email/inbound/classify.ts` (shop from the original sender; kind in en, ar, he); `receipts/extract/schema-order.ts` (JSON-LD `Order`: total, currency, date, vendor, order number; two orders = marked, never read); body-only mail suggests those fields with source `rules`; a known shop's shipping, delivery or cancellation email files nothing (`NOT_A_PURCHASE`); the same shop and order number files once per profile (`inbound_emails.shop` / `orderRefHash`, `orderSeen`); a refund keeps its amount empty.
+- Not built (needs the real, anonymised emails of MUT-1068, or its own story): per-shop rules and the 90% accuracy gate, the WeasyPrint renderer in the OCR sidecar, the AI text variant (`source = email_body`), "File anyway".
+- Tests: `email/inbound/__tests__/body-read.test.ts`.
+
 ## 2026-12-04 — Link Malafat to an account with two-step sign-in on (MUT-835, TD-324, API 1.281.0-mut835, ADR-421) — TESTED
 **Why:** a Malafat-only issuer must be able to link before TWO_FACTOR_ISSUING_GATE_ENABLED goes on (MUT-710 d).
 - Server: `/v1/auth/malafat/link` asks the second step (purpose `link`); new `POST /v1/auth/malafat/link/two-factor`; consent signs in with the passed step (`beginOrIssue(…, passed)`); `TWO_FACTOR_LINK_UNAVAILABLE` removed. Migration `20261204110000_mut835_malafat_link_two_factor`.

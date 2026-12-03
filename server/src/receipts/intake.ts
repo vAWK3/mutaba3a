@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { receiptStorageKey } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
-import type { ExpenseReceiptRecord, FileInboundEmailResult, InboundEmailMode, LedgerStore, Organization, ReceiptReadRequest, UsageStamp } from '../repositories/ports.js';
+import type { ExpenseReceiptRecord, FileInboundEmailResult, InboundEmailMode, LedgerStore, Organization, ReceiptReadRequest, ReceiptSuggestion, UsageStamp } from '../repositories/ports.js';
 import { hardCapOf } from '../usage/caps.js';
 import type { ReceiptReadTrigger } from './reading/reader.js';
 
@@ -49,6 +49,8 @@ export interface IntakeDocument {
   bytes: Uint8Array;
   /** SHA-256 hex of `bytes`: MUT-1092's contentSha256, set at once (no hash job needed). */
   sha256: string;
+  /** MUT-1074: fields read from an email body (source `rules`), stored on the receipt before its read; the reader only fills what is still empty. */
+  suggested?: ReceiptSuggestion | null;
 }
 
 export interface IntakeDeps {
@@ -122,7 +124,13 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
   }
 
   // After the commit: best effort, never a throw.
-  for (const receipt of result.receipts) {
+  for (const [i, filed] of result.receipts.entries()) {
+    let receipt = filed;
+    const suggested = input.documents[i]?.suggested;
+    if (suggested) {
+      const set = await deps.store.expenseReceipts.setSuggested(organization.id, receipt.id, receipt.version, suggested).catch((err: unknown) => (deps.reportError(err), null));
+      if (set && set.kind === 'updated') receipt = set.record;
+    }
     await afterReceiptReady(deps, receipt, at, () =>
       deps.store.audit.append({
         organizationId: organization.id,

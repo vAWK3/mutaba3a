@@ -7,9 +7,10 @@ import { profileOwnerOf } from '../../personal-profile.js';
 import { liveSenderFor } from '../../receipt-email/access.js';
 import { GMAIL_CONFIRMATION_TTL_MS, type GmailConfirmationBox } from '../../receipt-email/gmail-confirmations.js';
 import { senderEmailKey } from '../../receipt-email/senders.js';
+import { readSchemaOrder } from '../../receipts/extract/schema-order.js';
 import { intakeDocuments, type IntakeDocument } from '../../receipts/intake.js';
 import type { ReceiptReadTrigger } from '../../receipts/reading/reader.js';
-import type { InboundEmailMode, InboundEmailRecord, LedgerStore, Organization, ReceiptEmailSenderRecord, UsageStamp } from '../../repositories/ports.js';
+import type { InboundEmailMode, InboundEmailRecord, LedgerStore, Organization, ReceiptEmailSenderRecord, ReceiptSuggestion, SuggestedField, UsageStamp } from '../../repositories/ports.js';
 import { EMAIL_RECEIPT_PLANS, type EmailReceiptsConfig } from '../../routes/receipt-email.js';
 import { usageEvent } from '../../usage/event.js';
 import { usageMonthOf } from '../../usage/month.js';
@@ -31,6 +32,7 @@ import {
   receivedLine,
   type InboundOutcome,
 } from './outcomes.js';
+import { classify, isNotAPurchase, type Classification } from './classify.js';
 import { splitReceipts, type SplitResult } from './split.js';
 import { arrivalSubject, unwrapOriginal, type Original } from './unwrap.js';
 
@@ -106,7 +108,7 @@ export async function readAll(stream: ReadableStream<Uint8Array> | null): Promis
 }
 
 /** The documents an email files: its receipts, or (no attachment at all) its body as one PDF. */
-export async function documentsOf(deps: Pick<InboundPipelineDeps, 'renderBody'>, root: MimePart, original: Original): Promise<{ documents: IntakeDocument[]; split: SplitResult }> {
+export async function documentsOf(deps: Pick<InboundPipelineDeps, 'renderBody'>, root: MimePart, original: Original): Promise<{ documents: IntakeDocument[]; split: SplitResult; body?: { text: string; html: string | null } }> {
   const split = splitReceipts(root);
   if (split.receipts.length > 0) return { documents: split.receipts.map((r) => ({ filename: r.filename, mimeType: r.mimeType, bytes: r.bytes, sha256: r.sha256 })), split };
   // MUT-1074 takes body-only mail over; until then (AC12) the body itself, rendered, with empty fields. A message whose
@@ -115,7 +117,7 @@ export async function documentsOf(deps: Pick<InboundPipelineDeps, 'renderBody'>,
   const text = (bodyText(root, 'plain') ?? htmlToText(bodyText(root, 'html') ?? '')).trim();
   if (text === '') return { documents: [], split };
   const bytes = await (deps.renderBody ?? renderBodyPdf)(original.subject, text);
-  return { documents: [{ filename: 'email.pdf', mimeType: 'application/pdf', bytes, sha256: createHash('sha256').update(bytes).digest('hex') }], split };
+  return { documents: [{ filename: 'email.pdf', mimeType: 'application/pdf', bytes, sha256: createHash('sha256').update(bytes).digest('hex') }], split, body: { text, html: bodyText(root, 'html') } };
 }
 
 /** Drops documents whose bytes the profile already holds (90 days); the same file forwarded twice files once. */
@@ -248,7 +250,7 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
 
   const root = parseMime(msg);
   const original = unwrapOriginal(msg, root);
-  const { documents, split } = await documentsOf(deps, root, original);
+  const { documents, split, body } = await documentsOf(deps, root, original);
   const ignoredCount = split.ignored + split.tooLarge;
   const facts = { mode, attachments: split.attachments };
   const base = {
@@ -263,12 +265,31 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
     subject: arrivalSubject(original.subject),
     originalDate: original.date,
     ignoredCount,
+    shop: null as string | null,
+    orderRefHash: null as string | null,
     receivedAt: now,
   };
 
   if (documents.length === 0) {
     await deps.store.inboundEmails.start({ ...base, dedupe: true, outcome: 'NO_RECEIPT', rawStorageKey: null }, now);
     return log(deps, 'NO_RECEIPT', facts);
+  }
+
+  // MUT-1074: a body-only email is sorted by shop and kind first. A known shop's shipping, delivery or cancellation
+  // email files nothing; the same order's confirmation and payment emails file once.
+  if (body) {
+    const read = readBody(original, body);
+    if (isNotAPurchase(read.classification)) {
+      await deps.store.inboundEmails.start({ ...base, dedupe: true, outcome: 'NOT_A_PURCHASE', rawStorageKey: null, shop: read.classification.shop }, now);
+      return log(deps, 'NOT_A_PURCHASE', { ...facts, reason: read.classification.kind });
+    }
+    if (read.suggested) documents[0]!.suggested = read.suggested;
+    base.shop = read.shop;
+    base.orderRefHash = read.orderRefHash;
+    if (read.shop && read.orderRefHash && (await deps.store.inboundEmails.orderSeen(organization.id, read.shop, read.orderRefHash, task.id))) {
+      await deps.store.inboundEmails.start({ ...base, dedupe: false, outcome: 'DUPLICATE', rawStorageKey: null }, now);
+      return log(deps, 'DUPLICATE', { ...facts, reason: 'order' });
+    }
   }
   if ((await withoutKnown(deps, organization.id, documents, now)).length === 0) {
     await deps.store.inboundEmails.start({ ...base, dedupe: false, outcome: 'DUPLICATE', rawStorageKey: null }, now);
@@ -291,6 +312,32 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   if (filed.outcome === 'FILED') return log(deps, 'FILED', { ...facts, receipts: filed.receipts });
   if (filed.outcome === 'NOT_OPEN') return log(deps, (filed.current?.outcome ?? 'UNREADABLE') as InboundOutcome, { ...facts, reason: 'raced' });
   return log(deps, filed.outcome, facts);
+}
+
+export const BODY_READER_VERSION = 'email-body-rules-1';
+
+/**
+ * What a body-only email tells before any file is made: its shop and kind, its order reference (hashed per shop, for
+ * dedupe) and the fields its schema.org markup states, as a suggestion with source `rules`. A refund keeps its amount
+ * empty; an email with more than one order is read for nothing (never guessed). Shop rules come after this (they need
+ * the real emails MUT-1068 collects); the AI reader for the rest is the MUT-1006 phase.
+ */
+export function readBody(original: Original, body: { text: string; html: string | null }): { classification: Classification; shop: string | null; orderRefHash: string | null; suggested: ReceiptSuggestion | null } {
+  const classification = classify({ from: original.from, subject: original.subject, body: body.text });
+  const shop = classification.shop === 'other' ? null : classification.shop;
+  const order = body.html ? readSchemaOrder(body.html) : null;
+  const orderRefHash = shop && order?.orderRef && !order.multiOrder ? createHash('sha256').update(`${shop}:${order.orderRef.toLowerCase()}`).digest('hex') : null;
+  if (!order || order.multiOrder) return { classification, shop, orderRefHash, suggested: null };
+  const field = <T>(value: T): SuggestedField<T> => ({ value, source: 'rules', confidence: 0.9 });
+  const refund = classification.kind === 'refund';
+  const suggested: ReceiptSuggestion = { readerVersion: BODY_READER_VERSION };
+  if (order.date) suggested.date = field(order.date);
+  if (order.vendor) suggested.vendorName = field(order.vendor);
+  if (order.currency) suggested.currency = field(order.currency);
+  if (order.unsupportedCurrency) suggested.unsupportedCurrency = field(order.unsupportedCurrency);
+  if (order.totalMinor && !refund) suggested.totalMinor = field(order.totalMinor);
+  if (order.orderRef) suggested.documentNumber = field(order.orderRef);
+  return { classification, shop, orderRefHash, suggested: Object.keys(suggested).length > 1 ? suggested : null };
 }
 
 type Trusted =
@@ -383,7 +430,10 @@ async function refile(deps: InboundPipelineDeps, row: InboundEmailRecord, from: 
   if (!EMAIL_RECEIPT_PLANS.has(await payerPlanOf(deps.store, organization, deps.now()))) return 'no_plan';
   const msg = splitMessage(toBinary(raw));
   const root = parseMime(msg);
-  const { documents } = await documentsOf(deps, root, unwrapOriginal(msg, root));
+  const original = unwrapOriginal(msg, root);
+  const { documents, body } = await documentsOf(deps, root, original);
+  const refiled = body ? readBody(original, body).suggested : null;
+  if (refiled && documents[0]) documents[0].suggested = refiled;
   return fileRow(deps, row, organization, documents, [from]);
 }
 
