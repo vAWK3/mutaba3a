@@ -76,3 +76,18 @@ features:
       - English opens /en/help/<page> left to right, Hebrew opens /he/help/<page> right to left; each shows its own title and the same dated note
       - The source link opens the Tax Authority's page in a new tab
       - A page with no recorded review shows no last-reviewed line and is built only in the QA build
+  - id: documents-cluster
+    title: The invoice documents cluster leads from "which document" to each document page and the how-to, in Arabic, English and Hebrew (MUT-696)
+    tier: secondary
+    tickets: [MUT-696]
+    steps:
+      - Open /help/which-document-when
+      - Open the credit note page from the topic list
+      - Open the how-to for the first invoice from the topic list
+      - Switch the credit note page to English, then to Hebrew
+    expect:
+      - The page opens with its one-sentence answer, the Tax Authority source and the support address
+      - The credit note page uses the Arabic term إشعار دائن and names the credit note, never a plan, price or limit
+      - The how-to page opens with its ordered steps
+      - English opens /en/help/credit-note left to right; Hebrew opens /he/help/credit-note right to left with its own title
+      - A page with no recorded review shows no last-reviewed line
