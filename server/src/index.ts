@@ -308,6 +308,7 @@ const app = createApp({
         ? cloudTasksInbound(new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: INBOUND_JOB_PATH, idField: 'inboundId' }))
         : new InlineInboundDispatcher(),
     production: config.NODE_ENV === 'production',
+    autoForward: config.EMAIL_RECEIPTS_AUTO_FORWARD,
   },
   partnerProgram: { on: config.PARTNER_PROGRAM, attributeProvisioned: config.PARTNER_ATTRIBUTE_PROVISIONED, attributePilot: config.PARTNER_ATTRIBUTE_PILOT },
   malafatDelegation: config.MALAFAT_DELEGATION,

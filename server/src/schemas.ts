@@ -7614,8 +7614,12 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
-    /** Gmail's forwarding confirmations waiting for you (MUT-1088); empty until then. */
-    gmailConfirmations: z.array(z.object({ email: z.string(), code: z.string(), url: z.string().url(), expiresAt: z.string().datetime() })),
+    /**
+     * MUT-1088: Gmail asks you to confirm forwarding from one of your verified addresses (newest per address, until it
+     * expires 7 days after it arrived). Show `url` (a Google link: open it in the browser) and `code` (Gmail also takes it
+     * in Settings, Forwarding); after the tap, DELETE /v1/receipt-email/gmail-confirmations/{id}. Only your own.
+     */
+    gmailConfirmations: z.array(z.object({ id: uuid, email: z.string(), code: z.string(), url: z.string().url(), expiresAt: z.string().datetime() })),
   })
   .openapi('ReceiptEmail');
 
@@ -7667,6 +7671,8 @@ export const AddReceiptEmailSenderRequestSchema = z
   .openapi('AddReceiptEmailSenderRequest');
 
 export const PatchReceiptEmailSenderRequestSchema = z.object({ profileId: z.string().uuid() }).openapi('PatchReceiptEmailSenderRequest');
+
+export const ReceiptEmailGmailConfirmationParamSchema = z.object({ confirmationId: z.string().uuid().openapi({ param: { name: 'confirmationId', in: 'path' } }) });
 
 export const ReceiptEmailSenderParamSchema = z.object({ senderId: z.string().uuid().openapi({ param: { name: 'senderId', in: 'path' } }) });
 

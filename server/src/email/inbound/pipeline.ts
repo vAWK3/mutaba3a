@@ -5,6 +5,7 @@ import { hasFeature } from '../../features.js';
 import type { Logger } from '../../logger.js';
 import { profileOwnerOf } from '../../personal-profile.js';
 import { liveSenderFor } from '../../receipt-email/access.js';
+import { GMAIL_CONFIRMATION_TTL_MS, type GmailConfirmationBox } from '../../receipt-email/gmail-confirmations.js';
 import { senderEmailKey } from '../../receipt-email/senders.js';
 import { intakeDocuments, type IntakeDocument } from '../../receipts/intake.js';
 import type { ReceiptReadTrigger } from '../../receipts/reading/reader.js';
@@ -15,11 +16,11 @@ import { usageMonthOf } from '../../usage/month.js';
 import { payerPlanOf, usageStampFor } from '../../usage/plan-of.js';
 import { subjectKeyOf, userIdOfSubject } from '../../usage/subject.js';
 import type { Mailer } from '../ports.js';
-import { attribute } from './attribute.js';
+import { attribute, gmailForwarder, parseGmailConfirmation, type Envelope } from './attribute.js';
 import { fromAddress, type ResolveTxt } from './auth.js';
 import { renderBodyPdf } from './body-pdf.js';
 import { messageIdHashOf } from './envelope.js';
-import { bodyText, firstHeader, htmlToText, parseMime, splitMessage, toBinary, unfold, type MimePart } from './mime.js';
+import { bodyText, firstHeader, htmlToText, parseMime, splitMessage, toBinary, unfold, type Message, type MimePart } from './mime.js';
 import {
   DUPLICATE_WINDOW_DAYS,
   HOLD_DAYS,
@@ -54,8 +55,12 @@ export interface InboundPipelineDeps {
   resolveTxt: ResolveTxt;
   config: EmailReceiptsConfig;
   accountantAccess: boolean;
-  /** MUT-1088 turns Gmail automatic forwards on. */
+  /** MUT-1088: Gmail automatic forwards (EMAIL_RECEIPTS_AUTO_FORWARD, default on). */
   autoForward: boolean;
+  /** MUT-1088: seals Gmail's confirmation link; null (no key) keeps none and sends no notice. */
+  gmailConfirmations: GmailConfirmationBox | null;
+  /** MUT-1088: the portal's receipts page, the Gmail notice's button; null (no PORTAL_ORIGIN) sends no notice. */
+  receiptsLink: string | null;
   reading?: ReceiptReadTrigger | null;
   mailer: Mailer | null;
   /** The portal's plans page, for the two notices; null (no PORTAL_ORIGIN) sends none. */
@@ -208,19 +213,21 @@ export async function processInbound(deps: InboundPipelineDeps, task: InboundTas
 async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promise<InboundOutcome> {
   const now = deps.now();
   const msg = splitMessage(toBinary(task.raw));
+  // MUT-1140: a header block past the caps is refused before anything is read from it (counted, never stored).
+  if (msg.refused) return log(deps, 'REFUSED', { reason: msg.refused.toLowerCase() });
   const liveSender = (key: string) => liveSenderFor(deps.store, key, now, { accountantAccess: deps.accountantAccess });
 
   let sender: ReceiptEmailSenderRecord;
   let mode: InboundEmailMode;
   if (task.trustFrom) {
-    const from = fromAddress(msg);
-    const live = from.error === undefined ? await liveSender(senderEmailKey(from.address)) : null;
-    if (!live) return log(deps, 'UNKNOWN_SENDER', { reason: 'dev_inbound' });
-    sender = live;
-    mode = 'MANUAL';
+    const trusted = await trustedSender(msg, task.envelope, liveSender);
+    if (trusted.kind === 'none') return log(deps, 'UNKNOWN_SENDER', { reason: 'dev_inbound' });
+    if (trusted.kind === 'gmail_confirmation') return keepGmailConfirmation(deps, task, msg, trusted.sender, trusted.confirmation);
+    sender = trusted.sender;
+    mode = trusted.mode;
   } else {
     const who = await attribute(msg, task.envelope, { resolveTxt: deps.resolveTxt, liveSender, autoForward: deps.autoForward });
-    if (who.outcome === 'GMAIL_CONFIRMATION') return log(deps, 'UNKNOWN_SENDER', { reason: 'gmail_confirmation_mut1088' });
+    if (who.outcome === 'GMAIL_CONFIRMATION') return keepGmailConfirmation(deps, task, msg, who.sender, who);
     if (who.outcome === 'NOT_ADDRESSED') return log(deps, 'NOT_ADDRESSED');
     if (who.outcome !== 'FILE') return log(deps, who.outcome, { reason: who.reason });
     sender = who.sender;
@@ -282,6 +289,82 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   if (filed.outcome === 'FILED') return log(deps, 'FILED', { ...facts, receipts: filed.receipts });
   if (filed.outcome === 'NOT_OPEN') return log(deps, (filed.current?.outcome ?? 'UNREADABLE') as InboundOutcome, { ...facts, reason: 'raced' });
   return log(deps, filed.outcome, facts);
+}
+
+type Trusted =
+  | { kind: 'none' }
+  | { kind: 'file'; sender: ReceiptEmailSenderRecord; mode: InboundEmailMode }
+  | { kind: 'gmail_confirmation'; sender: ReceiptEmailSenderRecord; confirmation: { code: string; url: string } };
+
+/**
+ * Dev-inbound only (never production): who a fixture is from without DNS. Gmail's confirmation names its requester;
+ * a `+caf_` envelope is a Gmail automatic forward from that user (AUTO); anything else is its From (MANUAL).
+ */
+async function trustedSender(msg: Message, envelope: Envelope, liveSender: (key: string) => Promise<ReceiptEmailSenderRecord | null>): Promise<Trusted> {
+  const from = fromAddress(msg);
+  if (from.error !== undefined) return { kind: 'none' };
+  if (from.address === 'forwarding-noreply@google.com') {
+    const conf = parseGmailConfirmation(msg);
+    const live = conf ? await liveSender(senderEmailKey(conf.requester)) : null;
+    return conf && live ? { kind: 'gmail_confirmation', sender: live, confirmation: conf } : { kind: 'none' };
+  }
+  const fwd = gmailForwarder(envelope.from);
+  const live = await liveSender(senderEmailKey(fwd ? fwd.user : from.address));
+  return live ? { kind: 'file', sender: live, mode: fwd ? 'AUTO' : 'MANUAL' } : { kind: 'none' };
+}
+
+/**
+ * MUT-1088 (ticket AC4): Gmail's confirmation for a verified sender, kept sealed for 7 days under the sender's owner,
+ * and one notice to their account email (no link and no code: the link travels by mail once). Their door must be open,
+ * as for a forward. Nothing else is stored: no .eml, no receipt, no arrival row.
+ */
+async function keepGmailConfirmation(
+  deps: InboundPipelineDeps,
+  task: InboundTask,
+  msg: Message,
+  sender: ReceiptEmailSenderRecord,
+  confirmation: { code: string; url: string },
+): Promise<InboundOutcome> {
+  if (!deps.gmailConfirmations) return log(deps, 'UNKNOWN_SENDER', { reason: 'gmail_confirmation_no_key' });
+  if (!(await doorOpen(deps, sender.userId))) return log(deps, 'UNKNOWN_SENDER', { reason: 'door_closed' });
+  const organization = await deps.store.organizations.getById(sender.organizationId);
+  if (!organization) return log(deps, 'UNKNOWN_SENDER', { reason: 'profile_gone' });
+  const now = deps.now();
+  const saved = await deps.store.inboundEmails.saveGmailConfirmation(
+    {
+      id: task.id,
+      userId: sender.userId,
+      organizationId: organization.id,
+      senderId: sender.id,
+      messageIdHash: task.messageIdHash ?? messageIdHashOf(firstHeader(msg, 'message-id') ? unfold(firstHeader(msg, 'message-id')!.value) : null),
+      subjectKey: subjectKeyOf(organization),
+      sealed: deps.gmailConfirmations.seal(confirmation),
+      expiresAt: new Date(now.getTime() + GMAIL_CONFIRMATION_TTL_MS),
+      receivedAt: now,
+    },
+    now,
+  );
+  if (saved === 'exists') return log(deps, 'DUPLICATE', { reason: 'gmail_confirmation' });
+  await gmailNotice(deps, sender, task.id);
+  return log(deps, 'GMAIL_CONFIRMATION');
+}
+
+/** One notice per confirmation (keyed by its id), to the sender's owner's account email. Best effort. */
+async function gmailNotice(deps: InboundPipelineDeps, sender: ReceiptEmailSenderRecord, confirmationId: string): Promise<void> {
+  if (!deps.mailer || !deps.receiptsLink) return;
+  try {
+    const owner = await deps.store.users.getById(sender.userId);
+    if (!owner) return;
+    await deps.mailer.send({
+      to: owner.email,
+      template: 'receipt-email-gmail-confirm',
+      locale: owner.locale,
+      vars: { email: sender.email, link: deps.receiptsLink },
+      idempotencyKey: `receipt-email-gmail-confirm:${confirmationId}`,
+    });
+  } catch (err) {
+    deps.reportError(err);
+  }
 }
 
 /** Parses a stored original and files it again (a release from OVER_CAP, or a stuck RECEIVED row). */
@@ -357,7 +440,7 @@ export interface MaintenanceSummary extends ReleaseSummary {
   rowsDeleted: number;
 }
 
-/** The daily job: retry stuck rows, release held mail, expire old holds, drop outcome rows past 30 days. */
+/** The daily job: retry stuck rows, release held mail, expire old holds, drop outcome rows past 30 days and Gmail confirmations past 7. */
 export async function inboundMaintenance(deps: InboundPipelineDeps): Promise<MaintenanceSummary> {
   let retried = 0;
   for (const row of await deps.store.inboundEmails.listStuck(new Date(deps.now().getTime() - STUCK_AFTER_MS), 200)) {
@@ -370,5 +453,7 @@ export async function inboundMaintenance(deps: InboundPipelineDeps): Promise<Mai
   const released = await releaseHeldEmails(deps);
   const expired = await expireHeldEmails(deps);
   const rowsDeleted = await deps.store.inboundEmails.deleteOutcomeRowsBefore(new Date(deps.now().getTime() - OUTCOME_ROW_DAYS * DAY_MS));
-  return { ...released, expired: released.expired + expired, retried, rowsDeleted };
+  // MUT-1088: a Gmail confirmation's sealed link is gone once its 7 days end.
+  const confirmationsDeleted = await deps.store.inboundEmails.deleteExpiredGmailConfirmations(deps.now());
+  return { ...released, expired: released.expired + expired, retried, rowsDeleted: rowsDeleted + confirmationsDeleted };
 }

@@ -2,7 +2,7 @@ import { usageEvent } from '../usage/event.js';
 import { usageMonthOf } from '../usage/month.js';
 import type { MemoryUsage } from './memory-usage.js';
 import { ForeignKeyViolation } from './memory.js';
-import type { ExpenseReceiptRecord, FileInboundEmailResult, InboundEmailRecord, InboundEmailRepository, NewInboundEmail } from './ports.js';
+import type { ExpenseReceiptRecord, FileInboundEmailResult, GmailConfirmationRecord, InboundEmailRecord, InboundEmailRepository, NewInboundEmail } from './ports.js';
 
 /**
  * MUT-1073 (epic MUT-1067): inbound emails in memory, one definition with the Postgres one (store-contract-inbound-emails).
@@ -21,6 +21,8 @@ export interface MemoryInboundEmailDeps {
 
 export class MemoryInboundEmails implements InboundEmailRepository {
   readonly #rows = new Map<string, InboundEmailRecord>();
+  /** MUT-1088: a GMAIL_CONFIRMATION row's sealed link and expiry (the Postgres row's `gmailConfirmUrlEnc`, `expiresAt`). */
+  readonly #confirmations = new Map<string, { sealed: string; expiresAt: Date }>();
   readonly #deps: MemoryInboundEmailDeps;
 
   constructor(deps: MemoryInboundEmailDeps) {
@@ -131,7 +133,7 @@ export class MemoryInboundEmails implements InboundEmailRepository {
   }
 
   listForUser: InboundEmailRepository['listForUser'] = async (userId, limit) =>
-    this.#sorted([...this.#rows.values()].filter((r) => r.userId === userId), true).slice(0, limit);
+    this.#sorted([...this.#rows.values()].filter((r) => r.userId === userId && r.outcome !== 'GMAIL_CONFIRMATION'), true).slice(0, limit);
 
   listHeld: InboundEmailRepository['listHeld'] = async (scope, now, limit) =>
     this.#sorted([...this.#rows.values()].filter((r) => r.outcome === 'OVER_CAP' && r.heldUntil !== null && r.heldUntil > now && (!scope.subjectKey || r.subjectKey === scope.subjectKey)), false).slice(0, limit);
@@ -148,6 +150,7 @@ export class MemoryInboundEmails implements InboundEmailRepository {
     for (const row of [...this.#rows.values()]) {
       if (row.receivedAt < before && row.outcome !== 'RECEIVED' && row.outcome !== 'OVER_CAP' && !pointedAt.has(row.id)) {
         this.#rows.delete(row.id);
+        this.#confirmations.delete(row.id);
         n += 1;
       }
     }
@@ -163,8 +166,51 @@ export class MemoryInboundEmails implements InboundEmailRepository {
     return out;
   };
 
+  saveGmailConfirmation: InboundEmailRepository['saveGmailConfirmation'] = async (input, at) => {
+    const made = await this.start(
+      { ...input, dedupe: true, outcome: 'NO_RECEIPT', mode: 'MANUAL', subject: null, originalDate: null, ignoredCount: 0, rawStorageKey: null },
+      at,
+    );
+    if (made.kind === 'exists') return 'exists';
+    this.#rows.get(input.id)!.outcome = 'GMAIL_CONFIRMATION';
+    this.#confirmations.set(input.id, { sealed: input.sealed, expiresAt: input.expiresAt });
+    return 'created';
+  };
+
+  listGmailConfirmations: InboundEmailRepository['listGmailConfirmations'] = async (userId, now) => {
+    const out: GmailConfirmationRecord[] = [];
+    for (const row of this.#sorted([...this.#rows.values()].filter((r) => r.userId === userId && r.outcome === 'GMAIL_CONFIRMATION'), true)) {
+      const c = this.#confirmations.get(row.id);
+      if (c && c.expiresAt > now) out.push({ id: row.id, userId: row.userId, senderId: row.senderId, sealed: c.sealed, expiresAt: c.expiresAt, receivedAt: row.receivedAt });
+    }
+    return out;
+  };
+
+  dismissGmailConfirmation: InboundEmailRepository['dismissGmailConfirmation'] = async (userId, id) => {
+    const row = this.#rows.get(id);
+    if (!row || row.userId !== userId || row.outcome !== 'GMAIL_CONFIRMATION') return false;
+    this.#rows.delete(id);
+    this.#confirmations.delete(id);
+    return true;
+  };
+
+  deleteExpiredGmailConfirmations: InboundEmailRepository['deleteExpiredGmailConfirmations'] = async (now) => {
+    let n = 0;
+    for (const [id, c] of [...this.#confirmations]) {
+      if (c.expiresAt > now) continue;
+      this.#rows.delete(id);
+      this.#confirmations.delete(id);
+      n += 1;
+    }
+    return n;
+  };
+
   /** Account deletion: the person's rows, and every row in a deleted profile (ON DELETE CASCADE). */
   forget(userId: string, deletedOrganizationIds: ReadonlySet<string>): void {
-    for (const [id, row] of this.#rows) if (row.userId === userId || deletedOrganizationIds.has(row.organizationId)) this.#rows.delete(id);
+    for (const [id, row] of this.#rows) {
+      if (row.userId !== userId && !deletedOrganizationIds.has(row.organizationId)) continue;
+      this.#rows.delete(id);
+      this.#confirmations.delete(id);
+    }
   }
 }

@@ -1,0 +1,6 @@
+{
+  "to": "receipts@mtb3a.com",
+  "from": "3abc@google.com",
+  "expect": "GMAIL_CONFIRMATION alice@gmail.com",
+  "note": "encoded-word Subject, base64 body, a Hebrew prefix glued to the requester; the dotted Gmail address is the verified alice@gmail.com"
+}
