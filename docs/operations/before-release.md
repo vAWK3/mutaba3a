@@ -511,3 +511,7 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 - [ ] Basel: optionally request access verification (raises the onboarding limit from 10 to 200 new accounts per week; not needed for a pilot).
 - [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
 - [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
+
+## MUT-980: accountant message templates (API 1.264.0-mut980, epic MUT-977)
+
+- [ ] Server release applies migration `20261203210000_mut980_message_templates` (additive: `accountant_message_templates`, `accountant_message_template_bodies`, `accountant_message_settings`). Dark: Terraform `accountant_messages` (env `ACCOUNTANT_MESSAGES`), default false, every route 404. Turn it on only after Basel signs off the starter copy (MUT-979, `docs/accountant-messages/starters.md`) and the sending story (MUT-981) is released.
