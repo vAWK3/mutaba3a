@@ -92,7 +92,9 @@ describe('MUT-1103 pilot recap (PILOT_END on)', () => {
     // After the end (in the grace) the window stops at the end: a later record is not counted.
     minutes(h, 25 * 60);
     await h.store.conversions.create({ organizationId: personal, occurredOn: '2026-10-28', amountMinor: 1n, currency: 'USD', toAmountMinor: 3n, toCurrency: 'ILS', notes: null, createdByUserId: tester.id }, h.clock.now);
-    const billing = await tester.billing();
+    // A day on, the first session has ended: sign in again.
+    const token = await passwordSignIn(h, tester.email, tester.password);
+    const billing = (await read(await get(h, '/v1/billing', token))) as Loose;
     expect(billing.pilot).toBeNull();
     expect(rowCounts(billing.pilotRecap)).toMatchObject({ conversions: 1 });
   });

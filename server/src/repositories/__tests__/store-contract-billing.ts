@@ -271,7 +271,7 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       await store.expenses.create(expense(mine.id), at(5));
       await store.expenses.create(expense(mine.id), at(55));
       const gone = await store.expenses.create(expense(mine.id), at(24));
-      await store.expenses.softDelete(mine.id, gone.id, at(25), 'delete');
+      await store.expenses.softDelete(mine.id, gone.id, at(25), 'remove');
       await store.expenses.create(expense(other.id), at(26));
       await store.conversions.create({ organizationId: mine.id, occurredOn: '2026-11-01', amountMinor: 100n, currency: 'USD', toAmountMinor: 360n, toCurrency: 'ILS', notes: null, createdByUserId: user.id }, at(27));
 
