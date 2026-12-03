@@ -538,7 +538,7 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 
 ## MUT-992: payroll, server (API 1.269.0-mut992, epic MUT-989, ADR-395, ADR-396)
 
-- [ ] Server release applies migrations `20261203230000_mut992_payroll_enums` (enum values alone) then `20261203230100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
+- [ ] Server release applies migrations `20261203240000_mut992_payroll_enums` (enum values alone) then `20261203240100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
 - [ ] Terraform creates the `PAYROLL_PII_KEY` secret (`payroll.tf`, generated, `prevent_destroy`) and mounts it; the API refuses to start on production or staging with `PAYROLL` on and no key.
 - [ ] Dark: Terraform `payroll` (env `PAYROLL`), default false, every payroll route 404 before authentication. MUT-1000 turns it on, after the portal (MUT-995/996/998) and Basel's answers on decision mut-989 (ID optional, firm roles, retention MUT-1147).
 
