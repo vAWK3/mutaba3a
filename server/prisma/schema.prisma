@@ -1987,6 +1987,10 @@ model ExpenseReceipt {
   layoutHash         String?             @db.Char(64)
   /// MUT-1092: one uuid per upload batch (a portal multi-drop, a phone scan batch, a multi-share), sent by the client.
   uploadBatchId      String?             @db.Uuid
+  /// MUT-1094 (epic MUT-1055, ADR-422): a receipt the books check deleted keeps its file until then, so Undo can bring it
+  /// back; the daily prune removes the file after it and clears this. Null on every other row (a person's delete removes
+  /// the file at once). The partial index WHERE "purgeAfter" IS NOT NULL is raw SQL in the migration.
+  purgeAfter         DateTime?
   /// MUT-1073 (epic MUT-1067): how the receipt arrived, UPLOAD | EMAIL (closed in code); existing rows UPLOAD.
   source             String              @default("UPLOAD") @db.VarChar(8)
   /// MUT-1073: the forwarded email it was filed from (its .eml is the original); NULL for an upload. SET NULL when the

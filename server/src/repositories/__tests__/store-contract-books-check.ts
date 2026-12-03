@@ -170,6 +170,61 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       expect(await store.booksCheck.getRun('00000000-0000-4000-8000-000000000000')).toBeNull();
     });
 
+    it('MUT-1094: guarded deletes, restores and unfiles go by version; an extra expense takes its receipts back To review and Undo relinks them', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const expense = await store.expenses.create(expenseInput(organizationId, userId), T0);
+      const onIt = await readyReceipt(store, organizationId, userId, expense.id, T0);
+      const loose = await readyReceipt(store, organizationId, userId, null, T0);
+
+      expect(await store.booksCheck.versionsOf(organizationId, [loose.id, onIt.id], [expense.id])).toEqual(expect.arrayContaining([{ id: loose.id, version: loose.version }, { id: expense.id, version: expense.version }]));
+      expect(await store.booksCheck.deleteReceipt(organizationId, loose.id, loose.version + 5, plus(1), plus(100))).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.deleteReceipt(organizationId, loose.id, loose.version, plus(1), plus(100))).toEqual({ kind: 'done', version: loose.version + 1 });
+      expect(await store.booksCheck.versionsOf(organizationId, [loose.id], [])).toEqual([]);
+      expect(await store.booksCheck.receiptsDuePurge(plus(50), 10)).not.toContainEqual(expect.objectContaining({ id: loose.id }));
+      expect(await store.booksCheck.receiptsDuePurge(plus(100), 1000)).toContainEqual({ id: loose.id, storageKey: loose.storageKey });
+      expect(await store.booksCheck.restoreReceipt(organizationId, loose.id, loose.version + 1, plus(200))).toEqual({ kind: 'gone' });
+      expect(await store.booksCheck.restoreReceipt(organizationId, loose.id, loose.version, plus(2))).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.restoreReceipt(organizationId, loose.id, loose.version + 1, plus(2))).toEqual({ kind: 'done', version: loose.version + 2 });
+      expect((await store.expenseReceipts.getById(organizationId, loose.id))?.deletedAt).toBeNull();
+
+      const removed = await store.booksCheck.deleteExpense(organizationId, expense.id, expense.version, plus(3));
+      expect(removed).toEqual({ kind: 'done', version: expense.version + 1, receipts: [{ id: onIt.id, version: onIt.version + 1 }] });
+      expect(await store.expenses.getById(organizationId, expense.id)).toBeNull();
+      expect(await store.expenseReceipts.getById(organizationId, onIt.id)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null });
+      expect(await store.booksCheck.restoreExpense(organizationId, expense.id, expense.version, [], plus(4))).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.restoreExpense(organizationId, expense.id, expense.version + 1, [{ id: onIt.id, version: onIt.version + 1 }], plus(4))).toEqual({ kind: 'done', version: expense.version + 2 });
+      expect(await store.expenseReceipts.getById(organizationId, onIt.id)).toMatchObject({ filingStatus: 'FILED', expenseId: expense.id, version: onIt.version + 2 });
+
+      expect(await store.booksCheck.unfileReceipt(organizationId, onIt.id, expense.id, onIt.version)).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.unfileReceipt(organizationId, onIt.id, expense.id, onIt.version + 2)).toEqual({ kind: 'done', version: onIt.version + 3 });
+      expect(await store.booksCheck.unfileReceipt(organizationId, onIt.id, expense.id, onIt.version + 3)).toEqual({ kind: 'not_found' });
+    });
+
+    it('MUT-1094: applied findings keep their undo steps; a Fix all names its findings; dismissals upsert', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const run = await start(store, organizationId, T0);
+      await store.booksCheck.finishRun(run.run.id, [finding('R5:a', ['ra']), finding('R5:b', ['rb'])], counts, plus(1));
+      const [a, b] = (await store.booksCheck.latest(organizationId))!.findings;
+      const steps = [{ op: 'unfile' as const, receiptId: 'ra', expenseId: 'ea', version: 3 }];
+      expect(await store.booksCheck.markApplied(a!.id, { at: plus(2), userId, inverse: steps })).toBe(true);
+      expect(await store.booksCheck.markApplied(a!.id, { at: plus(2), userId, inverse: steps })).toBe(false);
+      expect(await store.booksCheck.inverseOf(a!.id)).toEqual(steps);
+      expect(await store.booksCheck.getFinding(organizationId, a!.id)).toMatchObject({ status: 'APPLIED', appliedByUserId: userId, appliedAt: plus(2) });
+      const fix = await store.booksCheck.createFixAll({ runId: run.run.id, organizationId, userId, at: plus(3), findingIds: [a!.id] });
+      expect(await store.booksCheck.getFixAll(organizationId, fix.id)).toEqual(fix);
+      expect((await store.booksCheck.getFinding(organizationId, a!.id))?.fixAllId).toBe(fix.id);
+      expect(await store.booksCheck.markFixAllUndone(fix.id, plus(4))).toBe(true);
+      expect(await store.booksCheck.markFixAllUndone(fix.id, plus(5))).toBe(false);
+      expect(await store.booksCheck.setFindingStatus(a!.id, 'APPLIED', 'UNDONE')).toBe(true);
+      expect(await store.booksCheck.setFindingStatus(b!.id, 'APPLIED', 'UNDONE')).toBe(false);
+      expect(await store.booksCheck.setFindingStatus(b!.id, 'OPEN', 'DISMISSED')).toBe(true);
+      await store.booksCheck.dismiss(organizationId, 'R5:b', 'a'.repeat(64), userId, plus(6));
+      await store.booksCheck.dismiss(organizationId, 'R5:b', 'b'.repeat(64), userId, plus(7));
+      expect(await store.booksCheck.dismissals(organizationId)).toEqual([{ subjectKey: 'R5:b', dataFingerprint: 'b'.repeat(64) }]);
+    });
+
     it("a receipt's open findings come from the newest DONE run only", async () => {
       const store = await makeStore();
       const { organizationId } = await profile(store);

@@ -1,7 +1,7 @@
-import type { BooksCheckFinding, BooksCheckRun, Prisma, PrismaClient } from '@prisma/client';
+import type { BooksCheckFinding, BooksCheckFixAll, BooksCheckRun, Prisma, PrismaClient } from '@prisma/client';
 import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
 import type { IsoDate } from '../dates.js';
-import type { BooksCheckFindingRecord, BooksCheckRepository, BooksCheckRunRecord } from './ports.js';
+import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep } from './ports.js';
 import { toExpenseReceipt } from './prisma.js';
 
 /**
@@ -41,6 +41,10 @@ export function toBooksCheckFinding(row: BooksCheckFinding): BooksCheckFindingRe
     appliedByUserId: row.appliedByUserId,
     fixAllId: row.fixAllId,
   };
+}
+
+function toFixAll(row: BooksCheckFixAll): BooksCheckFixAllRecord {
+  return { id: row.id, runId: row.runId, organizationId: row.organizationId, appliedByUserId: row.appliedByUserId, appliedAt: row.appliedAt, undoneAt: row.undoneAt, findingIds: row.findingIds as unknown as string[] };
 }
 
 const lockKey = (organizationId: string) => `books_check:${organizationId}`;
@@ -173,6 +177,110 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
           AND MAX(r."createdAt") >= ${since}
         ORDER BY MAX(r."createdAt") ASC, r."organizationId", r."uploadBatchId"
         LIMIT ${limit}`,
+
+    getFinding: async (organizationId, id) => {
+      const row = await db().booksCheckFinding.findFirst({ where: { id, organizationId } });
+      return row ? toBooksCheckFinding(row) : null;
+    },
+
+    versionsOf: async (organizationId, receiptIds, expenseIds) => {
+      const [receipts, expenses] = await Promise.all([
+        receiptIds.length ? db().expenseReceipt.findMany({ where: { organizationId, id: { in: [...receiptIds] }, deletedAt: null }, select: { id: true, version: true } }) : [],
+        expenseIds.length ? db().expense.findMany({ where: { organizationId, id: { in: [...expenseIds] }, deletedAt: null }, select: { id: true, version: true } }) : [],
+      ]);
+      return [...receipts, ...expenses];
+    },
+
+    markApplied: async (id, change) => {
+      const { count } = await db().booksCheckFinding.updateMany({
+        where: { id, status: 'OPEN' },
+        data: { status: 'APPLIED', appliedAt: change.at, appliedByUserId: change.userId, inverse: change.inverse as unknown as Prisma.InputJsonValue, fixAllId: change.fixAllId ?? null },
+      });
+      return count === 1;
+    },
+
+    setFindingStatus: async (id, from, to) => (await db().booksCheckFinding.updateMany({ where: { id, status: from }, data: { status: to } })).count === 1,
+
+    dismiss: async (organizationId, subjectKey, dataFingerprint, userId, at) => {
+      await db().booksCheckDismissal.upsert({
+        where: { organizationId_subjectKey: { organizationId, subjectKey } },
+        create: { organizationId, subjectKey, dataFingerprint, dismissedByUserId: userId, dismissedAt: at },
+        update: { dataFingerprint, dismissedByUserId: userId, dismissedAt: at },
+      });
+    },
+
+    inverseOf: async (id) => ((await db().booksCheckFinding.findUnique({ where: { id }, select: { inverse: true } }))?.inverse ?? null) as unknown as BooksCheckUndoStep[] | null,
+
+    createFixAll: (input) =>
+      db().$transaction(async (tx) => {
+        const row = await tx.booksCheckFixAll.create({ data: { runId: input.runId, organizationId: input.organizationId, appliedByUserId: input.userId, appliedAt: input.at, findingIds: input.findingIds } });
+        if (input.findingIds.length > 0) await tx.booksCheckFinding.updateMany({ where: { id: { in: input.findingIds }, organizationId: input.organizationId }, data: { fixAllId: row.id } });
+        return toFixAll(row);
+      }),
+
+    getFixAll: async (organizationId, id) => {
+      const row = await db().booksCheckFixAll.findFirst({ where: { id, organizationId } });
+      return row ? toFixAll(row) : null;
+    },
+
+    markFixAllUndone: async (id, at) => (await db().booksCheckFixAll.updateMany({ where: { id, undoneAt: null }, data: { undoneAt: at } })).count === 1,
+
+    deleteReceipt: async (organizationId, receiptId, expectedVersion, at, purgeAfter) => {
+      const { count } = await db().expenseReceipt.updateMany({ where: { id: receiptId, organizationId, deletedAt: null, version: expectedVersion }, data: { deletedAt: at, purgeAfter, version: { increment: 1 } } });
+      if (count === 1) return { kind: 'done', version: expectedVersion + 1 };
+      return (await db().expenseReceipt.count({ where: { id: receiptId, organizationId, deletedAt: null } })) ? { kind: 'stale' } : { kind: 'not_found' };
+    },
+
+    restoreReceipt: async (organizationId, receiptId, expectedVersion, at) => {
+      const row = await db().expenseReceipt.findFirst({ where: { id: receiptId, organizationId, deletedAt: { not: null } }, select: { purgeAfter: true, version: true } });
+      if (!row) return { kind: 'not_found' };
+      if (!row.purgeAfter || row.purgeAfter <= at) return { kind: 'gone' };
+      const { count } = await db().expenseReceipt.updateMany({
+        where: { id: receiptId, organizationId, deletedAt: { not: null }, version: expectedVersion, purgeAfter: { gt: at } },
+        data: { deletedAt: null, purgeAfter: null, version: { increment: 1 } },
+      });
+      return count === 1 ? { kind: 'done', version: expectedVersion + 1 } : { kind: 'stale' };
+    },
+
+    unfileReceipt: async (organizationId, receiptId, expenseId, expectedVersion) => {
+      const { count } = await db().expenseReceipt.updateMany({
+        where: { id: receiptId, organizationId, deletedAt: null, filingStatus: 'FILED', expenseId, version: expectedVersion },
+        data: { expenseId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } },
+      });
+      if (count === 1) return { kind: 'done', version: expectedVersion + 1 };
+      return (await db().expenseReceipt.count({ where: { id: receiptId, organizationId, deletedAt: null, filingStatus: 'FILED', expenseId } })) ? { kind: 'stale' } : { kind: 'not_found' };
+    },
+
+    deleteExpense: (organizationId, expenseId, expectedVersion, at) =>
+      db().$transaction(async (tx) => {
+        // The expense, then its receipts: the order expenses.softDelete locks them in.
+        const [row] = await tx.$queryRaw<Array<{ version: number; billPaymentId: string | null }>>`
+          SELECT "version", "billPaymentId"::text AS "billPaymentId" FROM "expenses" WHERE "id" = ${expenseId}::uuid AND "organizationId" = ${organizationId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+        if (!row) return { kind: 'not_found' as const };
+        if (row.billPaymentId) return { kind: 'posted' as const };
+        if (row.version !== expectedVersion) return { kind: 'stale' as const };
+        await tx.expense.update({ where: { id: expenseId }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
+        const linked = await tx.expenseReceipt.findMany({ where: { organizationId, expenseId, deletedAt: null, status: 'READY' }, select: { id: true, version: true }, orderBy: { id: 'asc' } });
+        if (linked.length > 0) await tx.expenseReceipt.updateMany({ where: { id: { in: linked.map((r) => r.id) } }, data: { expenseId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+        return { kind: 'done' as const, version: expectedVersion + 1, receipts: linked.map((r) => ({ id: r.id, version: r.version + 1 })) };
+      }),
+
+    restoreExpense: (organizationId, expenseId, expectedVersion, receipts, at) =>
+      db().$transaction(async (tx) => {
+        const { count } = await tx.expense.updateMany({ where: { id: expenseId, organizationId, deletedAt: { not: null }, version: expectedVersion }, data: { deletedAt: null, version: { increment: 1 }, updatedAt: at } });
+        if (count !== 1) return (await tx.expense.count({ where: { id: expenseId, organizationId, deletedAt: { not: null } } })) ? { kind: 'stale' as const } : { kind: 'not_found' as const };
+        for (const r of receipts) {
+          await tx.expenseReceipt.updateMany({ where: { id: r.id, organizationId, deletedAt: null, filingStatus: 'TO_REVIEW', version: r.version }, data: { expenseId, filingStatus: 'FILED', version: { increment: 1 } } });
+        }
+        return { kind: 'done' as const, version: expectedVersion + 1 };
+      }),
+
+    receiptsDuePurge: async (now, limit) =>
+      db().expenseReceipt.findMany({ where: { deletedAt: { not: null }, purgeAfter: { lte: now } }, select: { id: true, storageKey: true }, orderBy: { purgeAfter: 'asc' }, take: limit }),
+
+    markReceiptPurged: async (id) => {
+      await db().expenseReceipt.updateMany({ where: { id }, data: { purgeAfter: null } });
+    },
 
     openFindingsForReceipts: async (organizationId, receiptIds) => {
       if (receiptIds.length === 0) return [];

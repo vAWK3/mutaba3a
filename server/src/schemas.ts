@@ -7006,6 +7006,8 @@ export const UsagePruneSummarySchema = z
     retention: z.object({ eventMonths: z.number().int(), counterMonths: z.number().int(), routeDays: z.number().int() }),
     /** MUT-981: accountant message sends and their deliveries older than the same 13 months (the messages clients read stay). Additive since 1.266.0-mut981. */
     accountantMessages: z.object({ sends: z.number().int(), deliveries: z.number().int() }).optional(),
+    /** MUT-1094: files of receipts the books check deleted more than 30 days ago, removed now. Additive since 1.288.0-mut1094. */
+    booksCheckReceiptFiles: z.number().int().optional(),
   })
   .openapi('UsagePruneSummary');
 

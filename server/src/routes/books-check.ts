@@ -10,9 +10,11 @@ import { ApiError } from '../errors.js';
 import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
-import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, type ReceiptCheckSchema } from '../schemas.js';
+import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { PERSON } from './security.js';
-import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
+import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
+import { idempotent } from '../idempotency.js';
+import { applyFinding, dismissFinding, fixAll, undoFinding, undoFixAll, type ApplyContext } from '../books-check/apply.js';
 import { batchSummary } from '../books-check/batch.js';
 
 /**
@@ -22,12 +24,26 @@ import { batchSummary } from '../books-check/batch.js';
  *   GET  /v1/books-check/latest   the latest report: `full` access lists findings, `counts` only counts per rule
  *   GET  /v1/books-check/counts   one month's open findings per rule (MUT-971's month close reads it)
  *   GET  /v1/books-check/batches/{batchId}   MUT-1061: an upload batch's "N matched · M need you"
+ *   POST /v1/books-check/findings/{id}/apply|dismiss|undo   MUT-1094: one finding's fix, its dismissal, its Undo
+ *   POST /v1/books-check/runs/{id}/fix-all                  MUT-1094: every sure copy, pair and match at once
+ *   POST /v1/books-check/fix-alls/{id}/undo                 MUT-1094: Undo of that, item by item
  *
  * BOOKS_CHECK off: every route answers 404 (the dark-launch table). A person's own session only (never Malafat or an
  * API key). Access is the profile payer's plan (access.ts): a firm's SUBMITTER gets 403 ROLE_NOT_PERMITTED. Apply,
  * dismiss, Fix all and Undo come with MUT-1094.
  */
-export const BOOKS_CHECK_ENDPOINTS: ReadonlySet<string> = new Set(['POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts', 'GET /v1/books-check/batches/:batchId']);
+export const BOOKS_CHECK_ENDPOINTS: ReadonlySet<string> = new Set([
+  'POST /v1/books-check/runs',
+  'GET /v1/books-check/latest',
+  'GET /v1/books-check/counts',
+  'GET /v1/books-check/batches/:batchId',
+  // MUT-1094: apply, dismiss, Undo, Fix all.
+  'POST /v1/books-check/findings/:findingId/apply',
+  'POST /v1/books-check/findings/:findingId/dismiss',
+  'POST /v1/books-check/findings/:findingId/undo',
+  'POST /v1/books-check/runs/:runId/fix-all',
+  'POST /v1/books-check/fix-alls/:fixAllId/undo',
+]);
 
 export interface BooksCheckRouteOptions {
   /** Historical FX beneath the guard (`fxDaily` is the server's own table); null = no FX candidates. */
@@ -59,6 +75,7 @@ const BooksCheckFindingSchema = z
     expenseIds: z.array(z.string().uuid()),
     candidates: z.array(BooksCheckCandidateSchema),
     subjectOn: z.string().nullable().openapi({ format: 'date', description: 'The day the finding is about.' }),
+    status: z.enum(['OPEN', 'APPLIED', 'DISMISSED', 'STALE', 'UNDONE']).openapi({ description: 'MUT-1094: OPEN in the report; APPLIED, DISMISSED or UNDONE after those actions. Additive since 1.288.0-mut1094.' }),
   })
   .openapi('BooksCheckFinding');
 
@@ -91,6 +108,23 @@ const BatchSummarySchema = z
   })
   .openapi('BooksCheckBatch');
 
+const AffectedSchema = z.object({ receipts: z.array(z.string().uuid()), expenses: z.array(z.string().uuid()) }).openapi('BooksCheckAffected', { description: 'The receipts and expenses the fix changed, to refresh.' });
+const AppliedSchema = z.object({ finding: BooksCheckFindingSchema, affected: AffectedSchema }).openapi('BooksCheckApplied');
+const DismissedSchema = z.object({ finding: BooksCheckFindingSchema }).openapi('BooksCheckDismissed');
+const FindingUndoSchema = z.object({ undone: z.boolean(), reason: z.string().optional().openapi({ description: 'Why not: CHANGED (a record moved since), GONE (deleted, or its kept file purged), NOT_APPLIED.' }) }).openapi('BooksCheckFindingUndo');
+const FixAllSchema = z
+  .object({
+    fixAll: z.object({ id: z.string().uuid(), runId: z.string().uuid(), appliedAt: z.string().datetime(), findingIds: z.array(z.string().uuid()) }),
+    applied: z.array(AppliedSchema),
+    skipped: z.array(z.object({ findingId: z.string().uuid(), reason: z.string() })).openapi({ description: 'STALE (its records changed since the check) or the refusal of its write (TOO_MANY_RECEIPTS, POSTED_BY_BILL…). Never forced.' }),
+  })
+  .openapi('BooksCheckFixAll');
+const FixAllUndoSchema = z
+  .object({ undone: z.array(z.string().uuid()), notUndone: z.array(z.object({ findingId: z.string().uuid(), reason: z.string() })) })
+  .openapi('BooksCheckFixAllUndo');
+const FindingParam = z.object({ findingId: z.string().uuid() });
+const planRequired = { 403: { description: 'PLAN_REQUIRED {feature: booksCheck, nextPlan} on a free or trial plan; ROLE_NOT_PERMITTED for a firm’s submitter; READ_ONLY_PROFILE for an accountant', content: { 'application/json': { schema: ErrorEnvelopeSchema } } } } as const;
+
 const forbidden = { 403: { description: 'ROLE_NOT_PERMITTED for a firm’s submitter', content: { 'application/json': { schema: z.object({ error: z.object({ code: z.string(), message: z.string() }) }) } } } } as const;
 
 export function serializeRun(run: BooksCheckRunRecord) {
@@ -105,7 +139,7 @@ export function serializeRun(run: BooksCheckRunRecord) {
 }
 
 export function serializeFinding(f: BooksCheckFindingRecord) {
-  return { id: f.id, rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn };
+  return { id: f.id, rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
 }
 
 export function zeroCounts(): Record<Rule, number> {
@@ -229,6 +263,95 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       if (!summary) throw new ApiError('NOT_FOUND', 'No such batch');
       return c.json(summary, 200);
     },
+  );
+
+  /** MUT-1094: fixes need full access: counts → 403 PLAN_REQUIRED with the plan that opens them. */
+  async function writerOf(c: Context<AppEnv>): Promise<ApplyContext> {
+    const { organization, access, userId } = await accessOf(c);
+    if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Solo, Business or Firm', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
+    return { store, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId') };
+  }
+
+  const fixRoute = <P extends z.ZodObject, S extends z.ZodType>(path: string, summary: string, description: string, params: P, schema: S, operation: string) =>
+    createRoute({
+      method: 'post',
+      path,
+      tags: ['Books check'],
+      summary,
+      description: `${description} Since 1.288.0-mut1094.`,
+      security: PERSON,
+      middleware: [requireScope('expenses:write'), idempotent(store, operation)] as const,
+      request: { params, headers: IdempotencyHeaderSchema },
+      responses: { 200: { description: 'Done', content: { 'application/json': { schema } } }, ...planRequired, ...conflictResponse, ...notFoundResponse, ...validationResponse, ...errorResponses },
+    });
+
+  app.openapi(
+    fixRoute(
+      '/v1/books-check/findings/{findingId}/apply',
+      'Apply one finding’s fix (MUT-1094)',
+      'Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE).',
+      FindingParam,
+      AppliedSchema,
+      'books-check.apply',
+    ),
+    async (c) => {
+      const applied = await applyFinding(await writerOf(c), c.req.valid('param').findingId);
+      return c.json({ finding: serializeFinding(applied.finding), affected: applied.affected }, 200);
+    },
+  );
+
+  app.openapi(
+    fixRoute('/v1/books-check/findings/{findingId}/dismiss', 'Dismiss a finding (MUT-1094)', 'Hidden from the next checks until its records change.', FindingParam, DismissedSchema, 'books-check.dismiss'),
+    async (c) => {
+      const finding = await dismissFinding(await writerOf(c), c.req.valid('param').findingId);
+      return c.json({ finding: serializeFinding(finding) }, 200);
+    },
+  );
+
+  app.openapi(
+    fixRoute(
+      '/v1/books-check/findings/{findingId}/undo',
+      'Undo one applied fix (MUT-1094)',
+      'Reverses the fix while its records are unchanged since; `undone: false` with a reason otherwise. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days.',
+      FindingParam,
+      FindingUndoSchema,
+      'books-check.undo',
+    ),
+    async (c) => c.json(await undoFinding(await writerOf(c), c.req.valid('param').findingId), 200),
+  );
+
+  app.openapi(
+    fixRoute(
+      '/v1/books-check/runs/{runId}/fix-all',
+      'Fix all sure findings of a run (MUT-1094)',
+      'Applies the run’s open EXACT copies (R1), pairs (R2) and matches (R5), each on its own; a stale one is skipped, never forced.',
+      z.object({ runId: z.string().uuid() }),
+      FixAllSchema,
+      'books-check.fix-all',
+    ),
+    async (c) => {
+      const result = await fixAll(await writerOf(c), c.req.valid('param').runId);
+      return c.json(
+        {
+          fixAll: { id: result.fixAll.id, runId: result.fixAll.runId, appliedAt: result.fixAll.appliedAt.toISOString(), findingIds: result.fixAll.findingIds },
+          applied: result.applied.map((a) => ({ finding: serializeFinding(a.finding), affected: a.affected })),
+          skipped: result.skipped,
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    fixRoute(
+      '/v1/books-check/fix-alls/{fixAllId}/undo',
+      'Undo a Fix all (MUT-1094)',
+      'Reverses every item whose records are unchanged since; the rest come back in `notUndone` with a reason. 409 BOOKS_CHECK_UNDO_EXPIRED after 30 days.',
+      z.object({ fixAllId: z.string().uuid() }),
+      FixAllUndoSchema,
+      'books-check.fix-all-undo',
+    ),
+    async (c) => c.json(await undoFixAll(await writerOf(c), c.req.valid('param').fixAllId), 200),
   );
 
   return app;
