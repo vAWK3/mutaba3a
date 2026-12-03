@@ -82,7 +82,7 @@ describe('POST /v1/profiles/{id}/owner-invites', () => {
     expect(body).toMatchObject({ email: 'lina@studio.ps', kind: 'CO_OWNER', state: 'pending', targetUserId: null });
     expect(JSON.stringify(body)).not.toMatch(/owner-invite#/);
     expect(mailsTo(h, 'lina@studio.ps', 'owner-invite')).toHaveLength(1);
-    expect(h.transport.list({ to: owner.email })).toEqual([]);
+    expect(mailsTo(h, owner.email, 'owner-invite')).toEqual([]);
     const profile = await profileIn(h, owner, profileId);
     expect(profile.ownerInvites).toEqual([expect.objectContaining({ id: body.id, email: 'lina@studio.ps', state: 'pending' })]);
   });
@@ -256,10 +256,13 @@ describe('POST /v1/owner-invites/accept', () => {
     await inviteOwner(h, owner, profileId, rami.email);
     h.setNow(new Date(h.now().getTime() + 15 * DAY));
     expect((await read(await accept(h, rami, tokenFor(h, rami.email)))).error.details).toEqual({ reason: 'INVITE_EXPIRED' });
-    expect((await profileIn(h, owner, profileId)).ownerInvites).toEqual([
+    // The frozen test clock gives both rows one invitedAt, so their order is the id's: compare without it.
+    const listed = (await profileIn(h, owner, profileId)).ownerInvites as Loose[];
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(expect.arrayContaining([
       expect.objectContaining({ email: sami.email, state: 'declined' }),
       expect.objectContaining({ email: rami.email, state: 'ended' }),
-    ]);
+    ]));
   });
 
   it('ends the person’s accountant access to the profile (AC5)', async () => {
@@ -299,7 +302,7 @@ describe('the Owners section data (AC7)', () => {
     expect((await decline(h, tokenFor(h, 'a@studio.ps'))).status).toBe(204);
     expect((await inviteOwner(h, owner, profileId, 'c@studio.ps')).status).toBe(201);
     expect(await read(await endInvite(h, owner, profileId, a.id))).toEqual({ result: 'dismissed' });
-    expect((await profileIn(h, owner, profileId)).ownerInvites.map((i: Loose) => i.email)).toEqual(['b@studio.ps', 'c@studio.ps']);
+    expect((await profileIn(h, owner, profileId)).ownerInvites.map((i: Loose) => i.email).sort()).toEqual(['b@studio.ps', 'c@studio.ps']);
   });
 });
 

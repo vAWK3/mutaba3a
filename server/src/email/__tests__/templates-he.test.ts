@@ -84,7 +84,8 @@ describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {
 
   it('has no empty Hebrew heading, intro or action label', () => {
     const body = (COPY[id] as Record<'he', (v: never) => { headline?: string; intro: unknown[][]; action?: { label: string } }>).he(vars);
-    expect(body.intro.length).toBeGreaterThan(0);
+    // A headline-only mail (owner-invite-accepted: the headline says it all) has an empty intro by design.
+    if (body.headline === undefined) expect(body.intro.length).toBeGreaterThan(0);
     for (const paragraph of body.intro) expect(paragraph.length).toBeGreaterThan(0);
     if (body.headline !== undefined) expect(body.headline).toMatch(HEBREW);
     if (body.action) expect(body.action.label).toMatch(HEBREW);

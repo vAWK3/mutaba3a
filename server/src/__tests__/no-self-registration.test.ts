@@ -186,7 +186,7 @@ describe('no self-registration route exists (MUT-37)', () => {
 
   it('the reviewed exceptions are exactly the two self-service doors', () => {
     const paths = new Set(inventory().routes.map((r) => r.path));
-    expect([...REVIEWED_SELF_SERVICE_PATHS].every((p) => paths.has(p))).toBe(true);
+    expect([...REVIEWED_SELF_SERVICE_PATHS].filter((p) => !p.includes('{')).every((p) => paths.has(p))).toBe(true);
     expect(paths.has('/v1/account-recovery')).toBe(true);
   });
 

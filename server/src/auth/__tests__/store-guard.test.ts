@@ -142,6 +142,8 @@ describe('STORE_ACCESS', () => {
       'billingInvoices.getByProviderId',
       'billingInvoices.listByUser',
       'billingInvoices.recordPaid',
+      // MUT-1112: the operator's anonymous consent counts.
+      'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).
       'dailyCheckin.candidates',
       'dailyCheckin.claimSend',
@@ -237,6 +239,9 @@ describe('STORE_ACCESS', () => {
       'organizations.declineFirmRequest',
       'organizations.listFirmRequests',
       'organizations.setFirm',
+      // MUT-1098: an owner invite's public decline and signup (token in the body); no principal reaches them through the guard.
+      'ownerInvites.decline',
+      'ownerInvites.signupAndAccept',
       // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.
       'partners.activeLinkOf',
       'partners.expireDue',
