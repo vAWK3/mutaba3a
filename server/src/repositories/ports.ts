@@ -135,7 +135,7 @@ export interface ConnectIntegrationInput {
 }
 
 /** USER (MUT-38): a signed-in person acting through a session; actorId is the user id. */
-export type AuditActorType = 'API_KEY' | 'ADMIN' | 'SYSTEM' | 'USER';
+export type AuditActorType = 'API_KEY' | 'ADMIN' | 'SYSTEM' | 'USER' | 'GUEST_LINK';
 
 /**
  * A value Postgres' `jsonb` stores as given (MUT-100, eng re-review R9). Audit
@@ -3591,6 +3591,12 @@ export interface LedgerStore {
   accountantMessageTemplates: AccountantMessageTemplateRepository;
   /** MUT-981 (epic MUT-977): the accountant's sends, the messages each client reads, their deliveries and the clients' mutes. */
   accountantMessages: AccountantMessageRepository;
+  /**
+   * MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees, their checklist items and their files (rows of
+   * `attachments` of the payroll kinds, never reachable through `attachments`). Session only: the owner's and the
+   * accountant's doors check who may act before any call.
+   */
+  payroll: PayrollRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
@@ -8137,4 +8143,202 @@ export interface AccountantMessageRepository {
   mutedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Sends created before `before`, and deliveries last changed before it (13 months, the daily usage prune). */
   prune(before: Date): Promise<{ sends: number; deliveries: number }>;
+}
+
+// ---- MUT-992 (epic MUT-989): payroll, employees and their documents ---------------------------------------------
+
+export type EmployeeDocumentStatus = 'PENDING' | 'UPLOADED' | 'CONFIRMED' | 'NOT_APPLICABLE';
+export type ChecklistGroup = 'START' | 'LEAVING';
+/** The attachment kinds payroll owns: never listed, read or served by /v1/attachments (ADR-396). */
+export type PayrollFileKind = 'EMPLOYEE_DOCUMENT' | 'PAYSLIP';
+
+/** ADR-396 d1: least data. The ID number is sealed; its digest is for uniqueness and matching; lists read the last 4. */
+export interface EmployeeRecord {
+  id: string;
+  organizationId: string;
+  firstName: string;
+  lastName: string;
+  idNumberSealed: string | null;
+  idNumberDigest: string | null;
+  idNumberLast4: string | null;
+  position: string | null;
+  startOn: IsoDate;
+  endOn: IsoDate | null;
+  jurisdiction: string;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export interface EmployeeChecklistItemRecord {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  group: ChecklistGroup;
+  itemKey: string;
+  templateVersion: number;
+  required: boolean;
+  sortOrder: number;
+  status: EmployeeDocumentStatus;
+  attachmentId: string | null;
+  statusByUserId: string | null;
+  statusAt: Date | null;
+}
+
+/** One item copied from the checklist template (payroll/templates). */
+export interface NewChecklistItem {
+  group: ChecklistGroup;
+  itemKey: string;
+  templateVersion: number;
+  required: boolean;
+  sortOrder: number;
+}
+
+/** The sealed ID number's three columns, written together (or all null). */
+export interface SealedIdNumber {
+  idNumberSealed: string | null;
+  idNumberDigest: string | null;
+  idNumberLast4: string | null;
+}
+
+export interface NewEmployee extends SealedIdNumber {
+  organizationId: string;
+  firstName: string;
+  lastName: string;
+  position: string | null;
+  startOn: IsoDate;
+  endOn: IsoDate | null;
+  jurisdiction: string;
+  createdByUserId: string;
+  /** START (and LEAVING when it is created with an end day). */
+  items: NewChecklistItem[];
+  at: Date;
+  audit: AuditEventInput[];
+}
+
+export type EmployeePatch = Partial<SealedIdNumber & { firstName: string; lastName: string; position: string | null; startOn: IsoDate; endOn: IsoDate | null }>;
+
+export type EmployeeWriteResult = { kind: 'ok'; employee: EmployeeRecord } | { kind: 'not_found' } | { kind: 'duplicate_id' };
+
+/** A payroll file: a row of `attachments` with one of the payroll kinds and its employee. */
+export interface PayrollFileRecord extends ScanState {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  kind: PayrollFileKind;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  storageKey: string;
+  status: AttachmentStatus;
+  createdAt: Date;
+  completedAt: Date | null;
+  deletedAt: Date | null;
+}
+
+export interface PayrollRepository {
+  /** The employee with their items, in one transaction; `duplicate_id` when the profile already has that ID number. */
+  createEmployee(input: NewEmployee): Promise<EmployeeWriteResult>;
+  /**
+   * Edits, ends (endOn) and reopens (endOn null). `addItems` are inserted when missing (the LEAVING group on the first
+   * end day); items already there are never rewritten. One transaction with the audit rows.
+   */
+  updateEmployee(input: { organizationId: string; employeeId: string; patch: EmployeePatch; addItems: NewChecklistItem[]; at: Date; audit: AuditEventInput[] }): Promise<EmployeeWriteResult>;
+  /** Soft delete; the ID number's columns are cleared (least data, and the number is free again). False when not there. */
+  deleteEmployee(input: { organizationId: string; employeeId: string; at: Date; audit: AuditEventInput[] }): Promise<boolean>;
+  /** A live (not deleted) employee of the profile. */
+  getEmployee(organizationId: string, employeeId: string): Promise<EmployeeRecord | null>;
+  /** The profile's live employees, by last name, first name, then id. */
+  listEmployees(organizationId: string): Promise<EmployeeRecord[]>;
+  /** Live employees who have not left by `today` (no end day, or one on or after it): the `employees` stock count. */
+  countActiveEmployees(organizationId: string, today: IsoDate): Promise<number>;
+  /** The employee's items, by group (START first) and sort order. */
+  listItems(organizationId: string, employeeId: string): Promise<EmployeeChecklistItemRecord[]>;
+  /** For lists: each employee's items, in one read. */
+  itemsOf(organizationId: string, employeeIds: readonly string[]): Promise<Map<string, EmployeeChecklistItemRecord[]>>;
+  /**
+   * CONFIRMED, NOT_APPLICABLE, or a reopen (`PENDING`: back to UPLOADED when the item has a file, else PENDING).
+   * `no_file` when CONFIRMED is asked of an item with no file. One transaction with the audit rows.
+   */
+  setItemStatus(input: { organizationId: string; employeeId: string; itemKey: string; status: 'CONFIRMED' | 'NOT_APPLICABLE' | 'PENDING'; userId: string; at: Date; audit: AuditEventInput[] }): Promise<{ kind: 'ok'; item: EmployeeChecklistItemRecord } | { kind: 'not_found' } | { kind: 'no_file' }>;
+  /** A PENDING_UPLOAD file row with the id and key the caller chose (the key holds ids only). */
+  startFile(input: { id: string; organizationId: string; employeeId: string; kind: PayrollFileKind; filename: string; mimeType: string; sizeBytes: number; storageKey: string; requestId: string | null; at: Date }): Promise<PayrollFileRecord>;
+  /** A payroll file of the profile, not deleted (any status). */
+  getFile(organizationId: string, fileId: string): Promise<PayrollFileRecord | null>;
+  /**
+   * The upload is in: the file READY (pinned to `generation`), the item's earlier file soft-deleted, the item UPLOADED
+   * with this file, the audit rows written; one transaction. Repeating it for the item's current file changes nothing.
+   */
+  completeItemFile(input: { organizationId: string; employeeId: string; itemKey: string; fileId: string; generation: string | null; userId: string | null; at: Date; audit: AuditEventInput[]; /** MUT-993: the upload link the file came through: its count and last use, in the same transaction. */ linkId?: string }): Promise<{ kind: 'ok'; item: EmployeeChecklistItemRecord; file: PayrollFileRecord } | { kind: 'not_found' }>;
+  /** Files of the profile's employees that are not deleted (the purge's object list and tests). */
+  listFiles(organizationId: string, employeeId: string): Promise<PayrollFileRecord[]>;
+  /**
+   * ADR-396 d2: the full ID number was read. Writes `audit` unless this user already has a `payroll.employee.id_viewed`
+   * row for this employee since `dayStart` (once per user, employee and UTC day). True when it wrote.
+   */
+  recordIdView(input: { organizationId: string; employeeId: string; userId: string; dayStart: Date; at: Date; audit: AuditEventInput }): Promise<boolean>;
+  /**
+   * MUT-993: a new upload link for a live employee. In one transaction: every link of the employee not yet revoked is
+   * revoked (each with `revokedAudit`, its entityId filled with that link's id), the new one inserted, `audit` written
+   * (entityId filled with the new link's id). `not_found` when the employee isn't live.
+   */
+  createUploadLink(input: { id: string; organizationId: string; employeeId: string; tokenDigest: string; expiresAt: Date; createdByUserId: string; at: Date; audit: AuditEventInput[]; revokedAudit: AuditEventInput }): Promise<{ kind: 'ok'; link: EmployeeUploadLinkRecord } | { kind: 'not_found' }>;
+  /** Revokes the employee's links not yet revoked, each with `revokedAudit` (entityId filled). The number revoked. */
+  revokeUploadLinks(input: { organizationId: string; employeeId: string; at: Date; revokedAudit: AuditEventInput }): Promise<number>;
+  /** The employee's link not yet revoked (it may have expired), or null. */
+  currentUploadLink(organizationId: string, employeeId: string): Promise<EmployeeUploadLinkRecord | null>;
+  /** The link a token's digest names, whatever its state (the caller decides; one answer for every refusal). */
+  findUploadLinkByDigest(tokenDigest: string): Promise<EmployeeUploadLinkRecord | null>;
+  /**
+   * MUT-994: the payslip file is in. In one transaction: the file READY (pinned to `generation`); the employee's live
+   * payslip for `month`, if any, superseded (its row and file kept for the trail); the new payslip live with the file's
+   * id as its own; the audit row written, `replaced` instead of `uploaded` when one was superseded (entityId filled with
+   * the new payslip's id, `replacedPayslipId` added to its metadata). Repeating it for a payslip already filed changes
+   * nothing. `not_found`: no such live employee or no such PENDING or READY payslip file of theirs. `conflict`: another
+   * live payslip appeared first (the partial unique index).
+   */
+  completePayslip(input: { organizationId: string; employeeId: string; month: string; fileId: string; generation: string | null; userId: string; at: Date; uploaded: AuditEventInput; replaced: AuditEventInput }): Promise<{ kind: 'ok'; payslip: PayslipRecord; file: PayrollFileRecord; replacedPayslipId: string | null; filed: boolean } | { kind: 'not_found' } | { kind: 'conflict' }>;
+  /** One payslip of the profile in any state (live, superseded or withdrawn), or null. */
+  getPayslip(organizationId: string, payslipId: string): Promise<PayslipRecord | null>;
+  /** The employee's live payslips (not superseded, not withdrawn) with their files, newest month first. */
+  listLivePayslips(organizationId: string, employeeId: string): Promise<Array<{ payslip: PayslipRecord; file: PayrollFileRecord | null }>>;
+  /** Withdraws a live payslip (its file stays for the trail) and writes `audit`. False when it isn't live. */
+  withdrawPayslip(input: { organizationId: string; employeeId: string; payslipId: string; at: Date; audit: AuditEventInput }): Promise<boolean>;
+  /**
+   * The desk's month status for many profiles in two reads: per profile, the live employees active in `month`
+   * (startOn on or before `monthEnd`, no end day or one on or after `monthStart`) and how many of them have a live
+   * payslip for it. Profiles with no employees are absent from the map.
+   */
+  monthStatusOf(organizationIds: readonly string[], month: string, monthStart: IsoDate, monthEnd: IsoDate): Promise<Map<string, { active: number; withPayslip: number }>>;
+  /** The profile's live employees whose ID digest is one of `digests`: id and digest only. */
+  employeesByIdDigest(organizationId: string, digests: readonly string[]): Promise<Array<{ id: string; idNumberDigest: string }>>;
+}
+
+/** MUT-994 (ADR-396): one payslip filed for an employee and a month. Its id is its file's id. */
+export interface PayslipRecord {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  /** 'YYYY-MM' */
+  month: string;
+  attachmentId: string;
+  uploadedByUserId: string | null;
+  uploadedAt: Date;
+  supersededAt: Date | null;
+  withdrawnAt: Date | null;
+}
+
+/** MUT-993 (ADR-396): an employee's upload link. The token itself is never stored. */
+export interface EmployeeUploadLinkRecord {
+  id: string;
+  organizationId: string;
+  employeeId: string;
+  tokenDigest: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+  uploadsCount: number;
+  lastUsedAt: Date | null;
 }

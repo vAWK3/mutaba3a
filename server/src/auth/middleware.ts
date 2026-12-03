@@ -120,6 +120,8 @@ export type AppEnv = {
     accountantAccess: boolean;
     /** MUT-1098 (app-shell.ts, from OWNER_INVITES): whether the profile responses list `ownerInvites`. */
     ownerInvites: boolean;
+    /** MUT-992 (app-shell.ts, from PAYROLL): whether /v1/me names `payroll` in features for an owner or an accountant. */
+    payroll: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

@@ -290,7 +290,8 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
-    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER']),
+    // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.271.0-mut992.
+    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK']),
     actorId: z.string().nullable(),
     action: z.string(),
     entityType: z.string(),
@@ -670,19 +671,22 @@ const AiReadsLimitSchema = z.number().int().optional().openapi({ description: 'M
 /** MUT-306: staff seats on a firm (bookkeepers, submitters and their pending invitations; owners never count). Additive since 1.261.0-mut306. */
 const MembersLimitSchema = z.number().int().optional().openapi({ description: 'MUT-306: staff seats on a firm (bookkeepers, submitters and pending invitations); owners never count. Firm 5, the others 0. Additive since 1.261.0-mut306.' });
 
+/** MUT-992: active employees per business profile (LIMIT_MAX on every plan while payroll is open to all). */
+const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992.' });
+
 /** MUT-1072: receipts filed from forwarded emails a month (Starter 0). Additive since 1.260.0-mut1072. */
 const EmailReceiptsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1072: receipts filed from forwarded emails a month, a hard cap (over it the email waits); Starter 0. Additive since 1.260.0-mut1072.' });
 const AccountantMessagesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-981: client books an accountant\'s messages reach a month, a hard cap. Additive since 1.266.0-mut981.' });
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'members']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'members', 'employees']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -788,7 +792,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema }),
       }),
     ),
   })
@@ -6723,7 +6727,7 @@ export const IssueDueRequestSchema = z
  */
 export const PlanLimitDetailsSchema = z
   .object({
-    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
+    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages', 'employees']).openapi({ description: 'MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
     plan: z.string(),
     nextPlan: z.enum(['solo', 'business', 'firm']).nullable(),
     canUpgrade: z.boolean(),

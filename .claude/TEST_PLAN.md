@@ -5564,6 +5564,20 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 | `server/src/__tests__/routes-firm-members.test.ts` | route | AC1–AC8: identical 202 for known/unknown/member addresses and the link only in the invitee's mail; OWNER-only management (BOOKKEEPER and SUBMITTER 403); NOT_FIRM and MANAGED_IN_MALAFAT; idempotency; the 6th staff seat 409 PLAN_LIMIT members (Firm and Business plans), the race; new-address redeem then sign in then accept; existing account never has its password set; INVITE_EMAIL_MISMATCH; 410 used/revoked/expired/invalid; resend; GET /v1/members invitations; role change, CREATOR, LAST_OWNER; removal ends firm access and keeps records; a SUBMITTER can't export; owner and firm rate limits |
 | `server/src/__tests__/no-self-registration.test.ts` | inventory | the firm invitation paths are listed on purpose (ADR-037 decision 1 override) |
 
+## MUT-993 — payroll upload links (2026-12-03)
+
+- `server/src/__tests__/routes-upload-links.test.ts`: create (token once, digest kept, 14 days, audit), a new link revokes the old, revoke, doors; check shows first name and items only; the token opens no payroll GET (401 as a bearer); upload lands on the item, counts, GUEST_LINK audit, metered, scan before download; ITEM_CLOSED; a foreign file 404; unknown/expired/revoked/deleted employee identical 404; cross-site 403; validation; per-address and per-link rate limits; flag off 404; no token, digest or file name in any log line.
+- `repositories/__tests__/store-contract-payroll.ts` (memory and Postgres): links revoke on create, count through `completeItemFile`, revoke count, not found, purge. `test:db` covers the partial unique index.
+
+## MUT-992 — payroll server: employees, documents, access (2026-12-03)
+
+- `server/src/__tests__/payroll-access-matrix.test.ts`: owner, co-owner, bookkeeper, submitter, accountant ACTIVE / REVOKED / LEFT, pending invite, stranger, API key, through both doors, on the list, one employee, a file and a write; personal profile 404; a revoke ends access on the next request; payroll's store methods all `sessionOnly`, no payroll scope for accountants.
+- `routes-payroll-employees.test.ts`: add (Start items, sealed ID, audit), Leaving items on an end day, ID unique per profile (none repeatable, other profiles free), validation, the accountant's adds, list (last 4) and one (full number), the once-a-day ID view audit, edit/end/reopen/delete, the flag (404 before auth on all 18 routes) and `/v1/me.features.payroll`.
+- `routes-payroll-documents.test.ts`: upload start/complete (verify, idempotent, audit, metered), replace, file rules (HEIC allowed), wrong employee, download only when CLEAN, 60 s and pinned, viewed vs downloaded, no bucket 503, item status rules and their audit, payroll files invisible to `/v1/attachments` and its repository.
+- `payroll/__tests__/id-number.test.ts`, `no-personal-data-in-logs.test.ts` (redactPaths, a logged body, Sentry scrub), `not-in-local-mode.test.ts`.
+- `repositories/__tests__/store-contract-payroll.ts` (memory and Postgres): uniqueness incl. NULLs and delete, Leaving once, file completion and replace, attachments isolation, status rules, ID view once a day, the profile purge.
+- Not covered here: QA scenarios (MUT-995/996), the employees plan-limit refusal (every plan is open; covered by the generic stock-limit path).
+
 ## MUT-980 — accountant message templates (2026-12-03)
 
 | File | Kind | Covers |
@@ -5590,3 +5604,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/repositories/__tests__/store-contract-security.ts` (memory + Postgres): first/new/known, atomic counting under 12 parallel calls, unseen/seen/mailed, incident dedupe and close, coverage, prune.
 - `server/infrastructure/terraform/tests/security_alerts.tftest.hcl`, `auth_log.tftest.hcl` (sink enabled).
 
+## MUT-994 — payroll payslips and the desk's month status (2026-12-03)
+
+- `server/src/__tests__/routes-payroll-payslips.test.ts` (15): start, PUT, complete (audited with ids and the month, metered once, repeat changes nothing; BULK detail); replace keeps one live, earlier file kept and 404 to the owner; withdraw; month rules (not active, future, bad month); PDF ≤ 5 MB; cross-employee and document-kind files refused; owner and co-owner read and download (60 s, pinned generation, scan first) and every write is 403 NOT_ACCOUNTANT_ACTION; strangers and foreign payslips 404; desk counts across month boundaries (mid-month start, end on the month's first day and the day before, withdrawn ignored), own clients only, default month; match-ids scoping, 500 limit; flag off 404 before auth.
+- `repositories/__tests__/store-contract-payroll.ts` (memory and Postgres): supersede and keep, concurrent completes leave one live, month status, withdraw, digest match scoped to the profile, purge. `test:db` covers the partial unique index and the CHECK.

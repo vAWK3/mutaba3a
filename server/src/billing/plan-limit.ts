@@ -7,12 +7,12 @@ import { nextPlanAbove, TIER_OF, type PlanName } from './plans.js';
  * gate's "plan ended"). Nothing was done, so the idempotency key is released (idempotency.ts) and the same request
  * succeeds after an upgrade or the monthly reset.
  *
- *   limit      documents | scans (monthly, with used, cap, resetsOn) · businesses | partners | members (stock, with cap) · taxAuthority
+ *   limit      documents | scans (monthly, with used, cap, resetsOn) · businesses | partners | members | employees (stock, with cap) · taxAuthority
  *   plan       the payer's plan ("starter")
  *   nextPlan   the plan to upgrade to (solo); null above Firm
  *   canUpgrade a paid plan can be bought on this server now (Checkout configured); false = no Upgrade button
  */
-export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members' | 'accountantMessages';
+export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members' | 'accountantMessages' | 'employees';
 
 export interface PlanLimitDetails {
   limit: PlanLimitKind;
@@ -44,6 +44,7 @@ const MESSAGES: Readonly<Record<PlanLimitKind, string>> = {
   members: 'Your plan includes no more staff',
   // MUT-981: client books an accountant's messages reach a month (monthly, with used, cap, resetsOn; never a gift).
   accountantMessages: 'This month’s messages on your plan are used up',
+  employees: 'Your plan includes no more employees on this business',
 };
 
 export function planLimitError(details: PlanLimitDetails): ApiError {

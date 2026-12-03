@@ -1,3 +1,4 @@
+import { IdNumberVault } from '../payroll/id-number.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
@@ -247,6 +248,42 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-1002 (ADR-385): the daily check-in's settings.
   'GET /v1/me/reminders/daily-checkin',
   'PUT /v1/me/reminders/daily-checkin',
+  // MUT-992 (ADR-395): payroll, the owner's door and the accountant's (session-only, the profile named in the path).
+  'GET /v1/profiles/{profileId}/payroll/employees',
+  'POST /v1/profiles/{profileId}/payroll/employees',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/profiles/{profileId}/payroll/employees/{employeeId}',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
+  'DELETE /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
+  'GET /v1/profiles/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  'GET /v1/clients/{profileId}/payroll/employees',
+  'POST /v1/clients/{profileId}/payroll/employees',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/clients/{profileId}/payroll/employees/{employeeId}',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}',
+  'PATCH /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/uploads/{fileId}/complete',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/items/{itemKey}/download',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/upload-link',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips',
+  'POST /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/complete',
+  'DELETE /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}',
+  'GET /v1/clients/{profileId}/payroll/employees/{employeeId}/payslips/{payslipId}/download',
+  // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
+  'GET /v1/clients/payroll/month-status',
+  'POST /v1/clients/{profileId}/payroll/match-ids',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -546,6 +583,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/mail-preferences/accountant-messages', 'POST /v1/mail-preferences/accountant-messages/unsubscribe',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
   'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
+  // MUT-993: an employee's upload link (the token in the body is the credential).
+  'POST /v1/upload-links/check', 'POST /v1/upload-links/uploads', 'POST /v1/upload-links/uploads/complete',
   // MUT-306: a firm invitation's check, and a new address's account from it (the token in the body, D3).
   'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
   // MUT-1098: an owner invite's check, decline and signup (the token in the body).
@@ -617,6 +656,8 @@ beforeAll(async () => {
     accountantProvisioning: true,
     vatPeriodReminders: true,
     accountantMessages: true,
+    // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
+    payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },
