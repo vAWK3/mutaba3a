@@ -65,6 +65,13 @@ const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
   '/v1/owner-invites/accept',
   '/v1/owner-invites/decline',
   '/v1/owner-invites/signup',
+  // MUT-834: a handover request names an existing co-owner; it creates no account.
+  '/v1/profiles/:profileId/handover',
+  '/v1/profiles/{profileId}/handover',
+  '/v1/owner-invites/:inviteId/accept-handover',
+  '/v1/owner-invites/{inviteId}/accept-handover',
+  '/v1/owner-invites/:inviteId/decline-handover',
+  '/v1/owner-invites/{inviteId}/decline-handover',
 ]);
 const isReviewed = (p: string) => REVIEWED_SELF_SERVICE_PATHS.has(p) || FIRM_INVITATION_PATHS.includes(p);
 /**

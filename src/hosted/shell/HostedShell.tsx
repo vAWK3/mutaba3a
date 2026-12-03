@@ -1,12 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
-import { syncPortalUsage } from '../analytics/portalAnalytics';
+import { choosePortalUsage, syncPortalUsage } from '../analytics/portalAnalytics';
+import { USAGE_CONSENT, USAGE_CONSENT_ID } from '../consent/catalog';
+import { ConsentAsk } from '../consent/ConsentAsk';
+import { useUsageAsk } from '../consent/useUsageAsk';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ChartIcon } from '../components/Icons';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
-import { UsagePrompt } from '../components/UsagePrompt';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { useMe } from '../session/me';
@@ -59,16 +61,19 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = !local && isAccountantRole(me);
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
+  // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
+  const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
   useEffect(() => {
-    if (!local) void syncPortalUsage(userId);
-  }, [userId, local]);
+    if (!local) void syncPortalUsage(userId, usageConsent);
+  }, [userId, local, usageConsent]);
+  const askUsage = useUsageAsk();
   // MUT-149: crash reports carry the internal user id, nothing else about the person (AC3, eng D5)
   useEffect(() => {
     if (!local) setReporterUser(userId);
   }, [userId, local]);
 
   return (
-    <div className="hp-shell">
+    <div className={askUsage ? 'hp-shell hp-shell-consent' : 'hp-shell'}>
       {/* One landmark for the whole chrome, so Reports and the island sit in one too (axe region); the pill is its
           own "Sections" nav inside it */}
       <nav className="hp-chrome" aria-label={t('hosted.brand')}>
@@ -130,9 +135,10 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
         </div>
       </nav>
       <main className="hp-page">
-        {!local && <UsagePrompt />}
         {children}
       </main>
+      {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. */}
+      {askUsage && <ConsentAsk entry={USAGE_CONSENT} onAnswer={(accepted) => void choosePortalUsage(accepted ? 'on' : 'off', 'first_run')} />}
       {/* MUT-183: New profile / Manage profiles, opened by URL from You › Profiles or the empty state. */}
       <ProfileDrawers active={profile} />
       {/* MUT-237: Change password and the other account drawers, opened by URL from You › Account. */}

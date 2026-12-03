@@ -13,6 +13,9 @@ import { ApiError, ownedProfileConflict } from '../errors.js';
 import { featureActions, featureOf, type FeatureActionOptions } from '../operator/actions/features.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
+import { businessCapFor } from '../billing/owner-cap.js';
+import { handoverRefusalError } from './owner-invites.js';
+import { MAX_OWNED_PROFILES } from './profiles.js';
 import { personalProfileFor, profileOwnerOf } from '../personal-profile.js';
 import type { Logger } from '../logger.js';
 import type { Mailer } from '../email/ports.js';
@@ -25,6 +28,8 @@ import { accountActions, accountAudit, mintSetupLink, setupLinkAuditMetadata, ty
 import { ForeignKeyViolation, UniqueViolation } from '../repositories/memory.js';
 import { type AuditEventInput, type JsonObject, type LedgerStore, type Organization, type UserRecord } from '../repositories/ports.js';
 import {
+  AdminHandoverRequestSchema,
+  AdminHandoverResponseSchema,
   CreateUserRequestSchema,
   CreateUserResponseSchema,
   ErrorEnvelopeSchema,
@@ -349,6 +354,49 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
       const { membership, created } = await store.memberships.grant(user.id, organizationId, c.get('now')());
       if (created) await audit(c, [organizationId], user.id, 'membership.granted');
       return c.json({ membership: serializeMembership(membership), created }, created ? 201 : 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/admin/v1/organizations/{organizationId}/handover',
+      tags: ['Admin'],
+      summary: 'Hand a co-owned profile over to one of its co-owners, at once (MUT-834)',
+      description:
+        'The operator’s `users transfer-owner`: the co-owner becomes the main owner (billing follows them), the old main owner stays a co-owner, and any pending handover request ends. The same store primitive and refusals as a co-owner’s accept: 404 NOT_CO_OWNER (not a co-owner), 409 PROFILE_LIMIT, 409 PLAN_LIMIT (limit businesses), 409 NOT_CO_OWNABLE, 403 MANAGED_IN_MALAFAT. Audited `organization.owner_transferred` {fromUserId, toUserId, reason operator}. Not behind OWNER_INVITES: it replaces a manual change.',
+      security: [{ adminToken: [] }],
+      request: {
+        params: z.object({ organizationId: z.string().uuid().openapi({ param: { name: 'organizationId', in: 'path' } }) }),
+        body: { required: true, content: { 'application/json': { schema: AdminHandoverRequestSchema } } },
+      },
+      responses: {
+        200: { description: 'Handed over', content: { 'application/json': { schema: AdminHandoverResponseSchema } } },
+        403: { description: 'READ_ONLY_PROFILE, details.reason MANAGED_IN_MALAFAT', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        404: notFound,
+        409: { description: 'CONFLICT (details.reason PROFILE_LIMIT or NOT_CO_OWNABLE) or PLAN_LIMIT', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...adminErrors,
+      },
+    }),
+    async (c) => {
+      const { organizationId } = c.req.valid('param');
+      const { toUserId } = c.req.valid('json');
+      const now = c.get('now')();
+      await mustGetUser(toUserId);
+      const cap = await businessCapFor(store, toUserId, now);
+      const result = await store.memberships.handOver({
+        organizationId,
+        fromUserId: null,
+        toUserId,
+        maxOwnedProfiles: c.get('maxOwnedProfiles') ?? MAX_OWNED_PROFILES,
+        businessCap: cap?.cap ?? null,
+        reason: 'operator',
+        at: now,
+        actor: { actorType: 'ADMIN', actorId: null, requestId: c.get('requestId') },
+      });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Organization not found');
+      if (result.kind !== 'handed_over') throw handoverRefusalError(result, cap ? { plan: cap.plan, canUpgrade: false } : null);
+      return c.json({ organizationId, fromUserId: result.fromUserId, toUserId }, 200);
     },
   );
 

@@ -1,3 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
 import type { Page, Request, Route } from '@playwright/test';
 import type { Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
@@ -13,9 +17,14 @@ import { FakeBills, type StubBill } from './billsApi';
 
 export const STAMP = '2026-10-01T09:00:00.000Z';
 /** The signed-in user meBody publishes (qa/support/portal.ts). */
+
 const STUB_USER_ID = '99999999-9999-4999-8999-999999999999';
 /** The receipt and document bucket, the origin the portal's CSP allows for uploads (server/src/app.ts). */
 export const STORAGE = 'https://storage.googleapis.com/qa-bucket';
+
+/** MUT-1115: the catalog's usage ask, the one entry the stub asks about. */
+const consentCatalog = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../server/src/consent/catalog.json'), 'utf8')) as { consents: (ConsentRuleEntry & { id: string })[] };
+const USAGE_CONSENT_ENTRY = consentCatalog.consents.find((c) => c.id === 'usage_analytics')!;
 
 /** A UUID the portal's URL parsers accept; `kind` keeps families apart (customers use customer() from portal.ts). */
 export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
@@ -506,6 +515,11 @@ export interface FakeApiSeed {
   bills?: StubBill[];
   /** MUT-783 (MUT-782): the owner's VAT period on home, which turns the feature on. Absent: every vat-periods call answers 404, as with VAT_PERIOD_REMINDERS off. */
   vatPeriod?: StubVatPeriod;
+  /**
+   * MUT-604 (MUT-601): reminders on for the open Business profile: the rhythm (null = unset, the ask is due), the previous
+   * period as period-status sends it, whether an accountant is on MTB3A, and the person's reminder switches.
+   */
+  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number };
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
   /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
@@ -594,6 +608,13 @@ export interface FakeApiSeed {
    * finished (the invoicing step is not listed here: it follows the invoicing setup the person actually finishes);
    * `dismissed` is the person's Hide. Absent: the route answers 404, as a server without it does.
    */
+  /**
+   * MUT-1115 (MUT-1112): the person's `usage_analytics` consent in /v1/me `consents`. Absent: answered no under the
+   * current version (no ask, nothing sent), so specs that aren't about the ask never see the drawer. `{}`: never
+   * answered, so Home asks. `{ version, choice, source }`: an earlier answer (a phone yes, a v1 decline from the prompt).
+   * PUT /v1/me/consents/usage_analytics keeps the answer in memory, so a reload or a second tab reads it.
+   */
+  usageConsent?: { version?: number; choice?: 'yes' | 'no'; source?: 'prompt' | 'settings' | 'legacy' };
   /**
    * MUT-1011: /v1/me `receiptAi` (a paid person with the flag on). `aiRead` is the suggestion the AI adds to a receipt the
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
@@ -1030,7 +1051,9 @@ export class FakeApi {
   /** MUT-722: the details saved and the introduction read, the numbering still unanswered (the setup can't issue). */
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
+  private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
   private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
@@ -1115,9 +1138,11 @@ export class FakeApi {
     this.issuing = seed.invoicing ? new Map() : null;
     this.invoicingReady = seed.invoicing === 'ready';
     this.invoicingDetailsOnly = seed.invoicing === 'details';
+    this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
+    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
@@ -1258,6 +1283,7 @@ export class FakeApi {
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       billingStanding: this.billingStanding,
+      consents: [this.usageConsentState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
@@ -1270,6 +1296,21 @@ export class FakeApi {
         return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
     };
+  }
+
+  /** MUT-1115: the usage consent as the server's `consentStatesOf` shows it, `ask` by its own pure rule. */
+  private usageConsentState() {
+    const entry = USAGE_CONSENT_ENTRY;
+    const a = this.usageAnswer;
+    return { id: entry.id, version: entry.version, answer: a && { version: a.version, choice: a.choice, answeredAt: '2026-12-01T09:00:00.000Z' }, ask: shouldAsk(entry, a) };
+  }
+
+  /** MUT-1115: PUT /v1/me/consents/usage_analytics. A legacy answer is kept only when there is none; the latest otherwise wins. */
+  private consentAnswer(method: string, body: unknown) {
+    if (method !== 'PUT') return notFound();
+    const b = body as { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' };
+    if (b.source !== 'legacy' || !this.usageAnswer) this.usageAnswer = { version: b.version, choice: b.choice, source: b.source };
+    return json(this.usageConsentState());
   }
 
   /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
@@ -1600,8 +1641,22 @@ export class FakeApi {
     }
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
     // MUT-676: the Get started steps and the person's Hide.
+    if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
+    // MUT-1004: the daily check-in (GET|PUT); restored here, an earlier merge dropped it. Without a seed the server has none: no group.
+    if (resource === 'me' && id === 'reminders' && sub === 'daily-checkin') {
+      const c = this.checkin;
+      if (!c) return notFound();
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { email?: boolean; time?: string; days?: string[] };
+        if (patch.email !== undefined) c.email = patch.email;
+        if (patch.time !== undefined) c.time = patch.time;
+        if (patch.days !== undefined) c.days = patch.days;
+        if (c.email) c.offerDue = false;
+      }
+      return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
+    }
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {
@@ -1613,6 +1668,50 @@ export class FakeApi {
         return json({ timesShown: 1, hiddenUntil: null, lastAnswer: this.featurePrompt.answer, stoppedAt: new Date().toISOString(), due: false });
       }
     }
+    // MUT-604 (MUT-601): the owner's period status, rhythm, its soft ask, Done on the status's period, and the reminder switches.
+    if (this.reminders && resource === 'profiles' && sub === 'period-status' && method === 'GET') return json(this.periodStatus(String(id)));
+    if (this.reminders && resource === 'profiles' && sub === 'reporting-rhythm' && method === 'PUT') {
+      const body = (e.body ?? {}) as { kind: string; recordsDueDay?: number };
+      this.reminders.rhythm = { kind: body.kind, recordsDueDay: body.recordsDueDay ?? 15, setBy: body.kind === 'UNSURE' ? 'OWNER_UNSURE' : 'OWNER' };
+      return json({ kind: body.kind, setBy: this.reminders.rhythm.setBy, recordsDueDay: this.reminders.rhythm.recordsDueDay, effectiveKind: body.kind === 'UNSURE' ? 'NONE' : body.kind, editable: true });
+    }
+    if (this.reminders && resource === 'profiles' && sub === 'prompts' && subId === 'rhythm' && method === 'POST') {
+      this.reminders.askAnswered = true;
+      return json({ timesShown: 1, hiddenUntil: null, lastAnswer: 'later', stoppedAt: null, due: false });
+    }
+    if (this.reminders?.previous && resource === 'profiles' && sub === 'vat-periods' && action === 'done' && method === 'POST') {
+      this.reminders.previous = { ...this.reminders.previous, state: 'CLIENT_DONE' };
+      return json({});
+    }
+    // no reminders seed: a server without them answers 404 (no Phone reminders group)
+    if (!this.reminders && resource === 'me' && id === 'reminders' && !sub) return notFound();
+    if (this.reminders && resource === 'me' && id === 'reminders' && !sub) {
+      if (method === 'PUT') {
+        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean };
+        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: patch.tips ?? this.reminders.prefs.tips };
+      }
+      return json(this.reminders.prefs);
+    }
+    // MUT-1004: the check-in's soft ask (restored; an earlier merge dropped it). A server without a seed has none.
+    if (resource === 'me' && id === 'prompts' && !this.featurePrompt) {
+      const c = this.checkin;
+      if (!c) return notFound();
+      if (method === 'POST' && sub === 'dailyCheckin') {
+        c.timesShown += 1;
+        c.offerDue = false;
+        return json({ timesShown: c.timesShown, hiddenUntil: null, lastAnswer: ((e.body ?? {}) as { answer?: string }).answer ?? 'later', stoppedAt: null, due: false });
+      }
+      return json({ prompts: { dailyCheckin: { timesShown: c.timesShown, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: c.offerDue } } });
+    }
+    // MUT-615: a reminder mail's mail-off page (restored).
+    if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      if (change.token === 'dead.token') return notFound();
+      this.mailPrefs[change.category] = change.on;
+      return json({ category: change.category, on: change.on });
+    }
+    // MUT-615: the reminder mail categories and the monthly summary switch (restored).
+    if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
     // MUT-783: the owner's VAT period and Done.
     if (resource === 'profiles' && sub === 'vat-periods') {
       if (!this.vatPeriod) return notFound();
@@ -2062,6 +2161,23 @@ export class FakeApi {
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
+  /** MUT-604: GET /v1/profiles/{id}/period-status for the seeded reminders. */
+  private periodStatus(profileId: string) {
+    const state = this.reminders!;
+    const unset = state.rhythm === null;
+    return {
+      profileId,
+      rhythm: unset ? { kind: null, setBy: null, recordsDueDay: 15, effectiveKind: 'NONE', editable: true } : { ...state.rhythm, effectiveKind: state.rhythm!.kind === 'UNSURE' ? 'NONE' : state.rhythm!.kind, editable: state.rhythm!.setBy !== 'ACCOUNTANT' },
+      period: state.previous ? { previous: state.previous, current: null } : null,
+      counts: { unsorted: 0, receiptsToReview: 0, overdueClients: 0 },
+      countsAsOf: new Date().toISOString(),
+      accountant: { state: state.accountant },
+      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true } },
+      schedulesReminders: true,
+      reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: true } },
+    };
+  }
+
   private getStartedAnswer(method: string, sub: string | undefined) {
     const state = this.getStarted;
     if (!state) return notFound();
