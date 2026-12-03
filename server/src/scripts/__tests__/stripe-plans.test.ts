@@ -111,11 +111,17 @@ describe('COUPON_SPEC (Basel, 2026-11-27, §13 defaults)', () => {
       ['mtb3a_launch_yearly_plans_2026', 50, 'once', null, '2027-02-21T22:59:00.000Z', 'launch'],
       ['mtb3a_stay_monthly_plans_50', 50, 'repeating', 2, null, 'stay'],
       ['mtb3a_comeback_first_month_plans_67', 67, 'once', null, null, 'comeback'],
+      // MUT-1105: the pilot testers' launch twin; the server bounds each tester's window, the coupon only outlasts them all.
+      ['mtb3a_pilot_yearly_plans_50', 50, 'once', null, '2027-12-31T21:59:00.000Z', 'pilot'],
     ]);
     for (const row of COUPON_SPEC) expect(row.plans).toEqual(['solo', 'business', 'firm']);
     // 2027-02-22 00:59 in Jerusalem (UTC+2 in winter), as the live legacy launch coupon.
     const jerusalem = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     expect(jerusalem.format(new Date(COUPON_SPEC[0]!.redeemBy!))).toBe('2027-02-22, 00:59');
+    // MUT-1105: after every dec-2026 pilot ends (27 Feb – 3 Mar 2027), well after the public launch's end.
+    const pilot = COUPON_SPEC.find((r) => r.metadata.mtb3a_offer === 'pilot')!;
+    expect(jerusalem.format(new Date(pilot.redeemBy!))).toBe('2027-12-31, 23:59');
+    expect(Date.parse(pilot.redeemBy!)).toBeGreaterThan(Date.parse(COUPON_SPEC[0]!.redeemBy!));
     for (const row of COUPON_SPEC) expect(row.name.length).toBeLessThanOrEqual(40);
   });
 

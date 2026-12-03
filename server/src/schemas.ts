@@ -633,6 +633,11 @@ export const BillingComebackSchema = z
 /** MUT-703: a plan's launch offer: its first year after the coupon per currency (Stripe's half-up rounding, ADR-004). */
 export const BillingPlanLaunchSchema = z.object({ id: z.string(), firstYear: PerCurrencyAmountSchema }).openapi('BillingPlanLaunch');
 
+/** MUT-1105: a pilot tester's own offer on a plan's yearly price (Checkout applies it; no code to enter). */
+export const BillingPlanPilotOfferSchema = z
+  .object({ id: z.string(), percentOff: z.number().positive().max(100), endsAt: z.string().datetime() })
+  .openapi('BillingPlanPilotOffer');
+
 /** MUT-703: a plan's come-back while it is open to this person; the yearly pair null while it is monthly only. */
 export const BillingPlanComebackSchema = z
   .object({ id: z.string(), firstMonth: PerCurrencyAmountSchema, listMonth: PerCurrencyAmountSchema, firstYear: PerCurrencyAmountSchema.nullable(), listYear: PerCurrencyAmountSchema.nullable() })
@@ -725,6 +730,13 @@ export const BillingPlanSchema = z
     launch: BillingPlanLaunchSchema.nullable().optional(),
     /** MUT-703: the come-back on this plan while it is open to this person; null otherwise. Additive since 1.210.0-mut703. */
     comeback: BillingPlanComebackSchema.nullable().optional(),
+    /**
+     * MUT-1105 (ADR-388, PILOT_END on): a pilot tester's own offer on this plan's yearly price, open until their pilot's
+     * end − 1 h (`endsAt`); null for anyone else or once it has closed; absent with PILOT_END off. While it is open,
+     * `launch` and `offer` carry it too (one discount: the pilot's wins), so a client that shows the launch shows it.
+     * Additive since 1.258.0-mut1105.
+     */
+    pilotOffer: BillingPlanPilotOfferSchema.nullable().optional(),
   })
   .openapi('BillingPlan');
 
