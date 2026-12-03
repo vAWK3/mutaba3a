@@ -9,6 +9,7 @@ import { usageEvent } from '../usage/event.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
 import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
+import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaConsents } from './prisma-consents.js';
 import { membershipRoleOf } from '../malafat-members.js';
@@ -246,6 +247,7 @@ import type {
   ExpenseReceiptRecord,
   ExpenseReceiptRepository,
   ReadIdentifiers,
+  ReceiptSource,
   ReceiptSuggestion,
   ExpenseRecord,
   ExpenseRepository,
@@ -4830,6 +4832,14 @@ export class PrismaLedgerStore implements LedgerStore {
       return count === 1;
     },
     getForJob: async (id) => toExpenseReceiptOrNull(await this.prisma.expenseReceipt.findUnique({ where: { id } })),
+    existingContentHashes: async (organizationId, hashes, since) => {
+      if (hashes.length === 0) return new Set<string>();
+      const rows = await this.prisma.expenseReceipt.findMany({
+        where: { organizationId, deletedAt: null, createdAt: { gte: since }, contentSha256: { in: [...hashes] } },
+        select: { contentSha256: true },
+      });
+      return new Set(rows.map((r) => r.contentSha256).filter((h): h is string => h !== null));
+    },
     listUnhashed: async (limit, afterId) =>
       (
         await this.prisma.expenseReceipt.findMany({
@@ -5135,6 +5145,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly partners = prismaPartners(() => this.prisma);
   // MUT-1072 (epic MUT-1067): receipts-by-email senders.
   readonly receiptEmailSenders = prismaReceiptEmailSenders(() => this.prisma);
+  readonly inboundEmails = prismaInboundEmails(() => this.prisma);
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
@@ -6610,9 +6621,11 @@ async function replaceCategories(tx: Tx, organizationId: string, preset: readonl
  * inbox-entry delete commit or roll back together.
  */
 /** The row as the port types it: the two JSON columns carry `ReceiptSuggestion` / `ApprovedReceiptFields` (validated on the way in). */
-function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): ExpenseReceiptRecord {
+export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): ExpenseReceiptRecord {
   return {
     ...row,
+    // MUT-1073: closed in code (UPLOAD | EMAIL).
+    source: row.source as ReceiptSource,
     suggested: row.suggested as unknown as ReceiptSuggestion | null,
     approved: row.approved as unknown as ApprovedReceiptFields | null,
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,

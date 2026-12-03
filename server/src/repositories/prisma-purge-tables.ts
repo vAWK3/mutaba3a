@@ -74,6 +74,9 @@ export const PURGE_PROFILE_TABLES = [
   'bank_statement_reads',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
+  // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
+  // are under the profile's prefix).
+  'inbound_emails',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -145,6 +148,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'consent_answers.userId': 'delete',
   // MUT-1002: the daily check-in send log.
   'daily_checkin_sends.userId': 'delete',
+  // MUT-1073: the emails the person's senders forwarded (also ON DELETE CASCADE).
+  'inbound_emails.userId': 'delete',
   'sessions.userId': 'delete',
   'signup_reviews.userId': 'delete',
   'terms_acceptances.userId': 'delete',

@@ -1,0 +1,5 @@
+{
+  "to": "receipts@mtb3a.com",
+  "from": "3abc@google.com",
+  "expect": "GMAIL_CONFIRMATION alice@gmail.com"
+}
