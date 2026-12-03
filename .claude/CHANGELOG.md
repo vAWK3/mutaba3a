@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-03 — Accountant review packet for the help pages (MUT-695, 696, 697)
+**Why:** Basel chose to send the three help clusters to the accountant before they publish.
+- `docs/help/review/2026-12-accountant-review.md`: all 17 pages in ar, en and he (where written), the dated rules and the editor's open questions first. Generated from the help catalog; docs only, no code.
+
 ## 2026-12-04 — Full B100 journal in the uniform file, double entry on a cash basis (MUT-1156, epic MUT-566, API 1.283.0-mut1156, ADR-422) — NOT YET QA'd
 **Why:** the registration's uniform file must match bookkeeping software, not only the document module (Basel, 2026-12-03).
 - Server: `jurisdictions/il/uniform-file/` gains `accounts.ts` (chart and trial-balance groups), `journal.ts` (documents and expenses → balanced entries), B100 in `layout.ts` (317 wide), and `export.ts` writes B100, B110 balances (opening from history, income/expense from 1 January, RETAINED) and A000 1013 = 2, 1014 = 1; `report.ts` prints the trial balance. `routes/issuing.ts` reads expenses, categories, Owed settlement and refunds for the download; the closed-profile archive stays documents only.
