@@ -336,6 +336,8 @@ export const STORE_ACCESS: StoreAccess = {
     complete: { write: 'attachments' },
     softDelete: { write: 'attachments' },
   },
+  // MUT-56: the scan sweep's and the operator's: jobs run on the unguarded store, so no key or session ever reaches these.
+  scans: { claimNext: 'operator', failExhausted: 'operator', pinGeneration: 'operator', applyVerdict: 'operator', markFailed: 'operator', rescan: 'operator', report: 'operator' },
   feeProposals: { create: { write: 'agreements' }, getById: 'read', list: 'read', findOpenByProject: 'read', transition: { write: 'agreements' } },
   // MUT-42: the session's whole write surface, and nothing an API key may even read.
   expenses: {
@@ -642,6 +644,8 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-950: the rows are read by every metered write (the usage stamp), whoever the principal; changes are the operator's;
   // "change seen" is a signed-in person's own state.
+  // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
+  fxDaily: { get: 'operator', put: 'operator' },
   planLimits: {
     rows: 'read',
     apply: 'operator',
@@ -650,6 +654,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   vatPeriods: {
     settingOf: 'sessionOnly',
+    // MUT-603 (ADR-382): the owner's rhythm, from the owner's own session (the route checks ownership).
+    rhythmOf: 'sessionOnly',
+    setOwnerRhythm: 'sessionOnly',
     setKind: 'sessionOnly',
     sweepTargets: 'operator',
     announce: 'operator',
@@ -721,6 +728,20 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-780 (ADR-351): a person registers and removes their own phone's token; the sender and its pruning run on the
   // store beneath the guard.
+  // MUT-603 (ADR-383): a person's own asks and preferences, and the counts their reminders read (the routes check
+  // ownership of the profile); an API key has no person behind it. Nothing here is written from the job.
+  reminders: {
+    userPromptsOf: 'sessionOnly',
+    profilePromptsOf: 'sessionOnly',
+    answerUserPrompt: 'sessionOnly',
+    answerProfilePrompt: 'sessionOnly',
+    prefsOf: 'sessionOnly',
+    updatePrefs: 'sessionOnly',
+    periodCounts: 'sessionOnly',
+    unsortedCount: 'sessionOnly',
+    overdueCustomerCount: 'sessionOnly',
+    latestDeviceSessionId: 'sessionOnly',
+  },
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.

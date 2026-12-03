@@ -1,0 +1,81 @@
+{
+  "slug": "receipt",
+  "type": "explainer",
+  "cluster": "documents",
+  "status": "draft",
+  "languages": [
+    "ar",
+    "en",
+    "he"
+  ],
+  "title": {
+    "ar": "متى أصدر إيصالًا؟",
+    "en": "When do I issue a receipt?",
+    "he": "מתי מוציאים קבלה?"
+  },
+  "description": {
+    "ar": "الإيصال يثبت أن العميل دفع عن فاتورة ضريبية صدرت. متى تصدره ولمن يصدره المشتغل المعفى.",
+    "en": "A receipt shows the client paid against an issued tax invoice. When to issue it, and what an exempt dealer issues.",
+    "he": "קבלה מעידה שהלקוח שילם בגין חשבונית מס שהופקה. מתי מוציאים אותה ומה מוציא עוסק פטור."
+  },
+  "lead": {
+    "ar": "الإيصال مستند يثبت أن العميل دفع، ويصدر عن كل دفعة تصلك عن فاتورة ضريبية صدرت من قبل.",
+    "en": "A receipt is a document that shows the client paid, issued for each payment you receive against a tax invoice already issued.",
+    "he": "קבלה היא מסמך שמעיד שהלקוח שילם, ומוציאים אותה לכל תשלום שמתקבל בגין חשבונית מס שכבר הופקה."
+  },
+  "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "في «متابعة»",
+        "en": "In MTB3A",
+        "he": "ב-MTB3A"
+      }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "تسجّل الدفعة ثم تصدر الإيصال عنها. يصدر لكل دفعة إيصال، وتشمل الدفعات الجزئية.",
+          "en": "Record the payment, then issue its receipt. Each payment gets a receipt, partial ones included.",
+          "he": "רושמים את התשלום ומוציאים עבורו קבלה. כל תשלום מקבל קבלה, גם תשלום חלקי."
+        },
+        {
+          "ar": "لا يمكن أن يزيد الإيصال على ما بقي مستحقًا على الفاتورة.",
+          "en": "A receipt can't be more than the invoice still owes.",
+          "he": "קבלה אינה יכולה לעלות על מה שהחשבונית עדיין חייבת."
+        },
+        {
+          "ar": "المشتغل المعفى يصدر إيصالات فقط.",
+          "en": "An exempt dealer issues receipts only.",
+          "he": "עוסק פטור מוציא קבלות בלבד."
+        }
+      ]
+    },
+    {
+      "kind": "p",
+      "text": {
+        "ar": "إن لم تصدر فاتورة بعد، فالمستند الأنسب هو الفاتورة الضريبية والإيصال.",
+        "en": "If no invoice was issued yet, the right document is a tax invoice-receipt.",
+        "he": "אם טרם הופקה חשבונית, המסמך המתאים הוא חשבונית מס קבלה."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.gov.il/he/departments/israel_tax_authority",
+      "label": {
+        "ar": "صفحة سلطة الضرائب",
+        "en": "The Tax Authority's page",
+        "he": "אתר רשות המסים"
+      },
+      "authority": "tax-authority"
+    }
+  ],
+  "citesRule": true,
+  "related": [
+    "which-document-when",
+    "tax-invoice-receipt",
+    "tax-invoice"
+  ]
+}

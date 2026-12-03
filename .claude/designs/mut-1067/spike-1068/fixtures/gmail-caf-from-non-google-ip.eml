@@ -1,0 +1,13 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=shop.example; spf=softfail smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=fail
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=JEzg+VSYKBs5yhfEzHXi2yJHDK1derVQY+IrH5l5LScPRHBttB5FHwzObhwrIUrRV3YKxztbFdeoYXG/v1rayAjWJxK836wEDiajw1noGQuEqwfL1lSEBe0scOBaP5onHSB6Y99AE1LtQFS7uoJXTjYsU7QBOdnUqDrIO8Qei6y63rZFAgUJZrsREPzxaVwU/QQ3RdwrUjtN5YzTndcJK1P/ox3Avq5B3hLc3xCUZ7fNRRki02wrBPCyRf5GcyMHdDuWkGzSSsUuRsj/CDpm648XVTC9FvxtoSnluXxBWq4/SxECHa43nhmJpm3RtxReEcMKgU0QbjNAmd0RM6Fz2A==
+From: Shop <orders@shop.example>
+To: alice@gmail.com
+Subject: Your order #A1234 is confirmed
+Date: Tue, 1 Dec 2026 09:00:00 +0200
+Message-ID: <009a2058-c420-4dea-b809-8ca05d7d7e7a@x>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Order A1234
+Total: 129.90 ILS
+

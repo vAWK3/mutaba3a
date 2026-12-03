@@ -12,6 +12,18 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const ATTACHMENT_STATUSES = ['PENDING_UPLOAD', 'READY'] as const;
 export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
 
+/**
+ * MUT-56: the malware scan, apart from `status` (READY = uploaded and verified). INFECTED is the ticket's QUARANTINED.
+ * A file is served only when it is READY and CLEAN: the one gate every route that serves bytes goes through.
+ */
+export const SCAN_STATUSES = ['PENDING', 'CLEAN', 'INFECTED', 'FAILED'] as const;
+export type ScanStatus = (typeof SCAN_STATUSES)[number];
+
+export function isDownloadable(file: { status: AttachmentStatus; scanStatus?: ScanStatus | undefined }, scanning = true): boolean {
+  // `scanning` is false only in the signed-out portal, where the files never leave the device and no scanner exists.
+  return file.status === 'READY' && (!scanning || file.scanStatus === 'CLEAN');
+}
+
 export type AttachmentTarget = { customerId: string } | { projectId: string } | { paymentId: string };
 
 export type AttachmentRuleReason = 'MIME_TYPE_UNSUPPORTED' | 'FILE_TOO_LARGE' | 'ATTACHMENT_TARGET_REQUIRED' | 'ATTACHMENT_TARGET_AMBIGUOUS' | 'FILENAME_INVALID';

@@ -17,6 +17,7 @@ export { buildReport, XLSX_MIME } from './report.js';
 export { receiptsZip, ZIP_MIME, RECEIPT_IDLE_MS } from './receipts-zip.js';
 export { DOWNLOAD_TYPES, TICKET_TTL_MS, verifyTicket, type DownloadKind, type DownloadType, type TicketClaims, type VerifiedTicket } from './ticket.js';
 export { type CollectOptions } from './rows.js';
+export { refusalFragment, safeReturnTo } from './return-to.js';
 
 /** PERIOD_PACK_MAX_ROWS's default: expense and income rows one report may hold (D13). */
 export const PERIOD_PACK_MAX_ROWS_DEFAULT = 20_000;

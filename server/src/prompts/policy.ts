@@ -1,0 +1,125 @@
+/**
+ * MUT-603 (ADR-383): one state shape and one policy table for every soft ask, generalising MUT-370's passkey prompt
+ * (`auth/passkey-prompt.ts`) so phone and portal follow the same rules from one server record.
+ *
+ * Stored as JSON, `{ [key]: { timesShown, hiddenUntil, lastAnswer, stoppedAt } }`, on the person (`users.prompts`) or
+ * on the profile (`organizations.prompts`). A client shows an ask only while the server says `due`; each answer spends
+ * one show. `later` hides it for the key's days; past `maxShows` answers it never shows again (Settings only); a
+ * stopping answer ends it for good. One ask per session (D-6) is the client's rule, not stored.
+ */
+
+export type PromptScope = 'user' | 'profile';
+
+export const PROMPT_ANSWERS = ['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off'] as const;
+export type PromptAnswer = (typeof PROMPT_ANSWERS)[number];
+
+export interface PromptPolicy {
+  scope: PromptScope;
+  /** Days `later` hides it. */
+  hideDays: number;
+  /** Answers it may take in all; null = no limit (the back-off line, which the phone raises only when a kind backs off). */
+  maxShows: number | null;
+  /** The answers this key takes. */
+  answers: readonly PromptAnswer[];
+  /** Answers that end the ask for good. */
+  stops: readonly PromptAnswer[];
+}
+
+export const REMINDER_KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed'] as const;
+export type ReminderKind = (typeof REMINDER_KINDS)[number];
+
+const FIXED: Readonly<Record<string, PromptPolicy>> = {
+  /** Profile: "How often does your accountant want your records?" Later 30 days, at most 3 (plan TD-4). */
+  rhythm: { scope: 'profile', hideDays: 30, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
+  /** Profile: the invite-your-accountant offer. 3 offers ever; "I don't have an accountant" (stop) ends it (MUT-603 AC). */
+  inviteAccountant: { scope: 'profile', hideDays: 30, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
+  /** Person: the in-app ask before the system notification dialog. Not now 14 days, at most 3 (Basel, 2026-12-02). */
+  notifications: { scope: 'user', hideDays: 14, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
+  /** Person: the daily check-in offer (MUT-1002). Not now 14 days, at most 3, then Settings only. */
+  dailyCheckin: { scope: 'user', hideDays: 14, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
+};
+
+/** The back-off line, per reminder kind: Keep / Fewer / Turn off; never hidden by time, the phone raises it. */
+const BACKOFF: PromptPolicy = { scope: 'user', hideDays: 0, maxShows: null, answers: ['keep', 'fewer', 'turn_off'], stops: [] };
+/** A feature prompt (MUT-611): Later 30 days, at most 3; dismissing (stop) or trying it (accept) ends it. */
+const FEATURE: PromptPolicy = { scope: 'user', hideDays: 30, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] };
+
+const FEATURE_KEY = /^feature\.[a-z0-9][a-z0-9-]{0,39}$/;
+
+/** The policy of a key, or null for a key no client may write (a 404 on the routes). */
+export function promptPolicy(key: string): PromptPolicy | null {
+  if (Object.prototype.hasOwnProperty.call(FIXED, key)) return FIXED[key]!;
+  if (key.startsWith('backoff.') && (REMINDER_KINDS as readonly string[]).includes(key.slice('backoff.'.length))) return BACKOFF;
+  if (FEATURE_KEY.test(key)) return FEATURE;
+  return null;
+}
+
+/** The profile keys `period-status` reports. */
+export const PROFILE_PROMPT_KEYS = ['rhythm', 'inviteAccountant'] as const;
+
+export interface PromptState {
+  timesShown: number;
+  /** ISO instant; null = not hidden. */
+  hiddenUntil: string | null;
+  lastAnswer: PromptAnswer | null;
+  /** ISO instant the ask ended for good; null while it can still show. */
+  stoppedAt: string | null;
+}
+
+export interface PromptView extends PromptState {
+  /** Show it now: not stopped, a show left, and not hidden. */
+  due: boolean;
+}
+
+const DAY_MS = 86_400_000;
+const EMPTY: PromptState = { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null };
+
+function record(stored: unknown): Record<string, unknown> {
+  return stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+}
+
+function instant(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
+/** One key's state out of the stored JSON, tolerant of NULL and of anything malformed (reads as never asked). */
+export function resolvePrompt(stored: unknown, key: string): PromptState {
+  const value = record(record(stored)[key]);
+  const shown = value.timesShown;
+  const answer = value.lastAnswer;
+  return {
+    timesShown: typeof shown === 'number' && Number.isInteger(shown) && shown >= 0 ? shown : 0,
+    hiddenUntil: instant(value.hiddenUntil),
+    lastAnswer: typeof answer === 'string' && (PROMPT_ANSWERS as readonly string[]).includes(answer) ? (answer as PromptAnswer) : null,
+    stoppedAt: instant(value.stoppedAt),
+  };
+}
+
+export function promptView(state: PromptState, policy: PromptPolicy, now: Date): PromptView {
+  const hidden = state.hiddenUntil !== null && Date.parse(state.hiddenUntil) > now.getTime();
+  const spent = policy.maxShows !== null && state.timesShown >= policy.maxShows;
+  return { ...state, due: state.stoppedAt === null && !spent && !hidden };
+}
+
+export type ApplyResult = { kind: 'ok'; stored: Record<string, unknown>; state: PromptState } | { kind: 'invalid_answer' };
+
+/**
+ * The stored JSON after `answer` on `key` at `at`. An answer to an ask that is not due (hidden, spent or stopped: a
+ * second device answering the same offer) changes nothing, except the back-off line, which records every answer.
+ */
+export function applyPromptAnswer(stored: unknown, key: string, policy: PromptPolicy, answer: PromptAnswer, at: Date): ApplyResult {
+  if (!policy.answers.includes(answer)) return { kind: 'invalid_answer' };
+  const all = { ...record(stored) };
+  const current = key in all ? resolvePrompt(all, key) : EMPTY;
+  if (policy.maxShows !== null && !promptView(current, policy, at).due) return { kind: 'ok', stored: all, state: current };
+  const next: PromptState = {
+    timesShown: current.timesShown + 1,
+    hiddenUntil: answer === 'later' && policy.hideDays > 0 ? new Date(at.getTime() + policy.hideDays * DAY_MS).toISOString() : null,
+    lastAnswer: answer,
+    stoppedAt: policy.stops.includes(answer) ? at.toISOString() : null,
+  };
+  all[key] = next;
+  return { kind: 'ok', stored: all, state: next };
+}

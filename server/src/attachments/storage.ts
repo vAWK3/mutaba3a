@@ -21,11 +21,15 @@ export interface SignDownloadInput {
   ttlSeconds: number;
   now: Date;
   disposition?: DownloadDisposition;
+  /** MUT-56 (D5): the scanned version. A replaced object answers 404 on the pinned link. */
+  generation?: string | null;
 }
 
 export interface StoredObject {
   sizeBytes: number;
   contentType: string | null;
+  /** MUT-56: the object's version (GCS generation). A replaced object has a new one. */
+  generation?: string | null;
 }
 
 export interface AttachmentStorage {
@@ -38,7 +42,13 @@ export interface AttachmentStorage {
    * "Download my records" pipes each file into the person's records file (brief §3: the bucket has no CORS, so the
    * portal can't fetch a signed URL itself). Streamed, never buffered.
    */
-  read(key: string): Promise<ReadableStream<Uint8Array> | null>;
+  read(key: string, generation?: string | null): Promise<ReadableStream<Uint8Array> | null>;
+  /**
+   * MUT-56 (D6): moves an infected object out of the serving bucket into the quarantine bucket (copy with
+   * `ifGenerationMatch: 0`, where 412 means it is already there, then delete the source), so even a signed URL issued
+   * earlier answers 404. Safe to repeat.
+   */
+  quarantine(key: string, generation?: string | null): Promise<void>;
   /**
    * MUT-333 (R1): deletes every object under `<prefix>/` (a deleted profile's `org/<id>`, profileStoragePrefix). Safe
    * to repeat: nothing there is not an error.
@@ -62,6 +72,8 @@ export class GcsAttachmentStorage implements AttachmentStorage {
   constructor(
     private readonly bucket: string,
     storage: Storage = new Storage(),
+    /** MUT-56 (D6): where an infected object goes. Absent only where no scanner runs. */
+    private readonly quarantineBucket: string | null = null,
   ) {
     this.storage = storage;
   }
@@ -80,7 +92,14 @@ export class GcsAttachmentStorage implements AttachmentStorage {
     const [url] = await this.storage
       .bucket(this.bucket)
       .file(key)
-      .getSignedUrl({ version: 'v4', action: 'read', expires: expiresAt, responseDisposition: contentDisposition(input.filename, input.disposition), responseType: input.mimeType });
+      .getSignedUrl({
+        version: 'v4',
+        action: 'read',
+        expires: expiresAt,
+        responseDisposition: contentDisposition(input.filename, input.disposition),
+        responseType: input.mimeType,
+        ...(input.generation ? { queryParams: { generation: input.generation } } : {}),
+      });
     return { url, expiresAt };
   }
 
@@ -89,7 +108,7 @@ export class GcsAttachmentStorage implements AttachmentStorage {
     const [exists] = await file.exists();
     if (!exists) return null;
     const [metadata] = await file.getMetadata();
-    return { sizeBytes: Number(metadata.size ?? 0), contentType: metadata.contentType ?? null };
+    return { sizeBytes: Number(metadata.size ?? 0), contentType: metadata.contentType ?? null, generation: metadata.generation === undefined ? null : String(metadata.generation) };
   }
 
   async remove(key: string): Promise<void> {
@@ -109,11 +128,25 @@ export class GcsAttachmentStorage implements AttachmentStorage {
     await this.storage.bucket(this.bucket).file(key).save(Buffer.from(bytes), { contentType, resumable: false });
   }
 
-  async read(key: string): Promise<ReadableStream<Uint8Array> | null> {
-    const file = this.storage.bucket(this.bucket).file(key);
+  async read(key: string, generation?: string | null): Promise<ReadableStream<Uint8Array> | null> {
+    const file = this.storage.bucket(this.bucket).file(key, generation ? { generation } : undefined);
     const [exists] = await file.exists();
     if (!exists) return null;
     return Readable.toWeb(file.createReadStream()) as ReadableStream<Uint8Array>;
+  }
+
+  async quarantine(key: string, generation?: string | null): Promise<void> {
+    if (!this.quarantineBucket) throw new Error('No quarantine bucket configured');
+    const source = this.storage.bucket(this.bucket).file(key, generation ? { generation } : undefined);
+    const [exists] = await source.exists();
+    if (exists) {
+      try {
+        await source.copy(this.storage.bucket(this.quarantineBucket).file(`${key}.${generation ?? 'x'}`), { preconditionOpts: { ifGenerationMatch: 0 } });
+      } catch (err) {
+        if ((err as { code?: number }).code !== 412) throw err;
+      }
+    }
+    await this.storage.bucket(this.bucket).file(key).delete({ ignoreNotFound: true });
   }
 }
 
@@ -124,8 +157,13 @@ export class MemoryAttachmentStorage implements AttachmentStorage {
   /** MUT-325: the bytes behind an object, for the tests that read them back. An object put without bytes reads as empty. */
   readonly contents = new Map<string, Uint8Array>();
 
+  /** MUT-56: objects moved out of the serving bucket by an infected scan. */
+  readonly quarantined = new Map<string, { object: StoredObject; bytes: Uint8Array | undefined }>();
+  private generations = 0;
+
   put(key: string, object: StoredObject, bytes?: Uint8Array): void {
-    this.objects.set(key, object);
+    // A new object (or an overwrite) gets a new generation, as GCS does.
+    this.objects.set(key, { ...object, generation: object.generation ?? String(++this.generations) });
     if (bytes) this.contents.set(key, bytes);
   }
 
@@ -140,7 +178,7 @@ export class MemoryAttachmentStorage implements AttachmentStorage {
 
   async signDownload(key: string, input: SignDownloadInput) {
     const expiresAt = new Date(input.now.getTime() + input.ttlSeconds * 1000);
-    return { url: `memory://download/${key}?expires=${expiresAt.getTime()}&name=${encodeURIComponent(input.filename)}${input.disposition === 'inline' ? '&disposition=inline' : ''}`, expiresAt };
+    return { url: `memory://download/${key}?expires=${expiresAt.getTime()}&name=${encodeURIComponent(input.filename)}${input.disposition === 'inline' ? '&disposition=inline' : ''}${input.generation ? `&generation=${input.generation}` : ''}`, expiresAt };
   }
 
   async head(key: string): Promise<StoredObject | null> {
@@ -165,8 +203,16 @@ export class MemoryAttachmentStorage implements AttachmentStorage {
     if (bytes) this.contents.set(to, bytes.slice());
   }
 
-  async read(key: string): Promise<ReadableStream<Uint8Array> | null> {
-    if (!this.objects.has(key)) return null;
+  async quarantine(key: string, generation?: string | null): Promise<void> {
+    const object = this.objects.get(key);
+    if (object && (!generation || object.generation === generation)) this.quarantined.set(key, { object, bytes: this.contents.get(key) });
+    this.objects.delete(key);
+    this.contents.delete(key);
+  }
+
+  async read(key: string, generation?: string | null): Promise<ReadableStream<Uint8Array> | null> {
+    const object = this.objects.get(key);
+    if (!object || (generation && object.generation !== generation)) return null;
     const bytes = this.contents.get(key) ?? new Uint8Array();
     return new ReadableStream<Uint8Array>({
       start(controller) {

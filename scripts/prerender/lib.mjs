@@ -10,6 +10,7 @@ import { SUPPORT_EMAIL } from '../../src/pages/landing/help/copy.ts';
 import { sitePages } from '../../src/pages/landing/seo/pages.ts';
 import { outputFile } from '../../src/pages/landing/seo/seoFiles.ts';
 import { HELP_DRAFTS_ENV, helpCatalog } from '../../src/content/help/catalog.ts';
+import { checkAll, parseDate } from '../../src/content/help/reviewRules.ts';
 import { helpSeoPages } from '../../src/pages/landing/help/helpSeo.ts';
 
 export { outputFile };
@@ -43,6 +44,12 @@ export function homeCardAlt(arabic) {
   return cardImageAlt(`${translate(arabic, 'landing.hero.headlineLine1')} ${translate(arabic, 'landing.hero.headlineLine2')}`);
 }
 
+/** The review record (`reviews.json`, MUT-698), [] when absent. */
+export function readHelpReviews(contentDir) {
+  const file = join(contentDir, 'reviews.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+}
+
 /**
  * The help centre's page files and review record (MUT-692), read from `contentDir` (`src/content/help`). Drafts
  * count only when `env.VITE_HELP_DRAFTS` is "1" (the QA build). Throws when a page file has a problem, so the build
@@ -64,12 +71,23 @@ export function readHelpCatalog(contentDir, env = process.env) {
         .sort()
         .map((name) => ({ name, json: JSON.parse(readFileSync(join(guidesDir, name), 'utf8')) }))
     : [];
-  const reviewsFile = join(contentDir, 'reviews.json');
-  const reviews = existsSync(reviewsFile) ? JSON.parse(readFileSync(reviewsFile, 'utf8')) : [];
+  const reviews = readHelpReviews(contentDir);
   const catalog = helpCatalog({ files, guides, reviews, includeDrafts: env[HELP_DRAFTS_ENV] === '1' });
   const problems = Object.entries(catalog.problems).flatMap(([name, list]) => list.map((problem) => `${name}: ${problem}`));
   if (problems.length > 0) throw new Error(`help pages:\n  - ${problems.join('\n  - ')}`);
   return catalog;
+}
+
+/**
+ * MUT-698: the tax-page review check on the built catalog. It fails only for a published page that cites a rule and is
+ * 30 days past its review due date or was never reviewed; `HELP_REVIEW_OVERRIDE=<ticket>` lets one urgent release
+ * through (env only, nothing stored). Returns the check; the caller decides how to report it.
+ */
+export function checkHelpReview(contentDir, { today = new Date(), env = process.env } = {}) {
+  const catalog = readHelpCatalog(contentDir, {}); // published pages only: a draft is not built
+  const reviews = readHelpReviews(contentDir);
+  const pages = catalog.pages.filter((page) => page.status === 'published' && page.citesRule);
+  return checkAll({ pages, reviews, today: parseDate(today.toISOString().slice(0, 10)), env });
 }
 
 /** The help centre's registry entries (MUT-692) for `sitePages`, from `src/content/help`. */
