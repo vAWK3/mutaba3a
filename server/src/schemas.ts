@@ -462,7 +462,13 @@ export const BillingStatusSchema = z
       }),
     ),
     /** Each profile the person owns: `billing` as /v1/me reports it, `billingWithoutGrants` with operator grants left out. */
-    profiles: z.array(z.object({ id: z.string().uuid(), name: z.string(), billing: BillingEntitlementSchema, billingWithoutGrants: BillingEntitlementSchema })),
+    /**
+     * MUT-1102 (ADR-388): `pilotGraceUntil` is set while the profile is in the pilot grace (`billing.source` says OPERATOR
+     * on the wire), so `billing:status` can print PILOT_GRACE with its end. Additive since 1.255.0-mut1102.
+     */
+    profiles: z.array(
+      z.object({ id: z.string().uuid(), name: z.string(), billing: BillingEntitlementSchema, billingWithoutGrants: BillingEntitlementSchema, pilotGraceUntil: z.string().datetime().nullable().optional() }),
+    ),
     /**
      * MUT-362 (eng review D9): each linked customer's billing country against billing-countries.json. `flagged`: billed
      * outside the consumer countries with no tax ID on the customer, so check it is a business. Null: can't tell
@@ -723,6 +729,13 @@ export const BillingPlanSchema = z
   .openapi('BillingPlan');
 
 /**
+ * MUT-1102 (epic MUT-1101, ADR-388, plan T4): where a pilot stands, on Asia/Jerusalem days. d30/d14/d7/d1: days left
+ * (≤ 30, ≤ 14, ≤ 7, 1); `end`: the last day; `grace`: the 7 days after it (the grant's tier is kept); `grace_over`:
+ * after the grace. Clients show an unknown value as no stage.
+ */
+const PilotStageSchema = z.enum(['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over']).openapi('PilotStage');
+
+/**
  * MUT-752 (ADR-296): the free pilot a person is on: a live operator grant with a cohort, while they don't pay. `endsAt`
  * is the grant's expiry (then the normal order: Starter with STARTER_PLAN on, else read-only). `plans`: Solo, Business
  * and Firm with the monthly price (minor units, before VAT) and their limits. MUT-761: while plans are on sale the price
@@ -746,6 +759,12 @@ export const BillingPilotSchema = z
     /** MUT-777 (ADR-333): the tester's yes to watched sessions, and when; null = not asked or no. Additive since 1.214.0-mut777. */
     watchConsentAt: z.string().datetime().nullable().optional(),
     pricesExpected: z.boolean(),
+    /**
+     * MUT-1102 (ADR-388): the countdown stage (d30, d14, d7, d1, end); null more than 30 days out, or for a stage longer
+     * than the grant had when it was created (a short extension never says "30 days"). Absent while PILOT_END is off.
+     * Additive since 1.255.0-mut1102.
+     */
+    stage: PilotStageSchema.nullable().optional(),
     plans: z.array(
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
@@ -760,7 +779,20 @@ export const BillingPilotSchema = z
  * MUT-753 (ADR-330): the pilot that ended (expired or revoked) within the last 30 days, while no pilot runs, no other
  * operator grant covers the person and they don't pay; else null. Billing's end state. Additive since 1.213.0-mut753.
  */
-export const BillingPilotEndedSchema = z.object({ cohort: z.string(), endedAt: z.string().datetime() }).openapi('BillingPilotEnded');
+export const BillingPilotEndedSchema = z
+  .object({
+    cohort: z.string(),
+    endedAt: z.string().datetime(),
+    /**
+     * MUT-1102 (ADR-388): a pilot that ended by expiry keeps its tier until this instant (23:59:59 Asia/Jerusalem, 7
+     * days after the last day); `billing.source` still says OPERATOR meanwhile. Absent for a revoked pilot (no grace)
+     * and while PILOT_END is off. Additive since 1.255.0-mut1102.
+     */
+    graceEndsAt: z.string().datetime().optional(),
+    /** MUT-1102: `grace` until `graceEndsAt`, then `grace_over`. Absent like `graceEndsAt`. Additive since 1.255.0-mut1102. */
+    stage: PilotStageSchema.nullable().optional(),
+  })
+  .openapi('BillingPilotEnded');
 
 export const PilotWelcomeSeenSchema = z.object({ welcomeSeenAt: z.string().datetime() }).openapi('PilotWelcomeSeen');
 

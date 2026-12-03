@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-03 — The pilot's end: a 7-day grace and the stages, dark (MUT-1102, epic MUT-1101, API 1.255.0-mut1102, ADR-388) — UNTESTED
+**Why:** at a pilot grant's expiry the tester fell straight to Starter, with no grace and no record of where each tester stood; the first 30-day notices are due 28 Jan 2027.
+- **Entitlement:** a new rule after a covering subscription: a pilot that ended by expiry keeps its tier for 7 Asia/Jerusalem days (internal source `PILOT_GRACE`, on the wire `OPERATOR`). A revoke, a live grant or a subscription that took money means no grace. Co-owned businesses follow the creator.
+- **API:** `pilot.stage` (d30…end), `pilotEnded.graceEndsAt` and `.stage` (grace, grace_over) on GET /v1/billing, only with `PILOT_END` on; admin status `pilotGraceUntil`; `billing:status` prints `PILOT_GRACE until …`.
+- **Data:** `pilot_end_notices` (migration `20261203170000_mut1102_pilot_end_notices`, additive), store methods `recordPilotEndNotice`, `pilotEndNoticesOf`; `pilotRecipientsOf` for the jobs.
+- **Switch:** `PILOT_END` / Terraform `pilot_end`, default off.
+- **Files.** `server/src/billing/{pilot-end,pilot-recipients,entitlement,coverage,pilot,trial-mail,comeback-read}.ts`, `server/src/routes/{billing,admin-billing}.ts`, `server/src/{schemas,config,index,app}.ts`, `server/src/scripts/users.ts`, `server/src/repositories/{ports,memory,prisma,prisma-purge-tables}.ts`, `server/src/auth/store-guard.ts`, `server/prisma/schema.prisma` + migration, Terraform `main.tf`/`variables.tf`/`tests/pilot_end.tftest.hcl`.
+- **Tests (not run).** `billing/__tests__/pilot-end.test.ts` (every stage boundary in Jerusalem time, a DST edge, extensions), `billing/__tests__/entitlement-pilot-grace.test.ts`, `__tests__/billing-pilot-end.test.ts` (older clients see OPERATOR, flag off unchanged, co-owner, revoke, billing:status), the store contract, the purge catalog.
 ## 2026-12-03 — Co-owner invites, server (MUT-1098, epic MUT-1097, ADR-387, API 1.253.0-mut1098) — UNTESTED
 **Why (Basel, 2026-12-03):** most clients have partners; only the operator could add a co-owner (ADR-163 D3).
 - **Data:** table `owner_invites` (migration `20261203160000_mut1098_owner_invites`; kind CO_OWNER, HANDOVER reserved for MUT-834), purge catalog updated.

@@ -2791,6 +2791,41 @@ export interface OwnedBusinessRecord {
   malafatConnected: boolean;
 }
 
+/**
+ * MUT-1102 (epic MUT-1101, ADR-388, plan T5): one pilot-end notice per person, grant, stage and channel. The stages a
+ * notice is sent for (billing/pilot-end.ts `PILOT_STAGES` less `grace`, which is a state, not a notice).
+ */
+export type PilotEndNoticeStage = 'd30' | 'd14' | 'd7' | 'd1' | 'end' | 'grace_over';
+export type PilotEndNoticeChannel = 'MAIL' | 'PUSH';
+/** `sent` is final; the others may be replaced by a later run (a `capped` mail is retried the next day, plan T8/T9). */
+export type PilotEndNoticeOutcome = 'sent' | 'skipped' | 'capped' | 'failed' | 'suppressed';
+
+export interface PilotEndNoticeRecord {
+  id: string;
+  /** The recipient: the creator, or a co-owner of the creator's business (plan T6). Each has their own rows. */
+  userId: string;
+  /** The creator's pilot grant the series belongs to: an extension (a new grant) starts its own series. */
+  grantId: string;
+  stage: PilotEndNoticeStage;
+  channel: PilotEndNoticeChannel;
+  outcome: PilotEndNoticeOutcome;
+  /** Why it wasn't sent (`superseded`, `paid`, `revoked`, `topic-off`, `budget`, …); null when sent. */
+  reason: string | null;
+  at: Date;
+}
+
+export interface PilotEndNoticeInput {
+  /** Chosen by the caller, like a grant's, so a dry run can name the row it would write. */
+  id: string;
+  userId: string;
+  grantId: string;
+  stage: PilotEndNoticeStage;
+  channel: PilotEndNoticeChannel;
+  outcome: PilotEndNoticeOutcome;
+  reason: string | null;
+  at: Date;
+}
+
 /** MUT-731 (ADR-284, Basel Q7): the one-time 14-day Solo trial's two dates. */
 export interface PaidTrialRecord {
   offeredAt: Date | null;
@@ -3042,6 +3077,20 @@ export interface BillingRepository {
   chooseStarter(userId: string, at: Date, audit: AuditEventInput[]): Promise<boolean>;
   /** MUT-731 (Basel Q5): the businesses kept active on Starter. False for an unknown user. */
   setActiveBusinesses(userId: string, organizationIds: readonly string[], at: Date, audit: AuditEventInput[]): Promise<boolean>;
+  /**
+   * MUT-1102 (ADR-388, plan T16): the server's PILOT_END. On, a pilot grant that ended by expiry keeps its tier for the
+   * 7-day pilot grace (billing/entitlement.ts PILOT_GRACE) and the pilot-end series runs. Not a call.
+   */
+  readonly pilotEnd: boolean;
+  /**
+   * MUT-1102 (plan T5): records one pilot-end notice, once per (userId, grantId, stage, channel). A new key inserts; an
+   * existing row whose outcome is `sent` is final and comes back unchanged (`changed` false); any other outcome is
+   * replaced by this one (a capped mail sent the next day). Concurrent calls for one key leave one row.
+   * ForeignKeyViolation on an unknown user or grant.
+   */
+  recordPilotEndNotice(input: PilotEndNoticeInput): Promise<{ notice: PilotEndNoticeRecord; changed: boolean }>;
+  /** MUT-1102: every notice to these people, oldest first (the jobs' "already sent", the operator's "stage reached"). */
+  pilotEndNoticesOf(userIds: readonly string[]): Promise<PilotEndNoticeRecord[]>;
   /** MUT-731 (Basel Q7): the one-time Solo trial's dates; null for an unknown user. */
   paidTrialOf(userId: string): Promise<PaidTrialRecord | null>;
   /** MUT-752 (ADR-296 P6): the person holds an unrevoked, unexpired pilot grant (a cohort, not ACCOUNTANT) at `at`. */

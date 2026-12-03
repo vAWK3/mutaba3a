@@ -605,6 +605,12 @@ variable "starter_plan" {
   default     = false
 }
 
+variable "pilot_end" {
+  description = "MUT-1102 (epic MUT-1101, ADR-388): sets PILOT_END=true: a pilot grant that ended by expiry keeps its tier for 7 Asia/Jerusalem days (the pilot grace), GET /v1/billing reports the pilot's stage, and the pilot-end mails, push and offer run (MUT-1104, MUT-1105, MUT-1107). false (default) = today's drop to Starter at the end. On in the release before 28 Jan 2027, after a production dry run."
+  type        = bool
+  default     = false
+}
+
 variable "paid_business_caps" {
   description = "MUT-734 (ADR-291): sets PAID_BUSINESS_CAPS=true: Solo, Business and Firm keep their plan's business count active (the rest read-only until picked) and creating another is 409 PLAN_LIMIT businesses. false (default) = only Starter's count is enforced. On with the pricing release."
   type        = bool

@@ -8117,6 +8117,23 @@ Consequences: an Arabic account on a Hebrew phone stays Arabic. A new person on 
 6. **Copy rules** for every surface: positive sentences, no "X, not Y", no technical words in marketing, Levantine month names, Modern Standard Arabic, no em dashes in new copy.
 
 **Consequences:** the glossary is the Hebrew one in this repo plus Confluence; a new Arabic string uses the plan word and the Malafat rule above. The phone repo and the store listings follow in their own tickets (MUT-1047 and the Flutter session). QA: the landing, desk and operator specs quote the new words; flows that only share a string are not re-recorded.
+## ADR-388: The Pilot's End: a 7-Day Grace Derived in the Resolver, Stages on Jerusalem Days, One Notice per Person and Stage (MUT-1102, epic MUT-1101; amends ADR-296, ADR-330)
+
+**Date:** 2026-12-03. **Status:** Accepted (technical choices of the epic-ops plan `.claude/designs/mut-1101/plan.md` T1–T6, T16). Sections for MUT-1103..1109 are added by those builds.
+
+**Number:** the plan reserved ADR-380, but ADR-380 is also claimed by MUT-1072 and plan/mut-1055; this epic takes ADR-388, the next number no branch uses (2026-12-03).
+
+**Decisions (MUT-1102):**
+1. **Grace is derived, never stored (T1).** `resolveEntitlement` gains a rule after a covering Stripe subscription and before the trial: the profile owner's own pilot grant (a person-grant with a cohort, not ACCOUNTANT) whose end is the latest, ended by expiry, never revoked, within its grace, with no live grant and no subscription of the owner's that took money (offer.ts `tookMoney` rule) → ACTIVE, the grant's tier, `until` = the grace end, internal source `PILOT_GRACE`. A revoke (also during the grace, also of an extension after an expired grant) ends it at once. Co-owned profiles follow the creator through `ownerUserId` (ADR-163). Stripe's own 7-day period grace never stacks: a payer never gets the pilot grace.
+2. **Jerusalem days (T2).** The pilot's last day is the Asia/Jerusalem day of the instant just before `endsAt`; the grace ends at 23:59:59 local, 7 days after it (`billing/pilot-end.ts`), whatever the server's zone, across DST.
+3. **Wire (T3).** `billing.source` stays `OPERATOR` during the grace (`wireSource`): released phones parse unknown sources as null. GET /v1/billing tells the grace by `pilotEnded.graceEndsAt` and `pilotEnded.stage` (`grace`, then `grace_over`; absent for a revoked pilot) and `pilot.stage` (d30, d14, d7, d1, end). The admin status read adds `pilotGraceUntil`; `billing:status` prints `PILOT_GRACE until <instant>`. Readers that mean "a grant covers" (trial mail, come-back) count `PILOT_GRACE` (`grantSource`).
+4. **Stages (T4).** `pilotStageOf({createdAt, endsAt}, now)`: daysLeft = last day − today, d30 ≤ 30, d14 ≤ 14, d7 ≤ 7, d1 = 1, end = 0, grace, grace_over for 30 days. A countdown stage longer than the days the grant had when it was created is skipped (a 10-day extension never says "30 days").
+5. **Recipients (T6).** `pilotRecipientsOf`: the creator and every OWNER of the creator's co-ownable businesses, ACTIVE and not closing, once each.
+6. **Notices (T5).** `pilot_end_notices` (userId, grantId, stage, channel MAIL|PUSH, outcome, reason, at), unique per (userId, grantId, stage, channel), CHECKed text columns; `sent` is final, other outcomes are replaced by a later run. Written by MUT-1104/1107, read by MUT-1108. Cascade with the person and the grant; in the purge catalog.
+7. **One switch (T16).** `PILOT_END` (server env, Terraform `pilot_end`, default off). Off resolves and answers exactly as before.
+
+**Consequences:** an ended pilot's tester keeps working for a week; nothing to migrate back when the switch goes off (the grace is computed). The API is 1.255.0-mut1102 (the highest in flight was 1.245.0-mut1072).
+
 ## ADR-377: The Website Ships Prerendered HTML per Language, With a Real 404 (MUT-691, epic MUT-690)
 
 Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as technical; addendum 2026-12-02).

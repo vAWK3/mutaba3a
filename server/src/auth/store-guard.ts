@@ -531,6 +531,8 @@ export const STORE_ACCESS: StoreAccess = {
   billing: {
     // MUT-731 (ADR-284): the server's STARTER_PLAN, a value, not a call (the guard never sees it called).
     starterPlan: 'read',
+    // MUT-1102 (ADR-388): the server's PILOT_END, a value like starterPlan.
+    pilotEnd: 'read',
     // MUT-734: the server's PAID_BUSINESS_CAPS, a value like starterPlan.
     paidBusinessCaps: 'read',
     // MUT-733: the server's PAID_HARD_CAPS, a value; the gift is the payer's own, read for a stamp and taken by the route.
@@ -571,6 +573,10 @@ export const STORE_ACCESS: StoreAccess = {
     pastDueCandidates: 'operator',
     // MUT-534: the daily come-back run.
     comebackCandidates: 'operator',
+    // MUT-1102 (ADR-388): the pilot-end jobs write the notices (MUT-1104, MUT-1107) and the operator's list reads them
+    // (MUT-1108), all on the unguarded store.
+    recordPilotEndNotice: 'operator',
+    pilotEndNoticesOf: 'operator',
     // MUT-535: the monthly summary run only (a job on the unguarded store).
     monthlySummaryCandidates: 'operator',
     createGrant: 'operator',
