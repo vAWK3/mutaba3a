@@ -1,3 +1,4 @@
+import { COUNTED } from '../expenses/approval.js';
 import { requestUsage } from '../usage/request.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
@@ -127,7 +128,8 @@ async function expensesForBooks(store: LedgerStore, organizationId: string, rang
   const out: UniformFileExpense[] = [];
   let cursor = null as Parameters<LedgerStore['expenses']['list']>[2]['cursor'];
   do {
-    const page = await store.expenses.list(organizationId, { ...(range.from ? { from: range.from } : {}), to: range.to }, { limit: BOOKS_PAGE, cursor });
+    // MUT-307 (§5.2): the books carry approved expenses only.
+    const page = await store.expenses.list(organizationId, { ...(range.from ? { from: range.from } : {}), to: range.to, ...COUNTED }, { limit: BOOKS_PAGE, cursor });
     for (const e of page.items) {
       out.push({ id: e.id, occurredOn: e.occurredOn, amountMinor: e.amountMinor, currency: e.currency, title: e.title, vendor: e.vendor, categoryId: e.categoryId, netMinor: e.netMinor, vatMinor: e.vatMinor, createdAt: e.createdAt });
     }

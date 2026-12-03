@@ -33,7 +33,7 @@ const ticket = (type: 'report' | 'receipts', expiresAt = new Date(NOW.getTime() 
   ticket: `ticket-${type}`,
   expiresAt,
   filename: type === 'report' ? 'mutaba3a-Studio-2026-09-2026-10.xlsx' : 'mutaba3a-Studio-receipts.zip',
-  estimate: { expenses: 84, income: 12, receipts: 29, receiptBytes: 12_900_000 },
+  estimate: { expenses: 84, income: 12, receipts: 29, receiptBytes: 12_900_000, issued: 0 },
 });
 
 /** The probe (`type=none`) answers 422 while downloads are on, as the server's validation does. */

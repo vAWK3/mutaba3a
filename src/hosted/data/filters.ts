@@ -362,6 +362,8 @@ export interface ProfileDrawerSearch {
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
+  /** MUT-604: the accountant's schedule drawer of one profile (`?schedule=<profileId>`). */
+  schedule?: string;
   /** MUT-964: the expense category editor: `1` the list, `new` the New category pane, a category id its Edit pane. */
   categories?: string;
   /** MUT-237: the account menu's Change password drawer. Named here, not a separate registry, because this is the
@@ -407,7 +409,7 @@ export interface ProfileDrawerSearch {
    */
   portal?: 'returned' | 'card';
 }
-export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -466,6 +468,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),
+    schedule: id(raw.schedule),
     categories: categoriesPane(raw.categories),
     changePassword: flag(raw.changePassword),
     yourData: flag(raw.yourData),

@@ -42,13 +42,14 @@ export function firmUnchanged(organization: Pick<Organization, 'firmEnabledAt'>,
   return (organization.firmEnabledAt !== null) === input.enabled;
 }
 
-export type FirmAuditAction = 'firm.requested' | 'firm.enabled' | 'firm.disabled' | 'firm.request_declined';
+export type FirmAuditAction = 'firm.requested' | 'firm.enabled' | 'firm.disabled' | 'firm.request_declined' | 'firm.approval_changed';
 
 /** The one audit row each firm-switch write commits with: the owner's request is USER, every operator change ADMIN. */
 export function firmAuditRow(organizationId: string, action: FirmAuditAction, audit: FirmAudit, metadata?: AuditEventInput['metadata']): AuditEventInput {
   return {
     organizationId,
-    actorType: action === 'firm.requested' ? 'USER' : 'ADMIN',
+    // MUT-307: the owner's own approval switch is USER too.
+    actorType: action === 'firm.requested' || action === 'firm.approval_changed' ? 'USER' : 'ADMIN',
     actorId: audit.actorId,
     action,
     entityType: 'organization',

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CaptureSourceBadge } from './CaptureSourceBadge';
+import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
@@ -23,6 +24,9 @@ import { InGroupsLine } from './groups/InGroupsLine';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
 import { PostedByBillNote } from './bills/PostedByBillNote';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
+import { useOptionalProfile } from '../session/me';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -66,6 +70,10 @@ export interface ExpenseDrawerProps {
    * another profile and the profile is writable and signed in; without it there is no Move.
    */
   onMove?: (expenseId: string) => void;
+  /** MUT-307: the person is a firm SUBMITTER: their rejected row saves as Resubmit (DR9). */
+  submitter?: boolean;
+  /** MUT-307: the firm requires approval, so a submitter's approved row opens to be read only (§4.2 own). */
+  approvalOn?: boolean;
 }
 
 /** A new expense's currency (MUT-319): the profile's, when the drawer offers it, else USD (as the income drawer's). */
@@ -73,7 +81,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, defaultCurrency, onMove }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId });
@@ -104,6 +112,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const saving = useRef(false);
   // MUT-277: "changed elsewhere" is a bar in the drawer above the footer buttons, never a toast over them. It stays until the next Save.
   const [conflict, setConflict] = useState(false);
+  // MUT-312 (DR4): the month a save or delete was refused for; the drawer keeps every field and says so inline.
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
+  const profile = useOptionalProfile();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -140,6 +151,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     if (saving.current) return;
     saving.current = true;
     setConflict(false);
+    setClosedMonth(null);
     try {
       if (mode === 'edit' && existingExpense) {
         // MUT-277: amount and currency go together, only when one changed (the API takes a currency only with its
@@ -187,6 +199,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         setConflict(true);
         return;
       }
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       applyExpenseApiError(error, setError, errorLabels, showToast);
     } finally {
       saving.current = false;
@@ -204,6 +221,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       else onClose();
     } catch (error) {
       closeDelete();
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       applyExpenseApiError(error, setError, errorLabels, showToast);
     }
   };
@@ -211,7 +233,11 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
   // MUT-309 (D7, ADR-360 d3): an expense a bill payment posted changes only by reversing that payment.
   const postedBy = mode === 'edit' ? (existingExpense?.postedBy ?? null) : null;
-  const locked = readOnly || postedBy !== null;
+  // MUT-307 (§5, DR9): the row's approval; a submitter's approved row is the firm's while approval is on.
+  const approval = mode === 'edit' ? (existingExpense?.approval ?? 'APPROVED') : 'APPROVED';
+  const approvedLock = submitter && approvalOn && approval === 'APPROVED' && mode === 'edit';
+  const resubmit = submitter && approval === 'REJECTED';
+  const locked = readOnly || postedBy !== null || approvedLock;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
 
   if (isLoading) {
@@ -231,7 +257,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       closeLabel={t('common.close')}
       readOnly={readOnly}
       footer={
-        postedBy ? undefined : confirmingDelete ? (
+        postedBy || approvedLock ? undefined : confirmingDelete ? (
           <InPlaceConfirm
             message={deleteMessage}
             cancelLabel={t('common.cancel')}
@@ -242,6 +268,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           />
         ) : (
         <>
+          {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile ?? { id: profileId, role: null }} className="drawer-footer-banner" />}
           {conflict && (
             <div className="hp-banner hp-banner-error drawer-footer-banner" role="alert">
               <AlertIcon />
@@ -265,7 +292,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
               {t('common.cancel')}
             </Button>
             <Button type="submit" form="hosted-expense-form" disabled={isSubmitting || picks.pending}>
-              {isSubmitting ? t('common.saving') : t('common.save')}
+              {isSubmitting ? t('common.saving') : resubmit ? t('hosted.approval.resubmit') : t('common.save')}
             </Button>
           </div>
         </>
@@ -278,6 +305,20 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {mode === 'edit' && (existingExpense?.captureSource === 'mcp' || existingExpense?.captureSource === 'malafat') && (
         <p className="expense-drawer-source">
           <CaptureSourceBadge source={existingExpense.captureSource} />
+        </p>
+      )}
+      {/* MUT-307 (DR7, ux §3.2): the row's state; a rejection says why */}
+      {approval === 'REJECTED' && existingExpense && (
+        <div className="hp-banner hp-banner-error" role="status" data-testid="expense-rejected-banner">
+          <AlertIcon />
+          <span dir="auto">{t('hosted.approval.rejectedBanner', { reason: existingExpense.rejectionReason ?? '' })}</span>
+        </div>
+      )}
+      {approval === 'PENDING' && (
+        <p className="expense-drawer-source">
+          <Badge variant="unpaid" size="sm" data-testid="expense-approval-pending">
+            {t('hosted.approval.waiting')}
+          </Badge>
         </p>
       )}
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}

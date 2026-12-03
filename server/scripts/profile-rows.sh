@@ -30,7 +30,7 @@
 #     SYSTEM event organization.restored records the restore.
 #   * purge-user refuses while the person is a member of a profile they don't own
 #     (revoke:user first, which audits it), while a profile they created has
-#     co-owners (MUT-373), or while RESTRICT rows in someone else's profile still
+#     co-owners (MUT-373; hand each over first: npm run transfer:owner, MUT-834), or while RESTRICT rows in someone else's profile still
 #     point at them. Since MUT-333 (D7) the creator columns are SET NULL, so their
 #     records elsewhere stay, anonymized. MUT-333's own purge (accounts:purge) also
 #     passes a shared profile to its co-owner and scrubs the audit; prefer it.
@@ -286,7 +286,7 @@ shared="$(q "${TARGET_URL}" -c "SELECT \"organizationId\" FROM memberships WHERE
 
 # MUT-373: a profile they created that someone else co-owns is the partners' books too; it never goes with one account.
 co_owned="$(q "${TARGET_URL}" -c "SELECT DISTINCT \"organizationId\" FROM memberships WHERE \"organizationId\" = ANY(${OWNED_SQL}) AND \"userId\" <> '${USER_ID}' ORDER BY 1" | tr '\n' ' ')"
-[[ -z "${co_owned}" ]] || die "refusing: profile(s) they created still have co-owners: ${co_owned}. Remove each co-owner first (npm run revoke:user), or wait for MUT-333's transfer rules"
+[[ -z "${co_owned}" ]] || die "refusing: profile(s) they created still have co-owners: ${co_owned}. Hand each over first: npm run transfer:owner -- --url \"\$URL\" --organization-id <id> --to <co-owner email> (MUT-834), or use accounts:purge"
 
 
 # Columns that point at users, and what deleting the user would do to rows outside the owned profiles.

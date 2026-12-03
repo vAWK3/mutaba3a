@@ -1,3 +1,5 @@
+import { usePendingExpenses } from '../../data/approvalQueries';
+import { approvalTabVisible, mayApproveExpenses } from '../../data/roleAccess';
 /* eslint-disable react-refresh/only-export-components */
 import { useMemo } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -36,7 +38,11 @@ export function useExpensesTabs() {
   const { t } = useLanguage();
   // MUT-260 (D1, D4): Receipts only where the library answers, with its To-review count.
   const receipts = useReceiptsAvailability(profile.id);
-  const showBills = billsVisible(profile, useIsLocalMode());
+  const local = useIsLocalMode();
+  const showBills = billsVisible(profile, local);
+  // MUT-307 (ux §3.2): To approve, with its count, while approval is on or rows still wait.
+  const pending = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
+  const showApproval = !local && approvalTabVisible(profile, pending);
   return {
     label: t('hosted.groups.sectionsLabel'),
     tabs: [
@@ -48,6 +54,7 @@ export function useExpensesTabs() {
         : []),
       // MUT-309 (D2): Bills last, on a firm profile whose role reads bills (ADR-360 d1); never on this device.
       ...(showBills ? [{ to: `/p/${profile.id}/expenses/bills`, label: t('hosted.bills.tab') }] : []),
+      ...(showApproval ? [{ to: `/p/${profile.id}/expenses/approve`, label: pending ? t('hosted.approval.tabCount', { count: pending }) : t('hosted.approval.tab') }] : []),
     ],
   };
 }

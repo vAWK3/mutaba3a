@@ -16,6 +16,8 @@ import type { Language } from '../../lib/i18n/types';
 
 export type Schemas = components['schemas'];
 export type Me = Schemas['Me'];
+/** MUT-1115: one consent as /v1/me carries it: the version, the person's answer, and whether to ask now. */
+export type ConsentState = Schemas['ConsentState'];
 /** MUT-1075 (epic MUT-1067): receipts by email. */
 export type ReceiptEmail = Schemas['ReceiptEmail'];
 export type ReceiptEmailSender = Schemas['ReceiptEmailSender'];
@@ -48,12 +50,45 @@ export type Passkey = Schemas['Passkey'];
 export type FirmRequestResponse = Schemas['FirmRequestResponse'];
 export type RemoveProfileOwnerResponse = Schemas['RemoveProfileOwnerResponse'];
 export type ProfileOwner = Schemas['ProfileOwner'];
+/** MUT-995 (epic MUT-989, ADR-395/396): payroll. One shape through both doors (the owner's and the accountant's). */
+export type EmployeeSummary = Schemas['EmployeeSummary'];
+export type Employee = Schemas['Employee'];
+export type PayrollChecklistItem = Schemas['PayrollChecklistItem'];
+export type EmployeeDocumentStatus = Schemas['EmployeeDocumentStatus'];
+export type ChecklistGroup = Schemas['ChecklistGroup'];
+export type CreateEmployeeRequest = Schemas['CreateEmployeeRequest'];
+export type UpdateEmployeeRequest = Schemas['UpdateEmployeeRequest'];
+export type Payslip = Schemas['Payslip'];
+export type PayrollDownload = Schemas['PayrollDownload'];
+export type PayrollMonthStatus = Schemas['PayrollMonthStatus'];
+export type UploadLinkCreated = Schemas['UploadLinkCreated'];
+export type UploadLinkCheck = Schemas['UploadLinkCheck'];
+/** Which door a payroll call goes through: the owner's profile route, or an accountant's client route (ADR-395). */
+export interface PayrollDoor {
+  kind: 'profile' | 'client';
+  profileId: string;
+}
+const payrollBase = (door: PayrollDoor) => `/v1/${door.kind === 'profile' ? 'profiles' : 'clients'}/${encodeURIComponent(door.profileId)}/payroll`;
+const employeePath = (door: PayrollDoor, employeeId: string) => `${payrollBase(door)}/employees/${encodeURIComponent(employeeId)}`;
+export interface PayrollFileBody {
+  filename: string;
+  mimeType: Schemas['StartPayrollUploadRequest']['mimeType'];
+  sizeBytes: number;
+}
 /** MUT-562 (MUT-559/575's routes): a client book an accountant reads, as /v1/me and GET /v1/clients list it. */
 export type AccountantClient = Schemas['AccountantClient'];
 export type AccountantClientWithStats = Schemas['AccountantClientWithStats'];
 export type AccountantInviteCheck = Schemas['AccountantInviteCheck'];
 export type AccountantInviteSignupRequest = Schemas['AccountantInviteSignupRequest'];
 export type AccountantInviteSignup = Schemas['AccountantInviteSignup'];
+/** MUT-1099 (MUT-1098/834's routes): co-owner invites and handover. */
+export type OwnerInvite = Schemas['OwnerInvite'];
+export type OwnerInviteCheck = Schemas['OwnerInviteCheck'];
+export type OwnerInviteAccepted = Schemas['OwnerInviteAccepted'];
+export type OwnerInviteSignupRequest = Schemas['OwnerInviteSignupRequest'];
+export type OwnerInviteSignup = Schemas['OwnerInviteSignup'];
+export type HandoverOffer = Schemas['HandoverOffer'];
+export type HandoverAnswer = Schemas['HandoverAnswer'];
 /** MUT-562 (MUT-575): one row of a profile's money-date feed (GET /v1/profile-entries), the /v1/entries shape. */
 export type Entry = Schemas['Entry'];
 export type EntryPage = Schemas['EntryPage'];
@@ -66,7 +101,8 @@ export type ShareLinkReceiptList = Schemas['ShareLinkReceiptList'];
 export type ShareLinkEntriesRequest = Schemas['ShareLinkEntriesRequest'];
 /** MUT-562 (MUT-314's routes): a period download's ticket, minted per file, posted to the stream by a form. */
 export type PeriodDownloadTicket = Schemas['PeriodDownloadTicket'];
-export type PeriodDownloadType = PeriodDownloadTicket['type'];
+/** The downloads the portal offers; MUT-1170's `documents` zip comes to the portal with MUT-1173. */
+export type PeriodDownloadType = Exclude<PeriodDownloadTicket['type'], 'documents'>;
 /**
  * MUT-562 (MUT-565's contract, ADR-251, not merged here yet): read defensively, so every Accountant-plan surface shows
  * only when the server sends these fields. They become generated types when MUT-565 merges.
@@ -340,6 +376,8 @@ export interface PartnerReportQuery {
   source: ReferralSource | undefined;
 }
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
+export type OperatorPilotEnding = Schemas['OperatorPilotEnding'];
+export type OperatorPilotEndingRow = Schemas['OperatorPilotEndingRow'];
 export type UsageMeterView = Schemas['UsageMeterView'];
 export type UsagePlan = OperatorUsagePerson['plan'];
 export type UsagePeopleFilter = 'near' | 'capped' | 'over';
@@ -523,7 +561,7 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-const ALWAYS_REMOTE = /^\/v1\/(sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -738,7 +776,7 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
@@ -834,6 +872,8 @@ export const api = {
   operatorPartnerTerms: (signal?: AbortSignal) => request<OperatorPartnerTerms>('GET', '/v1/operator/partner-terms', { signal }),
   /** MUT-1065: make the partner terms final or back to draft (needs a fresh step-up; 409 CONFLICT reason TERMS_ACCEPTED). */
   operatorSetPartnerTermsState: (state: PartnerTermsState) => request<OperatorPartnerTerms>('PUT', '/v1/operator/partner-terms/status', { body: { state } }),
+  /** MUT-1108: pilot testers whose pilot ends within 30 days or is in its grace. */
+  operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
   operatorUsageCsv: async (query: { view: UsageCsvView; month: string | undefined; filter: UsagePeopleFilter | undefined }) => {
@@ -939,6 +979,8 @@ export const api = {
   changeMalafatSuggestions: (body: MalafatSuggestionsChange) => request<MalafatSuggestions>('PATCH', '/v1/me/malafat-suggestions', { body }),
   /** MUT-535 (D7): whether the monthly summary mail reaches the signed-in person (You › Account's switch). */
   monthlySummaryMail: (signal?: AbortSignal) => request<Schemas['MonthlySummaryMail']>('GET', '/v1/me/monthly-summary-mail', { signal }),
+  /** MUT-1115 (MUT-1112): one answer to a person-scope consent, kept with the account; answers the consent as /v1/me shows it. */
+  answerConsent: (consentId: string, body: Schemas['AnswerConsentRequest']) => request<Schemas['ConsentState']>('PUT', `/v1/me/consents/${consentId}`, { body }),
   /** MUT-1013: AI receipt reading on or off; `readFirst` (the review offer) names the To-review receipt to read first. */
   setReceiptAi: (body: { on: boolean; readFirst?: string }) => request<Schemas['ReceiptAi']>('PUT', '/v1/me/receipt-ai', { body }),
   /** MUT-1013: "Not now" on the review's offer, answered once for every device. */
@@ -976,6 +1018,16 @@ export const api = {
   userPrompts: (signal?: AbortSignal) => request<Schemas['UserPromptsResponse']>('GET', '/v1/me/prompts', { signal }),
   /** MUT-1004: the check-in ask's soft answer (Not now hides it 14 days, at most 3; Turn on and stop end it). */
   answerCheckinPrompt: (answer: 'later' | 'accept' | 'stop') => request<Schemas['PromptState']>('POST', '/v1/me/prompts/dailyCheckin/answer', { body: { answer } }),
+  /** MUT-604 (MUT-603): the profile's rhythm, current and previous period, counts, accountant state and soft asks. */
+  periodStatus: (profileId: string, signal?: AbortSignal) => request<Schemas['PeriodStatusResponse']>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/period-status`, { signal }),
+  /** MUT-604: the owner says how often the accountant wants the records; 409 SET_BY_ACCOUNTANT when the accountant chose it. */
+  setReportingRhythm: (profileId: string, body: Schemas['SetReportingRhythmRequest']) => request<Schemas['ReportingRhythm']>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/reporting-rhythm`, { body }),
+  /** MUT-604: a profile's soft ask (`rhythm`, `inviteAccountant`): Later hides it 30 days (at most 3), Save/Not sure end it. */
+  answerProfilePrompt: (profileId: string, key: 'rhythm' | 'inviteAccountant', answer: 'later' | 'accept' | 'stop') =>
+    request<Schemas['PromptState']>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/prompts/${key}/answer`, { body: { answer } }),
+  /** MUT-604: the person's reminder kinds, best time and days off (mirrors the phone). */
+  reminderPrefs: (signal?: AbortSignal) => request<Schemas['ReminderPrefs']>('GET', '/v1/me/reminders', { signal }),
+  updateReminderPrefs: (body: Schemas['UpdateReminderPrefsRequest']) => request<Schemas['ReminderPrefs']>('PUT', '/v1/me/reminders', { body }),
   /** MUT-615: the reminder mail categories (You › Notifications' Email group). */
   mailPrefs: (signal?: AbortSignal) => request<Schemas['MailPrefs']>('GET', '/v1/me/mail-prefs', { signal }),
   setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
@@ -1159,6 +1211,16 @@ export const api = {
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
   deleteExpense: (profileId: string, expenseId: string) =>
     request<void>('DELETE', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
+  /** MUT-307: an owner or bookkeeper approves or rejects a waiting expense (If-Match; a reason to reject). */
+  decideExpense: (profileId: string, expenseId: string, body: Schemas['ExpenseDecisionRequest'], version: string) =>
+    request<Expense>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/decision`, { profileId, body, ifMatchVersion: version }),
+  /** MUT-312: the firm's month close: closed through, the next month, and what blocks it. */
+  monthClose: (profileId: string, signal?: AbortSignal) => request<Schemas['MonthClose']>('GET', '/v1/close', { profileId, signal }),
+  closeMonth: (profileId: string, month: string) => request<Schemas['MonthClosed']>('POST', '/v1/close', { profileId, body: { month } }),
+  reopenMonth: (profileId: string, month: string, reason: string) => request<Schemas['MonthClosed']>('POST', '/v1/close/reopen', { profileId, body: { month, reason } }),
+  /** MUT-307: the firm owner's approval switch. */
+  setFirmApproval: (profileId: string, requireApproval: boolean) =>
+    request<Schemas['FirmApproval']>('PUT', '/v1/firm/approval', { profileId, body: { requireApproval } }),
   /** MUT-589 (ADR-255): what moving the expense to `targetProfileId` would change; the move's own gates. */
   expenseMovePreview: (profileId: string, expenseId: string, targetProfileId: string, signal?: AbortSignal) =>
     request<ExpenseMovePreview>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}/move-preview`, { profileId, query: { profileId: targetProfileId }, signal }),
@@ -1295,6 +1357,19 @@ export const api = {
   // MUT-373: yourself to leave a profile you co-own, a co-owner to remove them (the creator only); attempt-scoped key.
   removeProfileOwner: (profileId: string, userId: string, idempotencyKey: string) =>
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
+  // MUT-1099 (MUT-1098, ADR-387): the main owner invites a partner, and cancels a pending invite or dismisses a declined
+  // or ended one (the same DELETE). Session routes, attempt-scoped keys; 404 while OWNER_INVITES is off.
+  inviteOwner: (profileId: string, email: string, idempotencyKey: string) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email }, idempotencyKey }),
+  endOwnerInvite: (profileId: string, inviteId: string, idempotencyKey: string) =>
+    request<Schemas['EndOwnerInviteResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites/${encodeURIComponent(inviteId)}`, { idempotencyKey }),
+  // MUT-834 (Q2 = B): the main owner asks a co-owner to take over, or cancels; the co-owner answers in the app.
+  requestHandover: (profileId: string, toUserId: string, idempotencyKey: string) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/handover`, { body: { toUserId }, idempotencyKey }),
+  cancelHandover: (profileId: string, idempotencyKey: string) =>
+    request<Schemas['CancelHandoverResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/handover`, { idempotencyKey }),
+  answerHandover: (inviteId: string, answer: 'accept' | 'decline', idempotencyKey: string) =>
+    request<HandoverAnswer>('POST', `/v1/owner-invites/${encodeURIComponent(inviteId)}/${answer}-handover`, { idempotencyKey }),
   // MUT-561 (MUT-559, ADR-245): the owner's accountants on one profile; session routes, no profile header. A 404 is a
   // profile that isn't theirs or a server with accountant access off; 403 NOT_OWNER a profile they belong to only.
   listAccountants: (profileId: string, signal?: AbortSignal) =>
@@ -1351,6 +1426,11 @@ export const api = {
   acceptAccountantInvite: (token: string) => request<AccountantClient>('POST', '/v1/accountant-invites/accept', { body: { token } }),
   signupFromAccountantInvite: (body: AccountantInviteSignupRequest) =>
     request<AccountantInviteSignup>('POST', '/v1/accountant-invites/signup', { body }),
+  // MUT-1099: an owner invite's page (public check, decline and signup; accept signed in). The token rides in the body.
+  checkOwnerInvite: (token: string, signal?: AbortSignal) => request<OwnerInviteCheck>('POST', '/v1/owner-invites/check', { body: { token }, signal }),
+  acceptOwnerInvite: (token: string, idempotencyKey: string) => request<OwnerInviteAccepted>('POST', '/v1/owner-invites/accept', { body: { token }, idempotencyKey }),
+  declineOwnerInvite: (token: string) => request<void>('POST', '/v1/owner-invites/decline', { body: { token } }),
+  signupFromOwnerInvite: (body: OwnerInviteSignupRequest) => request<OwnerInviteSignup>('POST', '/v1/owner-invites/signup', { body }),
   // MUT-562 (MUT-575, ADR-249): the accountant's client books, with this month's stats; DELETE removes an ended one.
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
@@ -1453,6 +1533,37 @@ export const api = {
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
+  // MUT-995 (epic MUT-989): payroll, both doors. Nothing here is signed out (the signed-out portal never holds employees).
+  payrollEmployees: (door: PayrollDoor, signal?: AbortSignal) => request<Schemas['EmployeeList']>('GET', `${payrollBase(door)}/employees`, { signal }),
+  payrollEmployee: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Employee>('GET', employeePath(door, employeeId), { signal }),
+  createPayrollEmployee: (door: PayrollDoor, body: CreateEmployeeRequest) => request<Employee>('POST', `${payrollBase(door)}/employees`, { body }),
+  updatePayrollEmployee: (door: PayrollDoor, employeeId: string, body: UpdateEmployeeRequest) => request<Employee>('PATCH', employeePath(door, employeeId), { body }),
+  setPayrollItemStatus: (door: PayrollDoor, employeeId: string, itemKey: string, status: 'CONFIRMED' | 'NOT_APPLICABLE' | 'PENDING') =>
+    request<PayrollChecklistItem>('PATCH', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}`, { body: { status } }),
+  startPayrollItemUpload: (door: PayrollDoor, employeeId: string, itemKey: string, body: PayrollFileBody) =>
+    request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}/uploads`, { body }),
+  completePayrollItemUpload: (door: PayrollDoor, employeeId: string, itemKey: string, fileId: string) =>
+    request<PayrollChecklistItem>('POST', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}/uploads/${encodeURIComponent(fileId)}/complete`),
+  payrollItemDownload: (door: PayrollDoor, employeeId: string, itemKey: string, disposition: 'attachment' | 'inline' = 'attachment') =>
+    request<PayrollDownload>('GET', `${employeePath(door, employeeId)}/items/${encodeURIComponent(itemKey)}/download`, { query: { disposition } }),
+  createPayrollUploadLink: (door: PayrollDoor, employeeId: string) => request<UploadLinkCreated>('POST', `${employeePath(door, employeeId)}/upload-link`),
+  revokePayrollUploadLink: (door: PayrollDoor, employeeId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/upload-link`),
+  payrollPayslips: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Schemas['PayslipList']>('GET', `${employeePath(door, employeeId)}/payslips`, { signal }),
+  payrollPayslipDownload: (door: PayrollDoor, employeeId: string, payslipId: string) =>
+    request<PayrollDownload>('GET', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/download`),
+  /** MUT-996: the accountant's door only. Start answers `fileId` (= the payslip's id once completed); complete is for the month the upload started for. */
+  startPayslipUpload: (door: PayrollDoor, employeeId: string, body: { month: string; filename: string; sizeBytes: number }) =>
+    request<Schemas['StartPayrollUploadResponse']>('POST', `${employeePath(door, employeeId)}/payslips`, { body: { ...body, mimeType: 'application/pdf' } }),
+  completePayslipUpload: (door: PayrollDoor, employeeId: string, payslipId: string, body: { month: string; batch?: 'SINGLE' | 'BULK' }) =>
+    request<Payslip>('POST', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}/complete`, { body }),
+  withdrawPayslip: (door: PayrollDoor, employeeId: string, payslipId: string) => request<void>('DELETE', `${employeePath(door, employeeId)}/payslips/${encodeURIComponent(payslipId)}`),
+  /** MUT-996: the desk's read: per readable client, the employees active in the month and how many have a payslip. No `month` = the server's (previous month until the 15th). */
+  payrollMonthStatus: (month: string | undefined, signal?: AbortSignal) => request<PayrollMonthStatus>('GET', '/v1/clients/payroll/month-status', { query: { month }, signal }),
+  /** MUT-998 (epic MUT-989, ADR-396): an employee's upload link. Public, the token only ever in the body; one 404 for unknown, expired and revoked. */
+  uploadLinkCheck: (token: string, signal?: AbortSignal) => request<Schemas['UploadLinkCheck']>('POST', '/v1/upload-links/check', { body: { token }, signal }),
+  uploadLinkStart: (body: Schemas['UploadLinkStartRequest']) => request<Schemas['StartPayrollUploadResponse']>('POST', '/v1/upload-links/uploads', { body }),
+  uploadLinkComplete: (body: Schemas['UploadLinkCompleteRequest']) => request<Schemas['UploadLinkComplete']>('POST', '/v1/upload-links/uploads/complete', { body }),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),
