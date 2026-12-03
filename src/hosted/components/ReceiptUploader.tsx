@@ -7,6 +7,7 @@ import { downloadNavigator } from '../data/download';
 import { api, type ExpenseReceipt } from '../api/client';
 import { limitFromUsage } from '../data/planUsage';
 import { useStarterUsage } from '../data/useStarterUsage';
+import { scanNote } from '../lib/scanState';
 import { PlanLimitNotice } from './PlanLimitNotice';
 import { MAX_RECEIPTS_PER_EXPENSE, ReceiptPickButton } from './ReceiptPickButton';
 
@@ -92,15 +93,22 @@ export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = fal
           {ready.map((receipt) => (
             <li key={receipt.id} className="hp-receipt-row">
               <bdi>{receipt.filename}</bdi>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={preparing === receipt.id}
-                onClick={() => void handleDownload(receipt)}
-              >
-                {t(preparing === receipt.id ? 'hosted.expenses.drawer.receipts.preparing' : 'hosted.expenses.drawer.receipts.download')}
-              </Button>
+              {/* MUT-56: Download only once the file is scanned clean; until then, why not. */}
+              {scanNote(receipt.scanStatus) ? (
+                <span className={receipt.scanStatus === 'PENDING' ? 'hp-muted' : 'hp-receipt-failed'} role="status">
+                  {t(`hosted.expenses.drawer.receipts.scan.${scanNote(receipt.scanStatus)}`)}
+                </span>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={preparing === receipt.id}
+                  onClick={() => void handleDownload(receipt)}
+                >
+                  {t(preparing === receipt.id ? 'hosted.expenses.drawer.receipts.preparing' : 'hosted.expenses.drawer.receipts.download')}
+                </Button>
+              )}
               {!readOnly && (
                 <Button
                   type="button"

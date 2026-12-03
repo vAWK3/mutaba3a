@@ -428,6 +428,22 @@ features:
       - The passkey sheet answers, then a usage-overview-YYYY-MM.csv downloads
       - The file is UTF-8 with a byte-order mark and the overview's header
       - Its Solo row has the same payers, near, at-cap and document counts as the page
+  - id: plan-history
+    # MUT-734: was portal.change-plan.operator-plan-history (manual). The rows are written only after Stripe confirmed a
+    # change, so the person's two changes are seeded as the routes write them (support/selfService.ts seedPlanChanges);
+    # the change itself, on Stripe's sandbox, is portal-live's. This checks the operator's read: the API's view and the page.
+    title: The operator's account page lists the person's plan changes (Plan history)
+    tier: secondary
+    tickets: [MUT-734]
+    paths:
+      - src/hosted/pages/operator/OperatorPlanHistory.tsx
+      - src/hosted/pages/operator/OperatorAccountPage.tsx
+      - server/src/billing/plan-change.ts
+    steps:
+      - As an operator, open the account of someone who moved Solo → Business and scheduled Business → Solo
+    expect:
+      - Plan history lists both, newest first, with the day, the kind, Scheduled / Applied and the upgrade's charge
+
   - id: partners-report
     title: Operator › Partners shows each partner's funnel next to the organic baseline, opens his referrals and exports the CSV
     tickets: [MUT-1020]
@@ -450,4 +466,24 @@ features:
       - Pilot lists no partner; Link brings him back
       - The drawer lists three referrals by anonymous id with source and status, no address
       - The passkey sheet answers, then partners-YYYY-MM-DD-YYYY-MM-DD.csv downloads
+  - id: partner-terms-final
+    title: The operator marks the partner terms final in Operator › Partners (passkey, no deploy); a partner can then accept, and Back to draft goes once one has
+    tier: secondary
+    tickets: [MUT-1065]
+    paths:
+      - src/hosted/pages/operator/OperatorPartnerTermsPanel.tsx
+      - src/hosted/data/operatorPartnerQueries.ts
+      - server/src/operator/actions/partnerTerms.ts
+      - server/src/routes/operator-partners.ts
+      - server/src/routes/admin-partner-terms.ts
+      - server/src/routes/partner.ts
+      - server/src/partners/terms.ts
+    steps:
+      - Open Operator › Partners while the terms are a draft
+      - Press Mark the partner terms final, then Mark final with passkey
+      - A partner accepts the terms; reload the page
+    expect:
+      - The panel says "Draft, not in force" with one action, Mark the partner terms final; GET /v1/partner-terms says DRAFT
+      - The passkey sheet answers; the panel says "In force from <today>", "Accepted by 0" and offers Back to draft; GET /v1/partner-terms says FINAL with today's time
+      - The panel says "Accepted by 1" and Back to draft is gone
 

@@ -892,18 +892,16 @@ Takes `<option>` children (same as a native select), not an `options` array. Use
 
 ---
 
-### DatePicker
-**Location**: `src/components/ui/DatePicker.tsx`
-**Purpose**: Date input with native picker.
+### DateInput
+**Location**: `src/components/ui/DateInput.tsx` (+ `DateInput.css`). Replaces the never-built `DatePicker` entry.
+**Purpose**: The portal's one date field. A native `<input type="date">` writes its text in the browser's language ("2026 Nov 24" in Arabic), so DateInput keeps the native control (value `YYYY-MM-DD`, calendar, keyboard, labels, react-hook-form `{...field}` / ref) with its text hidden, and shows a face with `formatDay(value, language)` (24/11/2026 in Arabic, 24 בנוב׳ 2026 in Hebrew, Nov 24, 2026 in English). Chrome places its own calendar icon by the browser's direction whatever the CSS says, so that icon is stretched invisibly over the field (a click anywhere opens the calendar, plus `showPicker()`) and a `CalendarIcon` sits at the inline end. Controlled or uncontrolled. No `dir` prop.
 
 ```tsx
-<DatePicker
-  label="Due Date"
-  value={dueDate}
-  onChange={setDueDate}
-  minDate={today}
-/>
+<DateInput id="hosted-income-date" className="input" max={today} {...field} />
+<Input type="date" label={t('hosted.issue.date')} value={day} onChange={…} />   // Input renders a DateInput for type="date"
 ```
+
+**Guard**: ESLint (`DATE_LOCALE_SYNTAX`) refuses `<input type="date">` / `datetime-local` anywhere else. Tests: `src/components/ui/__tests__/DateInput.test.tsx`; QA `@portal.direction.date-fields`.
 
 ---
 

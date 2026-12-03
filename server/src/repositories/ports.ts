@@ -13,6 +13,8 @@ import type { ShareLinkPeriod } from '../share-links/period.js';
 import type { ComposedDocument } from '../issuing/compose.js';
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
+import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
@@ -657,6 +659,18 @@ export interface AuditRepository {
 
 export type AttachmentKind = 'INVOICE' | 'RECEIPT' | 'OTHER';
 export type AttachmentStatus = 'PENDING_UPLOAD' | 'READY';
+export type ScanStatus = 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED';
+
+/** MUT-56: the malware scan fields both file tables carry. Optional on the record types: a record without them reads as not scanned (never downloadable). */
+export interface ScanState {
+  scanStatus?: ScanStatus;
+  objectGeneration?: string | null;
+  scanAttempts?: number;
+  scanLeaseUntil?: Date | null;
+  scanQueuedAt?: Date | null;
+  scannedAt?: Date | null;
+  scanEngine?: string | null;
+}
 
 export interface CreateAttachmentInput {
   organizationId: string;
@@ -674,7 +688,7 @@ export interface CreateAttachmentInput {
   requestId: string | null;
 }
 
-export interface AttachmentRecord extends CreateAttachmentInput {
+export interface AttachmentRecord extends CreateAttachmentInput, ScanState {
   id: string;
   status: AttachmentStatus;
   createdAt: Date;
@@ -696,8 +710,61 @@ export interface AttachmentRepository {
   getById(organizationId: string, id: string): Promise<AttachmentRecord | null>;
   /** READY attachments that are not deleted, oldest first. */
   list(organizationId: string, filter: AttachmentFilter, page: PageRequest): Promise<Page<AttachmentRecord>>;
-  complete(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
+  /** MUT-56: `generation` is the verified object's version; the scan and every download are pinned to it. */
+  complete(organizationId: string, id: string, at: Date, generation?: string | null): Promise<AttachmentRecord | null>;
   softDelete(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
+}
+
+/** MUT-56: which table a scan row lives in. */
+export type ScanKind = 'attachment' | 'expense_receipt';
+
+/** One file the sweep has claimed (leased) to scan. */
+export interface ScanTarget {
+  kind: ScanKind;
+  id: string;
+  organizationId: string;
+  storageKey: string;
+  /** Null for a legacy row (uploaded before the scanner): the sweep pins `head`'s generation. */
+  objectGeneration: string | null;
+  /** Counting this claim. */
+  scanAttempts: number;
+  scanQueuedAt: Date;
+  filename: string;
+}
+
+export interface ScanVerdict {
+  verdict: 'CLEAN' | 'INFECTED';
+  engine: string;
+  signatures: string[];
+}
+
+export interface ScanReport {
+  attachments: Record<ScanStatus, number>;
+  expenseReceipts: Record<ScanStatus, number>;
+}
+
+export interface ScanRepository {
+  /**
+   * Claims ONE READY, live, PENDING row whose lease is free (oldest scan clock first, attachments before receipts), in one
+   * statement (`FOR UPDATE SKIP LOCKED`): `scanLeaseUntil = now + leaseMs`, `scanAttempts + 1`, and `scanQueuedAt` filled when
+   * still null (a row an older revision completed). Null when nothing is waiting.
+   */
+  claimNext(now: Date, leaseMs: number): Promise<ScanTarget | null>;
+  /** Fails every PENDING row (leased or not) that has used `maxAttempts` or waited longer than `maxAgeMs`, and returns them. */
+  failExhausted(now: Date, maxAttempts: number, maxAgeMs: number): Promise<ScanTarget[]>;
+  /** Stores a legacy row's pinned generation (only while it is null and the row is PENDING). */
+  pinGeneration(target: ScanTarget, generation: string): Promise<void>;
+  /**
+   * Writes the verdict only while the row is still PENDING, live and (when pinned) at that generation; false = no-op.
+   * Clears the lease.
+   */
+  applyVerdict(target: ScanTarget, generation: string, verdict: ScanVerdict, at: Date): Promise<boolean>;
+  /** PENDING → FAILED with the lease cleared; false when it was not PENDING. */
+  markFailed(target: ScanTarget, at: Date): Promise<boolean>;
+  /** The operator's `rescan`: FAILED → PENDING, attempts 0, clock restarted. False when the row is not FAILED. */
+  rescan(kind: ScanKind, id: string, at: Date): Promise<boolean>;
+  /** Live rows per scanStatus (READY ones), for `attachments:scan-report`. */
+  report(): Promise<ScanReport>;
 }
 
 export interface IdempotencyRepository {
@@ -3270,6 +3337,8 @@ export interface LedgerStore {
   /** Liveness of the backing store, for /ready. */
   ping(): Promise<void>;
   attachments: AttachmentRepository;
+  /** MUT-56: the malware scan's state machine over both file tables. */
+  scans: ScanRepository;
   feeProposals: FeeProposalRepository;
   /** MUT-42: expenses on hosted profiles; session-only, invisible to API keys (store guard `{ read: 'expenses' }`). */
   expenses: ExpenseRepository;
@@ -3319,6 +3388,8 @@ export interface LedgerStore {
   provision: ProvisionRepository;
   /** MUT-782 (ADR-343): a client's VAT period, each period's reminder and its "all receipts sent" state. */
   vatPeriods: VatPeriodRepository;
+  /** MUT-603 (ADR-382, ADR-383): soft-ask state, reminder preferences and the counts the reminders read. */
+  reminders: ReminderRepository;
   /** MUT-950 (epic MUT-949): the plan-limit changes with their effective dates, and each person's "change seen" cursor. */
   planLimits: PlanLimitsRepository;
   /** MUT-560 (ADR-247): one-time links to a period of one profile, opened with a PIN and no account. */
@@ -3382,7 +3453,7 @@ export interface PeriodPackRepository {
 }
 
 /** MUT-314: what a period download needs of a receipt: no file name (the zip names files by Ref, D19), no reading state. */
-export type PeriodReceiptRecord = Pick<ExpenseReceiptRecord, 'id' | 'expenseId' | 'mimeType' | 'sizeBytes' | 'storageKey' | 'createdAt'> & { expenseId: string };
+export type PeriodReceiptRecord = Pick<ExpenseReceiptRecord, 'id' | 'expenseId' | 'mimeType' | 'sizeBytes' | 'storageKey' | 'createdAt' | 'scanStatus' | 'objectGeneration'> & { expenseId: string };
 
 // ---- MUT-560 (ADR-247): share links ------------------------------------------
 
@@ -3954,6 +4025,33 @@ export interface PartnerTermsInput {
   textSha256: string;
   clientRelease: string | null;
   at: Date;
+  /** MUT-1065: write only while the version's latest status row is FINAL, checked under the version's lock (the route's own check can race an operator's Back to draft). */
+  requireFinal?: boolean;
+}
+
+/** MUT-1065: whether a partner terms version is in force. No row means DRAFT. */
+export const PARTNER_TERMS_STATES = ['DRAFT', 'FINAL'] as const;
+export type PartnerTermsState = (typeof PARTNER_TERMS_STATES)[number];
+
+/** MUT-1065: one operator change of a terms version's status, append-only; the latest row per version is in force. */
+export interface PartnerTermsStatusRecord {
+  id: string;
+  termsVersion: string;
+  state: PartnerTermsState;
+  /** The fingerprints of the texts the operator made final (or back to draft), per locale. */
+  textSha256: Record<string, string>;
+  /** `operator:<user id>` or the admin token's label. */
+  createdBy: string;
+  createdAt: Date;
+}
+
+export interface PartnerTermsStatusInput {
+  termsVersion: string;
+  state: PartnerTermsState;
+  textSha256: Record<string, string>;
+  createdBy: string;
+  at: Date;
+  audit: AuditEventInput[];
 }
 
 export interface PartnerRepository {
@@ -3994,8 +4092,23 @@ export interface PartnerRepository {
   markPaying(referredUserId: string, at: Date): Promise<boolean>;
   /** SIGNED_UP rows past `expiresAt` with no payment → EXPIRED, at most `limit`. Returns how many moved. */
   expireDue(at: Date, limit: number): Promise<number>;
-  /** MUT-585: records the acceptance of a terms version. Idempotent: a second call for the same (user, version) writes nothing and says so. */
-  acceptTerms(input: PartnerTermsInput): Promise<{ created: boolean }>;
+  /**
+   * MUT-585: records the acceptance of a terms version. Idempotent: a second call for the same (user, version) writes
+   * nothing and says so. MUT-1065: with `requireFinal`, writes nothing and answers `notFinal` unless the version's latest
+   * status is FINAL, under the same per-version lock as `setTermsStatus`.
+   */
+  acceptTerms(input: PartnerTermsInput): Promise<{ created: boolean; notFinal?: true }>;
+  /** MUT-1065: the version's latest status row (null: never changed, so DRAFT). */
+  termsStatus(termsVersion: string): Promise<PartnerTermsStatusRecord | null>;
+  /** MUT-1065: every status change of the version, oldest first (the operator's history). */
+  termsStatusHistory(termsVersion: string): Promise<PartnerTermsStatusRecord[]>;
+  /**
+   * MUT-1065: one transaction under the version's lock: appends a status row and writes `audit`. Back to DRAFT is
+   * refused (`refused: 'ACCEPTED'`, nothing written) once anyone has accepted that version.
+   */
+  setTermsStatus(input: PartnerTermsStatusInput): Promise<{ status: PartnerTermsStatusRecord } | { refused: 'ACCEPTED' }>;
+  /** MUT-1065: how many people accepted this version. */
+  termsAcceptances(termsVersion: string): Promise<number>;
   /** MUT-585: the person's latest accepted version (string order = release order), or null. */
   latestTerms(userId: string): Promise<PartnerTermsRecord | null>;
   /**
@@ -4977,7 +5090,7 @@ export type FinishAiReadOutcome =
   | { status: 'SKIPPED'; failReason?: string | null };
 
 /** A receipt file behind the M6 signed-URL pipeline, in its own table so Malafat's attachment routes can never reach it (MUT-42 D1). */
-export interface ExpenseReceiptRecord extends ReceiptReadState {
+export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   id: string;
   organizationId: string;
   /** MUT-255: null while the receipt waits in the library as To review. */
@@ -5122,7 +5235,7 @@ export interface ExpenseReceiptRepository {
    * makes the receipt READY (PENDING also stamps `readRequestedAt`); absent leaves it as it is (NONE).
    */
   /** MUT-735: with `usage`, the flip to READY records the SCAN (LIBRARY) in the same transaction; a repeat counts nothing. */
-  complete(organizationId: string, id: string, at: Date, read?: ReceiptReadRequest, usage?: UsageStamp | null): Promise<ExpenseReceiptRecord | null>;
+  complete(organizationId: string, id: string, at: Date, read?: ReceiptReadRequest, usage?: UsageStamp | null, generation?: string | null): Promise<ExpenseReceiptRecord | null>;
   softDelete(organizationId: string, id: string, at: Date): Promise<ExpenseReceiptRecord | null>;
   /**
    * MUT-441: take the read of one receipt, atomically: a PENDING receipt whose lease is free (never taken, or
@@ -5245,7 +5358,7 @@ export interface ExpenseReceiptRepository {
    * Lock order for receipts that sit on an expense: expense first, then receipt (as `expenses.softDelete`).
    */
   /** MUT-735: with `usage`, a `completed` flip records the SCAN (EXPENSE) in the same transaction. */
-  completeOnExpense(params: { organizationId: string; expenseId: string; receiptId: string; maxReceipts: number; usage?: UsageStamp | null }, at: Date): Promise<CompleteOnExpenseResult>;
+  completeOnExpense(params: { organizationId: string; expenseId: string; receiptId: string; maxReceipts: number; usage?: UsageStamp | null; generation?: string | null }, at: Date): Promise<CompleteOnExpenseResult>;
   /** MUT-255 operator figure, across every profile: receipts approved in `[from, to)`. Counts only. */
   editRates(range: { from: Date; to: Date }): Promise<ReceiptEditRates>;
 }
@@ -5423,8 +5536,8 @@ export interface RecordsExportRepository {
   profilePage<F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>>;
   /** The person's unsorted inbox (MUT-66), which belongs to no profile. */
   inboxPage(userId: string, afterKey: string | null, limit: number): Promise<ExportPage<InboxEntryRecord>>;
-  /** A READY, undeleted receipt of this profile: the only files the export hands out bytes for. */
-  findExportableReceipt(organizationId: string, id: string): Promise<{ storageKey: string; mimeType: string; sizeBytes: number } | null>;
+  /** A READY, undeleted receipt of this profile, with its scan state (MUT-56: only a CLEAN one leaves): the only files the export hands out bytes for. */
+  findExportableReceipt(organizationId: string, id: string): Promise<{ storageKey: string; mimeType: string; sizeBytes: number; objectGeneration?: string | null; scanStatus?: ScanStatus } | null>;
 }
 
 // ---- MUT-66: the unsorted inbox ---------------------------------------------
@@ -6248,7 +6361,11 @@ export interface VatSweepPerson {
   locale: UserLocale;
 }
 
-/** A profile with at least one ACTIVE accountant and a claimed, live owner: what the daily sweep walks. */
+/**
+ * A profile with a claimed, live owner and either at least one ACTIVE accountant or a rhythm its owner set (MUT-603,
+ * ADR-382): what the daily sweep walks. With no accountant (`accountants` empty) the sweep records the period and mails
+ * nothing: the phone and the portal carry it.
+ */
 export interface VatSweepTarget {
   organizationId: string;
   name: string;
@@ -6266,10 +6383,26 @@ export interface VatSweepTarget {
 /** One client profile as the accountant's desk reads it: what it files, and where its latest period stands. */
 export interface VatClientView {
   chosenKind: VatPeriodKind | null;
+  /** MUT-603: who set the rhythm (null with no setting) and the owner's records day (null = 15). */
+  setBy: VatPeriodSetBy | null;
+  recordsDueDay: number | null;
   dealerType: DealerType | null;
   country: string | null;
   latest: VatPeriodRecord | null;
 }
+
+/** MUT-603 (ADR-382): who set a profile's rhythm. OWNER_UNSURE is the owner's "Not sure": stored as kind NONE, read as no choice. */
+export type VatPeriodSetBy = 'ACCOUNTANT' | 'OWNER' | 'OWNER_UNSURE';
+
+/** MUT-603: a profile's stored rhythm, as set. */
+export interface VatRhythm {
+  kind: VatPeriodKind;
+  setBy: VatPeriodSetBy;
+  recordsDueDay: number | null;
+  updatedAt: Date;
+}
+
+export type SetOwnerRhythmResult = 'ok' | 'set_by_accountant';
 
 export type VatDoneResult = 'done' | 'unchanged' | 'not_found' | 'state';
 export type VatReviewResult = 'ok' | 'not_found' | 'state';
@@ -6277,7 +6410,14 @@ export type VatReviewResult = 'ok' | 'not_found' | 'state';
 export interface VatPeriodRepository {
   /** The accountant's chosen period kind for this profile; null when none was chosen. */
   settingOf(organizationId: string): Promise<VatPeriodKind | null>;
-  /** Sets the chosen kind (an upsert) and writes `audit` in the same transaction. */
+  /** MUT-603: the stored rhythm; null when nobody set one. */
+  rhythmOf(organizationId: string): Promise<VatRhythm | null>;
+  /**
+   * MUT-603 (ADR-382): the owner's rhythm (an upsert, `setBy` OWNER or OWNER_UNSURE). Refused, writing nothing, while the
+   * stored row is the accountant's (`set_by_accountant`): the accountant's choice wins. Writes `audit` in the same transaction.
+   */
+  setOwnerRhythm(input: { organizationId: string; kind: VatPeriodKind; setBy: 'OWNER' | 'OWNER_UNSURE'; recordsDueDay: number | null; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<SetOwnerRhythmResult>;
+  /** The accountant's choice (an upsert; `setBy` becomes ACCOUNTANT, the owner's records day stays) and writes `audit` in the same transaction. */
   setKind(input: { organizationId: string; kind: VatPeriodKind; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<void>;
   /** Profiles the daily sweep walks, in profile-id order after `after`. */
   sweepTargets(input: { limit: number; after?: string | undefined }): Promise<VatSweepTarget[]>;
@@ -6295,6 +6435,42 @@ export interface VatPeriodRepository {
   /** The accountant confirms or asks for more from any state but CONFIRMED. MORE_NEEDED sets the follow-up due and clears its sent mark; CONFIRMED clears the due. */
   review(input: { organizationId: string; periodKey: string; userId: string; decision: 'CONFIRMED' | 'MORE_NEEDED'; note: string | null; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<VatReviewResult>;
   markFollowUpSent(organizationId: string, periodKey: string, at: Date): Promise<void>;
+}
+
+// ---- MUT-603 (ADR-382, ADR-383): reminders: soft asks, preferences, period counts --------------------------------------
+
+/** What a period's reminder counts: never an amount (MUT-601: no money on a lock screen). */
+export interface ReminderPeriodCounts {
+  /** Live expenses dated in the period. */
+  expenses: number;
+  /** Of those, the ones with at least one receipt filed to them. */
+  withReceipt: number;
+}
+
+export interface ReminderRepository {
+  /** The person's stored prompts JSON (`users.prompts`); null for an unknown person. */
+  userPromptsOf(userId: string): Promise<unknown>;
+  /** The profile's stored prompts JSON (`organizations.prompts`); null for an unknown profile. */
+  profilePromptsOf(organizationId: string): Promise<unknown>;
+  /** Applies `answer` to the person's `key` under a row lock (two devices answering at once spend one show). Null for an unknown person. */
+  answerUserPrompt(input: { userId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date }): Promise<PromptState | null>;
+  /** The same on a profile's prompts; writes `audit` in the same transaction. Null for an unknown profile. */
+  answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;
+  /** The person's stored reminder preferences JSON (`users.reminderPrefs`). */
+  prefsOf(userId: string): Promise<unknown>;
+  /** Merges `patch` into the stored preferences under a row lock and returns them resolved. Null for an unknown person. */
+  updatePrefs(input: { userId: string; patch: ReminderPrefsPatch; at: Date }): Promise<ReminderPrefs | null>;
+  /** Counts for each period (by its bounds, inclusive): two counts per period. */
+  periodCounts(organizationId: string, periods: ReadonlyArray<{ startDate: IsoDate; endDate: IsoDate }>): Promise<ReminderPeriodCounts[]>;
+  /** The person's own unsorted captures (MUT-66 inbox). */
+  unsortedCount(userId: string): Promise<number>;
+  /** Customers with an open receivable past its due date (`today` in the profile's zone), not deleted. */
+  overdueCustomerCount(organizationId: string, today: IsoDate): Promise<number>;
+  /**
+   * MUT-603 (plan TD-7): the person's live phone session signed in most recently; null with none. Sign-in, not last seen:
+   * every request touches `lastSeenAt`, so the phone asking would always be the latest. A new phone takes over when it signs in.
+   */
+  latestDeviceSessionId(userId: string, at: Date): Promise<string | null>;
 }
 
 // ---- MUT-308 (ADR-360): vendor bills, bill payments and their allocations ----------------------------------------

@@ -34,6 +34,7 @@ import { ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/a
 import { SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/share-links.js';
 import { TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/two-factor.js';
 import { provisionUser } from './helpers/provision.js';
+import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-361 (ADR-181): the lapse gate through the real app — each billing state × reads, writes, receipts uploads,
@@ -175,6 +176,7 @@ describe('the lapse gate on a profile (MUT-361)', () => {
     const storageKey = new URL(started.upload.url).pathname.replace(/^\/+/, '').replace(/^upload\//, '');
     h.storage.put(storageKey, { sizeBytes: 4, contentType: 'image/png' }, new Uint8Array([1, 2, 3, 4]));
     expect((await h.app.request(`/v1/expenses/${created.id}/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: p.on() })).status).toBe(200);
+    await scanAll(h.store, h.storage);
     await h.store.billing.setTrialStart(p.userId, daysAgo(31));
     const gated = harness();
     // Same store, gate on: a second app over the first one's data.

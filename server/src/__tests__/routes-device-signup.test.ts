@@ -11,6 +11,7 @@ import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/prog
 import { SlidingWindowRateLimiter, type RateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { makePartnerTermsFinal } from './helpers/partner-terms.js';
 
 /**
  * MUT-1044 (ADR-378, epic MUT-579): the phone's Create an account. A create ask (POST /v1/device-sign-in-codes with a
@@ -109,6 +110,7 @@ async function partner(h: Harness) {
   const signIn = await h.app.request('/v1/device-sessions', json({ email, password: created.password }));
   const token = (await read(signIn)).token as string;
   const auth = { authorization: `Bearer ${token}` };
+  await makePartnerTermsFinal(h.store);
   expect((await h.app.request('/v1/partner/terms', json({ termsVersion: CURRENT_PARTNER_TERMS.version }, auth))).status).toBe(200);
   const view = await read(await h.app.request('/v1/partner', { headers: auth }));
   return { id: created.user.id as string, email, code: view.link.code as string };
@@ -316,7 +318,9 @@ describe('abuse controls (MUT-1044)', () => {
     for (let i = 0; i < 5; i++) expect((await askCreate(h, address())).status).toBe(202);
     const sixth = await askCreate(h, address());
     expect(sixth.status).toBe(429);
-    expect((await read(sixth)).error.details.retryAfterSeconds).toBeGreaterThan(0);
+    const sixthBody = await read(sixth);
+    expect(sixthBody.error.details.retryAfterSeconds).toBeGreaterThan(0);
+    expect(sixthBody.error.details.reason).toBe('CREATE_LIMIT');
     // The plain sign-in ask keeps its own budget.
     expect((await askPlain(h, address())).status).toBe(202);
   });
@@ -326,7 +330,9 @@ describe('abuse controls (MUT-1044)', () => {
     const email = address();
     expect((await askCreate(h, email)).status).toBe(202);
     expect((await askPlain(h, email)).status).toBe(429);
-    expect((await askCreate(h, email)).status).toBe(429);
+    const waiting = await askCreate(h, email);
+    expect(waiting.status).toBe(429);
+    expect((await read(waiting)).error.details.reason).toBeUndefined(); // the per-address wait stays the plain RATE_LIMITED
   });
 
   it('keeps the shared per-client-address budget (10 an hour with the plain ask)', async () => {
@@ -342,6 +348,7 @@ describe('abuse controls (MUT-1044)', () => {
     const { res, body } = await createAccount(h, email);
     expect(res.status).toBe(429);
     expect(body.error.code).toBe('RATE_LIMITED');
+    expect(body.error.details.reason).toBe('CREATE_LIMIT');
     expect(res.headers.get('retry-after')).toBeTruthy();
     expect(await h.store.users.findByEmail(email)).toBeNull();
   });

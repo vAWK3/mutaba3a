@@ -52,7 +52,7 @@ function PartnerBody({ view }: { view: PartnerView }) {
   const [wasAccepted] = useState(view.termsAccepted);
   if (!view.termsAccepted) {
     const updated = view.acceptedTermsVersion !== null && view.acceptedTermsVersion !== view.termsVersion;
-    return <PartnerTermsCard termsVersion={view.termsVersion} updated={updated} />;
+    return <PartnerTermsCard termsVersion={view.termsVersion} updated={updated} final={view.termsFinal} />;
   }
   const href = partnerTermsHref(language);
   return (
@@ -77,9 +77,6 @@ function PartnerClients({ counts, named, othersCount }: { counts: PartnerCounts;
   if (isPartnerEmpty(counts)) {
     return (
       <div className="hp-empty hp-partner-empty" data-testid="partner-empty">
-        {/* MUT-583: the Claude Design art (brief: .claude/designs/mut-579/claude-design-brief.md) is not delivered yet.
-            `partner-empty` is a PlannedScene: it renders the placeholder art until partner-empty.svg lands and
-            `npm run illustrations:generate` runs. The ticket stays short of Done until then. */}
         <Scene name="partner-empty" motion="drop-in" className="hp-partner-empty-art" />
         <p>{t('hosted.partner.empty')}</p>
       </div>

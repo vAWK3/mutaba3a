@@ -3,6 +3,7 @@ import { useLanguage, useT } from '../../lib/i18n/core';
 import { Select } from '../../components/ui/Input';
 import type { Customer, Project } from '../api/client';
 import { HOSTED_CURRENCIES } from '../format/currencies';
+import { DateInput } from '../../components/ui/DateInput';
 
 /**
  * Labelled filter controls for the list views. Each reports a single change;
@@ -118,7 +119,7 @@ export function SelectFilter<V extends string>({
 export function DateFilter({ label, value, onChange }: { label: string; value: string | undefined; onChange: (value: string | undefined) => void }) {
   return (
     <Labelled label={label}>
-      {(id) => <input id={id} type="date" className="input" dir="ltr" value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} />}
+      {(id) => <DateInput id={id} className="input" value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)} />}
     </Labelled>
   );
 }

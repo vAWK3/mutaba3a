@@ -9,6 +9,7 @@ import { SlidingWindowRateLimiter } from '../../rate-limit.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import { provisionUser } from './provision.js';
 import { generateRecoveryCodes, TwoFactorKeys } from '../../auth/two-factor.js';
+import { markAllClean } from '../../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-559 (ADR-245): one app with accountant access on, a memory mailer and a movable clock, and the people a grant
@@ -136,6 +137,8 @@ export async function receiptOnExpense(h: AccountantHarness, p: Person, profileI
   const r = await h.store.expenseReceipts.create({ organizationId: profileId, expenseId, filename: 'receipt.pdf', mimeType: 'application/pdf', sizeBytes: 2048, receivedOn: '2026-11-01', uploadedByUserId: p.userId, requestId: null }, h.now());
   await h.store.expenseReceipts.setKey(profileId, r.id, `org/${profileId}/receipts/${r.id}`);
   if (!(await h.store.expenseReceipts.complete(profileId, r.id, h.now()))) throw new Error('receipt did not complete');
+  // MUT-56: there is no object to scan, so this stands for a clean scan: the receipt can be downloaded.
+  await markAllClean(h.store);
   return r.id;
 }
 

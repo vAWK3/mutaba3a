@@ -1,6 +1,7 @@
 import { useId, useRef, type KeyboardEvent } from 'react';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { gridYears, monthKey, monthOffered, periodProblem, editDay, selectAll, selectYear, tapMonth, type StatementSelection } from '../../data/statementPeriod';
+import { DateInput } from '../../../components/ui/DateInput';
 
 /**
  * MUT-803 (ADR-355 point 9; Basel's pick C + B, 2026-12-02): the Statement drawer's period. Chips (All movements, This
@@ -51,11 +52,9 @@ export function StatementPeriod({ value, onChange, today }: StatementPeriodProps
   const day = (which: 'from' | 'to') => (
     <div className="hp-field">
       <label htmlFor={`${ids}-${which}`}>{t(`hosted.ledger.statement.pick.${which}`)}</label>
-      <input
+      <DateInput
         id={`${ids}-${which}`}
-        type="date"
         className="input"
-        dir="ltr"
         max={today}
         value={value[which]}
         aria-invalid={problem === 'reversed' || undefined}

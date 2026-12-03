@@ -18,6 +18,10 @@ const read = (slug: string) => JSON.parse(fs.readFileSync(path.join(PAGES, `${sl
 const EXPLAINER = read('what-is-an-allocation-number');
 const QA = read('allocation-number-not-issued');
 const NO_HEBREW = read('keep-receipts-for-your-accountant');
+const WHEN_REQUIRED = read('allocation-number-when-required');
+const WHICH_DOCUMENT = read('which-document-when');
+const CREDIT_NOTE = read('credit-note');
+const VAT_EXPENSES = read('vat-on-expenses');
 
 async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -207,5 +211,114 @@ test.describe('guide pages (MUT-678)', () => {
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
       await expect(page.locator('[data-part="help-not-in-language"] a')).toHaveCount(2);
     });
+  });
+});
+
+test('the allocation cluster: dated threshold, the how-to, English and Hebrew, the source', { tag: '@web-built.help.allocation-cluster' }, async ({ page, step }) => {
+  const rule = WHEN_REQUIRED.blocks.find((block: { kind: string }) => block.kind === 'dated-rule');
+  await step('Open the page: the threshold sits in one dated note attributed to the Tax Authority', async () => {
+    await page.goto(`/help/${WHEN_REQUIRED.slug}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHEN_REQUIRED.title.ar);
+    await expect(page.locator('[data-part="help-rule"]')).toHaveCount(1);
+    await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.ar);
+    await expect(page.locator('[data-part="help-rule"] time')).toHaveAttribute('datetime', rule.asOf);
+    await expect(page.locator('main')).toContainText('سلطة الضرائب');
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    await attachScreenshot(page, 'when required ar');
+  });
+  await step('Follow the topic list to the how-to and back', async () => {
+    await page.locator('.help-rail a[href$="/help/tax-authority"]').click();
+    await expect(page).toHaveURL(/\/help\/tax-authority$/);
+    await expect(page.locator('[data-part="help-howto"]')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/help/${WHEN_REQUIRED.slug}$`));
+  });
+  await step('Switch to English, then to Hebrew: each keeps the dated note', async () => {
+    await page.locator('.help-lang a[data-language="en"]').click();
+    await expect(page).toHaveURL(new RegExp(`/en/help/${WHEN_REQUIRED.slug}$`));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHEN_REQUIRED.title.en);
+    await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.en);
+    await page.locator('.help-lang a[data-language="he"]').click();
+    await expect(page).toHaveURL(new RegExp(`/he/help/${WHEN_REQUIRED.slug}$`));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHEN_REQUIRED.title.he);
+    await expect(page.locator('[data-part="help-rule"]')).toContainText(rule.text.he);
+    await attachScreenshot(page, 'when required he');
+  });
+  await step('The source link opens the Tax Authority page in a new tab', async () => {
+    const link = page.locator('[data-part="help-sources"] a');
+    await expect(link).toHaveAttribute('href', WHEN_REQUIRED.sources[0].url);
+    await expect(link).toHaveAttribute('target', '_blank');
+  });
+});
+
+test('the documents cluster: which document, a document page, the how-to, English and Hebrew', { tag: '@web-built.help.documents-cluster' }, async ({ page, step }) => {
+  await step('Open "which document": the answer, the source and the support address', async () => {
+    await page.goto(`/help/${WHICH_DOCUMENT.slug}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(WHICH_DOCUMENT.title.ar);
+    await expect(page.locator('.help-lead')).toHaveText(WHICH_DOCUMENT.lead.ar);
+    await expect(page.locator('[data-part="help-sources"] a')).toHaveAttribute('href', WHICH_DOCUMENT.sources[0].url);
+    await expect(page.locator('[data-part="help-support"]')).toContainText(SUPPORT_EMAIL);
+    await attachScreenshot(page, 'which document ar');
+  });
+  await step('Open the credit note page from the topic list', async () => {
+    await page.locator('.help-rail').getByRole('link', { name: CREDIT_NOTE.title.ar }).click();
+    await expect(page).toHaveURL(/\/help\/credit-note$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.ar);
+    await expect(page.locator('main')).toContainText('إشعار دائن');
+    await expect(page.locator('[data-part="help-reviewed"]')).toHaveCount(0);
+    await attachScreenshot(page, 'credit note ar');
+  });
+  await step('Open the how-to for the first invoice from the topic list', async () => {
+    await page.locator('.help-rail a[href$="/help/issue-first-invoice"]').click();
+    await expect(page).toHaveURL(/\/help\/issue-first-invoice$/);
+    await expect(page.locator('[data-part="help-howto"] .help-steps li').first()).toBeVisible();
+    await page.goBack();
+  });
+  await step('Switch the credit note page to English, then to Hebrew', async () => {
+    await page.locator('.help-lang a[data-language="en"]').click();
+    await expect(page).toHaveURL(/\/en\/help\/credit-note$/);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.en);
+    await page.locator('.help-lang a[data-language="he"]').click();
+    await expect(page).toHaveURL(/\/he\/help\/credit-note$/);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(CREDIT_NOTE.title.he);
+    await attachScreenshot(page, 'credit note he');
+  });
+});
+
+test('the receipts cluster: explainer, VAT page, accountant how-to, English, and no Hebrew', { tag: '@web-built.help.receipts-cluster' }, async ({ page, step }) => {
+  await step('Open the explainer: its answer, no source block', async () => {
+    await page.goto(`/help/${NO_HEBREW.slug}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(NO_HEBREW.title.ar);
+    await expect(page.locator('.help-lead')).toHaveText(NO_HEBREW.lead.ar);
+    await expect(page.locator('[data-part="help-sources"]')).toHaveCount(0);
+    await attachScreenshot(page, 'keep receipts ar');
+  });
+  await step('Open the VAT on expenses page from the topic list: the source, no amount', async () => {
+    await page.locator('.help-rail').getByRole('link', { name: VAT_EXPENSES.title.ar }).click();
+    await expect(page).toHaveURL(/\/help\/vat-on-expenses$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(VAT_EXPENSES.title.ar);
+    await expect(page.locator('[data-part="help-sources"] a')).toHaveAttribute('href', VAT_EXPENSES.sources[0].url);
+    await expect(page.locator('main')).not.toContainText('₪');
+    await attachScreenshot(page, 'vat on expenses ar');
+  });
+  await step('Open the accountant how-to from the topic list', async () => {
+    await page.locator('.help-rail a[href$="/help/accountant-access"]').click();
+    await expect(page).toHaveURL(/\/help\/accountant-access$/);
+    await expect(page.locator('[data-part="help-howto"] .help-steps li').first()).toBeVisible();
+    await page.goBack();
+  });
+  await step('Switch to English, then open the page under /he/help: noindex, Arabic and English offered', async () => {
+    await page.locator('.help-lang a[data-language="en"]').click();
+    await expect(page).toHaveURL(/\/en\/help\/vat-on-expenses$/);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(VAT_EXPENSES.title.en);
+    const response = await page.goto('/he/help/vat-on-expenses');
+    expect(response?.status()).toBe(200);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    await expect(page.locator('[data-part="help-not-in-language"] .help-button')).toHaveText(['العربية', 'English']);
   });
 });

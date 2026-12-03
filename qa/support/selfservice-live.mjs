@@ -16,6 +16,7 @@
  * on it in process (SERVER_OCR, no READ_QUEUE) for people the specs grant `receipt_reading`, with the receipts library
  * on and QA_READ_DELAY_MS standing in for Cloud Tasks' dispatch, so the portal's "Reading…" state can be seen. Without
  * Tesseract on PATH the env still starts, reading off (`ocr: false` in the state file), and receipts.spec.ts says why.
+ * MUT-1009/1010: with the sidecar, AI receipt reading runs too, on the fake model (RECEIPT_AI_FAKE), for opted-in people.
  *
  * Cloudflare's widget script is answered by the specs themselves (support/turnstile.ts), never fetched.
  * It writes qa/.state/portal-selfservice.json (origin, admin token, database name) for the specs, and drops the
@@ -202,6 +203,10 @@ async function main() {
       // MUT-580 (ADR-374): the accountant partner program (dark in production until the partner pages ship).
       PARTNER_PROGRAM: 'true',
       DEVICE_SIGNUP: 'true',
+      // MUT-1009/1010 (epic MUT-1006): AI receipt reading on the fake model (server/src/receipts/ai/fake-model.ts: never calls
+      // out; config refuses it on production and staging). It needs SERVER_OCR, so it is on only with the sidecar. Only a
+      // person who turned it on, on Solo, Business or Firm, is read with it (the gate, MUT-1013); for everyone else the
+      // reads are the OCR's alone, as before. Anyone on those plans also sees You › App's switch and the review's offer.
       ...(ocr ? { SERVER_OCR: 'true', OCR_URL, RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true', QA_READ_DELAY_MS: String(READ_DELAY_MS) } : {}),
     },
   });
@@ -240,7 +245,7 @@ async function main() {
   process.on('SIGTERM', () => stop());
 
   mkdirSync(path.dirname(STATE), { recursive: true });
-  writeFileSync(STATE, JSON.stringify({ origin: ORIGIN, adminToken: ADMIN_TOKEN, database: DB_NAME, container: PG_CONTAINER, operatorDigest: OPERATOR_DIGEST_ADDRESS, ocr: Boolean(ocr) }, null, 2));
+  writeFileSync(STATE, JSON.stringify({ origin: ORIGIN, adminToken: ADMIN_TOKEN, database: DB_NAME, container: PG_CONTAINER, operatorDigest: OPERATOR_DIGEST_ADDRESS, ocr: Boolean(ocr), receiptAi: Boolean(ocr) }, null, 2));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

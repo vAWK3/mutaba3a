@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type CreateExpenseCategoryRequest, type CreateExpenseRequest, type UpdateExpenseCategoryRequest, type Expense, type UpdateExpenseRequest } from '../api/client';
-import { useCursorList } from './queries';
+import { SCAN_POLL_MS, useCursorList } from './queries';
 import { profileKey } from '../session/me';
 import type { ExpenseFilters } from './filters';
 import { invalidateGroups } from './expenseGroupQueries';
@@ -52,6 +52,8 @@ export function useExpense(profileId: string, expenseId: string) {
     queryFn: () => api.expense(profileId, expenseId),
     enabled: Boolean(expenseId),
     staleTime: STALE_MS,
+    // MUT-56: a receipt reads "Checking…" for up to about 2 minutes after upload; look again until it settles.
+    refetchInterval: (query) => (query.state.data?.receipts?.some((r) => r.scanStatus === 'PENDING') ? SCAN_POLL_MS : false),
   });
 }
 

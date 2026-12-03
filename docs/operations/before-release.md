@@ -81,6 +81,8 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ## server
 
+- **MUT-1045 (API 1.243.0-mut1045, ADR-378 §9): captcha on the phone's Create an account, dark.** No migration. Nothing changes until Terraform `device_signup_captcha = true` (needs `device_signup`; the API also refuses `DEVICE_SIGNUP_CAPTCHA` without an explicit `TURNSTILE_SECRET`). The portal release carrying `/device-check` must be live first, then the phone 0.5.1 build that opens it; turn the switch on only once `ios_min_build` / `android_min_build` are at that build (older builds would get 403 CHECK_FAILED on Create an account). After turning it on, watch `sign_in_code.requested` with `create: true` and the 403 rate on `/v1/device-sign-in-codes`.
+
 - **MUT-1044 (API 1.239.0-partner, ADR-378): Create an account from the phone, dark.** Apply migration `20261202160000_mut1044_device_signup` first (additive: one nullable column on `users`; merging it restarts the shared dev API). Nothing changes until Terraform `device_signup = true` (needs `self_signup_enabled` and `open_signup`; the API refuses `DEVICE_SIGNUP` without them). Turn it on only with a phone build carrying MUT-584 (Flutter `feature/mut-584-join-link`). After turning it on, watch the logs for `device_signup.mail_cap_reached` and `device_signup.create_limited`, and `sign_in_code.requested` with `create: true` from many networks (ADR-378 §7: the signal to add App Attest / Play Integrity).
 
 - **MUT-581 (API 1.239.0-mut581, ADR-375): paid-invoice mirror and the partner report.** Apply migration `20261202150000_mut581_billing_invoices` first (additive: one table; merging it restarts the shared dev API). **Stripe dashboard (Basel), before the deploy:** add `charge.refunded` and `charge.dispute.created` to the webhook endpoint's events (pilot-runbook §1.7 step 4 now lists 11); the restricted key needs read on Invoices, Payment Intents and Charges. **After the deploy, once:** `DATABASE_URL=… STRIPE_SECRET_KEY=<rk_…> npm --prefix server run billing:invoices-backfill` (dry run: counts), then the same with `-- --apply` to mirror invoices paid before this release. The report routes stay 404 until `partner_program` (MUT-580's switch).
@@ -384,13 +386,20 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-585: partner terms (API 1.241.0-mut585, with MUT-580)
 - **Migration** `20261202150500_mut585_partner_terms` (additive, `partner_terms_acceptances`); deploys with the API. Dark behind `PARTNER_PROGRAM`.
 - **Web first:** `/partner-terms` lives on the website, which must be live before a partner can accept (the API names the version and its text fingerprints; `scripts/__tests__/partner-terms.test.ts` keeps them in step).
-- **Before any partner is paid:** `docs/commercial/partner-program.md` holds the adviser's answers, and the draft terms and privacy paragraph are reviewed (Basel). The text is marked draft on the page.
+- **Before any partner is paid:** `docs/commercial/partner-program.md` holds the adviser's answers, and the draft terms and privacy paragraph are reviewed (Basel). The page shows the draft line until the operator marks the terms final (MUT-1065).
+
+## MUT-1065: the operator makes the partner terms final, no deploy (API 1.240.0-partner, with MUT-585)
+- **Migration** `20261202170000_mut1065_partner_terms_status` (additive, `partner_terms_status_changes`; merging it restarts the shared dev API). Deploys with the API.
+- **Web + API together:** the draft line left the hashed texts (new sha256 pins in `server/src/partners/terms.ts`); `/partner-terms` now renders it from the public `GET /v1/partner-terms`. A website without this change still shows the old draft line from its own file, which is safe; a website with it and an older API reads DRAFT (the request fails), also safe.
+- **The program can ship ON:** while the terms are DRAFT, `POST /v1/partner/terms` answers 409 TERMS_NOT_FINAL and the Partner tab shows "Not in force yet" with no Accept, so no one accepts a "not in force" text.
+- **After the adviser approves (Basel, on the spot):** Operator › Partners › "Mark the partner terms final" (passkey). It records who, when, the version and its sha256 per locale (`partner_terms_status_changes` + an audit row on the operator's profile); `/partner-terms` then says "In force from <date>". Back to draft is possible until the first partner accepts. The admin twin is `PUT /admin/v1/partner-terms/status {"state":"FINAL"}`.
+- **If the adviser changes the wording:** that is a normal release, never this switch. Write new files `src/content/legal/partner-terms/<new date>.{ar,en,he}.json`, point `CURRENT_PARTNER_TERMS` at the new version with its new pins (`scripts/__tests__/partner-terms.test.ts` keeps them in step), release web + API; the new version starts as DRAFT and every partner accepts it again once the operator marks it final. A FINAL row only counts for the fingerprints it recorded, so editing a file under the same version reads as DRAFT again.
 
 ## MUT-583: the Partner tab in Client books (API 1.239.0-partner, analytics 2.19.0, with MUT-580..585, 1019, 1020)
 - **No migration.** Dark behind `PARTNER_PROGRAM` and the per-user `partner_program` feature.
 - **Portal + API ship together:** the Partner tab reads the new `GET /v1/partner` shape (`counts` changed from by-status to the five chips; counts hidden until the terms are accepted). Nothing else reads `/v1/partner`.
 - **Analytics 2.19.0:** the Flutter copy of `events.json` follows when the phone emits `download` (it does not today).
-- **Before Done:** wire Claude Design's `partner-empty.svg` and `partner-empty-rtl.svg` (`npm run illustrations:generate`, drop `partner-empty` from `PlannedScene`).
+- **Art:** `partner-empty` (+ `-rtl`) from Claude Design is wired (generated scene, off the placeholder list).
 - **Check:** a partner opens Client books › Partner, accepts the terms, copies the link and downloads the QR; a client signs up through it; the tab shows Signed up 1 and "1 other"; a client who shares a book with him is named.
 
 ## MUT-1019, MUT-1020: /join page and the operator's Partners report (API 1.242.0-mut1020, with MUT-580..585)
@@ -398,3 +407,27 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Portal + API ship together:** the Partners page sends `source` on the report routes; an older API ignores it.
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
+
+## MUT-56: every stored file is scanned for malware before it can be served (API 1.242.0-mut56, ADR-381)
+- **Production infrastructure, in this order (code and Terraform only here; nothing was applied):**
+  1. `scripts/deploy.sh` builds and pushes `mutaba3a-scanner:<sha>` from `server/scanner` (step 2c) before the apply.
+  2. `terraform apply` (Basel): the scanner Cloud Run service (ingress ALL, IAM only: the API's account and `scheduler-invoker`), the `scanner` and `scheduler-invoker` service accounts, the quarantine and ClamAV-mirror buckets, the two Scheduler jobs (`attachment-scan-sweep` every minute, `clamav-mirror-update` every 2 h), two alerts, and `SCANNER_URL`, `QUARANTINE_BUCKET`, `SCAN_TIMEOUT_MS` on the API.
+  3. **Fill the signature mirror before the first scan:** `gcloud scheduler jobs run mutaba3a-clamav-mirror-update --location=<region>`. The scanner starts from the mirror; on an empty mirror it cannot load signatures and `/healthz` stays 503 (the sweep then retries, files stay "Checking"). Check the mirror bucket holds `main.cvd`, `daily.cvd`, `bytecode.cvd`.
+  4. Roll the API. **The scan is behind `ATTACHMENT_SCAN`, default off** (Terraform `attachment_scan_enabled = false`): with it off the API serves files exactly as before, reports no `scanStatus` (the portal shows Download), the sweep route answers 404 and there is no boot check. Releasing the code needs none of steps 1-3.
+  5. **Turn the scan on only after steps 1-3 have run:** set `attachment_scan_enabled = true` in the tfvars and apply (the API then gets `ATTACHMENT_SCAN=true`). **With it on, the API refuses to start on production and staging with `ATTACHMENTS_BUCKET` set and no `SCANNER_URL`/`QUARANTINE_BUCKET`, and every file is non-downloadable until scanned.** The sweep's scan clock starts at a row's first claim, so enabling weeks after the migration fails nothing as too old.
+- **Migration** `20261203100000_mut56_scan_status` (additive: enum `ScanStatus`, seven columns and one index on `attachments` and on `expense_receipts`). It starts **every existing file PENDING**: **once ATTACHMENT_SCAN is on**, until the sweep has scanned it, a file cannot be downloaded (flag off: the column is ignored and nothing changes) (Malafat documents, expense receipts, the records export, share-link receipts, the period zip). At pilot volume the backlog drains in minutes. Old code ignores the columns (rolling deploy safe).
+- **Check, in this order:** `npm run attachments:scan-report -- --url <origin>` shows PENDING falling to 0 and CLEAN rising (post the output on MUT-56: it is the proof for "every pilot attachment was scanned"); upload an EICAR test file as a receipt and see it read "Blocked: this file may be harmful", with the object gone from the attachments bucket and present in the quarantine bucket; an earlier signed URL answers 404; stop the scanner service (deny the invoker) and see a new upload stay "Checking" and then "We couldn't check this file" after 30 minutes, never downloadable; `attachments:rescan` puts it back.
+- **Portal + API ship together:** the portal reads `scanStatus` (additive; an older portal's Download answers 422 until it updates). Malafat (MAL-939) can ship before or after.
+- **Cost:** estimates only (about $2 a month at pilot volume, $10-40 at GA, scale to zero). Confirm against the project's region price sheet after the first month.
+- **Not in this release:** the phone's receipt states (a follow-up blocked by this ticket: opening an original during PENDING gets a 422 the phone must treat as "checking").
+
+
+## MUT-1005: daily check-in dashboard
+
+- [ ] After the first release that sends the daily check-in events (MUT-1003, MUT-1004): build the "MTB3A daily check-in" dashboard in the MTB3A PostHog project from `docs/analytics/daily-checkin-dashboard.md` and link it on MUT-1005. Nothing is created in PostHog before then.
+
+## MUT-603: reporting rhythm, period status, soft asks, reminder preferences (API 1.244.0-mut603, ADR-382, ADR-383)
+
+- Migration `20261203120000_mut603_reporting_rhythm` (additive: `vat_period_settings.setBy` default ACCOUNTANT + `recordsDueDay`, `users.prompts`, `users.reminderPrefs`, `organizations.prompts`). Applied by the deploy's migrate step.
+- New env (all optional): `REMINDERS_ENABLED` (default false; keep off until the privacy policy MUT-616 is approved and the MUT-602 copy is signed off), `REMINDER_DEFAULT_SLOT` (morning), `REMINDER_CAP_PER_DAY` (1), `REMINDER_CAP_PER_WEEK` (2).
+- Owner-set rhythms get period records only while `VAT_PERIOD_REMINDERS` is on (the existing daily sweep); with no accountant nothing is mailed.

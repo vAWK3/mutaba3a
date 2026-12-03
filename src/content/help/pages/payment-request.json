@@ -14,14 +14,14 @@
     "he": "מהי דרישת תשלום, והאם היא חשבונית?"
   },
   "description": {
-    "ar": "طلب الدفع يطلب من العميل مبلغًا مستحقًا، وليس مستندًا ضريبيًا. متى تستخدمه وما الذي تصدره بعده.",
-    "en": "A payment request asks a client for an amount owed. It is not a tax document. When to use it and what to issue after it.",
-    "he": "דרישת תשלום מבקשת מהלקוח סכום שמגיע לכם, והיא אינה מסמך מס. מתי משתמשים בה ומה מוציאים אחריה."
+    "ar": "طلب الدفع يطلب من العميل أن يدفع، وليس فاتورة ضريبية. متى تستخدمه وما المستند الذي يلي الدفع.",
+    "en": "A payment request asks the client to pay and is not a tax invoice. When to use it and which document follows payment.",
+    "he": "דרישת תשלום מבקשת מהלקוח לשלם ואינה חשבונית מס. מתי משתמשים בה ואיזה מסמך בא אחרי התשלום."
   },
   "lead": {
-    "ar": "طلب الدفع مستند تطلب به من العميل مبلغًا مستحقًا. ليس فاتورة، وليس مستندًا ضريبيًا.",
-    "en": "A payment request is a document that asks a client for an amount owed. It is not an invoice, and it is not a tax document.",
-    "he": "דרישת תשלום היא מסמך שמבקש מהלקוח סכום שמגיע לכם. היא אינה חשבונית, והיא אינה מסמך מס."
+    "ar": "طلب الدفع مستند تطلب به من العميل أن يدفع مبلغًا، وهو ليس فاتورة ضريبية ولا يُغني عنها.",
+    "en": "A payment request is a document that asks the client to pay an amount. It is not a tax invoice and doesn't replace one.",
+    "he": "דרישת תשלום היא מסמך שמבקש מהלקוח לשלם סכום. היא אינה חשבונית מס ואינה מחליפה אותה."
   },
   "blocks": [
     {
@@ -35,25 +35,25 @@
     {
       "kind": "p",
       "text": {
-        "ar": "حين يكون لك مبلغ مستحق على عميل وتريد أن يدفعه قبل إصدار مستند ضريبي، مثل دفعة مقدمة أو دفعة على الحساب.",
-        "en": "When a client owes you an amount and you want it paid before you issue a tax document, such as an advance or a payment on account.",
-        "he": "כשלקוח חייב לכם סכום ורוצים שישולם לפני הוצאת מסמך מס, למשל מקדמה או תשלום על חשבון."
+        "ar": "حين تريد أن تطلب المبلغ وتصدر الفاتورة الضريبية والإيصال عند وصول الدفع. اختر لعميلك «طلب دفع أولًا» في صفحته.",
+        "en": "When you want to ask for the amount and issue the tax invoice-receipt when the payment arrives. Choose \"Payment request first\" on the client's page.",
+        "he": "כשרוצים לבקש את הסכום ולהוציא את חשבונית המס קבלה כשהתשלום מגיע. בוחרים ללקוח «דרישת תשלום קודם» בעמוד שלו."
       }
     },
     {
       "kind": "h2",
       "text": {
-        "ar": "ما الذي يلي",
-        "en": "What comes next",
-        "he": "מה אחריה"
+        "ar": "ما يلي الدفع",
+        "en": "What follows payment",
+        "he": "מה בא אחרי התשלום"
       }
     },
     {
       "kind": "p",
       "text": {
-        "ar": "عند وصول كل دفعة، أصدر عنها فاتورة ضريبية وإيصالًا. هذا ما يقترحه «متابعة» حين يكون هناك مبلغ مستحق: طلب دفع أولًا، ثم فاتورة ضريبية وإيصال لكل دفعة.",
-        "en": "When each payment arrives, issue a tax invoice-receipt for it. This is what MTB3A suggests when an amount is owed: a payment request first, then a tax invoice-receipt for each payment.",
-        "he": "כשכל תשלום מתקבל, מוציאים עבורו חשבונית מס קבלה. זה מה ש-MTB3A מציעה כשיש סכום פתוח: קודם דרישת תשלום, ואחריה חשבונית מס קבלה לכל תשלום."
+        "ar": "عند وصول الدفع يصدر «متابعة» فاتورة ضريبية وإيصالًا عن كل دفعة. حتى ذلك الحين يُعدّ طلب الدفع مطالبة بالمبلغ فقط.",
+        "en": "When the payment arrives, MTB3A issues a tax invoice-receipt for each payment. Until then the payment request is only a demand for the amount.",
+        "he": "כשהתשלום מגיע, MTB3A מפיקה חשבונית מס קבלה לכל תשלום. עד אז דרישת התשלום היא רק דרישה לסכום."
       }
     },
     {
@@ -94,6 +94,7 @@
   "citesRule": true,
   "related": [
     "which-document-when",
+    "tax-invoice-receipt",
     "tax-invoice"
   ]
 }

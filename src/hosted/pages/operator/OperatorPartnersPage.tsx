@@ -11,12 +11,15 @@ import { formatMonth } from '../../format/reportFormat';
 import { StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStepUp';
 import { PARTNER_RANGE_KEYS, partnerRangeOf, validRange, type PartnerRange, type PartnerRangeKey } from '../../operator/partnerRange';
 import { OperatorPartnerDrawer } from './OperatorPartnerDrawer';
+import { OperatorPartnerTermsPanel } from './OperatorPartnerTermsPanel';
 import { FLAGS, RevenueLines, SOURCES, FlagBadge } from './partnerLabels';
+import { DateInput } from '../../../components/ui/DateInput';
 
 /**
  * MUT-1020 (epic MUT-579, wireframe A, ux.md F6): Operator › Partners. Range chips and source chips over one table: a
  * row per partner, then Total, then No partner (organic). A row opens its drawer. Export CSV goes through the step-up
  * (the data leaves the system). Revenue is one line per currency, never summed. Flags are shown, never acted on.
+ * MUT-1065: the partner terms' status (draft or in force, and the operator's switch) sits above the report.
  */
 const SKELETON_ROWS = 4;
 type SourceChoice = ReferralSource | 'all';
@@ -38,6 +41,7 @@ export function OperatorPartnersPage() {
 
   return (
     <div className="hp-operator-partners">
+      <OperatorPartnerTermsPanel />
       <div className="hp-partners-bar">
         <SegmentedControl
           value={rangeKey}
@@ -92,11 +96,11 @@ function CustomRange({ value, onChange }: { value: PartnerRange; onChange: (next
     <div className="hp-partners-custom">
       <label>
         {t('hosted.operator.partners.from')}
-        <input className="input hp-ltr-input" type="date" dir="ltr" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} />
+        <DateInput className="input" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} />
       </label>
       <label>
         {t('hosted.operator.partners.to')}
-        <input className="input hp-ltr-input" type="date" dir="ltr" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} />
+        <DateInput className="input" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} />
       </label>
     </div>
   );

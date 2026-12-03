@@ -1,5 +1,5 @@
 {
-  "version": "2.20.0",
+  "version": "2.21.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -424,6 +424,97 @@
       "description": "MUT-674: the person pressed Done at the foot of a guide. Closing it with the cross, Escape or the overlay counts nothing.",
       "properties": {
         "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal guide, added with the guide's file." }
+      }
+    },
+    "daily_checkin_prompt_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601): the daily check-in ask was shown: the phone's why-it-matters sheet or the portal's one-time Home card. Once per showing; the first line of the ask funnel.",
+      "properties": {
+        "attempt": { "type": "enum", "values": ["first", "second", "third"], "description": "Which showing of the ask this install has had (at most three, 14 days apart, MUT-1003)." },
+        "place": { "type": "enum", "values": ["phone_sheet", "portal_card"], "description": "Where it was shown." }
+      }
+    },
+    "daily_checkin_prompt_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601): the person answered the daily check-in ask. `turn_on` is the button, `not_now` the other, `dismissed` closing it without a choice.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["turn_on", "not_now", "dismissed"], "description": "Which answer." },
+        "place": { "type": "enum", "values": ["phone_sheet", "portal_card"], "description": "Where it was answered." },
+        "attempt": { "type": "enum", "values": ["first", "second", "third"], "description": "Which showing of the ask." }
+      }
+    },
+    "push_permission_result": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1005 (MUT-601): the system notification permission dialog closed. Sent by the shared permission gate (MUT-606), so it covers the daily check-in and the reminders; `purpose` says which ask led to it.",
+      "properties": {
+        "status": { "type": "enum", "values": ["granted", "denied"], "description": "What the person chose in the system dialog." },
+        "purpose": { "type": "enum", "values": ["daily_checkin", "reminders"], "description": "The in-app ask that came before the dialog." }
+      }
+    },
+    "daily_checkin_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601): a daily check-in was opened: the phone notification was tapped (or one of its actions), or the portal was opened from the check-in mail's button. Once per opening. An expense saved within 2 hours of this event counts as the check-in's conversion.",
+      "properties": {
+        "channel": { "type": "enum", "values": ["push", "email"], "description": "Where the check-in reached the person." },
+        "action": { "type": "enum", "values": ["open", "log", "nothing_today"], "description": "The notification's action or the plain tap; `nothing_today` counts as opened and records no expense." }
+      }
+    },
+    "daily_checkin_setting_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601): a daily check-in setting was changed by the person: turning the push or the email on or off, or changing the time or the days. Never the time itself or the days chosen.",
+      "properties": {
+        "setting": { "type": "enum", "values": ["push", "email", "time", "days"], "description": "Which setting." },
+        "state": { "type": "enum", "values": ["on", "off", "changed"], "description": "on / off for the two channels; changed for the time and the days." },
+        "place": { "type": "enum", "values": ["phone_sheet", "phone_settings", "portal_card", "portal_settings"], "description": "Where it was changed." }
+      }
+    },
+    "mail_prefs_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1005 / MUT-615 (MUT-601): a mail category was turned on or off: from You › Notifications, or by the one-click unsubscribe page of a mail. Part of the check-in's opt-out rate. The unsubscribe page counts only on the cookieless instance, like `portal_welcome_choice`.",
+      "properties": {
+        "category": { "type": "enum", "values": ["accountant_notices", "period_notices", "daily_checkin", "monthly_summary"], "description": "Which mail category." },
+        "state": { "type": "enum", "values": ["on", "off"], "description": "The new state." },
+        "place": { "type": "enum", "values": ["portal_settings", "mail_link"], "description": "Where it was changed." }
+      }
+    },
+    "reminder_opened": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1005 (MUT-601, MUT-606): a local reminder was tapped. Feeds the open rate the phone's scheduler learns from and the dashboard. The kind is the notification kind of the copy deck, never its text.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["period_ended", "period_complete", "period_closing", "period_multi", "period_stale", "receipts_read", "bank_texts", "quiet_stretch", "money_owed", "accountant_accepted", "accountant_asks", "daily_checkin"], "description": "The reminder kind." },
+        "slot": { "type": "enum", "values": ["morning", "afternoon", "evening"], "description": "The part of the day it was delivered in." }
+      }
+    },
+    "reminder_settings_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601, MUT-606): a reminder kind was turned on, off or reduced: in settings, from a notification's actions, or from the one-time back-off line.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["period_ended", "period_complete", "period_closing", "period_multi", "period_stale", "receipts_read", "bank_texts", "quiet_stretch", "money_owed", "accountant_accepted", "accountant_asks", "daily_checkin"], "description": "The reminder kind." },
+        "state": { "type": "enum", "values": ["on", "off", "fewer"], "description": "The new state; fewer = half as often." },
+        "place": { "type": "enum", "values": ["phone_settings", "portal_settings", "notification_action", "backoff_line"], "description": "Where it was changed." }
+      }
+    },
+    "reporting_rhythm_set": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601, MUT-603): the owner set how often the accountant needs the records. Never the due day.",
+      "properties": {
+        "cadence": { "type": "enum", "values": ["monthly", "bimonthly", "yearly", "unsure"], "description": "The rhythm chosen." },
+        "place": { "type": "enum", "values": ["phone_sheet", "phone_settings", "portal_card", "portal_settings"], "description": "Where it was set." }
+      }
+    },
+    "invite_offer_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601, MUT-609): the invite-your-accountant offer was shown. Once per showing.",
+      "properties": {
+        "place": { "type": "enum", "values": ["period_card", "send_without_accountant"], "description": "Where the offer appeared." }
+      }
+    },
+    "invite_offer_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 (MUT-601, MUT-609): the invite-your-accountant offer was answered.",
+      "properties": {
+        "answer": { "type": "enum", "values": ["invite", "not_now", "no_accountant"], "description": "Which answer." },
+        "place": { "type": "enum", "values": ["period_card", "send_without_accountant"], "description": "Where it was answered." }
       }
     }
   }

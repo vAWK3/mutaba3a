@@ -5,6 +5,7 @@ import { anonymousClientIdOf } from '../partners/report.js';
 import { CURRENT_PARTNER_TERMS } from '../partners/terms.js';
 import { ADMIN, get, harness, json, operator, PASSWORD, passwordSignIn, person, post, read, SAME_ORIGIN, type Harness } from './helpers/operator-harness.js';
 import { setupTokenOf } from './helpers/provision.js';
+import { makePartnerTermsFinal } from './helpers/partner-terms.js';
 
 /**
  * MUT-581 (ADR-375, AC5–AC7, AC10): the operator's partner report, its per-partner referrals and the CSV export.
@@ -18,6 +19,7 @@ async function partner(h: Harness) {
   const p = await person(h);
   await h.app.request(`/admin/v1/users/${p.id}/features/partner_program`, { method: 'PUT', headers: ADMIN });
   const token = await passwordSignIn(h, p.email, p.password);
+  await makePartnerTermsFinal(h.store);
   expect((await post(h, '/v1/partner/terms', token, { termsVersion: CURRENT_PARTNER_TERMS.version, locale: 'en' })).status).toBe(200);
   const { link } = await read(await get(h, '/v1/partner', token));
   return { ...p, code: link.code as string };

@@ -205,6 +205,36 @@ export function describeLedgerStorePartnersContract(name: string, makeStore: () 
       expect(await store.partners.latestTerms(partner.user.id)).toBeNull();
     });
 
+    it('MUT-1065: terms status is DRAFT until a FINAL row; back to DRAFT is refused once accepted; accept with requireFinal follows the status', async () => {
+      const store = await makeStore();
+      const version = `v-${unique().slice(0, 8)}`;
+      const sha = { ar: 'a'.repeat(64), en: 'b'.repeat(64), he: 'c'.repeat(64) };
+      const operator = await store.users.create(userInput());
+      const org = await personalOf(store, operator.user.id);
+      const partner = await person(store);
+      const accept = (at: Date) => store.partners.acceptTerms({ userId: partner.id, termsVersion: version, locale: 'ar', textSha256: sha.ar, clientRelease: null, at, requireFinal: true });
+
+      expect(await store.partners.termsStatus(version)).toBeNull();
+      expect(await accept(T0)).toEqual({ created: false, notFinal: true });
+      expect(await store.partners.termsAcceptances(version)).toBe(0);
+
+      const final = await store.partners.setTermsStatus({ termsVersion: version, state: 'FINAL', textSha256: sha, createdBy: `operator:${operator.user.id}`, at: plus(1000), audit: [audit(org, operator.user.id, 'partner_terms.made_final')] });
+      expect(final).toEqual({ status: expect.objectContaining({ termsVersion: version, state: 'FINAL', textSha256: sha, createdBy: `operator:${operator.user.id}`, createdAt: plus(1000) }) });
+      expect(await store.partners.termsStatus(version)).toMatchObject({ state: 'FINAL', textSha256: sha });
+      expect((await store.audit.listByOrganization(org, 50)).map((e) => e.action)).toContain('partner_terms.made_final');
+
+      const draft = await store.partners.setTermsStatus({ termsVersion: version, state: 'DRAFT', textSha256: sha, createdBy: 'admin', at: plus(2000), audit: [] });
+      expect(draft).toMatchObject({ status: { state: 'DRAFT' } });
+      expect(await accept(plus(2500))).toEqual({ created: false, notFinal: true });
+
+      await store.partners.setTermsStatus({ termsVersion: version, state: 'FINAL', textSha256: sha, createdBy: 'admin', at: plus(3000), audit: [] });
+      expect(await accept(plus(4000))).toEqual({ created: true });
+      expect(await store.partners.termsAcceptances(version)).toBe(1);
+      expect(await store.partners.setTermsStatus({ termsVersion: version, state: 'DRAFT', textSha256: sha, createdBy: 'admin', at: plus(5000), audit: [] })).toEqual({ refused: 'ACCEPTED' });
+      expect((await store.partners.termsStatusHistory(version)).map((r) => r.state)).toEqual(['FINAL', 'DRAFT', 'FINAL']);
+      expect(await store.partners.termsStatus(version)).toMatchObject({ state: 'FINAL', createdAt: plus(3000) });
+    });
+
     it('MUT-583: factsFor reads one partner’s referrals (VOID too) with payment facts; referralsOf reads many people at once', async () => {
       const store = await makeStore();
       const partner = await person(store);

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CURRENT_TERMS } from '../../../server/src/legal';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm, signUpReferred } from '../../support/selfService';
+import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, makePartnerTermsFinal, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm, signUpReferred } from '../../support/selfService';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { stubTurnstile } from '../../support/turnstile';
@@ -18,6 +18,8 @@ const PASSWORD = 'the partner long passphrase';
 /** MUT-585: the link shows only after the partner accepts the current partner terms (what the Partner tab's card does). */
 async function acceptPartnerTerms(cookie: string): Promise<void> {
   const { origin } = liveState();
+  // MUT-1065: a draft can't be accepted; the operator has made the terms final.
+  await makePartnerTermsFinal();
   const { termsVersion } = (await (await fetch(`${origin}/v1/partner`, { headers: { cookie } })).json()) as { termsVersion: string };
   const res = await fetch(`${origin}/v1/partner/terms`, { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ termsVersion, locale: 'en' }) });
   expect(res.status).toBe(200);
@@ -184,6 +186,8 @@ test('A partner opens the Partner tab, accepts the terms, copies his link; a cli
 
   await step('The operator turns the partner program on for an accountant', async () => {
     await grantFeature(id, 'partner_program');
+    // MUT-1065: and has made the partner terms final, so the card offers Accept.
+    await makePartnerTermsFinal();
   });
 
   await step('He opens Client books › Partner: the terms card, no link yet', async () => {
@@ -268,5 +272,29 @@ test('A non-partner accountant sees no Partner tab, and the partner API answers 
     await expect(page.getByRole('tablist')).toHaveCount(0);
     await expect(page.getByTestId('partner-tab')).toHaveCount(0);
     expect((await page.request.get('/v1/partner')).status()).toBe(404);
+  });
+});
+
+test('The phone’s Turnstile check for Create an account hands its token back to the app, and the live API takes it with the create ask', { tag: '@portal-selfservice.partners.device-check' }, async ({ page, step }) => {
+  await stubTurnstile(page, 'pass');
+  let token = '';
+
+  await step('Open /device-check?lang=en signed out on a phone: the check runs and “Back to the app” carries the token', async () => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/device-check?lang=en');
+    const back = page.getByRole('link', { name: 'Back to the app' });
+    await expect(back).toBeVisible();
+    const href = (await back.getAttribute('href')) ?? '';
+    expect(href).toMatch(/^mutaba3a:\/\/auth\/captcha\?token=XXXX\.DUMMY\.TOKEN\.XXXX\.\d+$/);
+    token = decodeURIComponent(href.split('token=')[1] ?? '');
+    await expectNoHorizontalOverflow(page, '/device-check at 375 px');
+    expect(await page.evaluate(() => document.cookie)).toBe('');
+    expect(await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }))).not.toContain(token);
+  });
+
+  await step('Send the create ask the phone sends, with the token: 202', async () => {
+    const { origin } = liveState();
+    const res = await fetch(`${origin}/v1/device-sign-in-codes`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: address('device-check'), locale: 'en', partnerCode: 'NOSUCHCODE', turnstileToken: token }) });
+    expect(res.status).toBe(202);
   });
 });

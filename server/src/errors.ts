@@ -161,6 +161,8 @@ export const ERROR_CODES = {
   LINK_ORIGIN_LOOPBACK: 409,
   /** MUT-324: the terms version the client accepted (or none) is not the current one; `details.current` names it. */
   TERMS_VERSION_STALE: 409,
+  /** MUT-1065: the partner terms are still a draft (the operator hasn't made them final); nobody can accept them yet. */
+  TERMS_NOT_FINAL: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
   VALIDATION_FAILED: 422,

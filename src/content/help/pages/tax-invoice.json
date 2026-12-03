@@ -14,78 +14,66 @@
     "he": "מהי חשבונית מס?"
   },
   "description": {
-    "ar": "الفاتورة الضريبية مستند يصدره المشتغل المرخّص عن بيع أو خدمة. ما يتضمنه، ومتى يلزم رقم التخصيص، وكيف تُصحَّح.",
-    "en": "A tax invoice is a document a licensed dealer issues for a sale or service. What it contains, when it needs an allocation number, how to correct it.",
-    "he": "חשבונית מס היא מסמך שעוסק מורשה מוציא על מכירה או שירות. מה היא כוללת, מתי נדרש מספר הקצאה ואיך מתקנים אותה."
+    "ar": "الفاتورة الضريبية تُثبت بيعًا أو خدمة مع ضريبة القيمة المضافة. ما تتضمنه ومتى تصدر وكيف تُصحَّح.",
+    "en": "A tax invoice records a sale or service with VAT. What it contains, when it is issued and how it is corrected.",
+    "he": "חשבונית מס מתעדת מכירה או שירות עם מע״מ. מה היא כוללת, מתי מוציאים אותה ואיך מתקנים אותה."
   },
   "lead": {
-    "ar": "الفاتورة الضريبية مستند يصدره المشتغل المرخّص عن بيع أو خدمة، وتظهر فيه ضريبة القيمة المضافة. تثبت الفاتورة ما بِعتَه، وبها يخصم المشتري ضريبة المدخلات.",
-    "en": "A tax invoice is a document a licensed dealer issues for a sale or service, showing the VAT. It records what you sold, and the buyer uses it to deduct input VAT.",
-    "he": "חשבונית מס היא מסמך שעוסק מורשה מוציא על מכירה או שירות, ובו מופיע המע״מ. היא מתעדת את מה שנמכר, והקונה מנכה באמצעותה מס תשומות."
+    "ar": "الفاتورة الضريبية مستند يصدره المشتغل المرخّص لعميله عن بيع أو خدمة، ويبيّن المبلغ وضريبة القيمة المضافة.",
+    "en": "A tax invoice is a document a licensed dealer issues to a client for a sale or service, showing the amount and the VAT.",
+    "he": "חשבונית מס היא מסמך שעוסק מורשה מוציא ללקוח בגין מכירה או שירות, ובו הסכום והמע״מ."
   },
   "blocks": [
     {
       "kind": "h2",
       "text": {
-        "ar": "ما يتضمنه المستند",
-        "en": "What it contains",
-        "he": "מה היא כוללת"
+        "ar": "ما تثبته",
+        "en": "What it shows",
+        "he": "מה היא מעידה"
       }
     },
     {
       "kind": "p",
       "text": {
-        "ar": "بيانات البائع والعميل، وتاريخ الإصدار، ورقم المستند، والبنود، وضريبة القيمة المضافة، والمجموع.",
-        "en": "Seller and client details, the issue date, the document number, the lines, the VAT and the total.",
-        "he": "פרטי העסק והלקוח, תאריך ההוצאה, מספר המסמך, הפריטים, המע״מ והסה״כ."
+        "ar": "تثبت الفاتورة أن المبلغ مستحق، ولا تثبت أن العميل دفع. إثبات الدفع إيصال، أو فاتورة ضريبية وإيصال.",
+        "en": "It shows that an amount is owed, not that the client paid. Proof of payment is a receipt, or a tax invoice-receipt.",
+        "he": "היא מעידה שסכום מגיע, לא שהלקוח שילם. אישור תשלום הוא קבלה, או חשבונית מס קבלה."
       }
     },
     {
       "kind": "h2",
       "text": {
-        "ar": "رقم التخصيص",
-        "en": "Allocation number",
-        "he": "מספר הקצאה"
+        "ar": "في «متابعة»",
+        "en": "In MTB3A",
+        "he": "ב-MTB3A"
       }
+    },
+    {
+      "kind": "list",
+      "items": [
+        {
+          "ar": "تصدر الفاتورة من إدخال الدخل لعميل: تختار العميل وتضيف البنود وتراجع المجاميع ثم تصدر.",
+          "en": "You issue it from a client's income entry: choose the client, add the lines, check the totals and issue.",
+          "he": "מוציאים אותה מרשומת ההכנסה של לקוח: בוחרים לקוח, מוסיפים שורות, בודקים סכומים ומוציאים."
+        },
+        {
+          "ar": "لا يمكن تعديل المستند بعد إصداره. تُصحَّح الفاتورة الضريبية بإشعار دائن.",
+          "en": "An issued document can't be edited. A tax invoice is corrected with a credit note.",
+          "he": "אי אפשר לערוך מסמך שהופק. חשבונית מס מתקנים בחשבונית זיכוי."
+        },
+        {
+          "ar": "قد تحتاج الفاتورة إلى رقم تخصيص. راجع «متى يلزم رقم التخصيص؟».",
+          "en": "An invoice may need an allocation number. See \"When is an allocation number required?\"",
+          "he": "ייתכן שהחשבונית תזדקק למספר הקצאה. ראו «מתי נדרש מספר הקצאה?»."
+        }
+      ]
     },
     {
       "kind": "p",
       "text": {
-        "ar": "قد تحتاج الفاتورة الضريبية إلى رقم تخصيص بحسب مبلغها وتاريخها. التفاصيل في «متى يلزم رقم التخصيص؟».",
-        "en": "A tax invoice may need an allocation number depending on its amount and date. See \"When is an allocation number required?\"",
-        "he": "חשבונית מס עשויה לדרוש מספר הקצאה, לפי סכומה ותאריכה. ראו «מתי נדרש מספר הקצאה?»."
-      }
-    },
-    {
-      "kind": "h2",
-      "text": {
-        "ar": "التصحيح",
-        "en": "Correcting it",
-        "he": "תיקון"
-      }
-    },
-    {
-      "kind": "p",
-      "text": {
-        "ar": "لا يمكن تعديل الفاتورة بعد إصدارها. تُصحَّح بإشعار دائن، ولا يتجاوز مجموع إشعارات الدائن عن فاتورة قيمتَها.",
-        "en": "An issued invoice can't be edited. It is corrected with a credit note, and the credit notes on an invoice can't add up to more than the invoice.",
-        "he": "מסמך שהוצא אינו ניתן לעריכה. מתקנים אותו בחשבונית זיכוי, וסכום חשבוניות הזיכוי על חשבונית אינו יכול לחרוג מסכומה."
-      }
-    },
-    {
-      "kind": "h2",
-      "text": {
-        "ar": "الدفع",
-        "en": "Payment",
-        "he": "תשלום"
-      }
-    },
-    {
-      "kind": "p",
-      "text": {
-        "ar": "الفاتورة الضريبية وحدها لا تثبت أنك قبضت المبلغ. عند الدفع أصدر إيصالًا، أو أصدر منذ البداية فاتورة ضريبية وإيصالًا إن قُبض المبلغ في اليوم نفسه. راجع «أي مستند أصدر؟».",
-        "en": "A tax invoice alone doesn't show you were paid. When payment arrives, issue a receipt, or issue a tax invoice-receipt from the start if you were paid the same day. See \"Which document do I issue?\"",
-        "he": "חשבונית מס לבדה אינה מעידה שהתשלום התקבל. כשהתשלום מתקבל מוציאים קבלה, או מוציאים מלכתחילה חשבונית מס קבלה אם התשלום התקבל באותו יום. ראו «איזה מסמך להוציא?»."
+        "ar": "لإصدار أول فاتورة خطوة بخطوة راجع «كيف أصدر أول فاتورة؟».",
+        "en": "To issue your first invoice step by step, see \"Issue your first invoice\".",
+        "he": "להוצאת חשבונית ראשונה צעד אחר צעד ראו «הוצאת חשבונית ראשונה»."
       }
     }
   ],
@@ -104,6 +92,7 @@
   "related": [
     "which-document-when",
     "allocation-number-when-required",
-    "credit-note"
+    "credit-note",
+    "issue-first-invoice"
   ]
 }

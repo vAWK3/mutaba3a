@@ -26,6 +26,9 @@
  * See MUT-17.
  */
 
+import { getLocale } from './i18n/core';
+import type { Language } from './i18n/types';
+
 /** The fields any overdue/due-soon check needs, from any row that has them (ADR-010: a receivable is unpaid income). */
 export interface ReceivableLike {
   kind: 'income' | 'expense' | 'conversion';
@@ -152,4 +155,21 @@ export function paymentLocalDay(paidAt: string): string {
   if (DATE_ONLY.test(paidAt)) return paidAt;
   const instant = new Date(paidAt);
   return Number.isNaN(instant.getTime()) ? paidAt.split('T')[0] : formatLocalDate(instant);
+}
+
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True for a `YYYY-MM-DD` calendar date. */
+export function isCalendarDate(value: string | null | undefined): value is string {
+  return Boolean(value) && CALENDAR_DATE.test(value!);
+}
+
+/**
+ * A calendar date (`YYYY-MM-DD`, already in the organization's calendar) in the person's language:
+ * `24/11/2026` in Arabic, `24 בנוב׳ 2026` in Hebrew, `Nov 24, 2026` in English. Formatted as that same
+ * day in UTC, so no zone can move it to the day before. Anything else reads as a dash.
+ */
+export function formatDay(value: string | null | undefined, language: Language): string {
+  if (!isCalendarDate(value)) return '—';
+  return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
 }

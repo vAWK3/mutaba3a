@@ -22,6 +22,8 @@ interface LiveState {
   operatorDigest: string;
   /** MUT-441: the receipt-ocr sidecar runs and the API reads receipts on it (false without Tesseract on PATH). */
   ocr?: boolean;
+  /** MUT-1009: AI receipt reading on the fake model (RECEIPT_AI_FAKE), on whenever the sidecar runs. */
+  receiptAi?: boolean;
 }
 
 export interface Mail {
@@ -107,6 +109,28 @@ export async function redeemSetupLink(url: string, password: string): Promise<vo
 export async function grantFeature(userId: string, feature = 'agent_access'): Promise<void> {
   const res = await fetch(`${liveState().origin}/admin/v1/users/${userId}/features/${feature}`, { method: 'PUT', headers: admin() });
   expect(res.status, `grant ${feature} ${await res.clone().text()}`).toBe(200);
+}
+
+/**
+ * MUT-1065: the operator has made the current partner terms final (the admin twin of Operator › Partners' switch), so a
+ * partner can accept them. Idempotent: the same state again writes nothing. The live API is shared by the run, so a
+ * spec that needs the draft state reads /v1/partner-terms rather than assuming it.
+ */
+export async function makePartnerTermsFinal(): Promise<void> {
+  await setPartnerTermsState('FINAL');
+}
+
+/** MUT-1065: the partner terms' status through the admin token; 409 CONFLICT TERMS_ACCEPTED on DRAFT once anyone accepted. */
+export async function setPartnerTermsState(state: 'FINAL' | 'DRAFT'): Promise<void> {
+  const res = await fetch(`${liveState().origin}/admin/v1/partner-terms/status`, { method: 'PUT', headers: admin(), body: JSON.stringify({ state }) });
+  expect(res.status, `partner terms ${state} ${await res.clone().text()}`).toBe(200);
+}
+
+/** MUT-1065: the partner terms' status as the operator sees it. */
+export async function partnerTermsAdmin(): Promise<{ version: string; state: 'DRAFT' | 'FINAL'; finalAt: string | null; acceptances: number }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/partner-terms`, { headers: admin() });
+  expect(res.status).toBe(200);
+  return (await res.json()) as { version: string; state: 'DRAFT' | 'FINAL'; finalAt: string | null; acceptances: number };
 }
 
 /** MUT-358: the operator comps a person's own profiles (a pilot grant), so their writes pass the lapse gate (ADR-181). */
@@ -469,6 +493,34 @@ export function seedUsage(userId: string, plan: 'solo' | 'business' | 'firm', co
       : `INSERT INTO usage_counters ("subjectKey", month, meter, count, plan, "updatedAt") VALUES ('user:${userId}', ${month}, '${meter}', ${n}, '${plan}', now() AT TIME ZONE 'UTC')
          ON CONFLICT ("subjectKey", month, meter) DO UPDATE SET count = usage_counters.count + EXCLUDED.count, plan = EXCLUDED.plan;`;
   const sql = [events('DOCUMENT_ISSUED', 'TAX_INVOICE', counts.documents), counter('DOCUMENTS', counts.documents), events('SCAN', 'LIBRARY', counts.scans), counter('SCANS', counts.scans)].join('\n');
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+export interface SeededPlanChange {
+  fromTier: 'STARTER' | 'SOLO' | 'BUSINESS' | 'FIRM';
+  toTier: 'STARTER' | 'SOLO' | 'BUSINESS' | 'FIRM';
+  kind: 'UPGRADE' | 'DOWNGRADE' | 'TO_STARTER';
+  state: 'APPLIED' | 'PENDING' | 'SCHEDULED' | 'UNDONE' | 'FAILED';
+  createdAt: Date;
+  effectiveAt: Date;
+  amountMinor?: number;
+  currency?: 'ILS' | 'USD';
+}
+
+/**
+ * MUT-734 (ADR-291): a person's plan changes, written into the QA database as the change routes write them
+ * (`billing_plan_changes`). A row is only ever written after Stripe confirmed the change, and this env has no Stripe;
+ * the change itself is portal-live's (the sandbox), the operator's read of the rows is what this is for.
+ */
+export function seedPlanChanges(userId: string, changes: SeededPlanChange[]): void {
+  const { container, database } = liveState();
+  const at = (d: Date) => `'${d.toISOString()}'::timestamptz AT TIME ZONE 'UTC'`;
+  const sql = changes
+    .map(
+      (c) => `INSERT INTO billing_plan_changes (id, "userId", "stripeSubscriptionId", "fromTier", "toTier", kind, state, "effectiveAt", "amountMinor", currency, "createdAt", "updatedAt")
+         VALUES (gen_random_uuid(), '${userId}', 'sub_qa_${userId.slice(0, 8)}', '${c.fromTier}', '${c.toTier}', '${c.kind}', '${c.state}', ${at(c.effectiveAt)}, ${c.amountMinor ?? 'NULL'}, ${c.currency ? `'${c.currency}'` : 'NULL'}, ${at(c.createdAt)}, ${at(c.createdAt)});`,
+    )
+    .join('\n');
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
 }
 

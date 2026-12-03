@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
+import { isDownloadable } from '../attachments/rules.js';
 import { invoiceSplitOf, serializeInvoiceSplit } from '../income/invoice-split.js';
 import { randomUUID } from 'node:crypto';
 import { displayNameOf } from '../accountants/grants.js';
@@ -126,6 +127,8 @@ export interface ShareLinkRouteOptions {
   maxPerProfile: number;
   storage: AttachmentStorage | null;
   urlTtlSeconds: number;
+  /** MUT-56: false only where no scanner exists (never on the hosted server). */
+  scanning?: boolean;
   /** MUT-314: the period download's limits, mint budget and stream slots, shared with routes/period-downloads.ts. */
   downloads: PeriodDownloadServices;
 }
@@ -555,10 +558,10 @@ export function shareLinkRoutes(options: ShareLinkRouteOptions): OpenAPIHono<App
       const expenseId = shareRowId(settings.pepper, link.id, body.entryKey);
       const expense = expenseId ? await store.expenses.getById(organization.id, expenseId) : null;
       if (!expense || !isInRange(expense.occurredOn, range)) throw new ApiError('NOT_FOUND', 'Expense not found');
-      const ready = (await store.expenseReceipts.listByExpense(organization.id, expense.id)).filter((r) => r.status === 'READY' && r.deletedAt === null);
+      const ready = (await store.expenseReceipts.listByExpense(organization.id, expense.id)).filter((r) => isDownloadable(r, options.scanning !== false) && r.deletedAt === null);
       const items = await Promise.all(
         ready.map(async (r) => {
-          const signed = await storage.signDownload(r.storageKey, { filename: r.filename, mimeType: r.mimeType, ttlSeconds, now });
+          const signed = await storage.signDownload(r.storageKey, { filename: r.filename, mimeType: r.mimeType, ttlSeconds, now, generation: r.objectGeneration ?? null });
           return { filename: r.filename, mimeType: r.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png', url: signed.url, expiresAt: signed.expiresAt.toISOString() };
         }),
       );

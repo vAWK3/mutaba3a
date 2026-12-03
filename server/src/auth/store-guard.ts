@@ -174,6 +174,11 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-585: the partner accepts the terms himself; the operator's account view reads the date.
     acceptTerms: 'sessionOnly',
     latestTerms: 'sessionOnly',
+    // MUT-1065: the partner's accept and his page read whether the version is in force; only the operator changes it.
+    termsStatus: 'sessionOnly',
+    termsStatusHistory: 'operator',
+    setTermsStatus: 'operator',
+    termsAcceptances: 'operator',
     reportFacts: 'operator',
   },
   // MUT-581 (ADR-375): the paid-invoice mirror: the Stripe webhook and the backfill write it, the operator's report reads it.
@@ -331,6 +336,8 @@ export const STORE_ACCESS: StoreAccess = {
     complete: { write: 'attachments' },
     softDelete: { write: 'attachments' },
   },
+  // MUT-56: the scan sweep's and the operator's: jobs run on the unguarded store, so no key or session ever reaches these.
+  scans: { claimNext: 'operator', failExhausted: 'operator', pinGeneration: 'operator', applyVerdict: 'operator', markFailed: 'operator', rescan: 'operator', report: 'operator' },
   feeProposals: { create: { write: 'agreements' }, getById: 'read', list: 'read', findOpenByProject: 'read', transition: { write: 'agreements' } },
   // MUT-42: the session's whole write surface, and nothing an API key may even read.
   expenses: {
@@ -641,6 +648,9 @@ export const STORE_ACCESS: StoreAccess = {
   },
   vatPeriods: {
     settingOf: 'sessionOnly',
+    // MUT-603 (ADR-382): the owner's rhythm, from the owner's own session (the route checks ownership).
+    rhythmOf: 'sessionOnly',
+    setOwnerRhythm: 'sessionOnly',
     setKind: 'sessionOnly',
     sweepTargets: 'operator',
     announce: 'operator',
@@ -712,6 +722,20 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-780 (ADR-351): a person registers and removes their own phone's token; the sender and its pruning run on the
   // store beneath the guard.
+  // MUT-603 (ADR-383): a person's own asks and preferences, and the counts their reminders read (the routes check
+  // ownership of the profile); an API key has no person behind it. Nothing here is written from the job.
+  reminders: {
+    userPromptsOf: 'sessionOnly',
+    profilePromptsOf: 'sessionOnly',
+    answerUserPrompt: 'sessionOnly',
+    answerProfilePrompt: 'sessionOnly',
+    prefsOf: 'sessionOnly',
+    updatePrefs: 'sessionOnly',
+    periodCounts: 'sessionOnly',
+    unsortedCount: 'sessionOnly',
+    overdueCustomerCount: 'sessionOnly',
+    latestDeviceSessionId: 'sessionOnly',
+  },
   pushDevices: { register: 'sessionOnly', removeForSession: 'sessionOnly', listLive: 'operator', removeByIds: 'operator' },
   // MUT-791: a statement is the profile's expense data (an API key never reaches it); the read job, its sweep and the
   // expiry run on the store beneath the guard.

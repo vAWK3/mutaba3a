@@ -1,7 +1,7 @@
 {
   "name": "mutaba3a",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite",
@@ -18,6 +18,8 @@
     "preview:web": "vite preview --mode web --outDir dist-web",
     "preview:hosted": "vite preview --mode hosted --outDir dist-hosted",
     "test": "vitest",
+    "help-review": "node scripts/help-review/check-help-review.mjs",
+    "help-review:test": "node --test scripts/help-review/__tests__/help-review.test.mjs",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:tz": "TZ=America/New_York vitest run",

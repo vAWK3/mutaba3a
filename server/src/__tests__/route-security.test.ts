@@ -199,6 +199,14 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/vat-periods',
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',
+  // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
+  'PUT /v1/profiles/{profileId}/reporting-rhythm',
+  'GET /v1/profiles/{profileId}/period-status',
+  'GET /v1/me/prompts',
+  'POST /v1/me/prompts/{key}/answer',
+  'POST /v1/profiles/{profileId}/prompts/{key}/answer',
+  'GET /v1/me/reminders',
+  'PUT /v1/me/reminders',
 ];
 
 /** MUT-560 (ADR-247): an owner's share links — session-only, no X-Mutaba3a-Profile. */
@@ -300,6 +308,9 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/partners',
   'GET /v1/operator/partners/{partnerId}/referrals',
   'GET /v1/operator/partners/export.csv',
+  // MUT-1065: the partner terms' status (make final, back to draft).
+  'GET /v1/operator/partner-terms',
+  'PUT /v1/operator/partner-terms/status',
 ];
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
@@ -472,7 +483,9 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   // ADR-279: promotional mail's opt-out page, and a mail client's one-click unsubscribe (its own one-mail token).
   'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe',
   // MUT-580: whether a /join code opens; answers {valid} only.
-  'GET /v1/join/{code}'];
+  'GET /v1/join/{code}',
+  // MUT-1065: whether the partner terms are in force (the website's /partner-terms reads it).
+  'GET /v1/partner-terms'];
 /** MUT-115: a person's own passkeys, from either transport. */
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.

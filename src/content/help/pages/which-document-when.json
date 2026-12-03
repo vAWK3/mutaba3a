@@ -14,43 +14,46 @@
     "he": "איזה מסמך להוציא: חשבונית מס, קבלה או חשבונית מס קבלה?"
   },
   "description": {
-    "ar": "الفرق بين الفاتورة الضريبية والإيصال والفاتورة الضريبية والإيصال، ومتى يناسب كلٌّ منها.",
-    "en": "The difference between a tax invoice, a receipt and a tax invoice-receipt, and when each one fits.",
-    "he": "ההבדל בין חשבונית מס, קבלה וחשבונית מס קבלה, ומתי כל אחד מהם מתאים."
+    "ar": "كيف تختار بين الفاتورة الضريبية والإيصال والفاتورة الضريبية والإيصال، ومتى تصدر إشعار دائن أو طلب دفع.",
+    "en": "How to choose between a tax invoice, a receipt and a tax invoice-receipt, and when a credit note or a payment request fits.",
+    "he": "איך בוחרים בין חשבונית מס, קבלה וחשבונית מס קבלה, ומתי מתאימה חשבונית זיכוי או דרישת תשלום."
   },
   "lead": {
-    "ar": "يتوقف المستند الصحيح على أمر واحد: هل قبضتَ المبلغ عند الإصدار؟",
-    "en": "The right document depends on one thing: have you been paid at the time you issue it?",
-    "he": "המסמך הנכון תלוי בדבר אחד: האם התשלום התקבל בעת ההוצאה?"
+    "ar": "يعتمد المستند على ما حدث: طلب مبلغ، أو استلام دفعة، أو تصحيح فاتورة صدرت.",
+    "en": "The document depends on what happened: an amount was asked for, a payment was received, or an issued invoice needs correcting.",
+    "he": "המסמך תלוי במה שקרה: התבקש סכום, התקבל תשלום, או שחשבונית שהופקה דורשת תיקון."
   },
   "blocks": [
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "بحسب ما حدث",
+        "en": "By what happened",
+        "he": "לפי מה שקרה"
+      }
+    },
     {
       "kind": "list",
       "items": [
         {
-          "ar": "بِعتَ أو قدّمتَ خدمة ولم يُدفع المبلغ بعد: فاتورة ضريبية",
-          "en": "You sold or did the work and haven't been paid yet: Tax invoice",
-          "he": "מכרתם או ביצעתם עבודה והתשלום טרם התקבל: חשבונית מס"
+          "ar": "طلبتَ مبلغًا من العميل ولم يدفع بعد: فاتورة ضريبية، أو طلب دفع إن كنت تفضّل أن تصدر الفاتورة عند الدفع.",
+          "en": "You asked the client for an amount and they haven't paid: a tax invoice, or a payment request if you prefer to issue the invoice when they pay.",
+          "he": "ביקשתם סכום מהלקוח והוא טרם שילם: חשבונית מס, או דרישת תשלום אם מעדיפים להוציא את החשבונית בעת התשלום."
         },
         {
-          "ar": "قبضتَ المبلغ في اليوم نفسه: فاتورة ضريبية وإيصال",
-          "en": "You were paid the same day: Tax invoice-receipt",
-          "he": "התשלום התקבל באותו יום: חשבונית מס קבלה"
+          "ar": "دفع العميل مبلغًا عن فاتورة ضريبية صدرت: إيصال.",
+          "en": "The client paid against a tax invoice you issued: a receipt.",
+          "he": "הלקוח שילם בגין חשבונית מס שהופקה: קבלה."
         },
         {
-          "ar": "قبضتَ لاحقًا مبلغ فاتورة ضريبية سبق إصدارها: إيصال",
-          "en": "You were paid later for a tax invoice already issued: Receipt",
-          "he": "התשלום התקבל מאוחר יותר עבור חשבונית מס שכבר הוצאה: קבלה"
+          "ar": "دفع العميل ولم تصدر فاتورة بعد: فاتورة ضريبية وإيصال في مستند واحد.",
+          "en": "The client paid and no invoice exists yet: a tax invoice-receipt, one document for both.",
+          "he": "הלקוח שילם ועדיין לא הופקה חשבונית: חשבונית מס קבלה, מסמך אחד לשניהם."
         },
         {
-          "ar": "أخطأتَ في فاتورة ضريبية صدرت: إشعار دائن",
-          "en": "A tax invoice you issued has a mistake: Credit note",
-          "he": "נפלה טעות בחשבונית מס שהוצאה: חשבונית זיכוי"
-        },
-        {
-          "ar": "تريد أن تطلب دفعة من العميل: طلب دفع، وهو ليس مستندًا ضريبيًا",
-          "en": "You want to ask the client for a payment: Payment request, which is not a tax document",
-          "he": "רוצים לדרוש תשלום מהלקוח: דרישת תשלום, שאינה מסמך מס"
+          "ar": "فاتورة ضريبية صدرت وتحتاج إلى تصحيح أو إلغاء: إشعار دائن.",
+          "en": "A tax invoice you issued needs correcting or cancelling: a credit note.",
+          "he": "חשבונית מס שהופקה דורשת תיקון או ביטול: חשבונית זיכוי."
         }
       ]
     },
@@ -66,39 +69,47 @@
       "kind": "list",
       "items": [
         {
-          "ar": "أنهيتَ عملًا وسيدفع العميل آخر الشهر: أصدر فاتورة ضريبية الآن، ثم إيصالًا عند وصول الدفعة.",
+          "ar": "أنهيت عملًا وسيدفع العميل آخر الشهر: أصدر فاتورة ضريبية الآن، ثم إيصالًا عند وصول الدفع.",
           "en": "You finished a job and the client will pay at month end: issue a tax invoice now, then a receipt when the payment arrives.",
-          "he": "סיימתם עבודה והלקוח ישלם בסוף החודש: מוציאים עכשיו חשבונית מס, ובעת קבלת התשלום קבלה."
+          "he": "סיימתם עבודה והלקוח ישלם בסוף החודש: מוציאים עכשיו חשבונית מס, ואחר כך קבלה כשהתשלום מגיע."
         },
         {
-          "ar": "دفع العميل نقدًا أو بتحويل لحظة التسليم: أصدر فاتورة ضريبية وإيصالًا في مستند واحد.",
+          "ar": "دفع العميل نقدًا أو بتحويل عند التسليم: أصدر فاتورة ضريبية وإيصالًا في مستند واحد.",
           "en": "The client paid in cash or by transfer at handover: issue one tax invoice-receipt.",
-          "he": "הלקוח שילם במזומן או בהעברה בעת המסירה: מוציאים חשבונית מס קבלה אחת."
+          "he": "הלקוח שילם במזומן או בהעברה במסירה: מוציאים חשבונית מס קבלה אחת."
         }
       ]
     },
     {
       "kind": "h2",
       "text": {
-        "ar": "في «متابعة»",
-        "en": "In MTB3A",
-        "he": "ב-MTB3A"
+        "ar": "المشتغل المعفى",
+        "en": "Exempt dealers",
+        "he": "עוסק פטור"
       }
     },
     {
       "kind": "p",
       "text": {
-        "ar": "يقترح «متابعة» عند وجود مبلغ مستحق طلب دفع أولًا، ثم فاتورة ضريبية وإيصالًا لكل دفعة. لا يمكن تعديل مستند صدر، وتُصحَّح الفاتورة الضريبية بإشعار دائن.",
-        "en": "When an amount is owed, MTB3A suggests a payment request first, then a tax invoice-receipt for each payment. An issued document can't be edited; a tax invoice is corrected with a credit note.",
-        "he": "כשיש סכום פתוח, MTB3A מציעה קודם דרישת תשלום, ולאחר מכן חשבונית מס קבלה לכל תשלום. מסמך שהוצא אינו ניתן לעריכה, וחשבונית מס מתקנים בחשבונית זיכוי."
+        "ar": "المشتغل المعفى يصدر إيصالات وطلبات دفع فقط. لا يصدر «متابعة» له فاتورة ضريبية.",
+        "en": "An exempt dealer issues receipts and payment requests only. MTB3A doesn't issue a tax invoice for an exempt dealer.",
+        "he": "עוסק פטור מוציא קבלות ודרישות תשלום בלבד. MTB3A אינה מפיקה חשבונית מס לעוסק פטור."
+      }
+    },
+    {
+      "kind": "h2",
+      "text": {
+        "ar": "اختيار تلقائي لكل عميل",
+        "en": "A default per client",
+        "he": "ברירת מחדל לכל לקוח"
       }
     },
     {
       "kind": "p",
       "text": {
-        "ar": "يتحدث هذا الجدول عن المشتغل المرخّص. والمشتغل المعفى يصدر إيصالات وطلبات دفع، لا مستندات ضريبية.",
-        "en": "This table speaks of a licensed dealer. An exempt dealer issues receipts and payment requests, not tax documents.",
-        "he": "הטבלה מתייחסת לעוסק מורשה. עוסק פטור מוציא קבלות ודרישות תשלום, לא מסמכי מס."
+        "ar": "في صفحة العميل تختار كيف تصدر مستنداتك له: فاتورة ضريبية أولًا، أو طلب دفع أولًا، أو مستندًا عند كل دفعة، أو دون مستند. ويقترح «متابعة» المستند المناسب عند كل مبلغ.",
+        "en": "On the client's page you choose how you issue documents to them: tax invoice first, payment request first, a document on each payment, or none. MTB3A then offers the right document for each amount.",
+        "he": "בעמוד הלקוח בוחרים איך מוציאים לו מסמכים: חשבונית מס קודם, דרישת תשלום קודם, מסמך בכל תשלום, או ללא מסמך. MTB3A מציעה את המסמך המתאים לכל סכום."
       }
     }
   ],
