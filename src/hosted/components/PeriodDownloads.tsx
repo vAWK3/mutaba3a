@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { Button } from '../../components/ui/Button';
 import type { PeriodDownloadTicket, PeriodDownloadType } from '../api/client';
-import { AS_OF_REFRESH_MS, aboutSize, downloadProblem, submitDownload, type DownloadProblem, type Mint } from '../data/periodDownload';
+import { AS_OF_REFRESH_MS, aboutSize, downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem, type Mint } from '../data/periodDownload';
 
 /**
  * MUT-562 (AW3, SL3; Basel 13244: the download follows the period only, both sheets whatever the type filter): the
@@ -13,6 +13,8 @@ import { AS_OF_REFRESH_MS, aboutSize, downloadProblem, submitDownload, type Down
  * open past 20 hours takes a new `asOf` (the server takes at most 24 hours back), and a 422 AS_OF mints once more with
  * a new one. Over a cap the button is off with a hint.
  * Used by the client book (a profile mint) and a share link's page (the link's mint).
+ * MUT-578: a post the stream refused comes back to this page with `#download-error=…`; the panel opens with that problem
+ * in the slot of the file that was pressed (the report when unknown), as the alert it already uses for a refused mint.
  */
 
 /** A new `asOf` and when the panel took it (event handlers only, never during render). */
@@ -37,8 +39,13 @@ interface PeriodDownloadsProps {
 
 export function PeriodDownloads({ mint, viewerToken, onDownloaded }: PeriodDownloadsProps) {
   const { t } = useLanguage();
-  const [open, setOpen] = useState<{ asOf: string; openedAt: number } | null>(null);
-  const [slots, setSlots] = useState<Record<PeriodDownloadType, Slot>>({ report: { kind: 'loading' }, receipts: { kind: 'loading' } });
+  // MUT-578: read once on the first render (the address is stripped as it is read), so the panel opens already showing it.
+  const [refusal] = useState(() => takeRefusedDownload(TYPES, 'report'));
+  const [open, setOpen] = useState<{ asOf: string; openedAt: number } | null>(() => (refusal ? freshWindow() : null));
+  const [slots, setSlots] = useState<Record<PeriodDownloadType, Slot>>(() => ({
+    report: refusal?.slot === 'report' ? { kind: 'problem', problem: refusal.problem } : { kind: 'loading' },
+    receipts: refusal?.slot === 'receipts' ? { kind: 'problem', problem: refusal.problem } : { kind: 'loading' },
+  }));
 
   /** Mints one file into its slot; a stale `asOf` (422 AS_OF) is taken again once. Returns the ticket, or null. */
   async function mintInto(type: PeriodDownloadType, asOf: string, retried = false): Promise<PeriodDownloadTicket | null> {
@@ -58,6 +65,15 @@ export function PeriodDownloads({ mint, viewerToken, onDownloaded }: PeriodDownl
     }
   }
 
+  const minted = useRef(false);
+  useEffect(() => {
+    // The other file's ticket, so its size shows beside the refused one; minted once.
+    if (!refusal || !open || minted.current) return;
+    minted.current = true;
+    void mintInto(TYPES.find((type) => type !== refusal.slot)!, open.asOf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
   function openPanel() {
     const window = freshWindow();
     setOpen(window);
@@ -76,6 +92,7 @@ export function PeriodDownloads({ mint, viewerToken, onDownloaded }: PeriodDownl
     }
     const fresh = await mintInto(type, asOf);
     if (!fresh) return;
+    notePressed(type);
     submitDownload(fresh.ticket, viewerToken);
     setSlots((current) => ({ ...current, [type]: { kind: 'ready', ticket: fresh, mintedAt: Date.now(), spent: true } }));
     onDownloaded(type);

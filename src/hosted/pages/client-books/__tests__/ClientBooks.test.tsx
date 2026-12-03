@@ -4,6 +4,7 @@ import type { AccountantClient, AccountantClientWithStats, Entry } from '../../.
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { stripeNavigation } from '../../../data/billingQueries';
+import { notePressed } from '../../../data/periodDownload';
 
 const { trackPortal, countPublicPage } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}), countPublicPage: vi.fn() }));
 vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../analytics/portalAnalytics')>()), trackPortal, countPublicPage }));
@@ -247,7 +248,25 @@ describe('downloads (MUT-314)', () => {
     expect(new Set(mints.map((m) => m.url.searchParams.get('asOf'))).size).toBe(1);
     expect(mints[0]!.headers.get('X-Mutaba3a-Profile')).toBe(STUDIO);
     await user.click(screen.getByRole('button', { name: 'Excel report' }));
-    expect(sent).toEqual([{ ticket: 'report-ticket' }]);
+    expect(sent).toEqual([{ ticket: 'report-ticket', returnTo: '/' }]);
+  });
+
+  it.each([
+    ['UNAVAILABLE', "Downloads aren't available right now."],
+    ['FAILED', "Couldn't start the download. Check your connection and try again."],
+    ['BUSY&retry=3', 'Too many downloads started. Try again in 3 minutes.'],
+  ])('a download the stream refused (#download-error=%s) comes back to the book with the message, once', async (code, text) => {
+    window.history.replaceState(null, '', `/#download-error=${code}`);
+    notePressed('receipts');
+    portal(`/client-books/${STUDIO}`, {
+      'GET /v1/period-downloads/ticket': (request) => ok(ticket(request.url.searchParams.get('type') as 'report' | 'receipts')),
+    });
+    await screen.findByRole('table', { name: 'Entries' });
+    const row = await screen.findByRole('alert');
+    expect(row).toHaveTextContent(text);
+    expect(row.closest('.hp-download-row')?.querySelector('button')).toHaveTextContent('Receipts (zip)');
+    expect(window.location.hash).toBe('');
+    expect(await screen.findByText('12 entries')).toBeInTheDocument();
   });
 
   it('over the zip cap, Receipts is off with a hint', async () => {
@@ -265,7 +284,7 @@ describe('downloads (MUT-314)', () => {
     const sent = captureForms();
     const { user, api } = portal('/client-books', { 'GET /v1/period-downloads/ticket': () => ok(ticket('report')) });
     await user.click(await screen.findByRole('button', { name: /^Download the Excel report for .*, Studio$/ }));
-    await waitFor(() => expect(sent).toEqual([{ ticket: 'report-ticket' }]));
+    await waitFor(() => expect(sent).toEqual([{ ticket: 'report-ticket', returnTo: '/' }]));
     const mint = api.calls.find((c) => c.url.pathname === '/v1/period-downloads/ticket')!;
     expect(mint.url.searchParams.get('type')).toBe('report');
     expect(mint.url.searchParams.get('from')).toBe(mint.url.searchParams.get('to'));
