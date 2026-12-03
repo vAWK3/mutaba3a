@@ -65,6 +65,21 @@ export function YouProfiles({ active }: { active: HostedProfile | null }) {
             />
           );
         })}
+        {/* MUT-1130 (MUT-306): a firm that invited this person; the row reopens "Join {firm}?" */}
+        {!local &&
+          (me.invitations ?? []).map((invitation) => (
+            <RowButton
+              key={invitation.id}
+              lead={<span className="hp-check" aria-hidden="true" />}
+              label={
+                <span className="hp-option-line">
+                  <span dir="auto">{invitation.firmName}</span>
+                  <span className="hp-pill-open">{t('hosted.members.invited')}</span>
+                </span>
+              }
+              onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
+            />
+          ))}
       </RowGroup>
       {/* MUT-561: the open profile's Sharing page, for its owner on a server with accountant access */}
       {active && <SharingEntryRow profile={active} place="you" />}

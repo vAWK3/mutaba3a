@@ -2802,3 +2802,4 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/components/MadeInCaption.tsx` | MUT-964: plain "From Malafat" second line on a Malafat-made row | `<MadeInCaption madeIn={row.madeIn} />` |
 | `src/hosted/components/ReceiptAiSwitchRow.tsx` | MUT-1011: You › App switch "Read receipts with AI" with the consent line and the month's count; renders nothing unless `me.receiptAi.available` | `<ReceiptAiSwitchRow />` in `pages/you/YouApp.tsx` |
 | `src/hosted/components/ReceiptAiOffer.tsx` | MUT-1011: the review's one-line "Fill the gaps with AI" (Read / Not now) for a receipt with a gap | `<ReceiptAiOffer profileId receipt />` in `pages/views/ReceiptReview.tsx` |
+| `src/hosted/pages/members/MemberRow.tsx` | `MemberRow` (a member or a pending invitation: role select, Remove / Revoke / Leave in place, Resend) | Firm › Members (MUT-1130) |

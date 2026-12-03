@@ -1,0 +1,149 @@
+import { useState } from 'react';
+import { Navigate, useNavigate } from '@tanstack/react-router';
+import { Button } from '../../../components/ui/Button';
+import { useLanguage } from '../../../lib/i18n/core';
+import type { FirmRole, HostedProfile, ProfileMember } from '../../api/client';
+import { Empty, QueryView } from '../../components/QueryView';
+import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
+import { useToast } from '../../components/Toast';
+import { mayManageMembers, maySeeFirmPage } from '../../data/roleAccess';
+import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap } from '../../data/memberQueries';
+import { useWriteGate } from '../../session/me';
+import { useIsLocalMode } from '../../session/mode';
+import { destinationPath } from '../../shell/destinations';
+import { PageHeader } from '../views/shared';
+import { InviteDrawer } from './InviteDrawer';
+import { MemberRow } from './MemberRow';
+import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure } from './memberRules';
+
+/**
+ * MUT-1130 (MUT-298 DR1, DR7, ux §3.1): Firm › Members, `/p/$profileId/firm`. The owner sees every row and acts on it;
+ * the bookkeeper reads the same list with nothing to press (access comes from GET /v1/me's role, never a role list
+ * here). Invite opens a drawer; the seat count sits beside it ("4 of 5", counting members and pending invitations).
+ * A firm Malafat manages is a list to read: its changes happen there.
+ */
+
+export function MembersPage({ profile }: { profile: HostedProfile }) {
+  const local = useIsLocalMode();
+  if (local || !maySeeFirmPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  return <MembersBody profile={profile} />;
+}
+
+function MembersBody({ profile }: { profile: HostedProfile }) {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const showToast = useToast();
+  const { writable } = useWriteGate();
+  const members = useMembers(profile.id);
+  const cap = useSeatCap(mayManageMembers(profile));
+  const changeRole = useChangeRole(profile.id);
+  const remove = useRemoveMember(profile.id);
+  const resend = useResendInvite(profile.id);
+  const revoke = useRevokeInvite(profile.id);
+  const [inviting, setInviting] = useState(false);
+  const [failed, setFailed] = useState<{ key: string; failure: MemberFailure } | null>(null);
+
+  const managed = members.data?.managedInMalafat === true;
+  const editable = mayManageMembers(profile) && !managed && writable;
+  const items = members.data?.items ?? [];
+  const used = seatsUsed(items);
+  const full = cap !== null && used >= cap ? { limit: 'members' as const, used, cap, nextPlan: null, canUpgrade: false } : null;
+  const rowKey = (member: ProfileMember) => member.userId ?? member.invitationId ?? member.name;
+
+  function onRole(member: ProfileMember, role: FirmRole) {
+    const previous = member.role;
+    if (!member.userId || !previous || role === previous) return;
+    const userId = member.userId;
+    setFailed(null);
+    changeRole.mutate(
+      { userId, role },
+      {
+        onSuccess: () =>
+          showToast(t('hosted.members.saved'), {
+            tone: 'info',
+            motion: 'undo',
+            action: { label: t('hosted.members.undo'), onAction: () => changeRole.mutate({ userId, role: previous }) },
+          }),
+        onError: (error) => setFailed({ key: rowKey(member), failure: memberFailure(error) }),
+      },
+    );
+  }
+
+  async function onRemove(member: ProfileMember): Promise<boolean> {
+    setFailed(null);
+    try {
+      await remove.mutateAsync(member);
+      // Leaving the firm: it is no longer one of this person's profiles
+      if (member.you) void navigate({ to: '/' });
+      return true;
+    } catch (error) {
+      setFailed({ key: rowKey(member), failure: memberFailure(error) });
+      return false;
+    }
+  }
+
+  async function onRevoke(member: ProfileMember): Promise<boolean> {
+    setFailed(null);
+    try {
+      await revoke.mutateAsync(member);
+      return true;
+    } catch (error) {
+      setFailed({ key: rowKey(member), failure: memberFailure(error) });
+      return false;
+    }
+  }
+
+  function onResend(member: ProfileMember) {
+    if (!member.invitationId) return;
+    setFailed(null);
+    resend.mutate(member.invitationId, {
+      onSuccess: () => showToast(t('hosted.members.sent', { email: `⁨${member.name}⁩` }), { tone: 'info' }),
+      onError: (error) => setFailed({ key: rowKey(member), failure: memberFailure(error) }),
+    });
+  }
+
+  const pending = items.filter(isInvitation);
+  const people = items.filter((item) => !isInvitation(item));
+
+  return (
+    <>
+      <PageHeader title={t('hosted.members.title')}>
+        {editable && (
+          <div className="hp-member-head">
+            {cap !== null && <span className="hp-option-sub" data-testid="seat-count">{t('hosted.members.seats', { n: String(used), max: String(cap) })}</span>}
+            <Button onClick={() => setInviting(true)}>{t('hosted.members.invite')}</Button>
+          </div>
+        )}
+      </PageHeader>
+      {!writable && <ReadOnlyNotice profile={profile} />}
+      <QueryView queries={[members]} data={members.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.members.title')} />}>
+        {() => (
+          <ul className="hp-passkey-list hp-member-list" aria-label={t('hosted.members.title')}>
+            {[...people, ...pending].map((member) => (
+              <MemberRow
+                key={rowKey(member)}
+                member={member}
+                editable={editable}
+                lastOwner={isLastOwner(items, member)}
+                failure={failed?.key === rowKey(member) ? failed.failure : null}
+                onRole={onRole}
+                onRemove={onRemove}
+                onResend={onResend}
+                onRevoke={onRevoke}
+              />
+            ))}
+          </ul>
+        )}
+      </QueryView>
+      {inviting && (
+        <InviteDrawer
+          profileId={profile.id}
+          items={items}
+          full={full}
+          onRevokeOne={() => setInviting(false)}
+          onClose={() => setInviting(false)}
+        />
+      )}
+    </>
+  );
+}

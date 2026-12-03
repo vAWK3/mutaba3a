@@ -1,5 +1,5 @@
 {
-  "version": "2.21.0",
+  "version": "2.22.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -226,6 +226,20 @@
         "place": { "type": "enum", "values": ["invite", "client_books", "billing"], "description": "invite = the accept page's 4th-client card; client_books = a locked client's prompt on the client list; billing = the Accountant plan line in Billing. Named place because surface is a shared property." }
       }
     },
+    "member_invited": {
+      "emitters": ["portal"],
+      "description": "MUT-1130: a firm owner sent an invitation (the server answered 202), or sent one again. Never the address or the firm.",
+      "properties": {
+        "role": { "type": "enum", "values": ["owner", "bookkeeper", "submitter"], "description": "The role the invitation offers, in lower case." }
+      }
+    },
+    "invite_accepted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1130 / MUT-1131: a person joined a firm they were invited to (the accept answered 200). Never the address, the firm or the inviter.",
+      "properties": {
+        "days_to_accept": { "type": "integer", "description": "Whole days from the invitation being sent (its last send) to the accept, 0 to 7." }
+      }
+    },
     "accountant_invited": {
       "emitters": ["portal"],
       "description": "MUT-561: an owner invited an accountant to read one of their profiles, or invited an expired one again (the server answered 201). Never the address, the name or the profile. The phone adds itself in MUT-563."
@@ -307,7 +321,7 @@
       "emitters": ["portal"],
       "description": "MUT-731 / MUT-733: a plan's limit was reached: the portal showed its notice (from a 409 PLAN_LIMIT, or from the month's usage before the person typed). Once per page view per limit.",
       "properties": {
-        "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners", "tax_authority"], "description": "Which limit: the monthly documents or scans, the businesses count, partners, or the Tax Authority connection." },
+        "limit": { "type": "enum", "values": ["documents", "scans", "businesses", "partners", "tax_authority", "members"], "description": "Which limit: the monthly documents or scans, the businesses count, partners, the Tax Authority connection, or a firm's staff seats." },
         "plan": { "type": "enum", "values": ["starter", "solo", "business", "firm"], "description": "MUT-733: the plan whose limit was reached." }
       }
     },

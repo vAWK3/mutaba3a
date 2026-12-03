@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-03 — Portal: Firm › Members and the "Join {firm}?" page (MUT-1130, epic MUT-298; stacked on MUT-306) — targeted checks only; no QA run
+- **Why:** an owner invites, re-roles and removes staff on the portal; an invitee sets a password and joins on a full page (MUT-306's routes).
+- **Portal:** `/p/$profileId/firm` (Members: owner acts, bookkeeper reads; Firm is the pill's sixth item for those two roles), invite drawer (role, seat limit through `PlanLimitNotice` `members`, Resend when already invited), role select with Undo, in-place Remove / Revoke / Leave firm, last owner kept; `/firm-invite#token` (and `?id=` from You › Profiles' "Invited" row): new address sets a password, then Join / Not now / Decline; expired, used and withdrawn links.
+- **Contract:** analytics 2.22.0 (`member_invited {role}`, `invite_accepted {days_to_accept}`, plan limit `members`). `/v1/invitations/*` is always-remote.
+- **Copy:** `hosted.members.*`, `hosted.firmInvite.*`, `hosted.destinations.firm` (ar, en); the bookkeeper's Arabic label is the recommended مسؤول الحسابات while Basel's answer is pending (`hosted.members.firmRole.BOOKKEEPER`).
+- **Files:** `src/hosted/pages/members/**`, `pages/firm-invite/**`, `data/memberQueries.ts`, `data/roleAccess.ts`, `shell/destinations.ts`, `components/PlanLimitNotice.tsx`, `pages/you/YouProfiles.tsx`, `router.tsx`, `api/client.ts`, `qa/features/portal/members.yaml`, `qa/specs/portal/members.spec.ts`, `qa/support/membersApi.ts`.
+
 ## 2026-12-03 — Firm invitations, members and roles on the server (MUT-306, epic MUT-298, API 1.251.0-mut306, ADR-099 amendment "invites") — targeted checks only; no QA run
 - **Why:** the Firm plan sells "owner + 5 staff"; an owner now adds their own staff with a role, changes roles and removes members.
 - **API:** `POST /v1/members/invitations` (always 202, D3; link only to the invitee, D10), `.../{invitationId}/resend|revoke`, `PATCH|DELETE /v1/members/{userId}`; `POST /v1/invitations/check|redeem` (public), `POST /v1/invitations/{invitationId}/accept|decline`. `GET /v1/members` adds `kind`, `userId`, `invitationId`, `expiresAt`, `expired` and, for the OWNER, pending invitations. `GET /v1/me` adds `invitations`. `PLAN_LIMITS.members` (firm 5), 409 `PLAN_LIMIT` `limit: members`. Mail `firm-invite` (ar/en/he).

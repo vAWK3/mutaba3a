@@ -1,0 +1,248 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import type { HostedProfile, ProfileMember } from '../../../api/client';
+import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+
+const track = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../analytics/portalAnalytics')>()), trackPortal: track }));
+
+/** MUT-1130 (MUT-298 DR1, DR7): Firm › Members, the owner's rows and actions, the bookkeeper's read-only list, the seat limit. */
+
+const firm = (role: HostedProfile['role']) => profile({ id: ORG_A, name: 'Haddad & Partners', owned: true, writerOfRecord: null, firm: true, role });
+const person = (over: Partial<ProfileMember>): ProfileMember => ({ name: 'Rana Haddad', role: 'OWNER', malafatRole: null, pending: false, you: true, kind: 'member', userId: 'u-rana', invitationId: null, expiresAt: null, ...over });
+const SAMI = person({ name: 'Sami Khoury', role: 'SUBMITTER', you: false, userId: 'u-sami' });
+const LINA = person({ name: 'Lina Nasser', role: 'BOOKKEEPER', you: false, userId: 'u-lina' });
+const PENDING = person({ name: 'maya@ledger.co', role: 'SUBMITTER', you: false, pending: true, kind: 'invitation', userId: null, invitationId: 'i-maya', expiresAt: '2026-12-10T10:00:00.000Z' });
+const OTHER_OWNER = person({ name: 'Omar Haddad', role: 'OWNER', you: false, userId: 'u-omar' });
+
+function portal(role: HostedProfile['role'], items: ProfileMember[], routes: Record<string, Handler> = {}) {
+  let list = items;
+  const stub = stubApi({
+    ...emptyProfileRoutes(),
+    'GET /v1/me': () => ok(me([firm(role)])),
+    'GET /v1/billing': () => ok({ configured: false }),
+    'GET /v1/members': () => ok({ managedInMalafat: false, items: list }),
+    ...routes,
+  });
+  return { ...renderPortal(`/p/${ORG_A}/firm`), stub, set: (next: ProfileMember[]) => (list = next) };
+}
+
+const row = (name: string) => screen.getAllByRole('listitem').find((item) => item.textContent?.includes(name)) as HTMLElement;
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+  track.mockClear();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('who gets the page', () => {
+  it('an owner has Firm in the pill and the list', async () => {
+    portal('OWNER', [person({}), SAMI]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Firm' })).toHaveAttribute('href', `/p/${ORG_A}/firm`);
+    await screen.findByText('Sami Khoury');
+    expect(row('Sami Khoury')).toBeInTheDocument();
+  });
+
+  it('a bookkeeper reads the same list with nothing to press', async () => {
+    portal('BOOKKEEPER', [person({ you: false }), LINA]);
+    await screen.findByText('Lina Nasser');
+    expect(screen.getByRole('link', { name: 'Firm' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Invite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(within(row('Lina Nasser')).getByText('Bookkeeper')).toBeInTheDocument();
+  });
+
+  it('a submitter has no Firm and goes back to Expenses', async () => {
+    const { router } = portal('SUBMITTER', []);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses`));
+    expect(screen.queryByRole('link', { name: 'Firm' })).not.toBeInTheDocument();
+  });
+
+  it('a profile where roles do not apply has no Firm', async () => {
+    const { router } = portal(null, []);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
+    expect(screen.queryByRole('link', { name: 'Firm' })).not.toBeInTheDocument();
+  });
+});
+
+describe('invite (AC1, AC2)', () => {
+  it('sends the role and answers "Invitation sent" with the pending row after', async () => {
+    const { user, stub, set } = portal('OWNER', [person({}), SAMI], {
+      'POST /v1/members/invitations': () => ok({ status: 'sent', expiresAt: '2026-12-10T10:00:00.000Z' }, 202),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Invite' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Invite' });
+    await user.type(within(drawer).getByLabelText('Email'), 'maya@ledger.co');
+    expect(within(drawer).getByRole('radio', { name: 'Submitter' })).toBeChecked();
+    set([person({}), SAMI, PENDING]);
+    await user.click(within(drawer).getByRole('button', { name: 'Send invitation' }));
+    expect(await within(drawer).findByText(/Invitation sent to .*maya@ledger\.co.* · Expires .*10/)).toBeInTheDocument();
+    expect(stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/members/invitations')?.body).toEqual({ email: 'maya@ledger.co', role: 'SUBMITTER', locale: 'en' });
+    expect(track).toHaveBeenCalledWith('member_invited', { role: 'submitter' });
+    await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+    const pending = await waitFor(() => row('maya@ledger.co'));
+    expect(within(pending).getByText(/^Invited · expires .*10/)).toBeInTheDocument();
+    expect(within(pending).getByRole('button', { name: 'Resend' })).toBeInTheDocument();
+    expect(within(pending).getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
+  });
+
+  it('refuses a malformed address before sending', async () => {
+    const { user, stub } = portal('OWNER', [person({})]);
+    await user.click(await screen.findByRole('button', { name: 'Invite' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Invite' });
+    await user.type(within(drawer).getByLabelText('Email'), 'nope');
+    await user.click(within(drawer).getByRole('button', { name: 'Send invitation' }));
+    expect(await within(drawer).findByText(/Enter an email address/)).toBeInTheDocument();
+    expect(stub.count('POST /v1/members/invitations')).toBe(0);
+  });
+
+  it('an address with a pending invitation turns Send into Resend', async () => {
+    const { user, stub } = portal('OWNER', [person({}), PENDING], {
+      'POST /v1/members/invitations/i-maya/resend': () => ok({ status: 'sent', expiresAt: '2026-12-11T10:00:00.000Z' }, 202),
+    });
+    await screen.findByText('maya@ledger.co');
+    await user.click(screen.getByRole('button', { name: 'Invite' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Invite' });
+    await user.type(within(drawer).getByLabelText('Email'), 'MAYA@ledger.co');
+    await user.click(within(drawer).getByRole('button', { name: 'Resend' }));
+    expect(await within(drawer).findByText(/Invitation sent to/)).toBeInTheDocument();
+    expect(stub.count('POST /v1/members/invitations/i-maya/resend')).toBe(1);
+    expect(stub.count('POST /v1/members/invitations')).toBe(0);
+  });
+
+  it('at 5 staff the server refuses with the plan-limit notice (409 PLAN_LIMIT members)', async () => {
+    const { user } = portal('OWNER', [person({}), SAMI, LINA], {
+      'POST /v1/members/invitations': () => fail(409, 'PLAN_LIMIT', { limit: 'members', used: 5, cap: 5 }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Invite' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Invite' });
+    await user.type(within(drawer).getByLabelText('Email'), 'more@x.ps');
+    await user.click(within(drawer).getByRole('button', { name: 'Send invitation' }));
+    const notice = await within(drawer).findByTestId('plan-limit-notice');
+    expect(notice).toHaveTextContent('Firm includes 5 members');
+    expect(notice).toHaveTextContent('Limit reached: 5 of 5');
+    expect(within(drawer).queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(notice).not.toHaveTextContent(/Upgrade/);
+  });
+
+  it('with seats already full the drawer opens on the notice, and offers Revoke an invite when one is pending', async () => {
+    const billing = { configured: true, plans: [{ plan: 'firm', limits: { businesses: 5, partners: 0, documentsPerMonth: 0, scansPerMonth: 0, members: 2 } }] };
+    const { user } = portal('OWNER', [person({}), SAMI, PENDING], { 'GET /v1/billing': () => ok(billing) });
+    await waitFor(() => expect(screen.getByTestId('seat-count')).toHaveTextContent('2 of 2'));
+    await user.click(screen.getByRole('button', { name: 'Invite' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Invite' });
+    expect(within(drawer).queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(within(drawer).getByRole('button', { name: 'Revoke an invite' })).toBeInTheDocument();
+  });
+
+  it('too many invitations says when to try again', async () => {
+    const { user } = portal('OWNER', [person({})], { 'POST /v1/members/invitations': () => fail(429, 'RATE_LIMITED', null, { 'Retry-After': '1500' }) });
+    await user.click(await screen.findByRole('button', { name: 'Invite' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Invite' });
+    await user.type(within(drawer).getByLabelText('Email'), 'a@b.ps');
+    await user.click(within(drawer).getByRole('button', { name: 'Send invitation' }));
+    expect(await within(drawer).findByText('Too many invitations. Try again in 25 minutes.')).toBeInTheDocument();
+  });
+});
+
+describe('role change (AC3)', () => {
+  it('saves at once, offers Undo, and Undo writes the old role back', async () => {
+    let current = [person({}), SAMI];
+    const { user, stub } = portal('OWNER', [], {
+      'GET /v1/members': () => ok({ managedInMalafat: false, items: current }),
+      'PATCH /v1/members/u-sami': (request) => {
+        const role = (request.body as { role: ProfileMember['role'] }).role;
+        current = current.map((item) => (item.userId === 'u-sami' ? { ...item, role } : item));
+        return ok({ userId: 'u-sami', role });
+      },
+    });
+    await screen.findByText('Sami Khoury');
+    const select = within(row('Sami Khoury')).getByRole('combobox', { name: 'Role' });
+    expect(select).toHaveValue('SUBMITTER');
+    await user.selectOptions(select, 'BOOKKEEPER');
+    expect(select).toHaveValue('BOOKKEEPER');
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    expect(stub.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ role: 'BOOKKEEPER' });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(stub.calls.filter((c) => c.method === 'PATCH').map((c) => (c.body as { role: string }).role)).toEqual(['BOOKKEEPER', 'SUBMITTER']));
+  });
+
+  it('the last owner reads "Last owner" with the role and Remove off', async () => {
+    portal('OWNER', [person({}), SAMI]);
+    await screen.findByText('Sami Khoury');
+    const own = row('Rana Haddad');
+    expect(within(own).getByText('Last owner')).toBeInTheDocument();
+    expect(within(own).getByRole('combobox', { name: 'Role' })).toBeDisabled();
+    expect(within(own).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('with a second owner neither is the last', async () => {
+    portal('OWNER', [person({}), OTHER_OWNER]);
+    await screen.findByText('Omar Haddad');
+    expect(screen.queryByText('Last owner')).not.toBeInTheDocument();
+    expect(within(row('Omar Haddad')).getByRole('combobox', { name: 'Role' })).toBeEnabled();
+  });
+
+  it('a refusal puts the role back as the server has it', async () => {
+    const { user } = portal('OWNER', [person({}), OTHER_OWNER], { 'PATCH /v1/members/u-omar': () => fail(409, 'CONFLICT', { reason: 'LAST_OWNER' }) });
+    await screen.findByText('Omar Haddad');
+    await user.selectOptions(within(row('Omar Haddad')).getByRole('combobox', { name: 'Role' }), 'SUBMITTER');
+    expect(await within(row('Omar Haddad')).findByRole('alert')).toHaveTextContent('Last owner');
+    await waitFor(() => expect(within(row('Omar Haddad')).getByRole('combobox', { name: 'Role' })).toHaveValue('OWNER'));
+  });
+});
+
+describe('remove and revoke (AC4)', () => {
+  it('asks in place, then the row is gone', async () => {
+    const { user, stub, set } = portal('OWNER', [person({}), SAMI], { 'DELETE /v1/members/u-sami': () => new Response(null, { status: 204 }) });
+    await screen.findByText('Sami Khoury');
+    await user.click(within(row('Sami Khoury')).getByRole('button', { name: 'Remove' }));
+    expect(screen.getByText('Remove Sami Khoury?')).toBeInTheDocument();
+    expect(stub.count('DELETE /v1/members/u-sami')).toBe(0);
+    set([person({})]);
+    await user.click(within(row('Sami Khoury')).getAllByRole('button', { name: 'Remove' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByText('Sami Khoury')).not.toBeInTheDocument());
+    expect(stub.count('DELETE /v1/members/u-sami')).toBe(1);
+  });
+
+  it('Cancel keeps the row', async () => {
+    const { user } = portal('OWNER', [person({}), SAMI]);
+    await screen.findByText('Sami Khoury');
+    await user.click(within(row('Sami Khoury')).getByRole('button', { name: 'Remove' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('Sami Khoury')).toBeInTheDocument();
+    expect(screen.queryByText('Remove Sami Khoury?')).not.toBeInTheDocument();
+  });
+
+  it('Revoke on a pending invitation confirms in place and withdraws it', async () => {
+    const { user, stub, set } = portal('OWNER', [person({}), PENDING], { 'POST /v1/members/invitations/i-maya/revoke': () => new Response(null, { status: 204 }) });
+    await screen.findByText('maya@ledger.co');
+    await user.click(within(row('maya@ledger.co')).getByRole('button', { name: 'Revoke' }));
+    set([person({})]);
+    await user.click(within(row('maya@ledger.co')).getAllByRole('button', { name: 'Revoke' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByText('maya@ledger.co')).not.toBeInTheDocument());
+    expect(stub.count('POST /v1/members/invitations/i-maya/revoke')).toBe(1);
+  });
+
+  it('an expired invitation says so and still offers Resend and Revoke', async () => {
+    portal('OWNER', [person({}), { ...PENDING, expired: true }]);
+    const pending = await waitFor(() => row('maya@ledger.co'));
+    expect(within(pending).getByText('Invited · expired')).toBeInTheDocument();
+    expect(within(pending).getByRole('button', { name: 'Resend' })).toBeInTheDocument();
+  });
+});
+
+describe('Arabic, first', () => {
+  it('opens in Arabic with the recommended bookkeeper label (decision pending, MUT-298 Q2)', async () => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
+    portal('OWNER', [person({}), LINA]);
+    await screen.findByText('Lina Nasser');
+    expect(screen.getByRole('link', { name: 'المكتب' })).toBeInTheDocument();
+    expect(within(row('Lina Nasser')).getByRole('combobox')).toHaveDisplayValue('مسؤول الحسابات');
+    expect(screen.getByRole('button', { name: 'دعوة' })).toBeInTheDocument();
+  });
+});
