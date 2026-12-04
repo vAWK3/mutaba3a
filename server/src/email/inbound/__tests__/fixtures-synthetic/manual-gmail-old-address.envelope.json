@@ -1,0 +1,6 @@
+{
+  "to": "receipts@inbox.mtb3a.com",
+  "from": "alice@gmail.com",
+  "expect": "DROP",
+  "note": "MUT-1257: the signed To names only the old receipts@mtb3a.com, so it is not addressed to us"
+}

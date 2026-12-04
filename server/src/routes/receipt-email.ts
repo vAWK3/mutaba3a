@@ -51,7 +51,7 @@ import { subjectKeyOf } from '../usage/subject.js';
 import { PERSON } from './security.js';
 
 /**
- * MUT-1072 (epic MUT-1067): who may forward receipts to receipts@mtb3a.com, and where each address's forwards file.
+ * MUT-1072 (epic MUT-1067): who may forward receipts to receipts@inbox.mtb3a.com, and where each address's forwards file.
  *
  *   GET    /v1/receipt-email                          the address, your senders, this month's count and cap (?profileId: one profile's)
  *   POST   /v1/receipt-email/senders                  add an address (Idempotency-Key); mails it a verification link
@@ -382,7 +382,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       tags: ['Receipts'],
       summary: 'Receipts by email: turn it off or on for your account (MUT-1141)',
       description:
-        'Off: mail to receipts@mtb3a.com from your addresses is refused and nothing is stored or filed; your addresses stay, and mail already held waits (it expires after 31 days as usual) and files again once you turn it on. ' +
+        'Off: mail to receipts@inbox.mtb3a.com from your addresses is refused and nothing is stored or filed; your addresses stay, and mail already held waits (it expires after 31 days as usual) and files again once you turn it on. ' +
         'On is the default. Idempotent: the answer is the state after the call. Needs no paid plan, so a lapsed account can always switch it off. 404 where receipts by email is off for you. Additive since 1.268.0-mut1141.',
       security: PERSON,
       request: { body: jsonBody(ReceiptEmailEnabledRequestSchema) },

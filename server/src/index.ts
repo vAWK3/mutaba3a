@@ -316,7 +316,7 @@ const app = createApp({
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
   reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },
-  // MUT-1073: receipts@mtb3a.com's intake; the task rides the read queue, on its own job route.
+  // MUT-1073: receipts@inbox.mtb3a.com's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,
     dispatcher:

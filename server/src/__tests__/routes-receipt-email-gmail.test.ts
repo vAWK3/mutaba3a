@@ -73,7 +73,7 @@ async function verifiedSender(h: Harness, p: { token: string; organizationId: st
 
 function deliver(h: Harness, name: string, messageIdHash = messageIdHashOf(`<${randomUUID()}@x>`)) {
   const raw = fixture(name);
-  const env = { ts: String(h.clock.now.getTime()), from: envelopeOf(name).from, to: 'receipts@mtb3a.com', size: String(raw.byteLength), messageIdHash };
+  const env = { ts: String(h.clock.now.getTime()), from: envelopeOf(name).from, to: 'receipts@inbox.mtb3a.com', size: String(raw.byteLength), messageIdHash };
   const headers: Record<string, string> = {
     'content-type': 'message/rfc822',
     [INBOUND_HEADERS.ts]: env.ts,
@@ -302,7 +302,7 @@ describe('MUT-1088 the log line (AC7)', () => {
     for (const name of ['gmail-confirmation-en', 'gmail-filter-forward']) {
       const id = randomUUID();
       await storage.write(inboundQuarantineKey(id), fixture(name), 'message/rfc822');
-      await processInbound(deps, { id, envelope: { from: envelopeOf(name).from, to: 'receipts@mtb3a.com' }, raw: fixture(name) });
+      await processInbound(deps, { id, envelope: { from: envelopeOf(name).from, to: 'receipts@inbox.mtb3a.com' }, raw: fixture(name) });
     }
     const events = lines.map((l) => JSON.parse(l) as Record<string, unknown>).filter((l) => l.event === 'receipt_email_received');
     expect(events.map((e) => [e.outcome, e.mode])).toEqual([

@@ -8297,6 +8297,8 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 
 **Alternatives considered:** Resend Receiving (quota shared with Malafat), SES (no AWS footprint), trusting the provider's verdict alone (gmail.com/outlook.com publish `p=none`, so a forged From passes the provider), parsing in the webhook (25 MiB in a request, lost on a crash), refusing over-cap mail (Basel chose hold).
 
+**Amendment (MUT-1257, 2026-12-04, Basel):** the address is `receipts@inbox.mtb3a.com`, not `receipts@mtb3a.com`. The apex `mtb3a.com`'s MX and SPF are Microsoft 365's (every @mtb3a.com mailbox), so decision 1's "apex MX" would have stopped them receiving: Cloudflare Email Routing runs on the subdomain `inbox` only (its own MX and SPF on `inbox.mtb3a.com`, the `receipts` rule to the `mtb3a-inbound` Worker, catch-all drop there); the apex MX/SPF are never changed. `RECEIPTS_ADDRESS` (`server/src/receipt-email/senders.ts`) drives the envelope check, the signed To/Cc rule and Gmail's `+caf_=receipts=inbox.mtb3a.com` target, so mail naming only the old address is not ours (REFUSED or NOT_ADDRESSED). `isOwnAddress` still refuses the apex and every subdomain as a sender. Runbook: `docs/operations/before-release.md` MUT-1080.
+
 ## ADR-381: Every Stored File Is Scanned for Malware Before It Can Be Served: ClamAV on Cloud Run, a 1-Minute Sweep, a Separate `scanStatus` (MUT-56, epic MUT-25; supersedes ADR-028 item 4)
 
 Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Basel; built 2026-12-03). Design brief: `.claude/designs/mut-56-attachment-malware-scan.md`.

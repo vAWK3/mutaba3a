@@ -1,10 +1,10 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=outlook.com; spf=pass smtp.mailfrom=outlook.com; dmarc=pass header.from=outlook.com
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=outlook.com; s=selector1; t=1764633600; h=from:to:subject:date:message-id; bh=eWEFVn6BXhVEQ40JUur/eVOBXlP04tpdlcInp5tkJ/4=; b=qkxS8eQcjX2p6Y4fH8T7jTlhsh/ev3DtiAxNjyBtPWxH3YkTWXMne/NUcxNawvcII0dETV9Aa5tVbT/YRQrU/l2tLiCTlpysprejM/fea3f/pTSz03yMAVSzXhHjkRJh8rNd6I+g+n8++u8whP+Pxgx0L0UMxBTt4pttNjrUMezXlYnc4UTvxJ3IGwq5wTOBcbPNgmhtEofOdaktdirwTa1+p/OL5ud3HDNQZj1TawANBashV0kCZndgDn/emM+xa8Vuy+Y63BZk6zaasLhz93ZK+Sq/m6hvFbOqwPmzUA6Vkt/HDXQ5NID+M92qEMLit0avjpNbYwPXHpUKixuJZw==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=outlook.com; s=selector1; t=1764633600; h=from:to:subject:date:message-id; bh=eWEFVn6BXhVEQ40JUur/eVOBXlP04tpdlcInp5tkJ/4=; b=HcB6Cww7aV/N0Zp8p2Jjqe2qI5A1M5Ax/BIazKQFQZdb/75r27R8rEx5H8D0xMlFtMvM8SdVhsfEBIIUfSGnunBPT5jQUG4cWY2BThKdC3kz2cnhitmNdy0ve91N9yfV/NuWIXh+MJunQaIW85fQ2n4qibTihPHGFLQZ0occe4YV+DQkGDMWgOxDw2KNybYwq7K1+eXcHcF6wOSvG+AlSncEHltxubIL9C86rU3xekZGj94fB6CRBkrF+8Hr18RbEXCywe2V2C/tYVAMt0LazRPqj543zRHo3/VJdY4qMgLL2DH6N6jrxk0Ei+6i390nGPtVtSoSxK1a9h6E62o40g==
 From: Bob <bob@outlook.com>
-To: receipts@mtb3a.com
+To: receipts@inbox.mtb3a.com
 Subject: FW: Invoice 0042
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <3da4bf8a-014c-43e6-8280-452f1925eeeb@x>
+Message-ID: <7583c24a-8a5c-47f8-8f43-f170c53f2673@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 

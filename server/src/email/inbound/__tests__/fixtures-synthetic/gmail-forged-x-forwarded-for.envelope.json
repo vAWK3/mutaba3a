@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
+  "to": "receipts@inbox.mtb3a.com",
   "from": "mallory@gmail.com",
   "expect": "DROP",
   "note": "Mallory sends through Gmail with a hand-written X-Forwarded-For: identity comes from the envelope, never the header"
