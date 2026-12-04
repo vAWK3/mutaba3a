@@ -11,7 +11,7 @@ const STAMP = '2026-10-01T09:00:00.000Z';
  */
 
 export const PROFILE = OFFICE_A;
-export const ADDRESS = 'receipts@mtb3a.com';
+export const ADDRESS = 'receipts@inbox.mtb3a.com';
 const SENDER_ID = (n: number) => `5555555${n}-5555-4555-8555-555555555555`;
 const RECEIPT_ID = (n: number) => `6666666${n}-6666-4666-8666-666666666666`;
 

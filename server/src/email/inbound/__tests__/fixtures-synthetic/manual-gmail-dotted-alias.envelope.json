@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
+  "to": "receipts@inbox.mtb3a.com",
   "from": "a.lice@gmail.com",
   "expect": "FILE MANUAL alice@gmail.com",
   "note": "Gmail ignores dots and case: normalised before the sender match"
