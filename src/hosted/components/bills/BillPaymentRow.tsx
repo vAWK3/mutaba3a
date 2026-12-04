@@ -8,6 +8,8 @@ import { formatDay } from '../../format/dates';
 import { InPlaceConfirm } from '../InPlaceConfirm';
 import { useToast } from '../Toast';
 import { billRefusal, endsAttempt } from './billApiErrors';
+import { closedMonthOf } from '../../data/closeRules';
+import { ClosedMonthNotice } from '../ClosedMonthNotice';
 
 /**
  * One payment on a bill (MUT-309, S3/S6): its number, date, method and the amount it paid on this bill. A posted
@@ -25,6 +27,7 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const reversed = payment.status === 'REVERSED';
   const amount = formatDecimal(payment.amount, currency, language);
 
@@ -32,6 +35,7 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
     setConfirming(false);
     setReason('');
     setError(null);
+    setClosedMonth(null);
   };
 
   const submit = async () => {
@@ -41,6 +45,7 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
       return;
     }
     setError(null);
+    setClosedMonth(null);
     const body = { billPaymentId: payment.billPaymentId, reason: text };
     try {
       await reverse.mutateAsync({ ...body, idempotencyKey: attempt.keyFor(body) });
@@ -50,6 +55,11 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
       onReversed();
     } catch (failure) {
       if (endsAttempt(failure)) attempt.succeeded();
+      const closed = closedMonthOf(failure);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       const refusal = billRefusal(failure, 'payment');
       setError(t(refusal.key));
       if (refusal.at === 'banner' && refusal.reread) onReread();
@@ -68,6 +78,7 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
           onCancel={cancel}
           onConfirm={() => void submit()}
         >
+          {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
           <div className="form-group">
             <label className="form-label" htmlFor={reasonId}>
               {t('hosted.bills.reverse.reason')}

@@ -33,7 +33,7 @@ const C1 = customer(0).id;
 const C2 = customer(1).id;
 const C3 = customer(2).id;
 /** MUT-424: the four destinations, each page titled with its tab's word; MUT-657: home first. */
-const DESTINATIONS = ['Home', 'Owed', 'Paid', 'Spent', 'Clients'] as const;
+const DESTINATIONS = ['Home', 'Income', 'Received', 'Spent', 'Clients'] as const;
 
 function seeded() {
   return new FakeApi({
@@ -67,10 +67,10 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Open Owed from the pill: its overview is at /owed', async () => {
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed', exact: true }).click();
+  await step('Open Income from the pill: its overview is at /owed', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   await step('The overview shows what is owed, overdue and proposed, overdue clients first', async () => {
@@ -114,7 +114,7 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const nav = page.getByRole('navigation', { name: AR.sections });
     await expect(nav.getByRole('link', { name: AR_HOSTED.destinations.clients, exact: true })).toBeVisible();
-    await nav.getByRole('link', { name: AR_HOSTED.destinations.paid, exact: true }).click();
+    await nav.getByRole('link', { name: AR_HOSTED.destinations.received, exact: true }).click();
     await page.getByRole('link', { name: new RegExp(`^${AR_HOSTED.deeper.conversions.label}`) }).click();
     await expect(page.getByRole('heading', { level: 1, name: AR_HOSTED.conversions.title })).toBeVisible();
     await attachScreenshot(page, 'portal-shell-conversions-ar');
@@ -131,19 +131,19 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
 
 /** MUT-424: [destination, its one-level-in row, the page it opens, that page's path]. */
 const ONE_LEVEL_IN = [
-  ['Owed', 'Owed', 'Owed', 'receivables'],
-  ['Paid', 'Currency conversions', 'Conversions', 'conversions'],
+  ['Income', 'Owed', 'Owed', 'receivables'],
+  ['Received', 'Currency exchange', 'Currency exchange', 'conversions'],
   ['Clients', 'Documents', 'Documents', 'documents'],
 ] as const;
 
-test('from Owed, Paid and Clients, the Owed list, Conversions and Documents are one link away, and each links back', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
+test('from Income, Received and Clients, the Owed list, Currency exchange and Documents are one link away, and each links back', { tag: '@portal.shell.one-level-in' }, async ({ page, step }) => {
   const api = seeded();
   const nav = page.getByRole('navigation', { name: 'Sections' });
   const main = page.getByRole('main');
 
-  await step('Open Owed signed in', async () => {
+  await step('Open Income signed in', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 
   for (const [destination, row, title, segment] of ONE_LEVEL_IN) {
@@ -161,12 +161,12 @@ test('from Owed, Paid and Clients, the Owed list, Conversions and Documents are 
     });
   }
 
-  await step('A deep link to the Owed list lights Owed, in Arabic too', async () => {
+  await step('A deep link to the Owed list lights Income, in Arabic too', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const arNav = page.getByRole('navigation', { name: AR.sections });
-    await expect(arNav.getByRole('link', { name: AR_HOSTED.destinations.owed, exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(main.getByRole('link', { name: AR_HOSTED.destinations.owed, exact: true })).toBeVisible();
+    await expect(arNav.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(main.getByRole('link', { name: AR_HOSTED.destinations.income, exact: true })).toBeVisible();
     await attachScreenshot(page, 'portal-shell-receivables-ar');
   });
 });
@@ -176,7 +176,7 @@ test('switching profile from You › Profiles lands on that profile’s home, an
 
   await step('Open Payments on Nour Studio', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
   });
 
   const main = page.getByRole('main');
@@ -606,7 +606,7 @@ test('the You island names the profile, opens You › Profiles lit, and a second
 
   await step('Open You again, then leave it from a tab', async () => {
     await island.click();
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Paid', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments$`));
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
@@ -662,24 +662,24 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   await step('Open Owed: the browser takes view-transition types, as the router checks them', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/owed`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     expect(await page.evaluate(() => [CSS.supports('selector(:active-view-transition-type(a))'), CSS.supports('selector(:active-view-transition-type(a)')])).toEqual([true, true]);
   });
 
   await step('Owed → the Owed list slides forward, in from the inline end', async () => {
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     expect(await lastTransition(page)).toEqual({ types: ['forward'], incoming: ['hp-vt-in-from-right'] });
   });
 
   await step('Its back link slides the other way', async () => {
-    await page.getByRole('main').getByRole('link', { name: 'Owed', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'Income', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     expect(await lastTransition(page)).toEqual({ types: ['back'], incoming: ['hp-vt-in-from-left'] });
   });
 
   await step('Tab to tab cross-fades', async () => {
-    await nav.getByRole('link', { name: 'Paid', exact: true }).click();
+    await nav.getByRole('link', { name: 'Received', exact: true }).click();
     expect(await lastTransition(page)).toEqual({ types: ['fade'], incoming: ['hp-vt-fade-in'] });
   });
 
@@ -702,7 +702,7 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await page.locator(`a[href="/p/${OFFICE_A}/receivables"]`).first().click();
     expect(await lastTransition(page)).toEqual({ types: ['forward'], incoming: ['hp-vt-in-from-left'] });
-    await page.getByRole('main').getByRole('link', { name: AR_HOSTED.destinations.owed, exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: AR_HOSTED.destinations.income, exact: true }).click();
     expect(await lastTransition(page)).toEqual({ types: ['back'], incoming: ['hp-vt-in-from-right'] });
   });
 
@@ -753,7 +753,7 @@ test('the keyboard meets Reports, Home and the four tabs, then the island, each 
   await step('Tab from the top of Payments', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const seen = [];
     for (let i = 0; i < 7; i += 1) {
@@ -762,7 +762,7 @@ test('the keyboard meets Reports, Home and the four tabs, then the island, each 
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Home', 'Owed', 'Paid', 'Spent', 'Clients', 'You · Nour Studio']);
+    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You · Nour Studio']);
     expect(seen.map((item) => item.current)).toEqual([null, null, null, 'page', null, null, null]);
   });
 

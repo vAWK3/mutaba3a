@@ -8597,3 +8597,58 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 **Provisional until the accountant answers (MUT-567):** account codes in 1405, the form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account against one per supplier, what 1419 carries for a customer with no tax number.
 
 **Consequences:** a settled 305 books its income on the invoice's date, so an invoice paid later changes an earlier export of the same period. A closed year re-exported after a late payment differs; the file is built on request, never stored (ADR-272 d6). API 1.283.0-mut1156 (description only; no schema change).
+
+## ADR-423: Templates the Accountant Writes Are Data, One Row per Version and Language (MUT-978, epic MUT-977; plan draft A; revisits ADR-174 decision 2 for this channel only)
+
+**Context.** ADR-174 d2 keeps mail templates as server-rendered code records. An accountant's message wording is theirs: they write it, change it and reuse it in ar, en and he.
+
+**Decision.** A template is a versioned row (`AccountantMessageTemplate`) with one body per version and language (`AccountantMessageTemplateBody`, tokens like `{{clientName}}`, at most 1000 characters). An edit adds a version; a send keeps the version it used. The six starters stay code data (`server/src/accountant-messages/starters.json`) and become a row when copied or used. The mail frame stays a code template (`accountant-message`) that wraps the filled text, escaped, with line breaks as the only markup: no HTML from the accountant. Bodies and filled text are never logged.
+
+**Consequences.** ADR-174 d2 still holds for every other mail. A template body is accountant-owned data that goes with the account in the purge catalog.
+
+## ADR-424: Accountant Messages Are One-Way; the Email's Reply-To Is the Accountant (MUT-978, epic MUT-977; plan draft B; uses ADR-174 decision 6)
+
+**Decision.** A client reads an accountant message and cannot answer it in the app: no reply box, no thread. The email's Reply-To is the accountant's own address (ADR-174 d6 allows it), so a reply goes to them as ordinary mail. A WhatsApp reply is not shown in MTB3A; STOP sets the mute (MUT-988). Inbound WhatsApp receipts belong to MUT-1081.
+
+**Consequences.** The product has no conversation state to moderate or retain. A later two-way channel needs its own ADR.
+
+## ADR-425: One WhatsApp Business Connection per Accountant, Shared With Inbound Receipts (MUT-978, epic MUT-977; plan draft F; MUT-987, MUT-1081)
+
+**Decision.** MUT-987 builds the Embedded Signup connection once per accountant (WABA id, phone number id, token encrypted on the CMEK pattern). MUT-1081's inbound receipts reuse it and add only the webhook subscription and the number-to-profile map. One Meta app, one signup, one webhook endpoint. The accountant pays Meta for their own messages. Behind `ACCOUNTANT_WHATSAPP`, off by default.
+
+**Consequences.** MUT-986's spike answers MUT-1081's coexistence question too. Neither ticket builds a second connection.
+
+## ADR-426: The Business-Seat Vocabulary: Income, Received, Money in, Settled, Billed, Currency Exchange; Accounting Words Only in Official Output (MUT-1201; amends ADR-379 decision 3)
+
+**Date:** 2026-12-04
+**Status:** Accepted (Basel, brainstorm of 2026-12-04).
+
+**Override log:**
+- **What changes:** (a) the nav was Home, Owed, Paid, Spent, Clients, Firm; "Owed" was a destination and Income had none (ADR-379 d3 named the nav item «المستحق» / "Owed"); (b) "Paid" and "Payments" named money arriving, though a client and the owner both "pay"; (c) a currency trade was "Conversions", the same word as showing a base currency (ADR-004).
+- **Why:** a word with no direction forces the reader to work out whose money moves. Income, the object everything hangs from, had no section.
+- **What replaces it:** the decisions below. ADR-379 d3 stands except that the nav item "Owed" is now a view inside Income.
+- **Date / who:** 2026-12-04, Basel.
+
+**Decisions:**
+1. **One rule.** Every word names a direction (in or out) and a state (earned, owed, settled), from the business owner's seat.
+2. **Income is a section.** Nav: Home, **Income**, **Received**, **Spent**, Clients, Firm. Owed is the first view inside Income (income not yet fully received). Routes keep their paths (ADR-192 E1: the phone's universal links, mail and bookmarks point at them): `/owed` is Income's overview, `/receivables` its list (tabs Open · Settled · All), `/payments` Money in, `/conversions` Currency exchange. No `/income` route (amended 2026-12-04 while building MUT-1202). The destination keys in code are `income` and `received`.
+3. **Money in.** The page title is **Money in**; its nav label is **Received** (the pair of Spent). Home's "In & out" keeps its name.
+4. **Terms.**
+
+   | Concept | English | Arabic (confirmed by Basel, 2026-12-04) | Retired |
+   |---|---|---|---|
+   | Everything earned | Income | الدخل | none |
+   | Income not yet collected | Owed | المستحق | Receivables |
+   | Money arriving, page | Money in | الداخل | Payments |
+   | Money arriving, nav and column | Received | المستلَم | Paid |
+   | Fully collected status | Settled | مسدّد | Paid |
+   | Costs | Expenses / Spent | المصاريف / المصروف | unchanged |
+   | Gross on an income row | Billed | المفوتَر | Amount (income rows only) |
+   | Currency trade | Currency exchange | صرف العملات | Conversions |
+5. **Two registers.** Official output (ledger card, statements, report PDFs, accountant exports, the uniform file) uses accounting words: Revenue (Income), Accounts receivable (Owed), Cash receipts (Money in), Expenses, Settled, Billed amount, Currency exchange. In-app help, wizards, moments, emails, push and the landing use the ordinary words above. No accounting term in marketing.
+6. **"Receipt" stays the expense receipt.** The accounting term "cash receipt" appears only in exports, never as a nav or page word.
+7. **Scope.** Portal, phone app, landing, emails and push, the Hebrew glossary and lint, in ar, en and he together. Legal text already shipped is not rewritten.
+
+**Consequences:** tickets MUT-1202 (portal), 1203 (phone), 1204 (landing, emails, push), 1205 (Hebrew glossary and lint), 1206 (exports). Arabic is confirmed; the Hebrew words are confirmed with Basel before the strings are fixed (MUT-1205). QA: only flows whose words change are re-recorded; flows that only share a string are not.
+
+**Alternatives rejected:** "Payments received" as the nav word (long on a phone's tab bar); "Receipts" for money in (collides with expense receipts); "Collected" for Settled (implies chasing); keeping Owed as a top-level destination beside Income (two sections for overlapping rows).

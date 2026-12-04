@@ -5,6 +5,7 @@ import { monthCount, monthName } from '../employees/employeeRules';
 import type { AccountantClientWithStats } from '../../api/client';
 import { ViaLinkBadge } from './DeskBadge';
 import { DeskPill } from './DeskCells';
+import { useTp } from '../../../lib/i18n/plural';
 import { useCountsLine } from './useCountsLine';
 import { edgeOf, pillOf, type DeskRow } from './deskRules';
 import type { ClientVat } from './vatPeriodRules';
@@ -42,7 +43,9 @@ function DeskListRow({ row, item, now, onContact, payslips }: { row: DeskRow; it
   const slips = payslips && row.client && row.state !== 'ended' ? monthCount(payslips.by.get(row.client.profileId)) : null;
   const edge = edgeOf(row, item, now);
   const pill = pillOf(item, now);
+  const tp = useTp();
   const counts = useCountsLine(row.client);
+  const overdueBills = row.state === 'ended' ? 0 : (row.client?.overdueBills ?? 0);
   const cantClaim = row.client?.receiptsCantClaim ?? 0;
   const openable = row.client && row.state !== 'ended' && !needsPlan(row.client);
   return (
@@ -62,6 +65,7 @@ function DeskListRow({ row, item, now, onContact, payslips }: { row: DeskRow; it
             {cantClaim > 0 && <span className="hp-desk-cant"> · {t('hosted.desk.cantClaim', { count: cantClaim })}</span>}
           </div>
         )}
+        {overdueBills > 0 && <div className="hp-desk-cant hp-desk-list-sub">{tp('hosted.desk.overdueBills', overdueBills)}</div>}
         {slips && payslips && (
           <div className="hp-muted hp-desk-list-sub">{t('hosted.desk.payslipsLine', { month: monthName(payslips.month, language), n: String(slips.done), total: String(slips.of) })}</div>
         )}

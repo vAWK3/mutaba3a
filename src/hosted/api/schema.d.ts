@@ -7061,7 +7061,7 @@ export interface paths {
         put?: never;
         /**
          * Send yourself a test of a message
-         * @description MUT-1189. The message filled for one of your readable client books, delivered to you only: in your own From your accountant list, plus push with a phone, else email (unless you turned accountant mail off). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan's monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.294.0-mut1189.
+         * @description MUT-1189. The message filled for one of your readable client books, delivered to you only: in your own From your accountant list, plus push with a phone, else email (unless you turned accountant mail off). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan's monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.296.0-mut1189.
          */
         post: {
             parameters: {
@@ -28140,7 +28140,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The profile’s stored statement reads, newest first (MUT-793)
+         * @description At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The reads */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         put?: never;
         /**
          * Upload a bank or card statement to be read into its transactions (MUT-791)
@@ -29726,7 +29776,7 @@ export interface paths {
         };
         /**
          * VAT for your accountant: on sales, on purchases and the difference, per currency (MUT-313)
-         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period. On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
+         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period, less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
          */
         get: {
             parameters: {
@@ -29779,7 +29829,7 @@ export interface paths {
         };
         /**
          * The rows behind one side of the VAT summary, in one currency (MUT-313)
-         * @description Newest first, keyset-paged. `side` output lists receivables, input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
+         * @description Newest first, keyset-paged. `side` output lists receivables and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
          */
         get: {
             parameters: {
@@ -45831,6 +45881,8 @@ export interface components {
             receiptsSince: number | null;
             /** @description MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row. */
             receiptsCantClaim: number | null;
+            /** @description MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197. */
+            overdueBills: number | null;
             /** @description MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0. */
             viaPartnerLink: boolean;
         };
@@ -46515,7 +46567,7 @@ export interface components {
                 bankTexts: boolean;
                 quietDays: boolean;
                 owed: boolean;
-                /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). On by default. Additive since 1.295.0-mut1193. */
+                /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). On by default. Additive since 1.297.0-mut1193. */
                 streak: boolean;
             };
             /** @enum {string} */
@@ -51719,6 +51771,28 @@ export interface components {
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
         };
+        StatementList: {
+            items: components["schemas"]["StatementListItem"][];
+        };
+        StatementListItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "PENDING" | "DONE" | "FAILED" | "REVIEW" | "CONFIRMED";
+            failReason: string | null;
+            pagesTotal: number | null;
+            pagesDone: number;
+            /** @enum {string|null} */
+            kind: "card" | "bank" | "unknown" | null;
+            accountTail: string | null;
+            statementDate: string | null;
+            /** @description Rows to review (read and undecided), once the read is DONE. */
+            rows: number | null;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         StatementChoicesRequest: {
             choices: {
                 rowKey: string;
@@ -52022,7 +52096,7 @@ export interface components {
         };
         VatSummaryBlock: {
             currency: components["schemas"]["Currency"];
-            /** @description VAT on sales: the VAT of the receivables posted in the period */
+            /** @description VAT on sales: the VAT of the receivables posted in the period, less the VAT of the receivable credit notes issued in it (MUT-1199) */
             outputVat: string;
             /** @description VAT on purchases: bills by issue date plus approved expenses that no bill payment posted */
             inputVat: string;
@@ -52036,8 +52110,11 @@ export interface components {
             nextCursor: string | null;
         };
         VatSummaryRow: {
-            /** @enum {string} */
-            kind: "receivable" | "bill" | "expense";
+            /**
+             * @description `credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199.
+             * @enum {string}
+             */
+            kind: "receivable" | "credit" | "bill" | "expense";
             /** Format: uuid */
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

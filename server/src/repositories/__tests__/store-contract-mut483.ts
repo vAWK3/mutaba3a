@@ -89,6 +89,31 @@ export function describeLedgerStoreMut483Contract(name: string, makeStore: () =>
       expect(Object.keys(all.payments[0]!).sort()).toEqual(PAYMENT_FIELDS);
     });
 
+    it('creditsIn reads the credits that take VAT off a live receivable by their effective date, with the receivable fields (MUT-1199)', async () => {
+      const store = await makeStore();
+      const make = async () => {
+        const o = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+        const person = (await store.users.create({ email: `n-${unique()}@firm.ps`, displayName: 'Nour', passwordHash: null, locale: 'en', personal: { name: 'Personal', slug: `p-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) })).user.id;
+        const c = await store.customers.create({ organizationId: o.id, name: 'Haddad', email: null, phone: null, notes: null, vatTreatment: 'EXEMPT' }, at(1));
+        const owed = await store.receivables.createAdjustment({ organizationId: o.id, customerId: c.id, projectId: null, currency: 'ILS', netMinor: 100_000n, vatMinor: 17_000n, grossMinor: 117_000n, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1700, title: 'Fee', dueDate: '2026-12-01', postingDate: '2026-10-01', postedAt: at(2), createdByUserId: person, requestId: null }, at(2));
+        return { o, c, owed };
+      };
+      const credit = (organizationId: string, receivableId: string, effectiveDate: string, vatMinor: bigint) =>
+        store.receivables.credit(organizationId, receivableId, { amountMinor: 2_000n + vatMinor, netMinor: 2_000n, vatMinor, reason: 'Discount', reasonCode: 'DISCOUNT', effectiveDate, requestId: null }, at(3));
+      const a = await make();
+      const b = await make();
+      const inside = (await credit(a.o.id, a.owed.id, '2026-10-20', 340n))!.credit;
+      await credit(a.o.id, a.owed.id, '2026-10-31', 0n);
+      await credit(a.o.id, a.owed.id, '2026-11-05', 340n);
+      await credit(b.o.id, b.owed.id, '2026-10-20', 340n);
+      const got = await store.receivables.creditsIn(a.o.id, '2026-10-01', '2026-10-31');
+      expect(got).toHaveLength(1);
+      expect(got[0]!.credit).toMatchObject({ id: inside.id, netMinor: 2_000n, vatMinor: 340n, amountMinor: 2_340n, effectiveDate: '2026-10-20' });
+      expect(got[0]!.receivable).toEqual({ id: a.owed.id, currency: 'ILS', title: 'Fee', customerId: a.c.id, projectId: null });
+      expect((await store.receivables.creditsIn(a.o.id, '2026-11-01', '2026-11-30')).map((x) => x.credit.effectiveDate)).toEqual(['2026-11-05']);
+      expect(await store.receivables.creditsIn(a.o.id, '2026-01-01', '2026-01-31')).toEqual([]);
+    });
+
     it('?currency narrows receivables, credits and payments to that currency', async () => {
       const store = await makeStore();
       const f = await firm(store);

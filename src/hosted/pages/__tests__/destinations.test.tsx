@@ -5,7 +5,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { CUSTOMERS, page } from './fixtures';
 
 /**
- * MUT-424: four destinations (Owed, Paid, Spent, Clients), everything else one level in with a way back. MUT-657: home
+ * MUT-424: four destinations (Income, Received, Spent, Clients; MUT-1202 renamed Owed and Paid), everything else one level in with a way back. MUT-657: home
  * is the pill's first item, at the bare profile path; Owed's overview moved to `/owed`.
  */
 
@@ -46,14 +46,14 @@ describe('the shell (the floating pill, MUT-426)', () => {
   it('shows home, then the four destinations, in order', async () => {
     portal(`/p/${ORG_A}`);
     const nav = await sections();
-    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Owed', 'Paid', 'Spent', 'Clients']);
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Income', 'Received', 'Spent', 'Clients']);
     expect(lit(nav)).toEqual(['Home']);
   });
 
   it.each([
-    ['owed', 'Owed'],
-    ['receivables', 'Owed'],
-    ['conversions', 'Paid'],
+    ['owed', 'Income'],
+    ['receivables', 'Income'],
+    ['conversions', 'Received'],
     ['expenses/groups', 'Spent'],
     ['documents', 'Clients'],
   ])('lights the destination a page one level in belongs to (/%s → %s)', async (segment, destination) => {
@@ -74,15 +74,15 @@ describe('the shell (the floating pill, MUT-426)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     portal(`/p/${ORG_A}`);
     const nav = await screen.findByRole('navigation', { name: 'الأقسام' });
-    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['الرئيسية', 'المستحق', 'المدفوع', 'المصروف', 'العملاء']);
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'العملاء']);
   });
 });
 
 describe('destination pages', () => {
   it.each([
     ['', 'Home'],
-    ['/owed', 'Owed'],
-    ['/payments', 'Paid'],
+    ['/owed', 'Income'],
+    ['/payments', 'Money in'],
     ['/expenses', 'Spent'],
     ['/expenses/groups', 'Spent'],
     ['/clients', 'Clients'],
@@ -92,8 +92,8 @@ describe('destination pages', () => {
   });
 
   it.each([
-    ['/owed', 'More in Owed', 'Owed', '/receivables'],
-    ['/payments', 'More in Paid', 'Currency conversions', '/conversions'],
+    ['/owed', 'More in Income', 'Owed', '/receivables'],
+    ['/payments', 'More in Received', 'Currency exchange', '/conversions'],
     ['/clients', 'More in Clients', 'Documents', '/documents'],
   ])('/p/:id%s links one level in', async (suffix, navName, row, target) => {
     const { user, router } = portal(`/p/${ORG_A}${suffix}`);
@@ -111,8 +111,8 @@ describe('destination pages', () => {
 
 describe('one level in, and back', () => {
   it.each([
-    ['/receivables', 'Owed', 'Owed', '/owed'],
-    ['/conversions', 'Conversions', 'Paid', '/payments'],
+    ['/receivables', 'Owed', 'Income', '/owed'],
+    ['/conversions', 'Currency exchange', 'Received', '/payments'],
     ['/documents', 'Documents', 'Clients', '/clients'],
   ])('%s keeps its own name and links back to its destination', async (suffix, title, back, target) => {
     const { user, router } = portal(`/p/${ORG_A}${suffix}`);
@@ -137,7 +137,7 @@ describe('one level in, and back', () => {
 describe('the old Owed address', () => {
   it('sends a bare ?currency= to Owed, keeping the shell keys and replacing the history entry', async () => {
     const { router, history } = portal(`/p/${ORG_A}?currency=USD&billing=true`);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Owed' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Income' })).toBeInTheDocument();
     const { pathname, search } = router.state.location;
     expect(pathname).toBe(`/p/${ORG_A}/owed`);
     expect(search).toMatchObject({ currency: 'USD', billing: true });

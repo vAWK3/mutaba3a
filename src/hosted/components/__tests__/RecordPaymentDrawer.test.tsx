@@ -132,7 +132,7 @@ describe('RecordPaymentDrawer (MUT-133)', () => {
     const { onSettled, user } = renderDrawer();
     const amount = await screen.findByLabelText('Amount (ILS)');
     expect(amount).toHaveValue('5000.00');
-    expect(amountLine()).toHaveTextContent('Paid in full');
+    expect(amountLine()).toHaveTextContent('Received in full');
     await user.click(save());
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
     const post = api.calls.find((c) => c.method === 'POST')!;
@@ -219,10 +219,10 @@ describe('RecordPaymentDrawer (MUT-133)', () => {
     expect(save()).toBeDisabled();
   });
 
-  it('says a date is required, not that it is in the future, when Paid on is cleared (review #5)', async () => {
+  it('says a date is required, not that it is in the future, when Received on is cleared (review #5)', async () => {
     const api = stub();
     const { user } = renderDrawer();
-    await user.clear(await screen.findByLabelText('Paid on'));
+    await user.clear(await screen.findByLabelText('Received on'));
     await user.click(save());
     expect(await screen.findByText('Choose a date')).toBeInTheDocument();
     expect(api.count('POST', `/v1/receivables/${R}/settle`)).toBe(0);
