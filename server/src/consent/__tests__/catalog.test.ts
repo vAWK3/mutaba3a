@@ -8,10 +8,21 @@ import { answerableVersions, catalogProblems, CONSENT_CATALOG, consentEntry, par
 const clone = () => structuredClone(CONSENT_CATALOG) as unknown as { version: string; consents: Array<Record<string, unknown> & { strings: Record<string, unknown> }> };
 
 describe('the consent catalog', () => {
-  it('holds usage_analytics v2 (history [1], person) and notifications_desk v1 (device)', () => {
+  it('holds usage_analytics v2 (history [1], person), notifications_desk v1 and notifications_reminders v1 (device)', () => {
     expect(catalogProblems(CONSENT_CATALOG)).toEqual([]);
     expect(consentEntry('usage_analytics')).toMatchObject({ version: 2, history: [1], scope: 'person', surfaces: ['ios', 'android', 'portal'], reask: { accepted: 'never', declinedOlderVersion: 'once' } });
     expect(consentEntry('notifications_desk')).toMatchObject({ version: 1, history: [], scope: 'device', permission: 'notifications', surfaces: ['ios', 'android'] });
+    // MUT-1237: the reminders ask (MUT-606) is the same device-scope model, its own strings, the same notifications art.
+    expect(consentEntry('notifications_reminders')).toMatchObject({
+      version: 1,
+      history: [],
+      scope: 'device',
+      permission: 'notifications',
+      surfaces: ['ios', 'android'],
+      illustration: 'consent_notifications',
+      strings: { title: 'reminders.title', accept: 'reminders.accept', decline: 'reminders.decline' },
+      reask: { accepted: 'never', declinedOlderVersion: 'never' },
+    });
     expect(personConsents().map((c) => c.id)).toEqual(['usage_analytics']);
     expect(answerableVersions(consentEntry('usage_analytics')!)).toEqual([2, 1]);
     expect(consentEntry('nope')).toBeNull();

@@ -28,10 +28,12 @@ describe('checkedEntry', () => {
     expect(() => checkedEntry('usage_analytics', { ...answer, version: 3 })).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED' }));
     expect(() => checkedEntry('notifications_desk', { ...answer, version: 1, surface: 'portal' })).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED' }));
     expect(() => checkedEntry('notifications_desk', { ...answer, version: 1, source: 'legacy' })).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED' }));
+    expect(() => checkedEntry('notifications_reminders', { ...answer, version: 1, surface: 'portal' })).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED' }));
   });
   it('takes the current version and an older one in history', () => {
     expect(checkedEntry('usage_analytics', answer).id).toBe('usage_analytics');
     expect(checkedEntry('usage_analytics', { ...answer, version: 1, source: 'legacy' }).id).toBe('usage_analytics');
+    expect(checkedEntry('notifications_reminders', { ...answer, version: 1, surface: 'android' }).id).toBe('notifications_reminders');
   });
 });
 
@@ -47,6 +49,8 @@ describe('operatorConsentRows', () => {
       'usage_analytics v1 portal',
       'notifications_desk v1 ios',
       'notifications_desk v1 android',
+      'notifications_reminders v1 ios',
+      'notifications_reminders v1 android',
     ]);
     expect(rows.find((r) => r.version === 2)?.current).toBe(true);
     expect(rows.find((r) => r.version === 1 && r.consentId === 'usage_analytics')?.current).toBe(false);

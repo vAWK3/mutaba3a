@@ -9,6 +9,7 @@ import { get, harness, json, operator, passwordSignIn, person, read, withSession
  */
 const USAGE = '/v1/me/consents/usage_analytics';
 const DESK = '/v1/me/consents/notifications_desk';
+const REMINDERS = '/v1/me/consents/notifications_reminders';
 
 const put = (h: Harness, path: string, token: string, body: unknown, extra: Record<string, string> = {}) => h.app.request(path, json(body, { ...withSession(token), ...extra }, 'PUT'));
 const usageState = async (h: Harness, token: string): Promise<Loose> => (await read(await get(h, '/v1/me/consents', token))).consents.find((c: Loose) => c.id === 'usage_analytics');
@@ -106,6 +107,21 @@ describe('GET /v1/me/consents and PUT /v1/me/consents/{consentId} (MUT-1112)', (
     expect((await read(await get(h, '/v1/me/consents', p.token))).consents.map((c: Loose) => c.id)).toEqual(['usage_analytics']);
   });
 
+  it('MUT-1237: the reminders ask counts like the desk ask, under its own id, and stores nothing about the person', async () => {
+    const h = harness();
+    const p = await signedIn(h);
+    const first = await put(h, REMINDERS, p.token, prompt(1, 'no'), { 'idempotency-key': 'reminders-ask-0001' });
+    expect(first.status).toBe(202);
+    expect(await read(first)).toEqual({ id: 'notifications_reminders', counted: true });
+    await put(h, REMINDERS, p.token, prompt(1, 'yes', 'android'), { 'idempotency-key': 'reminders-ask-0002' });
+    expect((await put(h, REMINDERS, p.token, prompt(1, 'yes', 'portal'), { 'idempotency-key': 'reminders-ask-0003' })).status).toBe(422);
+    expect(await counts(h)).toEqual([
+      { consentId: 'notifications_reminders', version: 1, surface: 'android', choice: 'yes', count: 1 },
+      { consentId: 'notifications_reminders', version: 1, surface: 'ios', choice: 'no', count: 1 },
+    ]);
+    expect(await h.store.consents.answersOf(p.id)).toEqual([]);
+  });
+
   it('404s an unknown consent and 422s a bad version, surface, source or body', async () => {
     const h = harness();
     const p = await signedIn(h);
@@ -146,6 +162,7 @@ describe('GET /v1/operator/consents (MUT-1112)', () => {
     expect(body.minShown).toBe(5);
     expect(body.rows.find((r: Loose) => r.consentId === 'usage_analytics' && r.version === 2 && r.surface === 'ios')).toEqual({ consentId: 'usage_analytics', version: 2, current: true, surface: 'ios', yes: 6, no: 9, yesRate: 0.4 });
     expect(body.rows.find((r: Loose) => r.consentId === 'usage_analytics' && r.version === 1 && r.surface === 'ios')).toMatchObject({ current: false, yes: null, no: null, yesRate: null });
-    expect(body.rows).toHaveLength(8);
+    // usage v2 and v1 on 3 surfaces, notifications_desk and notifications_reminders (MUT-1237) on 2 each.
+    expect(body.rows).toHaveLength(10);
   });
 });
