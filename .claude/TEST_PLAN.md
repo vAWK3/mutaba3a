@@ -5663,3 +5663,14 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/__tests__/routes-consents.test.ts`: 202 `{id, counted}`, anonymous counts under its own id, nothing stored about the person, 422 on the portal; the operator table has 10 rows.
 - `scripts/__tests__/consent-catalog.test.ts`: catalog 1.1.0 pinned (the phone's copy, `assets/consent/catalog.json`, carries the same sha256 in `consent_catalog_test.dart`).
 - Phone: `test/presentation/reminders/reminder_ask_test.dart`; release-qa `ios.reminders.permission` (`integration_test/qa/reminders_permission_*`).
+
+## MUT-1253 — the AI reading agreement (consent `receipt_ai`) before AI receipt reading turns on (2026-12-04)
+- `server/src/consent/__tests__/catalog.test.ts`: `receipt_ai` v1 (person; ios, android, portal; `receiptAi.*` title, three points, accept, decline; no art); plain `points` instead of or beside the lists; `taken`/`notTaken` go together; something to read; 1–4 points; unknown string key; optional art and motif.
+- `server/src/consent/__tests__/view.test.ts`: `consentStatesOf` lists `receipt_ai` after `usage_analytics`; three operator rows; `acceptedCurrent` is a yes under the current version only (a no, another consent, an unknown id, an older version's yes are not).
+- `server/src/__tests__/routes-consents.test.ts`: `receipt_ai` in GET /v1/me/consents and /v1/me; a yes kept with the account (version, source, surface, time); the operator table has 13 rows.
+- `server/src/__tests__/receipt-ai-opt-in.test.ts`: 409 AI_AGREEMENT_REQUIRED without an answer (nothing recorded, no audit) and after a no; from the offer too, with no read and no backfill claimed until the yes, then `readFirst` and the backfill run; turning off never needs it; no plan stays 403 PLAN_REQUIRED. The other opt-in tests agree first.
+- `server/src/__tests__/routes-receipt-ai-read.test.ts`: the readFirst/backfill flow agrees first.
+- `scripts/__tests__/consent-catalog.test.ts`: catalog 1.2.0 pinned (phone `consent_catalog_test.dart` carries the same sha256); lists 3–4, points ≤ 4, something to read, ids unique.
+- `src/hosted/components/__tests__/ReceiptAiSwitchRow.test.tsx`: agreed → on without the sheet; never agreed → the sheet with the three points, Agree records `settings` then turns on and caches the yes; Not now sends nothing; off never asks; a 409 AI_AGREEMENT_REQUIRED reopens the sheet; a failed agreement says so and stays off; Arabic sheet; Hebrew strings verbatim.
+- `src/hosted/pages/__tests__/Receipts.test.tsx`: the offer's Read asks first, Agree records `prompt` then reads `readFirst`; the sheet's Not now sends nothing and keeps the offer.
+- Release-QA (portal, stubbed API): `portal.receipts.ai-agreement`, `ai-agreement-not-now`, `ai-turn-off` (new); `ai-opt-in-fills` and `ai-switch` seed an agreed person. All five passed once (Playwright, 1 worker, 2026-12-04).

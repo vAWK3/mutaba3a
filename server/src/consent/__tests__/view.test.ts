@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { ConsentCountRecord } from '../../repositories/ports.js';
-import { checkedEntry, CONSENT_COUNT_MIN_SHOWN, consentStatesOf, operatorConsentRows } from '../view.js';
+import { acceptedCurrent, checkedEntry, CONSENT_COUNT_MIN_SHOWN, consentStatesOf, operatorConsentRows } from '../view.js';
+import { CONSENT_CATALOG } from '../catalog.js';
 
 /** MUT-1112 AC3, AC6, AC7, AC9 (ADR-386): the person's consent states, the answer checks and the operator's table. */
 const count = (consentId: string, version: number, surface: ConsentCountRecord['surface'], choice: 'yes' | 'no', n: number): ConsentCountRecord => ({ consentId, version, surface, choice, count: n });
 
 describe('consentStatesOf', () => {
   it('lists every person-scope consent, asking when never answered', () => {
-    expect(consentStatesOf([])).toEqual([{ id: 'usage_analytics', version: 2, answer: null, ask: true }]);
+    expect(consentStatesOf([])).toEqual([
+      { id: 'usage_analytics', version: 2, answer: null, ask: true },
+      { id: 'receipt_ai', version: 1, answer: null, ask: true },
+    ]);
   });
 
   it('asks a legacy v1 no once, and never a yes', () => {
     const at = new Date('2026-12-03T10:00:00Z');
     const base = { userId: 'u', consentId: 'usage_analytics', surface: 'ios' as const, answeredAt: at };
-    expect(consentStatesOf([{ ...base, version: 1, choice: 'no', source: 'legacy' }])).toEqual([{ id: 'usage_analytics', version: 2, answer: { version: 1, choice: 'no', answeredAt: at.toISOString() }, ask: true }]);
+    expect(consentStatesOf([{ ...base, version: 1, choice: 'no', source: 'legacy' }])[0]).toEqual({ id: 'usage_analytics', version: 2, answer: { version: 1, choice: 'no', answeredAt: at.toISOString() }, ask: true });
     expect(consentStatesOf([{ ...base, version: 1, choice: 'yes', source: 'prompt' }])[0]!.ask).toBe(false);
     expect(consentStatesOf([{ ...base, version: 1, choice: 'no', source: 'settings' }])[0]!.ask).toBe(false);
   });
@@ -51,6 +55,9 @@ describe('operatorConsentRows', () => {
       'notifications_desk v1 android',
       'notifications_reminders v1 ios',
       'notifications_reminders v1 android',
+      'receipt_ai v1 ios',
+      'receipt_ai v1 android',
+      'receipt_ai v1 portal',
     ]);
     expect(rows.find((r) => r.version === 2)?.current).toBe(true);
     expect(rows.find((r) => r.version === 1 && r.consentId === 'usage_analytics')?.current).toBe(false);
@@ -68,5 +75,24 @@ describe('operatorConsentRows', () => {
     expect(v1Portal).toMatchObject({ yes: null, no: 40, yesRate: null });
     expect(rows.find((r) => r.version === 2 && r.surface === 'android')).toMatchObject({ yes: 5, no: 5, yesRate: 0.5 });
     expect(rows.find((r) => r.version === 2 && r.surface === 'portal')).toMatchObject({ yes: null, no: null, yesRate: null });
+  });
+});
+
+describe('acceptedCurrent (MUT-1253)', () => {
+  const at = new Date('2026-12-04T10:00:00Z');
+  const yes = (version: number) => ({ userId: 'u', consentId: 'receipt_ai', version, choice: 'yes' as const, source: 'settings' as const, surface: 'portal' as const, answeredAt: at });
+  const bumped = { ...CONSENT_CATALOG, consents: CONSENT_CATALOG.consents.map((c) => (c.id === 'receipt_ai' ? { ...c, version: 2, history: [1] } : c)) };
+
+  it('is a yes under the consent’s current version, nothing else', () => {
+    expect(acceptedCurrent([], 'receipt_ai')).toBe(false);
+    expect(acceptedCurrent([yes(1)], 'receipt_ai')).toBe(true);
+    expect(acceptedCurrent([{ ...yes(1), choice: 'no' }], 'receipt_ai')).toBe(false);
+    expect(acceptedCurrent([{ ...yes(1), consentId: 'usage_analytics' }], 'receipt_ai')).toBe(false);
+    expect(acceptedCurrent([yes(1)], 'nope')).toBe(false);
+  });
+
+  it('a yes under an older version is not enough once the agreement changes', () => {
+    expect(acceptedCurrent([yes(1)], 'receipt_ai', bumped)).toBe(false);
+    expect(acceptedCurrent([yes(2)], 'receipt_ai', bumped)).toBe(true);
   });
 });

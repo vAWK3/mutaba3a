@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "consents": [
     {
       "id": "usage_analytics",
@@ -51,6 +51,20 @@
         "notTaken": ["reminders.notTaken1", "reminders.notTaken2", "reminders.notTaken3"],
         "accept": "reminders.accept",
         "decline": "reminders.decline"
+      },
+      "reask": { "accepted": "never", "declinedOlderVersion": "never" }
+    },
+    {
+      "id": "receipt_ai",
+      "version": 1,
+      "history": [],
+      "scope": "person",
+      "surfaces": ["ios", "android", "portal"],
+      "strings": {
+        "title": "receiptAi.title",
+        "points": ["receiptAi.point1", "receiptAi.point2", "receiptAi.point3"],
+        "accept": "receiptAi.accept",
+        "decline": "receiptAi.decline"
       },
       "reask": { "accepted": "never", "declinedOlderVersion": "never" }
     }

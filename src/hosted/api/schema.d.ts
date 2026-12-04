@@ -40319,7 +40319,7 @@ export interface paths {
         get?: never;
         /**
          * Answer a consent (MUT-1112)
-         * @description Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`, `notifications_reminders`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112.
+         * @description Person scope (`usage_analytics`, `receipt_ai`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`, `notifications_reminders`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112.
          */
         put: {
             parameters: {
@@ -40421,7 +40421,7 @@ export interface paths {
         get?: never;
         /**
          * Turn AI receipt reading on or off (MUT-1013)
-         * @description On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+         * @description On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
          */
         put: {
             parameters: {
@@ -40465,6 +40465,15 @@ export interface paths {
                 };
                 /** @description NOT_FOUND: AI reading is off here, or `readFirst` is not your To-review receipt */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description AI_AGREEMENT_REQUIRED: no yes to the current `receipt_ai` agreement (MUT-1253) */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };

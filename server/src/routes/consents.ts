@@ -68,7 +68,7 @@ export function consentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Sessions'],
       summary: 'Answer a consent (MUT-1112)',
       description:
-        'Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. ' +
+        'Person scope (`usage_analytics`, `receipt_ai`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. ' +
         '`source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. ' +
         'Repeating the same answer changes nothing, so no Idempotency-Key. ' +
         'Device scope (`notifications_desk`, `notifications_reminders`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. ' +
