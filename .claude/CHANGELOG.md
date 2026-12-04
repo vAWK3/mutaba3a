@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-04 — API image build gets a 4 GB heap for tsc
+**Why:** the api 0.26.0 image build ran out of memory in `npm run build` (tsc at Node's default ~2 GB heap).
+- `server/Dockerfile`: the builder's `npm run build` runs with `NODE_OPTIONS=--max-old-space-size=4096`.
+
 ## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
 **Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.
 - `server/infrastructure/terraform/variables.tf`, `main.tf`: `reminders` (bool, default false) sets `REMINDERS_ENABLED=true` on the API. Production sets `reminders = true`; `daily_checkin` stays off.
