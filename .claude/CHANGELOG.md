@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-04 — Pilot end on the portal: Home line, recap card, Choose a plan (MUT-1106, epic MUT-1101)
+**Why:** the portal half of the pilot's last month (ADR-388), behind the server's PILOT_END (no `pilotRecap` key = nothing shows). Portal only; no API or schema change.
+- Home line (`PilotEndLine.tsx`, in `LandingNotices`): from 30 days "Pilot · ends <date>" with Choose a plan, butter from 7 days, "tomorrow"/"today" on the last days, "Pilot ended · Starter on <date>" in the grace; Hide for 3 days (this device, `localStorage`) except in the last 3 days and the grace. A co-owner sees the date and "Managed by <creator>" (read from /v1/me; no pay button).
+- Billing panel: recap card (`PilotRecapCard.tsx`: transactions, allocation numbers, hours rounded down, only non-zero lines, nothing when nothing was counted; after the end also what Starter drops and "Nothing is deleted."), a Choose a plan button, and the grace headline (`billingView.ts` `pilotEnded.grace`).
+- Choose a plan opens the Subscribe step on the granted plan, Yearly with the pilot offer; `plansOnOffer` keeps a pilot's (or its grace's) granted plan on offer. `?pilot_mail=<stage>` lands on Billing and counts `pilot_end_mail_opened`; mail links with `&step=subscribe` open the same step.
+- Events (contract 2.29.0): `pilot_end_mail_opened`, `pilot_recap_viewed` (`place: panel`), `pilot_checkout_started`, `pilot_converted` (once, from what the Continue remembered in `sessionStorage`). `pilot_dropped_to_starter` is not sent: the server has no first-seen field yet.
+- Copy ar/en/he (`hosted.billing.pilotEnd.*`). Tests: `data/__tests__/pilotEnd.test.ts`, `components/__tests__/PilotEnd.test.tsx`; QA `portal.pilot.pilot-end-banner|pilot-recap|pilot-checkout-entry|pilot-co-owner|pilot-grace` (stubbed API, `qa/specs/portal/pilot-end.spec.ts`).
+
 ## 2026-12-04 — Payroll release checklist (MUT-1000, epic MUT-989)
 **Why:** the last ticket of the epic: everything Basel needs to turn `PAYROLL` on. Docs only, no code change; the flag stays off.
 - `docs/operations/before-release.md`: one MUT-1000 checklist (migrations, `PAYROLL_PII_KEY`, retention job and the 7-year figure for Basel to confirm, flip and back-out, Hebrew review, QA ids). Terraform comments no longer say a ticket turns the flag on.

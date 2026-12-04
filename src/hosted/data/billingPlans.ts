@@ -4,6 +4,7 @@ import type { Language } from '../../lib/i18n/types';
 import type { BillingAddress, BillingOverview, BillingPlan } from '../api/client';
 import { formatMinor } from '../components/billingText';
 import { planLaunchOf } from './billingView';
+import { billingPilotEndedOf, billingPilotOf } from './pilot';
 import { countryName } from './countries';
 
 /**
@@ -46,7 +47,9 @@ export function addressOf(draft: AddressDraft): BillingAddress | null {
 
 /** The plans on sale less the person's current one (the plan they're on isn't offered), each sellable somewhere. */
 export function plansOnOffer(billing: BillingOverview | undefined): BillingPlan[] {
-  return (billing?.plans ?? []).filter((p) => p.plan !== billing?.currentPlan && (p.catalog.ILS !== null || p.catalog.USD !== null));
+  // MUT-1106: a pilot's (or its grace's) current plan is the grant's, not one the person pays for, so it stays on offer.
+  const granted = billing !== undefined && (billingPilotOf(billing) !== null || billingPilotEndedOf(billing) !== null);
+  return (billing?.plans ?? []).filter((p) => (granted || p.plan !== billing?.currentPlan) && (p.catalog.ILS !== null || p.catalog.USD !== null));
 }
 
 /** A plan's monthly price: both currencies before a country is known; after, its currency, with "+ VAT" in Israel. */

@@ -7,7 +7,7 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage, useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import type { Language } from '../../lib/i18n/types';
-import { trackPortal } from '../analytics/portalAnalytics';
+import { pilotCohortOf, trackPilotEvent, trackPortal } from '../analytics/portalAnalytics';
 import { ApiError, apiErrorReason, type BillingOverview, type BillingYearlySwitch, type PauseEndResult, type PlanChangeResult, type YearlySwitchResult } from '../api/client';
 import {
   assertStripeUrl,
@@ -76,7 +76,9 @@ import { BillingAddressFields, PlanRow } from './BillingPlanPicker';
 import { addressOf, draftOf, EMPTY_ADDRESS, plansOnOffer, priceLinesOf, savedAddressOf, useOfferLine, vatRateOf, type AddressDraft, type BillingPlan, type PlanName } from '../data/billingPlans';
 import { PriceLinesCard } from './PriceLinesCard';
 import { ContinueFreeOnStarter, PickActiveBusiness, StarterBilling } from './StarterPlan';
-import { billingPilotOf } from '../data/pilot';
+import { billingPilotEndedOf, billingPilotOf } from '../data/pilot';
+import { coOwnedPilotOf, nextDayOf, parsePilotMail, pilotEndOn, pilotEventContext, pilotRecapOf, pilotTierOf, rememberPilotCheckout, takePilotCheckout, type PilotMailStage } from '../data/pilotEnd';
+import { PilotRecapCard } from './PilotRecapCard';
 import { usageLinesOf } from '../data/usageLines';
 import { PilotBilling } from './PilotBilling';
 import { Scene } from './Scene';
@@ -104,6 +106,8 @@ export interface BillingDrawerProps {
   portalReturned?: boolean;
   /** MUT-533 (D5): back from its card form (`?portal=card`): pay the past-due invoice on the new card, once. */
   cardUpdated?: boolean;
+  /** MUT-1106: the pilot-end mail (or the operator's WhatsApp link) that opened the portal, `?pilot_mail=<stage>`. */
+  pilotMail?: string;
   /** `replace`: the new step takes this one's history entry (the welcome never comes back on Back). */
   onStep: (step: 'subscribe' | 'switch' | 'cancel' | 'change' | undefined, replace?: boolean) => void;
   onClose: () => void;
@@ -116,13 +120,17 @@ type Failure = 'needsHelp' | 'alreadySubscribed' | 'tooMany' | 'changed' | 'sess
 type Awaiting = 'pause' | 'noPause' | 'cancel' | 'noCancel';
 
 /** One drawer frame for every state: switching loading → content, or status → Subscribe, swaps its body, never the frame. */
-export function BillingDrawer({ step, wantedPlan, checkout, portalReturned = false, cardUpdated = false, onStep, onClose }: BillingDrawerProps) {
+export function BillingDrawer({ step, wantedPlan, checkout, portalReturned = false, cardUpdated = false, pilotMail, onStep, onClose }: BillingDrawerProps) {
   const t = useT();
   const billing = useQuery(billingQuery);
   const phase = useCheckoutReturn(checkout, billing.data);
   usePortalReturn(portalReturned, billing.data);
   useCardRetryOnReturn(cardUpdated);
-  const subscribe = useSubscribeForm(billing.data, wantedPlan);
+  usePilotMailLanding(pilotMail, billing.data);
+  usePilotConverted(phase);
+  // MUT-1106: a pilot tester's mail or button opens the plan they were granted, not the smallest that fits.
+  const pilotPlan = billing.data && billingPilotOf(billing.data) ? pilotTierOf(billing.data) : billing.data && billingPilotEndedOf(billing.data) ? pilotTierOf(billing.data) : null;
+  const subscribe = useSubscribeForm(billing.data, wantedPlan ?? pilotPlan ?? undefined);
   const subscribing = step === 'subscribe' && billing.data !== undefined;
   const welcome = useTrialWelcome(step === 'welcome', billing.data, onStep, onClose);
   const welcomeTitle = step === 'welcome' && (billing.isPending || welcome.open);
@@ -359,6 +367,32 @@ function usePollBilling(active: boolean, giveUp: () => void): void {
 }
 
 /** Eng review D4: after Checkout, poll until the webhook has mirrored a paid subscription. */
+/**
+ * MUT-1106 (contract 2.29.0): the portal opened from a pilot-end mail or the operator's WhatsApp link: once per page
+ * view, with the stage the link names and the cohort from the billing read (a person with no pilot sends nothing).
+ */
+function usePilotMailLanding(raw: string | undefined, billing: BillingOverview | undefined): void {
+  const sent = useRef(false);
+  const stage: PilotMailStage | undefined = parsePilotMail(raw);
+  useEffect(() => {
+    if (sent.current || !stage || !billing) return;
+    const context = pilotEventContext(billing);
+    sent.current = true;
+    trackPilotEvent('pilot_end_mail_opened', { stage, cohort: context?.cohort ?? pilotCohortOf(null) });
+  }, [stage, billing]);
+}
+
+/** MUT-1106: the Checkout's return confirmed the plan: `pilot_converted` once, from what the start remembered. */
+function usePilotConverted(phase: Phase): void {
+  const sent = useRef(false);
+  useEffect(() => {
+    if (phase !== 'done' || sent.current) return;
+    sent.current = true;
+    const memory = takePilotCheckout();
+    if (memory) trackPilotEvent('pilot_converted', { ...memory });
+  }, [phase]);
+}
+
 function useCheckoutReturn(checkout: BillingDrawerProps['checkout'], billing: BillingOverview | undefined): Phase {
   const [phase, setPhase] = useState<Phase>(checkout === 'success' ? 'confirming' : null);
   // Render-time adjustment, not an effect (react-hooks v7): the poll ends as soon as the subscription is paid.
@@ -438,6 +472,8 @@ function StatusView({
   const switchLine = yearlySwitchLineOf(billing);
   const starterUsage = starterUsageOf(billing);
   const pilot = billingPilotOf(billing);
+  const recap = pilotRecapOf(billing);
+  const coOwnedNote = pilotEndOn(billing) && !pilot && !billingPilotEndedOf(billing) ? coOwnedPilotOf(me) : null;
   const onStarter = view.panel.kind === 'starter' || (view.panel.kind === 'pilotEnded' && view.panel.onStarter);
   // MUT-705: a paid plan's month (Solo, Business, Firm); Starter and the pilot keep their own bodies below.
   const paidUsage = planUsageOf(billing);
@@ -517,6 +553,10 @@ function StatusView({
       )}
       {/* MUT-731 (wireframe 1): Starter's month, its lines, and the active business (Change opens the pick pane). */}
       {/* MUT-753 (design review 1A): the pilot's limits, the plans with their Expected prices, and Write to us. */}
+      {/* MUT-1106: a co-owner sees who manages the plan, and no plan action. */}
+      {coOwnedNote && <p className="hp-billing-fine" data-testid="pilot-managed-by">{t('hosted.billing.pilotEnd.managedBy', { name: coOwnedNote.manager })}</p>}
+      {/* MUT-1106 (layout A): the recap card, from the server's own counts. */}
+      {(view.panel.kind === 'pilot' || view.panel.kind === 'pilotEnded') && recap && <PilotRecapCard billing={billing} recap={recap} ended={view.panel.kind === 'pilotEnded'} />}
       {view.panel.kind === 'pilot' && pilot && <PilotBilling billing={billing} pilot={pilot} usage={usageLinesOf(billing)} />}
       {onStarter && starterUsage && (
         <StarterBilling usage={starterUsage} activeBusinesses={activeBusinessesOf(billing)} canUpgrade={isSellable(billing)} onChangeActive={onChangeActive} />
@@ -529,7 +569,7 @@ function StatusView({
           onChoose={onChangeActive}
         />
       )}
-      {view.action === 'subscribe' && !view.openSoon && phase === null && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
+      {view.action === 'subscribe' && !view.openSoon && phase === null && view.panel.kind !== 'pilot' && !(view.panel.kind === 'pilotEnded' && view.panel.grace) && <PlanLines catalog={billing.catalog} offer={offer} language={language} />}
       {list.length > 0 && !onStarter && view.panel.kind !== 'pilot' && <ProfilesList profiles={list} />}
     </div>
   );
@@ -742,6 +782,7 @@ function panelCopy(
             context: k('pilot.offLine', { plan: t('hosted.plan.name.business') }),
           };
     case 'pilotEnded':
+      if (panel.grace) return { chip: k('chip.pilot'), tone: 'butter', headline: k('pilotEnd.line.grace', { date: longDay(nextDayOf(panel.grace.endsAt)) }), context: null };
       return panel.onStarter
         ? { chip: t('hosted.plan.name.starter'), tone: 'mint', headline: k('pilot.ended'), context: null }
         : { chip: k('chip.readOnly'), tone: 'rose', headline: k('pilot.ended'), context: null };
@@ -863,6 +904,8 @@ function SwitchedBanner({ result, language }: { result: YearlySwitchResult; lang
 }
 
 function Action({ view, busy, failure, onSubscribe, onPortal }: { view: BillingView; busy: boolean; failure: Failure; onSubscribe: () => void; onPortal: (flow?: 'card') => void }) {
+  // MUT-1106: inside the pilot (and its grace) the button is "Choose a plan", the Subscribe step it opens preselected.
+  const pilotChoice = view.panel.kind === 'pilot' || (view.panel.kind === 'pilotEnded' && view.panel.grace !== undefined);
   const t = useT();
   switch (view.action) {
     case 'subscribe':
@@ -870,7 +913,7 @@ function Action({ view, busy, failure, onSubscribe, onPortal }: { view: BillingV
         <Banner tone="info" text={t('hosted.billing.openSoon')} />
       ) : (
         <div>
-          <Button onClick={onSubscribe}>{t('hosted.billing.action.subscribe')}</Button>
+          <Button onClick={onSubscribe}>{t(pilotChoice ? 'hosted.billing.pilotEnd.choose' : 'hosted.billing.action.subscribe')}</Button>
         </div>
       );
     case 'manage':
@@ -1055,7 +1098,17 @@ function useSubscribeForm(billing: BillingOverview | undefined, wantedPlan?: Pla
         ...(plan && billingAddress ? { plan: plan.plan, address: billingAddress } : {}),
       },
       {
-        onSuccess: () => void trackPortal('billing_checkout_started', { plan: plan?.plan ?? 'freelancer', interval, currency, offer: expectedOffer ? offerAnalyticsName(expectedOffer) : null }),
+        onSuccess: () => {
+          void trackPortal('billing_checkout_started', { plan: plan?.plan ?? 'freelancer', interval, currency, offer: expectedOffer ? offerAnalyticsName(expectedOffer) : null });
+          // MUT-1106 (contract 2.29.0): a pilot tester's Continue also counts in the pilot-end funnel, never with amounts.
+          const context = plan ? pilotEventContext(billing) : null;
+          if (plan && context) {
+            const offerKind = expectedOffer ? (plan.pilotOffer?.id === expectedOffer ? 'pilot' : 'launch') : 'none';
+            const properties = { plan: plan.plan, interval, offer: offerKind, ...context };
+            trackPilotEvent('pilot_checkout_started', properties);
+            rememberPilotCheckout({ plan: plan.plan, interval, offer: offerKind, cohort: context.cohort, ...(context.stage ? { stage: context.stage } : {}) });
+          }
+        },
         onError: (error) => {
           if (expectedOffer && error instanceof ApiError && apiErrorReason(error) === 'OFFER_ENDED') setRefusedOffer(expectedOffer);
         },

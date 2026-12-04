@@ -1571,6 +1571,52 @@
         "hide": "Hide for 3 days",
         "offer": "50% off a yearly plan until {date}"
       },
+      "pilotEnd": {
+        "label": "Pilot",
+        "line": {
+          "ends": "Pilot · ends {date}",
+          "daysLeft": {
+            "one": "{count} day left · ends {date}",
+            "other": "{count} days left · ends {date}"
+          },
+          "tomorrow": "Pilot ends tomorrow",
+          "today": "Pilot ends today",
+          "grace": "Pilot ended · Starter on {date}"
+        },
+        "choose": "Choose a plan",
+        "view": "View the plan",
+        "hide": "Hide for 3 days",
+        "managedBy": "Managed by {name}",
+        "recap": {
+          "title": "Your pilot",
+          "transactions": {
+            "one": "{count} transaction recorded",
+            "other": "{count} transactions recorded"
+          },
+          "allocations": {
+            "one": "{count} allocation number",
+            "other": "{count} allocation numbers"
+          },
+          "hours": {
+            "one": "about {count} hour saved",
+            "other": "about {count} hours saved"
+          },
+          "minutes": {
+            "one": "about {count} minute saved",
+            "other": "about {count} minutes saved"
+          }
+        },
+        "starter": {
+          "title": "On Starter",
+          "allocation_api": "Allocation numbers by hand",
+          "businesses": "{used} businesses → {cap}",
+          "partners": "{used} partners → {cap}",
+          "documents": "{used} documents a month → {cap}",
+          "scans": "{used} scans a month → {cap}",
+          "ai_reads": "{used} AI reads a month → {cap}",
+          "kept": "Nothing is deleted."
+        }
+      },
       "gate": {
         "label": "Your plan",
         "graceTitle": "We couldn't take your last payment",
