@@ -19,11 +19,15 @@ function recordingRequester(): ReceiptAiRequester & { calls: string[][] } {
 const put = (h: Harness, token: string, body: unknown) => h.app.request('/v1/me/receipt-ai', json(body, withSession(token), 'PUT'));
 const dismiss = (h: Harness, token: string) => h.app.request('/v1/me/receipt-ai/offer-dismissed', json({}, withSession(token)));
 const me = async (h: Harness, token: string): Promise<Loose> => read(await get(h, '/v1/me', token));
+/** MUT-1253: the AI reading agreement (consent `receipt_ai`), answered through the consent engine. */
+const answerAgreement = (h: Harness, token: string, choice: 'yes' | 'no' = 'yes') =>
+  h.app.request('/v1/me/consents/receipt_ai', json({ version: 1, choice, source: 'settings', surface: 'portal' }, withSession(token), 'PUT'));
 
-async function signedIn(h: Harness, tier: 'SOLO' | 'BUSINESS' | 'FIRM' | null = 'SOLO') {
+async function signedIn(h: Harness, tier: 'SOLO' | 'BUSINESS' | 'FIRM' | null = 'SOLO', agreed = true) {
   const p = await person(h);
   if (tier) expect((await h.app.request('/admin/v1/billing/grants', json({ userId: p.id, tier, reason: 'MUT-1013 test' }, ADMIN))).status).toBe(201);
   const token = await passwordSignIn(h, p.email, p.password);
+  if (agreed) expect((await answerAgreement(h, token)).status).toBe(200);
   const [membership] = await h.store.memberships.listByUser(p.id);
   return { ...p, token, organizationId: membership!.organizationId };
 }
@@ -203,5 +207,60 @@ describe('MUT-1013 the one-time backfill (AC10)', () => {
     await toReview(h, p, NO_VENDOR, 1);
     await put(h, p.token, { on: true });
     expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ backfilledAt: null });
+  });
+});
+
+describe('MUT-1253 the AI reading agreement comes before turning it on', () => {
+  const refused = async (res: Response) => {
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.code).toBe('AI_AGREEMENT_REQUIRED');
+  };
+  const changes = async (h: Harness, organizationId: string) => (await h.store.audit.list(organizationId, {}, { limit: 10, cursor: null })).items.filter((e) => e.action === 'user.receipt_ai_changed');
+
+  it('409 AI_AGREEMENT_REQUIRED without an answer: nothing recorded, no audit row', async () => {
+    const h = harness({ receiptAi: true });
+    const p = await signedIn(h, 'SOLO', false);
+    await refused(await put(h, p.token, { on: true }));
+    expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ consentAt: null, consentVersion: null });
+    expect(await changes(h, p.organizationId)).toEqual([]);
+    expect((await me(h, p.token)).receiptAi).toMatchObject({ on: false });
+  });
+
+  it('a "no" to the agreement is no agreement', async () => {
+    const h = harness({ receiptAi: true });
+    const p = await signedIn(h, 'SOLO', false);
+    expect((await answerAgreement(h, p.token, 'no')).status).toBe(200);
+    await refused(await put(h, p.token, { on: true }));
+  });
+
+  it('from the review offer too, and the first opt-in backfill waits for the agreement', async () => {
+    const requester = recordingRequester();
+    const h = harness({ receiptAi: true, receiptAiRequester: requester });
+    const p = await signedIn(h, 'SOLO', false);
+    const shown = await toReview(h, p, NO_VENDOR, 0);
+    const older = await toReview(h, p, NO_VENDOR, 2);
+    await refused(await put(h, p.token, { on: true, readFirst: shown }));
+    expect(requester.calls).toEqual([]);
+    expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ backfilledAt: null });
+
+    expect((await answerAgreement(h, p.token)).status).toBe(200);
+    expect((await put(h, p.token, { on: true, readFirst: shown })).status).toBe(200);
+    expect(requester.calls).toEqual([[shown, older]]);
+  });
+
+  it('turning off never needs it', async () => {
+    const h = harness({ receiptAi: true });
+    const p = await signedIn(h, 'SOLO', false);
+    await h.store.users.setReceiptAi(p.id, { version: RECEIPT_AI_CONSENT_VERSION }, h.clock.now, []);
+    expect((await put(h, p.token, { on: false })).status).toBe(200);
+    expect(await h.store.users.receiptAiOf(p.id)).toMatchObject({ consentAt: null });
+  });
+
+  it('the plan is checked first: no plan stays 403 PLAN_REQUIRED', async () => {
+    const h = harness({ receiptAi: true });
+    const p = await signedIn(h, null, false);
+    h.clock.now = new Date(h.clock.now.getTime() + 40 * DAY);
+    const token = await passwordSignIn(h, p.email, p.password);
+    expect((await read(await put(h, token, { on: true }))).error.code).toBe('PLAN_REQUIRED');
   });
 });

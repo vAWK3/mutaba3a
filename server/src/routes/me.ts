@@ -68,7 +68,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -181,6 +181,8 @@ export async function buildMe(
   payrollOn = false,
   /** MUT-1060 (BOOKS_CHECK): `booksCheck` in Me; off = absent. */
   booksCheckOn = false,
+  /** MUT-1224 (MOMENTS_ENGINE): `moments` in features, so clients use GET /v1/me/moments/next. */
+  momentsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -243,6 +245,8 @@ export async function buildMe(
   if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
     features.push('payroll');
   }
+  // MUT-1224 (ADR-441): the moments engine is on: clients ask the arbiter instead of their own gates.
+  if (momentsOn && !features.includes('moments')) features.push('moments');
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;

@@ -7,6 +7,7 @@ import { identityIdempotent } from '../idempotency.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { AnswerConsentRequestSchema, ConsentCountedSchema, ConsentListSchema, ConsentStateSchema, ErrorEnvelopeSchema } from '../schemas.js';
 import { PERSON } from './security.js';
+import { channelOfSession, recordConsentAnswer } from '../moments/ledger.js';
 
 /**
  * MUT-1112 (epic MUT-1110, ADR-386): a person's consents.
@@ -68,10 +69,10 @@ export function consentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Sessions'],
       summary: 'Answer a consent (MUT-1112)',
       description:
-        'Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. ' +
+        'Person scope (`usage_analytics`, `receipt_ai`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. ' +
         '`source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. ' +
         'Repeating the same answer changes nothing, so no Idempotency-Key. ' +
-        'Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. ' +
+        'Device scope (`notifications_desk`, `notifications_reminders`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. ' +
         'Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. ' +
         '404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112.',
       security: PERSON,
@@ -95,7 +96,13 @@ export function consentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const { consentId } = c.req.valid('param');
       const answer = c.req.valid('json');
-      const state = await answerConsent(store, { userId: user.id, consentId, answer, at: c.get('now')() });
+      const at = c.get('now')();
+      const state = await answerConsent(store, { userId: user.id, consentId, answer, at });
+      // MUT-1224: an answer to the ask is a show (and, person scope, an answer) in the moments ledger. Settings changes are not moments.
+      const session = c.get('identity').session;
+      if (answer.source === 'prompt' && session) {
+        await recordConsentAnswer(store, { userId: user.id, consentId, version: answer.version, choice: answer.choice, deviceScope: state === null, channel: channelOfSession(session), at });
+      }
       // A JSON 202, not a 204: an Idempotency-Key replay answers with the stored body as JSON.
       return state ? c.json(state, 200) : c.json({ id: consentId, counted: answer.source === 'prompt' }, 202);
     },

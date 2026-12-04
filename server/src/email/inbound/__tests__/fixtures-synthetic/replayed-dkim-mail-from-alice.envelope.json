@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
+  "to": "receipts@inbox.mtb3a.com",
   "from": "bob@bob.example",
   "expect": "DROP",
   "note": "Bob re-sends a signed mail Alice once sent him: the signed To must name our address"

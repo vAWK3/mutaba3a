@@ -7,10 +7,14 @@ import { getStartedSteps } from '../get-started/steps.js';
 import { featurePromptsOpen, nextFeaturePrompt } from '../prompts/feature-catalog.js';
 import { featureCountsOf } from '../prompts/feature-facts.js';
 import { resolveReminderPrefs } from '../reminders/prefs.js';
-import { promptPolicy, promptView, resolvePrompt, type PromptScope } from '../prompts/policy.js';
+import { promptPolicy, promptView, resolvePrompt, takesAnswer, type PromptScope } from '../prompts/policy.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { AnswerPromptRequestSchema, ErrorEnvelopeSchema, NextPromptQuerySchema, NextPromptResponseSchema, ProfilePromptKeyParamSchema, PromptKeyParamSchema, PromptStateSchema } from '../schemas.js';
 import { z } from '@hono/zod-openapi';
+import { channelOfSession, recordLegacyPromptAnswer } from '../moments/ledger.js';
+import { MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { MomentSwitchCache } from '../moments/switches.js';
+import { legacyPromptAllowed } from './moments.js';
 
 /**
  * MUT-603 (ADR-383): one place where phone and portal answer a soft ask, so its limits hold across both.
@@ -38,8 +42,10 @@ function policyFor(key: string, scope: PromptScope) {
   return policy;
 }
 
-export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: string | null }): OpenAPIHono<AppEnv> {
+export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: string | null; moments?: MomentsServerSettings; momentSwitches?: MomentSwitchCache }): OpenAPIHono<AppEnv> {
   const { store } = options;
+  const moments = options.moments ?? MOMENTS_OFF;
+  const momentSwitches = options.momentSwitches ?? new MomentSwitchCache();
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -110,6 +116,12 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
         cardSteps,
         facts: { ...counts, periodReviewedOnPhone: query.periodReviewedOnPhone === 'true' },
       });
+      // MUT-1224: under the moments engine an old app's feature prompt spends the shared budget too: held back when its
+      // moment is switched off or the budget refuses a discovery moment now.
+      if (prompt && moments.engine) {
+        const allowed = await legacyPromptAllowed({ store, userId: user.id, promptKey: prompt.key, surface: query.surface, settings: moments, switches: momentSwitches, now, tipsLevel: resolveReminderPrefs(prefs).tipsLevel });
+        if (!allowed) return c.json({ prompt: null }, 200);
+      }
       return c.json({ prompt }, 200);
     },
   );
@@ -136,10 +148,12 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       const { key } = c.req.valid('param');
       const { answer } = c.req.valid('json');
       const policy = policyFor(key, 'user');
-      if (!policy.answers.includes(answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
+      if (!takesAnswer(policy, answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
       const now = c.get('now')();
       const state = await store.reminders.answerUserPrompt({ userId: user.id, key, policy, answer, at: now });
       if (!state) throw new ApiError('NOT_FOUND', 'No such ask');
+      // MUT-1224: an old app's answer is a show and an answer in the moments ledger, so it counts against the budget.
+      await recordLegacyPromptAnswer(store, { userId: user.id, key, answer, channel: channelOfSession(personSession(c).session), at: now });
       return c.json(promptView(state, policy, now), 200);
     },
   );
@@ -167,7 +181,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       const { answer } = c.req.valid('json');
       const organization = await ownedProfileOf(store, user.id, profileId);
       const policy = policyFor(key, 'profile');
-      if (!policy.answers.includes(answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
+      if (!takesAnswer(policy, answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
       const now = c.get('now')();
       const state = await store.reminders.answerProfilePrompt({
         organizationId: organization.id,
@@ -178,6 +192,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
         audit: [{ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'prompt.answered', entityType: 'organization', entityId: organization.id, metadata: { key, answer }, requestId: c.get('requestId') }],
       });
       if (!state) throw new ApiError('NOT_FOUND', 'No such ask');
+      await recordLegacyPromptAnswer(store, { userId: user.id, key, answer, channel: channelOfSession(personSession(c).session), at: now, profileId: organization.id });
       return c.json(promptView(state, policy, now), 200);
     },
   );

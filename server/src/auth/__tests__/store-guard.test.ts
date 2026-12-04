@@ -250,6 +250,11 @@ describe('STORE_ACCESS', () => {
       // MUT-834: the operator's immediate handover (/admin/v1/organizations/{id}/handover).
       'memberships.handOver',
       'memberships.revoke',
+      // MUT-1224: the operator's moment switches and counts, and the daily prune of the ledger.
+      'moments.countsSince',
+      'moments.prune',
+      'moments.setSwitch',
+      'moments.switchChanges',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
       'oauth.claimAssertion',
       'oauth.cleanup',
