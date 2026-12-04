@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-04 — Section tab strips scroll sideways on a phone (MUT-1217)
+**Why:** interim release QA (`portal.approval.flow`, 4d7592953): with Statements and Needs receipt on, Spent's six tabs made the page 25 px wider than a 375 px phone in Arabic.
+- `src/hosted/hosted.css`: MUT-527's operator-only rule now applies to every underline `.hp-section-tabs`: tabs keep one line, the strip scrolls sideways (no scrollbar), and tabs are tighter under 400 px. The segmented variant is unchanged; the operator's own copy of the rule is removed.
+
 ## 2026-12-04 — Payroll release checklist (MUT-1000, epic MUT-989)
 **Why:** the last ticket of the epic: everything Basel needs to turn `PAYROLL` on. Docs only, no code change; the flag stays off.
 - `docs/operations/before-release.md`: one MUT-1000 checklist (migrations, `PAYROLL_PII_KEY`, retention job and the 7-year figure for Basel to confirm, flip and back-out, Hebrew review, QA ids). Terraform comments no longer say a ticket turns the flag on.
