@@ -36,7 +36,7 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
 
   await step('Open Conversions: nothing logged yet', async () => {
     await api.open(page, `/p/${OFFICE_A}/conversions`);
-    await expect(page.getByRole('heading', { name: 'No conversions logged on this profile yet' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No currency exchanges logged on this profile yet' })).toBeVisible();
   });
 
   await step('Choose Log exchange: 1000 USD to 3700 ILS shows the rate', async () => {
@@ -51,7 +51,7 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
   await step('Convert ILS to ILS: refused at the field', async () => {
     await drawer.getByLabel('From currency').selectOption('ILS');
     await drawer.getByRole('button', { name: 'Save' }).click();
-    await expect(drawer.getByText('Choose a different currency to convert to')).toBeVisible();
+    await expect(drawer.getByText('Choose a different currency to exchange into')).toBeVisible();
     expect(api.calls('POST', /^\/v1\/conversions$/)).toHaveLength(0);
   });
 
@@ -72,7 +72,7 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
   });
 
   await step('Filter to EUR: nothing matches', async () => {
-    await page.getByLabel('Currency').selectOption('EUR');
+    await page.getByLabel('Currency', { exact: true }).selectOption('EUR');
     await expect(page.getByText('Nothing matches these filters.')).toBeVisible();
     expect(api.last('GET', /^\/v1\/conversions$/)?.query.get('currency')).toBe('EUR');
   });
@@ -99,7 +99,7 @@ test('Edit a conversion: a change made elsewhere first is loaded into the drawer
   await step('Change the ILS leg to 3650 and save: refused, and the drawer shows the latest', async () => {
     await drawer.getByLabel('To amount').fill('3650');
     await drawer.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('alert')).toContainText('This conversion changed elsewhere — showing the latest version');
+    await expect(page.getByRole('alert')).toContainText('This exchange changed elsewhere — showing the latest version');
     await expect(drawer.getByLabel('Notes')).toHaveValue('Rent transfer, October');
     await expect(drawer.getByLabel('To amount')).toHaveValue('3700.00');
     expect(api.last('PATCH', /^\/v1\/conversions\//)?.headers['if-match']).toBe('1');
@@ -132,7 +132,7 @@ test('Delete a conversion: the in-place confirm names both legs, Cancel keeps it
     browserPrompts += 1;
     void dialog.dismiss();
   });
-  const confirm = drawer.getByRole('group', { name: /^Delete this conversion \(/ });
+  const confirm = drawer.getByRole('group', { name: /^Delete this exchange \(/ });
 
   await step('Choose Delete, then Cancel: the confirm names both legs, and nothing is deleted', async () => {
     await drawer.getByRole('button', { name: 'Delete' }).click();
@@ -152,13 +152,13 @@ test('Delete a conversion: the in-place confirm names both legs, Cancel keeps it
     await confirm.getByRole('button', { name: 'Delete' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.calls('DELETE', new RegExp(`^/v1/conversions/${rent.id}$`))).toHaveLength(1);
-    await expect(page.getByRole('heading', { name: 'No conversions logged on this profile yet' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No currency exchanges logged on this profile yet' })).toBeVisible();
     expect(browserPrompts).toBe(0);
   });
 
   await step('Open its old link: the drawer says it no longer exists', async () => {
     await page.goto(`/p/${OFFICE_A}/conversions?conversion=${rent.id}`);
-    await expect(drawer.getByText('This conversion no longer exists')).toBeVisible();
+    await expect(drawer.getByText('This exchange no longer exists')).toBeVisible();
     await drawer.getByRole('button', { name: 'Close' }).last().click();
     await expect(drawer).toHaveCount(0);
   });
