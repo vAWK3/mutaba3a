@@ -1,3 +1,4 @@
+import { momentsSettingsFrom } from './moments/settings.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
@@ -315,8 +316,16 @@ const app = createApp({
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
-  reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },
-  // MUT-1073: receipts@mtb3a.com's intake; the task rides the read queue, on its own job route.
+  // MUT-1224: with MOMENTS_ENGINE the push budget (MOMENTS_PUSH_PER_*) replaces REMINDER_CAP_PER_* in period-status, so old phones plan to it.
+  reminders: {
+    enabled: config.REMINDERS_ENABLED,
+    slot: config.REMINDER_DEFAULT_SLOT,
+    caps: config.MOMENTS_ENGINE ? { perDay: config.MOMENTS_PUSH_PER_DAY, perWeek: config.MOMENTS_PUSH_PER_WEEK } : { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK },
+    dailyCheckin: config.DAILY_CHECKIN_ENABLED,
+  },
+  // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
+  moments: momentsSettingsFrom(config),
+  // MUT-1073: receipts@inbox.mtb3a.com's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,
     dispatcher:
@@ -349,6 +358,18 @@ const app = createApp({
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,
   maxOwnedProfiles: config.QA_MAX_OWNED_PROFILES,
+  // MUT-1187: local QA only (config refuses these in production and staging); unset = the product limits.
+  ...(config.QA_INVITE_RATE_PER_HOUR !== undefined
+    ? {
+        accountantInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        ownerInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteOwnerLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteFirmLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 86_400_000),
+      }
+    : {}),
+  ...(config.QA_DOWNLOAD_MINT_PER_HOUR !== undefined
+    ? { periodDownloadMintLimiter: new SlidingWindowRateLimiter(config.QA_DOWNLOAD_MINT_PER_HOUR, 3_600_000) }
+    : {}),
   // MUT-419 (R11): a production operator run never mails links to a local address.
   trialMail: { refuseLoopbackLinks: config.NODE_ENV === 'production' },
   pilotEndMail: { mailCap: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE }, budget: config.PILOT_END_MAIL_DAILY_BUDGET, headroom: config.PILOT_END_MAIL_HEADROOM },

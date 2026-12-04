@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
+  "to": "receipts@inbox.mtb3a.com",
   "from": "x@evil.example",
   "expect": "DROP"
 }

@@ -25,6 +25,7 @@ export const STORAGE = 'https://storage.googleapis.com/qa-bucket';
 /** MUT-1115: the catalog's usage ask, the one entry the stub asks about. */
 const consentCatalog = JSON.parse(fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../server/src/consent/catalog.json'), 'utf8')) as { consents: (ConsentRuleEntry & { id: string })[] };
 const USAGE_CONSENT_ENTRY = consentCatalog.consents.find((c) => c.id === 'usage_analytics')!;
+const RECEIPT_AI_AGREEMENT = consentCatalog.consents.find((c) => c.id === 'receipt_ai')!;
 
 /** A UUID the portal's URL parsers accept; `kind` keeps families apart (customers use customer() from portal.ts). */
 export const uid = (kind: number, n: number) => `${kind.toString(16)}${String(n).padStart(7, '0')}-0000-4000-8000-000000000000`;
@@ -625,8 +626,10 @@ export interface FakeApiSeed {
   /**
    * MUT-1011: /v1/me `receiptAi` (a paid person with the flag on). `aiRead` is the suggestion the AI adds to a receipt the
    * moment it is read: PUT /v1/me/receipt-ai with `readFirst` merges it into that receipt, as the server's phase-2 job does.
+   * MUT-1253: `agreed` is a yes to the current `receipt_ai` agreement (default: on, since on needs it); without it, turning
+   * on answers 409 AI_AGREEMENT_REQUIRED, and PUT /v1/me/consents/receipt_ai records the answer.
    */
-  receiptAi?: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
+  receiptAi?: { on?: boolean; offer?: boolean; agreed?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap'; resetsOn?: string }; aiRead?: Record<string, unknown> };
   /**
    * MUT-611: the feature prompt (GET /v1/me/prompts/next?surface=portal). The scan prompt is offered while 5 or more of the
    * seeded `expenses` stand without a receipt (the stub's expenses carry none) and until it is answered; `guideId` is the
@@ -1062,7 +1065,7 @@ export class FakeApi {
   private readonly invoicingDetailsOnly: boolean;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
-  private receiptAi: { on: boolean; offer: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
+  private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
   private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
   private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
@@ -1152,7 +1155,7 @@ export class FakeApi {
     this.invoicingDetailsOnly = seed.invoicing === 'details';
     this.usageAnswer = seed.usageConsent ? (seed.usageConsent.choice ? { version: seed.usageConsent.version ?? 2, choice: seed.usageConsent.choice, source: seed.usageConsent.source ?? 'prompt' } : null) : { version: 2, choice: 'no', source: 'prompt' };
     this.receiptAi = seed.receiptAi
-      ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
+      ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
     this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
@@ -1296,7 +1299,7 @@ export class FakeApi {
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
       billingStanding: this.billingStanding,
-      consents: [this.usageConsentState()],
+      consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
@@ -1387,6 +1390,21 @@ export class FakeApi {
     return json(this.usageConsentState());
   }
 
+  /** MUT-1253: the `receipt_ai` agreement as the server shows it (only a yes is ever recorded by the portal). */
+  private agreementState() {
+    const entry = RECEIPT_AI_AGREEMENT;
+    const agreed = this.receiptAi?.agreed ?? false;
+    return { id: entry.id, version: entry.version, answer: agreed ? { version: entry.version, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' } : null, ask: !agreed };
+  }
+
+  /** MUT-1253: PUT /v1/me/consents/receipt_ai. */
+  private agreementAnswer(method: string, body: unknown) {
+    if (method !== 'PUT') return notFound();
+    const b = body as { version: number; choice: 'yes' | 'no' };
+    if (this.receiptAi) this.receiptAi.agreed = b.choice === 'yes' && b.version === RECEIPT_AI_AGREEMENT.version;
+    return json(this.agreementState());
+  }
+
   /** MUT-1011: /v1/me `receiptAi`; the offer only shows while the person is off and hasn't said Not now. */
   private receiptAiState() {
     const a = this.receiptAi!;
@@ -1399,6 +1417,7 @@ export class FakeApi {
     if (!a) return notFound();
     if (method === 'PUT' && !sub) {
       const b = body as { on: boolean; readFirst?: string };
+      if (b.on && !a.agreed) return json({ error: { code: 'AI_AGREEMENT_REQUIRED', message: 'Agree first' } }, 409);
       a.on = b.on;
       const target = b.on && b.readFirst ? (this.libraryReceipts ?? []).find((r) => r.id === b.readFirst) : undefined;
       if (target) {
@@ -1718,6 +1737,7 @@ export class FakeApi {
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
     // MUT-676: the Get started steps and the person's Hide.
     if (resource === 'me' && id === 'consents' && sub === 'usage_analytics') return this.consentAnswer(method, e.body);
+    if (resource === 'me' && id === 'consents' && sub === 'receipt_ai') return this.agreementAnswer(method, e.body);
     if (resource === 'me' && id === 'receipt-ai') return this.receiptAiAnswer(method, sub, e.body);
     if (resource === 'me' && id === 'get-started') return this.getStartedAnswer(method, sub);
     // MUT-1004: the daily check-in (GET|PUT); restored here, an earlier merge dropped it. Without a seed the server has none: no group.

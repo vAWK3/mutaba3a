@@ -2559,6 +2559,20 @@ export const AdminHandoverResponseSchema = z
   .object({ organizationId: z.string().uuid(), fromUserId: z.string().uuid(), toUserId: z.string().uuid() })
   .openapi('AdminHandover');
 
+/** MUT-1251: the operator's test push, one row per live phone of the person; never a token. */
+export const PushTestDeviceSchema = z
+  .object({
+    platform: z.enum(['ios', 'android']),
+    environment: z.enum(['production', 'sandbox']),
+    result: z.enum(['sent', 'failed', 'token_gone']).openapi({ description: '`token_gone`: the platform refused the token for good; its row is deleted' }),
+    errorCode: z.string().optional().openapi({ description: 'FCM’s error code when not sent (UNREGISTERED, PERMISSION_DENIED, …); SEND_ERROR when FCM never answered, ACCESS_TOKEN_UNAVAILABLE when Google gave the API no token', example: 'PERMISSION_DENIED' }),
+  })
+  .openapi('PushTestDevice');
+
+export const AdminPushTestResponseSchema = z
+  .object({ userId: z.string().uuid(), sent: z.number().int(), failed: z.number().int(), removed: z.number().int(), devices: z.array(PushTestDeviceSchema) })
+  .openapi('AdminPushTest');
+
 export const EndOwnerInviteResponseSchema = z.object({ result: z.enum(['cancelled', 'dismissed']) }).openapi('EndOwnerInviteResult');
 
 export const OwnerInviteParamSchema = ProfileIdParamSchema.extend({ inviteId: z.string().uuid().openapi({ param: { name: 'inviteId', in: 'path' } }) });
@@ -7104,6 +7118,8 @@ export const UsagePruneSummarySchema = z
     accountantMessages: z.object({ sends: z.number().int(), deliveries: z.number().int() }).optional(),
     /** MUT-1094: files of receipts the books check deleted more than 30 days ago, removed now. Additive since 1.288.0-mut1094. */
     booksCheckReceiptFiles: z.number().int().optional(),
+    /** MUT-1224: moments ledger rows older than the same 13 months. Additive since 1.300.0-mut1224. */
+    momentEvents: z.number().int().optional(),
   })
   .openapi('UsagePruneSummary');
 
@@ -7206,7 +7222,7 @@ export const PromptStateSchema = z
   .object({
     timesShown: z.number().int(),
     hiddenUntil: z.string().datetime().nullable(),
-    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off']).nullable(),
+    lastAnswer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored']).nullable(),
     stoppedAt: z.string().datetime().nullable(),
     /** Show it now: not stopped, a show left, and not hidden. */
     due: z.boolean(),
@@ -7245,8 +7261,8 @@ export const NextPromptResponseSchema = z
 export const PromptKeyParamSchema = z.object({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'notifications' }) });
 export const ProfilePromptKeyParamSchema = ProfileIdParamSchema.extend({ key: z.string().min(1).max(60).openapi({ param: { name: 'key', in: 'path' }, example: 'inviteAccountant' }) });
 export const AnswerPromptRequestSchema = z
-  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off']) })
-  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line.' });
+  .object({ answer: z.enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored']) })
+  .openapi('AnswerPromptRequest', { description: 'later hides it for the key\'s days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it.' });
 
 const PeriodCountsSchema = z.object({
   expenses: z.number().int(),
@@ -7311,7 +7327,11 @@ export const ReminderPrefsSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean().openapi({ description: 'MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193.' }) }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
-    tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null).' }),
+    tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). Since MUT-1224 it mirrors `tipsLevel !== off`.' }),
+    tipsLevel: z.enum(['more', 'normal', 'fewer', 'off']).openapi({
+      description:
+        'MUT-1224 (ADR-442): how many tips and offers you get, on every surface: more (2 a week), normal (1 a week), fewer (1 every 14 days) or off (none). A row from before reads tips:false as off and anything else as normal. Additive since 1.300.0-mut1224.',
+    }),
   })
   .openapi('ReminderPrefs');
 
@@ -7320,7 +7340,8 @@ export const UpdateReminderPrefsRequestSchema = z
     kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean() }).partial().strict().optional(),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
-    tips: z.boolean().optional(),
+    tips: z.boolean().optional().openapi({ description: 'Old apps: true keeps the Tips level unless it is off (then normal); false is off. tipsLevel wins when both are sent.' }),
+    tipsLevel: z.enum(['more', 'normal', 'fewer', 'off']).optional().openapi({ description: 'MUT-1224. Additive since 1.300.0-mut1224.' }),
   })
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
@@ -7818,7 +7839,7 @@ export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true)
 
 export const ReceiptEmailSchema = z
   .object({
-    /** Where to forward: receipts@mtb3a.com. */
+    /** Where to forward: receipts@inbox.mtb3a.com. */
     address: z.string(),
     /** Your addresses (and your accountant's for your profiles), oldest first. With `profileId`, only those pointing there. */
     senders: z.array(ReceiptEmailSenderSchema),
@@ -7830,7 +7851,7 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
     introSeen: z.boolean(),
-    /** MUT-1141: the account's switch. False: mail to receipts@mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
+    /** MUT-1141: the account's switch. False: mail to receipts@inbox.mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
     enabled: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
@@ -8160,3 +8181,128 @@ export const AccountantMessageDispatchSummarySchema = z
     delivered: z.object({ sent: z.number().int(), failed: z.number().int(), skipped: z.number().int() }),
   })
   .openapi('AccountantMessageDispatchSummary');
+
+// ---- MUT-1224 (epic MUT-1222, ADR-441, ADR-442): the moments arbiter, ledger and switches. Additive since 1.300.0-mut1224.
+
+const MomentClassSchema = z.enum(['required', 'consent', 'service', 'accountant', 'celebration', 'discovery', 'commercial']);
+const MomentEventKindSchema = z.enum(['shown', 'answered', 'sent', 'opened', 'goal', 'suppressed']);
+const MomentChannelSchema = z.enum(['phone', 'portal', 'push_local', 'push_server', 'email']);
+const MomentIdsCsv = z
+  .string()
+  .max(1000)
+  .regex(/^[a-z0-9_.,]*$/);
+
+export const MomentsNextQuerySchema = z.object({
+  surface: z.enum(['phone', 'portal']).openapi({ description: 'Where the moment would show.' }),
+  slot: z.enum(['after_save', 'idle', 'launch']).default('idle').openapi({ description: 'after_save: the save confirmation is up or just closed; idle: Recent, Settings or Home with nothing on top; launch: required gates only.' }),
+  entry: z
+    .enum(['app', 'widget', 'quick_action', 'share', 'siri', 'deeplink', 'notification', 'mcp'])
+    .default('app')
+    .openapi({ description: 'How this session began. Anything but app returns only required moments.' }),
+  candidates: MomentIdsCsv.optional().openapi({ description: 'Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.' }),
+  profileId: z.string().uuid().optional().openapi({ description: 'The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it.' }),
+  periodReviewedOnPhone: z.enum(['true', 'false']).optional().openapi({ description: 'The phone says a period was reviewed on it (the portal tip).' }),
+});
+
+export const MomentAllowanceSchema = z
+  .object({
+    inApp: z.number().int().min(0).max(1).openapi({ description: 'Interrupting moments the phone may still show offline before validUntil (at most 1).' }),
+    push: z.number().int().min(0).openapi({ description: 'Pushes left now (the smaller of the 7-day and 24-hour budgets).' }),
+    validUntil: z.string().datetime(),
+  })
+  .openapi('MomentAllowance');
+
+export const MomentSchema = z
+  .object({
+    id: z.string(),
+    class: MomentClassSchema,
+    interrupting: z.boolean(),
+    source: z.object({
+      kind: z.enum(['prompt', 'consent', 'client', 'server']),
+      key: z.string().optional().openapi({ description: 'prompt: the ADR-383 key to answer (POST /v1/me/moments/events, or the prompts routes).' }),
+      scope: z.enum(['user', 'profile']).optional(),
+      consentId: z.string().optional(),
+      detector: z.string().optional(),
+    }),
+    payload: z.object({ profileId: z.string().uuid().optional(), guideId: z.string().nullable().optional() }).openapi({ description: 'Ids and counts only, never copy: clients render the copy deck.' }),
+  })
+  .openapi('Moment');
+
+export const MomentsNextResponseSchema = z
+  .object({
+    moment: MomentSchema.nullable(),
+    allowance: MomentAllowanceSchema,
+    tipsLevel: z.enum(['more', 'normal', 'fewer', 'off']),
+    holdout: z.boolean().openapi({ description: 'MUT-1232; false until then.' }),
+    engine: z.boolean().openapi({ description: 'MOMENTS_ENGINE: false = the moment is what the old rules would offer (the one feature prompt).' }),
+    off: z.array(z.string()).openapi({ description: 'Moments the operator switched off: never show these, even the ones the client decides alone.' }),
+  })
+  .openapi('MomentsNextResponse');
+
+const MetaValue = z.union([z.string().max(40), z.number(), z.boolean()]);
+
+export const MomentEventInputSchema = z
+  .object({
+    clientEventId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_.:-]+$/).openapi({ description: 'Unique per person; a retry or an offline replay with the same id counts once.' }),
+    momentId: z.string().max(64),
+    kind: MomentEventKindSchema,
+    answer: z
+      .enum(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'fewer_like_this', 'undo'])
+      .optional()
+      .openapi({ description: 'ignored: closed without touching the card (hides a prompt ask 3 days; a second ends it). fewer_like_this: its group is skipped 30 days. undo: reverts this moment’s fewer_like_this from the last 10 seconds.' }),
+    channel: MomentChannelSchema,
+    at: z.string().datetime().openapi({ description: 'When it happened on the device; clamped to the last 7 days and at most 5 minutes ahead.' }),
+    profileId: z.string().uuid().optional(),
+    meta: z
+      .record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,23}$/), MetaValue)
+      .optional()
+      .openapi({ description: 'At most 8 keys: slot, entry, placement (save_confirmation), appBuild, and for suppressed rows reason (not_seen, holdout, expired, switched_off)… Never content, names or amounts.' }),
+  })
+  .strict()
+  .openapi('MomentEventInput');
+
+export const MomentEventsRequestSchema = z.object({ events: z.array(MomentEventInputSchema).min(1).max(50) }).strict().openapi('MomentEventsRequest');
+export const MomentEventsResponseSchema = z
+  .object({ accepted: z.number().int(), duplicates: z.number().int() })
+  .openapi('MomentEventsResponse', { description: 'accepted: rows taken in now; duplicates: ids already recorded (counted once).' });
+
+export const PushPlanQuerySchema = z.object({ days: z.coerce.number().int().min(1).max(14).default(7) });
+export const PushPlanResponseSchema = z
+  .object({
+    pushLeft: z.number().int().openapi({ description: 'Pushes the phone may still plan now (the smaller of the 7-day and 24-hour budgets).' }),
+    perDay: z.number().int(),
+    perWeek: z.number().int(),
+    sentThisWeek: z.number().int(),
+    serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the window (MUT-1247 fills it; empty until then).' }),
+    validUntil: z.string().datetime(),
+  })
+  .openapi('PushPlanResponse');
+
+export const OperatorMomentSchema = z
+  .object({
+    id: z.string(),
+    class: MomentClassSchema,
+    surfaces: z.array(z.enum(['phone', 'portal', 'push'])),
+    interrupting: z.boolean(),
+    sourceKind: z.enum(['prompt', 'consent', 'client', 'server']),
+    group: z.string().nullable(),
+    enabled: z.boolean(),
+    updatedBy: z.string().nullable(),
+    updatedAt: z.string().datetime().nullable(),
+    counts: z.object({ shown: z.number().int(), answered: z.number().int(), sent: z.number().int(), opened: z.number().int(), goal: z.number().int(), suppressed: z.number().int() }).openapi({ description: 'Rows in the last 30 days.' }),
+  })
+  .openapi('OperatorMoment');
+
+export const OperatorMomentsResponseSchema = z
+  .object({
+    catalogVersion: z.string(),
+    engine: z.boolean(),
+    moments: z.array(OperatorMomentSchema),
+    changes: z.array(z.object({ momentId: z.string(), enabled: z.boolean(), changedBy: z.string(), at: z.string().datetime() })).openapi({ description: 'The newest 50 switch changes, newest first.' }),
+  })
+  .openapi('OperatorMomentsResponse');
+
+export const OperatorMomentSwitchRequestSchema = z.object({ enabled: z.boolean() }).strict().openapi('OperatorMomentSwitchRequest');
+export const OperatorMomentSwitchResponseSchema = z
+  .object({ id: z.string(), enabled: z.boolean(), changed: z.boolean(), updatedBy: z.string(), updatedAt: z.string().datetime() })
+  .openapi('OperatorMomentSwitchResponse');

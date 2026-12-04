@@ -16,6 +16,7 @@ import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
+import { MemoryMoments } from './memory-moments.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -6067,7 +6068,7 @@ export class MemoryLedgerStore implements LedgerStore {
     () => this.events,
   );
 
-  // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com ----
+  // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@inbox.mtb3a.com ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
     personExists: (userId) => this.people.has(userId),
     organizationExists: (organizationId) => this.orgs.has(organizationId),
@@ -6082,6 +6083,8 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly billingInvoices = new MemoryBillingInvoices();
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = new MemoryConsents();
+  /** MUT-1224 (ADR-441): the moments ledger and switches. */
+  readonly moments = new MemoryMoments();
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = new MemorySecurity();
 
@@ -6502,6 +6505,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.
       this.consents.forgetPerson(userId);
+      // MUT-1224: their moments ledger and first-eligible stamps go; switches name no person.
+      this.moments.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.
       this.security.forgetPerson(userId);
       // MUT-1060: their id leaves the books-check rows; a deleted profile's runs, findings and dismissals go.

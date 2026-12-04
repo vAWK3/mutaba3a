@@ -1,18 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import type { Me } from '../../api/client';
+import { ApiError, type Me } from '../../api/client';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { MeProvider, ME_KEY } from '../../session/me';
 import { me } from '../../__tests__/harness';
 import { ReceiptAiSwitchRow } from '../ReceiptAiSwitchRow';
+import he from '../../i18n/he.json';
 
-const api = vi.hoisted(() => ({ set: vi.fn() }));
+const api = vi.hoisted(() => ({ set: vi.fn(), answer: vi.fn() }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
-  return { ...real, api: { ...real.api, setReceiptAi: api.set } };
+  return { ...real, api: { ...real.api, setReceiptAi: api.set, answerConsent: api.answer } };
 });
 
 type ReceiptAi = NonNullable<Me['receiptAi']>;
@@ -24,10 +25,14 @@ function Provided({ children }: { children: ReactNode }) {
   return data ? <MeProvider me={data}>{children}</MeProvider> : null;
 }
 
-function wrap(receiptAi: ReceiptAi | undefined, language: 'en' | 'ar' = 'en') {
+/** MUT-1253: the `receipt_ai` agreement in /v1/me `consents`: a yes under v1, or never answered. */
+const AGREED = { id: 'receipt_ai', version: 1, answer: { version: 1, choice: 'yes' as const, answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
+const NEVER = { id: 'receipt_ai', version: 1, answer: null, ask: true };
+
+function wrap(receiptAi: ReceiptAi | undefined, language: 'en' | 'ar' | 'he' = 'en', agreement: typeof AGREED | typeof NEVER = AGREED) {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  queryClient.setQueryData(ME_KEY, { ...me(), ...(receiptAi ? { receiptAi } : {}) });
+  queryClient.setQueryData(ME_KEY, { ...me(), consents: [agreement], ...(receiptAi ? { receiptAi } : {}) });
   render(
     <QueryClientProvider client={queryClient}>
       <HostedLanguageProvider>
@@ -43,17 +48,19 @@ function wrap(receiptAi: ReceiptAi | undefined, language: 'en' | 'ar' = 'en') {
 beforeEach(() => {
   localStorage.clear();
   api.set.mockReset();
+  api.answer.mockReset();
 });
 
 /** MUT-1011: You › App's "Read receipts with AI" switch. */
 describe('ReceiptAiSwitchRow', () => {
-  it('is off by default, with the consent line, and turns on and is remembered from the server\'s answer', async () => {
+  it('is off by default and, agreed already, turns on and is remembered from the server\'s answer', async () => {
     api.set.mockResolvedValue(state({ on: true, offer: false }));
     wrap(state());
     const toggle = screen.getByRole('switch', { name: /Read receipts with AI/ });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('Receipts with missing fields go to Google Cloud Vertex AI (EU).')).toBeInTheDocument();
     await userEvent.click(toggle);
+    expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull();
+    expect(api.answer).not.toHaveBeenCalled();
     expect(api.set).toHaveBeenCalledWith({ on: true });
     await waitFor(() => expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true'));
   });
@@ -87,6 +94,84 @@ describe('ReceiptAiSwitchRow', () => {
     wrap(state({ on: true, offer: false, cap: { used: 100, limit: 100, level: 'at_cap', resetsOn: '2027-01-01' } }));
     expect(screen.getByText(/This month's AI reads are used · Resets Jan 1, 2027/)).toBeInTheDocument();
     expect(screen.queryByText(/of 100 this month/)).toBeNull();
+  });
+
+  it('MUT-1253: never agreed, turning on opens the agreement; Agree and turn on records it from settings, then turns on', async () => {
+    api.answer.mockResolvedValue(AGREED);
+    api.set.mockResolvedValue(state({ on: true, offer: false }));
+    const queryClient = wrap(state(), 'en', NEVER);
+    await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
+    const sheet = screen.getByRole('complementary', { name: 'Read receipts with AI?' });
+    expect(api.set).not.toHaveBeenCalled();
+    for (const point of [
+      "Receipts our reader can't finish go to Google Cloud's AI in the EU.",
+      'AI can make mistakes. Check each receipt before you approve it.',
+      "We're responsible for MTB3A and your data on our servers, not for what the AI reads.",
+    ])
+      expect(within(sheet).getByText(point)).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Agree and turn on' }));
+    expect(api.answer).toHaveBeenCalledWith('receipt_ai', { version: 1, choice: 'yes', source: 'settings', surface: 'portal' });
+    await waitFor(() => expect(api.set).toHaveBeenCalledWith({ on: true }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true'));
+    expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull();
+    expect(queryClient.getQueryData<Me>(ME_KEY)?.consents).toEqual([AGREED]);
+  });
+
+  it('MUT-1253: Not now leaves it off and sends nothing', async () => {
+    wrap(state(), 'en', NEVER);
+    await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull();
+    expect(api.answer).not.toHaveBeenCalled();
+    expect(api.set).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('MUT-1253: turning off never asks', async () => {
+    api.set.mockResolvedValue(state({ on: false }));
+    wrap(state({ on: true, offer: false }), 'en', NEVER);
+    await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(api.set).toHaveBeenCalledWith({ on: false });
+  });
+
+  it('MUT-1253: the server refusing for want of the agreement opens it again', async () => {
+    api.set.mockRejectedValueOnce(new ApiError(409, 'AI_AGREEMENT_REQUIRED', 'Agree first'));
+    wrap(state());
+    await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
+    expect(await screen.findByRole('complementary', { name: 'Read receipts with AI?' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('MUT-1253: a failed agreement says so in place and does not turn on', async () => {
+    api.answer.mockRejectedValue(new Error('down'));
+    wrap(state(), 'en', NEVER);
+    await userEvent.click(screen.getByRole('switch', { name: /Read receipts with AI/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Agree and turn on' }));
+    expect(await screen.findByRole('status')).toHaveTextContent("Couldn't save. Try again.");
+    expect(api.set).not.toHaveBeenCalled();
+  });
+
+  it('MUT-1253: the agreement in Arabic', async () => {
+    wrap(state(), 'ar', NEVER);
+    await userEvent.click(screen.getByRole('switch'));
+    const sheet = screen.getByRole('complementary', { name: 'قراءة الإيصالات بالذكاء الاصطناعي؟' });
+    expect(within(sheet).getByRole('button', { name: 'أوافق وأشغّل' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'ليس الآن' })).toBeInTheDocument();
+    expect(within(sheet).getByText('قد يُخطئ الذكاء الاصطناعي. راجِع كل إيصال قبل اعتماده.')).toBeInTheDocument();
+    expect(within(sheet).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('MUT-1253: the agreement in Hebrew (behind VITE_HEBREW_UI) is the ticket\'s wording', () => {
+    expect(he.hosted.consentAsk.receiptAi).toEqual({
+      title: 'לקרוא קבלות עם AI?',
+      point1: 'קבלות שהקורא שלנו לא מצליח להשלים נשלחות ל-AI של Google Cloud באיחוד האירופי.',
+      point2: 'AI עלול לטעות. כדאי לבדוק כל קבלה לפני האישור.',
+      point3: 'אנחנו אחראים ל-MTB3A ולנתונים שלכם בשרתים שלנו, לא למה שה-AI קורא.',
+      accept: 'אישור והפעלה',
+      decline: 'לא עכשיו',
+    });
   });
 
   it('Arabic reads right to left with the reset date', () => {

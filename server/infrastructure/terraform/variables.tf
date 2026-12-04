@@ -698,6 +698,12 @@ variable "payroll" {
   default     = false
 }
 
+variable "reminders" {
+  description = "MUT-603 (epic MUT-601, ADR-383): sets REMINDERS_ENABLED=true: period-status answers reminderDefaults.flags.reminders true, so the portal shows the period card and the phone plans its reminders. false (default) = the apps plan none. Needs the privacy policy (MUT-616) live on the website."
+  type        = bool
+  default     = false
+}
+
 variable "daily_checkin" {
   description = "MUT-1002 (ADR-385): sets DAILY_CHECKIN_ENABLED=true: the apps offer the opt-in daily expense check-in and the 15-minute sweep (POST /jobs/v1/daily-checkin/sweep) sends it. false (default) = the sweep answers 404. Turn on only after the privacy policy (MUT-616) is approved; needs the MUT-1002 migration applied, push (fcm_project_id) for the push channel and MUT-615 for the mail channel."
   type        = bool
@@ -705,7 +711,7 @@ variable "daily_checkin" {
 }
 
 variable "email_receipts" {
-  description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, Email Routing rule and apex MX/SPF are live (docs/operations/before-release.md, MUT-1080)."
+  description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, the Email Routing rule and the MX/SPF of the inbox subdomain (receipts@inbox.<apex>, MUT-1257; never the apex's, which are Microsoft 365's) are live (docs/operations/before-release.md, MUT-1080)."
   type        = bool
   default     = false
 }

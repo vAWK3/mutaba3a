@@ -1,10 +1,10 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=bob.example; dmarc=pass header.from=gmail.com
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=ao/9DE6fyWkSwHaqLaoc3KVRF2+kVyt4ErqoZzrxgA0=; b=2Wj/VUXeTwqPf1ZsLkMpZ3GNevxLfOpZgUeIq9JSoVNSgQJhv5KAZoMFgBDYTswklAtx5ECCvYSMTXDHunITeDEeVKN/e9PrV+UhaUILJ2+vjhHGtRCwRz/bz3NyxIJPhwrSI9DoAsubs1LoaoGsqXTiCWsGQGayAXBan2Lq0n+Ug8xkc3cYESyndGJwVlLCphsCERvffMq6kEC5mw2Vn9XDUzv24QNis6C/PS6akltLqZO5v4kDzmz0bRmBxoNzQn1LIKR2upawT7/QcEeWCMTXCBgwravTicoe2tXDKiVxqBqnnXdoyPs4iAgjPSQwC576A7oBjJpYGFo1sF4YRg==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=gmail.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=ao/9DE6fyWkSwHaqLaoc3KVRF2+kVyt4ErqoZzrxgA0=; b=chytuRjVJhwmsmJ4WPOw5CjRTDDo39GGorI1ysovzXEemnJb+T8MSI/cYXekx9V0qEX7XkfJb1YRTKgL5qGPIruXJCGw1xdMuZHARsmubrKcWlyInkVbSN0TFbAMFuyp+OePgtvdPAyNZgUsUrwQPNIqn0xBnuttdqxFYGx3TJstZ9AIOfDqK3A2dG36Oc4Nr/dgzah9LEvUu2/wwKMnOc/BG7L5FbwWCICLzyIEp13FesosvR7LVSRSxFJn9GjhNqgW6ex/tRulo/xo9SNA/VuMKif8L6dWsckuj04J6StKAPWLLLp2wpDd+FheULM5INdtUDmXG26kZP2r9bLPPA==
 From: Alice <alice@gmail.com>
 To: bob@bob.example
 Subject: lunch?
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <83be28aa-1dcc-446a-9dc2-4219fe8fe869@x>
+Message-ID: <27df3fb7-747a-4ef7-a36f-31679707c34e@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 

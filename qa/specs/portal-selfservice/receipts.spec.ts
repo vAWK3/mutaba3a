@@ -222,6 +222,8 @@ async function soloWithAiReading(page: Page, step: Step): Promise<{ id: string; 
     await openYou(page, 'app');
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
+    // MUT-1253: turning it on needs a yes to the AI agreement first; it opens over the screen.
+    await page.getByRole('complementary', { name: 'Read receipts with AI?' }).getByRole('button', { name: 'Agree and turn on' }).click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
     limit = (await aiReadsUsed(page)).limit;
     await expect(page.getByText(`0 of ${limit} this month`)).toBeVisible();
