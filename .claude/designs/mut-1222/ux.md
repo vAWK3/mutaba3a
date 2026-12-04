@@ -131,7 +131,7 @@ Phone Recent (after the list settles, no sheet open) and portal Home (list loade
 
 ### F3 Portal after a save
 
-The expense/income drawer closes with success → the save confirmation (MUT-628 when built; today's toast) → A: the toast grows into a card at the bottom inline-start, stays until answered or closed; B: Home's For you column gains the item quietly; C: a corner card rises at the bottom inline-end after 600 ms. Never while another drawer opens. Keyboard: A and C move focus to the card only when it was triggered by the person's own save (the save button had focus); otherwise announced via a polite live region. Esc closes (= Not now? no: Esc = **closed, unanswered**, the moment stays due once more, then counts as Not now).
+The expense/income drawer closes with success → the save confirmation (MUT-628 when built; today's toast) → A: the toast grows into a card at the bottom inline-start, stays until answered or closed; B: Home's For you column gains the item quietly; C: a corner card rises at the bottom inline-end after 600 ms. Never while another drawer opens. Keyboard: A and C move focus to the card only when it was triggered by the person's own save (the save button had focus); otherwise announced via a polite live region. Esc closes it **unanswered**: the moment stays due once more; a second unanswered close counts as Not now.
 
 ### F4 Fewer like this
 

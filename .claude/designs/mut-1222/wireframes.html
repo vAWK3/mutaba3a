@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moments Engine Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens: MColors / MColorsDark (lib/presentation/theme/mutaba3a_theme.dart), same values as mut-1110 wireframes */
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--fieldBg:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--onPrimary:#FDF8F0;--focus:#866EC5;--lavender:#E0D7FF;--lavenderInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--butter:#F6E8B3;--butterInk:#67450A;--scrim:rgba(34,27,45,.42);--page:#EFE9F5;--chrome:#2b2438;--chromeInk:#f4eee4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;--scrim:rgba(0,0,0,.55);--page:#16111e;--chrome:#0e0b13}}
+:root[data-theme=dark]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;--focus:#B39EF2;--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--butter:#57451E;--butterInk:#F0DE99;--scrim:rgba(0,0,0,.55);--page:#16111e;--chrome:#0e0b13}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:hidden}
+body{background:var(--page);color:var(--ink);font:15px/1.5 "IBM Plex Sans Arabic","IBM Plex Sans","IBM Plex Sans Hebrew",system-ui,sans-serif}
+body.l-en{font-family:"IBM Plex Sans",system-ui,sans-serif}
+body.l-he{font-family:"IBM Plex Sans Hebrew",system-ui,sans-serif}
+body.l-he .ttl{font-family:"Frank Ruhl Libre",serif}
+header.ctl{position:sticky;top:0;z-index:50;background:var(--chrome);color:var(--chromeInk);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;direction:ltr;font-family:"IBM Plex Sans",system-ui,sans-serif}
+header.ctl h1{font-size:15px;margin:0 6px 0 0;font-weight:700}
+.grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.grp>span{font-size:11px;opacity:.7;margin-inline-end:4px;text-transform:uppercase;letter-spacing:.04em}
+.grp button{font:inherit;font-size:13px;border:1px solid #5a5070;background:transparent;color:var(--chromeInk);border-radius:8px;padding:4px 10px;cursor:pointer;min-height:30px}
+.grp button[aria-pressed=true]{background:#BCA9F7;color:#221B2D;border-color:#BCA9F7}
+main.wrap{padding:18px 16px 60px;max-width:1560px;margin:0 auto}
+.doc{direction:ltr;font-family:"IBM Plex Sans",system-ui,sans-serif}
+section.surface{margin-bottom:40px}
+section.surface>h2{font-size:19px;margin:0 0 4px}
+.lead{margin:0 0 10px;color:var(--ink2);font-size:14px;max-width:980px}
+.alts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 18px}
+@media (max-width:900px){.alts{grid-template-columns:1fr}}
+.alt{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;cursor:pointer;text-align:left;color:var(--ink);font-family:inherit}
+.alt[aria-pressed=true]{outline:2px solid var(--primary)}
+.alt b{display:block;font-size:14px;margin-bottom:2px}
+.rec{display:inline-block;background:var(--mint);color:var(--mintInk);border-radius:6px;padding:0 6px;font-size:11px;margin-left:6px}
+.alt dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
+.alt dt{color:var(--ink2);font-weight:500}.alt dd{margin:0}
+.note{font-size:13px;background:var(--butter);color:var(--butterInk);border-radius:10px;padding:8px 12px;margin:0 0 12px;max-width:1100px}
+.frames{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.fcap{font-size:12px;color:var(--ink2);margin:0 0 6px;direction:ltr;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.scrollx{max-width:100%;overflow-x:auto;padding-bottom:6px}
+/* Placeholder art */
+.ph{border:1.5px dashed var(--primary);border-radius:16px;display:grid;place-items:center;text-align:center;color:var(--lavenderInk);background:color-mix(in srgb,var(--lavender) 45%,transparent);font:500 11px/1.3 "IBM Plex Mono",monospace;padding:4px;direction:ltr}
+/* Phone (iPhone 16, 393x852 pt) */
+.phone{position:relative;width:413px;height:872px;border-radius:50px;border:10px solid #120e18;background:var(--canvas);overflow:hidden;color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.18);flex:none}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column}
+.sb{height:50px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 6px;font:500 15px "IBM Plex Mono",monospace;flex:none;direction:ltr}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:6px 16px}
+.chip{background:var(--fieldBg);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.amt{text-align:center;padding:22px 0 10px}
+.amt small{display:block;color:var(--ink2);font-size:13px}
+.fig,.num{font-family:"IBM Plex Mono",monospace;direction:ltr;unicode-bidi:isolate}
+.amt .fig{font-size:46px;font-weight:500;letter-spacing:-.8px}
+.cats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 16px 12px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px;margin-top:auto;direction:ltr}
+.keys div{height:58px;border-radius:14px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;font:500 24px "IBM Plex Mono",monospace}
+.savebar{padding:12px 16px 30px}
+.btnP{height:52px;border-radius:14px;background:var(--primary);color:var(--onPrimary);display:grid;place-items:center;font-weight:700;border:0;width:100%;font:inherit;font-weight:700;cursor:pointer}
+.list{padding:4px 16px;overflow:auto;flex:1}
+.h3{font-size:26px;margin:6px 0 10px;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.row .sub{display:block;font-size:12px;color:var(--ink2)}
+.cardsum{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.cardsum .big{font:500 28px "IBM Plex Mono",monospace;direction:ltr;unicode-bidi:isolate}
+.tag{font-size:12px;border-radius:6px;padding:1px 8px;background:var(--peach);color:var(--peachInk);white-space:nowrap}
+.tag.m{background:var(--mint);color:var(--mintInk)}
+.tog{width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;flex:none;border:0;cursor:pointer;padding:0}
+.tog::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:inset-inline-start 160ms}
+.tog.on{background:var(--mintInk)}.tog.on::after{inset-inline-start:21px}
+.grpH{font-size:13px;font-weight:700;color:var(--primary);margin:14px 4px 6px}
+/* Save moment (MUT-627) */
+.save{position:absolute;inset:0;background:color-mix(in srgb,var(--lavender) 70%,var(--canvas));display:flex;flex-direction:column}
+.save .body{flex:1;overflow:auto;padding:8px 22px 8px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.save .line{font-size:17px;font-weight:500}
+.save .done{font-size:30px;font-weight:700}
+.save .foot{padding:10px 22px 30px}
+/* Moment containers */
+.mcard{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px;text-align:start;display:flex;flex-direction:column;gap:8px;width:100%;animation:fade 260ms}
+.mcard .hd{display:flex;gap:12px;align-items:center}
+.mcard .hd .ph{width:56px;height:56px;flex:none;font-size:9px}
+.ttl{font-weight:700;font-size:19px;line-height:1.3;margin:0}
+.bd{color:var(--ink2);font-size:14px;margin:0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.b1,.b2,.lnk{font:inherit;cursor:pointer;border-radius:12px;min-height:44px;padding:8px 14px;font-weight:700;transition:transform 120ms}
+.b1{background:var(--primary);color:var(--onPrimary);border:0}
+.b2{background:transparent;color:var(--lavenderInk);border:1.5px solid var(--line)}
+:root[data-theme=dark] .b2{color:var(--primary)}
+.lnk{background:none;border:0;color:var(--ink2);font-weight:500;padding:8px 4px;text-decoration:underline;text-underline-offset:3px}
+.b1:active,.b2:active,.lnk:active{transform:scale(.96)}
+button:focus-visible,.alt:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.banner{background:var(--lavender);color:var(--lavenderInk);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-bottom:10px;animation:fade 260ms}
+.banner .ttl{font-size:16px;color:var(--lavenderInk)}
+.banner .b2{border-color:color-mix(in srgb,var(--lavenderInk) 30%,transparent)}
+.foryou{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;font:inherit;color:var(--ink);cursor:pointer;min-height:44px}
+.scrim{position:absolute;inset:0;background:var(--scrim);animation:fade 200ms}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;padding:10px 20px 30px;display:flex;flex-direction:column;gap:10px;max-height:80%;overflow:auto;animation:up 380ms cubic-bezier(.32,.72,0,1)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);align-self:center}
+.sheet .top{display:flex;justify-content:space-between;align-items:center}
+.icon{width:44px;height:44px;border-radius:50%;border:0;background:var(--fieldBg);color:var(--ink);font:700 18px/1 "IBM Plex Sans",sans-serif;cursor:pointer;display:grid;place-items:center;flex:none}
+.menu{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);min-width:220px;padding:4px;z-index:5;animation:fade 160ms}
+.menu button{display:flex;justify-content:space-between;width:100%;background:none;border:0;font:inherit;color:var(--ink);padding:11px 12px;border-radius:10px;cursor:pointer;text-align:start;min-height:44px}
+.menu button:hover{background:var(--fieldBg)}
+.toast{position:absolute;inset-inline:16px;bottom:34px;background:var(--ink);color:var(--canvas);border-radius:14px;padding:8px 8px 8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:6;animation:up 260ms}
+.toast button{background:none;border:0;color:var(--lavender);font:inherit;font-weight:700;min-height:40px;padding:0 10px;cursor:pointer}
+.pill{display:inline-block;font:500 11px "IBM Plex Mono",monospace;background:var(--chrome);color:var(--chromeInk);border-radius:6px;padding:2px 8px;direction:ltr}
+.ctx{position:absolute;top:56px;inset-inline:0;display:flex;justify-content:center;z-index:4;pointer-events:none}
+/* Segmented control (A) */
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--fieldBg);border-radius:12px;padding:3px;gap:2px;margin-top:8px}
+.seg button{font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);border-radius:9px;min-height:36px;cursor:pointer}
+.seg button[aria-checked=true]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700}
+.radio{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--surface);border:0;border-bottom:1px solid var(--line);padding:13px 14px;font:inherit;color:var(--ink);cursor:pointer;text-align:start;min-height:48px}
+.radio:last-child{border-bottom:0}
+.radio .ck{color:var(--primary);font-weight:700}
+.rgroup{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.rgroup .row{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0}
+.rgroup .row:last-child{border-bottom:0}
+.pick{font:inherit;background:none;border:0;color:var(--ink2);cursor:pointer;min-height:44px;padding:0 4px}
+/* Portal (desktop width) */
+.portal{position:relative;width:1200px;height:760px;border-radius:14px;border:1px solid var(--line);background:var(--canvas);overflow:hidden;color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.12);display:grid;grid-template-columns:224px 1fr;flex:none}
+.side{background:var(--surface);border-inline-end:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+.side .brand{font-weight:700;font-size:18px;padding:0 10px 14px}
+.side a{display:block;padding:9px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-size:14px}
+.side a.on{background:var(--lavender);color:var(--lavenderInk);font-weight:700}
+.pmain{position:relative;overflow:auto;padding:22px 28px}
+.pmain .h1{font-size:24px;font-weight:700;margin:0 0 14px}
+.lanes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lanes.three{grid-template-columns:1fr 1fr 300px}
+.lane{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.lane h4{margin:0 0 8px;font-size:14px;color:var(--ink2)}
+.lrow{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;gap:8px}
+.lrow:last-child{border-bottom:0}
+.pnotice{background:var(--lavender);color:var(--lavenderInk);border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:14px;margin-bottom:14px;animation:fade 260ms}
+.pnotice .ph{width:48px;height:48px;flex:none;font-size:8px}
+.pnotice .grow{flex:1}
+.ptoast{position:absolute;bottom:20px;inset-inline-start:24px;width:380px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.18);overflow:hidden;animation:up 300ms}
+.ptoast .saved{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--mint);color:var(--mintInk);font-weight:500;font-size:14px}
+.ptoast .saved button{background:none;border:0;color:inherit;font:inherit;font-weight:700;cursor:pointer;min-height:36px}
+.ptoast .in{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.pcorner{position:absolute;bottom:20px;inset-inline-end:24px;width:360px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:14px;display:flex;flex-direction:column;gap:8px;animation:up 300ms}
+.pdrawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:420px;background:var(--surface);border-inline-start:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.12);padding:22px;display:flex;flex-direction:column;gap:12px;animation:fade 260ms;overflow:auto}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tabs span{padding:8px 12px;font-size:14px;color:var(--ink2)}
+.tabs span.on{color:var(--primary);border-bottom:2px solid var(--primary);font-weight:700}
+.pgroup{background:var(--surface);border:1px solid var(--line);border-radius:14px;max-width:720px;margin-bottom:16px}
+.pgroup h5{margin:0;padding:12px 16px 4px;font-size:14px}
+.prow{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--line);font-size:14px}
+.prow:first-of-type{border-top:0}
+.prow .sub{display:block;font-size:12px;color:var(--ink2)}
+.pseg{display:inline-grid;grid-template-columns:repeat(4,auto);background:var(--fieldBg);border-radius:10px;padding:3px;gap:2px}
+.pseg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--ink);border-radius:8px;padding:6px 14px;cursor:pointer;min-height:32px}
+.pseg button[aria-checked=true]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:700}
+select.psel{font:inherit;font-size:14px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:36px}
+table.op{width:100%;border-collapse:collapse;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table.op th,table.op td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+table.op th{color:var(--ink2);font-weight:500;background:var(--fieldBg)}
+table.op tr.off td{opacity:.5}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--primary);vertical-align:middle;margin-inline-end:6px}
+.bar.h{background:var(--line)}
+.up{color:var(--mintInk);font-weight:700}.dn{color:var(--roseInk);font-weight:700}
+.budget{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.budget div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px}
+.budget b{font:500 18px "IBM Plex Mono",monospace;display:block;direction:ltr;text-align:start}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="l-ar">
+<header class="ctl" id="ctl"></header>
+<main class="wrap">
+  <div class="doc">
+    <section class="surface">
+      <h2>MUT-1222 Moments engine: where a chosen moment appears, and the Tips control</h2>
+      <p class="lead">Three whole alternatives. Each covers the phone (iPhone 16, real size) and the portal (desktop width). Pick an alternative, a scene and a Tips level in the bar above; buttons inside the frames work (Not now, Fewer like this, Undo, For you, ⋯, Tips values). Consent, service and accountant moments keep their own forms in every alternative; what changes is the container for tips and offers. The operator view and the Product news row are one version each.</p>
+      <div class="alts" id="alts"></div>
+      <p class="note" id="sceneNote"></p>
+    </section>
+  </div>
+
+  <section class="surface">
+    <h2 class="doc">1 · Where a moment appears</h2>
+    <div class="frames">
+      <div><p class="fcap" id="capPhone"></p><div class="phone" id="phone"></div></div>
+      <div class="scrollx"><p class="fcap" id="capPortal"></p><div class="portal" id="portal"></div></div>
+    </div>
+  </section>
+
+  <section class="surface">
+    <h2 class="doc">2 · Tips control (and 3 · Product news row)</h2>
+    <p class="lead doc">Settings › Notifications on the phone, You › Notifications on the portal. The Tips level here drives the scenes above (Off hides tips and offers; the accountant, periods and consent still show). The Email group shows the new Product news row in the existing row pattern.</p>
+    <div class="frames">
+      <div><p class="fcap" id="capSet1"></p><div class="phone" id="set1"></div></div>
+      <div><p class="fcap" id="capSet2"></p><div class="phone" id="set2"></div></div>
+      <div class="scrollx"><p class="fcap" id="capSetP"></p><div class="portal" id="setP"></div></div>
+    </div>
+  </section>
+
+  <section class="surface">
+    <h2 class="doc">4 · Operator view (one version, internal)</h2>
+    <p class="lead doc">/operator/moments: per-moment off switch and goal rate against the 10% holdout. Portal operator console is ar + en; Hebrew falls back to English here.</p>
+    <div class="scrollx"><div class="portal" id="oper"></div></div>
+  </section>
+</main>
+
+<script>
+(function(){
+'use strict';
+var S={alt:'A',lang:'ar',theme:'light',scene:'save',tips:'normal',gone:false,toast:false,menu:false,fy:false,setMenu:false,news:true,opOff:{},pDrawer:true};
+
+var T={
+ar:{dir:'rtl',brand:'متابعة',prof:'مقهى الياسمين',exp:'مصروف',cats:['وقود','قهوة','مكتب','موقف'],save:'حفظ',
+line:'⁦₪ 86.50⁩ لـ«مقهى الياسمين» كمصروف',done:'تم',
+tip:{t:'احفظ الإيصال مع المصروف',b:'المسح يقرأ المبلغ والتاريخ من الصورة',show:'أرني كيف',not:'ليس الآن'},
+tip2:{t:'أصدر أول فاتورة',b:'الفوترة جاهزة لديك'},
+tip3:{t:'أضف شريكًا مالكًا لهذا الملف',b:'يرى الشريك الملف ويديره معك'},
+mile:{t:'10 دفعات مستلمة',b:'كل دفعة تُحسب. واصل تسجيلها لحظة وصولها.'},
+fewer:'أقل من هذا النوع',fewerDone:'أقل من هذا النوع من الآن',undo:'تراجع',close:'إغلاق',opts:'خيارات',tipsSet:'إعدادات النصائح',
+forYou:'مقترحات',
+recentT:'المصروف في كانون الأول',recentRows:[['محطة الصفا · وقود','86.50','اليوم'],['مطبعة الناصرة','380.00','2 كانون الأول'],['قهوة الحارة','14.00','1 كانون الأول'],['أدوات مكتبية','212.40','28 تشرين الثاني']],total:'2,148.90',
+acc:{t:'سامي يطلب 3 إيصالات لأيلول–تشرين الأول',b:'«ينقص إيصال الإيجار وإيصالا الوقود»',a:'أضف الإيصالات'},
+period:{t:'تشرين الثاني–كانون الأول',b:'تنتهي بعد 27 يومًا · 6 للترتيب',a:'رتّب ما بقي'},
+consentPh:'[MUT-1110 consent sheet: its own illustrated ✓/✗ lists, two equal buttons]',
+ctxWidget:'opened from the widget · no moment this session',ctxOffline:'offline · allowance used (1/1)',ctxHold:'holdout person · no tips or offers',ctxOff:'Tips: Off · tips hidden, the period still shows',ctxNone:'',
+settings:'الإشعارات',phoneGrp:'تذكيرات الهاتف',kinds:['موعد المحاسب','إيصالات للمراجعة','رسائل البنك','أيام بلا تسجيل','عملاء متأخرون'],tips:'نصائح',lv:{more:'أكثر',normal:'عادي',fewer:'أقل',off:'إيقاف'},
+best:'أفضل وقت',bestV:'دع متابعة تتعلّم',days:'أيام بلا تذكير',daysV:'الجمعة، السبت',
+email:'البريد',mail:[['الملخّص الشهري بالبريد','في أول كل شهر: ما وصلك وما زال مستحقًا لك'],['إشعارات المحاسب',''],['الفترات','']],news:'أخبار المنتج',newsSub:'مرة في الشهر',unsub:'أُلغي من البريد',
+lowered:'أقل من هذه الأنواع',restore:'إعادة',groups:['الفوترة','الباقات'],
+nav:['الرئيسية','الدفعات','المصروفات','العملاء','التقارير','أنت'],hi:'صباح الخير، رانية',owed:'مستحق لك',issue:'للإصدار',
+owedRows:[['سامي خوري','1,200','2 كانون الأول'],['مطبعة الناصرة','380','29 تشرين الثاني'],['لينا حداد','2,770','24 تشرين الثاني']],issueRows:[['مخبز نور','640'],['كراج أبو سالم','1,150']],
+saved:'حُفظ ⁦₪ 86.50⁩ · وقود',youTabs:['الحساب','الملفات','الإشعارات','الأمان','التطبيق'],
+client:'سامي خوري',clientSub:'عميل · 3 دفعات مفتوحة',
+op:{title:'اللحظات',tabs:['التسجيلات','الحسابات','المكاتب','الاستخدام','اللحظات','الشركاء','إعداداتك'],budget:'الميزانية',inapp:'داخل التطبيق',push:'إشعارات',perDay:'في اليوم',disc:'نصائح',comm:'عروض',offline:'بلا اتصال',per7:'خلال 7 أيام',edit:'تعديل',hold:'المجموعة الضابطة',cols:['اللحظة','الفئة','الواجهات','مفعّلة','عُرضت (28 يومًا)','أُجيبت','الهدف','المجموعة الضابطة','الفرق'],under5:'أقل من 5',offSince:'متوقفة منذ 4 كانون الأول'}},
+en:{dir:'ltr',brand:'MTB3A',prof:'Yasmine Café',exp:'Expense',cats:['Fuel','Coffee','Office','Parking'],save:'Save',
+line:'₪ 86.50 for Yasmine Café as Expense',done:'Done',
+tip:{t:'Keep the receipt with the expense',b:'Scan reads the amount and date from a photo',show:'Show me how',not:'Not now'},
+tip2:{t:'Issue your first invoice',b:'Invoicing is ready for you'},
+tip3:{t:'Add a co-owner to this profile',b:'A partner sees it and manages it with you'},
+mile:{t:'10 payments received',b:'Every one counts. Keep logging them as they land.'},
+fewer:'Fewer like this',fewerDone:'Fewer like this from now on',undo:'Undo',close:'Close',opts:'Options',tipsSet:'Tips settings',
+forYou:'For you',
+recentT:'Spent in December',recentRows:[['Al-Safa station · Fuel','86.50','Today'],['Nazareth Print House','380.00','2 Dec'],['Hara Coffee','14.00','1 Dec'],['Office supplies','212.40','28 Nov']],total:'2,148.90',
+acc:{t:'Sami asks for 3 receipts for Sept–Oct',b:'“The rent receipt and two fuel receipts are missing”',a:'Add the receipts'},
+period:{t:'Nov–Dec',b:'Ends in 27 days · 6 to file',a:'File what’s left'},
+consentPh:'[MUT-1110 consent sheet: its own illustrated ✓/✗ lists, two equal buttons]',
+ctxWidget:'opened from the widget · no moment this session',ctxOffline:'offline · allowance used (1/1)',ctxHold:'holdout person · no tips or offers',ctxOff:'Tips: Off · tips hidden, the period still shows',ctxNone:'',
+settings:'Notifications',phoneGrp:'Phone reminders',kinds:['Accountant’s date','Receipts to check','Bank texts','Quiet days','Clients past due'],tips:'Tips',lv:{more:'More',normal:'Normal',fewer:'Fewer',off:'Off'},
+best:'Best time',bestV:'Let MTB3A learn',days:'Days off',daysV:'Fri, Sat',
+email:'Email',mail:[['Monthly summary email','On the 1st: what came in and what’s owed'],['Accountant notices',''],['Periods','']],news:'Product news',newsSub:'Once a month',unsub:'Unsubscribed',
+lowered:'Fewer of these',restore:'Restore',groups:['Invoicing','Plans'],
+nav:['Home','Payments','Expenses','Clients','Reports','You'],hi:'Good morning, Rania',owed:'Owed to you',issue:'To issue',
+owedRows:[['Sami Khoury','1,200','2 Dec'],['Nazareth Print House','380','29 Nov'],['Lina Haddad','2,770','24 Nov']],issueRows:[['Nour Bakery','640'],['Abu Salem Garage','1,150']],
+saved:'Saved ₪ 86.50 · Fuel',youTabs:['Account','Profiles','Notifications','Security','App'],
+client:'Sami Khoury',clientSub:'Client · 3 open payments',
+op:{title:'Moments',tabs:['Signups','Accounts','Firms','Usage','Moments','Partners','Your settings'],budget:'Budget',inapp:'In-app',push:'Push',perDay:'a day',disc:'Tips',comm:'Offers',offline:'Offline',per7:'per 7 days',edit:'Edit',hold:'Holdout',cols:['Moment','Class','Surfaces','On','Shown (28 d)','Answered','Goal','Holdout','Difference'],under5:'Under 5',offSince:'Off since 4 Dec'}},
+he:{dir:'rtl',brand:'MTB3A',prof:'קפה יסמין',exp:'הוצאה',cats:['דלק','קפה','משרד','חניה'],save:'שמירה',
+line:'⁦₪ 86.50⁩ עבור קפה יסמין כהוצאה',done:'סיום',
+tip:{t:'שמירת הקבלה יחד עם ההוצאה',b:'הסריקה קוראת את הסכום והתאריך מהתמונה',show:'איך עושים את זה',not:'לא עכשיו'},
+tip2:{t:'הפקת החשבונית הראשונה',b:'הפקת חשבוניות זמינה עבורך'},
+tip3:{t:'הוספת שותף בעלים לתיק',b:'השותף רואה את התיק ומנהל אותו יחד איתך'},
+mile:{t:'התקבלו 10 תשלומים',b:'כל תשלום נספר. המשיכו לרשום אותם כשהם מתקבלים.'},
+fewer:'פחות מסוג זה',fewerDone:'מעכשיו פחות מסוג זה',undo:'ביטול',close:'סגירה',opts:'אפשרויות',tipsSet:'הגדרות טיפים',
+forYou:'הצעות',
+recentT:'הוצאות בדצמבר',recentRows:[['תחנת אל-צפא · דלק','86.50','היום'],['דפוס נצרת','380.00','2 בדצמ׳'],['קפה אל-חארה','14.00','1 בדצמ׳'],['ציוד משרדי','212.40','28 בנוב׳']],total:'2,148.90',
+acc:{t:'סאמי מבקש 3 קבלות לספטמבר–אוקטובר',b:'״חסרות קבלת השכירות ושתי קבלות דלק״',a:'הוספת הקבלות'},
+period:{t:'נובמבר–דצמבר',b:'מסתיימת בעוד 27 ימים · 6 לסידור',a:'סידור מה שנשאר'},
+consentPh:'[MUT-1110 consent sheet: its own illustrated ✓/✗ lists, two equal buttons]',
+ctxWidget:'opened from the widget · no moment this session',ctxOffline:'offline · allowance used (1/1)',ctxHold:'holdout person · no tips or offers',ctxOff:'Tips: Off · tips hidden, the period still shows',ctxNone:'',
+settings:'התראות',phoneGrp:'תזכורות בטלפון',kinds:['המועד של רואה החשבון','קבלות לבדיקה','הודעות בנק','ימים ללא רישום','לקוחות באיחור'],tips:'טיפים',lv:{more:'יותר',normal:'רגיל',fewer:'פחות',off:'כבוי'},
+best:'הזמן המתאים',bestV:'MTB3A תלמד',days:'ימים ללא תזכורת',daysV:'שישי, שבת',
+email:'דוא״ל',mail:[['סיכום חודשי בדוא״ל','ב-1 בחודש: מה התקבל ומה עדיין חייבים לך'],['הודעות מרואה החשבון',''],['תקופות','']],news:'חדשות המוצר',newsSub:'פעם בחודש',unsub:'הוסר מהרשימה',
+lowered:'פחות מסוגים אלה',restore:'שחזור',groups:['הפקת חשבוניות','מסלולים'],
+nav:['בית','תשלומים','הוצאות','לקוחות','דוחות','אני'],hi:'בוקר טוב, ראניה',owed:'חייבים לך',issue:'להפקה',
+owedRows:[["סאמי ח'ורי",'1,200','2 בדצמ׳'],['דפוס נצרת','380','29 בנוב׳'],['לינא חדאד','2,770','24 בנוב׳']],issueRows:[['מאפיית נור','640'],['מוסך אבו סאלם','1,150']],
+saved:'נשמר ⁦₪ 86.50⁩ · דלק',youTabs:['חשבון','תיקים','התראות','אבטחה','אפליקציה'],
+client:"סאמי ח'ורי",clientSub:'לקוח · 3 תשלומים פתוחים',
+op:null}};
+T.he.op=T.en.op;
+
+var ALTS={
+A:{n:'A · Inside the pause',rec:true,th:'The tip rides a pause already on screen: a card inside the save moment’s Done (phone), the save toast grown into a card (portal); today’s banner spot as the idle fallback. Tips = four-part segmented control in the same row.',best:'No extra interruption; read when relevant; smallest build (MUT-627 layer, MUT-611 banner); all four values visible.',cost:'Done waits for a tap when a tip is due (bends “Done ≤ 1 s”); tip and celebration compete for Done (celebration wins); portal best form needs MUT-628.',from:'Research §1 post-save pause; Duolingo end-of-lesson offer; Braze one-slot prioritisation'},
+B:{n:'B · A quiet place',th:'Tips and offers never interrupt: they collect in “For you” (a plain line atop Recent, a column on portal Home). Tips gets its own screen with the level and the lowered groups (Restore).',best:'Calmest; full transparency and control; Done untouched.',cost:'Few open a collection: low goal rates, weak holdout signal at pilot scale; a new place per surface to build and keep.',from:'Appcues launchpads (pulled, outside caps); Monzo one settings page; Wallet per-type list'},
+C:{n:'C · A sheet at the next pause',th:'One container for every non-gate moment: a compact bottom sheet (phone) / corner card (portal) that rises when the person pauses; ⋯ and long-press hold “Fewer like this”. Tips = picker row with a menu.',best:'Consistent with consent sheets; room for art; same after a save or on idle; Done untouched.',cost:'A real interruption each time (most like QBO pop-ups); “Fewer like this” hidden behind ⋯; values hidden until opened.',from:'iOS provisional Keep/Turn off; Braze in-app messages; Todoist overflow'}};
+
+var SCENES={save:'After a save · tip',celebrate:'After a save · celebration',consent:'After a save · consent due',idle:'Idle (Recent / Home) · tip',accountant:'Accountant ask',widget:'From widget / deep link',holdout:'Holdout person',offline:'Offline, allowance used'};
+var NOTES={save:'Discovery moment due after a successful save. The container is the alternative’s idea. Tap Not now or Fewer like this.',celebrate:'Celebration due: it plays inside Done in every alternative and spends no budget (Q3). No “Fewer like this” on celebrations.',consent:'A consent ask outranks the tip. Done closes as today, then the MUT-1110 sheet/drawer rises with its own content. No tip that session.',idle:'No moment showed after a save this session, so the idle surface may show one. Scrolling or tapping first cancels it (C).',accountant:'Accountant moments are never refused by the budget and ignore the Tips level (even Off). They keep the MUT-977 card where the work is.',widget:'Phone opened from a widget/quick action/share/Siri: no moment that session. Portal opened from a deep link: no moment on that page.',holdout:'10% holdout: identical app, no tips or offers ever. Looks like “nothing due”. The Tips row still works.',offline:'Offline and the allowance (1 interrupting moment per offline stretch) is spent: nothing new shows; rows are reported on reconnect.'};
+
+function L(){return T[S.lang];}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function g(lab,key,opts){var h='<div class="grp" role="group" aria-label="'+lab+'"><span>'+lab+'</span>';for(var k in opts){h+='<button type="button" aria-pressed="'+(S[key]===k)+'" data-k="'+key+'" data-v="'+k+'">'+opts[k]+'</button>';}return h+'</div>';}
+function ctl(){document.getElementById('ctl').innerHTML='<h1>MUT-1222 moments</h1>'+g('Alt','alt',{A:'A',B:'B',C:'C'})+g('Scene','scene',SCENES)+g('Tips','tips',{more:'More',normal:'Normal',fewer:'Fewer',off:'Off'})+g('Lang','lang',{ar:'عربي',en:'EN',he:'עב'})+g('Theme','theme',{light:'Light',dark:'Dark'});}
+function altCards(){var h='';for(var k in ALTS){var a=ALTS[k];h+='<button type="button" class="alt" aria-pressed="'+(S.alt===k)+'" data-k="alt" data-v="'+k+'"><b>'+a.n+(a.rec?'<span class="rec">Recommended</span>':'')+'</b>'+a.th+'<dl><dt>Best at</dt><dd>'+a.best+'</dd><dt>Costs</dt><dd>'+a.cost+'</dd><dt>Learns from</dt><dd>'+a.from+'</dd></dl></button>';}document.getElementById('alts').innerHTML=h;}
+
+/* effective scene: Tips Off hides discovery */
+function eff(){var s=S.scene;if(S.tips==='off'&&(s==='save'||s==='idle'))return 'off';return s;}
+function tipOn(){var e=eff();return (e==='save'||e==='idle')&&!S.gone;}
+
+/* ---------- shared pieces ---------- */
+function sb(){return '<div class="sb"><span>9:41</span><span>●●● 100</span></div>';}
+function ctxPill(){var l=L(),e=eff(),t='';if(e==='widget')t=l.ctxWidget;else if(e==='offline')t=l.ctxOffline;else if(e==='holdout')t=l.ctxHold;else if(e==='off')t=l.ctxOff;return t?'<div class="ctx"><span class="pill">'+esc(t)+'</span></div>':'';}
+function toast(){var l=L();return S.toast?'<div class="toast" role="status"><span>'+esc(l.fewerDone)+'</span><button type="button" data-act="undo">'+esc(l.undo)+'</button></div>':'';}
+function tipActs(withFewer,showMenu){var l=L();return '<div class="acts"><button type="button" class="b1" data-act="show">'+esc(l.tip.show)+'</button><button type="button" class="b2" data-act="not">'+esc(l.tip.not)+'</button>'+(withFewer?'<button type="button" class="lnk" data-act="fewer">'+esc(l.fewer)+'</button>':'')+'</div>';}
+function capture(){var l=L();return '<div class="topbar"><span class="chip">'+esc(l.prof)+' ▾</span><span class="chip">☰</span></div><div class="amt"><small>'+esc(l.exp)+'</small><span class="fig">₪ 0</span></div><div class="cats">'+l.cats.map(function(c){return '<span class="chip">'+esc(c)+'</span>';}).join('')+'</div><div class="keys">'+['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(function(k){return '<div>'+k+'</div>';}).join('')+'</div><div class="savebar"><div class="btnP">'+esc(l.save)+'</div></div>';}
+function recent(top){var l=L();return '<div class="topbar"><span class="chip">'+esc(l.prof)+' ▾</span><span class="chip">⚙</span></div><div class="list">'+(top||'')+'<div class="cardsum"><div class="sub" style="color:var(--ink2);font-size:13px">'+esc(l.recentT)+'</div><div class="big">₪ '+l.total+'</div></div>'+l.recentRows.map(function(r){return '<div class="row"><span>'+esc(r[0])+'<span class="sub">'+esc(r[2])+'</span></span><span class="num">₪ '+r[1]+'</span></div>';}).join('')+'</div>';}
+function accCard(){var l=L();return '<div class="cardsum" style="border-color:var(--peach)"><div style="display:flex;gap:10px;align-items:flex-start"><span class="tag">MUT-977</span><b style="flex:1">'+esc(l.acc.t)+'</b></div><p class="bd" style="margin:6px 0 8px">'+esc(l.acc.b)+'</p><div class="btnP" style="height:44px">'+esc(l.acc.a)+'</div></div>';}
+function periodCard(){var l=L();return '<div class="cardsum"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(l.period.t)+'</b><span class="tag">mut-601</span></div><p class="bd" style="margin:4px 0 8px">'+esc(l.period.b)+'</p><button type="button" class="b2" style="width:100%">'+esc(l.period.a)+'</button></div>';}
+function saveScreen(extra,celebrate){var l=L();var art=celebrate?'<div class="ph" style="width:200px;height:150px;flex:none">[D? motion: milestone celebration inside Done · existing asset]</div>':'<div class="ph" style="width:'+(extra?150:220)+'px;height:'+(extra?110:170)+'px;flex:none">[D? motion: save-expense Done · MUT-626 asset]</div>';
+var mid=celebrate?'<div class="done">'+esc(l.mile.t)+'</div><p class="bd">'+esc(l.mile.b)+'</p>':'<div class="done">'+esc(l.done)+' ✓</div><div class="line">'+esc(l.line)+'</div>';
+return '<div class="save">'+sb()+'<div class="body">'+art+mid+(extra||'')+'</div><div class="foot"><button type="button" class="btnP">'+esc(l.done)+'</button></div></div>';}
+function consentSheet(){var l=L();return '<div class="scrim"></div><div class="sheet" role="dialog" aria-label="consent"><div class="grab"></div><div class="ph" style="height:120px">[MUT-1110 CD-2 illustration]</div><div class="ph" style="height:210px;font-size:12px">'+esc(l.consentPh)+'</div><div class="acts" style="flex-wrap:nowrap"><span class="b2" style="flex:1;text-align:center">✓</span><span class="b2" style="flex:1;text-align:center">✕</span></div></div>';}
+
+/* ---------- phone moment per alternative ---------- */
+function cardA(){var l=L();return '<div class="mcard" role="group" aria-label="'+esc(l.tip.t)+'"><div class="hd"><div class="ph">[D? still: scan tip]</div><div><p class="ttl">'+esc(l.tip.t)+'</p><p class="bd">'+esc(l.tip.b)+'</p></div></div>'+tipActs(true)+'</div>';}
+function bannerA(){var l=L();return '<div class="banner"><p class="ttl">'+esc(l.tip.t)+'</p><p class="bd" style="color:inherit;opacity:.85">'+esc(l.tip.b)+'</p>'+tipActs(true)+'</div>';}
+function forYouLine(n){var l=L();return '<button type="button" class="foryou" data-act="fy" aria-expanded="'+S.fy+'"><span>'+esc(l.forYou)+' · <span class="num">'+n+'</span></span><span aria-hidden="true">'+(S.fy?'▴':'▾')+'</span></button>';}
+function forYouItem(t,i){var l=L();return '<div class="mcard" style="position:relative"><div class="hd"><div class="ph">[D? still: '+['scan','invoicing','co-owner'][i]+' tip]</div><div style="flex:1"><p class="ttl" style="font-size:17px">'+esc(t.t)+'</p><p class="bd">'+esc(t.b)+'</p></div><button type="button" class="icon" data-act="menu" aria-label="'+esc(l.opts)+'">⋯</button></div><div class="acts"><button type="button" class="b1" data-act="show">'+esc(l.tip.show)+'</button><button type="button" class="b2" data-act="not">'+esc(l.tip.not)+'</button></div>'+(S.menu&&i===0?menuHtml('top:58px;inset-inline-end:10px'):'')+'</div>';}
+function menuHtml(pos){var l=L();return '<div class="menu" role="menu" style="'+pos+'"><button type="button" role="menuitem" data-act="fewer">'+esc(l.fewer)+'<span>↓</span></button><button type="button" role="menuitem" data-act="tipsset">'+esc(l.tipsSet)+'<span>›</span></button></div>';}
+function sheetC(){var l=L();return '<div class="scrim"></div><div class="sheet" role="dialog" aria-label="'+esc(l.tip.t)+'" style="position:absolute"><div class="grab"></div><div class="top"><span class="ph" style="width:88px;height:66px">[D? still: scan tip]</span><button type="button" class="icon" data-act="menu" aria-label="'+esc(l.opts)+'">⋯</button></div><p class="ttl">'+esc(l.tip.t)+'</p><p class="bd">'+esc(l.tip.b)+'</p><div class="acts"><button type="button" class="b1" data-act="show" style="flex:1">'+esc(l.tip.show)+'</button><button type="button" class="b2" data-act="not" style="flex:1">'+esc(l.tip.not)+'</button></div><span class="pill" style="align-self:center">long-press = same menu</span>'+(S.menu?menuHtml('top:64px;inset-inline-end:16px'):'')+'</div>';}
+
+function phoneScene(){var e=eff(),a=S.alt,on=tipOn(),l=L(),inner='';
+if(e==='celebrate')inner=saveScreen('',true);
+else if(e==='consent')inner=capture()+consentSheet();
+else if(e==='accountant')inner=recent(accCard());
+else if(e==='widget')inner=capture();
+else if(e==='off')inner=recent(periodCard());
+else if(e==='holdout'||e==='offline')inner=saveScreen('',false);
+else if(e==='save'){
+  if(a==='A')inner=saveScreen(on?cardA():'',false);
+  else if(a==='B')inner=recent(on?forYouLine(S.fy?3:1)+(S.fy?forYouItem(l.tip,0)+forYouItem(l.tip2,1)+forYouItem(l.tip3,2):''):'');
+  else inner=capture()+(on?sheetC():'');
+}else if(e==='idle'){
+  if(a==='A')inner=recent(on?bannerA():'');
+  else if(a==='B')inner=recent(on?forYouLine(S.fy?3:2)+(S.fy?forYouItem(l.tip,0)+forYouItem(l.tip2,1)+forYouItem(l.tip3,2):''):'');
+  else inner=recent('')+(on?sheetC():'');
+}
+var top=(e==='save'&&a==='B')?'':'';
+return '<div class="scr">'+(inner.indexOf('class="save"')>=0?'':sb())+inner+'</div>'+ctxPill()+toast()+top;}
+
+function phoneCap(){var e=eff(),a=S.alt;var m={save:{A:'Save moment Done with the tip card (Done waits for a tap)',B:'Done closed as today; Recent shows “For you · 1” (no badge). Tap it.',C:'Done closed; the sheet rises on Capture after 400 ms idle. Try ⋯'},idle:{A:'Recent: today’s banner spot, grown to title + actions + Fewer like this',B:'Recent: For you line only. Tap to open.',C:'Recent idle 2 s: the same sheet'}};
+var t=(m[e]&&m[e][a])||NOTES[S.scene];return 'Phone · iPhone 16 (393×852) · '+t;}
+
+/* ---------- portal ---------- */
+function side(active){var l=L();return '<nav class="side"><div class="brand">'+esc(l.brand)+'</div>'+l.nav.map(function(n,i){return '<a href="#" class="'+(i===active?'on':'')+'" data-noop="1">'+esc(n)+'</a>';}).join('')+'</nav>';}
+function lanes(extra3){var l=L();return '<div class="lanes'+(extra3?' three':'')+'"><div class="lane"><h4>'+esc(l.owed)+'</h4>'+l.owedRows.map(function(r){return '<div class="lrow"><span>'+esc(r[0])+'</span><span><span class="num">₪ '+r[1]+'</span> · '+esc(r[2])+'</span></div>';}).join('')+'</div><div class="lane"><h4>'+esc(l.issue)+'</h4>'+l.issueRows.map(function(r){return '<div class="lrow"><span>'+esc(r[0])+'</span><span class="num">₪ '+r[1]+'</span></div>';}).join('')+'</div>'+(extra3||'')+'</div>';}
+function pTipBody(fewerLink){var l=L();return '<p class="ttl" style="font-size:17px">'+esc(l.tip.t)+'</p><p class="bd">'+esc(l.tip.b)+'</p>'+tipActs(fewerLink);}
+function pToast(withTip){var l=L();return '<div class="ptoast" role="status"><div class="saved"><span>'+esc(l.saved)+'</span><button type="button">'+esc(l.undo)+'</button></div>'+(withTip?'<div class="in"><div style="display:flex;gap:12px;align-items:center"><div class="ph" style="width:52px;height:52px;flex:none;font-size:8px">[D? still: scan tip]</div><div>'+'<p class="ttl" style="font-size:16px">'+esc(l.tip.t)+'</p><p class="bd">'+esc(l.tip.b)+'</p></div></div>'+tipActs(true)+'</div>':'')+'</div>';}
+function pNotice(){var l=L();return '<div class="pnotice"><div class="ph">[D? still: scan tip]</div><div class="grow"><b>'+esc(l.tip.t)+'</b> · <span>'+esc(l.tip.b)+'</span></div>'+tipActs(true)+'</div>';}
+function pForYou(n){var l=L();var items=[l.tip,l.tip2,l.tip3].slice(0,n);return '<div class="lane" style="position:relative"><h4>'+esc(l.forYou)+' · <span class="num">'+n+'</span></h4>'+items.map(function(t,i){return '<div style="padding:10px 0;border-bottom:1px solid var(--line);position:relative"><div style="display:flex;gap:8px;align-items:flex-start"><b style="flex:1;font-size:14px">'+esc(t.t)+'</b><button type="button" class="icon" style="width:36px;height:36px" data-act="menu" aria-label="'+esc(l.opts)+'">⋯</button></div><p class="bd" style="font-size:13px">'+esc(t.b)+'</p><div class="acts"><button type="button" class="b2" style="min-height:36px;padding:4px 10px" data-act="show">'+esc(l.tip.show)+'</button><button type="button" class="lnk" style="min-height:36px" data-act="not">'+esc(l.tip.not)+'</button></div>'+(S.menu&&i===0?menuHtml('top:40px;inset-inline-end:0'):'')+'</div>';}).join('')+'</div>';}
+function pCorner(){var l=L();return '<div class="pcorner" role="dialog" aria-label="'+esc(l.tip.t)+'"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div class="ph" style="width:80px;height:60px;font-size:8px">[D? still: scan tip]</div><button type="button" class="icon" data-act="menu" aria-label="'+esc(l.opts)+'">⋯</button></div>'+pTipBody(false)+(S.menu?menuHtml('top:58px;inset-inline-end:14px'):'')+'</div>';}
+function pConsent(){var l=L();return '<div class="pdrawer" role="complementary"><div class="ph" style="height:130px">[MUT-1110 CD-1 illustration]</div><div class="ph" style="height:260px">'+esc(l.consentPh)+'<br>(drawer, alt B of mut-1110)</div></div>';}
+function pAcc(){var l=L();return '<div class="pnotice" style="background:var(--peach);color:var(--peachInk)"><span class="tag" style="background:var(--surface)">MUT-977</span><div class="grow"><b>'+esc(l.acc.t)+'</b> · '+esc(l.acc.b)+'</div><button type="button" class="b1">'+esc(l.acc.a)+'</button></div>';}
+function pPeriod(){var l=L();return '<div class="pnotice" style="background:var(--surface);color:var(--ink);border:1px solid var(--line)"><span class="tag">mut-601</span><div class="grow"><b>'+esc(l.period.t)+'</b> · '+esc(l.period.b)+'</div><button type="button" class="b2">'+esc(l.period.a)+'</button></div>';}
+function portalScene(){var e=eff(),a=S.alt,on=tipOn(),l=L(),body='',over='';
+var head='<div class="h1">'+esc(l.hi)+'</div>';
+if(e==='widget'){return side(3)+'<div class="pmain"><div class="h1">'+esc(l.client)+'</div><p class="bd">'+esc(l.clientSub)+'</p><div class="lane" style="margin-top:14px">'+l.owedRows.slice(0,1).map(function(r){return '<div class="lrow"><span>'+esc(r[0])+'</span><span class="num">₪ '+r[1]+'</span></div>';}).join('')+'</div>'+ctxPortal()+'</div>';}
+if(e==='celebrate'){body=head+lanes();over=pToast(false)+'<div class="ptoast" style="bottom:120px"><div class="in"><div class="ph" style="height:90px">[D? motion: milestone inside save confirmation · MUT-628]</div><b>'+esc(l.mile.t)+'</b></div></div>';}
+else if(e==='consent'){body=head+lanes();over=pConsent();}
+else if(e==='accountant'){body=head+pAcc()+lanes();}
+else if(e==='off'){body=head+pPeriod()+lanes();}
+else if(e==='holdout'||e==='offline'){body=head+lanes();over=e==='holdout'?pToast(false):'';}
+else if(e==='save'){
+  if(a==='A'){body=head+lanes();over=pToast(on);}
+  else if(a==='B'){body=head+lanes(on?pForYou(S.fy?3:1):'');over=pToast(false);}
+  else{body=head+lanes();over=pToast(false)+(on?pCorner():'');}
+}else if(e==='idle'){
+  if(a==='A')body=head+(on?pNotice():'')+lanes();
+  else if(a==='B')body=head+lanes(on?pForYou(2):'');
+  else{body=head+lanes();over=on?pCorner():'';}
+}
+return side(0)+'<div class="pmain">'+body+ctxPortal()+'</div>'+over+(S.toast?'<div class="toast" style="inset-inline:auto;inset-inline-start:260px;width:360px" role="status"><span>'+esc(l.fewerDone)+'</span><button type="button" data-act="undo">'+esc(l.undo)+'</button></div>':'');}
+function ctxPortal(){var l=L(),e=eff(),t='';if(e==='widget')t='opened from an email deep link · no moment on this page';else if(e==='holdout')t=l.ctxHold;else if(e==='off')t=l.ctxOff;else if(e==='offline')t='portal is online-only; the allowance is a phone rule';return t?'<p style="margin-top:14px"><span class="pill">'+esc(t)+'</span></p>':'';}
+function portalCap(){var e=eff(),a=S.alt;var m={save:{A:'Portal · save toast grown into a card (stays until answered)',B:'Portal · For you column on Home gains the item quietly',C:'Portal · corner card at the inline end after 600 ms; ⋯ for Fewer like this'},idle:{A:'Portal · Home page-notice (today’s MUT-611 spot) with Fewer like this',B:'Portal · For you column',C:'Portal · corner card after 2 s idle'}};return 'Portal · 1200 px · '+((m[e]&&m[e][a])||NOTES[S.scene]);}
+
+/* ---------- settings ---------- */
+function tipsCtlPhone(){var l=L(),a=S.alt;
+if(a==='A'){return '<div class="row" style="flex-direction:column;align-items:stretch"><span>'+esc(l.tips)+'</span><div class="seg" role="radiogroup" aria-label="'+esc(l.tips)+'">'+['more','normal','fewer','off'].map(function(v){return '<button type="button" role="radio" aria-checked="'+(S.tips===v)+'" data-tips="'+v+'">'+esc(l.lv[v])+'</button>';}).join('')+'</div></div>';}
+if(a==='B'){return '<button type="button" class="row" style="width:100%;font:inherit;color:inherit;cursor:pointer" data-act="noop"><span>'+esc(l.tips)+'</span><span style="color:var(--ink2)">'+esc(l.lv[S.tips])+' ›</span></button>';}
+return '<div class="row" style="position:relative"><span>'+esc(l.tips)+'</span><button type="button" class="pick" data-act="setmenu" aria-haspopup="menu" aria-expanded="'+S.setMenu+'">'+esc(l.lv[S.tips])+' ⌃⌄</button>'+(S.setMenu?'<div class="menu" role="menu" style="top:46px;inset-inline-end:8px">'+['more','normal','fewer','off'].map(function(v){return '<button type="button" role="menuitemradio" aria-checked="'+(S.tips===v)+'" data-tips="'+v+'">'+esc(l.lv[v])+'<span>'+(S.tips===v?'✓':'')+'</span></button>';}).join('')+'</div>':'')+'</div>';}
+function mailRowsPhone(){var l=L();return '<div class="grpH">'+esc(l.email)+'</div>'+l.mail.map(function(m){return '<div class="row"><span>✉ '+esc(m[0])+(m[1]?'<span class="sub">'+esc(m[1])+'</span>':'')+'</span><span class="tog on"></span></div>';}).join('')+'<div class="row" style="outline:2px dashed var(--primary);outline-offset:2px"><span>✉ '+esc(l.news)+'<span class="sub">'+esc(S.news?l.newsSub:l.unsub)+'</span></span><button type="button" class="tog'+(S.news?' on':'')+'" data-act="news" role="switch" aria-checked="'+S.news+'" aria-label="'+esc(l.news)+'"></button></div>';}
+function settingsPhone(){var l=L();return '<div class="scr">'+sb()+'<div class="topbar"><span class="chip">‹</span><b>'+esc(l.settings)+'</b><span style="width:40px"></span></div><div class="list"><div class="grpH">'+esc(l.phoneGrp)+'</div>'+l.kinds.map(function(k){return '<div class="row"><span>'+esc(k)+'</span><span class="tog on"></span></div>';}).join('')+'<div style="outline:2px dashed var(--primary);outline-offset:2px;border-radius:14px;margin-bottom:8px">'+tipsCtlPhone()+'</div><div class="row"><span>'+esc(l.best)+'</span><span style="color:var(--ink2)">'+esc(l.bestV)+'</span></div><div class="row"><span>'+esc(l.days)+'</span><span style="color:var(--ink2)">'+esc(l.daysV)+'</span></div>'+(S.alt!=='B'?mailRowsPhone():'')+'</div></div>';}
+function tipsScreenB(){var l=L();return '<div class="scr">'+sb()+'<div class="topbar"><span class="chip">‹</span><b>'+esc(l.tips)+'</b><span style="width:40px"></span></div><div class="list"><div class="rgroup" role="radiogroup" aria-label="'+esc(l.tips)+'">'+['more','normal','fewer','off'].map(function(v){return '<button type="button" class="radio" role="radio" aria-checked="'+(S.tips===v)+'" data-tips="'+v+'"><span>'+esc(l.lv[v])+'</span><span class="ck">'+(S.tips===v?'✓':'')+'</span></button>';}).join('')+'</div><div class="grpH">'+esc(l.lowered)+'</div><div class="rgroup">'+l.groups.map(function(gname){return '<div class="row"><span>'+esc(gname)+'</span><button type="button" class="b2" style="min-height:36px;padding:4px 12px">'+esc(l.restore)+'</button></div>';}).join('')+'</div>'+mailRowsPhone()+'</div></div>';}
+function tipsCtlPortal(){var l=L(),a=S.alt;
+if(a==='A')return '<div class="pseg" role="radiogroup" aria-label="'+esc(l.tips)+'">'+['more','normal','fewer','off'].map(function(v){return '<button type="button" role="radio" aria-checked="'+(S.tips===v)+'" data-tips="'+v+'">'+esc(l.lv[v])+'</button>';}).join('')+'</div>';
+if(a==='B')return '<button type="button" class="pick" data-act="pdrawer">'+esc(l.lv[S.tips])+' ›</button>';
+return '<select class="psel" data-sel="tips" aria-label="'+esc(l.tips)+'">'+['more','normal','fewer','off'].map(function(v){return '<option value="'+v+'"'+(S.tips===v?' selected':'')+'>'+esc(l.lv[v])+'</option>';}).join('')+'</select>';}
+function settingsPortal(){var l=L();var drawer='';
+if(S.alt==='B'&&S.pDrawer){drawer='<div class="pdrawer" role="dialog" aria-label="'+esc(l.tips)+'"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">'+esc(l.tips)+'</b><button type="button" class="icon" data-act="pdrawer" aria-label="'+esc(l.close)+'">✕</button></div><div class="rgroup" role="radiogroup">'+['more','normal','fewer','off'].map(function(v){return '<button type="button" class="radio" role="radio" aria-checked="'+(S.tips===v)+'" data-tips="'+v+'"><span>'+esc(l.lv[v])+'</span><span class="ck">'+(S.tips===v?'✓':'')+'</span></button>';}).join('')+'</div><b style="font-size:13px;color:var(--primary)">'+esc(l.lowered)+'</b><div class="rgroup">'+l.groups.map(function(gname){return '<div class="row"><span>'+esc(gname)+'</span><button type="button" class="b2" style="min-height:34px;padding:4px 12px">'+esc(l.restore)+'</button></div>';}).join('')+'</div></div>';}
+return side(5)+'<div class="pmain"><div class="h1">'+esc(l.nav[5])+'</div><div class="tabs">'+l.youTabs.map(function(t,i){return '<span class="'+(i===2?'on':'')+'">'+esc(t)+'</span>';}).join('')+'</div><div class="pgroup"><h5>'+esc(l.phoneGrp)+'</h5>'+l.kinds.slice(0,3).map(function(k){return '<div class="prow"><span>'+esc(k)+'</span><span class="tog on"></span></div>';}).join('')+'<div class="prow" style="outline:2px dashed var(--primary);outline-offset:-4px;border-radius:10px"><span>'+esc(l.tips)+'</span>'+tipsCtlPortal()+'</div></div><div class="pgroup"><h5>'+esc(l.email)+'</h5>'+l.mail.map(function(m){return '<div class="prow"><span>'+esc(m[0])+(m[1]?'<span class="sub">'+esc(m[1])+'</span>':'')+'</span><span class="tog on"></span></div>';}).join('')+'<div class="prow" style="outline:2px dashed var(--primary);outline-offset:-4px;border-radius:10px"><span>'+esc(l.news)+'<span class="sub">'+esc(S.news?l.newsSub:l.unsub)+'</span></span><button type="button" class="tog'+(S.news?' on':'')+'" data-act="news" role="switch" aria-checked="'+S.news+'" aria-label="'+esc(l.news)+'"></button></div></div></div>'+drawer;}
+
+/* ---------- operator ---------- */
+var OPS=[
+{id:'consent.usage_analytics',c:'consent',s:'📱 🖥',sh:41,an:'100%',g:'—',h:'—',d:'',lock:1},
+{id:'service.period_due',c:'service',s:'📱 🖥 ✉',sh:18,an:'72%',g:'61%',h:'—',d:''},
+{id:'accountant.asks_receipts',c:'accountant',s:'📱 🖥 ✉',sh:9,an:'89%',g:'78%',h:'—',d:''},
+{id:'celebration.milestone_10',c:'celebration',s:'📱',sh:7,an:'—',g:'—',h:'—',d:''},
+{id:'discovery.scan',c:'discovery',s:'📱 🖥',sh:26,an:'58%',g:'31%',h:'18%',d:'+13'},
+{id:'discovery.invoicing',c:'discovery',s:'📱 🖥',sh:12,an:'50%',g:'17%',h:'15%',d:'+2'},
+{id:'discovery.co_owners',c:'discovery',s:'📱 🖥',sh:4,an:'u5',g:'u5',h:'u5',d:''},
+{id:'commercial.plan_90',c:'commercial',s:'📱 🖥',sh:11,an:'27%',g:'4%',h:'5%',d:'−1'},
+{id:'commercial.invite_accountant',c:'commercial',s:'📱 🖥',sh:14,an:'64%',g:'21%',h:'9%',d:'+12'}];
+function operator(){var l=L(),o=l.op;var tabs='<div class="tabs">'+o.tabs.map(function(t,i){return '<span class="'+(i===4?'on':'')+'">'+esc(t)+'</span>';}).join('')+'</div>';
+var bud='<div class="budget"><div>'+esc(o.inapp)+'<b>2 / 7d</b></div><div>'+esc(o.push)+'<b>3 / 7d</b></div><div>'+esc(o.inapp)+' · '+esc(o.perDay)+'<b>1</b></div><div>'+esc(o.disc)+'<b>1 / 3d</b></div><div>'+esc(o.comm)+'<b>1 / 14d</b></div><div>'+esc(o.offline)+'<b>1</b></div><div>'+esc(o.hold)+'<b>10%</b></div><button type="button" class="b2">'+esc(o.edit)+'</button></div>';
+var rows=OPS.map(function(r){var off=!!S.opOff[r.id];var u=function(v){return v==='u5'?'<span style="color:var(--ink2)">'+esc(o.under5)+'</span>':esc(v);};
+var gbar=r.g&&r.g.indexOf('%')>0?'<span class="bar" style="width:'+parseInt(r.g,10)*1.2+'px"></span>':'';var hbar=r.h&&r.h.indexOf('%')>0?'<span class="bar h" style="width:'+parseInt(r.h,10)*1.2+'px"></span>':'';
+var d=r.d?'<span class="'+(r.d.charAt(0)==='+'?'up':'dn')+'">'+esc(r.d)+'</span>':'';
+return '<tr class="'+(off?'off':'')+'"><td class="num" style="font-size:12px">'+esc(r.id)+(off?'<div style="font-size:11px;color:var(--ink2)">'+esc(o.offSince)+'</div>':'')+'</td><td>'+esc(r.c)+'</td><td>'+r.s+'</td><td>'+(r.lock?'<span class="tog on" style="opacity:.4;display:inline-block" title="locked"></span>':'<button type="button" class="tog'+(off?'':' on')+'" role="switch" aria-checked="'+(!off)+'" aria-label="'+esc(r.id)+'" data-op="'+r.id+'"></button>')+'</td><td class="num">'+r.sh+'</td><td>'+u(r.an)+'</td><td>'+gbar+u(r.g)+'</td><td>'+hbar+u(r.h)+'</td><td>'+d+'</td></tr>';}).join('');
+return side(5)+'<div class="pmain"><div class="h1">'+esc(o.title)+'</div>'+tabs+'<b style="font-size:13px">'+esc(o.budget)+'</b> <span style="font-size:12px;color:var(--ink2)">('+esc(o.per7)+')</span>'+bud+'<table class="op"><thead><tr>'+o.cols.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';}
+
+/* ---------- render ---------- */
+function render(){var l=L();var root=document.documentElement;root.setAttribute('data-theme',S.theme);root.lang=S.lang;
+document.body.className='l-'+S.lang;
+['phone','portal','set1','set2','setP','oper'].forEach(function(id){document.getElementById(id).setAttribute('dir',l.dir);});
+document.getElementById('oper').setAttribute('dir',S.lang==='ar'?'rtl':'ltr');
+ctl();altCards();
+document.getElementById('sceneNote').textContent='Scene: '+SCENES[S.scene]+(S.tips==='off'&&(S.scene==='save'||S.scene==='idle')?' (Tips is Off: the tip is hidden; the period card shows)':'')+' · '+NOTES[S.scene];
+document.getElementById('phone').innerHTML=phoneScene();
+document.getElementById('portal').innerHTML=portalScene();
+document.getElementById('capPhone').textContent=phoneCap();
+document.getElementById('capPortal').textContent=portalCap();
+document.getElementById('set1').innerHTML=settingsPhone();
+var capS={A:'Phone · Settings › Notifications · Tips as a segmented control (replaces the switch)',B:'Phone · Settings › Notifications · Tips row opens its own screen →',C:'Phone · Settings › Notifications · Tips picker row; tap the value for the menu'};
+document.getElementById('capSet1').textContent=capS[S.alt];
+var s2=document.getElementById('set2');
+if(S.alt==='B'){s2.innerHTML=tipsScreenB();document.getElementById('capSet2').textContent='Phone · Settings › Notifications › Tips (B): level + lowered groups with Restore; Email group below';}
+else{s2.innerHTML=settingsMail();document.getElementById('capSet2').textContent='Phone · Settings › Notifications, scrolled: Email group with the new Product news row (4th)';}
+document.getElementById('setP').innerHTML=settingsPortal();
+document.getElementById('capSetP').textContent='Portal · You › Notifications · '+{A:'segmented Tips control',B:'Tips row opens a drawer (shown open)',C:'Tips select menu'}[S.alt]+' · Email group with Product news';
+document.getElementById('oper').innerHTML=operator();}
+function settingsMail(){var l=L();return '<div class="scr">'+sb()+'<div class="topbar"><span class="chip">‹</span><b>'+esc(l.settings)+'</b><span style="width:40px"></span></div><div class="list">'+mailRowsPhone()+'</div></div>';}
+
+function resetMoment(){S.gone=false;S.toast=false;S.menu=false;S.fy=false;}
+document.addEventListener('click',function(ev){var t=ev.target;if(!t||!t.closest)return;
+var n=t.closest('a[data-noop]');if(n){ev.preventDefault();return;}
+var b=t.closest('[data-k]');if(b){S[b.getAttribute('data-k')]=b.getAttribute('data-v');resetMoment();S.setMenu=false;render();return;}
+var tp=t.closest('[data-tips]');if(tp){S.tips=tp.getAttribute('data-tips');S.setMenu=false;resetMoment();render();return;}
+var op=t.closest('[data-op]');if(op){var id=op.getAttribute('data-op');S.opOff[id]=!S.opOff[id];render();return;}
+var a=t.closest('[data-act]');if(!a)return;var act=a.getAttribute('data-act');
+if(act==='not'||act==='show'){S.gone=true;S.menu=false;S.toast=false;}
+else if(act==='fewer'){S.gone=true;S.menu=false;S.toast=true;}
+else if(act==='undo'){S.gone=false;S.toast=false;}
+else if(act==='fy'){S.fy=!S.fy;S.menu=false;}
+else if(act==='menu'){S.menu=!S.menu;}
+else if(act==='tipsset'){S.menu=false;var el=document.getElementById('set1');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'center'});}
+else if(act==='setmenu'){S.setMenu=!S.setMenu;}
+else if(act==='news'){S.news=!S.news;}
+else if(act==='pdrawer'){S.pDrawer=!S.pDrawer;}
+render();});
+document.addEventListener('change',function(ev){var t=ev.target;if(t&&t.getAttribute&&t.getAttribute('data-sel')==='tips'){S.tips=t.value;resetMoment();render();}});
+document.addEventListener('contextmenu',function(ev){var t=ev.target;if(t&&t.closest&&t.closest('.sheet')&&S.alt==='C'){ev.preventDefault();S.menu=true;render();}});
+render();
+})();
+</script>
+</body>
+</html>
