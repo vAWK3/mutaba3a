@@ -5,6 +5,7 @@ export { AttachIcon } from './AttachIcon';
 export { BackIcon } from './BackIcon';
 export { BackspaceIcon } from './BackspaceIcon';
 export { BadgeIcon } from './BadgeIcon';
+export { BooksCheckIcon } from './BooksCheckIcon';
 export { CalendarIcon } from './CalendarIcon';
 export { CheckIcon } from './CheckIcon';
 export { ChevronIcon } from './ChevronIcon';
