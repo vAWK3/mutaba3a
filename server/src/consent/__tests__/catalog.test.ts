@@ -23,7 +23,17 @@ describe('the consent catalog', () => {
       strings: { title: 'reminders.title', accept: 'reminders.accept', decline: 'reminders.decline' },
       reask: { accepted: 'never', declinedOlderVersion: 'never' },
     });
-    expect(personConsents().map((c) => c.id)).toEqual(['usage_analytics']);
+    // MUT-1253: the AI reading agreement, person scope, plain points rather than the two lists, no art.
+    expect(consentEntry('receipt_ai')).toEqual({
+      id: 'receipt_ai',
+      version: 1,
+      history: [],
+      scope: 'person',
+      surfaces: ['ios', 'android', 'portal'],
+      strings: { title: 'receiptAi.title', points: ['receiptAi.point1', 'receiptAi.point2', 'receiptAi.point3'], accept: 'receiptAi.accept', decline: 'receiptAi.decline' },
+      reask: { accepted: 'never', declinedOlderVersion: 'never' },
+    });
+    expect(personConsents().map((c) => c.id)).toEqual(['usage_analytics', 'receipt_ai']);
     expect(answerableVersions(consentEntry('usage_analytics')!)).toEqual([2, 1]);
     expect(consentEntry('nope')).toBeNull();
   });
@@ -41,6 +51,37 @@ describe('the consent catalog', () => {
     const long = clone();
     long.consents[0]!.strings.notTaken = ['usage.a', 'usage.b', 'usage.c', 'usage.d', 'usage.e'];
     expect(catalogProblems(long)).toContain('usage_analytics: strings.notTaken must hold 3 to 4 items');
+  });
+
+  it('MUT-1253: takes plain points instead of the two lists, or beside them, and refuses half a pair or nothing to read', () => {
+    const points = clone();
+    points.consents[0]!.strings = { title: 'usage.title', points: ['usage.p1', 'usage.p2', 'usage.p3'], accept: 'usage.accept', decline: 'usage.decline' };
+    expect(catalogProblems(points)).toEqual([]);
+    const both = clone();
+    both.consents[0]!.strings.points = ['usage.p1', 'usage.p2', 'usage.p3'];
+    expect(catalogProblems(both)).toEqual([]);
+    const half = clone();
+    delete half.consents[0]!.strings.notTaken;
+    expect(catalogProblems(half)).toContain('usage_analytics: strings.taken and strings.notTaken go together');
+    const nothing = clone();
+    nothing.consents[0]!.strings = { title: 'usage.title', accept: 'usage.accept', decline: 'usage.decline' };
+    expect(catalogProblems(nothing)).toContain('usage_analytics: strings needs points or the taken and notTaken lists');
+    const many = clone();
+    many.consents[0]!.strings.points = ['usage.p1', 'usage.p2', 'usage.p3', 'usage.p4', 'usage.p5'];
+    expect(catalogProblems(many)).toContain('usage_analytics: strings.points must hold 1 to 4 items');
+    const extra = clone();
+    extra.consents[0]!.strings.body = 'usage.body';
+    expect(catalogProblems(extra)).toContain('usage_analytics: unknown string key body');
+  });
+
+  it('MUT-1253: the art and the motif are optional asset keys', () => {
+    const bare = clone();
+    delete bare.consents[0]!.illustration;
+    delete bare.consents[0]!.motif;
+    expect(catalogProblems(bare)).toEqual([]);
+    const bad = clone();
+    bad.consents[0]!.illustration = 'Not A Key';
+    expect(catalogProblems(bad)).toContain('usage_analytics: illustration must be an asset key');
   });
 
   it('refuses a string that is text rather than a string id, and a repeated string id', () => {

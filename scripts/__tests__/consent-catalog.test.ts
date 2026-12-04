@@ -21,6 +21,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.0.0': 'fbe9ce16b4829fb111342226d397494d06aa53d3bc1e6f635cb50f6b4cc8ebec',
   // MUT-1237: + notifications_reminders v1 (device), the reminders ask (MUT-606).
   '1.1.0': '068fa9a3608f28467256dbad658811e50603f50cc3f2b7e4d51f8fc35414ed0b',
+  // MUT-1253: + receipt_ai v1 (person), the AI reading agreement, with plain points.
+  '1.2.0': 'da969af06c8b28ca3d9258b2041c7dedac801fe24833eb880b8298b506f7e34e',
 };
 
 /** sha256 of reask-cases.json per its `version`, append-only, for the phone's copy (MUT-1113). */
@@ -43,15 +45,19 @@ describe('consent catalog contract', () => {
     expect(sha256(CASES_PATH), 'reask-cases.json changed without a new version').toBe(PINNED_CASES[table.version]);
   });
 
-  it('keeps every list at 3 to 4 string ids and every string id unique across the catalog', () => {
-    const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { consents: Array<{ id: string; strings: { title: string; taken: string[]; notTaken: string[]; accept: string; decline: string } }> };
+  it('keeps every list at 3 to 4 string ids, points at 1 to 4, and every string id unique across the catalog', () => {
+    type Strings = { title: string; taken?: string[]; notTaken?: string[]; points?: string[]; accept: string; decline: string };
+    const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { consents: Array<{ id: string; strings: Strings }> };
     const all: string[] = [];
     for (const entry of catalog.consents) {
-      for (const list of [entry.strings.taken, entry.strings.notTaken]) {
+      const { taken = [], notTaken = [], points = [] } = entry.strings;
+      for (const list of [taken, notTaken].filter((l) => l.length > 0)) {
         expect(list.length, entry.id).toBeGreaterThanOrEqual(3);
         expect(list.length, entry.id).toBeLessThanOrEqual(4);
       }
-      all.push(entry.strings.title, ...entry.strings.taken, ...entry.strings.notTaken, entry.strings.accept, entry.strings.decline);
+      expect(points.length, entry.id).toBeLessThanOrEqual(4);
+      expect(taken.length + points.length, `${entry.id} has something to read`).toBeGreaterThan(0);
+      all.push(entry.strings.title, ...taken, ...notTaken, ...points, entry.strings.accept, entry.strings.decline);
     }
     expect(new Set(all).size).toBe(all.length);
   });

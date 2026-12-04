@@ -5,6 +5,13 @@
  */
 export const RECEIPT_AI_CONSENT_VERSION = '2026-12';
 
+/**
+ * MUT-1253 (ADR-386, ADR-371): the consent-engine agreement turning AI reading on needs: "AI can make mistakes, check
+ * each receipt; MTB3A answers for its service and servers, not for what the AI reads". A yes under its current
+ * catalog version, kept with the account; the opt-in refuses without it (409 AI_AGREEMENT_REQUIRED).
+ */
+export const RECEIPT_AI_AGREEMENT_ID = 'receipt_ai';
+
 /** The person's stored AI-reading choice (users' `receiptAi*` columns). Server-only: never on the wire as is. */
 export interface ReceiptAiState {
   consentAt: Date | null;

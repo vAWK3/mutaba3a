@@ -22,11 +22,27 @@
 ## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
 **Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.
 - `server/infrastructure/terraform/variables.tf`, `main.tf`: `reminders` (bool, default false) sets `REMINDERS_ENABLED=true` on the API. Production sets `reminders = true`; `daily_checkin` stays off.
+## 2026-12-04 — AI receipt reading needs the person's agreement, through the consent engine (MUT-1253, epic MUT-1006)
+**Why:** Basel: before AI reading turns on, the person agrees, calmly, that AI can make mistakes, that they check each receipt, and that MTB3A answers for its service and servers, not for what the AI reads. The agreement is kept with the account; the server refuses an opt-in without it.
+- `server/src/consent/catalog.json` 1.2.0: `receipt_ai` v1 (person; ios, android, portal), strings `receiptAi.title`, `point1..3`, `accept`, `decline`, no art. `catalog.ts`: optional `points` (1–4) beside or instead of the `taken`/`notTaken` pair (which go together); `illustration` and `motif` optional. Pinned in `scripts/__tests__/consent-catalog.test.ts`.
+- `server/src/consent/view.ts` `acceptedCurrent`; `server/src/receipts/ai/opt-in.ts`: `PUT /v1/me/receipt-ai {on:true}` answers 409 `AI_AGREEMENT_REQUIRED` (new code, `errors.ts`, portal `serverErrorCodes.ts`) without a yes to the current `receipt_ai`, after the plan check and before `readFirst` and the first-time backfill; off never needs it. OpenAPI and `src/hosted/api/schema.d.ts` regenerated; API 1.299.0-mut1253.
+- Portal: `consent/ConsentAsk.tsx` renders plain points and only the parts an entry has, `over` lifts it above a drawer; `consent/useReceiptAiAgreement.tsx` asks before `ReceiptAiSwitchRow` (source settings) and `ReceiptAiOffer` (source prompt) turn on, records the yes, then turns on; "Not now" sends nothing; a 409 reopens it. The one-line `hosted.receiptAi.consent` (the processor) is gone from the row and the offer: the agreement's first point says it. Strings `hosted.consentAsk.receiptAi.*` in ar, en, he (the ticket's wording, approved).
+- QA: `qa/support/portalApi.ts` keeps the agreement (`receiptAi.agreed`) and refuses an opt-in without it; `qa/features/portal/receipts.yaml` + `qa/specs/portal/receipts.spec.ts`: `ai-agreement`, `ai-agreement-not-now`, `ai-turn-off`.
+- ADR-386 and ADR-371 amendments; `docs/consent/README.md` (points, agreements).
+
 ## 2026-12-04 — Consent catalog 1.1.0: the reminders' notifications ask (MUT-1237, epic MUT-1110)
 **Why:** the phone's reminders ask (MUT-606) had its own sheet; every notifications ask should look and count the same as the desk's (`notifications_desk`, MUT-1114). Ships with phone 0.6.0; this API change must be live first. No migration.
 - `server/src/consent/catalog.json` 1.1.0: `notifications_reminders` v1, device scope, permission `notifications`, ios/android, `consent_notifications` art, strings `reminders.*`, reask never. Pinned in `scripts/__tests__/consent-catalog.test.ts` (sha256 068fa9a3…); the phone's copy is byte-identical.
 - `server/src/routes/consents.ts`: the PUT description names both device-scope asks (OpenAPI and `src/hosted/api/schema.d.ts` regenerated; description only, API version unchanged). The operator's consent table gains two rows (reminders v1 ios, android).
 - Tests: `catalog.test.ts`, `view.test.ts` (422 on portal, operator rows), `routes-consents.test.ts` (202 and anonymous counts under its own id, nothing stored about the person).
+
+## 2026-12-04 — API image build gets a 4 GB heap for tsc
+**Why:** the api 0.26.0 image build ran out of memory in `npm run build` (tsc at Node's default ~2 GB heap).
+- `server/Dockerfile`: the builder's `npm run build` runs with `NODE_OPTIONS=--max-old-space-size=4096`.
+
+## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
+**Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.
+- `server/infrastructure/terraform/variables.tf`, `main.tf`: `reminders` (bool, default false) sets `REMINDERS_ENABLED=true` on the API. Production sets `reminders = true`; `daily_checkin` stays off.
 
 ## 2026-12-04 — Section tab strips scroll sideways on a phone (MUT-1217)
 **Why:** interim release QA (`portal.approval.flow`, 4d7592953): with Statements and Needs receipt on, Spent's six tabs made the page 25 px wider than a 375 px phone in Arabic.

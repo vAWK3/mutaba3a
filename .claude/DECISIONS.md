@@ -8086,6 +8086,8 @@ Consequences: an Arabic account on a Hebrew phone stays Arabic. A new person on 
 
 **Consequences:** the privacy policy lists Google Cloud (Vertex AI), EU, as an optional processor used only for people who turn AI reading on (ar, en now; he with the website's Hebrew). Cost about $0.54 per 1,000 Haiku reads and about $10.78 per 1,000 Sonnet escalations before the 10% multi-region premium. The edit rate is reported per source. The new-consent-version rule means a wording change to the policy about AI reading bumps the version.
 
+**Amendment (MUT-1253, 2026-12-04):** turning AI reading on also needs the person's yes to the current `receipt_ai` agreement in the consent engine (ADR-386: "AI can make mistakes, check each receipt; MTB3A answers for its service and servers, not for what the AI reads"), kept with the account (version, source, surface, time). `PUT /v1/me/receipt-ai {on:true}` answers 409 `AI_AGREEMENT_REQUIRED` without it, before `readFirst` and the first-time 30-day backfill, so nothing is recorded, read or claimed; turning off never needs it. The phone 0.5.0 already in the stores has no agreement screen, so its switch fails ("Couldn't save") until 0.6.0. Anyone who turned it on before this stays on: the reader's gate is unchanged (open question for Basel: switch such opt-ins off, or ask them on their next visit). `RECEIPT_AI_CONSENT_VERSION` stays the privacy policy's version. API 1.299.0-mut1253.
+
 **Alternatives considered:** Gemini Flash on Vertex (7-15x the Haiku cost after 2026-12-31); Anthropic API direct (no EU residency guarantee, a new vendor contract); reading every receipt with the AI (cost, and sends receipts that OCR already read fully); no AI, tune OCR only (MUT-541 continues regardless, but does not reach the bar on thermal photos).
 
 ## ADR-374: Partner Referrals: One Row per Referred Person, a Public Share Code, and Four Sources (MUT-580, epic MUT-579; amends ADR-196's feature list)
@@ -8341,6 +8343,8 @@ Date: 2026-12-03. Status: accepted for the server (MUT-1112); Q1 (one answer per
 - The v1 yes rate has no denominator; the baseline proxy is PostHog first-run `analytics_opted_in` (23 in production, 2026-11-03..12-02) over new accounts in the same window (Operator › Usage).
 
 **Alternatives rejected.** A catalog fetched from the server (the phone must ask offline on first run); counting the screen's view in PostHog (breaks "nothing before a yes"); an answer history table (adds data without a use).
+
+**Amendment (MUT-1253, 2026-12-04, catalog 1.2.0):** an entry's strings may carry plain `points` (1–4 short sentences, no ✓/✕) instead of, or beside, the `taken`/`notTaken` pair (which stay together); `illustration` and `motif` are optional. Every existing entry renders as before. First user: `receipt_ai` v1 (person; ios, android, portal), the agreement AI receipt reading needs (ADR-371). An agreement is checked as **a yes under the entry's current version** (`acceptedCurrent`, `server/src/consent/view.ts`), not by `ask`: a yes under an older version no longer counts once its wording changes. The client's "Not now" on an agreement sends nothing (it is neither a yes nor a no to the ask), so the person is simply asked again the next time they try to turn it on.
 
 ## ADR-382: The Owner's Reporting Rhythm Lives on `VatPeriodSetting`; Owner-Set Rhythms Get Period Records Without Mail (MUT-603, epic MUT-601; amends ADR-343)
 
