@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.300.0-mut1224
+  version: 1.301.0-mut1215
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -16305,6 +16305,10 @@ components:
           anyOf:
             - $ref: "#/components/schemas/BillingPilotRecap"
             - nullable: true
+        sharedPilotRecap:
+          anyOf:
+            - $ref: "#/components/schemas/BillingSharedPilotRecap"
+            - nullable: true
       required:
         - configured
         - subscription
@@ -16990,6 +16994,10 @@ components:
           format: date-time
         stage:
           $ref: "#/components/schemas/PilotStage"
+        droppedSeenAt:
+          type: string
+          nullable: true
+          format: date-time
       required:
         - cohort
         - endedAt
@@ -17072,6 +17080,22 @@ components:
         - minutesSaved
         - rows
         - starterDrops
+    BillingSharedPilotRecap:
+      allOf:
+        - $ref: "#/components/schemas/BillingPilotRecap"
+        - type: object
+          properties:
+            cohort:
+              type: string
+            endsAt:
+              type: string
+              format: date-time
+            stage:
+              $ref: "#/components/schemas/PilotStage"
+          required:
+            - cohort
+            - endsAt
+            - stage
     BillingRedirect:
       type: object
       properties:
@@ -17206,6 +17230,18 @@ components:
           format: date-time
       required:
         - watchConsentAt
+    PilotDroppedSeen:
+      type: object
+      properties:
+        droppedSeenAt:
+          type: string
+          nullable: true
+          format: date-time
+        first:
+          type: boolean
+      required:
+        - droppedSeenAt
+        - first
     YearlySwitchPreview:
       type: object
       properties:
@@ -23785,6 +23821,43 @@ components:
             - headroom
         incomplete:
           type: boolean
+        push:
+          type: object
+          properties:
+            due:
+              type: integer
+              description: Pushed, or in a dry run would be
+            sent:
+              type: integer
+            noDevice:
+              type: integer
+              description: "Due but no live phone: tried again by the next run while the stage lasts"
+            failed:
+              type: integer
+            skipped:
+              type: object
+              properties:
+                already-sent:
+                  type: integer
+                one-per-day:
+                  type: integer
+                topic-off:
+                  type: integer
+                  description: The person turned the pilot-end series off (it stops its push too)
+                quiet-hours:
+                  type: integer
+                  description: The run fell in 21:00-08:30 Jerusalem
+              required:
+                - already-sent
+                - one-per-day
+                - topic-off
+                - quiet-hours
+          required:
+            - due
+            - sent
+            - noDevice
+            - failed
+            - skipped
       required:
         - dryRun
         - checked
@@ -44730,6 +44803,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PilotWatchConsent"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED, or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/billing/pilot-dropped-seen:
+    post:
+      tags:
+        - Billing
+      summary: A client saw the pilot’s grace end
+      description: "MUT-1215 (ADR-440): web or phone calls this the first time it opens after the pilot’s 7-day grace ended with no paid plan (`GET /v1/billing` `pilotEnded.stage` is `grace_over` and `droppedSeenAt` is null). The first call stores the instant and answers `first: true`: that client sends `pilot_dropped_to_starter`. Every later call, on any device, answers `first: false` with the stored instant. Before the grace is over, for a revoked pilot, after paying and with PILOT_END off it records nothing and answers `droppedSeenAt: null`, `first: false`. Additive since 1.301.0-mut1215."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Recorded, or not due
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PilotDroppedSeen"
         "401":
           description: No valid session
           content:

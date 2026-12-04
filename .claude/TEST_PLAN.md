@@ -5670,6 +5670,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/infrastructure/terraform/tests/email_receipts.tftest.hcl` (5): off by default (no env, no job, the HMAC secret exists under its production name); on (EMAIL_RECEIPTS once, INBOUND_HMAC_SECRET from Secret Manager once, READ_QUEUE/API_ORIGIN/READ_INVOKER_SA present, the job at 00:10 Jerusalem with the job token); stage 3 and the auto-forward kill switch; `email_receipts` refused without `server_ocr_enabled`; `email_receipts_all_paid` refused without `email_receipts`.
 - Read-only `terraform plan` on `mtb3a-production` (no lock): on adds the secret, its version and accessor, the job, and the two env names on the API; off adds only the secret.
 
+- **MUT-1215 (pilot-end follow-ups):** `billing/__tests__/pilot-end-push.test.ts` (push stages, recipients, opt-out, quiet hours, no-device retry, stop rules), shared recap and seen-flag cases in `__tests__/billing-pilot-recap.test.ts` and `billing-pilot-end.test.ts`, the store contract (memory + Prisma) for `markPilotDroppedSeen`, and the contract pin 2.36.0. Server only: no QA flow.
 ## MUT-1237 — the reminders' notifications ask in the consent catalog (2026-12-04)
 - `server/src/consent/__tests__/catalog.test.ts`: `notifications_reminders` v1 is device scope, permission `notifications`, ios/android, `consent_notifications` art, `reminders.*` strings, reask never.
 - `server/src/consent/__tests__/view.test.ts`: 422 on the portal surface; taken on android; two operator rows (v1 ios, android).

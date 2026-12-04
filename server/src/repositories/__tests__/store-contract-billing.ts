@@ -312,6 +312,19 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.pilotWelcomeSeenOf(randomUUID())).toBeNull();
     });
 
+    it('MUT-1215: the first sight of the grace’s end is recorded once; only an instant before the grace’s end is replaced; unknown is null', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      expect(await store.billing.pilotDroppedSeenOf(user.id)).toBeNull();
+      expect(await store.billing.markPilotDroppedSeen(user.id, at(5), at(4))).toEqual({ seenAt: at(5), changed: true });
+      expect(await store.billing.markPilotDroppedSeen(user.id, at(9), at(4))).toEqual({ seenAt: at(5), changed: false });
+      expect(await store.billing.pilotDroppedSeenOf(user.id)).toEqual(at(5));
+      // A later pilot's grace ended after the stored instant: the next sight is first again.
+      expect(await store.billing.markPilotDroppedSeen(user.id, at(20), at(10))).toEqual({ seenAt: at(20), changed: true });
+      expect(await store.billing.markPilotDroppedSeen(randomUUID(), at(3), at(1))).toBeNull();
+      expect(await store.billing.pilotDroppedSeenOf(randomUUID())).toBeNull();
+    });
+
     it('MUT-777: the yes to watched sessions is recorded once per person; the first instant is kept; the operator list carries it', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());

@@ -1,5 +1,5 @@
 {
-  "version": "2.35.0",
+  "version": "2.36.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -504,7 +504,7 @@
       "emitters": ["portal"],
       "description": "MUT-1109 (epic MUT-1101, ADR-388): the portal opened from a pilot-end mail or the operator's WhatsApp link (`?pilot_mail=<stage>`). The server sends no events (ADR-090), so mails sent are counted from the notices the job writes, shown in Operator › Pilot ending. Once per page view. `cohort` is the operator-set slug, never personal.",
       "properties": {
-        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
         "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
@@ -513,7 +513,7 @@
       "description": "MUT-1109: the pilot recap (transactions, allocation numbers, time saved) came into view while GET /v1/billing returns `pilot` or `pilotEnded`. Once per opening.",
       "properties": {
         "place": { "type": "enum", "values": ["banner", "panel", "phone"], "description": "Where: the Home line, the Billing panel, or the phone." },
-        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
         "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
@@ -524,7 +524,7 @@
         "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "Which plan the Checkout is for." },
         "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
         "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
-        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
         "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },
@@ -535,7 +535,7 @@
         "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The plan now active." },
         "interval": { "type": "enum", "values": ["month", "year"], "description": "Monthly or yearly." },
         "offer": { "type": "enum", "values": ["pilot", "launch", "none"], "description": "The offer the Checkout carried." },
-        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, or after the grace." },
+        "stage": { "type": "enum", "values": ["d30", "d14", "d7", "d1", "end", "grace", "grace_over"], "description": "The pilot-end stage the person was in (billing/pilot-end.ts): days before the end, the last day, the 7-day grace, or after the grace." },
         "cohort": { "type": "enum", "values": ["dec_2026", "other"], "description": "The pilot cohort, an operator-set slug (never personal) with its dashes as underscores; any cohort not listed here is `other`. A new cohort adds its value in a new minor." }
       }
     },

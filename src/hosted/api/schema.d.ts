@@ -26554,6 +26554,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/pilot-dropped-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A client saw the pilot’s grace end
+         * @description MUT-1215 (ADR-440): web or phone calls this the first time it opens after the pilot’s 7-day grace ended with no paid plan (`GET /v1/billing` `pilotEnded.stage` is `grace_over` and `droppedSeenAt` is null). The first call stores the instant and answers `first: true`: that client sends `pilot_dropped_to_starter`. Every later call, on any device, answers `first: false` with the stored instant. Before the grace is over, for a revoked pilot, after paying and with PILOT_END off it records nothing and answers `droppedSeenAt: null`, `first: false`. Additive since 1.301.0-mut1215.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recorded, or not due */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PilotDroppedSeen"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED, or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/yearly-switch": {
         parameters: {
             query?: never;
@@ -51562,6 +51619,7 @@ export interface components {
             pilot?: components["schemas"]["BillingPilot"] | unknown;
             pilotEnded?: components["schemas"]["BillingPilotEnded"] | unknown;
             pilotRecap?: components["schemas"]["BillingPilotRecap"] | unknown;
+            sharedPilotRecap?: components["schemas"]["BillingSharedPilotRecap"] | unknown;
         };
         BillingOffer: {
             id: string;
@@ -51815,6 +51873,8 @@ export interface components {
             /** Format: date-time */
             graceEndsAt?: string;
             stage?: components["schemas"]["PilotStage"];
+            /** Format: date-time */
+            droppedSeenAt?: string | null;
         };
         BillingPilotRecap: {
             /** Format: date-time */
@@ -51836,6 +51896,12 @@ export interface components {
                 used: number;
                 starterCap: number;
             }[];
+        };
+        BillingSharedPilotRecap: components["schemas"]["BillingPilotRecap"] & {
+            cohort: string;
+            /** Format: date-time */
+            endsAt: string;
+            stage: components["schemas"]["PilotStage"];
         };
         BillingRedirect: {
             /** Format: uri */
@@ -51892,6 +51958,11 @@ export interface components {
         PilotWatchConsent: {
             /** Format: date-time */
             watchConsentAt: string;
+        };
+        PilotDroppedSeen: {
+            /** Format: date-time */
+            droppedSeenAt: string | null;
+            first: boolean;
         };
         YearlySwitchPreview: {
             amountDue: number;
@@ -54365,6 +54436,22 @@ export interface components {
                 headroom: number;
             };
             incomplete: boolean;
+            push?: {
+                /** @description Pushed, or in a dry run would be */
+                due: number;
+                sent: number;
+                /** @description Due but no live phone: tried again by the next run while the stage lasts */
+                noDevice: number;
+                failed: number;
+                skipped: {
+                    "already-sent": number;
+                    "one-per-day": number;
+                    /** @description The person turned the pilot-end series off (it stops its push too) */
+                    "topic-off": number;
+                    /** @description The run fell in 21:00-08:30 Jerusalem */
+                    "quiet-hours": number;
+                };
+            };
         };
         PilotEndMailRun: {
             summary: components["schemas"]["PilotEndMailSummary"];
