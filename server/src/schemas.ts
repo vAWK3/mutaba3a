@@ -2559,6 +2559,20 @@ export const AdminHandoverResponseSchema = z
   .object({ organizationId: z.string().uuid(), fromUserId: z.string().uuid(), toUserId: z.string().uuid() })
   .openapi('AdminHandover');
 
+/** MUT-1251: the operator's test push, one row per live phone of the person; never a token. */
+export const PushTestDeviceSchema = z
+  .object({
+    platform: z.enum(['ios', 'android']),
+    environment: z.enum(['production', 'sandbox']),
+    result: z.enum(['sent', 'failed', 'token_gone']).openapi({ description: '`token_gone`: the platform refused the token for good; its row is deleted' }),
+    errorCode: z.string().optional().openapi({ description: 'FCM’s error code when not sent (UNREGISTERED, PERMISSION_DENIED, …); SEND_ERROR when FCM never answered, ACCESS_TOKEN_UNAVAILABLE when Google gave the API no token', example: 'PERMISSION_DENIED' }),
+  })
+  .openapi('PushTestDevice');
+
+export const AdminPushTestResponseSchema = z
+  .object({ userId: z.string().uuid(), sent: z.number().int(), failed: z.number().int(), removed: z.number().int(), devices: z.array(PushTestDeviceSchema) })
+  .openapi('AdminPushTest');
+
 export const EndOwnerInviteResponseSchema = z.object({ result: z.enum(['cancelled', 'dismissed']) }).openapi('EndOwnerInviteResult');
 
 export const OwnerInviteParamSchema = ProfileIdParamSchema.extend({ inviteId: z.string().uuid().openapi({ param: { name: 'inviteId', in: 'path' } }) });

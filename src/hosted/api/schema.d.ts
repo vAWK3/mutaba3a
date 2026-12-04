@@ -32698,6 +32698,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/users/{userId}/push-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one test push to every phone of a person, whatever their role, and answer per phone (MUT-1251)
+         * @description The operator’s `push:test`: kind `test` («إشعار تجريبي» / “Test notification” / «התראת בדיקה», title MTB3A / متابعة) through the real PushService to every device whose session is live. Each phone answers `sent`, `failed` with FCM’s error code, or `token_gone` (its row is deleted). Never a token. 404 NOT_FOUND details.reason NO_PUSH_DEVICE when no phone is registered; 409 CONFLICT details.reason PUSH_DISABLED when the server has no FCM_PROJECT_ID. Audited `user.push_tested` {sent, failed, removed} on every profile the person belongs to. No analytics.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sent; one row per phone */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminPushTest"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Unknown user, or NOT_FOUND details.reason NO_PUSH_DEVICE (no phone registered) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT details.reason PUSH_DISABLED: push is off on this server (no FCM_PROJECT_ID) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/users/{userId}/accountant-provisioning": {
         parameters: {
             query?: never;
@@ -52661,6 +52729,30 @@ export interface components {
             /** Format: date-time */
             operatorAt: string | null;
             changed: boolean;
+        };
+        AdminPushTest: {
+            /** Format: uuid */
+            userId: string;
+            sent: number;
+            failed: number;
+            removed: number;
+            devices: components["schemas"]["PushTestDevice"][];
+        };
+        PushTestDevice: {
+            /** @enum {string} */
+            platform: "ios" | "android";
+            /** @enum {string} */
+            environment: "production" | "sandbox";
+            /**
+             * @description `token_gone`: the platform refused the token for good; its row is deleted
+             * @enum {string}
+             */
+            result: "sent" | "failed" | "token_gone";
+            /**
+             * @description FCM’s error code when not sent (UNREGISTERED, PERMISSION_DENIED, …); SEND_ERROR when FCM never answered, ACCESS_TOKEN_UNAVAILABLE when Google gave the API no token
+             * @example PERMISSION_DENIED
+             */
+            errorCode?: string;
         };
         OperatorProvisioningApproval: {
             /** Format: uuid */
