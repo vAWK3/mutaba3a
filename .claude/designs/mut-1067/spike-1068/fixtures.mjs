@@ -61,14 +61,21 @@ export function arcSeal(raw, k, amsKey, i, aar, cv) {
 }
 
 const cfAR = (s) => `Authentication-Results: mx.cloudflare.net; ${s}\r\n`;
-const base = (from, subject, body, extra = '') =>
-  `From: ${from}\r\nTo: receipts@mtb3a.com\r\nSubject: ${subject}\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <${crypto.randomUUID()}@x>\r\nMIME-Version: 1.0\r\n${extra}Content-Type: text/plain; charset=utf-8\r\n\r\n${body}\r\n`;
-const shopMail = () => dkimSign(base('Shop <orders@shop.example>', 'Your order #A1234 is confirmed', 'Order A1234\r\nTotal: 129.90 ILS\r\n').replace('To: receipts@mtb3a.com', 'To: alice@gmail.com'), keys.shop);
-const gmailForward = (raw, user) =>
-  arcSeal(`X-Forwarded-To: receipts@mtb3a.com\r\nX-Forwarded-For: ${user} receipts@mtb3a.com\r\n${raw}`, keys.googleArc, keys.googleArc, 1,
+// MUT-1257: the address moved to the inbox subdomain (the apex mtb3a.com's mail is Microsoft 365's); OLD_RCPT is only
+// for the fixtures that prove mail naming the old address is not ours.
+export const RCPT = 'receipts@inbox.mtb3a.com';
+const OLD_RCPT = 'receipts@mtb3a.com';
+// Every message is its UTF-8 bytes held as a binary (latin1) string, so a signature covers the bytes written to disk
+// (run.mjs writes them with Buffer.from(raw, 'binary')), Hebrew and Arabic headers included.
+const utf8Bytes = (s) => Buffer.from(s, 'utf8').toString('binary');
+const base = (from, subject, body, extra = '', to = RCPT) =>
+  utf8Bytes(`From: ${from}\r\nTo: ${to}\r\nSubject: ${subject}\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <${crypto.randomUUID()}@x>\r\nMIME-Version: 1.0\r\n${extra}Content-Type: text/plain; charset=utf-8\r\n\r\n${body}\r\n`);
+const shopMail = () => dkimSign(base('Shop <orders@shop.example>', 'Your order #A1234 is confirmed', 'Order A1234\r\nTotal: 129.90 ILS\r\n').replace(`To: ${RCPT}`, 'To: alice@gmail.com'), keys.shop);
+const gmailForward = (raw, user, to = RCPT) =>
+  arcSeal(`X-Forwarded-To: ${to}\r\nX-Forwarded-For: ${user} ${to}\r\n${raw}`, keys.googleArc, keys.googleArc, 1,
     'mx.google.com; dkim=pass header.i=@shop.example; spf=pass smtp.mailfrom=shop.example; dmarc=pass header.from=shop.example', 'none');
-const RCPT = 'receipts@mtb3a.com';
-const CAF = (u) => `${u}+caf_=receipts=mtb3a.com@gmail.com`;
+// Gmail's automatic-forward envelope: <user>+caf_=<to-local>=<to-domain>@gmail.com
+const CAF = (u, to = RCPT) => `${u}+caf_=${to.replace('@', '=')}@gmail.com`;
 
 export function buildFixtures() {
   const F = [];
@@ -88,10 +95,13 @@ export function buildFixtures() {
     dkimSign(base('Alice <A.lice@gmail.com>', 'Fwd: receipt', 'x'), keys.gmail),
     { from: 'a.lice@gmail.com' }, 'FILE MANUAL alice@gmail.com', 'Gmail ignores dots and case: normalised before the sender match');
   add('replayed-dkim-mail-from-alice', cfAR('dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=bob.example; dmarc=pass header.from=gmail.com') +
-    dkimSign(base('Alice <alice@gmail.com>', 'lunch?', 'see you at 1').replace('To: receipts@mtb3a.com', 'To: bob@bob.example'), keys.gmail),
+    dkimSign(base('Alice <alice@gmail.com>', 'lunch?', 'see you at 1').replace(`To: ${RCPT}`, 'To: bob@bob.example'), keys.gmail),
     { from: 'bob@bob.example' }, 'DROP', 'Bob re-sends a signed mail Alice once sent him: the signed To must name our address');
   add('manual-unverified-sender', cfAR('dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com') +
     dkimSign(base('Carol <carol@gmail.com>', 'Fwd: receipt', 'x'), keys.gmail), { from: 'carol@gmail.com' }, 'DROP');
+  add('manual-gmail-old-address', cfAR('dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com') +
+    dkimSign(base('Alice <alice@gmail.com>', 'Fwd: Your order #A1234 is confirmed', 'Total: 129.90 ILS', '', OLD_RCPT), keys.gmail),
+    { from: 'alice@gmail.com' }, 'DROP', 'MUT-1257: the signed To names only the old receipts@mtb3a.com, so it is not addressed to us');
 
   // ---- forged From ----
   add('forged-from-no-dkim', cfAR('dkim=none; spf=pass smtp.mailfrom=evil.example; dmarc=fail header.from=gmail.com') +
@@ -113,6 +123,8 @@ export function buildFixtures() {
     gmailForward(shopMail(), 'alice@gmail.com'), { from: CAF('alice') }, 'FILE AUTO alice@gmail.com');
   add('gmail-filter-forward-dotted', cfAR('dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=pass') +
     gmailForward(shopMail(), 'a.lice@gmail.com'), { from: CAF('a.lice') }, 'FILE AUTO alice@gmail.com');
+  add('gmail-filter-forward-old-address', cfAR('dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=pass') +
+    gmailForward(shopMail(), 'alice@gmail.com', OLD_RCPT), { from: CAF('alice', OLD_RCPT) }, 'DROP', 'MUT-1257: a Gmail filter still set up to the old receipts@mtb3a.com is not ours');
   add('gmail-forged-x-forwarded-for', cfAR('dkim=pass header.d=shop.example; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=pass') +
     gmailForward(shopMail(), 'alice@gmail.com'), { from: 'mallory@gmail.com' }, 'DROP',
     'Mallory sends through Gmail with a hand-written X-Forwarded-For: identity comes from the envelope, never the header');
@@ -130,7 +142,7 @@ export function buildFixtures() {
     { from: 'bounces+SRS=k2Lx3=FU=shop.example=orders@outlook.com' }, 'DROP', 'v1: no forwarder identity we can trust');
 
   // ---- Gmail forwarding confirmation (MUT-1088) ----
-  const confBody = (u) => `${u} has requested to automatically forward mail to your email\r\naddress receipts@mtb3a.com.\r\nConfirmation code: 123456789\r\n\r\nTo allow ${u} to automatically forward mail to your address,\r\nplease click the link below to confirm the request:\r\n\r\nhttps://mail-settings.google.com/mail/vf-%5BANGjdJ_EXAMPLE%5D-abc123\r\n`;
+  const confBody = (u) => `${u} has requested to automatically forward mail to your email\r\naddress ${RCPT}.\r\nConfirmation code: 123456789\r\n\r\nTo allow ${u} to automatically forward mail to your address,\r\nplease click the link below to confirm the request:\r\n\r\nhttps://mail-settings.google.com/mail/vf-%5BANGjdJ_EXAMPLE%5D-abc123\r\n`;
   const conf = (u, k) => dkimSign(base('Gmail Team <forwarding-noreply@google.com>', `(#123456789) Gmail Forwarding Confirmation - Receive Mail from ${u}`, confBody(u)), k);
   add('gmail-confirmation-en', cfAR('dkim=pass header.d=google.com; spf=pass smtp.mailfrom=google.com; dmarc=pass header.from=google.com') + conf('alice@gmail.com', keys.google),
     { from: '3abc@google.com' }, 'GMAIL_CONFIRMATION alice@gmail.com');
@@ -148,6 +160,6 @@ export function buildFixtures() {
 // 25 MiB-class message: one base64 PDF-sized attachment, for the cost measurement
 export function bigMessage(bytes) {
   const b64 = crypto.randomBytes(bytes).toString('base64').replace(/.{76}/g, '$&\r\n');
-  const raw = `From: Alice <alice@gmail.com>\r\nTo: receipts@mtb3a.com\r\nSubject: Fwd: big\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <big@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n--b\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64}\r\n--b--\r\n`;
+  const raw = `From: Alice <alice@gmail.com>\r\nTo: ${RCPT}\r\nSubject: Fwd: big\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <big@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nsee attached\r\n--b\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64}\r\n--b--\r\n`;
   return cfAR('dkim=pass header.d=gmail.com; spf=pass smtp.mailfrom=gmail.com; dmarc=pass header.from=gmail.com') + dkimSign(raw, keys.gmail);
 }

@@ -6,6 +6,8 @@ import { checkinVariant, dueCheckinDay, minutesOf, resolveDailyCheckin } from '.
 import type { DailyCheckinMail } from './daily-checkin-mail.js';
 import { localDayBounds } from './local-time.js';
 import { isQuietMinutes } from './quiet-hours.js';
+import { momentEntry } from '../moments/catalog.js';
+import { recordServerPush, serverEventId } from '../moments/ledger.js';
 
 /**
  * MUT-1002 (ADR-385): the daily check-in sweep, every 15 minutes by Cloud Scheduler (the ADR-184 job pattern: job token,
@@ -96,6 +98,10 @@ async function sweepOne(options: DailyCheckinSweepOptions, person: DailyCheckinC
       result = outcome === 'sent' ? 'SENT' : outcome === 'unavailable' ? 'MAIL_UNAVAILABLE' : 'FAILED';
     }
     await store.dailyCheckin.finishSend({ userId: person.userId, localDate: day, channel, result });
+    if (result === 'SENT' && channel === 'PUSH') {
+      // MUT-1224 (ADR-441): a server push in the moments ledger, once per person and local day (the claim already makes it once).
+      await recordServerPush(store, { userId: person.userId, entry: momentEntry('push.daily_checkin')!, at: now, clientEventId: serverEventId('checkin', person.userId, day) }, options.logger);
+    }
     if (result === 'SENT') {
       summary.sent += 1;
       options.logger.info({ event: 'daily_checkin_sent', channel: channel.toLowerCase() }, 'daily check-in sent');

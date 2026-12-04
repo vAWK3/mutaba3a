@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { senderEmailKey } from '../../../receipt-email/senders.js';
+import { RECEIPTS_ADDRESS, senderEmailKey } from '../../../receipt-email/senders.js';
 import { attribute, gmailConfirmUrl, gmailForwarder, parseGmailConfirmation } from '../attribute.js';
 import { cloudflareVerdict, orgDomain, verifyDkim, type ResolveTxt } from '../auth.js';
 import { splitMessage, toBinary } from '../mime.js';
@@ -85,11 +85,64 @@ describe('D3 attribution over the synthetic fixtures', () => {
   });
 
   it('parses the confirmation code and link', async () => {
-    const r = await attribute(read('gmail-confirmation-en.eml'), { from: 'x@google.com', to: 'receipts@mtb3a.com' }, { resolveTxt: resolver(dns), liveSender, autoForward: true });
+    const r = await attribute(read('gmail-confirmation-en.eml'), { from: 'x@google.com', to: RECEIPTS_ADDRESS }, { resolveTxt: resolver(dns), liveSender, autoForward: true });
     expect(r.outcome).toBe('GMAIL_CONFIRMATION');
     if (r.outcome !== 'GMAIL_CONFIRMATION') return;
     expect(r.code).toBe('123456789');
     expect(String(r.url).startsWith('https://mail-settings.google.com/mail/vf-')).toBe(true);
+  });
+});
+
+/**
+ * MUT-1257: the address moved to receipts@inbox.mtb3a.com (Cloudflare Email Routing on the inbox subdomain; the apex
+ * mtb3a.com's mail is Microsoft 365's). Mail that names only the old receipts@mtb3a.com is not ours.
+ */
+describe('MUT-1257 receipts@inbox.mtb3a.com', () => {
+  const ctx = { resolveTxt: resolver(dns), liveSender, autoForward: true };
+  const envelopeOf = (name: string) => JSON.parse(readFileSync(join(dir, `${name}.envelope.json`), 'utf8')) as { from: string; to: string };
+
+  it('every fixture is addressed to the new address', () => {
+    for (const name of readdirSync(dir).filter((f) => f.endsWith('.envelope.json'))) {
+      expect(envelopeOf(name.replace(/\.envelope\.json$/, '')).to).toBe('receipts@inbox.mtb3a.com');
+    }
+  });
+
+  it('files a direct forward whose signed To names the new address', async () => {
+    const msg = read('manual-gmail.eml');
+    expect(msg.headers.find((h) => h.key === 'to')?.value.trim()).toBe('receipts@inbox.mtb3a.com');
+    const r = await attribute(msg, envelopeOf('manual-gmail'), ctx);
+    expect(r).toMatchObject({ outcome: 'FILE', mode: 'MANUAL', sender: 'alice@gmail.com' });
+  });
+
+  it('files a Gmail automatic forward to the new address (+caf_=receipts=inbox.mtb3a.com)', async () => {
+    const env = envelopeOf('gmail-filter-forward');
+    expect(env.from).toBe('alice+caf_=receipts=inbox.mtb3a.com@gmail.com');
+    const r = await attribute(read('gmail-filter-forward.eml'), env, ctx);
+    expect(r).toMatchObject({ outcome: 'FILE', mode: 'AUTO', sender: 'alice@gmail.com' });
+  });
+
+  it('refuses an envelope to the old receipts@mtb3a.com', async () => {
+    const r = await attribute(read('manual-gmail.eml'), { from: 'alice@gmail.com', to: 'receipts@mtb3a.com' }, ctx);
+    expect(r).toMatchObject({ outcome: 'REFUSED', reason: 'not_our_address' });
+  });
+
+  it('does not file a forward whose signed To names only the old address', async () => {
+    const r = await attribute(read('manual-gmail-old-address.eml'), envelopeOf('manual-gmail-old-address'), ctx);
+    expect(r.outcome).toBe('NOT_ADDRESSED');
+  });
+
+  it('refuses a Gmail automatic forward set up to the old address', async () => {
+    const env = envelopeOf('gmail-filter-forward-old-address');
+    expect(env.from).toBe('alice+caf_=receipts=mtb3a.com@gmail.com');
+    const r = await attribute(read('gmail-filter-forward-old-address.eml'), env, ctx);
+    expect(r).toMatchObject({ outcome: 'REFUSED', reason: 'caf_target_mismatch' });
+  });
+
+  it('keeps Gmail\'s forwarding confirmation to the new address', async () => {
+    const r = await attribute(read('gmail-confirmation-en.eml'), envelopeOf('gmail-confirmation-en'), ctx);
+    expect(r).toMatchObject({ outcome: 'GMAIL_CONFIRMATION', sender: 'alice@gmail.com', code: '123456789' });
+    const old = await attribute(read('gmail-confirmation-en.eml'), { ...envelopeOf('gmail-confirmation-en'), to: 'receipts@mtb3a.com' }, ctx);
+    expect(old).toMatchObject({ outcome: 'REFUSED', reason: 'not_our_address' });
   });
 });
 
@@ -136,6 +189,7 @@ describe('helpers', () => {
   });
 
   it('reads Gmail\'s forwarder envelope', () => {
+    expect(gmailForwarder('alice+caf_=receipts=inbox.mtb3a.com@gmail.com')).toEqual({ user: 'alice@gmail.com', forwardedTo: 'receipts@inbox.mtb3a.com', domain: 'gmail.com' });
     expect(gmailForwarder('alice+caf_=receipts=mtb3a.com@gmail.com')).toEqual({ user: 'alice@gmail.com', forwardedTo: 'receipts@mtb3a.com', domain: 'gmail.com' });
     expect(gmailForwarder('alice@gmail.com')).toBeNull();
   });

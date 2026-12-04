@@ -18,7 +18,13 @@ import { currentTemplate, itemsToCopy } from '../payroll/templates/index.js';
  * Every file is a tiny PDF written where the local attachments driver (ATTACHMENTS_DRIVER=local) reads it, and its row
  * is READY and CLEAN (the phone shows "Checking file" until then). Any other live employee is deleted (the flow's own
  * additions), the upload links are revoked, and the seeded employees' files and payslips are made again, so a run always
- * starts from the same place. Idempotent. The API must run with PAYROLL=true.
+ * starts from the same place. Idempotent.
+ *
+ * The local API this is recorded against needs, in its environment: `PAYROLL=true` (else every payroll route is 404),
+ * `ATTACHMENTS_DRIVER=local` (files on disk, signed URLs back at the API) and `ATTACHMENT_SCAN=true` with `SCANNER_URL`
+ * unset (src/index.ts then runs the dev fake scanner's sweep every 5 s). Without the scan, a document the phone uploads
+ * stays PENDING and reads "Checking file" for ever; with it, CLEAN within about 5 s. The phone screen has no timer: it
+ * shows Received once the employee is opened again. phone repo: qa/scripts/local-api.sh sets all three.
  */
 
 export const SEED_EMPLOYEES = [

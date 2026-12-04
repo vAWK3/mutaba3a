@@ -301,7 +301,7 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
   await step('Close the drawer and add a received income on the shared profile', async () => {
     await page.getByRole('button', { name: 'Close' }).click();
     // MUT-425: Manage profiles opened over the You page; Payments is where income is added
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Paid' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
     await page.locator('[data-income-add]').click();
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await expect(drawer.getByRole('radio', { name: 'Received' })).toHaveAttribute('aria-checked', 'true');
@@ -416,7 +416,7 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
   await step('Record a payment on Client 1’s open entry', async () => {
     await page.getByRole('table', { name: 'Owed' }).getByRole('button', { name: /^Record payment for Client 1/ }).click();
     const drawer = page.getByRole('dialog', { name: /Record payment/ });
-    await expect(drawer.getByLabel('Paid on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByLabel('Received on')).toHaveValue(todayInJerusalem());
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(drawer).toHaveCount(0);
     expect(asShared('POST', /\/settle$/)).toBe(OFFICE_A);

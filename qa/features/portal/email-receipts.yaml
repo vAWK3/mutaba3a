@@ -29,7 +29,7 @@ features:
     expect:
       - The strip reads "Last received {date} · 12 of 50 this month" as one button
       - The card of the receipt that came by email reads "From email"; the uploaded one does not
-      - The drawer shows receipts@mtb3a.com with Copy, the account email and the added address as Verified, and Recent emails with each email's outcome
+      - The drawer shows receipts@inbox.mtb3a.com with Copy, the account email and the added address as Verified, and Recent emails with each email's outcome
   - id: intro-card
     title: "Before the first email Receipts shows the card with its art; dismissing it collapses it to the line on every device"
     tier: secondary

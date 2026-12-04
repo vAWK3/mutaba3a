@@ -418,6 +418,25 @@ const envSchema = z.object({
   REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
   REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
   /**
+   * MUT-1224 (epic MUT-1222, ADR-441/442): the moments engine. Off (the default): GET /v1/me/moments/next answers what
+   * today's rules would (the one feature prompt), the ledger is still written, and /v1/me does not name `moments` in
+   * features, so clients keep their own gates. On: the arbiter chooses, the budget below holds, and legacy
+   * GET /v1/me/prompts/next honours it.
+   */
+  MOMENTS_ENGINE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1224 (Basel 2026-12-04): interrupting in-app moments per person, rolling 7 days and per 24 hours. */
+  MOMENTS_INAPP_PER_WEEK: z.coerce.number().int().min(0).max(14).default(2),
+  MOMENTS_INAPP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  /** MUT-1224 (Basel 2026-12-04): pushes per person, rolling 7 days and per 24 hours. With MOMENTS_ENGINE these replace REMINDER_CAP_PER_*. */
+  MOMENTS_PUSH_PER_WEEK: z.coerce.number().int().min(0).max(14).default(3),
+  MOMENTS_PUSH_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  /** MUT-1247 (Basel 2026-12-04): accountant messages spend from the budget (they are never blocked by it). */
+  MOMENTS_ACCOUNTANT_SPENDS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** MUT-1224 (Basel 2026-12-04): tips per Tips level: More 2 a week, Normal 1 a week, Fewer 1 every 14 days (Off is none). */
+  MOMENTS_TIPS_MORE_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
+  MOMENTS_TIPS_NORMAL_PER_WEEK: z.coerce.number().int().min(0).max(7).default(1),
+  MOMENTS_TIPS_FEWER_EVERY_DAYS: z.coerce.number().int().min(7).max(60).default(14),
+  /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */

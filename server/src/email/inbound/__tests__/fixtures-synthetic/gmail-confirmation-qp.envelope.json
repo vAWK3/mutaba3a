@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
+  "to": "receipts@inbox.mtb3a.com",
   "from": "3abc@google.com",
   "expect": "GMAIL_CONFIRMATION alice@gmail.com",
   "note": "quoted-printable body with a soft break inside the link"

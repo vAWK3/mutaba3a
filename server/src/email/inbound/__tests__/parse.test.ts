@@ -37,7 +37,7 @@ function mail(opts: { subject?: string; text?: string; html?: string; atts?: Att
   const subject = opts.subject ?? 'Fwd: Your receipt';
   return toBinary(
     Buffer.from(
-      `From: Alice <alice@gmail.com>\r\nTo: receipts@mtb3a.com\r\nSubject: ${subject}\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <m1@x>\r\n${opts.extraHeaders ?? ''}MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="${B}"\r\n\r\n${body}`,
+      `From: Alice <alice@gmail.com>\r\nTo: receipts@inbox.mtb3a.com\r\nSubject: ${subject}\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <m1@x>\r\n${opts.extraHeaders ?? ''}MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="${B}"\r\n\r\n${body}`,
       'utf8',
     ),
   );
@@ -168,7 +168,7 @@ describe('unwrap', () => {
 describe('Worker envelope', () => {
   const secret = 's3cret';
   const now = 1_764_633_600_000;
-  const env = { ts: String(now), from: 'alice@gmail.com', to: 'receipts@mtb3a.com', size: '1234', messageIdHash: messageIdHashOf('<m1@x>') };
+  const env = { ts: String(now), from: 'alice@gmail.com', to: 'receipts@inbox.mtb3a.com', size: '1234', messageIdHash: messageIdHashOf('<m1@x>') };
   const sig = signEnvelope(secret, env);
 
   it('accepts a good one and refuses every change', () => {

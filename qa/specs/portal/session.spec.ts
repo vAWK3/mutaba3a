@@ -47,7 +47,7 @@ test('A signed-out link goes through sign-in and lands where it pointed', { tag:
   await step('Land on the recorded payments the link pointed at', async () => {
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments\\?status=POSTED$`));
     await expect(page.getByRole('tab', { name: 'Recorded' })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('table', { name: 'Payments' })).toContainText('PAY-0001');
+    await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
   });
 });
 
@@ -70,7 +70,7 @@ test('Sign out: a failure keeps you signed in and says so; then it ends the sess
 
   await step('Open Payments signed in', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('table', { name: 'Payments' })).toContainText('PAY-0001');
+    await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
   });
 
   await step('Sign out while offline: still signed in, and told why', async () => {
@@ -115,7 +115,7 @@ test('Signing out in one tab signs the other tab out at once', { tag: '@portal.s
 
   await step('Open Payments in this tab and the Owed list in another', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('table', { name: 'Payments' })).toContainText('PAY-0001');
+    await expect(page.getByRole('table', { name: 'Money in' })).toContainText('PAY-0001');
     await api.open(other, `/p/${OFFICE_A}/receivables?status=SETTLED`);
     await expect(other.getByRole('table', { name: 'Owed' })).toBeVisible();
   });
@@ -160,6 +160,6 @@ test('A session that expires mid-use goes to sign-in and returns to the same vie
   await step('Sign in: back on settled receivables', async () => {
     await signIn(page);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/receivables\\?status=SETTLED$`));
-    await expect(page.getByRole('table', { name: 'Owed' })).toContainText('Paid');
+    await expect(page.getByRole('table', { name: 'Owed' })).toContainText('Settled');
   });
 });
