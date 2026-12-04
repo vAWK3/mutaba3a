@@ -14,6 +14,11 @@
 - `src/pages/landing/LandingProviders.tsx`: when the address moves on arrival and carries a hash, scroll to that section now or once it appears (a page waiting for its chunk), for up to 5 s. A later language switch never jumps.
 - Tests: `LandingProviders.test.tsx` (lands on the section, waits for a late one, no jump on a later switch).
 
+## 2026-12-04 — Interim release QA (web 0.9.0 + api 0.26.0): QA specs follow the MUT-1202 vocabulary
+**Why:** the combined run on `4d7592953` found 31 portal flows failing on the old words (Owed, Paid, Payments, Conversions, Paid on, Paid in full): MUT-1202 had updated only some specs. Specs only, no product code.
+- `qa/specs/portal/{shell,home,error-reports,invoicing,ledger,local-mode,profiles,session,usage-analytics,conversions}.spec.ts` and `qa/specs/carry-over/carry-over.spec.ts` use Income, Received, Money in, Currency exchange, Settled and "exchange" wording. The session and carry-over flows were carried; their stale words are fixed and they were re-recorded.
+- `docs/operations/release-qa-interim-2026-12-04.md`: totals, carried flows with reasons, the two product bugs found (landing `#get-it` in English, Spent tabs overflow at 375 in Arabic; the second is MUT-1217).
+
 ## 2026-12-04 — Payroll release checklist (MUT-1000, epic MUT-989)
 **Why:** the last ticket of the epic: everything Basel needs to turn `PAYROLL` on. Docs only, no code change; the flag stays off.
 - `docs/operations/before-release.md`: one MUT-1000 checklist (migrations, `PAYROLL_PII_KEY`, retention job and the 7-year figure for Basel to confirm, flip and back-out, Hebrew review, QA ids). Terraform comments no longer say a ticket turns the flag on.

@@ -51,7 +51,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     await api.open(page, '/');
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(nav.getByRole('link')).toHaveText(['Home', 'Owed', 'Paid', 'Spent', 'Clients']);
+    await expect(nav.getByRole('link')).toHaveText(['Home', 'Income', 'Received', 'Spent', 'Clients']);
     await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
@@ -100,7 +100,7 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await overdue(page).getByRole('link', { name: 'See all clients overdue' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
   });
 });
 
@@ -117,7 +117,7 @@ test('with nothing waiting, home says one calm sentence; the old ?currency= addr
   await step('Open the old Owed address with ?currency=USD', async () => {
     await page.goto(`${HOME}?currency=USD`);
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?currency=USD$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'USD' })).toContainText('950.00');
   });
 });
@@ -189,8 +189,8 @@ test('home’s In & out: this month in and out per currency, with the ways to Ow
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?view=in-out$`));
   });
 
-  await step('Leave for Paid and come back with Home: Receipts & to-dos opens', async () => {
-    await nav.getByRole('link', { name: 'Paid', exact: true }).click();
+  await step('Leave for Received and come back with Home: Receipts & to-dos opens', async () => {
+    await nav.getByRole('link', { name: 'Received', exact: true }).click();
     await nav.getByRole('link', { name: 'Home', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'true');
