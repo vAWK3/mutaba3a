@@ -489,8 +489,14 @@ variable "legacy_stack" {
   default     = false
 }
 
+variable "previous_stack" {
+  description = "MUT-1212 (ADR-433): this is the project a move left (mtb3a-production after the Tel Aviv move, ADR-433), applied with PREVIOUS_STACK=1 and previous.tfvars. Unlike legacy_stack it stays a full stack: it keeps generating its forwarder token (project-move.sh secrets carried the same value into the new project), its database, buckets and keys stay for the rollback; only the forwarder's own service account is added, so legacy_forwarder can turn it into a forwarder. false (default)."
+  type        = bool
+  default     = false
+}
+
 variable "legacy_forwarder" {
-  description = "MUT-487 (D6/D7, AM4): runs the service as the legacy run.app forwarder (server/src/forwarder.ts) to forward_to: no database mount, no secrets but the forwarder token, its own service account, every Scheduler job paused. Only with legacy_stack. MUT-521 retires it."
+  description = "MUT-487 (D6/D7, AM4): runs the service as the legacy run.app forwarder (server/src/forwarder.ts) to forward_to: no database mount, no secrets but the forwarder token, its own service account, every Scheduler job paused. Only with legacy_stack or previous_stack (MUT-1212). MUT-521 retires it."
   type        = bool
   default     = false
 }
@@ -782,3 +788,9 @@ variable "software_house_name" {
   }
 }
 
+
+variable "auth_log_archive" {
+  description = "MUT-1212 (ADR-433): creates the auth-log archive bucket (auth_log.tf) that project-move.sh auth-log fills with the previous project's last 365 days of authentication events at the Tel Aviv move. true on the project the move lands in (production-il.tfvars.example); false (default) elsewhere."
+  type        = bool
+  default     = false
+}

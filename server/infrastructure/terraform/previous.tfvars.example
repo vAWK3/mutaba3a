@@ -20,4 +20,12 @@ db_max_connections  = 25
 billing_account_id  = "01E433-999491-75ECBD"
 budget_amount       = 25
 budget_currency     = "GBP"
-# The cutover's forward step (MUT-1212) decides how this stack serves after C3; MUT-1212 adds those lines here.
+# MUT-1212: the project a move left. A full stack (its database, buckets and keys are the rollback for 14 days), which
+# may become a forwarder: adds the forwarder's own service account, nothing else.
+previous_stack      = true
+# From C3's forward step on (DEPLOYMENT.md §6i C3): this service forwards to the Tel Aviv one.
+# legacy_forwarder    = true
+# forward_to          = "https://mutaba3a-api-<hash>-zf.a.run.app"
+# min_instances       = 0
+# enable_uptime_check = false
+# Keep issuing_signing_key and issuing_signing_cert_chain as production.tfvars had them: the rollback's certificate.

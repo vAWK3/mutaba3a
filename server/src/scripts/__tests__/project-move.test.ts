@@ -80,7 +80,7 @@ proj="\${TF_DATA_DIR##*/.terraform-}"
 echo "terraform[$proj] $*" >> "${calls}"
 case "$1 $2" in
   "init "*) exit 0 ;;
-  "state list") [[ "$proj" == "${NEW}" && -n "$FAKE_NEW_HAS_SECRETS" ]] && printf 'random_password.db\\nrandom_password.admin_token\\nrandom_password.session_pepper\\nrandom_password.job_token\\nrandom_password.oauth_derive_key\\n'; exit 0 ;;
+  "state list") [[ "$proj" == "${NEW}" && -n "$FAKE_NEW_HAS_SECRETS" ]] && printf 'random_password.db\\nrandom_password.admin_token\\nrandom_password.session_pepper\\nrandom_password.job_token\\nrandom_password.oauth_derive_key\\nrandom_password.two_factor_seal_key\\nrandom_password.payroll_pii_key\\nrandom_password.inbound_hmac_secret\\n'; exit 0 ;;
   "state pull") [[ "$proj" == "${OLD}" ]] && printf '{"resources":[{"type":"random_password","name":"db","instances":[{"attributes":{"result":"${SECRETS.db}"}}]},{"name":"session_pepper","instances":[{"attributes":{"result":"${SECRETS.pepper}"}}]}]}'; exit 0 ;;
   "state mv") for a in "$@"; do case "$a" in -state=*) f="\${a#-state=}"; [[ "$(head -c1 "$f")" == "{" ]] || { echo "Error: Unsupported state file format: syntax error at byte offset 1" >&2; exit 1; } ;; esac; done
     for a in "$@"; do case "$a" in -state-out=*) touch "\${a#-state-out=}" ;; esac; done; exit 0 ;;
@@ -96,7 +96,7 @@ esac
 `,
   'cloud-sql-proxy': `#!/bin/bash
 echo "cloud-sql-proxy $*" >> "${calls}"
-exec "${process.execPath}" -e "require('net').createServer((s) => s.end()).listen(Number(process.argv[1]), '127.0.0.1')" "$3"
+exec "${process.execPath}" -e "require('net').createServer((s) => s.end()).listen(Number(process.argv[1]), '127.0.0.1')" "$3" fake-proxy-mut487
 `,
   psql: `#!/bin/bash
 args="$*"
@@ -139,7 +139,8 @@ beforeAll(async () => {
   }
 });
 afterAll(() => {
-  spawnSync('pkill', ['-f', `listen\\(Number\\(process.argv\\[1\\]\\)`]);
+  // Only this file's fake proxies: the files run side by side.
+  spawnSync('pkill', ['-f', 'fake-proxy-mut487']);
   rmSync(bin, { recursive: true, force: true });
 });
 
@@ -203,14 +204,14 @@ describe('project-move.sh with the legacy list (MUT-1119)', { timeout: 60_000 },
     expect(r.calls).toEqual([]);
   });
 
-  it('never copies the live project\'s forwarder token over the previous project\'s, and refuses forward from it (MUT-1212 builds that)', () => {
+  it('never copies the live project\'s forwarder token over the previous project\'s (secrets carries it), and forwards from it with previous.tfvars', () => {
     const d = tfvarsIn({ 'production.tfvars': `project_id = "${IL}"\nregion = "me-west1"\n`, 'previous.tfvars': `project_id = "${NEW}"\nregion = "${NEW_REGION}"\n` });
     const values = move({ GCP_CONFIG: cfg, MOVE_TF_DIR: d }, 'secret-values', '--from', NEW, '--to', IL, '--dry-run');
-    expect(values.out + values.err).toMatch(/mutaba3a-api-forwarder-token: mtb3a-production is the previous project and keeps its own/);
+    expect(values.out + values.err).toMatch(/mutaba3a-api-forwarder-token: mtb3a-production is the previous project; secrets carried its token/);
     expect(values.out).not.toMatch(/versions add mutaba3a-api-forwarder-token --project=mtb3a-production\b/);
     const fwd = move({ GCP_CONFIG: cfg, MOVE_TF_DIR: d }, 'forward', '--from', NEW, '--to', IL, '--dry-run');
-    expect(fwd.status).not.toBe(0);
-    expect(fwd.err).toMatch(/forward from the previous project mtb3a-production isn't built yet \(MUT-1212/);
+    expect(fwd.status, fwd.err).toBe(0);
+    expect(fwd.out).toMatch(/\+ tf mtb3a-production apply -input=false -var-file=previous.tfvars -var image_tag=<tag> -var previous_stack=true -var legacy_forwarder=true -var forward_to=https:\/\/<service>.a.run.app/);
   });
 
   it('refuses a move between two old projects, and a project the list doesn\'t name', () => {
@@ -232,16 +233,18 @@ describe('project-move.sh (MUT-487)', { timeout: 60_000 }, () => {
   });
 
   describe('secrets (R1)', () => {
-    it('moves the five generated secrets into the new state, pushes only the new state, and checks the plan keeps them', () => {
+    // MUT-1212: and the three generated since MUT-487 (two-step seal key, payroll PII key, inbound-mail HMAC).
+    it('moves the eight generated secrets into the new state, pushes only the new state, and checks the plan keeps them', () => {
       const r = forward('secrets');
       expect(r.status, r.err).toBe(0);
-      expect(r.calls.filter((l) => / state mv /.test(l))).toHaveLength(5);
-      for (const name of ['db', 'admin_token', 'session_pepper', 'job_token', 'oauth_derive_key']) {
+      expect(r.calls.filter((l) => / state mv /.test(l))).toHaveLength(8);
+      for (const name of ['db', 'admin_token', 'session_pepper', 'job_token', 'oauth_derive_key', 'two_factor_seal_key', 'payroll_pii_key', 'inbound_hmac_secret']) {
         expect(has(r.calls, new RegExp(`^terraform\\[${NEW}\\] state mv -state=.*from.tfstate -state-out=.*to.tfstate random_password.${name} random_password.${name}$`))).toBe(true);
       }
       expect(r.calls.filter((l) => / state push /.test(l))).toEqual([expect.stringMatching(new RegExp(`^terraform\\[${NEW}\\] state push `))]);
       expect(has(r.calls, new RegExp(`^terraform\\[${OLD}\\] state (push|mv|rm)`))).toBe(false);
-      expect(r.out).toMatch(/the plan keeps all five generated secrets/);
+      expect(r.out).toMatch(/the plan keeps all 8 generated secrets/);
+      expect(has(r.calls, /forwarder_token/)).toBe(false); // a forwarder project generated none
       expect(r.out).toMatch(/-replace=random_password.db -replace=random_password.admin_token -replace=random_password.job_token/);
       noSecretIn(r.out + r.err);
     });
@@ -253,11 +256,11 @@ describe('project-move.sh (MUT-487)', { timeout: 60_000 }, () => {
       noSecretIn(r.out + r.err);
     });
 
-    it('is a safe re-run: with all five already in the new state it moves nothing and only re-checks the plan', () => {
+    it('is a safe re-run: with all of them already in the new state it moves nothing and only re-checks the plan', () => {
       const r = forward('secrets', { FAKE_NEW_HAS_SECRETS: '1' });
       expect(r.status, r.err).toBe(0);
       expect(has(r.calls, / state (mv|push|pull)/)).toBe(false);
-      expect(r.out).toMatch(/already holds all five/);
+      expect(r.out).toMatch(/already holds all 8/);
     });
 
     it('only ever moves them into config/gcp.json\'s project', () => {
@@ -373,7 +376,7 @@ describe('project-move.sh (MUT-487)', { timeout: 60_000 }, () => {
     it('a missing receipt object stops it too', () => {
       const r = forward('verify', { FAKE_OBJECT_MISSING: '1' });
       expect(r.status).not.toBe(0);
-      expect(r.err).toMatch(/receipt objects differ/);
+      expect(r.err).toMatch(/attachments objects differ/);
     });
   });
 
@@ -395,7 +398,7 @@ describe('project-move.sh (MUT-487)', { timeout: 60_000 }, () => {
 
   describe('open and forward (R6/D7)', () => {
     it('open verifies first, then applies the target with api_public, the jobs and the live label on, and checks /ready', () => {
-      const r = forward('open');
+      const r = forward('open', { FAKE_LEGACY_HAS_TOKEN: '1' });
       expect(r.status, r.err).toBe(0);
       const apply = r.calls.findIndex((l) => l.startsWith(`terraform[${NEW}] apply`));
       expect(apply).toBeGreaterThan(r.calls.findIndex((l) => l.startsWith('gcloud storage sign-url')));
@@ -426,7 +429,7 @@ describe('project-move.sh (MUT-487)', { timeout: 60_000 }, () => {
 
   describe('the rollback (--from and --to swapped)', () => {
     it('copying back into the old project\'s forwarder needs --rollback', () => {
-      const env = { FAKE_NEW_INGRESS: 'internal', FAKE_OLD_LABEL: 'true', FAKE_OLD_ARGS: 'dist/forwarder.js' };
+      const env = { FAKE_NEW_INGRESS: 'internal', FAKE_OLD_LABEL: 'true', FAKE_OLD_ARGS: 'dist/forwarder.js', FAKE_LEGACY_HAS_TOKEN: '1' };
       const refused = backward('copy', env);
       expect(refused.status).not.toBe(0);
       expect(refused.err).toMatch(/is the legacy forwarder: copying into it is the rollback, so pass --rollback/);
@@ -443,7 +446,7 @@ describe('project-move.sh (MUT-487)', { timeout: 60_000 }, () => {
     });
 
     it('reopening the old project turns the forwarder off, with --rollback only', () => {
-      const env = { FAKE_NEW_INGRESS: 'internal' };
+      const env = { FAKE_NEW_INGRESS: 'internal', FAKE_LEGACY_HAS_TOKEN: '1' };
       expect(backward('open', env).err).toMatch(/pass --rollback/);
       const r = backward('open', env, '--rollback');
       expect(r.status, r.err).toBe(0);

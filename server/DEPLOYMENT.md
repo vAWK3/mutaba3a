@@ -1688,7 +1688,8 @@ TF() { (cd infrastructure/terraform && TF_DATA_DIR=.terraform-$NEW terraform "$@
    The state bucket is in me-west1 too. No Malafat account and no other person gets a role.
 2. **Billing export:** nothing to do. The export is per billing account (`mtb3a_billing_export`, set up at §6d C0
    step 2), so the new project's costs land there too. Check that `$NEW` appears in it the next day.
-3. **The config commit** (the C0 entry above) goes through the merge lock and `mac-main push`, like any merge. From
+3. **The config commit** (the C0 entry above): `scripts/move-config.sh c0` prints it, `--write` writes it (it
+   refuses a `config/gcp.json` that isn't at today's row). It goes through the merge lock and `mac-main push`, like any merge. From
    then on releases still reach `$OLD` (as `PREVIOUS_STACK=1`), and the first `make release server` (or
    `scripts/deploy.sh`) makes `previous.tfvars` from `production.tfvars` while that still names `$OLD`. In
    `deploy.env`, delete `GCP_PROJECT_ID` and `TF_STATE_BUCKET` for the move: make derives each from the stack it
@@ -1709,16 +1710,23 @@ TF() { (cd infrastructure/terraform && TF_DATA_DIR=.terraform-$NEW terraform "$@
    `region = "me-west1"`, then `terraform plan` (only the secret, replica me-west1, and its version, in `$NEW`; the
    Worker unchanged) and `terraform apply`. The Worker keeps proxying to `$OLD` until MUT-1212 C3 sets
    `legacy.portalUpstream`.
-4. **The generated secrets:** `scripts/project-move.sh secrets --from $OLD --to $NEW`. **Stop here until MUT-1212
-   has extended it:** it carries the five secrets MUT-487 knew (`db`, `admin_token`, `session_pepper`, `job_token`,
-   `oauth_derive_key`), not the ones added since (`two_factor_seal_key`, `payroll_pii_key`, `inbound_hmac_secret`).
-   A new stack that generates its own seal keys can't read the copied 2FA secrets or payroll PII.
+4. **The generated secrets:** `scripts/project-move.sh secrets --from $OLD --to $NEW`. MUT-1212: it carries the
+   eight generated secrets (`db`, `admin_token`, `session_pepper`, `job_token`, `oauth_derive_key`,
+   `two_factor_seal_key`, `payroll_pii_key`, `inbound_hmac_secret`) and, from a previous project, its
+   `forwarder_token[0]`, so the copied two-step secrets and payroll ID numbers stay readable, the email Worker's
+   signature stays valid, and `$OLD`, `malafat-production` and `$NEW` hold one forwarder token. It stops unless the
+   new plan keeps all nine. **`TAX_AUTHORITY_TOKEN_KEY`** isn't in Terraform and isn't set on production
+   (`TAX_AUTHORITY_ENV` is off): stored Tax Authority tokens, if any, are sealed with the session pepper
+   (`server/src/index.ts`), which is carried, so nothing more to move. When MUT-567 turns the connection on, its key
+   is a Secret Manager secret in the project of that day; if that happens before C3, add it to `CARRIED_SECRETS` and
+   `secret-values` first.
 5. **The registry, then the images:**
    `TF apply -var-file=production.tfvars -var image_tag=plan -target=google_artifact_registry_repository.images`, then
    `scripts/project-move.sh images --from $OLD --to $NEW`.
 6. **The provider secrets.** Their empty containers (`TF apply … -target=` the five operator secrets, as §6d C1 step 7),
-   then `scripts/project-move.sh secret-values --from $OLD --to $NEW` (copies Stripe, Resend and Turnstile; MUT-1212
-   decides which are rolled at C3). It leaves `$OLD`'s forwarder token as it is.
+   then `scripts/project-move.sh secret-values --from $OLD --to $NEW`: it copies Stripe, Resend and Turnstile
+   through a pipe. MUT-1212: copied, not rotated. Unlike MUT-487 no other company's account ever held them, and the
+   webhooks already call `app.mtb3a.com`, so their signing secrets stay valid. The forwarder token was carried in step 4.
 7. **The whole stack, closed and paused** (`scheduler_paused`, `api_public = false`, `live_label = false` from the
    example), rotating the three machine secrets as §6d C1 step 8:
 
@@ -1730,15 +1738,149 @@ TF() { (cd infrastructure/terraform && TF_DATA_DIR=.terraform-$NEW terraform "$@
    (no signer env on the service), receipt AI's `VERTEX_LOCATION = "eu"`, no `allUsers` binding, every job paused.
    The service starts on an empty database (C2 copies it), so `/ready` fails until then.
 
-Then MUT-1212: C2 rehearsal (`project-move.sh rehearse --from $OLD --to $NEW`, the cross-region restore europe-west1
-→ me-west1 timed), the second Israeli backup place (MUT-1211), C3 cutover with the signing certificate, the front-door
-repoint and Malafat's URL, C4–C5 evidence, C6 the 14-day overlap. Before C3, `project-move.sh forward` has to
-learn the previous project's side: today it refuses a previous project (only a forwarder project, `legacy_stack =
-true`, can become the forwarder), and `secret-values` leaves the previous project's own forwarder token alone (the
-forwarder project relays to it with that token).
+8. **The pre-check** (read-only, AC3): `scripts/project-move.sh pre-check --from $OLD --to $NEW` prints accounts by
+   status, profiles by kind, by invoicing country and Israeli dealer type, and the issued documents, and keeps
+   them in the evidence dir (`~/.mtb3a-move/$OLD--$NEW/pre-check.txt`). The counts go in the summary below and set
+   how many emails go out.
 
-**Rollback before C3:** nothing serves from `$NEW`. Revert the C0 config commit, and releases go on to `$OLD`
-from `production.tfvars` (copy `previous.tfvars` back). The `$NEW` project can stay or be deleted.
+#### C2. Rehearse, login-only (Basel; measures the freeze)
+
+```bash
+scripts/project-move.sh rehearse --from $OLD --to $NEW   # "regions: mtb3a-production in europe-west1, mtb3a-production-il in me-west1"
+gcloud run services proxy mutaba3a-api --region=$NEW_REGION --project=$NEW --port=8788   # second terminal
+curl -fsS http://localhost:8788/ready                                                   # sign in on http://localhost:8788, open a receipt
+TF_STATE_BUCKET=$NEW-terraform-state scripts/restore-drill.sh --project $NEW            # the drill on the new instance
+scripts/project-move.sh signing --from $OLD --to $NEW --organization "<legal name>"    # rehearse AC4 on the closed stack
+```
+
+- `rehearse` copies with `$OLD` open: differences are reported, not fatal. It copies both object buckets
+  (`mutaba3a-attachments`, `mutaba3a-quarantine`), checks every object, one signed URL, and that the carried keys
+  (pepper, OAuth derive key, two-step seal key, payroll PII key, inbound HMAC, forwarder token) have one value in
+  both projects. Its timing table goes in the timing record below; the `Restore into mtb3a-production-il
+  (europe-west1 → me-west1)` row is the one that grows with the data.
+- Signing on the closed stack: put the PEM in `production.tfvars` (`issuing_signing_cert_chain`), apply as in C1 step
+  7, issue one document through the proxy and check it with `npm run signing:check -- <file.pdf>`. Then delete the
+  test document's copy (C3 copies over this database anyway).
+- MUT-1211 (the second Israeli backup place, provider Basel's pick) is a prerequisite of C3, not of C2: once applied,
+  run one export and one restore of it, and record both.
+- Read the rollback's plan: `scripts/project-move.sh copy --from $NEW --to $OLD --rollback --dry-run` and
+  `open … --rollback --dry-run`.
+
+#### Before C3 (all of them, then Basel's yes)
+
+- MUT-1213's policy and forms are live on the web.
+- MUT-1211 applied, one export taken and one restored.
+- The user email went out at least 72 hours before (C3 day and window), wording approved by Basel:
+  ```bash
+  DATABASE_URL=… npm run move:notice -- --day <YYYY-MM-DD> --from 23:00 --to 00:15             # dry run: counts by language, the subjects
+  npm run mail:preview                                                                          # the mail in three languages
+  # Basel approves the words: MOVE_NOTICE_APPROVED = true in server/src/email/templates/copy.ts (a commit)
+  DATABASE_URL=… RESEND_API_KEY=… MAIL_FROM_ADDRESS=… MAIL_DAILY_CAP=… PORTAL_ORIGIN=… \
+    npm run move:notice -- --day <YYYY-MM-DD> --from 23:00 --to 00:15 --send --yes              # sends, once per person
+  ```
+  `DATABASE_URL` through `npm run db:proxy` against `$OLD`; the secrets from `source scripts/prod-env.sh` and Secret
+  Manager. It goes through the mailer (send log, suppressions, the day's cap); when the cap stops it, run it again
+  the next day.
+- `rehearse` run again the day before, and the summary below filled in.
+
+#### C3. The cutover (Basel; a Saturday after 23:00 Israel time)
+
+Timed from step 1 to step 6 (target under 75 minutes).
+
+```bash
+scripts/project-move.sh freeze   --from $OLD --to $NEW   # 1. closes $OLD, pauses its jobs, waits for its writes to stop; stamps the window
+scripts/project-move.sh copy     --from $OLD --to $NEW   # 2. backup → cross-region restore → password → both buckets → verify
+scripts/project-move.sh auth-log --from $OLD --to $NEW   # 3. $OLD's last 365 days of the authentication log → $NEW's archive bucket
+scripts/project-move.sh signing  --from $OLD --to $NEW --organization "<legal name>"   # 4. the interim certificate for $NEW's key
+#    (skip when C2's is already in production.tfvars) issuing_signing_cert_chain = <<-EOT … EOT (open refuses without it)
+scripts/project-move.sh open     --from $OLD --to $NEW   # 5. verify again, apply open (signing on), /ready; prints and records the window
+scripts/project-move.sh forward  --from $OLD --to $NEW   # 6. $OLD's service becomes a forwarder to $NEW
+```
+
+`DATABASE_URL=… npx prisma migrate status` through `TF_STATE_BUCKET=$NEW-terraform-state npm run db:proxy` between
+2 and 5: nothing pending. Then, the same night, with the service already up:
+
+7. **The front door** (AC6): `scripts/move-config.sh c3 --upstream <$NEW's URL, which open printed> --write` sets
+   `config/gcp.json` `cutover: "done"` and `config/hosts.json` `legacy.portalUpstream`. Then
+   `cd infrastructure/frontdoor && terraform plan -var-file=production.tfvars` (only the Worker's `UPSTREAM_ORIGIN`
+   changes) and `terraform apply`. Commit both files through the merge lock and `mac-main push`. From this commit
+   releases go to `$NEW` only (`make release server`; preflight prints `project=mtb3a-production-il`); `$OLD` only
+   with `PREVIOUS_STACK=1`.
+8. **The tfvars:** in `production.tfvars` delete `scheduler_paused`, `api_public` and `live_label`. In
+   `previous.tfvars` set `legacy_forwarder = true`, `forward_to = "<$NEW's URL>"`, `min_instances = 0`,
+   `enable_uptime_check = false`, and keep its `issuing_signing_cert_chain` (the rollback's certificate).
+9. **The old run.app forwarder** (`malafat-production`, for the oldest phone builds) straight to `$NEW`:
+   `scripts/project-move.sh forward --from malafat-production --to $NEW`, then `forward_to` in `legacy.tfvars`. Until
+   this step it reaches `$NEW` through `$OLD`'s forwarder (two hops, same token).
+10. **Smoke**, as evidence: the phone (the current build and the oldest supported one, signed in before the move:
+    nobody signed out), the portal on `app.mtb3a.com`, one entry saved, one receipt downloaded, one document issued
+    and checked (`npm run signing:check -- after.pdf before.pdf`, with one issued before the move), a Malafat call.
+    `npm run smoke -- --url <$NEW's URL>` and `--url https://app.mtb3a.com`.
+11. **`scripts/prod-env.sh`** follows `config/gcp.json` (the project releases go to), so after step 7 it exports `$NEW`.
+
+#### C4. Malafat and the webhooks (Basel)
+
+- `scripts/project-move.sh malafat-url --from $OLD --to $NEW`: Malafat's `malafat-web-mutaba3a-api-url` (in
+  `malafat-production`) must be `https://app.mtb3a.com`. It has been since MUT-487 C3, so the front door already
+  took Malafat to `$NEW` at step 7 and this only confirms it; if it still names a run.app host, it sets it, and then
+  roll `malafat-tenant-app` and `malafat-cron-worker` and make one Malafat call.
+- Stripe and Resend webhooks: the dashboards' URLs must be `https://app.mtb3a.com/…` (MUT-487 set them). Send one
+  test event from each and see it in `$NEW`'s logs.
+
+#### C5. Evidence (on MUT-1212)
+
+From `~/.mtb3a-move/$OLD--$NEW/`: `pre-check.txt`, the `copy-*` and `open-*` sums and object lists (row counts and
+checksums per table, every object), `auth-log.txt`, `interim-$NEW.pem`'s fingerprint, `window.md`; plus
+`gcloud projects get-iam-policy $NEW --format=json` (only Barmajiyat's account), the smoke results of C3 step 10,
+the MUT-1211 export and restore, and the billing export before and after (next month).
+
+#### C6. The 14-day overlap, then MUT-1214
+
+`$OLD` keeps its database, buckets, secrets and keys for 14 days as the rollback (its jobs stay paused; its
+service forwards). Then MUT-1214 empties it: `scripts/move-config.sh cleanup --write` drops the `previous` entry,
+and the project stays for the international stack (MUT-1117). `auth_log_bucket_locked = true` goes on `$NEW`'s
+auth-events bucket (production.tfvars), never on `$OLD`'s.
+
+#### Timing record (AC8)
+
+`open` appends one row to `~/.mtb3a-move/$OLD--$NEW/window.md`; copy the rows here, the rehearsals' too.
+
+| Run | Freeze (UTC) | Open (UTC) | Minutes | Restore europe-west1 → me-west1 (s) | Notes |
+|---|---|---|---:|---:|---|
+| C2 rehearsal | | | | | |
+| C3 cutover | | | | | target under 75 |
+
+#### Rollback
+
+- **Before `open`:** nothing has moved. `gcloud run services update mutaba3a-api --region=$OLD_REGION --project=$OLD
+  --ingress=all` and `gcloud scheduler jobs resume <each paused job> --location=$OLD_REGION --project=$OLD`.
+- **After `open`, until MUT-1214** (writes may have reached `$NEW`): the same script, reversed.
+
+  ```bash
+  scripts/project-move.sh freeze --from $NEW --to $OLD
+  scripts/project-move.sh copy   --from $NEW --to $OLD --rollback   # into $OLD's forwarder; nothing else may be the target
+  scripts/project-move.sh open   --from $NEW --to $OLD --rollback   # legacy_forwarder off, ingress all, jobs on; previous.tfvars' own certificate
+  scripts/move-config.sh rollback --upstream <$OLD's URL> --write  # $OLD the project again, $NEW the previous one; the front door back
+  ```
+
+  Then the frontdoor apply, `previous.tfvars` back to `production.tfvars` (and the Tel Aviv one to
+  `previous.tfvars`), `forward --from malafat-production --to $OLD`, and commit the config. Documents issued in
+  `$NEW` keep its key's signature and still verify.
+- **After MUT-1214:** restore the latest `$NEW` backup (or the MUT-1211 export) into `$OLD`.
+
+#### The summary Basel approves before C3
+
+- **What changes for customers:** one window of about the measured minutes (C2), announced by email 72 hours
+  before. Nobody is signed out (the pepper and the OAuth derive key are carried, and `verify` proves it); two-step
+  sign-in and payroll ID numbers stay readable (their keys are carried). Accounts and profiles: the pre-check's
+  counts, by country and dealer type.
+- **Signing:** documents issued after the cutover carry the new me-west1 key's interim certificate; documents issued
+  before keep their embedded signature and chain and still verify. The certifying authority's certificate is bought
+  for the new key afterwards.
+- **Cost:** ADR-433: about the same as today, plus a doubled stack for the 14-day overlap.
+- **Risks:** the cross-region restore time (measured at C2); the signing switch inside the window (rehearsed at C2);
+  the front door and the old forwarder repointed the same night (`$OLD`'s forwarder covers the gap).
+- **Rollback:** above, until MUT-1214.
 
 ## 7. Production record
 

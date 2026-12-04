@@ -359,6 +359,17 @@ MUT-462 (billing grants, feature flags, firm requests, server + portal):
 | Script | `server/src/scripts/__tests__/infra-region.test.ts` | The example and the tftest carry the same values; no Cloud Run domain mapping; no `google_vertex_ai_*` resource (no request-response logging); `ai_location = "eu"` cites ADR-433 |
 | Unit | `scripts/__tests__/makefile-gcp.test.ts`, `hosts.test.ts` | make: each entry's region, pending → `PREVIOUS_STACK=1`, either flag turns the default off; two `-zf` hosts kept apart |
 
+**MUT-1212 (2026-12-04, ADR-433): the me-west1 move's tooling.** Offline: every CLI faked, providers mocked.
+
+| Kind | File | What |
+|---|---|---|
+| Script | `server/src/scripts/__tests__/project-move-il.test.ts` | `mtb3a-production` → `mtb3a-production-il` and back, each call in its project's region: pre-check read-only with the counts table (AC3); `secrets` carries 8 generated secrets + the previous project's `forwarder_token[0]`, stops on a replaced seal key (AC2); rehearse: cross-region restore, both object buckets, carried keys compared by digest (AC5); verify stops on a differing pepper or a missing object; freeze stamps and open records the window (AC8); open refuses to switch signing off; `signing` writes the interim cert for the me-west1 HSM key, refuses a disabled key and the rollback direction (AC4); `auth-log` archives 365 days; `forward` from the previous project (full stack, `previous_stack`) and the forwarder project's repoint, both refused on differing tokens; `malafat-url` no-op / set through a pipe (AC6); rollback freeze, copy `--rollback`, open `--rollback` |
+| Script | `server/src/scripts/__tests__/project-move.test.ts`, `legacy-stack.test.ts` | MUT-487's pair with the 8 secrets; `previous.tfvars` gets `previous_stack = true` |
+| Script | `server/src/scripts/__tests__/move-config.test.ts` | `move-config.sh` c0 / c3 (+ hosts `portalUpstream`) / rollback / cleanup, refusing the wrong stage; where releases go at each stage (AC6, AC8) |
+| Unit | `server/src/scripts/__tests__/move-notice.test.ts`, `src/email/__tests__/templates*.test.ts` | The move email: dry run by default, refuses unapproved words and a send without `--yes`, one key per person, stops at the day's cap; the draft in ar/en/he (AC7) |
+| Unit | `server/src/scripts/__tests__/signing-check.test.ts` | `signing:check`: a signed PDF intact with its signer; a changed or unsigned one not (AC4) |
+| Terraform | `tests/project_move.tftest.hcl`, `tests/region_me_west1.tftest.hcl` | `previous_stack` + `legacy_forwarder`: forwarder entrypoint, own account, the generated token and the database kept; both old roles refused; the auth-log archive bucket in me-west1 |
+| Manual | DEPLOYMENT.md §6i C2–C5 | Basel, real GCP: rehearsal timing, cutover, evidence (not run by the build) |
 
 ## Current Test Coverage
 

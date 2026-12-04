@@ -2001,6 +2001,34 @@ const accountantMessage: Copy<'accountant-message'> = {
   }),
 };
 
+/**
+ * MUT-1212 (ADR-433): the one notice before the me-west1 move: the day and the window, and where the data is kept
+ * afterwards. A date and times, never a money date (the ADR-159 §5 exception, like account-closing's day).
+ * DRAFT: Basel approves the wording (MUT-1212 AC7); until then MOVE_NOTICE_APPROVED is false and the operator command
+ * (npm run move:notice) refuses to send.
+ */
+export const MOVE_NOTICE_APPROVED = false;
+const moveNotice: Copy<'move-notice'> = {
+  en: ({ day, from, to }) => ({
+    subject: `MTB3A will be unavailable on ${mailDay(day, 'en')}, ${from}–${to}`,
+    preheader: 'Jerusalem time. Your data moves to Tel Aviv.',
+    headline: `Unavailable on ${mailDay(day, 'en')}`,
+    intro: [[`MTB3A will be unavailable on ${mailDay(day, 'en')} from ${from} to ${to}, Jerusalem time.`], ['From then on, your data is kept in Tel Aviv.']],
+  }),
+  ar: ({ day, from, to }) => ({
+    subject: `متابعة غير متاحة يوم ${mailDay(day, 'ar')} من ${from} حتى ${to}`,
+    preheader: 'بتوقيت القدس. تنتقل بياناتك إلى تل أبيب.',
+    headline: `غير متاحة يوم ${mailDay(day, 'ar')}`,
+    intro: [[`لن تكون متابعة متاحة يوم ${mailDay(day, 'ar')} من الساعة ${from} حتى الساعة ${to} بتوقيت القدس.`], ['بعد ذلك تُحفظ بياناتك في تل أبيب.']],
+  }),
+  he: ({ day, from, to }) => ({
+    subject: `MTB3A לא תהיה זמינה ב־${mailDay(day, 'he')} בין ${from} ל־${to}`,
+    preheader: 'שעון ישראל. הנתונים שלכם עוברים לתל אביב.',
+    headline: `לא זמינה ב־${mailDay(day, 'he')}`,
+    intro: [[`MTB3A לא תהיה זמינה ב־${mailDay(day, 'he')} בין ${from} ל־${to}, שעון ישראל.`], ['מאותו רגע הנתונים שלכם נשמרים בתל אביב.']],
+  }),
+};
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -2054,4 +2082,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'pilot-end-d1': { en: (v) => pilotEndBody('d1', v, 'en'), ar: (v) => pilotEndBody('d1', v, 'ar'), he: (v) => pilotEndBody('d1', v, 'he') },
   'pilot-end-end': { en: (v) => pilotEndBody('end', v, 'en'), ar: (v) => pilotEndBody('end', v, 'ar'), he: (v) => pilotEndBody('end', v, 'he') },
   'pilot-end-grace-over': { en: (v) => pilotEndBody('grace-over', v, 'en'), ar: (v) => pilotEndBody('grace-over', v, 'ar'), he: (v) => pilotEndBody('grace-over', v, 'he') },
+  'move-notice': moveNotice,
 };

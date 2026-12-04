@@ -69,6 +69,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'pilot-end-d1': PILOT_END_SAMPLE,
   'pilot-end-end': PILOT_END_SAMPLE,
   'pilot-end-grace-over': PILOT_END_SAMPLE,
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
@@ -123,6 +124,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   // MUT-534 (ADR-243, overriding ADR-159 §5): the come-back prices, longest first so none hides inside another.
   // '18' and the contact address (mtb3a) are in the sender's details (s.30A).
   'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '18', 'info@mtb3a.com'],
+  // MUT-1212 (ADR-433): the move's day and its window (times, never a money date).
+  'move-notice': [mailDay({ year: 2026, month: 12, day: 12 }, 'en'), mailDay({ year: 2026, month: 12, day: 12 }, 'ar'), '23:00', '00:15'],
   // MUT-333 (ADR-188): the deletion day is the one date a mail may carry, in the mail's own language.
   'account-closing': [mailDay({ year: 2026, month: 11, day: 23 }, 'en'), mailDay({ year: 2026, month: 11, day: 23 }, 'ar')],
   // MUT-525 (ADR-237, overriding ADR-159 §5): a renewal notice must state its price and day.
@@ -399,6 +402,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'pilot-end-d1': { en: 'Your pilot ends tomorrow', ar: 'تنتهي تجربتك غدًا' },
   'pilot-end-end': { en: 'Your pilot ends today', ar: 'تنتهي تجربتك اليوم' },
   'pilot-end-grace-over': { en: "You're now on Starter", ar: 'أنت الآن على برنامج البداية' },
+  'move-notice': { en: 'MTB3A will be unavailable on December 12, 2026, 23:00–00:15', ar: 'متابعة غير متاحة يوم 12 كانون الأول 2026 من 23:00 حتى 00:15' },
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },

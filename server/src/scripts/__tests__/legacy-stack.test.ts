@@ -288,6 +288,8 @@ describe('the legacy list (MUT-1119)', () => {
     expect(made).toContain('project_id = "mtb3a-production"');
     expect(made).toContain('stripe_enabled = true');
     expect(made).not.toMatch(/legacy_stack/);
+    // MUT-1212: the previous project keeps serving the API; previous_stack only adds the forwarder's account.
+    expect(made).toMatch(/^previous_stack = true$/m);
     expect(made).toMatch(/^region = "europe-west1"$/m);
     expect(statSync(join(dir, 'previous.tfvars')).mode & 0o077).toBe(0);
   });
