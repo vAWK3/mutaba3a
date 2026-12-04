@@ -9,16 +9,16 @@ Cut `4d7592953` (merges stopped 06:00 on Dec 4). One combined run, then targeted
 - `pilot-ending` and the two `receipts.ai-*` flows need PILOT_END / RECEIPT_AI, so they were also run with those on: pass. They ship dark.
 
 ## Totals (683 flows in the catalog)
-- Current (recorded on this cut, passing): 529
+- Current (recorded on this cut, passing): 530
 - Carried: 153
-- Failing: 1 (`web.landing.375`, a product bug, below)
+- Failing: 0 once MUT-1217 and MUT-1218 are in the cut (`portal.approval.flow` and `web.landing.375` were re-recorded with them applied and uncommitted)
 - Run 1: 521 flows, 501 passed, 1 flaky, 35 failed, 1 skipped. 31 failures were specs MUT-1202 left on the old vocabulary (fixed, re-run, pass); 3 failed only because their switch is off (pass with it on).
 
 ## Spec fixes (this branch)
 MUT-1202 renamed Owed to Income, Paid to Received, Payments to Money in, Conversions to Currency exchange (and Settled / Billed), but updated only some QA specs. Fixed in `qa/specs/portal/{shell,home,error-reports,invoicing,ledger,local-mode,profiles,session,usage-analytics,conversions}.spec.ts` and `qa/specs/carry-over/carry-over.spec.ts`. The session and carry-over flows had been carried; the stale words would have failed them, so they were re-recorded.
 
 ## Product bugs
-- `web.landing.375` (EN at 375 and 320): `UrlFollowsLanguage` (`src/pages/landing/LandingProviders.tsx`, MUT-691, shipped in web 0.8.0) rewrites `/` to `/en/` for a visitor who chose English. It keeps the `#get-it` hash but never scrolls, so `/#get-it` opens at the top. Not a regression of this cut; the flow had not run since MUT-691. Fix: scroll the hash target into view after the replace.
+- `web.landing.375` (EN at 375 and 320): `UrlFollowsLanguage` (`src/pages/landing/LandingProviders.tsx`, MUT-691, shipped in web 0.8.0) rewrites `/` to `/en/` for a visitor who chose English. It keeps the `#get-it` hash but never scrolls, so `/#get-it` opens at the top. Not a regression of this cut; the flow had not run since MUT-691. Fixed by MUT-1218 (`1e98ce54a`, `fix/landing-hash-jump`); with it applied (uncommitted here) `web.landing.375` (4 viewport/language runs) and the other flows that open `/#get-it` pass (13 of 13). Without MUT-1218 in the cut, `web.landing.375` fails.
 - `portal.approval.flow` (Arabic, 375): Spent with Statements and Needs receipt made the page 25px wider than the phone. Fixed by MUT-1217 (`a90cbb219`, `fix/spent-tabs-overflow`); with it applied (uncommitted here) this flow and 28 other tab-strip flows pass. Without MUT-1217 in the cut, the flow fails.
 
 ## Carried flows (153) and why
