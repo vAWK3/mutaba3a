@@ -5656,3 +5656,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-1080 — receipts by email switchable through Terraform (2026-12-03, run: terraform test, read-only production plan)
 - `server/infrastructure/terraform/tests/email_receipts.tftest.hcl` (5): off by default (no env, no job, the HMAC secret exists under its production name); on (EMAIL_RECEIPTS once, INBOUND_HMAC_SECRET from Secret Manager once, READ_QUEUE/API_ORIGIN/READ_INVOKER_SA present, the job at 00:10 Jerusalem with the job token); stage 3 and the auto-forward kill switch; `email_receipts` refused without `server_ocr_enabled`; `email_receipts_all_paid` refused without `email_receipts`.
 - Read-only `terraform plan` on `mtb3a-production` (no lock): on adds the secret, its version and accessor, the job, and the two env names on the API; off adds only the secret.
+
+## MUT-1237 — the reminders' notifications ask in the consent catalog (2026-12-04)
+- `server/src/consent/__tests__/catalog.test.ts`: `notifications_reminders` v1 is device scope, permission `notifications`, ios/android, `consent_notifications` art, `reminders.*` strings, reask never.
+- `server/src/consent/__tests__/view.test.ts`: 422 on the portal surface; taken on android; two operator rows (v1 ios, android).
+- `server/src/__tests__/routes-consents.test.ts`: 202 `{id, counted}`, anonymous counts under its own id, nothing stored about the person, 422 on the portal; the operator table has 10 rows.
+- `scripts/__tests__/consent-catalog.test.ts`: catalog 1.1.0 pinned (the phone's copy, `assets/consent/catalog.json`, carries the same sha256 in `consent_catalog_test.dart`).
+- Phone: `test/presentation/reminders/reminder_ask_test.dart`; release-qa `ios.reminders.permission` (`integration_test/qa/reminders_permission_*`).

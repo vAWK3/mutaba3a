@@ -16,6 +16,11 @@
 ## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
 **Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.
 - `server/infrastructure/terraform/variables.tf`, `main.tf`: `reminders` (bool, default false) sets `REMINDERS_ENABLED=true` on the API. Production sets `reminders = true`; `daily_checkin` stays off.
+## 2026-12-04 — Consent catalog 1.1.0: the reminders' notifications ask (MUT-1237, epic MUT-1110)
+**Why:** the phone's reminders ask (MUT-606) had its own sheet; every notifications ask should look and count the same as the desk's (`notifications_desk`, MUT-1114). Ships with phone 0.6.0; this API change must be live first. No migration.
+- `server/src/consent/catalog.json` 1.1.0: `notifications_reminders` v1, device scope, permission `notifications`, ios/android, `consent_notifications` art, strings `reminders.*`, reask never. Pinned in `scripts/__tests__/consent-catalog.test.ts` (sha256 068fa9a3…); the phone's copy is byte-identical.
+- `server/src/routes/consents.ts`: the PUT description names both device-scope asks (OpenAPI and `src/hosted/api/schema.d.ts` regenerated; description only, API version unchanged). The operator's consent table gains two rows (reminders v1 ios, android).
+- Tests: `catalog.test.ts`, `view.test.ts` (422 on portal, operator rows), `routes-consents.test.ts` (202 and anonymous counts under its own id, nothing stored about the person).
 
 ## 2026-12-04 — Section tab strips scroll sideways on a phone (MUT-1217)
 **Why:** interim release QA (`portal.approval.flow`, 4d7592953): with Statements and Needs receipt on, Spent's six tabs made the page 25 px wider than a 375 px phone in Arabic.

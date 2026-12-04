@@ -19,6 +19,8 @@ const CASES_PATH = 'server/src/consent/__tests__/fixtures/reask-cases.json';
 const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1112: usage_analytics v2 (history [1], person) and notifications_desk v1 (device).
   '1.0.0': 'fbe9ce16b4829fb111342226d397494d06aa53d3bc1e6f635cb50f6b4cc8ebec',
+  // MUT-1237: + notifications_reminders v1 (device), the reminders ask (MUT-606).
+  '1.1.0': '068fa9a3608f28467256dbad658811e50603f50cc3f2b7e4d51f8fc35414ed0b',
 };
 
 /** sha256 of reask-cases.json per its `version`, append-only, for the phone's copy (MUT-1113). */
