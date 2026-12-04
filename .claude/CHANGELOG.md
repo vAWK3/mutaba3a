@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-04 — /#get-it lands on Get it for a visitor who chose English (MUT-1218)
+**Why:** interim release QA (`web.landing.375`, 4d7592953): since MUT-691 (web 0.8.0), moving `/` to `/en/` on arrival dropped the browser's jump to the hash, so `/#get-it` opened at the top in English.
+- `src/pages/landing/LandingProviders.tsx`: when the address moves on arrival and carries a hash, scroll to that section now or once it appears (a page waiting for its chunk), for up to 5 s. A later language switch never jumps.
+- Tests: `LandingProviders.test.tsx` (lands on the section, waits for a late one, no jump on a later switch).
+
 ## 2026-12-04 — Payroll release checklist (MUT-1000, epic MUT-989)
 **Why:** the last ticket of the epic: everything Basel needs to turn `PAYROLL` on. Docs only, no code change; the flag stays off.
 - `docs/operations/before-release.md`: one MUT-1000 checklist (migrations, `PAYROLL_PII_KEY`, retention job and the 7-year figure for Basel to confirm, flip and back-out, Hebrew review, QA ids). Terraform comments no longer say a ticket turns the flag on.
