@@ -2,7 +2,7 @@
 # deploy.sh's release guards: each refuses a release whose full `terraform apply` would change something
 # production relies on as a side effect, because the git-ignored production.tfvars of this checkout says so
 # (a stale copy, a missing line) or because an operator procedure is in the middle of something:
-#   * guard_project_release: the GCP project this release goes to (MUT-487, ADR-232);
+#   * guard_project_release: the GCP project this release goes to (MUT-487, ADR-232; MUT-1119's legacy list);
 #   * guard_region_release: that project's region, in GCP_REGION and in its tfvars (MUT-523);
 #   * guard_ingress_release: a service a restore or a project move holds closed;
 #   * guard_stripe_release, guard_sentry_release, guard_mailer_release: Stripe, error reports, mail;
@@ -68,39 +68,51 @@ guard_ingress_release() {
   fi
 }
 
-# guard_project_release <project> (MUT-487, ADR-232, AM5): config/gcp.json names the one project production
-# releases go to, and the old one that still runs the legacy forwarder until MUT-520/MUT-521. A release to the
-# old project needs LEGACY_STACK=1 (the forwarder, a rollback, the teardown); any other project is refused.
-# Needs node (deploy.sh already does). GCP_CONFIG overrides the file (tests).
+# guard_project_release <project> (MUT-487, ADR-232, AM5; MUT-1119, ADR-433): config/gcp.json names the one project
+# production releases go to (`project`) and the old ones MTB3A still runs (`legacy`, lib/legacy-stack.sh): the
+# forwarder project (malafat-production until MUT-521), released to only with LEGACY_STACK=1, and the previous project
+# a move left (the rollback source, mtb3a-production during the me-west1 move until MUT-1214), only with
+# PREVIOUS_STACK=1. Each flag reaches its own project only, never the live one; any other project is refused. Fails
+# closed on a config it can't read. Needs node (deploy.sh already does). GCP_CONFIG overrides the file (tests).
 guard_project_release() {
-  local project="$1" file="${GCP_CONFIG:-${SERVER_DIR:-.}/../config/gcp.json}" env="${ENVIRONMENT:-production}" pair want legacy
+  local project="$1" file="${GCP_CONFIG:-${SERVER_DIR:-.}/../config/gcp.json}" env="${ENVIRONMENT:-production}" stacks want role forwarder previous
   [[ -f "${file}" ]] || die "missing ${file}: it names the project ${env} releases go to"
-  # shellcheck disable=SC2016 # ${…} below is a JavaScript template literal
-  pair="$(node -e '
-    const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]] || {};
-    process.stdout.write(`${c.project || ""} ${c.legacyProject || ""}`);' "${file}" "${env}")" \
-    || die "could not read ${file}; refusing to release on a guess"
-  read -r want legacy <<<"${pair}"
-  [[ -n "${want}" ]] || die "${file} names no project for ${env}; refusing to release on a guess"
-  if [[ "${project}" == "${want}" ]]; then
-    [[ "${LEGACY_STACK:-0}" != "1" ]] || die "LEGACY_STACK=1 is for the old project ${legacy:-(none)}, but GCP_PROJECT_ID is ${project}, the live one. Unset LEGACY_STACK."
-    return 0
-  fi
-  if [[ -n "${legacy}" && "${project}" == "${legacy}" ]]; then
-    if [[ "${LEGACY_STACK:-0}" == "1" ]]; then
-      warn "LEGACY_STACK=1: acting on the OLD project ${project} (the forwarder, a rollback or the teardown), not ${want}"
-      return 0
-    fi
-    die "GCP_PROJECT_ID=${project} is MTB3A's old project; production runs in ${want} (config/gcp.json, ADR-232). Point deploy.env or production.tfvars at ${want}. Only the forwarder, a rollback or the teardown act on ${project}, with LEGACY_STACK=1 and legacy.tfvars (DEPLOYMENT.md §6d)."
-  fi
+  stacks="$(gcp_stacks "${file}" "${env}" 2>&1)" || die "could not read ${file} (${stacks}); refusing to release on a guess"
+  want="$(awk '$1 == "live" { print $2; exit }' <<<"${stacks}")"
+  forwarder="$(awk '$1 == "forwarder" { print $2; exit }' <<<"${stacks}")"
+  previous="$(awk '$1 == "previous" { print $2; exit }' <<<"${stacks}")"
+  [[ -n "${want}" && "${want}" != "-" ]] || die "${file} names no project for ${env}; refusing to release on a guess"
+  [[ "${LEGACY_STACK:-0}" == "1" && "${PREVIOUS_STACK:-0}" == "1" ]] \
+    && die "LEGACY_STACK=1 (the forwarder project ${forwarder:-(none)}) and PREVIOUS_STACK=1 (the previous project ${previous:-(none)}) name two stacks; set one"
+  role="$(awk -v p="${project}" '$2 == p { print $1; exit }' <<<"${stacks}")"
+  case "${role}" in
+    live)
+      [[ "${LEGACY_STACK:-0}" != "1" ]] || die "LEGACY_STACK=1 is for the old project ${forwarder:-(none)}, but GCP_PROJECT_ID is ${project}, the live one. Unset LEGACY_STACK."
+      [[ "${PREVIOUS_STACK:-0}" != "1" ]] || die "PREVIOUS_STACK=1 is for the previous project ${previous:-(none)}, but GCP_PROJECT_ID is ${project}, the live one. Unset PREVIOUS_STACK."
+      return 0 ;;
+    forwarder)
+      [[ "${PREVIOUS_STACK:-0}" != "1" ]] || die "PREVIOUS_STACK=1 is for the previous project ${previous:-(none)}, but ${project} is the forwarder project: use LEGACY_STACK=1 for it."
+      if [[ "${LEGACY_STACK:-0}" == "1" ]]; then
+        warn "LEGACY_STACK=1: acting on the OLD project ${project} (the forwarder, a rollback or the teardown), not ${want}"
+        return 0
+      fi
+      die "GCP_PROJECT_ID=${project} is MTB3A's old project; production runs in ${want} (config/gcp.json, ADR-232). Point deploy.env or production.tfvars at ${want}. Only the forwarder, a rollback or the teardown act on ${project}, with LEGACY_STACK=1 and legacy.tfvars (DEPLOYMENT.md §6d)." ;;
+    previous)
+      [[ "${LEGACY_STACK:-0}" != "1" ]] || die "LEGACY_STACK=1 is for the forwarder project ${forwarder:-(none)}, but ${project} is the previous project: use PREVIOUS_STACK=1 for it."
+      if [[ "${PREVIOUS_STACK:-0}" == "1" ]]; then
+        warn "PREVIOUS_STACK=1: acting on the PREVIOUS project ${project} (the move's source until the cutover, then its rollback and clean-up), not ${want}"
+        return 0
+      fi
+      die "GCP_PROJECT_ID=${project} is MTB3A's previous project; production runs in ${want} (config/gcp.json, ADR-433). Point deploy.env or production.tfvars at ${want}. Only the move, its rollback and the clean-up act on ${project}, with PREVIOUS_STACK=1 and previous.tfvars (DEPLOYMENT.md §6i)." ;;
+  esac
   die "GCP_PROJECT_ID=${project} is not MTB3A's ${env} project (${want}, config/gcp.json); refusing to release there"
 }
 
-# guard_region_release <project> <region> <tfvars file> (MUT-523, ADR-232 amendment): the two projects are in
-# different regions (mtb3a-production in europe-west1, malafat-production in me-west1 until MUT-520/MUT-521), and
-# config/gcp.json names each one's. The region this release pushes images to and calls gcloud in (GCP_REGION) and the
-# region Terraform applies in (the tfvars' `region`; the variable has no default) must both be that one. Runs after
-# guard_project_release, so the project is already one config/gcp.json names. GCP_CONFIG overrides the file (tests).
+# guard_region_release <project> <region> <tfvars file> (MUT-523, ADR-232 amendment; MUT-1119): the projects are in
+# different regions (mtb3a-production in europe-west1, malafat-production in me-west1 until MUT-520/MUT-521,
+# mtb3a-production-il in me-west1 from the ADR-433 move), and config/gcp.json names each one's, legacy entries too.
+# The region this release pushes images to and calls gcloud in (GCP_REGION) and the region Terraform applies in (the
+# tfvars' `region`; the variable has no default) must both be that one. Runs after guard_project_release, so the project is already one config/gcp.json names. GCP_CONFIG overrides the file (tests).
 guard_region_release() {
   local project="$1" region="$2" tfvars="$3" file="${GCP_CONFIG:-${SERVER_DIR:-.}/../config/gcp.json}" env="${ENVIRONMENT:-production}" want named
   want="$(gcp_region_of "${file}" "${env}" "${project}")"

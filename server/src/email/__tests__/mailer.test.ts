@@ -61,6 +61,7 @@ const vars = {
   'pilot-end-d1': PILOT_END_VARS,
   'pilot-end-end': PILOT_END_VARS,
   'pilot-end-grace-over': PILOT_END_VARS,
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'finish-signup': { link: LINK, validHours: 24 },
   'account-exists': { signInLink: 'https://portal.example.test/', recoverLink: 'https://portal.example.test/recover' },
   'reset-password': { link: LINK, validHours: 1 },

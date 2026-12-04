@@ -641,7 +641,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.300.0-mut1224';
+export const API_VERSION = '1.301.0-mut1215';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1312,6 +1312,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
       checkout: deps.stripe?.checkoutGateway ?? null,
       ...(deps.offers ? { offers: deps.offers } : {}),
+      push: deps.push ?? DISABLED_PUSH,
     }),
   );
   // MUT-525 (DD8): the daily launch-offer renewal notices (job + operator), on the unguarded store like the trial mails.

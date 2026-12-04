@@ -608,6 +608,14 @@ const envSchema = z.object({
    */
   QA_MAX_OWNED_PROFILES: z.coerce.number().int().min(6).max(1000).optional(),
   /**
+   * MUT-1187: local QA only. Per-user invites per hour (accountant, owner and firm-member invites) and the firm-member
+   * per-firm daily budget, so repeated release-qa seeds don't trip 429 and force an API restart. Never below the
+   * product limits (20 an hour); refused in production and staging. Unset = the product limits.
+   */
+  QA_INVITE_RATE_PER_HOUR: z.coerce.number().int().min(20).max(100_000).optional(),
+  /** MUT-1187: local QA only. Period-download mints per person per hour ("Busy right now"). Never below 30; refused in production and staging. */
+  QA_DOWNLOAD_MINT_PER_HOUR: z.coerce.number().int().min(30).max(100_000).optional(),
+  /**
    * MUT-441: local QA only. How long an in-process read waits before it starts, standing in for Cloud Tasks' dispatch
    * and a cold start, so the release-QA spec can see the portal's "Reading…" state. Refused in production and staging.
    */
@@ -750,6 +758,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   issuingSignerConfig(config);
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
+  }
+  for (const name of ['QA_INVITE_RATE_PER_HOUR', 'QA_DOWNLOAD_MINT_PER_HOUR'] as const) {
+    if (config[name] !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
+      throw new ConfigError(`Invalid configuration:\n  ${name}: the rate-limit override is for the dev server and local QA only, never ${config.NODE_ENV}`);
+    }
   }
   for (const { min, recommended } of MIN_BUILD_PLATFORMS) {
     const floor = config[min];

@@ -79,6 +79,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'pilot-end-d1': PILOT_END_SAMPLE(),
   'pilot-end-end': PILOT_END_SAMPLE(),
   'pilot-end-grace-over': PILOT_END_SAMPLE({ offer: null }),
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 1, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/capture`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off#tok` },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },

@@ -593,6 +593,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly paidTrials = new Map<string, { offeredAt: Date | null; usedAt: Date | null }>();
   /** MUT-752: users.pilotWelcomeSeenAt. */
   private readonly pilotWelcomes = new Map<string, Date>();
+  /** MUT-1215: users.pilotDroppedSeenAt. */
+  private readonly pilotDroppedSeen = new Map<string, Date>();
   /** MUT-777: users.pilotWatchConsentAt. */
   private readonly pilotWatchConsents = new Map<string, Date>();
   /** MUT-1102 (ADR-388): pilot_end_notices, keyed by user, grant, stage and channel (its unique index). */
@@ -6733,6 +6735,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.reminderPrefMap.delete(id);
     for (const [key, row] of this.checkinSends) if (row.userId === id) this.checkinSends.delete(key);
     this.pilotWelcomes.delete(id);
+    this.pilotDroppedSeen.delete(id);
     for (const [key, c] of this.challenges) if (c.userId === id) this.challenges.delete(key);
     for (const [key, link] of this.setupLinks) if (('userId' in link && link.userId === id) || (link.purpose === 'SIGNUP' && 'email' in link && link.email === person.email)) this.setupLinks.delete(key);
     for (const [key, entry] of this.inbox) if (entry.userId === id) this.inbox.delete(key);
@@ -6985,6 +6988,14 @@ export class MemoryLedgerStore implements LedgerStore {
     hasLivePilot: async (userId, at) =>
       [...this.grants.values()].some((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT' && !g.revokedAt && g.expiresAt !== null && g.expiresAt > at),
     pilotWelcomeSeenOf: async (userId) => this.pilotWelcomes.get(userId) ?? null,
+    pilotDroppedSeenOf: async (userId) => this.pilotDroppedSeen.get(userId) ?? null,
+    markPilotDroppedSeen: async (userId, at, notBefore) => {
+      if (!this.people.has(userId)) return null;
+      const stored = this.pilotDroppedSeen.get(userId);
+      if (stored && stored >= notBefore) return { seenAt: stored, changed: false };
+      this.pilotDroppedSeen.set(userId, at);
+      return { seenAt: at, changed: true };
+    },
     pilotWatchConsentOf: async (userId) => this.pilotWatchConsents.get(userId) ?? null,
     markPilotWatchConsent: async (userId, at) => {
       if (!this.people.has(userId)) return null;

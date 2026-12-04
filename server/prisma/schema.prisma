@@ -456,6 +456,9 @@ model User {
   /// MUT-777 (ADR-333): when the pilot tester said yes, once, to being watched and recorded in later watched sessions
   /// (the Welcome, or the operator's grant on their behalf); NULL = not asked or no. The first yes is kept.
   pilotWatchConsentAt             DateTime?
+  /// MUT-1215 (ADR-440): when a client first saw the end of the pilot's grace (the first open after it); NULL = not yet. Read
+  /// against the grace's end, so a later pilot's drop is still first. One instant for every device.
+  pilotDroppedSeenAt              DateTime?
   /// MUT-1013 (epic MUT-1006): AI receipt reading, per person, default off. On = a consent time and the consent version
   /// it was given under (receipts/ai/consent.ts); off clears both. A consent under an older version reads as off.
   receiptAiConsentAt              DateTime?

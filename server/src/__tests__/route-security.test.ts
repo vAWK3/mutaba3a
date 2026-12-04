@@ -341,6 +341,7 @@ const BILLING_OPERATIONS = [
   'POST /v1/billing/over-cap-gift',
   'POST /v1/billing/pilot-welcome',
   'POST /v1/billing/pilot-watch-consent',
+  'POST /v1/billing/pilot-dropped-seen',
   'POST /v1/billing/starter',
   'PUT /v1/billing/active-businesses',
   'POST /v1/billing/solo-trial/offered',

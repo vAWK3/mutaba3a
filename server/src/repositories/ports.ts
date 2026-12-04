@@ -3328,6 +3328,14 @@ export interface BillingRepository {
   pilotWelcomeSeenOf(userId: string): Promise<Date | null>;
   /** MUT-752: records the Welcome closed (first time only; later calls keep the first date). Null for an unknown user. */
   markPilotWelcomeSeen(userId: string, at: Date): Promise<Date | null>;
+  /** MUT-1215 (ADR-440): when a client first saw the pilot's grace end; null = not yet (or an unknown user). */
+  pilotDroppedSeenOf(userId: string): Promise<Date | null>;
+  /**
+   * MUT-1215: records the first sight of the grace's end. Sets only when nothing is stored or what is stored is older than
+   * `notBefore` (the grace's end), so two devices racing keep one instant (`changed` is true for exactly one of them) and a
+   * later pilot's drop is first again. Null for an unknown user.
+   */
+  markPilotDroppedSeen(userId: string, at: Date, notBefore: Date): Promise<{ seenAt: Date; changed: boolean } | null>;
   /** MUT-777 (ADR-333): when the person said yes to watched sessions; null = not asked or no (or an unknown user). */
   pilotWatchConsentOf(userId: string): Promise<Date | null>;
   /** MUT-777: records the yes (first time only; later calls keep the first date). Null for an unknown user. */

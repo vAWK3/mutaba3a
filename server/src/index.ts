@@ -358,6 +358,18 @@ const app = createApp({
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,
   maxOwnedProfiles: config.QA_MAX_OWNED_PROFILES,
+  // MUT-1187: local QA only (config refuses these in production and staging); unset = the product limits.
+  ...(config.QA_INVITE_RATE_PER_HOUR !== undefined
+    ? {
+        accountantInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        ownerInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteOwnerLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteFirmLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 86_400_000),
+      }
+    : {}),
+  ...(config.QA_DOWNLOAD_MINT_PER_HOUR !== undefined
+    ? { periodDownloadMintLimiter: new SlidingWindowRateLimiter(config.QA_DOWNLOAD_MINT_PER_HOUR, 3_600_000) }
+    : {}),
   // MUT-419 (R11): a production operator run never mails links to a local address.
   trialMail: { refuseLoopbackLinks: config.NODE_ENV === 'production' },
   pilotEndMail: { mailCap: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE }, budget: config.PILOT_END_MAIL_DAILY_BUDGET, headroom: config.PILOT_END_MAIL_HEADROOM },
