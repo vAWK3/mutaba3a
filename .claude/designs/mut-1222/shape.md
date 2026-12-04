@@ -70,9 +70,9 @@ monthly tip push (MUT-1209, dropped).
 
 ## Open product questions (each with the recommendation; *pending Basel* until he answers)
 
-- Q1 Budget table values (AC of MUT-1223). Recommend: in-app interrupting 2 per rolling 7 days, push 3 per rolling 7 days, at most 1 interrupting in-app moment a day, discovery at most 1 every 3 days, commercial at most 1 every 14 days; Tips levels scale discovery+commercial: More 2/wk, Normal 1/wk, Fewer 1 per 2 wk, Off 0. *Pending Basel.*
-- Q2 Accountant messages (MUT-977) and the budget. The MUT-977 plan (ADR draft D) kept them outside the reminder slots; the dispatch says they must spend from this budget. Recommend: they **spend** from the budget (a week with an accountant message gets fewer tips) but are **never refused** by it; their own cadence cap (1/day, 3/week per client book) stays. *Pending Basel.*
-- Q3 Celebrations (milestones, streak, save Done moment). Recommend: a celebration inside the save confirmation is not interrupting and doesn't spend; a celebration that opens its own sheet does. *Pending Basel.*
+- Q1 Budget table values (AC of MUT-1223). Recommend: in-app interrupting 2 per rolling 7 days, push 3 per rolling 7 days, at most 1 interrupting in-app moment a day, discovery at most 1 every 3 days, commercial at most 1 every 14 days; Tips levels scale discovery+commercial: More 2/wk, Normal 1/wk, Fewer 1 per 2 wk, Off 0. **Decided by Basel 2026-12-04: as recommended.**
+- Q2 Accountant messages (MUT-977) and the budget. The MUT-977 plan (ADR draft D) kept them outside the reminder slots; the dispatch says they must spend from this budget. Recommend: they **spend** from the budget (a week with an accountant message gets fewer tips) but are **never refused** by it; their own cadence cap (1/day, 3/week per client book) stays. **Decided by Basel 2026-12-04: as recommended.**
+- Q3 Celebrations (milestones, streak, save Done moment). Recommend: a celebration inside the save confirmation is not interrupting and doesn't spend; a celebration that opens its own sheet does. **Decided by Basel 2026-12-04: as recommended.**
 - Q4 Which layout for where moments appear and for the Tips control: the three wireframe alternatives (pick).
 </content>
 </invoke>

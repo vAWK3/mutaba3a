@@ -78,9 +78,9 @@ New table `moment_events` (migration `…_mut1224_moment_events`), person-scoped
 | profileId | uuid? | for profile-scoped moments |
 | momentId | varchar(64) | catalog id |
 | class | varchar(16) | denormalised for budget queries |
-| kind | varchar(12) | `shown` · `answered` · `sent` (push) · `opened` · `goal` · `suppressed` |
+| kind | varchar(12) | `shown` · `answered` · `sent` (push) · `opened` · `goal` · `suppressed` (meta.reason: `holdout` · `expired` · `not_seen` · `switched_off`) |
 | channel | varchar(12) | `phone` · `portal` · `push_local` · `push_server` · `email` |
-| answer | varchar(16)? | ADR-383 answers + `fewer_like_this` |
+| answer | varchar(16)? | ADR-383 answers + `fewer_like_this`, `ignored`, `undo` |
 | interrupting | bool | |
 | at | timestamptz | event time (client clock for offline, clamped to [now-7d, now+5min]) |
 | clientEventId | varchar(64) | unique (userId, clientEventId): idempotent retries and offline reconcile |
@@ -88,7 +88,7 @@ New table `moment_events` (migration `…_mut1224_moment_events`), person-scoped
 
 Retention 13 months (the daily prune job, ADR-281 d12). No content is stored.
 
-### 1.3 Budget (ADR-442 draft; values are server config, *pending Basel* Q1)
+### 1.3 Budget (ADR-442 draft; values are server config, decided by Basel 2026-12-04: Q1 as below, Q2 accountant spends never blocked, Q3 in-confirmation celebrations free)
 
 Rolling 7 days per person (not calendar week: no Sunday cliff), read from `moment_events`:
 
@@ -97,7 +97,7 @@ Rolling 7 days per person (not calendar week: no Sunday cliff), read from `momen
 | required | bypass, recorded | n/a | never refused |
 | consent | spends | n/a | never refused by the budget; at most 1 consent moment per 7 days |
 | service | spends | spends | never refused by budget; still ≤1 per day per channel |
-| accountant | spends | spends | never refused (MUT-977 cadence caps it); *pending Basel* Q2 |
+| accountant | spends | spends | never refused (MUT-977 cadence caps it); Basel Q2 |
 | celebration | inline in the save confirmation: free; own sheet: spends | never push | ≤1 per day |
 | discovery | only from what's left | only from what's left | Tips level: More 2/wk · Normal 1/wk · Fewer 1 per 14 d · Off 0; ≥3 days apart |
 | commercial | only from what's left | never push | ≤1 per 14 days; Off → 0 |
@@ -159,6 +159,16 @@ stored, same on every surface. Holdout people get no `discovery` moments; everyt
 `moments/goals.ts` per catalog `goal` (e.g. `receipt_scanned` within `goalWindowDays` of `shown`; for the holdout,
 within the window after the day they *would* have been eligible, recorded as a `suppressed` row with reason
 `holdout`). A nightly job (`/jobs/v1/moments/goals`, Cloud Scheduler) writes `goal` rows; the operator view compares.
+
+
+### 1.8 Post-pick rules (Basel picked A, 2026-12-04; ux.md §3/§12)
+
+- **Request timing:** the phone and portal request `slot=after_save` **at confirm** (the entry is confirmed: countdown ended or Confirm), not when the save layer closes. A moment that arrives after Done's 1 s beat is dropped for that save (no row).
+- **`shown`** is written only when the card has been fully on screen for 1 s (VoiceOver: when focus reaches it). Closed earlier → `suppressed` with reason `not_seen`; spends nothing.
+- **`ignored`** (answer): the save moment closed by Done / swipe / back / leaving the app without touching the card. Spends the budget. For a `prompt`-sourced moment the server applies it as a 3-day hide (`hiddenUntil = at + 3d`, does not use one of `maxShows`); a second `ignored` on the same moment acts as `stop`. ADR-383 `PROMPT_ANSWERS` gains `ignored` (policy-independent handling in `applyPromptAnswer`).
+- **Card answers:** Show me how = `accept`, Not now = `stop`, Fewer like this = `fewer_like_this` (group skipped 30 days), toast Undo = `undo` (reverts the last `fewer_like_this` for that moment within 10 s; idempotent).
+- **No timers:** no auto-close anywhere; the card never times out.
+- **Portal:** the card is a non-modal region after `main`, never takes focus, Esc only from inside, ✕ 44 px; hidden while a drawer is open; never on a deep-linked page visit.
 
 ## 2. Tickets, order, models
 

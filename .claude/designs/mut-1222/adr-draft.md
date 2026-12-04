@@ -11,7 +11,7 @@ The builder of MUT-1224 copies 441 and 442 into `.claude/DECISIONS.md`; MUT-1225
 ## ADR-442: A Rolling Seven-Day Attention Budget With Class Rules (MUT-1224)
 
 **Decision.** Budget per person over a rolling 7 days: 2 interrupting in-app, 3 push, ≤1 of each per day (env `MOMENTS_*`, tunable by deploy). Required bypasses (recorded). Consent, service and accountant spend but are never refused. Discovery and commercial use only what is left, scaled by the Tips level (More 2/wk, Normal 1/wk, Fewer 1 per 14 d, Off 0) and spaced (discovery ≥3 d, commercial ≥14 d). Order: class rank, then age since first eligible; expiry drops a moment. Per-moment operator switch in `moment_switches` (no deploy). Offline: each `next` grants an allowance (≤1 in-app, 24 h); the phone reports spends later.
-**Why rolling.** No Sunday cliff; matches how people feel "this week". **Values pending Basel (Q1).**
+**Why rolling.** No Sunday cliff; matches how people feel "this week". **Values decided by Basel 2026-12-04 (Q1).**
 
 ## ADR-443: Clients Decide When (MUT-1225, MUT-1226)
 
