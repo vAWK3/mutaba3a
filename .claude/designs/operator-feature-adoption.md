@@ -109,10 +109,12 @@ Seed: a profile per plan with one income, one bill, one conversion and one share
 - Component: tab renders rows, Unused filter, plan filter, humanised label fallback, RTL layout in ar and he.
 - Release-QA: the five scenarios above, one passing recorded spec before done.
 
-## 10. Open questions for Basel
-1. **What is an "active account"?** Proposed: any ledger event or registry feature use in the period. Alternative: opened the portal or phone (needs a server-side last-seen, which is new data).
-2. **Per account or per profile?** Proposed: per payer (`subjectKey`), matching the ledger and the plans. A firm with ten profiles counts once.
-3. **Drill-down to named accounts** (to find who uses a feature) is left out of v1. Add it later behind the account page's existing link, or never?
+## 10. Decisions (Basel, 2026-12-04)
+1. **Active account** = any ledger event or registry feature use in the period. No last-seen column, no new data.
+2. **One account** = one payer (`subjectKey`), as in the ledger and plans. A firm with ten profiles counts once.
+3. **No drill-down in v1.** Counts only; accounts are found through the existing People view. Named drill-down can be added later behind the account page link.
+
+Status: approved. Next: the test plan (`operator-feature-adoption-tests.md`), then build under MUT-1255.
 
 ## 11. Companion work already done or staged
 - PostHog dashboards MTB3A feature usage and MTB3A pilot and billing exist (project Mutaba3a). Sentry uptime monitors for the API and the website exist but are disabled until the org has a free uptime seat.
