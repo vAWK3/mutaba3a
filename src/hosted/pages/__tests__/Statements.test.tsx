@@ -47,10 +47,10 @@ function read(over: Partial<StatementRead> = {}): StatementRead {
   } as StatementRead;
 }
 
-function portal(path: string, world: { read?: StatementRead; list?: Handler; routes?: Record<string, Handler>; expenses?: 'read-write' | 'read' } = {}) {
+function portal(path: string, world: { read?: StatementRead; list?: Handler; routes?: Record<string, Handler>; expenses?: 'read-write' | 'read'; closedThrough?: string } = {}) {
   let current = world.read ?? read();
   const routes: Record<string, Handler> = {
-    'GET /v1/me': () => ok(me([profile({ writerOfRecord: null, owned: true, access: { payments: 'read-write', expenses: world.expenses ?? 'read-write', capture: 'read-write' } })])),
+    'GET /v1/me': () => ok(me([profile({ writerOfRecord: null, owned: true, ...(world.closedThrough ? { closedThroughMonth: world.closedThrough } : {}), access: { payments: 'read-write', expenses: world.expenses ?? 'read-write', capture: 'read-write' } })])),
     ...emptyProfileRoutes(),
     'GET /v1/expense-categories': () => ok({ items: [{ id: CAT, name: 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] }),
     'GET /v1/receipts/counts': () => ok({ toReview: 0, filed: 0 }),
@@ -118,6 +118,18 @@ describe('Spent › Statements (MUT-793)', () => {
     await user.click(screen.getByTestId('statement-undo'));
     await waitFor(() => expect(screen.queryByTestId('statement-summary')).toBeNull());
     expect(api.count(`POST /v1/bank-statements/reads/${READ}/confirm/undo`)).toBe(1);
+  });
+
+  it('marks expense rows dated in a closed month, and a 409 PERIOD_CLOSED on Confirm shows the closed-month notice (MUT-1200)', async () => {
+    const { user } = portal(`${BASE}/statements/${READ}`, {
+      closedThrough: '2026-11',
+      routes: { [`POST /v1/bank-statements/reads/${READ}/confirm`]: () => fail(409, 'PERIOD_CLOSED', { month: '2026-11', closedThrough: '2026-11' }) },
+    });
+    await screen.findByRole('region', { name: 'To decide' });
+    // k1 (EXPENSE, 2026-11-03) is marked; the link and skip rows are not.
+    expect(await screen.findAllByTestId('statement-row-closed')).toHaveLength(1);
+    await user.click(screen.getByTestId('statement-confirm'));
+    expect(await screen.findByTestId('closed-month-notice')).toBeTruthy();
   });
 
   it('an accountant reads the review and has no Confirm and no way to change a row', async () => {

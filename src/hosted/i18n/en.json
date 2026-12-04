@@ -4401,6 +4401,11 @@
         "YEARLY": "Annual"
       },
       "cantClaim": "{count} can't claim",
+      "overdueBills": {
+        "one": "{count} overdue bill",
+        "other": "{count} overdue bills",
+        "zero": "{count} overdue bills"
+      },
       "contact": {
         "title": "Contact",
         "email": "Email",
@@ -5782,6 +5787,9 @@
         "body": "Text",
         "preview": "Preview",
         "previewFor": "For client",
+        "sendTest": "Send me a test",
+        "testSent": "Test sent",
+        "testFailed": "Couldn't send the test",
         "noClient": "Choose a client",
         "missing": "{n} missing",
         "save": "Save",

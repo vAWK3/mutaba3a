@@ -1058,6 +1058,23 @@
     "usage": {
       "toggle": "שיתוף נתוני שימוש"
     },
+    "consentAsk": {
+      "included": "כלול",
+      "neverIncluded": "לעולם לא כלול",
+      "usage": {
+        "title": "שיתוף נתוני שימוש?",
+        "taken1": "כשאתם שומרים רשומה",
+        "taken2": "מטבע הרשומה",
+        "taken3": "גרסת היישום והשפה",
+        "taken4": "סוג המכשיר ומערכת ההפעלה",
+        "notTaken1": "כל מה שאתם מקלידים",
+        "notTaken2": "סכומים, שמות, אנשי קשר",
+        "notTaken3": "המיקום שלכם",
+        "notTaken4": "זהותכם",
+        "accept": "שיתוף",
+        "decline": "ללא שיתוף"
+      }
+    },
     "receiptAi": {
       "toggle": "קריאת קבלות עם AI",
       "consent": "קבלות עם שדות חסרים נשלחות ל-Google Cloud Vertex AI (EU).",
@@ -3494,6 +3511,24 @@
       "signInAgain": "היכנסו שוב דרך Malafat, ואז הוסיפו את מפתח הגישה.",
       "signInAgainPassword": "היכנסו שוב דרך Malafat, ואז הגדירו את הסיסמה."
     },
+    "guestUpload": {
+      "hello": "שלום {firstName}",
+      "progress": "{n} מתוך {total}",
+      "takePhoto": "צילום",
+      "chooseFile": "בחירת קובץ",
+      "next": "הבא",
+      "sending": "שולח",
+      "done": "נשלח",
+      "dead": "פג תוקף הקישור",
+      "loading": "טוען",
+      "retry": "נסו שוב",
+      "unreachable": "אין חיבור",
+      "errors": {
+        "type": "PDF, JPG, PNG או HEIC בלבד",
+        "size": "הקובץ גדול מ־15MB",
+        "failed": "לא נשלח"
+      }
+    },
     "signInCode": {
       "link": "שליחת קוד התחברות בדוא״ל",
       "title": "בדקו את הדוא״ל",
@@ -4475,6 +4510,12 @@
         "YEARLY": "שנתי"
       },
       "cantClaim": "{count} לא ניתנים להפעלה",
+      "overdueBills": {
+        "zero": "{count} חשבוניות ספקים באיחור",
+        "one": "חשבונית ספק באיחור",
+        "two": "{count} חשבוניות ספקים באיחור",
+        "other": "{count} חשבוניות ספקים באיחור"
+      },
       "contact": {
         "title": "קשר",
         "email": "דוא״ל",
@@ -5519,155 +5560,179 @@
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
     },
-    "statements": {
-      "tab": "דפי חשבון",
-      "title": "דפי חשבון",
-      "add": "הוספת דף חשבון",
-      "listLabel": "דפי חשבון",
-      "drop": "שחררו כאן דף חשבון",
-      "dropHint": "PDF, עד 20 עמודים",
-      "chooseFile": "בחירת קובץ",
-      "uploading": "מעלה…",
-      "reading": "קורא…",
-      "pages": "{done} מתוך {total} עמודים",
-      "kindCard": "כרטיס ••{last4}",
-      "kindBank": "חשבון ••{last4}",
-      "untitled": "דף חשבון",
-      "deletesOn": "יימחק ב-{date}",
-      "rowsToReview": {
-        "one": "שורה {count} לבדיקה",
-        "two": "{count} שורות לבדיקה",
-        "other": "{count} שורות לבדיקה"
+    "msg": {
+      "title": "הודעות",
+      "tabs": {
+        "scheduled": "מתוזמנות",
+        "sent": "נשלחו",
+        "templates": "תבניות"
       },
-      "confirmed": "אושר",
-      "failed": "לא נקרא",
-      "offline": "לא מחובר",
-      "errors": {
-        "type": "{name} אינו PDF",
-        "size": "{name} גדול מ-10 MB",
-        "upload": "לא ניתן להעלות את {name}"
+      "tpl": {
+        "mine": "שלי",
+        "ready": "מוכנות",
+        "new": "הודעה חדשה",
+        "use": "שימוש",
+        "copy": "העתקה",
+        "edit": "עריכה",
+        "archive": "העברה לארכיון",
+        "empty": "אין הודעות עדיין",
+        "copyReady": "העתקת הודעה מוכנה",
+        "edited": "נערכה ב-{date}",
+        "version": "גרסה {n}",
+        "loadFailed": "הטעינה נכשלה",
+        "retry": "ניסיון חוזר",
+        "archiveFailed": "ההעברה לארכיון נכשלה",
+        "archiveConfirm": "להעביר את ההודעה לארכיון?"
       },
-      "sections": {
-        "decide": "להחלטה",
-        "add": "להוספה",
-        "inBooks": "כבר בספרים",
-        "skipped": "מדולגות",
-        "unreadable": "לא נקראו"
+      "ed": {
+        "name": "שם",
+        "insert": "הוספה",
+        "body": "טקסט",
+        "preview": "תצוגה מקדימה",
+        "previewFor": "ללקוח",
+        "sendTest": "שלח לי בדיקה",
+        "testSent": "הבדיקה נשלחה",
+        "testFailed": "שליחת הבדיקה נכשלה",
+        "noClient": "בחירת לקוח",
+        "missing": "חסרים {n}",
+        "save": "שמירה",
+        "saved": "נשמרה",
+        "failed": "השמירה נכשלה",
+        "stale": "השתנתה בחלון אחר",
+        "reload": "רענון",
+        "noAmounts": "ללא סכומים",
+        "tooLong": "הטקסט ארוך מדי",
+        "needText": "יש לכתוב טקסט"
       },
-      "choice": {
-        "label": "בחירה",
-        "expense": "הוצאה",
-        "income": "הכנסה",
-        "link": "קישור לרשומה קיימת",
-        "skip": "דילוג"
+      "lang": {
+        "ar": "العربية",
+        "en": "English",
+        "he": "עברית"
       },
-      "why": {
-        "sign": "נכנס או יצא?",
-        "own": "בין החשבונות שלך",
-        "cardTotal": "סך הכרטיס",
-        "dup": "נוסף מדף {month}",
-        "refund": "זיכוי",
-        "malafat": "ההכנסה מגיעה מ-Malafat",
-        "match": "אותה קנייה"
+      "var": {
+        "clientName": "שם הלקוח",
+        "businessName": "שם העסק",
+        "accountantName": "שם רואה החשבון",
+        "officeName": "שם המשרד",
+        "vatPeriod": "תקופת מע״מ",
+        "vatDueDate": "מועד דיווח מע״מ"
       },
-      "noClient": "ללא לקוח",
-      "clientLabel": "לקוח",
-      "categoryLabel": "קטגוריה",
-      "noCategory": "ללא קטגוריה",
-      "entryLabel": "רשומה",
-      "descriptionLabel": "תיאור",
-      "dateLabel": "תאריך",
-      "moneyIn": "נכנס",
-      "moneyOut": "יצא",
-      "addByHand": "הוספה ידנית",
-      "reviewLabel": "שורות הדף",
-      "totalMismatch": "שורות שנקראו: {read} · בדף: {printed}",
-      "counts": "{e} הוצאות · {i} הכנסות · {l} מקושרות · {s} מדולגות",
-      "confirm": "אישור",
-      "confirmFailed": "לא נוסף דבר. נסו שוב.",
-      "doneTitle": "בוצע",
-      "fileDeleted": "קובץ הדף נמחק.",
-      "undo": "ביטול",
-      "undoTooLate": "אי אפשר לבטל עכשיו",
-      "back": "חזרה לדפי החשבון",
-      "needsReceiptN": {
-        "one": "חסרה קבלה אחת",
-        "two": "חסרות {count} קבלות",
-        "other": "חסרות {count} קבלות"
+      "send": {
+        "cta": "שליחת הודעה",
+        "step": "שלב {n} מתוך 4",
+        "write": "כתיבת הודעה",
+        "back": "חזרה",
+        "next": "הבא",
+        "close": "סגירה",
+        "now": "שליחה עכשיו",
+        "schedule": "תזמון",
+        "day": "יום",
+        "time": "שעה",
+        "button": "שליחה ל-{n} לקוחות",
+        "scheduleButton": "תזמון ל-{n} לקוחות",
+        "nobody": "אין למי לשלוח",
+        "failed": "לא נשלחה. נסו שוב",
+        "limit": "הגעתם למכסת ההודעות החודשית: {n} מתוך {cap}",
+        "rate": "יותר מדי שליחות היום",
+        "timeBad": "יש לבחור שעה אחרת"
       },
-      "select": {
-        "all": "בחירת הכול",
-        "row": "בחירת שורה",
-        "count": "{count} נבחרו"
+      "step": {
+        "1": "הודעה",
+        "2": "למי",
+        "3": "בדיקה",
+        "4": "שליחה"
       },
-      "bulk": {
-        "choice": "קביעת בחירה",
-        "category": "קביעת קטגוריה"
+      "who": {
+        "all": "כל הלקוחות",
+        "pick": "בחירת לקוחות",
+        "period": "לפי תקופת מע״מ",
+        "noReceipts": "לא שלחו קבלות",
+        "count": "לקוחות: {n}",
+        "none": "אין כאן לקוחות",
+        "kind": {
+          "MONTHLY": "חודשי",
+          "BIMONTHLY": "דו-חודשי",
+          "YEARLY": "שנתי"
+        }
       },
-      "failure": {
-        "title": "לא ניתן לקרוא את הדף",
-        "unreadable": "הקובץ לא ברור",
-        "too_large": "יותר מ-20 עמודים",
-        "too_many_rows": "יותר מ-2,000 שורות",
-        "generic": "לא ניתן לקרוא את הקובץ",
-        "anotherFile": "קובץ אחר"
+      "check": {
+        "missing": "חסרים פרטים",
+        "leaveOut": "להשמיט",
+        "sendAnyway": "לשלוח בכל זאת",
+        "capUse": "{n} מתוך {cap} החודש",
+        "today": "כבר קיבלו הודעה היום",
+        "week": "כבר קיבלו הודעות השבוע",
+        "channels": "אפליקציה {app} · התראה {push} · מייל {email}",
+        "changed": "המספר השתנה",
+        "of": "{n} / {total}",
+        "prev": "הקודם",
+        "nextClient": "הבא"
       },
-      "gone": "הדף לא נמצא",
-      "homeToReview": {
-        "one": "דף לבדיקה · שורה אחת",
-        "two": "דף לבדיקה · {count} שורות",
-        "other": "דף לבדיקה · {count} שורות"
+      "sent": {
+        "empty": "עדיין לא נשלחו הודעות"
       },
-      "needs": {
-        "tab": "חסרה קבלה",
-        "tabCount": "חסרה קבלה · {count}",
-        "title": "חסרה קבלה",
-        "empty": "אין מה להשלים.",
-        "invoiceTitle": "חסרה חשבונית",
-        "attach": "צירוף",
-        "noReceipt": "אין קבלה",
-        "attached": "הקבלה צורפה",
-        "waived": "סומן «אין קבלה»",
-        "attachFailed": "לא ניתן לצרף את {name}",
-        "listLabel": "רשומות מדפי חשבון",
-        "fromStatement": "מדף החשבון",
-        "homeGroup": "חסרה קבלה · {count}",
-        "toReceived": "פתיחת התקבולים"
-      }
-    },
-    "consentAsk": {
-      "included": "כלול",
-      "neverIncluded": "לעולם לא כלול",
-      "usage": {
-        "title": "שיתוף נתוני שימוש?",
-        "taken1": "כשאתם שומרים רשומה",
-        "taken2": "מטבע הרשומה",
-        "taken3": "גרסת היישום והשפה",
-        "taken4": "סוג המכשיר ומערכת ההפעלה",
-        "notTaken1": "כל מה שאתם מקלידים",
-        "notTaken2": "סכומים, שמות, אנשי קשר",
-        "notTaken3": "המיקום שלכם",
-        "notTaken4": "זהותכם",
-        "accept": "שיתוף",
-        "decline": "ללא שיתוף"
-      }
-    },
-    "guestUpload": {
-      "hello": "שלום {firstName}",
-      "progress": "{n} מתוך {total}",
-      "takePhoto": "צילום",
-      "chooseFile": "בחירת קובץ",
-      "next": "הבא",
-      "sending": "שולח",
-      "done": "נשלח",
-      "dead": "פג תוקף הקישור",
-      "loading": "טוען",
-      "retry": "נסו שוב",
-      "unreachable": "אין חיבור",
-      "errors": {
-        "type": "PDF, JPG, PNG או HEIC בלבד",
-        "size": "הקובץ גדול מ־15MB",
-        "failed": "לא נשלח"
+      "scheduled": {
+        "empty": "אין הודעות מתוזמנות"
+      },
+      "list": {
+        "clients": "לקוחות: {n}"
+      },
+      "cancel": {
+        "action": "ביטול שליחה",
+        "confirm": "לבטל את השליחה?",
+        "keep": "להשאיר",
+        "failed": "הביטול נכשל"
+      },
+      "status": {
+        "PENDING": "ממתין",
+        "SENT": "נשלח",
+        "FAILED": "נכשל",
+        "SKIPPED": "דולג",
+        "CANCELLED": "בוטל",
+        "SENDING": "בשליחה"
+      },
+      "detail": {
+        "read": "נקרא",
+        "retry": "ניסיון חוזר",
+        "retryFailed": "הניסיון החוזר נכשל"
+      },
+      "channel": {
+        "app": "אפליקציה",
+        "push": "התראה",
+        "email": "מייל",
+        "whatsapp": "WhatsApp"
+      },
+      "reason": {
+        "MUTED": "הושתק",
+        "NO_DEVICE": "אין מכשיר",
+        "NO_EMAIL": "אין מייל",
+        "HAS_PUSH": "נשלחה התראה",
+        "MAIL_OFF": "מייל כבוי",
+        "INACTIVE": "לא פעיל",
+        "GRANT_ENDED": "השיתוף הסתיים",
+        "SUPPRESSED": "המייל חזר",
+        "PROVIDER_ERROR": "שגיאת שליחה",
+        "INTERRUPTED": "הופסק",
+        "QUIET_HOURS_DEFERRED": "ב-08:30"
+      },
+      "client": {
+        "title": "מרואה החשבון",
+        "empty": "אין הודעות מרואה החשבון",
+        "unread": "לא נקראו",
+        "more": "עוד",
+        "back": "הודעות",
+        "mute": "מייל ו-WhatsApp",
+        "mutes": "הודעות מרואה החשבון",
+        "loadFailed": "הטעינה נכשלה",
+        "gone": "ההודעה לא נמצאה"
+      },
+      "mailOff": {
+        "ask": "להפסיק מיילים מ{name}?",
+        "stop": "הפסקת המיילים האלה",
+        "done": "המיילים מ{name} הופסקו",
+        "on": "הפעלה מחדש",
+        "onDone": "המיילים מ{name} חזרו",
+        "broken": "הקישור כבר לא פעיל"
       }
     },
     "approval": {
@@ -5872,178 +5937,6 @@
       "plans": "מסלולים",
       "profileLimit": "כבר בבעלותך המספר המרבי של פרופילים לאדם אחד."
     },
-    "msg": {
-      "title": "הודעות",
-      "tabs": {
-        "scheduled": "מתוזמנות",
-        "sent": "נשלחו",
-        "templates": "תבניות"
-      },
-      "tpl": {
-        "mine": "שלי",
-        "ready": "מוכנות",
-        "new": "הודעה חדשה",
-        "use": "שימוש",
-        "copy": "העתקה",
-        "edit": "עריכה",
-        "archive": "העברה לארכיון",
-        "empty": "אין הודעות עדיין",
-        "copyReady": "העתקת הודעה מוכנה",
-        "edited": "נערכה ב-{date}",
-        "version": "גרסה {n}",
-        "loadFailed": "הטעינה נכשלה",
-        "retry": "ניסיון חוזר",
-        "archiveFailed": "ההעברה לארכיון נכשלה",
-        "archiveConfirm": "להעביר את ההודעה לארכיון?"
-      },
-      "ed": {
-        "name": "שם",
-        "insert": "הוספה",
-        "body": "טקסט",
-        "preview": "תצוגה מקדימה",
-        "previewFor": "ללקוח",
-        "noClient": "בחירת לקוח",
-        "missing": "חסרים {n}",
-        "save": "שמירה",
-        "saved": "נשמרה",
-        "failed": "השמירה נכשלה",
-        "stale": "השתנתה בחלון אחר",
-        "reload": "רענון",
-        "noAmounts": "ללא סכומים",
-        "tooLong": "הטקסט ארוך מדי",
-        "needText": "יש לכתוב טקסט"
-      },
-      "lang": {
-        "ar": "العربية",
-        "en": "English",
-        "he": "עברית"
-      },
-      "var": {
-        "clientName": "שם הלקוח",
-        "businessName": "שם העסק",
-        "accountantName": "שם רואה החשבון",
-        "officeName": "שם המשרד",
-        "vatPeriod": "תקופת מע״מ",
-        "vatDueDate": "מועד דיווח מע״מ"
-      },
-      "send": {
-        "cta": "שליחת הודעה",
-        "step": "שלב {n} מתוך 4",
-        "write": "כתיבת הודעה",
-        "back": "חזרה",
-        "next": "הבא",
-        "close": "סגירה",
-        "now": "שליחה עכשיו",
-        "schedule": "תזמון",
-        "day": "יום",
-        "time": "שעה",
-        "button": "שליחה ל-{n} לקוחות",
-        "scheduleButton": "תזמון ל-{n} לקוחות",
-        "nobody": "אין למי לשלוח",
-        "failed": "לא נשלחה. נסו שוב",
-        "limit": "הגעתם למכסת ההודעות החודשית: {n} מתוך {cap}",
-        "rate": "יותר מדי שליחות היום",
-        "timeBad": "יש לבחור שעה אחרת"
-      },
-      "step": {
-        "1": "הודעה",
-        "2": "למי",
-        "3": "בדיקה",
-        "4": "שליחה"
-      },
-      "who": {
-        "all": "כל הלקוחות",
-        "pick": "בחירת לקוחות",
-        "period": "לפי תקופת מע״מ",
-        "noReceipts": "לא שלחו קבלות",
-        "count": "לקוחות: {n}",
-        "none": "אין כאן לקוחות",
-        "kind": {
-          "MONTHLY": "חודשי",
-          "BIMONTHLY": "דו-חודשי",
-          "YEARLY": "שנתי"
-        }
-      },
-      "check": {
-        "missing": "חסרים פרטים",
-        "leaveOut": "להשמיט",
-        "sendAnyway": "לשלוח בכל זאת",
-        "capUse": "{n} מתוך {cap} החודש",
-        "today": "כבר קיבלו הודעה היום",
-        "week": "כבר קיבלו הודעות השבוע",
-        "channels": "אפליקציה {app} · התראה {push} · מייל {email}",
-        "changed": "המספר השתנה",
-        "of": "{n} / {total}",
-        "prev": "הקודם",
-        "nextClient": "הבא"
-      },
-      "sent": {
-        "empty": "עדיין לא נשלחו הודעות"
-      },
-      "scheduled": {
-        "empty": "אין הודעות מתוזמנות"
-      },
-      "list": {
-        "clients": "לקוחות: {n}"
-      },
-      "cancel": {
-        "action": "ביטול שליחה",
-        "confirm": "לבטל את השליחה?",
-        "keep": "להשאיר",
-        "failed": "הביטול נכשל"
-      },
-      "status": {
-        "PENDING": "ממתין",
-        "SENT": "נשלח",
-        "FAILED": "נכשל",
-        "SKIPPED": "דולג",
-        "CANCELLED": "בוטל",
-        "SENDING": "בשליחה"
-      },
-      "detail": {
-        "read": "נקרא",
-        "retry": "ניסיון חוזר",
-        "retryFailed": "הניסיון החוזר נכשל"
-      },
-      "channel": {
-        "app": "אפליקציה",
-        "push": "התראה",
-        "email": "מייל",
-        "whatsapp": "WhatsApp"
-      },
-      "reason": {
-        "MUTED": "הושתק",
-        "NO_DEVICE": "אין מכשיר",
-        "NO_EMAIL": "אין מייל",
-        "HAS_PUSH": "נשלחה התראה",
-        "MAIL_OFF": "מייל כבוי",
-        "INACTIVE": "לא פעיל",
-        "GRANT_ENDED": "השיתוף הסתיים",
-        "SUPPRESSED": "המייל חזר",
-        "PROVIDER_ERROR": "שגיאת שליחה",
-        "INTERRUPTED": "הופסק",
-        "QUIET_HOURS_DEFERRED": "ב-08:30"
-      },
-      "client": {
-        "title": "מרואה החשבון",
-        "empty": "אין הודעות מרואה החשבון",
-        "unread": "לא נקראו",
-        "more": "עוד",
-        "back": "הודעות",
-        "mute": "מייל ו-WhatsApp",
-        "mutes": "הודעות מרואה החשבון",
-        "loadFailed": "הטעינה נכשלה",
-        "gone": "ההודעה לא נמצאה"
-      },
-      "mailOff": {
-        "ask": "להפסיק מיילים מ{name}?",
-        "stop": "הפסקת המיילים האלה",
-        "done": "המיילים מ{name} הופסקו",
-        "on": "הפעלה מחדש",
-        "onDone": "המיילים מ{name} חזרו",
-        "broken": "הקישור כבר לא פעיל"
-      }
-    },
     "vatSummary": {
       "tab": "מע״מ",
       "title": "סיכום מע״מ לרואה החשבון",
@@ -6077,6 +5970,122 @@
       "sales": "מכירות",
       "purchases": "רכישות",
       "noVatTab": "ללא מע״מ רשום"
+    },
+    "statements": {
+      "tab": "דפי חשבון",
+      "title": "דפי חשבון",
+      "add": "הוספת דף חשבון",
+      "listLabel": "דפי חשבון",
+      "drop": "שחררו כאן דף חשבון",
+      "dropHint": "PDF, עד 20 עמודים",
+      "chooseFile": "בחירת קובץ",
+      "uploading": "מעלה…",
+      "reading": "קורא…",
+      "pages": "{done} מתוך {total} עמודים",
+      "kindCard": "כרטיס ••{last4}",
+      "kindBank": "חשבון ••{last4}",
+      "untitled": "דף חשבון",
+      "deletesOn": "יימחק ב-{date}",
+      "rowsToReview": {
+        "one": "שורה {count} לבדיקה",
+        "two": "{count} שורות לבדיקה",
+        "other": "{count} שורות לבדיקה"
+      },
+      "confirmed": "אושר",
+      "failed": "לא נקרא",
+      "offline": "לא מחובר",
+      "errors": {
+        "type": "{name} אינו PDF",
+        "size": "{name} גדול מ-10 MB",
+        "upload": "לא ניתן להעלות את {name}"
+      },
+      "sections": {
+        "decide": "להחלטה",
+        "add": "להוספה",
+        "inBooks": "כבר בספרים",
+        "skipped": "מדולגות",
+        "unreadable": "לא נקראו"
+      },
+      "choice": {
+        "label": "בחירה",
+        "expense": "הוצאה",
+        "income": "הכנסה",
+        "link": "קישור לרשומה קיימת",
+        "skip": "דילוג"
+      },
+      "why": {
+        "sign": "נכנס או יצא?",
+        "own": "בין החשבונות שלך",
+        "cardTotal": "סך הכרטיס",
+        "dup": "נוסף מדף {month}",
+        "refund": "זיכוי",
+        "malafat": "ההכנסה מגיעה מ-Malafat",
+        "match": "אותה קנייה"
+      },
+      "noClient": "ללא לקוח",
+      "clientLabel": "לקוח",
+      "categoryLabel": "קטגוריה",
+      "noCategory": "ללא קטגוריה",
+      "entryLabel": "רשומה",
+      "descriptionLabel": "תיאור",
+      "dateLabel": "תאריך",
+      "moneyIn": "נכנס",
+      "moneyOut": "יצא",
+      "addByHand": "הוספה ידנית",
+      "reviewLabel": "שורות הדף",
+      "totalMismatch": "שורות שנקראו: {read} · בדף: {printed}",
+      "counts": "{e} הוצאות · {i} הכנסות · {l} מקושרות · {s} מדולגות",
+      "confirm": "אישור",
+      "confirmFailed": "לא נוסף דבר. נסו שוב.",
+      "doneTitle": "בוצע",
+      "fileDeleted": "קובץ הדף נמחק.",
+      "undo": "ביטול",
+      "undoTooLate": "אי אפשר לבטל עכשיו",
+      "back": "חזרה לדפי החשבון",
+      "needsReceiptN": {
+        "one": "חסרה קבלה אחת",
+        "two": "חסרות {count} קבלות",
+        "other": "חסרות {count} קבלות"
+      },
+      "select": {
+        "all": "בחירת הכול",
+        "row": "בחירת שורה",
+        "count": "{count} נבחרו"
+      },
+      "bulk": {
+        "choice": "קביעת בחירה",
+        "category": "קביעת קטגוריה"
+      },
+      "failure": {
+        "title": "לא ניתן לקרוא את הדף",
+        "unreadable": "הקובץ לא ברור",
+        "too_large": "יותר מ-20 עמודים",
+        "too_many_rows": "יותר מ-2,000 שורות",
+        "generic": "לא ניתן לקרוא את הקובץ",
+        "anotherFile": "קובץ אחר"
+      },
+      "gone": "הדף לא נמצא",
+      "homeToReview": {
+        "one": "דף לבדיקה · שורה אחת",
+        "two": "דף לבדיקה · {count} שורות",
+        "other": "דף לבדיקה · {count} שורות"
+      },
+      "needs": {
+        "tab": "חסרה קבלה",
+        "tabCount": "חסרה קבלה · {count}",
+        "title": "חסרה קבלה",
+        "empty": "אין מה להשלים.",
+        "invoiceTitle": "חסרה חשבונית",
+        "attach": "צירוף",
+        "noReceipt": "אין קבלה",
+        "attached": "הקבלה צורפה",
+        "waived": "סומן «אין קבלה»",
+        "attachFailed": "לא ניתן לצרף את {name}",
+        "listLabel": "רשומות מדפי חשבון",
+        "fromStatement": "מדף החשבון",
+        "homeGroup": "חסרה קבלה · {count}",
+        "toReceived": "פתיחת התקבולים"
+      }
     }
   }
 }

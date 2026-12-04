@@ -1,5 +1,5 @@
 {
-  "version": "2.33.0",
+  "version": "2.35.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -275,6 +275,11 @@
     "acct_msg_scheduled_cancelled": {
       "emitters": ["portal"],
       "description": "MUT-983: an accountant cancelled a scheduled send.",
+      "properties": {}
+    },
+    "acct_msg_test_sent": {
+      "emitters": ["portal"],
+      "description": "MUT-1198: an accountant pressed Send me a test in the template editor and the server accepted it. Never the text or the client.",
       "properties": {}
     },
     "acct_msg_template_saved": {
@@ -610,7 +615,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1005 (MUT-601, MUT-606): a local reminder was tapped. Feeds the open rate the phone's scheduler learns from and the dashboard. The kind is the notification kind of the copy deck, never its text.",
       "properties": {
-        "kind": { "type": "enum", "values": ["period_ended", "period_complete", "period_closing", "period_multi", "period_stale", "receipts_read", "bank_texts", "quiet_stretch", "money_owed", "accountant_accepted", "accountant_asks", "daily_checkin"], "description": "The reminder kind." },
+        "kind": { "type": "enum", "values": ["period_ended", "period_complete", "period_closing", "period_multi", "period_stale", "receipts_read", "bank_texts", "quiet_stretch", "money_owed", "streak", "accountant_accepted", "accountant_asks", "daily_checkin"], "description": "The reminder kind." },
         "slot": { "type": "enum", "values": ["morning", "afternoon", "evening"], "description": "The part of the day it was delivered in." }
       }
     },
@@ -618,7 +623,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1005 (MUT-601, MUT-606): a reminder kind was turned on, off or reduced: in settings, from a notification's actions, or from the one-time back-off line.",
       "properties": {
-        "kind": { "type": "enum", "values": ["period_ended", "period_complete", "period_closing", "period_multi", "period_stale", "receipts_read", "bank_texts", "quiet_stretch", "money_owed", "accountant_accepted", "accountant_asks", "daily_checkin"], "description": "The reminder kind." },
+        "kind": { "type": "enum", "values": ["period_ended", "period_complete", "period_closing", "period_multi", "period_stale", "receipts_read", "bank_texts", "quiet_stretch", "money_owed", "streak", "accountant_accepted", "accountant_asks", "daily_checkin"], "description": "The reminder kind." },
         "state": { "type": "enum", "values": ["on", "off", "fewer"], "description": "The new state; fewer = half as often." },
         "place": { "type": "enum", "values": ["phone_settings", "portal_settings", "notification_action", "backoff_line"], "description": "Where it was changed." }
       }

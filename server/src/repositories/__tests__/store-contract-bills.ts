@@ -258,6 +258,27 @@ export function describeLedgerStoreBillContract(name: string, makeStore: () => P
       expect((await store.bills.getPayment(p.organizationId, two.view.payment.id))?.allocations).toHaveLength(1);
     });
 
+    it('overdueCounts counts live OPEN bills due before each profile\'s day, every window answered (MUT-1197)', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const empty = await profile(store);
+      await created(store, billInput(p, { issueDate: '2026-09-01', dueDate: '2026-11-01' }));
+      await created(store, billInput(p, { issueDate: '2026-09-01', dueDate: '2026-11-30' }));
+      await created(store, billInput(p, { issueDate: '2026-09-01', dueDate: '2026-12-01' }));
+      const paid = await created(store, billInput(p, { issueDate: '2026-09-01', dueDate: '2026-10-15' }));
+      const deleted = await created(store, billInput(p, { issueDate: '2026-09-01', dueDate: '2026-10-20' }));
+      await store.bills.recordPayment(payInput(p, { amountMinor: 117000n, allocations: [{ billId: paid.id, amountMinor: 117000n }] }), at(2), noAudit);
+      await store.bills.softDelete(p.organizationId, deleted.id, at(3), []);
+      const result = await store.bills.overdueCounts([
+        { organizationId: p.organizationId, asOf: '2026-12-01' },
+        { organizationId: empty.organizationId, asOf: '2026-12-01' },
+      ]);
+      expect(result.get(p.organizationId)).toBe(2);
+      expect(result.get(empty.organizationId)).toBe(0);
+      expect((await store.bills.overdueCounts([{ organizationId: p.organizationId, asOf: '2026-11-01' }])).get(p.organizationId)).toBe(0);
+      expect((await store.bills.overdueCounts([])).size).toBe(0);
+    });
+
     it('writes the audit rows a write hands it, in the same transaction', async () => {
       const store = await makeStore();
       const p = await profile(store);

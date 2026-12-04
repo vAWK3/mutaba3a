@@ -78,6 +78,8 @@ const fill = (body: string, values: Record<string, string | undefined>) => {
 export class MessagesStub {
   templates: StubTemplate[] = [];
   sends: StubSend[] = [];
+  /** MUT-1198: tests the accountant sent to themself; never a send, never counted. */
+  tests: { profileId: string; text: string }[] = [];
   received: StubReceived[];
   muted = new Set<string>();
   officeName: string | null = 'Khoury CPA';
@@ -155,6 +157,13 @@ export class MessagesStub {
       const locale = String(body?.locale ?? 'ar');
       const { text, missing } = fill(bodies[locale] ?? Object.values(bodies)[0] ?? '', VALUES[String(body?.profileId)] ?? {});
       return json({ locale, text, missing });
+    }
+    if (key === 'POST /v1/clients/messages/test') {
+      const bodies = this.contentBodies(body as never);
+      const locale = String(body?.locale ?? 'ar');
+      const { text, missing } = fill(bodies[locale] ?? Object.values(bodies)[0] ?? '', VALUES[String(body?.profileId)] ?? {});
+      this.tests.push({ profileId: String(body?.profileId), text });
+      return json({ messageId: randomUUID(), locale, missing, channels: ['app', 'email'] }, 201);
     }
     if (key === 'POST /v1/clients/messages/recipients') {
       const bodies = this.contentBodies(body?.message as never);

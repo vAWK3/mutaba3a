@@ -76,7 +76,7 @@ export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
 export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 /** MUT-982/983/984 (epic MUT-977, contract 2.26.0): accountant messages. Counts and closed lists only: never a text, a client or a name. */
-export type AccountantMessageEvent = 'acct_msg_send_started' | 'acct_msg_step_viewed' | 'acct_msg_sent' | 'acct_msg_scheduled_cancelled' | 'acct_msg_template_saved' | 'client_acct_msg_opened' | 'client_acct_msg_muted';
+export type AccountantMessageEvent = 'acct_msg_send_started' | 'acct_msg_step_viewed' | 'acct_msg_sent' | 'acct_msg_scheduled_cancelled' | 'acct_msg_template_saved' | 'acct_msg_test_sent' | 'client_acct_msg_opened' | 'client_acct_msg_muted';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */

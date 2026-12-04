@@ -90,6 +90,21 @@ describe('Firm › VAT (MUT-313)', () => {
     expect(within(unrecorded).getByRole('columnheader', { name: 'Amount' })).toBeInTheDocument();
   });
 
+  it('shows the netted sales figure and lists a credit note as its own negative row, not opening a drawer (MUT-1199)', async () => {
+    const CREDIT = '55555555-5555-4555-8555-555555555555';
+    const credit = row({ kind: 'credit', id: CREDIT, date: '2026-10-20', net: '-20.00', vat: '-3.40', gross: '-23.40', title: 'Fee', vendor: null, customerId: CUSTOMER });
+    const sales = row({ kind: 'receivable', id: RECEIVABLE, net: '1000.00', vat: '170.00', gross: '1170.00', title: 'Fee', vendor: null, customerId: CUSTOMER });
+    page('OWNER', {
+      'GET /v1/summaries/vat': () => ok(summary({ currencies: [{ currency: 'ILS', outputVat: '166.60', inputVat: '25.50', difference: '141.10', unrecordedCount: 0 }] })),
+      'GET /v1/summaries/vat/rows': () => ok({ items: [credit, sales], nextCursor: null }),
+    });
+    expect(await screen.findByRole('region', { name: 'ILS' })).toHaveTextContent('166.60');
+    const table = await screen.findByRole('table', { name: 'Rows' });
+    await waitFor(() => expect(table).toHaveTextContent('-₪3.40'));
+    expect(table).toHaveTextContent('170.00');
+    expect(within(table).queryByRole('button', { name: 'Haddad Trading' })).toBeNull();
+  });
+
   it('opens a bill or an expense on its own page, and steps back a period', async () => {
     const { user, router, stub } = page('OWNER');
     await user.click(await screen.findByRole('radio', { name: 'Purchases' }));

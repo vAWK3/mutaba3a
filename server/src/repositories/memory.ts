@@ -4722,6 +4722,14 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     listCredits: async (organizationId, receivableId) =>
       [...this.credits.values()].filter((c) => c.organizationId === organizationId && c.receivableId === receivableId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)).map((c) => ({ ...c })),
+    creditsIn: async (organizationId, from, to) =>
+      [...this.credits.values()]
+        .filter((c) => c.organizationId === organizationId && c.effectiveDate >= from && c.effectiveDate <= to && c.vatMinor > 0n)
+        .flatMap((c) => {
+          const r = this.recs.get(c.receivableId);
+          return r && !r.deletedAt ? [{ credit: { ...c }, receivable: { id: r.id, currency: r.currency, title: r.title, customerId: r.customerId, projectId: r.projectId } }] : [];
+        })
+        .sort((a, b) => (a.credit.effectiveDate < b.credit.effectiveDate ? -1 : a.credit.effectiveDate > b.credit.effectiveDate ? 1 : a.credit.id < b.credit.id ? -1 : 1)),
     statementSources: async (organizationId, customerId, currency) => {
       const receivables = [...this.recs.values()].filter((r) => r.organizationId === organizationId && r.customerId === customerId && r.currency === currency && !r.deletedAt);
       const receivableIds = new Set(receivables.map((r) => r.id));
@@ -5134,6 +5142,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
     },
+    overdueCounts: async (windows) =>
+      new Map(windows.map((w) => [w.organizationId, [...this.billMap.values()].filter((b) => b.organizationId === w.organizationId && !b.deletedAt && b.status === 'OPEN' && b.dueDate < w.asOf).length])),
     openBills: async (organizationId) => [...this.billMap.values()].filter((b) => b.organizationId === organizationId && !b.deletedAt && b.status === 'OPEN').sort(compareBillOrder).map((b) => ({ ...b })),
     update: async (organizationId, id, expectedVersion, patch, at, audit) => {
       const b = this.liveBill(organizationId, id);
@@ -6185,6 +6195,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if ((r.status !== 'DONE' && r.status !== 'REVIEW') || !r.result) return { kind: 'not_ready', record: this.statementReadCopy(r) };
       if (r.version !== input.expectedVersion) return { kind: 'stale', record: this.statementReadCopy(r) };
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('bank_statement_confirms.organizationId');
+      // MUT-1200: an expense row dated in a closed month refuses the whole Confirm, before any write (income, links and skips are never locked, D11).
+      this.assertOpenMonths(organizationId, input.entries.flatMap((e) => (e.kind === 'expense' ? [e.expense.occurredOn] : [])));
       for (const entry of input.entries) {
         if (entry.kind === 'expense') {
           // The Postgres foreign keys.

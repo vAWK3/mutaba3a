@@ -56,6 +56,8 @@ export interface ResolveInput {
   /** The instant the send goes out (now, or the scheduled time): cadence, variables and quiet hours are read at it. */
   sendAt: Date;
   now: Date;
+  /** MUT-1189: read every owner's message in this language (a test the accountant asked for in one), instead of each owner's own. */
+  locale?: AccountantMessageLocale;
 }
 
 /** The readable client books of the accountant, in the desk's order (GET /v1/clients). */
@@ -143,7 +145,7 @@ export async function resolveBooks(deps: ResolverDeps, profileIds: readonly stri
     const vat = views.get(profileId);
     const vatFacts: VatFacts = { kind: vat ? effectiveKind(vat) : 'NONE', country: vat?.country ?? null, latest: vat?.latest ? { periodKey: vat.latest.periodKey, state: vat.latest.state } : null };
     const messages = owners.map((owner) =>
-      ownerMessage({ owner, organization, accountantName: accountant?.displayName ?? null, officeName, vatFacts, bodies: input.bodies, sendAt: input.sendAt, now: input.now, sendableAt, muted: muted.has(owner.id), hasPush: pushOf.get(owner.id) ?? false }),
+      ownerMessage({ owner, organization, accountantName: accountant?.displayName ?? null, officeName, vatFacts, bodies: input.bodies, sendAt: input.sendAt, now: input.now, sendableAt, muted: muted.has(owner.id), hasPush: pushOf.get(owner.id) ?? false, ...(input.locale ? { locale: input.locale } : {}) }),
     );
     const first = messages[0]!;
     const missing = MESSAGE_VARIABLES.filter((v) => messages.some((m) => m.missing.includes(v)));
@@ -164,9 +166,10 @@ function ownerMessage(input: {
   sendableAt: Date;
   muted: boolean;
   hasPush: boolean;
+  locale?: AccountantMessageLocale;
 }): OwnerMessage {
   const { owner, bodies } = input;
-  const locale = localeFor(bodies, owner.locale);
+  const locale = localeFor(bodies, input.locale ?? owner.locale);
   let text: string | null = null;
   let missing: MessageVariable[] = [];
   const body = bodies?.[locale];

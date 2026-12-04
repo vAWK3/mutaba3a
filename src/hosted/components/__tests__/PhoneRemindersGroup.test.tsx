@@ -13,7 +13,7 @@ vi.mock('../../api/client', async (importOriginal) => {
 });
 vi.mock('../../session/mode', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../session/mode')>()), useIsLocalMode: () => mode.local }));
 
-const PREFS = { kinds: { period: true, receipts: true, bankTexts: false, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [], tips: true };
+const PREFS = { kinds: { period: true, receipts: true, bankTexts: false, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true };
 
 function wrap() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
