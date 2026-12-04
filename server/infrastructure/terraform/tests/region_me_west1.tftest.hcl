@@ -70,6 +70,7 @@ variables {
   live_label          = false
   sentry_state_bucket = "mtb3a-production-il-terraform-state"
   issuing_signing_key = true
+  auth_log_archive    = true
   hosts_file          = "../../../config/fixtures/hosts.placeholder.json"
 }
 
@@ -202,8 +203,9 @@ run "every_location_is_me_west1" {
       && google_artifact_registry_repository.images.location == "me-west1"
       && google_logging_project_bucket_config.auth_events.location == "me-west1"
       && google_kms_key_ring.issuing[0].location == "me-west1"
+      && upper(google_storage_bucket.auth_log_archive[0].location) == "ME-WEST1"
     )
-    error_message = "The reads queue, the registry, the auth-log bucket and the issuing key ring are in me-west1."
+    error_message = "The reads queue, the registry, the auth-log bucket, the auth-log archive (MUT-1212) and the issuing key ring are in me-west1."
   }
 
   # The only location in the plan that isn't me-west1: receipt AI's Vertex multi-region (ADR-433 decision 4).

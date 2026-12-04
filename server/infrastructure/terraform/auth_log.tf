@@ -40,3 +40,34 @@ resource "google_logging_project_sink" "auth_events" {
   filter                 = local.auth_log_filter
   unique_writer_identity = true
 }
+
+# MUT-1212 (ADR-433): a log bucket can't move between projects, so the me-west1 move exports the previous project's
+# last 365 days into this bucket (project-move.sh auth-log) and the 12-month promise holds across the move. Only on the
+# project a move lands in (auth_log_archive = true). Objects go after 366 days: by then every event in them is older
+# than 12 months.
+resource "google_storage_bucket" "auth_log_archive" {
+  count                       = var.auth_log_archive ? 1 : 0
+  project                     = var.project_id
+  name                        = "${var.project_id}-mutaba3a-auth-log-archive${local.suffix}"
+  location                    = var.region
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = false
+  labels                      = local.labels
+
+  versioning {
+    enabled = false
+  }
+
+  lifecycle_rule {
+    condition {
+      age = 366
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}

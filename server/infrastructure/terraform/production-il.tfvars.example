@@ -39,8 +39,10 @@ api_public          = false
 live_label          = false
 # The Sentry stack's state bucket, set explicitly (AM15): the default follows project_id.
 sentry_state_bucket = "mtb3a-production-il-terraform-state"
+# MUT-1212: the bucket project-move.sh auth-log fills with the previous project's last 365 days of authentication events.
+auth_log_archive    = true
 # ADR-433 decision 5: KMS keys can't move between regions, so the issued-document signing key is new, an HSM key in
-# me-west1. No certificate chain until MUT-1212 C3 runs `npm run signing:interim-cert` against it: until then the API
+# me-west1. No certificate chain until MUT-1212 C3 runs `project-move.sh signing` (npm run signing:interim-cert) against it: until then the API
 # signs nothing with it (signing.tf).
 issuing_signing_key = true
 # issuing_signing_cert_chain = <<-EOT

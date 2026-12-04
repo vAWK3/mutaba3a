@@ -112,8 +112,8 @@ stack_tfvars() {
 # (git-ignored; legacy.tfvars or previous.tfvars) from <environment>.tfvars the first time, and only while
 # <environment>.tfvars still names that role's project, which is what the move's C1 does by hand before pointing
 # <environment>.tfvars at the new project. After that a missing file can't be guessed, so it stops. An existing file
-# is never touched. The forwarder's gets legacy_stack = true (MUT-487 AM5); the previous project's is copied as it is
-# (it still serves the API until the cutover). MUT-523: Terraform's `region` has no default, so a copy whose source set
+# is never touched. The forwarder's gets legacy_stack = true (MUT-487 AM5); the previous project's is copied with
+# previous_stack = true (MUT-1212: it still serves the API until the cutover; that only adds the forwarder's account). MUT-523: Terraform's `region` has no default, so a copy whose source set
 # none gets config/gcp.json's region for that project.
 ensure_stack_tfvars() {
   local tf_dir="$1" env="$2" config="$3" role="$4" file project old region
@@ -134,7 +134,9 @@ ensure_stack_tfvars() {
         grep -v '^[[:space:]]*legacy_stack[[:space:]]*=' "${source}"
         printf '\nlegacy_stack = true\n'
       else
-        cat "${source}"
+        # MUT-1212: still the full stack, plus the forwarder's account its forward step needs (previous_stack).
+        grep -v '^[[:space:]]*previous_stack[[:space:]]*=' "${source}"
+        printf '\nprevious_stack = true\n'
       fi
       if ! grep -q '^[[:space:]]*region[[:space:]]*=' "${source}"; then
         region="$(gcp_region_of "${config}" "${env}" "${old}")"
