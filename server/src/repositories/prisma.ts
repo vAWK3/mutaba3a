@@ -8691,6 +8691,9 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
   }
   if ((row.status !== 'DONE' && row.status !== 'REVIEW') || !row.result) return { kind: 'not_ready', record: toStatementRead(row) };
   if (row.version !== input.expectedVersion) return { kind: 'stale', record: toStatementRead(row) };
+  // MUT-1200 (D2, D11): an expense row dated in a closed month refuses the whole Confirm (nothing is written); income, links and skips are never locked.
+  const expenseDates = input.entries.flatMap((e) => (e.kind === 'expense' ? [e.expense.occurredOn] : []));
+  if (expenseDates.length > 0) await lockOpenPeriod(tx, organizationId, expenseDates);
 
   const confirm = await tx.bankStatementConfirm.create({
     data: { id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: input.counts as unknown as Prisma.InputJsonValue, confirmedByUserId: userId, confirmedAt: at },

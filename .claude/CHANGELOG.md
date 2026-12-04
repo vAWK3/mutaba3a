@@ -18,6 +18,12 @@
 - Decided: Income is a nav section with Owed inside it; nav Received, page Money in; Paid becomes Received/Settled; Amount becomes Billed on income rows; Conversions becomes Currency exchange; accounting words only in official exports, ordinary words everywhere in-app.
 - Files: `.claude/DECISIONS.md` (ADR-426), `.claude/designs/vocabulary-income-money-in.md`. Tickets MUT-1202 to MUT-1206. Arabic confirmed by Basel; Hebrew awaits his confirmation (MUT-1205).
 
+## 2026-12-04 — Statement Confirm refuses expense rows dated in a closed month (MUT-1200, follow-up to MUT-312)
+**Why:** Confirm created entries in a closed month; MUT-312 only covered expense, bill and inbox writes.
+- Server: `bankStatementReads.confirm` (memory and Postgres, inside the Confirm's transaction, org row `FOR SHARE` as for expenses) refuses with 409 `PERIOD_CLOSED` (`details`: month, closedThrough) when any EXPENSE row is dated in a closed month; nothing is written (no entries, no row keys, the read stays DONE/REVIEW). Income, LINK and SKIP rows are never locked (D11: income and links don't change a ledger date). No API version change (new 409 documented on the route).
+- Portal: the review table marks expense rows dated in a closed month with the existing "Closed" pill; a 409 shows the existing closed-month notice (reopen link for an owner) instead of a toast.
+- Tests: `store-contract-statement-confirm.ts` (memory and Postgres), `Statements.test.tsx`.
+
 ## 2026-12-04 — Portal: statements review, one Confirm, Undo; Needs receipt list and Home groups (MUT-793, MUT-794, epic MUT-790) — NOT YET QA'd
 **Why:** layout A of the epic ("Review table in Spent, one Confirm"), Basel 2026-12-03: income may have no client, portal Arabic and English, full review on the phone.
 - Server (small, additive): `GET /v1/bank-statements/reads` lists the profile's stored reads (status, kind, tail, row count; at most 50). The portal reads it as the feature switch: 404 (BANK_STATEMENTS off) or 403 (a firm's submitter) hides every statement entry point. No migration, no `/v1/me` change.
