@@ -162,6 +162,56 @@ const backward = (step: string, env: Record<string, string> = {}, ...extra: stri
 const noSecretIn = (text: string) => Object.values(SECRETS).forEach((value) => expect(text).not.toContain(value));
 const has = (lines: string[], pattern: RegExp) => lines.some((l) => pattern.test(l));
 
+/**
+ * MUT-1119 (ADR-433): during the me-west1 move config/gcp.json names three projects: the live one
+ * (mtb3a-production-il, me-west1) and, in `legacy`, the forwarder (malafat-production) and the previous project
+ * (mtb3a-production, europe-west1, the move's source). Each old project is applied with its own tfvars and region.
+ */
+describe('project-move.sh with the legacy list (MUT-1119)', { timeout: 60_000 }, () => {
+  const IL = 'mtb3a-production-il';
+  const listDir = mkdtempSync(join(tmpdir(), 'project-move-list-'));
+  const cfg = join(listDir, 'gcp.json');
+  writeFileSync(cfg, JSON.stringify({
+    production: {
+      project: IL,
+      region: 'me-west1',
+      cutover: 'pending',
+      legacy: [
+        { project: OLD, region: OLD_REGION, role: 'forwarder' },
+        { project: NEW, region: NEW_REGION, role: 'previous' },
+      ],
+    },
+  }));
+  afterAll(() => rmSync(listDir, { recursive: true, force: true }));
+  const tfvarsIn = (files: Record<string, string>) => {
+    const d = mkdtempSync(join(listDir, 'tf-'));
+    for (const [name, body] of Object.entries(files)) writeFileSync(join(d, name), body);
+    return d;
+  };
+
+  it('takes each project\'s region from its own entry and the previous project\'s tfvars from previous.tfvars', () => {
+    const d = tfvarsIn({ 'production.tfvars': `project_id = "${IL}"\nregion = "me-west1"\n`, 'previous.tfvars': `project_id = "${NEW}"\nregion = "${NEW_REGION}"\n` });
+    const r = move({ GCP_CONFIG: cfg, MOVE_TF_DIR: d }, 'verify', '--from', NEW, '--to', IL, '--dry-run');
+    expect(r.out + r.err).toContain(`regions: ${NEW} in ${NEW_REGION}, ${IL} in me-west1`);
+  });
+
+  it('refuses a previous.tfvars whose region isn\'t the previous project\'s, before any call', () => {
+    const d = tfvarsIn({ 'production.tfvars': `project_id = "${IL}"\nregion = "me-west1"\n`, 'previous.tfvars': `project_id = "${NEW}"\nregion = "me-west1"\n` });
+    const r = move({ GCP_CONFIG: cfg, MOVE_TF_DIR: d }, 'verify', '--from', NEW, '--to', IL, '--dry-run');
+    expect(r.status).not.toBe(0);
+    expect(r.err).toMatch(/previous.tfvars sets region = "me-west1", but config\/gcp.json puts mtb3a-production in europe-west1/);
+    expect(r.calls).toEqual([]);
+  });
+
+  it('refuses a move between two old projects, and a project the list doesn\'t name', () => {
+    const between = move({ GCP_CONFIG: cfg }, 'copy', '--from', OLD, '--to', NEW, '--dry-run');
+    expect(between.status).not.toBe(0);
+    expect(between.err).toMatch(/one end of a move is config\/gcp.json's project \(mtb3a-production-il\)/);
+    const other = move({ GCP_CONFIG: cfg }, 'copy', '--from', 'someone-else', '--to', IL, '--dry-run');
+    expect(other.err).toMatch(/someone-else is neither config\/gcp.json's project \(mtb3a-production-il\) nor one of its legacy projects \(malafat-production mtb3a-production \)/);
+  });
+});
+
 describe('project-move.sh (MUT-487)', { timeout: 60_000 }, () => {
   it('needs a step, --from and --to, and refuses a project config/gcp.json doesn\'t name', () => {
     expect(move({}, '--from', OLD, '--to', NEW).status).toBe(2);

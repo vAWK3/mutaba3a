@@ -1,0 +1,53 @@
+# MUT-1119 (ADR-433, option A, Basel 2026-12-04): the production stack in Tel Aviv, mtb3a-production-il in me-west1.
+# Israeli books and their backups are kept in Israel (bookkeeping instructions §25(א)); the same stack as
+# production.tfvars.example, only the project, region, budget and the move's switches differ.
+#
+# Copy to production.tfvars (git-ignored) at the me-west1 move's C1 (server/DEPLOYMENT.md §6i), after the old
+# production.tfvars has become previous.tfvars (make does it while config/gcp.json says "cutover": "pending"). Bring
+# over every other line the old production.tfvars set (stripe_enabled, mailer, sentry_enabled, the floors, the
+# alerts, the switches), as production.tfvars.example lists them. Nothing here is applied by a merge: the apply is
+# Basel's (MUT-1212 C1).
+project_id          = "mtb3a-production-il"
+# Must be config/gcp.json's region for the project once the move names it (deploy.sh refuses others); Terraform has
+# no default region. Every located resource follows it (tests/region_me_west1.tftest.hcl): the database and its
+# backups, buckets, secrets, Scheduler, Tasks, the registry, the auth-log bucket, the signing key ring, the OCR and
+# scanner services. The one exception is receipt AI on Vertex `eu` (receipt_ai.tf, ADR-433 decision 4).
+region              = "me-west1"
+environment         = "production"
+# ADR-233: one zone, the smallest tier, until MUT-512's triggers. Backups and PITR stay in me-west1
+# (backup_configuration.location = var.region).
+db_tier             = "db-f1-micro"
+db_availability     = "ZONAL"
+db_backup_enabled   = true
+deletion_protection = true
+min_instances       = 0
+db_pool_size        = 5
+db_max_connections  = 25
+log_level           = "info"
+# MUT-511/MUT-523: the monthly budget (budget.tf) on Barmajiyat Ltd's own billing account, which bills in GBP. MUT-1212
+# C0 links the project to it (Basel's call if another account is chosen). Pilot size: about the same as
+# mtb3a-production (ADR-433: me-west1 is roughly 10-25% above Belgium on SQL and storage).
+billing_account_id  = "01E433-999491-75ECBD"
+budget_amount       = 25
+budget_currency     = "GBP"
+# MUT-511: the registry cleanup runs as a dry run until you have read what it would delete.
+# registry_cleanup_dry_run = false
+# MUT-487 (R2, R3, AM7): closed and paused while the stack is built and rehearsed. project-move.sh open applies the
+# opposite at C3; then delete these three lines here.
+scheduler_paused    = true
+api_public          = false
+live_label          = false
+# The Sentry stack's state bucket, set explicitly (AM15): the default follows project_id.
+sentry_state_bucket = "mtb3a-production-il-terraform-state"
+# ADR-433 decision 5: KMS keys can't move between regions, so the issued-document signing key is new, an HSM key in
+# me-west1. No certificate chain until MUT-1212 C3 runs `npm run signing:interim-cert` against it: until then the API
+# signs nothing with it (signing.tf).
+issuing_signing_key = true
+# issuing_signing_cert_chain = <<-EOT
+# -----BEGIN CERTIFICATE-----
+# ...
+# -----END CERTIFICATE-----
+# EOT
+# ADR-433 decision 4: receipt AI stays on Vertex `eu` (nothing stored there) pending the lawyer's answer (MUT-732);
+# receipt_ai_enabled = false here turns it off and leaves OCR-only, in me-west1.
+# receipt_ai_enabled = true

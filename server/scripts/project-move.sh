@@ -29,9 +29,11 @@
 #
 # Options: --yes (no prompts), --dry-run (print every command, call nothing), --from-region / --to-region (MUT-523:
 # optional, they may only restate config/gcp.json).
-# Projects and their files come from config/gcp.json: its `project` uses production.tfvars, its `legacyProject`
-# legacy.tfvars. MUT-523: so do their regions (`region`, `legacyRegion`): mtb3a-production is in europe-west1 and
-# malafat-production in me-west1, and every gcloud call, registry and connection name uses its own project's region.
+# Projects and their files come from config/gcp.json: its `project` uses production.tfvars; MUT-1119, each `legacy`
+# entry by its role: the "forwarder" (malafat-production) legacy.tfvars, the "previous" project (the me-west1 move's
+# source, mtb3a-production) previous.tfvars. One end of every move is `project`; the other is the "old" project below.
+# MUT-523: so do their regions (each entry's `region`): every gcloud call, registry and connection name uses its own
+# project's region.
 # Each stack's tfvars must set the same `region`. GCP_ACCOUNT / GCP_ADC_FILE (deploy.env) set who this run acts as,
 # for this process only (lib/gcp-identity.sh). State buckets default to <project>-terraform-state; FROM_STATE_BUCKET / TO_STATE_BUCKET override.
 # Secret values never reach argv or the terminal: they go through pipes and files in a private work dir.
@@ -138,17 +140,22 @@ need node "node 22"
 # Which project is which (config/gcp.json)
 # ---------------------------------------------------------------------------
 [[ -f "${GCP_CONFIG}" ]] || die "missing ${GCP_CONFIG}"
-# shellcheck disable=SC2016 # ${…} is a JavaScript template literal
-read -r LIVE_PROJECT LEGACY_PROJECT <<<"$(node -e '
-  const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).production || {};
-  process.stdout.write(`${c.project || "-"} ${c.legacyProject || "-"}`);' "${GCP_CONFIG}")"
+STACKS="$(gcp_stacks "${GCP_CONFIG}" production 2>&1)" || die "could not read ${GCP_CONFIG} (${STACKS})"
+LIVE_PROJECT="$(gcp_legacy_of "${GCP_CONFIG}" production live)"
+[[ -n "${LIVE_PROJECT}" ]] || die "${GCP_CONFIG} names no production project"
 for p in "${FROM}" "${TO}"; do
-  [[ "${p}" == "${LIVE_PROJECT}" || "${p}" == "${LEGACY_PROJECT}" ]] \
-    || die "${p} is neither config/gcp.json's project (${LIVE_PROJECT}) nor its legacyProject (${LEGACY_PROJECT})"
+  [[ -n "$(gcp_role_of "${GCP_CONFIG}" production "${p}")" ]] \
+    || die "${p} is neither config/gcp.json's project (${LIVE_PROJECT}) nor one of its legacy projects ($(awk '$1 != "live" { printf "%s ", $2 }' <<<"${STACKS}"))"
 done
+# MUT-1119: a move is between the live project and one old one, never between two old ones.
+if [[ "${FROM}" == "${LIVE_PROJECT}" ]]; then OLD_PROJECT="${TO}"
+elif [[ "${TO}" == "${LIVE_PROJECT}" ]]; then OLD_PROJECT="${FROM}"
+else die "one end of a move is config/gcp.json's project (${LIVE_PROJECT}); ${FROM} and ${TO} are both old projects"
+fi
+OLD_ROLE="$(gcp_role_of "${GCP_CONFIG}" production "${OLD_PROJECT}")"
 
-# tfvars_of <project>: the git-ignored tfvars that stack is applied with.
-tfvars_of() { if [[ "$1" == "${LIVE_PROJECT}" ]]; then printf 'production.tfvars'; else printf 'legacy.tfvars'; fi; }
+# tfvars_of <project>: the git-ignored tfvars that stack is applied with (lib/legacy-stack.sh stack_tfvars).
+tfvars_of() { stack_tfvars "$(gcp_role_of "${GCP_CONFIG}" production "$1")" production; }
 
 # MUT-523: each project's region, from config/gcp.json. A --from-region/--to-region may restate it, never change it,
 # and each stack's tfvars must set the same `region` (Terraform has no default): checked here, before any call.
@@ -435,7 +442,7 @@ step_secret_values() {
     info "rollback direction: ${TO} keeps its own operator secrets"
   fi
   # R5/D9: the legacy forwarder's copy of the token the production project generated.
-  copy_secret "${LIVE_PROJECT}" "${LEGACY_PROJECT}" "${FORWARDER_SECRET}"
+  copy_secret "${LIVE_PROJECT}" "${OLD_PROJECT}" "${FORWARDER_SECRET}"
   [[ "${ROTATE}" == 1 ]] && cat <<EOF
 
 Once the cutover is verified, revoke the old provider keys (R7): the Stripe restricted key and webhook signing secret,
@@ -608,8 +615,8 @@ apply_with() {
 step_open() {
   step_verify 0
   confirm "Open ${TO}'s ${SERVICE} to everyone and resume its jobs?" || die "stopped before opening anything"
-  if [[ "${TO}" == "${LEGACY_PROJECT}" ]]; then
-    [[ "${ROLLBACK}" == 1 ]] || die "opening ${LEGACY_PROJECT} again is the rollback: pass --rollback"
+  if [[ "${TO}" == "${OLD_PROJECT}" ]]; then
+    [[ "${ROLLBACK}" == 1 ]] || die "opening ${OLD_PROJECT} again is the rollback: pass --rollback"
     apply_with "${TO}" -var legacy_forwarder=false -var api_ingress=INGRESS_TRAFFIC_ALL -var scheduler_paused=false
   else
     apply_with "${TO}" -var api_public=true -var scheduler_paused=false -var live_label=true
@@ -625,8 +632,8 @@ EOF
 }
 
 step_forward() {
-  [[ "${FROM}" == "${LEGACY_PROJECT}" && "${TO}" == "${LIVE_PROJECT}" ]] \
-    || die "forward turns ${LEGACY_PROJECT}'s service into the forwarder to ${LIVE_PROJECT}: --from ${LEGACY_PROJECT} --to ${LIVE_PROJECT}"
+  [[ "${FROM}" == "${OLD_PROJECT}" && "${TO}" == "${LIVE_PROJECT}" ]] \
+    || die "forward turns ${OLD_PROJECT}'s service into the forwarder to ${LIVE_PROJECT}: --from ${OLD_PROJECT} --to ${LIVE_PROJECT}"
   describe_service "${TO}"
   local target="${SVC_URL}" has
   [[ "${DRY_RUN}" == 1 || "${SVC_LIVE}" == "true" ]] || die "${TO} isn't open yet (label ${LIVE_LABEL}=${SVC_LIVE:-unset}): run open first"
@@ -640,7 +647,7 @@ step_forward() {
   if [[ "${DRY_RUN}" != 1 ]]; then
     [[ -n "${first}" ]] || die "this checkout has no src/forwarder.ts"
     git -C "${SERVER_DIR}" merge-base --is-ancestor "${first}" "${tag}" 2>/dev/null \
-      || die "${FROM} runs ${tag}, which predates the forwarder (or isn't in this clone): release this branch to ${FROM} first with LEGACY_STACK=1 (DEPLOYMENT.md §6d C1, AM12)"
+      || die "${FROM} runs ${tag}, which predates the forwarder (or isn't in this clone): release this branch to ${FROM} first with $( [[ "${OLD_ROLE}" == previous ]] && echo PREVIOUS_STACK=1 || echo LEGACY_STACK=1 ) (DEPLOYMENT.md §6d C1, AM12)"
   fi
   confirm "Turn ${FROM}'s ${SERVICE} into the forwarder to ${target}?" || die "stopped before changing anything"
   apply_with "${FROM}" -var legacy_forwarder=true -var "forward_to=${target}" -var api_ingress=INGRESS_TRAFFIC_ALL -var min_instances=0
@@ -649,7 +656,7 @@ step_forward() {
   run curl -fsS --max-time 30 -o /dev/null "${SVC_URL}/ready" || die "${SVC_URL}/ready through the forwarder did not answer"
   cat <<EOF
 
-Everyone reaches ${target} now, old phone builds through ${SVC_URL}. In legacy.tfvars set legacy_forwarder = true,
+Everyone reaches ${target} now, old phone builds through ${SVC_URL}. In $(tfvars_of "${FROM}") set legacy_forwarder = true,
 forward_to = "${target}", min_instances = 0 and enable_uptime_check = false. Then the same day, off the critical path
 (D7): the frontdoor repoint (config/hosts.json legacy.portalUpstream) and Malafat's secret (R9). DEPLOYMENT.md §6d C3.
 EOF
