@@ -7308,7 +7308,7 @@ export const PeriodStatusResponseSchema = z
 
 export const ReminderPrefsSchema = z
   .object({
-    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }),
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean().openapi({ description: 'MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193.' }) }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
     tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null).' }),
@@ -7317,7 +7317,7 @@ export const ReminderPrefsSchema = z
 
 export const UpdateReminderPrefsRequestSchema = z
   .object({
-    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }).partial().strict().optional(),
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean() }).partial().strict().optional(),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
     tips: z.boolean().optional(),

@@ -28,6 +28,15 @@
 - Tests: `Statements.test.tsx`, `statementReview.test.ts`, the list in `routes-bank-statements.test.ts`; QA: `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
 
 ## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189 and MUT-1198, epic MUT-977, API 1.296.0-mut1189, contract 2.34.0) — TESTED (unit, Postgres)
+
+## 2026-12-04 — Streak switch in /v1/me/reminders and a streak reminder kind (MUT-1193, API 1.297.0-mut1193, contract 2.35.0) — TESTED (unit)
+**Why:** the phone's streak reminder (mutaba3a-flutter feature/mut-608-streak) had no server switch and was counted as daily_checkin.
+- Server: `kinds.streak` in `GET/PUT /v1/me/reminders` (default on; a PUT naming other kinds keeps it); `streak` joins the reminder kinds, so `backoff.streak` is a valid prompt key. Personal books only is the phone's rule; the switch is per person. No migration.
+- Contract 2.35.0: `streak` in the `kind` of `reminder_opened` and of `reminder_settings_changed` (the phone's switch emits it).
+- The portal's Phone reminders group lists its five kinds as before; the phone wires `remindersSettingsKindStreak` (MUT-1128).
+- Stacked on feature/mut-1189-test-send (API 1.294.0, contract 2.34.0).
+
+## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189 and MUT-1198, epic MUT-977, API 1.294.0-mut1189, contract 2.34.0) — TESTED (unit, Postgres)
 **Why:** MUT-982's AC says the test send reaches the accountant; MUT-981 did not ship the route, so the portal editor had no test button.
 - Server: `POST /v1/clients/messages/test` `{templateId[, version] | bodies, profileId, locale?}` fills the message for one readable client book and writes it to the accountant only: their own From your accountant list (`sendId` null), plus push with a phone, else email unless accountant mail is off. Goes at once (no quiet hours). No recipient rows, no cap use; 20 a day (429 RATE_LIMITED, counted apart from sends). Audit `accountant_message.test_sent` on the client book (ids only); the log line carries the message id only. New store method `accountantMessages.createTest` (memory and Postgres, one contract). No migration.
 - Portal (MUT-1198, same branch): the button «أرسل لي تجربة» under the editor's preview (needs a client and text; toast on success, error toast otherwise), the event `acct_msg_test_sent` (contract 2.34.0, portal, no properties) and the QA flow `templates-test-send` (stub route in `messagesStub.ts`).

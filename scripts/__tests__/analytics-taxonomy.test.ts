@@ -94,6 +94,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.33.0': 'dd36570f2db7178717916a7e7b931c6c7d161881437730c614e06198cecf2aec',
   // MUT-1198: acct_msg_test_sent (portal only).
   '2.34.0': 'e2370259d117bcdc4b215a9cb641d354cdac0b7edd41d5f331804d1e3b6784b7',
+  // MUT-1193: `streak` joins the reminder kinds of reminder_opened and reminder_settings_changed.
+  '2.35.0': '14da0774188a40663e6ffae798753607bdd4b8b34c7ac73e0b4a4bd8cff4ce2e',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

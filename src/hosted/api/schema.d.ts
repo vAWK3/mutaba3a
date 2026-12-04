@@ -8006,7 +8006,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of your soft asks (MUT-603)
-         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
+         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -46567,6 +46567,8 @@ export interface components {
                 bankTexts: boolean;
                 quietDays: boolean;
                 owed: boolean;
+                /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193. */
+                streak: boolean;
             };
             /** @enum {string} */
             bestTime: "learn" | "morning" | "afternoon" | "evening";
@@ -46582,6 +46584,7 @@ export interface components {
                 bankTexts?: boolean;
                 quietDays?: boolean;
                 owed?: boolean;
+                streak?: boolean;
             };
             /** @enum {string} */
             bestTime?: "learn" | "morning" | "afternoon" | "evening";

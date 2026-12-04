@@ -25,7 +25,8 @@ export interface ReminderPrefsPatch {
 }
 
 export function defaultReminderPrefs(): ReminderPrefs {
-  return { kinds: Object.fromEntries(REMINDER_KINDS.map((k) => [k, true])) as Record<ReminderKind, boolean>, bestTime: 'learn', daysOff: [], tips: true };
+  // MUT-608: the streak reminder is opt-in (off by default, for new people and for stored rows without the key); the other kinds are on.
+  return { kinds: Object.fromEntries(REMINDER_KINDS.map((k) => [k, k !== 'streak'])) as Record<ReminderKind, boolean>, bestTime: 'learn', daysOff: [], tips: true };
 }
 
 function record(value: unknown): Record<string, unknown> {
