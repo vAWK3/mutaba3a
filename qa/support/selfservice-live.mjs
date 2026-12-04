@@ -204,6 +204,9 @@ async function main() {
       ACCOUNTANT_PROVISIONING: 'true',
       // MUT-580 (ADR-374): the accountant partner program (dark in production until the partner pages ship).
       PARTNER_PROGRAM: 'true',
+      // MUT-1187: repeated QA seeds and downloads don't trip the per-user invite and mint limits (config refuses both in production).
+      QA_INVITE_RATE_PER_HOUR: '10000',
+      QA_DOWNLOAD_MINT_PER_HOUR: '10000',
       DEVICE_SIGNUP: 'true',
       // MUT-1009/1010 (epic MUT-1006): AI receipt reading on the fake model (server/src/receipts/ai/fake-model.ts: never calls
       // out; config refuses it on production and staging). It needs SERVER_OCR, so it is on only with the sidecar. Only a
