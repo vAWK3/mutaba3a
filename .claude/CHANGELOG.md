@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-04 — Moments engine, server half: catalog, ledger, budget, arbiter API, switches, Tips level (MUT-1224)
+**Why:** epic MUT-1222: one place decides which ask, tip or celebration a person sees, counted together across phone, portal and push (ADR-441, ADR-442). Dark behind `MOMENTS_ENGINE` (default off); the ledger is written either way.
+- `server/src/moments/`: `catalog.json` + `catalog.ts` (28 moments, boot validation and cross-checks against ADR-383 and ADR-386), `budget.ts` (pure, rolling 7 days, class rules, Tips quota, Fewer like this/Undo), `choose.ts` (pure arbiter), `eligibility.ts`, `ledger.ts`, `settings.ts`, `switches.ts` (60-second cache).
+- Routes: `routes/moments.ts` (`GET /v1/me/moments/next`, `POST /v1/me/moments/events`, `GET /v1/me/moments/push-plan`), `routes/operator-moments.ts` (`GET /v1/operator/moments`, `PUT /v1/operator/moments/{id}`).
+- Prisma: `moment_events`, `moment_switches`, `moment_switch_changes` (migration `20261206010000_mut1224_moments_ledger`); repositories `memory-moments.ts`, `prisma-moments.ts`; purge catalog and the daily usage prune (13 months); store guard classification.
+- Legacy writers: the prompts answer routes, the consent PUT and the daily check-in sweep write ledger rows; legacy `GET /v1/me/prompts/next` honours the budget under the engine.
+- ADR-383: answer `ignored` (any key; 3-day hide, a second ends it). `reminderPrefs.tipsLevel` (more|normal|fewer|off) with the legacy `tips` boolean mapped both ways.
+- Config: `MOMENTS_ENGINE`, `MOMENTS_INAPP_PER_WEEK/DAY`, `MOMENTS_PUSH_PER_WEEK/DAY`, `MOMENTS_ACCOUNTANT_SPENDS`, `MOMENTS_TIPS_*` (Basel's values, 2026-12-04). `/v1/me` names `moments` in features while the engine is on. API 1.300.0-mut1224.
+- Docs: `docs/moments/README.md`; ADR-441, ADR-442.
+- Tests: `moments/__tests__/{budget,catalog,choose,tips-level,ignored-answer}.test.ts`, `__tests__/routes-moments-mut1224.test.ts`, `scripts/__tests__/moments-catalog.test.ts`.
+
 ## 2026-12-04 — Scanner's signature mirror runs again (MUT-1252)
 **Why:** after api 0.26.0 the mirror job (`POST /update-mirror`) returned 500: `cvd update` failed with `ModuleNotFoundError: No module named 'pkg_resources'`. On the base image's Python 3.14, pip no longer installs setuptools, and cvdupdate 1.1.1 imports `pkg_resources`. The malware scan stays off until the mirror has signatures.
 - `server/scanner/Dockerfile`: installs `setuptools<81` (81 drops `pkg_resources`) next to `cvdupdate==1.1.1`. The test stage runs `cvd --help` first, so a missing module fails the image build.

@@ -124,3 +124,21 @@ export function nextFeaturePrompt(input: FeaturePromptInput): FeaturePrompt | nu
   }
   return null;
 }
+
+/**
+ * MUT-1224 (ADR-441): every feature prompt that is due and eligible on `surface`, in catalog order, without the Tips
+ * switch and the 14-day gap: under the moments engine the Tips level and the discovery spacing (`moments/budget.ts`)
+ * take their place.
+ */
+export function eligibleFeaturePrompts(input: Omit<FeaturePromptInput, 'tipsOn'>): FeaturePrompt[] {
+  const out: FeaturePrompt[] = [];
+  for (const entry of FEATURE_CATALOG) {
+    if (!entry.surfaces.includes(input.surface)) continue;
+    const key = featureKey(entry.id);
+    const policy = promptPolicy(key);
+    if (!policy || !promptView(resolvePrompt(input.stored, key), policy, input.now).due) continue;
+    if (!eligible(entry.id, { ...input, tipsOn: true })) continue;
+    out.push({ id: entry.id, key, guideId: entry.guideId });
+  }
+  return out;
+}

@@ -180,6 +180,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
+  'moment_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
   'daily_checkin_sends.userId': 'delete',
   // MUT-1073: the emails the person's senders forwarded (also ON DELETE CASCADE).

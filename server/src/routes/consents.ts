@@ -7,6 +7,7 @@ import { identityIdempotent } from '../idempotency.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { AnswerConsentRequestSchema, ConsentCountedSchema, ConsentListSchema, ConsentStateSchema, ErrorEnvelopeSchema } from '../schemas.js';
 import { PERSON } from './security.js';
+import { channelOfSession, recordConsentAnswer } from '../moments/ledger.js';
 
 /**
  * MUT-1112 (epic MUT-1110, ADR-386): a person's consents.
@@ -95,7 +96,13 @@ export function consentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const { consentId } = c.req.valid('param');
       const answer = c.req.valid('json');
-      const state = await answerConsent(store, { userId: user.id, consentId, answer, at: c.get('now')() });
+      const at = c.get('now')();
+      const state = await answerConsent(store, { userId: user.id, consentId, answer, at });
+      // MUT-1224: an answer to the ask is a show (and, person scope, an answer) in the moments ledger. Settings changes are not moments.
+      const session = c.get('identity').session;
+      if (answer.source === 'prompt' && session) {
+        await recordConsentAnswer(store, { userId: user.id, consentId, version: answer.version, choice: answer.choice, deviceScope: state === null, channel: channelOfSession(session), at });
+      }
       // A JSON 202, not a 204: an Idempotency-Key replay answers with the stored body as JSON.
       return state ? c.json(state, 200) : c.json({ id: consentId, counted: answer.source === 'prompt' }, 202);
     },

@@ -1,0 +1,39 @@
+// @vitest-environment node
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, it, expect } from 'vitest';
+
+/**
+ * MUT-1224 (epic MUT-1222, ADR-441): `server/src/moments/catalog.json` is the one moments catalog. The portal imports it
+ * and the phone keeps a byte-identical copy (`assets/moments/catalog.json` in mutaba3a-flutter, MUT-1225) pinned by the
+ * same sha256 as below; the shared budget vectors travel the same way. How to change either: `docs/moments/README.md`.
+ */
+const CATALOG_PATH = 'server/src/moments/catalog.json';
+const CASES_PATH = 'server/src/moments/__tests__/fixtures/budget-cases.json';
+
+/** sha256 of catalog.json per catalog `version`. Append-only: a change bumps the version and adds a row. */
+const PINNED_VERSIONS: Record<string, string> = {
+  // MUT-1224: 28 moments, classes required > consent > service > accountant > celebration > discovery > commercial.
+  '1.0.0': '24b70716477c50c1b95ef9c4d83ffd3314c2ac168dc6b5158a8cb4ce060f799f',
+};
+
+/** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */
+const PINNED_CASES: Record<number, string> = {
+  1: '41fa3a38b04db7c621a49935b4cd19fef1433a425597a8293038684a5c8cf05a',
+};
+
+const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+describe('moments catalog contract', () => {
+  it('pins the catalog’s bytes under its version', () => {
+    const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { version: string };
+    expect(Object.keys(PINNED_VERSIONS), `add a row for catalog version ${catalog.version}`).toContain(catalog.version);
+    expect(sha256(CATALOG_PATH), 'catalog.json changed without a new version (bump it and append a row here)').toBe(PINNED_VERSIONS[catalog.version]);
+  });
+
+  it('pins the shared budget vectors under their version', () => {
+    const table = JSON.parse(readFileSync(CASES_PATH, 'utf8')) as { version: number };
+    expect(Object.keys(PINNED_CASES).map(Number)).toContain(table.version);
+    expect(sha256(CASES_PATH), 'budget-cases.json changed without a new version').toBe(PINNED_CASES[table.version]);
+  });
+});
