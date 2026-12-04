@@ -347,6 +347,19 @@ MUT-462 (billing grants, feature flags, firm requests, server + portal):
 | Terraform | `frontdoor/tests/frontdoor.tftest.hcl` | the Worker forwards to a run.app host in another region; the token secret's replica is var.region |
 | Manual | DEPLOYMENT.md §6d C0, C2 | AC4: C0 runs with `--account=` and a throwaway `CLOUDSDK_CONFIG`, no machine-wide change; AC5: the cross-region restore (me-west1 → europe-west1) in the rehearsal, its time in pilot runbook §10 (Basel, real GCP) |
 
+**MUT-1119 (2026-12-04, ADR-433): the Tel Aviv stack and the legacy list.** Offline, no credentials (providers mocked).
+
+| Kind | File | What |
+|---|---|---|
+| Terraform | `tests/region_me_west1.tftest.hcl` | With `production-il.tfvars.example`'s values and every switch that adds a located resource: the database and `backup_configuration.location`, every bucket, every secret's one replica, every Scheduler job, the API/OCR/scanner services and bindings, the OCR subnet, the Cloud Tasks queue, Artifact Registry, the auth-log bucket and the KMS key ring are all me-west1; the only other location is receipt AI's Vertex `eu`; a new HSM signing key with no signer env; closed and paused |
+| Terraform | `frontdoor/tests/frontdoor.tftest.hcl` | The Worker proxies to the me-west1 service (`-zf`, another hash than the old forwarder's); the token secret in `mtb3a-production-il`, replica me-west1 |
+| Script | `server/src/scripts/__tests__/legacy-stack.test.ts` | `gcp_stacks` (list, MUT-487 keys read as the forwarder, refuses a role or project named twice), `gcp_role_of`, `gcp_legacy_of`, `gcp_region_of` per entry; while pending the source is the previous project (`PREVIOUS_STACK=1`); `resolve_stack_flags`; `previous.tfvars` made from `production.tfvars`; deploy.sh pending → previous in europe-west1, done → `mtb3a-production-il` in me-west1 |
+| Script | `server/src/scripts/__tests__/release-guard.test.ts` | Two legacy entries: each flag reaches its own project only, neither the live one, both refused; each entry's region; the repo's config is the list |
+| Script | `server/src/scripts/__tests__/project-move.test.ts`, `restore-drill.test.ts` | `previous.tfvars` and its region per entry; no move between two old projects; the previous project keeps its own forwarder token and `forward` from it is refused (MUT-1212); drills need `PREVIOUS_STACK=1` once done |
+| Script | `server/src/scripts/__tests__/infra-region.test.ts` | The example and the tftest carry the same values; no Cloud Run domain mapping; no `google_vertex_ai_*` resource (no request-response logging); `ai_location = "eu"` cites ADR-433 |
+| Unit | `scripts/__tests__/makefile-gcp.test.ts`, `hosts.test.ts` | make: each entry's region, pending → `PREVIOUS_STACK=1`, either flag turns the default off; two `-zf` hosts kept apart |
+
+
 ## Current Test Coverage
 
 ### MTB3A name (MUT-402, added 2026-10-23)

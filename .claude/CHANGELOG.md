@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-04 — The Tel Aviv stack in code: `mtb3a-production-il` in me-west1 (MUT-1119, epic MUT-1174, ADR-433 option A) — TESTED (script tests, `terraform test` offline); NOTHING APPLIED
+**Why:** Israeli books and backups must be kept in Israel (§25); Basel picked option A on 2026-12-04: move all of production to me-west1 now, split later (MUT-1117).
+- Terraform: `production-il.tfvars.example` (me-west1, `db-f1-micro` ZONAL, £25 GBP budget, closed and paused, new HSM signing key without a chain), `previous.tfvars.example`; `tests/region_me_west1.tftest.hcl` (every location me-west1, only receipt AI on `eu`); `receipt_ai.tf` comment cites ADR-433 decision 4 (no code change). Front door: a me-west1 `-zf` upstream run and fixture `config/fixtures/hosts.me-west1.json`.
+- `config/gcp.json`: `legacyProject`/`legacyRegion` become `legacy: [{project, region, role}]` (`forwarder`, `previous`); production unchanged. One reader, `server/scripts/lib/legacy-stack.sh` (`gcp_stacks`, `gcp_role_of`, `gcp_legacy_of`, `gcp_region_of`, `cutover_source_role`, `resolve_stack_flags`, `ensure_stack_tfvars`), used by `deploy.sh`, the Makefile, preflight, `legacy-tfvars.sh`, `project-move.sh`, `restore-drill.sh`, `guard_project_release`, `guard_region_release`. New `PREVIOUS_STACK=1` (`previous.tfvars`); `LEGACY_STACK=1` still means the forwarder. While a move is pending its source is the default (the previous project when named). Old configs with the MUT-487 keys still read as one forwarder entry.
+- `project-move.sh`: any listed project; a move is always between the live project and one old one; `secret-values` never copies the live token over the previous project's own; `forward` from the previous project is refused until MUT-1212 builds it.
+- Docs: `server/DEPLOYMENT.md` §6i (C0–C1, the config at each phase, Basel's apply steps), `.claude/INFRA.md`, ADR-433 Accepted, `docs/operations/before-release.md`.
+- Found for MUT-1212: `project-move.sh secrets` carries the five MUT-487 secrets, not `two_factor_seal_key`, `payroll_pii_key`, `inbound_hmac_secret`; §6i C1 step 4 stops there.
 ## 2026-12-04 — Moments engine, server half: catalog, ledger, budget, arbiter API, switches, Tips level (MUT-1224)
 **Why:** epic MUT-1222: one place decides which ask, tip or celebration a person sees, counted together across phone, portal and push (ADR-441, ADR-442). Dark behind `MOMENTS_ENGINE` (default off); the ledger is written either way.
 - `server/src/moments/`: `catalog.json` + `catalog.ts` (28 moments, boot validation and cross-checks against ADR-383 and ADR-386), `budget.ts` (pure, rolling 7 days, class rules, Tips quota, Fewer like this/Undo), `choose.ts` (pure arbiter), `eligibility.ts`, `ledger.ts`, `settings.ts`, `switches.ts` (60-second cache).

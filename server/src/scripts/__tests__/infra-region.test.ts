@@ -43,4 +43,49 @@ describe('no stack hardcodes a GCP region (MUT-523)', () => {
     expect(readFileSync(join(INFRA, 'terraform/legacy.tfvars.example'), 'utf8')).toMatch(/^region\s+= "me-west1"$/m);
     expect(readFileSync(join(INFRA, 'frontdoor/production.tfvars.example'), 'utf8')).toMatch(/^region\s+= "europe-west1"$/m);
   });
+
+  /**
+   * MUT-1119 (ADR-433, option A): the Tel Aviv stack, mtb3a-production-il in me-west1, from the same .tf files. The
+   * example's values are the ones tests/region_me_west1.tftest.hcl plans with (kept in step here).
+   */
+  it('MUT-1119: the Tel Aviv stack\'s tfvars example is mtb3a-production-il in me-west1, db-f1-micro ZONAL, closed, with a new signing key and no chain', () => {
+    const il = readFileSync(join(INFRA, 'terraform/production-il.tfvars.example'), 'utf8');
+    const tftest = readFileSync(join(INFRA, 'terraform/tests/region_me_west1.tftest.hcl'), 'utf8');
+    const lines: Array<[string, string]> = [
+      ['project_id', '"mtb3a-production-il"'],
+      ['region', '"me-west1"'],
+      ['db_tier', '"db-f1-micro"'],
+      ['db_availability', '"ZONAL"'],
+      ['billing_account_id', '"01E433-999491-75ECBD"'],
+      ['budget_amount', '25'],
+      ['budget_currency', '"GBP"'],
+      ['scheduler_paused', 'true'],
+      ['api_public', 'false'],
+      ['live_label', 'false'],
+      ['issuing_signing_key', 'true'],
+      ['sentry_state_bucket', '"mtb3a-production-il-terraform-state"'],
+    ];
+    for (const [key, value] of lines) {
+      const line = new RegExp(`^\\s*${key}\\s+= ${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm');
+      expect(il, key).toMatch(line);
+      expect(tftest, key).toMatch(line);
+    }
+    expect(il).not.toMatch(/^\s*issuing_signing_cert_chain\s*=/m);
+    expect(readFileSync(join(INFRA, 'terraform/previous.tfvars.example'), 'utf8')).toMatch(/^region\s+= "europe-west1"$/m);
+  });
+
+  it('MUT-1119: no Cloud Run domain mapping in either stack (me-west1 has none; the Cloudflare front door proxies to run.app)', () => {
+    for (const stack of STACKS) {
+      for (const file of tfFiles(stack)) expect(readFileSync(file, 'utf8'), file).not.toMatch(/google_cloud_run(_v2)?_domain_mapping/);
+    }
+  });
+
+  it('MUT-1119 (ADR-433 decision 4): the stack configures no Vertex AI resource, so no request-response logging; receipt AI stays on `eu`', () => {
+    for (const stack of STACKS) {
+      for (const file of tfFiles(stack)) expect(readFileSync(file, 'utf8'), file).not.toMatch(/resource\s+"google_vertex_ai_/);
+    }
+    const ai = readFileSync(join(INFRA, 'terraform/receipt_ai.tf'), 'utf8');
+    expect(ai).toMatch(/^\s*ai_location = "eu"$/m);
+    expect(ai).toContain('ADR-433 decision 4');
+  });
 });

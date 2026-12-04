@@ -1610,6 +1610,136 @@ With `ATTACHMENT_SCAN=true` (default off; Terraform `attachment_scan_enabled`) e
 - **The scanner is down:** uploads stay "Checking", never downloadable; nothing is lost. After 30 minutes a file turns FAILED; rescan after the fix.
 - **Dev and local QA:** no scanner service; the API runs the sweep in-process with a fake scanner every 5 s (the EICAR test string is INFECTED).
 
+### 6i. Move to Tel Aviv, me-west1 (MUT-1174, ADR-433)
+
+Israeli books and their backups are kept in Israel (bookkeeping instructions §25(א), §25(ו)). Basel picked option A
+on 2026-12-04: all of production moves to a new project, **`mtb3a-production-il` in me-west1**, now; the per-customer
+split (MUT-1117) follows later, reopening `mtb3a-production` (europe-west1) as the international stack. The move
+reuses §6d's tooling and order with `--from mtb3a-production --to mtb3a-production-il`. MUT-1119 ships the code
+(this section's C0 and C1); MUT-1212 owns C2 to C6 (rehearsal, cutover, signing certificate, evidence) and
+MUT-1214 the clean-up 14 days later. **Nothing here is applied by a merge: every step below is Basel's.**
+
+**What is different from §6d.**
+- The same Terraform stack, a new tfvars: `production-il.tfvars.example` (me-west1, `db-f1-micro` ZONAL, the £25
+  GBP budget, closed and paused, a new signing key without a chain). `tests/region_me_west1.tftest.hcl` proves every
+  located resource is in me-west1; the only location outside it is receipt AI's Vertex `eu` (ADR-433 decision 4,
+  nothing stored; `receipt_ai_enabled = false` turns it off if the lawyer says no).
+- No Cloud Run domain mappings (me-west1 has none, and none is used): the Cloudflare front door proxies
+  `app.mtb3a.com` to the new run.app host (`config/hosts.json` `legacy.portalUpstream`, frontdoor stack). The new
+  host is `-zf` like the old forwarder's; they differ only by their hash.
+- **Two old projects at once.** `config/gcp.json`'s `legacy` list names each one with its role: `malafat-production`
+  stays the **forwarder** (`LEGACY_STACK=1`, `legacy.tfvars`) until MUT-521; `mtb3a-production` becomes the
+  **previous** project (`PREVIOUS_STACK=1`, `previous.tfvars`): the move's source, then its rollback target and the
+  clean-up's. `deploy.sh`, `make`, preflight, `project-move.sh`, `restore-drill.sh` and the release guards read the
+  list (`server/scripts/lib/legacy-stack.sh`). Each flag reaches its own project only, never the live one; both
+  together are refused.
+- KMS keys can't move: the issued-document signing key is new (HSM, me-west1). PDFs already issued keep their
+  embedded signature and chain. The interim certificate for the new key is MUT-1212's C3; the certifying authority's
+  certificate is bought for that key.
+
+**`config/gcp.json` through the move.**
+
+| When | `project` / `region` | `cutover` | `legacy` | Releases go to |
+|---|---|---|---|---|
+| Today (this merge) | `mtb3a-production` / europe-west1 | `done` | forwarder `malafat-production` (me-west1) | `mtb3a-production` |
+| C0 (one commit, through the merge lock) | `mtb3a-production-il` / me-west1 | `pending` | forwarder `malafat-production` (me-west1); previous `mtb3a-production` (europe-west1) | still `mtb3a-production`: while pending, make and deploy.sh act as `PREVIOUS_STACK=1` on their own, from `previous.tfvars`; the new stack only with an explicit `PREVIOUS_STACK=0` |
+| C3, after `open` and `forward` (MUT-1212) | as C0 | `done` | as C0 | `mtb3a-production-il`; the previous project only with `PREVIOUS_STACK=1` |
+| MUT-1214 | as C0 | `done` | the `previous` entry removed | `mtb3a-production-il` |
+
+The C0 entry, exactly:
+
+```json
+"production": {
+  "project": "mtb3a-production-il",
+  "region": "me-west1",
+  "cutover": "pending",
+  "legacy": [
+    { "project": "malafat-production", "region": "me-west1", "role": "forwarder" },
+    { "project": "mtb3a-production", "region": "europe-west1", "role": "previous" }
+  ]
+}
+```
+
+Below, commands run from `server/`, as in §6d:
+
+```bash
+NEW=mtb3a-production-il OLD=mtb3a-production
+NEW_REGION=me-west1 OLD_REGION=europe-west1          # config/gcp.json, from C0 on
+export GCP_ACCOUNT=barmajiyatltd@gmail.com GCP_ADC_FILE=$HOME/.config/gcloud/adc-barmajiyatltd.json
+export CLOUDSDK_CORE_ACCOUNT=$GCP_ACCOUNT GOOGLE_APPLICATION_CREDENTIALS=$GCP_ADC_FILE   # this terminal only
+TF() { (cd infrastructure/terraform && TF_DATA_DIR=.terraform-$NEW terraform "$@"); }
+```
+
+#### C0. The project, then the config (Basel)
+
+1. **The project, as `barmajiyatltd@gmail.com`**, on Barmajiyat Ltd's billing account (GBP), as §6d C0 step 1. The
+   account and its credentials file (§6d C0 step 3) already exist; nothing changes machine-wide.
+
+   ```bash
+   B=barmajiyatltd@gmail.com
+   gcloud projects create $NEW --name="MTB3A production (Tel Aviv)" --account=$B
+   gcloud billing projects link $NEW --billing-account=01E433-999491-75ECBD --account=$B
+   gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com secretmanager.googleapis.com cloudbilling.googleapis.com billingbudgets.googleapis.com --project=$NEW --account=$B
+   gcloud storage buckets create gs://$NEW-terraform-state --project=$NEW --location=me-west1 --uniform-bucket-level-access --account=$B
+   gcloud storage buckets update gs://$NEW-terraform-state --versioning --account=$B
+   gcloud projects get-iam-policy $NEW --format=json --account=$B > /tmp/mtb3a-il-iam-c0.json   # evidence: only $B
+   ```
+
+   The state bucket is in me-west1 too. No Malafat account and no other person gets a role.
+2. **Billing export:** nothing to do. The export is per billing account (`mtb3a_billing_export`, set up at §6d C0
+   step 2), so the new project's costs land there too. Check that `$NEW` appears in it the next day.
+3. **The config commit** (the C0 entry above) goes through the merge lock and `mac-main push`, like any merge. From
+   then on releases still reach `$OLD` (as `PREVIOUS_STACK=1`), and the first `make release server` (or
+   `scripts/deploy.sh`) makes `previous.tfvars` from `production.tfvars` while that still names `$OLD`. In
+   `deploy.env`, delete `GCP_PROJECT_ID` and `TF_STATE_BUCKET` for the move: make derives each from the stack it
+   acts on (the tfvars' `project_id`, the stack's own terraform data dir).
+
+#### C1. Build the Tel Aviv stack beside the live one (Basel)
+
+1. **The previous stack's tfvars.** `infrastructure/terraform/previous.tfvars` must exist and name `$OLD` with
+   `region = "europe-west1"` (made in C0 step 3; else `cp production.tfvars previous.tfvars`). `previous.tfvars.example`
+   lists the lines. Release once to `$OLD` (`make release server`, no flag needed while pending) to prove it.
+2. **The new stack's tfvars.** `production.tfvars` from `production-il.tfvars.example`: its lines, plus every other
+   line the old `production.tfvars` set (`stripe_enabled`, `mailer`, `sentry_enabled`, the floors, the alerts, the
+   switches). `TF init -reconfigure -backend-config="bucket=$NEW-terraform-state" -backend-config="prefix=mutaba3a-api/production"`.
+3. **The Sentry and front-door state** into the new bucket, then the front-door token secret into `$NEW` (§6d C1 step
+   4, the same commands with `$NEW`): `terraform init -migrate-state` for `infrastructure/sentry` and
+   `infrastructure/frontdoor`; in the frontdoor dir `terraform state rm` the token secret and its version (they stay
+   in `$OLD` for the old service), set its `production.tfvars` to `project_id = "mtb3a-production-il"`,
+   `region = "me-west1"`, then `terraform plan` (only the secret, replica me-west1, and its version, in `$NEW`; the
+   Worker unchanged) and `terraform apply`. The Worker keeps proxying to `$OLD` until MUT-1212 C3 sets
+   `legacy.portalUpstream`.
+4. **The generated secrets:** `scripts/project-move.sh secrets --from $OLD --to $NEW`. **Stop here until MUT-1212
+   has extended it:** it carries the five secrets MUT-487 knew (`db`, `admin_token`, `session_pepper`, `job_token`,
+   `oauth_derive_key`), not the ones added since (`two_factor_seal_key`, `payroll_pii_key`, `inbound_hmac_secret`).
+   A new stack that generates its own seal keys can't read the copied 2FA secrets or payroll PII.
+5. **The registry, then the images:**
+   `TF apply -var-file=production.tfvars -var image_tag=plan -target=google_artifact_registry_repository.images`, then
+   `scripts/project-move.sh images --from $OLD --to $NEW`.
+6. **The provider secrets.** Their empty containers (`TF apply … -target=` the five operator secrets, as §6d C1 step 7),
+   then `scripts/project-move.sh secret-values --from $OLD --to $NEW` (copies Stripe, Resend and Turnstile; MUT-1212
+   decides which are rolled at C3). It leaves `$OLD`'s forwarder token as it is.
+7. **The whole stack, closed and paused** (`scheduler_paused`, `api_public = false`, `live_label = false` from the
+   example), rotating the three machine secrets as §6d C1 step 8:
+
+   ```bash
+   TF apply -var-file=production.tfvars -var image_tag=<the old service's tag> -replace=random_password.db -replace=random_password.admin_token -replace=random_password.job_token
+   ```
+
+   Read the plan before you type yes: every location me-west1, the KMS key ring `mutaba3a-issuing` and an HSM key
+   (no signer env on the service), receipt AI's `VERTEX_LOCATION = "eu"`, no `allUsers` binding, every job paused.
+   The service starts on an empty database (C2 copies it), so `/ready` fails until then.
+
+Then MUT-1212: C2 rehearsal (`project-move.sh rehearse --from $OLD --to $NEW`, the cross-region restore europe-west1
+→ me-west1 timed), the second Israeli backup place (MUT-1211), C3 cutover with the signing certificate, the front-door
+repoint and Malafat's URL, C4–C5 evidence, C6 the 14-day overlap. Before C3, `project-move.sh forward` has to
+learn the previous project's side: today it refuses a previous project (only a forwarder project, `legacy_stack =
+true`, can become the forwarder), and `secret-values` leaves the previous project's own forwarder token alone (the
+forwarder project relays to it with that token).
+
+**Rollback before C3:** nothing serves from `$NEW`. Revert the C0 config commit, and releases go on to `$OLD`
+from `production.tfvars` (copy `previous.tfvars` back). The `$NEW` project can stay or be deleted.
+
 ## 7. Production record
 
 Project `malafat-production`, region `me-west1`. Read from Cloud Run, Artifact
