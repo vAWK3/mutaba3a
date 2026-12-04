@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-04 — Scanner's signature mirror runs again (MUT-1252)
+**Why:** after api 0.26.0 the mirror job (`POST /update-mirror`) returned 500: `cvd update` failed with `ModuleNotFoundError: No module named 'pkg_resources'`. On the base image's Python 3.14, pip no longer installs setuptools, and cvdupdate 1.1.1 imports `pkg_resources`. The malware scan stays off until the mirror has signatures.
+- `server/scanner/Dockerfile`: installs `setuptools<81` (81 drops `pkg_resources`) next to `cvdupdate==1.1.1`. The test stage runs `cvd --help` first, so a missing module fails the image build.
+
 ## 2026-12-04 — API image build gets a 4 GB heap for tsc
 **Why:** the api 0.26.0 image build ran out of memory in `npm run build` (tsc at Node's default ~2 GB heap).
 - `server/Dockerfile`: the builder's `npm run build` runs with `NODE_OPTIONS=--max-old-space-size=4096`.
