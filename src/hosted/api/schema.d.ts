@@ -46567,7 +46567,7 @@ export interface components {
                 bankTexts: boolean;
                 quietDays: boolean;
                 owed: boolean;
-                /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). On by default. Additive since 1.297.0-mut1193. */
+                /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193. */
                 streak: boolean;
             };
             /** @enum {string} */
