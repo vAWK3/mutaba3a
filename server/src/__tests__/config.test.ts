@@ -3,6 +3,10 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig, readOidcAudience } from '../config.js';
 import { UNOWNED_DOMAINS } from '../email/ports.js';
+import { ACCOUNTANT_INVITE_POLICY } from '../accountants/grants.js';
+import { OWNER_INVITE_POLICY } from '../co-owner-invites.js';
+import { FIRM_INVITE_POLICY } from '../firm.js';
+import { PERIOD_DOWNLOAD_POLICY } from '../period-pack/index.js';
 
 const base = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
@@ -773,6 +777,40 @@ describe('loadConfig — local QA profile cap (MUT-474)', () => {
 
   it.each(['production', 'staging'])('refuses an override in %s', (env) => {
     expect(() => loadConfig({ ...base, NODE_ENV: env, QA_MAX_OWNED_PROFILES: '100' })).toThrow(/QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only/);
+  });
+});
+
+describe('loadConfig — local QA rate-limit overrides (MUT-1187)', () => {
+  it('leaves both overrides unset by default, so production keeps the product limits', () => {
+    expect(loadConfig(base).QA_INVITE_RATE_PER_HOUR).toBeUndefined();
+    expect(loadConfig(base).QA_DOWNLOAD_MINT_PER_HOUR).toBeUndefined();
+    expect(loadConfig({ ...base, NODE_ENV: 'production' }).QA_INVITE_RATE_PER_HOUR).toBeUndefined();
+  });
+
+  it('accepts them in development and test', () => {
+    expect(loadConfig({ ...base, QA_INVITE_RATE_PER_HOUR: '1000', QA_DOWNLOAD_MINT_PER_HOUR: '1000' }).QA_INVITE_RATE_PER_HOUR).toBe(1000);
+    expect(loadConfig({ ...base, NODE_ENV: 'test', QA_DOWNLOAD_MINT_PER_HOUR: '500' }).QA_DOWNLOAD_MINT_PER_HOUR).toBe(500);
+  });
+
+  it('refuses a value below the product limit', () => {
+    expect(() => loadConfig({ ...base, QA_INVITE_RATE_PER_HOUR: '5' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, QA_DOWNLOAD_MINT_PER_HOUR: '10' })).toThrow(ConfigError);
+  });
+
+  it.each([
+    ['production', 'QA_INVITE_RATE_PER_HOUR'],
+    ['staging', 'QA_INVITE_RATE_PER_HOUR'],
+    ['production', 'QA_DOWNLOAD_MINT_PER_HOUR'],
+    ['staging', 'QA_DOWNLOAD_MINT_PER_HOUR'],
+  ])('refuses an override in %s (%s)', (env, name) => {
+    expect(() => loadConfig({ ...base, NODE_ENV: env, [name]: '1000' })).toThrow(new RegExp(`${name}: the rate-limit override is for the dev server and local QA only`));
+  });
+
+  it('keeps the product limits as the unchanged defaults', () => {
+    expect(ACCOUNTANT_INVITE_POLICY.perUserPerHour).toBe(20);
+    expect(OWNER_INVITE_POLICY.perUserPerHour).toBe(20);
+    expect(FIRM_INVITE_POLICY).toEqual({ perOwnerPerHour: 10, perFirmPerDay: 20 });
+    expect(PERIOD_DOWNLOAD_POLICY.mintsPerSubjectPerHour).toBe(30);
   });
 });
 

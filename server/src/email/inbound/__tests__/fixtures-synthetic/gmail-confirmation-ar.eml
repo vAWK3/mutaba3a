@@ -1,10 +1,10 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com; spf=pass smtp.mailfrom=google.com; dmarc=pass header.from=google.com
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=83R7o1929NMG2PldAPMgOodKyLf5zQZ9tUkDgKWA8N4=; b=s7GR4KtGTmPtpjZZIxTLuP9xl76mc0X8KmsVXIyKOScGEaho83gPSascE5g2roui3F9OCzuata/emmLC3qXINvZY/iUnFZTPRV/DjFxePjUfEM1VDfoM0M/njmCKsJiuHfwJdlKpcDDmAUlLaaQXO2snTsTnFtuLhVYR1JZQD9oyyKq6h5oBpUZMzfIMpzJem8GbGJSDaE/oYYu4r2UGsBZtWB0uzhfbM+U49lb+bhqSx9W4VMGipuJOwnf7KsoE6mRLE3CvRWViNCkoUc+EdrddfoPv5CGr1hXvYlaD3yInIUZodyPL7hpAJ7gPu3Xxu9wg3W3nO/4lPmkXAtjxhQ==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=83R7o1929NMG2PldAPMgOodKyLf5zQZ9tUkDgKWA8N4=; b=euu2f3A/58xxMz/3+shvBhcKX4FEWllrvl9kAkVXOf4M6ZVNSM0GSeAmwUhuUUCSWPKh/aEi5fGZloUhv6V4o4rbglDHYv/qox/tL75hw7XGariGgO2yWsKbDkPTo5mFMZCkze919d5XnJ3bjt9kj19N52YkFAtrYnbiqpXon2qm1xmYM5WsKzDWrhjzRdVL5BcNC/jK1zIWQ6BE2jeTrWtI65e6kH9ZXBhhjPrxzkJ4EoU6tvYmBqrDXvJL3JeeE4t2N00rAgYHsA5OnU5m12SJbsNEARaT1NC0J068+bWx+0m3Qv27MaoQWlwvIjjwhhZqCJNx0uZd42lq9d7KHg==
 From: Gmail Team <forwarding-noreply@google.com>
-To: receipts@mtb3a.com
+To: receipts@inbox.mtb3a.com
 Subject: (#987654321) تأكيد إعادة التوجيه في Gmail - تلقي البريد من alice@gmail.com
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <d8a3ed79-c872-4a2b-9326-8fa374eb2a5e@x>
+Message-ID: <f59c795f-9521-4301-a996-c05fd102e04d@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 

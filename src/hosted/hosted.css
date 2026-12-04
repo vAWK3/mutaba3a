@@ -153,6 +153,9 @@
 /* MUT-1115: the consent ask (wireframe B): a non-modal panel from the inline-end edge, no scrim, under the chrome on a
    desktop and a bottom panel on a phone. Home makes room beside it; only an answer closes it. */
 .hp-consent { position: fixed; z-index: 40; inset-block: 4.5rem 0; inset-inline-end: 0; width: var(--consent-width); display: flex; flex-direction: column; background: var(--surface); border-inline-start: 1px solid var(--border); box-shadow: var(--shadow-3); animation: hp-consent-in 420ms cubic-bezier(0.32, 0.72, 0, 1); }
+/* MUT-1253: an agreement asked from inside a drawer sits above it (drawer 200/201, toast 210; under BlockingDialog 300). */
+.hp-consent-over { z-index: 220; inset-block-start: 0; }
+.hp-consent-points li { display: list-item; margin-inline-start: 1.25em; list-style: disc; }
 .hp-consent-body { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-5) var(--space-5) var(--space-3); overflow-y: auto; min-height: 0; }
 .hp-consent-art { justify-self: center; max-width: 100%; }
 .hp-consent-title { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-semibold); color: var(--text); }
@@ -634,7 +637,6 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-receipt-reading { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
 .hp-receipt-ai-offer { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .hp-receipt-ai-offer-line { margin: 0; font-weight: var(--weight-medium); }
-.hp-receipt-ai-offer-consent { margin: 0; color: var(--muted); font-size: var(--text-label); }
 .hp-receipt-ai-offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .hp-receipt-back { display: inline-flex; align-items: center; gap: var(--space-1); margin-block-end: var(--space-2); font-size: var(--text-label); }
@@ -906,8 +908,13 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 /* ---------- Expense groups (MUT-268) ---------- */
 
 /* 17A: Expenses · Groups as underlined links under the heading */
-.hp-section-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
-.hp-section-tab { padding: var(--space-2) var(--space-3); font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: calc(-1 * var(--space-px)); }
+/* More tabs than a 375 px phone holds (Spent with Statements and Needs receipt, in Arabic): they keep one line and the
+   strip scrolls sideways, never the page (MUT-527's rule, for every strip). */
+.hp-section-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); margin: calc(-1 * var(--space-2)) 0 var(--space-4); overflow-x: auto; scrollbar-width: none; }
+.hp-section-tab { padding: var(--space-2) var(--space-3); font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: calc(-1 * var(--space-px)); white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 400px) {
+  .hp-section-tab { padding-inline: var(--space-2); }
+}
 .hp-section-tab:hover { color: var(--text); }
 .hp-section-tab.hp-section-tab-on { color: var(--text); border-bottom-color: var(--m-primary-hover); }
 .hp-section-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
@@ -1291,13 +1298,7 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-operator-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-end: var(--space-2); }
 .hp-operator-owners { display: grid; gap: var(--space-1); flex: 1 1 100%; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 .hp-operator-owners .hp-pick:has(input:disabled) { color: var(--text-secondary); cursor: default; }
-/* MUT-527: four tabs on a 375 px phone: they keep one line and the strip scrolls sideways, never the page. The list's
-   Load more, a stated row (no action), and the no-passkey note above every page. */
-.hp-operator .hp-section-tabs { overflow-x: auto; scrollbar-width: none; }
-.hp-operator .hp-section-tab { white-space: nowrap; }
-@media (max-width: 400px) {
-  .hp-operator .hp-section-tab { padding-inline: var(--space-2); }
-}
+/* MUT-527: the list's Load more, a stated row (no action), and the no-passkey note above every page. */
 .hp-operator-more { display: flex; justify-content: center; margin-block-start: var(--space-3); }
 .hp-operator-more > .btn { min-height: 44px; }
 .hp-operator-static { cursor: default; }

@@ -933,6 +933,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-603 (epic MUT-601): the phone and portal reminders; off = period-status says flags.reminders false and the apps plan none.
+        dynamic "env" {
+          for_each = var.reminders ? { REMINDERS_ENABLED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1002 (ADR-385): the opt-in daily check-in; off = the 15-minute sweep answers 404 and the apps don't offer it.
         dynamic "env" {
           for_each = var.daily_checkin ? { DAILY_CHECKIN_ENABLED = "true" } : {}
@@ -1229,9 +1237,16 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     precondition {
-      # MUT-487 (D6): the forwarder exists only on the old project's stack, and needs the new service's https URL.
-      condition     = !var.legacy_forwarder || (var.legacy_stack && can(regex("^https://[^/]+$", coalesce(var.forward_to, "-"))))
-      error_message = "legacy_forwarder needs legacy_stack = true (legacy.tfvars) and forward_to = the new service's https://… origin, no path (MUT-487, DEPLOYMENT.md §6d)."
+      # MUT-487 (D6): the forwarder exists only on an old project's stack, and needs the new service's https URL.
+      # MUT-1212: the forwarder project (legacy_stack) or the project a move left (previous_stack).
+      condition     = !var.legacy_forwarder || ((var.legacy_stack || var.previous_stack) && can(regex("^https://[^/]+$", coalesce(var.forward_to, "-"))))
+      error_message = "legacy_forwarder needs legacy_stack = true (legacy.tfvars) or previous_stack = true (previous.tfvars), and forward_to = the new service's https://… origin, no path (MUT-487, MUT-1212, DEPLOYMENT.md §6d, §6i)."
+    }
+
+    precondition {
+      # MUT-1212: one old role per stack: the forwarder project (legacy.tfvars) or the project a move left (previous.tfvars).
+      condition     = !(var.legacy_stack && var.previous_stack)
+      error_message = "legacy_stack and previous_stack are two different old projects: set at most one (MUT-1212, DEPLOYMENT.md §6i)."
     }
 
     precondition {

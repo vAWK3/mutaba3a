@@ -418,6 +418,25 @@ const envSchema = z.object({
   REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
   REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
   /**
+   * MUT-1224 (epic MUT-1222, ADR-441/442): the moments engine. Off (the default): GET /v1/me/moments/next answers what
+   * today's rules would (the one feature prompt), the ledger is still written, and /v1/me does not name `moments` in
+   * features, so clients keep their own gates. On: the arbiter chooses, the budget below holds, and legacy
+   * GET /v1/me/prompts/next honours it.
+   */
+  MOMENTS_ENGINE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1224 (Basel 2026-12-04): interrupting in-app moments per person, rolling 7 days and per 24 hours. */
+  MOMENTS_INAPP_PER_WEEK: z.coerce.number().int().min(0).max(14).default(2),
+  MOMENTS_INAPP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  /** MUT-1224 (Basel 2026-12-04): pushes per person, rolling 7 days and per 24 hours. With MOMENTS_ENGINE these replace REMINDER_CAP_PER_*. */
+  MOMENTS_PUSH_PER_WEEK: z.coerce.number().int().min(0).max(14).default(3),
+  MOMENTS_PUSH_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  /** MUT-1247 (Basel 2026-12-04): accountant messages spend from the budget (they are never blocked by it). */
+  MOMENTS_ACCOUNTANT_SPENDS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** MUT-1224 (Basel 2026-12-04): tips per Tips level: More 2 a week, Normal 1 a week, Fewer 1 every 14 days (Off is none). */
+  MOMENTS_TIPS_MORE_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
+  MOMENTS_TIPS_NORMAL_PER_WEEK: z.coerce.number().int().min(0).max(7).default(1),
+  MOMENTS_TIPS_FEWER_EVERY_DAYS: z.coerce.number().int().min(7).max(60).default(14),
+  /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */
@@ -589,6 +608,14 @@ const envSchema = z.object({
    */
   QA_MAX_OWNED_PROFILES: z.coerce.number().int().min(6).max(1000).optional(),
   /**
+   * MUT-1187: local QA only. Per-user invites per hour (accountant, owner and firm-member invites) and the firm-member
+   * per-firm daily budget, so repeated release-qa seeds don't trip 429 and force an API restart. Never below the
+   * product limits (20 an hour); refused in production and staging. Unset = the product limits.
+   */
+  QA_INVITE_RATE_PER_HOUR: z.coerce.number().int().min(20).max(100_000).optional(),
+  /** MUT-1187: local QA only. Period-download mints per person per hour ("Busy right now"). Never below 30; refused in production and staging. */
+  QA_DOWNLOAD_MINT_PER_HOUR: z.coerce.number().int().min(30).max(100_000).optional(),
+  /**
    * MUT-441: local QA only. How long an in-process read waits before it starts, standing in for Cloud Tasks' dispatch
    * and a cold start, so the release-QA spec can see the portal's "Reading…" state. Refused in production and staging.
    */
@@ -731,6 +758,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   issuingSignerConfig(config);
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
+  }
+  for (const name of ['QA_INVITE_RATE_PER_HOUR', 'QA_DOWNLOAD_MINT_PER_HOUR'] as const) {
+    if (config[name] !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
+      throw new ConfigError(`Invalid configuration:\n  ${name}: the rate-limit override is for the dev server and local QA only, never ${config.NODE_ENV}`);
+    }
   }
   for (const { min, recommended } of MIN_BUILD_PLATFORMS) {
     const floor = config[min];

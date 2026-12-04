@@ -52,16 +52,17 @@ resource "google_secret_manager_secret_iam_member" "api_reads_forwarder_token" {
   member    = "serviceAccount:${google_service_account.api.email}"
 }
 
-# The old project's forwarder runs as this account. Its only grant is reading its own token.
+# The old project's forwarder runs as this account. Its only grant is reading its own token. MUT-1212: the previous
+# project (previous_stack) gets it too; its token is the one it generated, which the new project carries.
 resource "google_service_account" "forwarder" {
-  count        = var.legacy_stack ? 1 : 0
+  count        = var.legacy_stack || var.previous_stack ? 1 : 0
   project      = var.project_id
   account_id   = "mutaba3a-forwarder${local.suffix}"
   display_name = "MTB3A legacy run.app forwarder (MUT-487)"
 }
 
 resource "google_secret_manager_secret_iam_member" "forwarder_reads_token" {
-  count     = var.legacy_stack ? 1 : 0
+  count     = var.legacy_stack || var.previous_stack ? 1 : 0
   project   = var.project_id
   secret_id = google_secret_manager_secret.forwarder_token.secret_id
   role      = "roles/secretmanager.secretAccessor"

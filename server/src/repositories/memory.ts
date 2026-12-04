@@ -16,6 +16,7 @@ import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
+import { MemoryMoments } from './memory-moments.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -592,6 +593,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly paidTrials = new Map<string, { offeredAt: Date | null; usedAt: Date | null }>();
   /** MUT-752: users.pilotWelcomeSeenAt. */
   private readonly pilotWelcomes = new Map<string, Date>();
+  /** MUT-1215: users.pilotDroppedSeenAt. */
+  private readonly pilotDroppedSeen = new Map<string, Date>();
   /** MUT-777: users.pilotWatchConsentAt. */
   private readonly pilotWatchConsents = new Map<string, Date>();
   /** MUT-1102 (ADR-388): pilot_end_notices, keyed by user, grant, stage and channel (its unique index). */
@@ -6067,7 +6070,7 @@ export class MemoryLedgerStore implements LedgerStore {
     () => this.events,
   );
 
-  // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com ----
+  // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@inbox.mtb3a.com ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
     personExists: (userId) => this.people.has(userId),
     organizationExists: (organizationId) => this.orgs.has(organizationId),
@@ -6082,6 +6085,8 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly billingInvoices = new MemoryBillingInvoices();
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = new MemoryConsents();
+  /** MUT-1224 (ADR-441): the moments ledger and switches. */
+  readonly moments = new MemoryMoments();
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = new MemorySecurity();
 
@@ -6502,6 +6507,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.
       this.consents.forgetPerson(userId);
+      // MUT-1224: their moments ledger and first-eligible stamps go; switches name no person.
+      this.moments.forgetPerson(userId);
       // MUT-1151: their security alerts and devices go; incidents stay, naming no one.
       this.security.forgetPerson(userId);
       // MUT-1060: their id leaves the books-check rows; a deleted profile's runs, findings and dismissals go.
@@ -6728,6 +6735,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.reminderPrefMap.delete(id);
     for (const [key, row] of this.checkinSends) if (row.userId === id) this.checkinSends.delete(key);
     this.pilotWelcomes.delete(id);
+    this.pilotDroppedSeen.delete(id);
     for (const [key, c] of this.challenges) if (c.userId === id) this.challenges.delete(key);
     for (const [key, link] of this.setupLinks) if (('userId' in link && link.userId === id) || (link.purpose === 'SIGNUP' && 'email' in link && link.email === person.email)) this.setupLinks.delete(key);
     for (const [key, entry] of this.inbox) if (entry.userId === id) this.inbox.delete(key);
@@ -6980,6 +6988,14 @@ export class MemoryLedgerStore implements LedgerStore {
     hasLivePilot: async (userId, at) =>
       [...this.grants.values()].some((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT' && !g.revokedAt && g.expiresAt !== null && g.expiresAt > at),
     pilotWelcomeSeenOf: async (userId) => this.pilotWelcomes.get(userId) ?? null,
+    pilotDroppedSeenOf: async (userId) => this.pilotDroppedSeen.get(userId) ?? null,
+    markPilotDroppedSeen: async (userId, at, notBefore) => {
+      if (!this.people.has(userId)) return null;
+      const stored = this.pilotDroppedSeen.get(userId);
+      if (stored && stored >= notBefore) return { seenAt: stored, changed: false };
+      this.pilotDroppedSeen.set(userId, at);
+      return { seenAt: at, changed: true };
+    },
     pilotWatchConsentOf: async (userId) => this.pilotWatchConsents.get(userId) ?? null,
     markPilotWatchConsent: async (userId, at) => {
       if (!this.people.has(userId)) return null;

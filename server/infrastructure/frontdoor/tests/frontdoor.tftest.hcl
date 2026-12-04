@@ -261,3 +261,26 @@ run "the_worker_forwards_to_a_run_app_host_in_another_region" {
     error_message = "The front-door token secret is replicated in the stack's own region (var.region), not a fixed one."
   }
 }
+
+# MUT-1119 (ADR-433): the Tel Aviv stack. Cloud Run domain mappings don't exist in me-west1, and none is used: the
+# Worker proxies app.<apex> to the new service's run.app host, which is '-zf' like the old forwarder's and differs
+# only by its hash. The token secret lives beside the API, in the new project's region (DEPLOYMENT.md §6i C1).
+run "the_worker_forwards_to_the_me_west1_service_not_the_old_zf_host" {
+  command = plan
+
+  variables {
+    project_id = "mtb3a-production-il"
+    region     = "me-west1"
+    hosts_file = "../../../config/fixtures/hosts.me-west1.json"
+  }
+
+  assert {
+    condition     = one([for b in cloudflare_workers_script.front_door[0].bindings : b.text if b.name == "UPSTREAM_ORIGIN" && b.type == "plain_text"]) == "https://api-r8wn3qx6tb-zf.a.run.app"
+    error_message = "The Worker's UPSTREAM_ORIGIN is the new me-west1 service (legacy.portalUpstream), not the old '-zf' forwarder host."
+  }
+
+  assert {
+    condition     = one(google_secret_manager_secret.front_door_token[0].replication[0].user_managed[0].replicas[*].location) == "me-west1" && google_secret_manager_secret.front_door_token[0].project == "mtb3a-production-il"
+    error_message = "The front-door token secret is created in the Tel Aviv project, replicated in me-west1."
+  }
+}

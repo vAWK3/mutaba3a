@@ -15,6 +15,9 @@ export const CONSENT_PERMISSIONS = ['notifications'] as const;
 /** Basel 2026-12-03: each list on a consent screen holds 3 to 4 items, never a paragraph. */
 export const CONSENT_LIST_MIN = 3;
 export const CONSENT_LIST_MAX = 4;
+/** MUT-1253: plain points (an agreement's short sentences, no ✓/✕), 1 to 4 of them. */
+export const CONSENT_POINTS_MIN = 1;
+export const CONSENT_POINTS_MAX = 4;
 
 export type ConsentScope = (typeof CONSENT_SCOPES)[number];
 export type ConsentSurface = (typeof CONSENT_SURFACES)[number];
@@ -24,12 +27,19 @@ export interface ConsentEntry extends ConsentRuleEntry {
   readonly scope: ConsentScope;
   readonly permission?: (typeof CONSENT_PERMISSIONS)[number];
   readonly surfaces: readonly ConsentSurface[];
-  readonly illustration: string;
-  readonly motif: string;
+  /** The picture above the title; none for a text-only ask (MUT-1253). */
+  readonly illustration?: string;
+  /** The small picture beside the ✕ list. */
+  readonly motif?: string;
+  /**
+   * The ask's string ids. Either the two data lists (`taken` ✓ / `notTaken` ✕, together, 3 to 4 each), or plain
+   * `points` (MUT-1253: 1 to 4 short sentences, for an agreement rather than a data ask), or both.
+   */
   readonly strings: {
     readonly title: string;
-    readonly taken: readonly string[];
-    readonly notTaken: readonly string[];
+    readonly taken?: readonly string[];
+    readonly notTaken?: readonly string[];
+    readonly points?: readonly string[];
     readonly accept: string;
     readonly decline: string;
   };
@@ -45,6 +55,7 @@ const STRING_ID = /^[a-z][A-Za-z0-9]*(\.[a-z][A-Za-z0-9]*)+$/;
 const ASSET_KEY = /^[a-z][a-z0-9_]*$/;
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const ENTRY_KEYS = ['id', 'version', 'history', 'scope', 'permission', 'surfaces', 'illustration', 'motif', 'strings', 'reask'];
+const STRING_KEYS = ['title', 'taken', 'notTaken', 'points', 'accept', 'decline'];
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -80,7 +91,7 @@ export function catalogProblems(raw: unknown): string[] {
       problems.push(`${at}: surfaces must be distinct ios, android or portal`);
     }
     if (entry.scope === 'device' && Array.isArray(entry.surfaces) && entry.surfaces.includes('portal')) problems.push(`${at}: a device-scope ask has no portal surface`);
-    for (const key of ['illustration', 'motif'] as const) if (typeof entry[key] !== 'string' || !ASSET_KEY.test(entry[key] as string)) problems.push(`${at}: ${key} must be an asset key`);
+    for (const key of ['illustration', 'motif'] as const) if (entry[key] !== undefined && (typeof entry[key] !== 'string' || !ASSET_KEY.test(entry[key] as string))) problems.push(`${at}: ${key} must be an asset key`);
     problems.push(...stringProblems(at, entry.strings, stringIds));
     const reask = entry.reask;
     if (!isRecord(reask) || reask.accepted !== 'never' || (reask.declinedOlderVersion !== 'once' && reask.declinedOlderVersion !== 'never') || Object.keys(reask).length !== 2) {
@@ -98,13 +109,19 @@ function stringProblems(at: string, strings: unknown, seen: Set<string>): string
     else if (seen.has(value)) problems.push(`${at}: strings.${name} repeats ${value}`);
     else seen.add(value);
   };
-  if (Object.keys(strings).sort().join() !== 'accept,decline,notTaken,taken,title') problems.push(`${at}: strings must be exactly title, taken, notTaken, accept, decline`);
+  const list = (name: string, min: number, max: number) => {
+    const items = strings[name];
+    if (!Array.isArray(items) || items.length < min || items.length > max) problems.push(`${at}: strings.${name} must hold ${min} to ${max} items`);
+    else items.forEach((item, i) => one(`${name}[${i}]`, item));
+  };
+  for (const key of Object.keys(strings)) if (!STRING_KEYS.includes(key)) problems.push(`${at}: unknown string key ${key}`);
+  const lists = strings.taken !== undefined || strings.notTaken !== undefined;
+  if (lists && (strings.taken === undefined || strings.notTaken === undefined)) problems.push(`${at}: strings.taken and strings.notTaken go together`);
+  if (!lists && strings.points === undefined) problems.push(`${at}: strings needs points or the taken and notTaken lists`);
   one('title', strings.title);
-  for (const list of ['taken', 'notTaken'] as const) {
-    const items = strings[list];
-    if (!Array.isArray(items) || items.length < CONSENT_LIST_MIN || items.length > CONSENT_LIST_MAX) problems.push(`${at}: strings.${list} must hold ${CONSENT_LIST_MIN} to ${CONSENT_LIST_MAX} items`);
-    else items.forEach((item, i) => one(`${list}[${i}]`, item));
-  }
+  if (strings.taken !== undefined) list('taken', CONSENT_LIST_MIN, CONSENT_LIST_MAX);
+  if (strings.notTaken !== undefined) list('notTaken', CONSENT_LIST_MIN, CONSENT_LIST_MAX);
+  if (strings.points !== undefined) list('points', CONSENT_POINTS_MIN, CONSENT_POINTS_MAX);
   one('accept', strings.accept);
   one('decline', strings.decline);
   return problems;

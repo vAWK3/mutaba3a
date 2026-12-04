@@ -227,7 +227,7 @@ describe('restore-drill.sh', { timeout: 30_000 }, () => {
     let dir: string;
     let calls: string;
 
-    function setUp() {
+    function setUp(config?: Record<string, unknown>) {
       dir = mkdtempSync(join(tmpdir(), 'restore-drill-env-'));
       calls = join(dir, 'calls.log');
       writeFileSync(
@@ -242,13 +242,13 @@ describe('restore-drill.sh', { timeout: 30_000 }, () => {
       writeFileSync(join(dir, 'adc.json'), '{}');
       writeFileSync(
         join(dir, 'gcp.json'),
-        JSON.stringify({ production: { project: 'new-project', legacyProject: 'old-project', cutover: 'done' } }),
+        JSON.stringify({ production: config ?? { project: 'new-project', legacyProject: 'old-project', cutover: 'done' } }),
       );
     }
 
     /** `deployEnv`: that deploy.env's lines; `$ADC` in it, or in env, is a credentials file that exists. */
-    function run(opts: { env?: Record<string, string>; deployEnv?: string }, ...args: string[]) {
-      setUp();
+    function run(opts: { env?: Record<string, string>; deployEnv?: string; config?: Record<string, unknown> }, ...args: string[]) {
+      setUp(opts.config);
       const adc = join(dir, 'adc.json');
       const env: Record<string, string> = {
         PATH: `${dir}:${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
@@ -320,6 +320,29 @@ describe('restore-drill.sh', { timeout: 30_000 }, () => {
     it('drills the old project with LEGACY_STACK=1 (the 14-day overlap)', () => {
       const r = run({ env: { LEGACY_STACK: '1' } }, '--project', 'old-project', '--dry-run');
       expect(r.status, r.err).toBe(0);
+    });
+
+    /** MUT-1119: the me-west1 move's previous project, from config/gcp.json's legacy list. */
+    const TWO = (cutover: string) => ({
+      project: 'new-project',
+      cutover,
+      legacy: [
+        { project: 'fwd-project', role: 'forwarder' },
+        { project: 'prev-project', role: 'previous' },
+      ],
+    });
+
+    it('MUT-1119: the previous project needs PREVIOUS_STACK=1 once the move is done; LEGACY_STACK=1 doesn\'t reach it', () => {
+      expect(run({ config: TWO('done') }, '--project', 'prev-project', '--dry-run').err).toMatch(/prev-project is MTB3A's old project.*set PREVIOUS_STACK=1/);
+      expect(run({ config: TWO('done'), env: { LEGACY_STACK: '1' } }, '--project', 'prev-project', '--dry-run').status).not.toBe(0);
+      const ok = run({ config: TWO('done'), env: { PREVIOUS_STACK: '1' } }, '--project', 'prev-project', '--dry-run');
+      expect(ok.status, ok.err).toBe(0);
+    });
+
+    it('MUT-1119: while the move is pending its source (the previous project) still serves, so it may be drilled; the forwarder may not', () => {
+      const ok = run({ config: TWO('pending') }, '--project', 'prev-project', '--dry-run');
+      expect(ok.status, ok.err).toBe(0);
+      expect(run({ config: TWO('pending') }, '--project', 'fwd-project', '--dry-run').err).toMatch(/set LEGACY_STACK=1/);
     });
 
     it('still tears down drill instances in the old project', () => {

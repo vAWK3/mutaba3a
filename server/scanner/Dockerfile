@@ -8,8 +8,9 @@
 
 FROM clamav/clamav:1.4 AS runtime
 USER root
+# MUT-1252: cvdupdate imports pkg_resources, which Python 3.14's pip no longer brings; setuptools 81 drops it too.
 RUN apk add --no-cache nodejs python3 py3-pip \
- && pip install --no-cache-dir --break-system-packages cvdupdate==1.1.1
+ && pip install --no-cache-dir --break-system-packages cvdupdate==1.1.1 "setuptools<81"
 WORKDIR /app
 COPY package.json ./
 COPY src ./src
@@ -25,6 +26,8 @@ FROM runtime AS test
 COPY test ./test
 USER root
 # Unit tests (framing, replies), then the engine itself: a cold clamd on the CDN's signatures must call EICAR infected.
-RUN node --test \
+# `cvd --help` imports cvdupdate, so a missing module (MUT-1252) fails the build instead of the mirror job.
+RUN cvd --help >/dev/null \
+ && node --test \
  && (freshclam --quiet --datadir=/var/lib/clamav || true)
 USER clamav

@@ -84,6 +84,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'pilot-end-d1': PILOT_END_SAMPLE,
   'pilot-end-end': PILOT_END_SAMPLE,
   'pilot-end-grace-over': PILOT_END_SAMPLE,
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: LINK },
   'receipt-email-no-plan': { plansLink: LINK },

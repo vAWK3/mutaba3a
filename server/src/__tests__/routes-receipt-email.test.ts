@@ -142,7 +142,7 @@ describe('MUT-1072 GET /v1/receipt-email', () => {
   it('the address, the cap of the payer’s plan (Solo 50) and no senders until the account email is verified', async () => {
     const h = harness({ emailReceipts: ON });
     const p = await signedIn(h, 'SOLO');
-    expect(await view(h, p.token)).toMatchObject({ address: 'receipts@mtb3a.com', senders: [], maxSenders: 10, available: true, month: { used: 0, cap: 50 }, lastReceivedAt: null, gmailConfirmations: [], introSeen: false });
+    expect(await view(h, p.token)).toMatchObject({ address: 'receipts@inbox.mtb3a.com', senders: [], maxSenders: 10, available: true, month: { used: 0, cap: 50 }, lastReceivedAt: null, gmailConfirmations: [], introSeen: false });
   });
 
   it('Business 200, Firm 1000; Starter (no plan) is not available, cap 0', async () => {
@@ -248,7 +248,7 @@ describe('MUT-1072 adding and confirming', () => {
   it('refuses disposable and our own addresses (422 SENDER_ADDRESS_REFUSED)', async () => {
     const h = harness({ emailReceipts: ON });
     const p = await signedIn(h);
-    for (const email of ['receipts@mtb3a.com', 'someone@mailinator.com']) {
+    for (const email of ['receipts@inbox.mtb3a.com', 'receipts@mtb3a.com', 'info@mtb3a.com', 'someone@mailinator.com']) {
       const res = await add(h, p.token, { email, profileId: p.organizationId });
       expect(res.status).toBe(422);
       expect((await read(res)).error.code).toBe('SENDER_ADDRESS_REFUSED');

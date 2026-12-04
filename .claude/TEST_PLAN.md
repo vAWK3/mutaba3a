@@ -347,6 +347,30 @@ MUT-462 (billing grants, feature flags, firm requests, server + portal):
 | Terraform | `frontdoor/tests/frontdoor.tftest.hcl` | the Worker forwards to a run.app host in another region; the token secret's replica is var.region |
 | Manual | DEPLOYMENT.md §6d C0, C2 | AC4: C0 runs with `--account=` and a throwaway `CLOUDSDK_CONFIG`, no machine-wide change; AC5: the cross-region restore (me-west1 → europe-west1) in the rehearsal, its time in pilot runbook §10 (Basel, real GCP) |
 
+**MUT-1119 (2026-12-04, ADR-433): the Tel Aviv stack and the legacy list.** Offline, no credentials (providers mocked).
+
+| Kind | File | What |
+|---|---|---|
+| Terraform | `tests/region_me_west1.tftest.hcl` | With `production-il.tfvars.example`'s values and every switch that adds a located resource: the database and `backup_configuration.location`, every bucket, every secret's one replica, every Scheduler job, the API/OCR/scanner services and bindings, the OCR subnet, the Cloud Tasks queue, Artifact Registry, the auth-log bucket and the KMS key ring are all me-west1; the only other location is receipt AI's Vertex `eu`; a new HSM signing key with no signer env; closed and paused |
+| Terraform | `frontdoor/tests/frontdoor.tftest.hcl` | The Worker proxies to the me-west1 service (`-zf`, another hash than the old forwarder's); the token secret in `mtb3a-production-il`, replica me-west1 |
+| Script | `server/src/scripts/__tests__/legacy-stack.test.ts` | `gcp_stacks` (list, MUT-487 keys read as the forwarder, refuses a role or project named twice), `gcp_role_of`, `gcp_legacy_of`, `gcp_region_of` per entry; while pending the source is the previous project (`PREVIOUS_STACK=1`); `resolve_stack_flags`; `previous.tfvars` made from `production.tfvars`; deploy.sh pending → previous in europe-west1, done → `mtb3a-production-il` in me-west1 |
+| Script | `server/src/scripts/__tests__/release-guard.test.ts` | Two legacy entries: each flag reaches its own project only, neither the live one, both refused; each entry's region; the repo's config is the list |
+| Script | `server/src/scripts/__tests__/project-move.test.ts`, `restore-drill.test.ts` | `previous.tfvars` and its region per entry; no move between two old projects; the previous project keeps its own forwarder token and `forward` from it is refused (MUT-1212); drills need `PREVIOUS_STACK=1` once done |
+| Script | `server/src/scripts/__tests__/infra-region.test.ts` | The example and the tftest carry the same values; no Cloud Run domain mapping; no `google_vertex_ai_*` resource (no request-response logging); `ai_location = "eu"` cites ADR-433 |
+| Unit | `scripts/__tests__/makefile-gcp.test.ts`, `hosts.test.ts` | make: each entry's region, pending → `PREVIOUS_STACK=1`, either flag turns the default off; two `-zf` hosts kept apart |
+
+**MUT-1212 (2026-12-04, ADR-433): the me-west1 move's tooling.** Offline: every CLI faked, providers mocked.
+
+| Kind | File | What |
+|---|---|---|
+| Script | `server/src/scripts/__tests__/project-move-il.test.ts` | `mtb3a-production` → `mtb3a-production-il` and back, each call in its project's region: pre-check read-only with the counts table (AC3); `secrets` carries 8 generated secrets + the previous project's `forwarder_token[0]`, stops on a replaced seal key (AC2); rehearse: cross-region restore, both object buckets, carried keys compared by digest (AC5); verify stops on a differing pepper or a missing object; freeze stamps and open records the window (AC8); open refuses to switch signing off; `signing` writes the interim cert for the me-west1 HSM key, refuses a disabled key and the rollback direction (AC4); `auth-log` archives 365 days; `forward` from the previous project (full stack, `previous_stack`) and the forwarder project's repoint, both refused on differing tokens; `malafat-url` no-op / set through a pipe (AC6); rollback freeze, copy `--rollback`, open `--rollback` |
+| Script | `server/src/scripts/__tests__/project-move.test.ts`, `legacy-stack.test.ts` | MUT-487's pair with the 8 secrets; `previous.tfvars` gets `previous_stack = true` |
+| Script | `server/src/scripts/__tests__/move-config.test.ts` | `move-config.sh` c0 / c3 (+ hosts `portalUpstream`) / rollback / cleanup, refusing the wrong stage; where releases go at each stage (AC6, AC8) |
+| Unit | `server/src/scripts/__tests__/move-notice.test.ts`, `src/email/__tests__/templates*.test.ts` | The move email: dry run by default, refuses unapproved words and a send without `--yes`, one key per person, stops at the day's cap; the draft in ar/en/he (AC7) |
+| Unit | `server/src/scripts/__tests__/signing-check.test.ts` | `signing:check`: a signed PDF intact with its signer; a changed or unsigned one not (AC4) |
+| Terraform | `tests/project_move.tftest.hcl`, `tests/region_me_west1.tftest.hcl` | `previous_stack` + `legacy_forwarder`: forwarder entrypoint, own account, the generated token and the database kept; both old roles refused; the auth-log archive bucket in me-west1 |
+| Manual | DEPLOYMENT.md §6i C2–C5 | Basel, real GCP: rehearsal timing, cutover, evidence (not run by the build) |
+
 ## Current Test Coverage
 
 ### MTB3A name (MUT-402, added 2026-10-23)
@@ -5656,3 +5680,32 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-1080 — receipts by email switchable through Terraform (2026-12-03, run: terraform test, read-only production plan)
 - `server/infrastructure/terraform/tests/email_receipts.tftest.hcl` (5): off by default (no env, no job, the HMAC secret exists under its production name); on (EMAIL_RECEIPTS once, INBOUND_HMAC_SECRET from Secret Manager once, READ_QUEUE/API_ORIGIN/READ_INVOKER_SA present, the job at 00:10 Jerusalem with the job token); stage 3 and the auto-forward kill switch; `email_receipts` refused without `server_ocr_enabled`; `email_receipts_all_paid` refused without `email_receipts`.
 - Read-only `terraform plan` on `mtb3a-production` (no lock): on adds the secret, its version and accessor, the job, and the two env names on the API; off adds only the secret.
+
+- **MUT-1215 (pilot-end follow-ups):** `billing/__tests__/pilot-end-push.test.ts` (push stages, recipients, opt-out, quiet hours, no-device retry, stop rules), shared recap and seen-flag cases in `__tests__/billing-pilot-recap.test.ts` and `billing-pilot-end.test.ts`, the store contract (memory + Prisma) for `markPilotDroppedSeen`, and the contract pin 2.36.0. Server only: no QA flow.
+## MUT-1237 — the reminders' notifications ask in the consent catalog (2026-12-04)
+- `server/src/consent/__tests__/catalog.test.ts`: `notifications_reminders` v1 is device scope, permission `notifications`, ios/android, `consent_notifications` art, `reminders.*` strings, reask never.
+- `server/src/consent/__tests__/view.test.ts`: 422 on the portal surface; taken on android; two operator rows (v1 ios, android).
+- `server/src/__tests__/routes-consents.test.ts`: 202 `{id, counted}`, anonymous counts under its own id, nothing stored about the person, 422 on the portal; the operator table has 10 rows.
+- `scripts/__tests__/consent-catalog.test.ts`: catalog 1.1.0 pinned (the phone's copy, `assets/consent/catalog.json`, carries the same sha256 in `consent_catalog_test.dart`).
+- Phone: `test/presentation/reminders/reminder_ask_test.dart`; release-qa `ios.reminders.permission` (`integration_test/qa/reminders_permission_*`).
+## MUT-1251 — the operator's test push (2026-12-04, run: memory store, targeted files only)
+- `server/src/push/__tests__/push.test.ts`: kind `test` copy in ar, en, he; `sendTest` answers per phone (sent, failed with FCM's code, `token_gone`, `SEND_ERROR` when the sender throws), deletes only the gone token, never returns a token; no phone = empty list; `DISABLED_PUSH.sendTest` sends nothing. `FcmPushSender` answers `{ outcome, errorCode }`: `UNREGISTERED` from the FcmError detail, `PERMISSION_DENIED` from the Google status, `HTTP_<status>` for a body without one, `ACCESS_TOKEN_UNAVAILABLE` when Google gives no token.
+- `server/src/__tests__/routes-push-test-mut1251.test.ts` (5): 401 without the admin token, with a wrong one, and with a person's own session; 404 unknown user; 404 `NO_PUSH_DEVICE`; 409 `PUSH_DISABLED`; an approved accountant's three phones (sent / `PERMISSION_DENIED` / `UNREGISTERED` deleted), localised Arabic copy and `data.kind = test`, no token in the body, one `user.push_tested` audit row {sent, failed, removed}; an owner reached the same way in English.
+- `server/src/scripts/__tests__/users-cli.test.ts`: `push-test <email>` prints one line per phone with the code and its meaning and never a token; no email, no phone (404) and push off (409) exit 1; a stray bare argument on any other command exits 2.
+- Not run until the release queue frees: server typecheck, lint, the full server suite; the Postgres contract suite is unchanged (no store change).
+
+## MUT-1253 — the AI reading agreement (consent `receipt_ai`) before AI receipt reading turns on (2026-12-04)
+- `server/src/consent/__tests__/catalog.test.ts`: `receipt_ai` v1 (person; ios, android, portal; `receiptAi.*` title, three points, accept, decline; no art); plain `points` instead of or beside the lists; `taken`/`notTaken` go together; something to read; 1–4 points; unknown string key; optional art and motif.
+- `server/src/consent/__tests__/view.test.ts`: `consentStatesOf` lists `receipt_ai` after `usage_analytics`; three operator rows; `acceptedCurrent` is a yes under the current version only (a no, another consent, an unknown id, an older version's yes are not).
+- `server/src/__tests__/routes-consents.test.ts`: `receipt_ai` in GET /v1/me/consents and /v1/me; a yes kept with the account (version, source, surface, time); the operator table has 13 rows.
+- `server/src/__tests__/receipt-ai-opt-in.test.ts`: 409 AI_AGREEMENT_REQUIRED without an answer (nothing recorded, no audit) and after a no; from the offer too, with no read and no backfill claimed until the yes, then `readFirst` and the backfill run; turning off never needs it; no plan stays 403 PLAN_REQUIRED. The other opt-in tests agree first.
+- `server/src/__tests__/routes-receipt-ai-read.test.ts`: the readFirst/backfill flow agrees first.
+- `scripts/__tests__/consent-catalog.test.ts`: catalog 1.2.0 pinned (phone `consent_catalog_test.dart` carries the same sha256); lists 3–4, points ≤ 4, something to read, ids unique.
+- `src/hosted/components/__tests__/ReceiptAiSwitchRow.test.tsx`: agreed → on without the sheet; never agreed → the sheet with the three points, Agree records `settings` then turns on and caches the yes; Not now sends nothing; off never asks; a 409 AI_AGREEMENT_REQUIRED reopens the sheet; a failed agreement says so and stays off; Arabic sheet; Hebrew strings verbatim.
+- `src/hosted/pages/__tests__/Receipts.test.tsx`: the offer's Read asks first, Agree records `prompt` then reads `readFirst`; the sheet's Not now sends nothing and keeps the offer.
+- Release-QA (portal, stubbed API): `portal.receipts.ai-agreement`, `ai-agreement-not-now`, `ai-turn-off` (new); `ai-opt-in-fills` and `ai-switch` seed an agreed person. All five passed once (Playwright, 1 worker, 2026-12-04).
+## MUT-1257 — receipts by email at receipts@inbox.mtb3a.com (2026-12-04, run: memory store)
+- `server/src/receipt-email/__tests__/senders.test.ts`: `RECEIPTS_ADDRESS` is the inbox address; `isOwnAddress` still refuses the apex (`info@mtb3a.com`, the old `receipts@mtb3a.com`) and every subdomain, not a look-alike host.
+- `server/src/email/inbound/__tests__/attribute.test.ts` "MUT-1257": every synthetic fixture's envelope is the new address; a direct forward (signed To names it) and a Gmail auto-forward (`+caf_=receipts=inbox.mtb3a.com`) file; an envelope to the old address is REFUSED (`not_our_address`), a signed To naming only the old address is NOT_ADDRESSED (`manual-gmail-old-address`), a Gmail filter to the old address is REFUSED (`caf_target_mismatch`, `gmail-filter-forward-old-address`); Gmail's confirmation is kept only for the new address.
+- Route tests (`routes-receipt-email*.test.ts`) deliver to the new address; `GET /v1/receipt-email` answers it; adding the old address or `info@mtb3a.com` as a sender is 422 `SENDER_ADDRESS_REFUSED`.
+- Worker `inbound-mail.test.mjs` (node --test) and the portal tests that show and copy the address use the new one.

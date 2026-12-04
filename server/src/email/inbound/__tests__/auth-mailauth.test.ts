@@ -11,7 +11,7 @@ const strong = rsa(2048);
 const weak = rsa(512);
 
 const body = 'Hello\r\nTotal 40.00\r\n';
-const mail = `From: Alice <alice@shop.example>\r\nTo: receipts@mtb3a.com\r\nSubject: receipt\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <m1@x>\r\n\r\n${body}`;
+const mail = `From: Alice <alice@shop.example>\r\nTo: receipts@inbox.mtb3a.com\r\nSubject: receipt\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <m1@x>\r\n\r\n${body}`;
 
 const keyRecord = (der: Buffer) => `v=DKIM1; k=rsa; p=${der.toString('base64')}`;
 const dnsFor = (selector: string, der: Buffer): ResolveTxt => async (name) => {

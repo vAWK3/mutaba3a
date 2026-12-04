@@ -489,8 +489,14 @@ variable "legacy_stack" {
   default     = false
 }
 
+variable "previous_stack" {
+  description = "MUT-1212 (ADR-433): this is the project a move left (mtb3a-production after the Tel Aviv move, ADR-433), applied with PREVIOUS_STACK=1 and previous.tfvars. Unlike legacy_stack it stays a full stack: it keeps generating its forwarder token (project-move.sh secrets carried the same value into the new project), its database, buckets and keys stay for the rollback; only the forwarder's own service account is added, so legacy_forwarder can turn it into a forwarder. false (default)."
+  type        = bool
+  default     = false
+}
+
 variable "legacy_forwarder" {
-  description = "MUT-487 (D6/D7, AM4): runs the service as the legacy run.app forwarder (server/src/forwarder.ts) to forward_to: no database mount, no secrets but the forwarder token, its own service account, every Scheduler job paused. Only with legacy_stack. MUT-521 retires it."
+  description = "MUT-487 (D6/D7, AM4): runs the service as the legacy run.app forwarder (server/src/forwarder.ts) to forward_to: no database mount, no secrets but the forwarder token, its own service account, every Scheduler job paused. Only with legacy_stack or previous_stack (MUT-1212). MUT-521 retires it."
   type        = bool
   default     = false
 }
@@ -698,6 +704,12 @@ variable "payroll" {
   default     = false
 }
 
+variable "reminders" {
+  description = "MUT-603 (epic MUT-601, ADR-383): sets REMINDERS_ENABLED=true: period-status answers reminderDefaults.flags.reminders true, so the portal shows the period card and the phone plans its reminders. false (default) = the apps plan none. Needs the privacy policy (MUT-616) live on the website."
+  type        = bool
+  default     = false
+}
+
 variable "daily_checkin" {
   description = "MUT-1002 (ADR-385): sets DAILY_CHECKIN_ENABLED=true: the apps offer the opt-in daily expense check-in and the 15-minute sweep (POST /jobs/v1/daily-checkin/sweep) sends it. false (default) = the sweep answers 404. Turn on only after the privacy policy (MUT-616) is approved; needs the MUT-1002 migration applied, push (fcm_project_id) for the push channel and MUT-615 for the mail channel."
   type        = bool
@@ -705,7 +717,7 @@ variable "daily_checkin" {
 }
 
 variable "email_receipts" {
-  description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, Email Routing rule and apex MX/SPF are live (docs/operations/before-release.md, MUT-1080)."
+  description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, the Email Routing rule and the MX/SPF of the inbox subdomain (receipts@inbox.<apex>, MUT-1257; never the apex's, which are Microsoft 365's) are live (docs/operations/before-release.md, MUT-1080)."
   type        = bool
   default     = false
 }
@@ -776,3 +788,9 @@ variable "software_house_name" {
   }
 }
 
+
+variable "auth_log_archive" {
+  description = "MUT-1212 (ADR-433): creates the auth-log archive bucket (auth_log.tf) that project-move.sh auth-log fills with the previous project's last 365 days of authentication events at the Tel Aviv move. true on the project the move lands in (production-il.tfvars.example); false (default) elsewhere."
+  type        = bool
+  default     = false
+}
