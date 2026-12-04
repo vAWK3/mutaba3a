@@ -49,7 +49,7 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
       path: '/v1/operator/moments',
       tags: ['Operator'],
       summary: 'Every moment in the catalog with its switch and its last 30 days (MUT-1224)',
-      description: 'Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.298.0-mut1224.',
+      description: 'Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.300.0-mut1224.',
       security: [{ session: [] }],
       responses: {
         200: { description: 'The moments', content: { 'application/json': { schema: OperatorMomentsResponseSchema } } },
@@ -93,7 +93,7 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
       summary: 'Turn one moment on or off on every surface, no release (MUT-1224)',
       description:
         'Off: the arbiter never returns it and GET /v1/me/moments/next lists it in `off`, on the phone and the portal, within 60 seconds. Idempotent: setting what it already is changes nothing (`changed: false`, no change row). ' +
-        'Each change is kept in the switch history with who and when. Needs the operator step-up. Additive since 1.298.0-mut1224.',
+        'Each change is kept in the switch history with who and when. Needs the operator step-up. Additive since 1.300.0-mut1224.',
       security: [{ session: [] }],
       request: { params: MomentIdParamSchema, body: { required: true, content: { 'application/json': { schema: OperatorMomentSwitchRequestSchema } } } },
       responses: {

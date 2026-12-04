@@ -63,7 +63,7 @@ async function verifiedSender(h: Harness, p: { token: string; organizationId: st
 }
 
 function deliver(h: Harness, raw: Buffer, envelope: { from: string; to?: string }, tamper: Partial<Record<keyof typeof INBOUND_HEADERS, string>> = {}) {
-  const env = { ts: String(h.clock.now.getTime()), from: envelope.from, to: envelope.to ?? 'receipts@mtb3a.com', size: String(raw.byteLength), messageIdHash: messageIdHashOf(`<${randomUUID()}@x>`) };
+  const env = { ts: String(h.clock.now.getTime()), from: envelope.from, to: envelope.to ?? 'receipts@inbox.mtb3a.com', size: String(raw.byteLength), messageIdHash: messageIdHashOf(`<${randomUUID()}@x>`) };
   const headers: Record<string, string> = {
     'content-type': 'message/rfc822',
     [INBOUND_HEADERS.ts]: env.ts,

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "consents": [
     {
       "id": "usage_analytics",
@@ -33,6 +33,38 @@
         "notTaken": ["desk.notTaken1", "desk.notTaken2", "desk.notTaken3"],
         "accept": "desk.accept",
         "decline": "desk.decline"
+      },
+      "reask": { "accepted": "never", "declinedOlderVersion": "never" }
+    },
+    {
+      "id": "notifications_reminders",
+      "version": 1,
+      "history": [],
+      "scope": "device",
+      "permission": "notifications",
+      "surfaces": ["ios", "android"],
+      "illustration": "consent_notifications",
+      "motif": "consent_never",
+      "strings": {
+        "title": "reminders.title",
+        "taken": ["reminders.taken1", "reminders.taken2", "reminders.taken3"],
+        "notTaken": ["reminders.notTaken1", "reminders.notTaken2", "reminders.notTaken3"],
+        "accept": "reminders.accept",
+        "decline": "reminders.decline"
+      },
+      "reask": { "accepted": "never", "declinedOlderVersion": "never" }
+    },
+    {
+      "id": "receipt_ai",
+      "version": 1,
+      "history": [],
+      "scope": "person",
+      "surfaces": ["ios", "android", "portal"],
+      "strings": {
+        "title": "receiptAi.title",
+        "points": ["receiptAi.point1", "receiptAi.point2", "receiptAi.point3"],
+        "accept": "receiptAi.accept",
+        "decline": "receiptAi.decline"
       },
       "reask": { "accepted": "never", "declinedOlderVersion": "never" }
     }

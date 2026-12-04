@@ -21,7 +21,8 @@ COPY patches ./patches
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
-RUN npm run build && npm prune --omit=dev
+# tsc needs more than Node's default 2 GB heap for this codebase (api 0.26.0 ran out at 2 GB).
+RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build && npm prune --omit=dev
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production

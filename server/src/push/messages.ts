@@ -39,6 +39,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars) => PushCopy>> = {
     en: () => ({ title: EN_TITLE, body: 'New message from your accountant' }),
     he: () => ({ title: HE_TITLE, body: 'הודעה חדשה מרואה החשבון' }),
   },
+  // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
+  test: {
+    ar: () => ({ title: AR_TITLE, body: 'إشعار تجريبي' }),
+    en: () => ({ title: EN_TITLE, body: 'Test notification' }),
+    he: () => ({ title: HE_TITLE, body: 'התראת בדיקה' }),
+  },
   unclaimed_digest: {
     en: ({ waiting = 0, removingSoon = 0 }) => ({
       title: EN_TITLE,

@@ -12,9 +12,55 @@
 - Prisma: `moment_events`, `moment_switches`, `moment_switch_changes` (migration `20261206010000_mut1224_moments_ledger`); repositories `memory-moments.ts`, `prisma-moments.ts`; purge catalog and the daily usage prune (13 months); store guard classification.
 - Legacy writers: the prompts answer routes, the consent PUT and the daily check-in sweep write ledger rows; legacy `GET /v1/me/prompts/next` honours the budget under the engine.
 - ADR-383: answer `ignored` (any key; 3-day hide, a second ends it). `reminderPrefs.tipsLevel` (more|normal|fewer|off) with the legacy `tips` boolean mapped both ways.
-- Config: `MOMENTS_ENGINE`, `MOMENTS_INAPP_PER_WEEK/DAY`, `MOMENTS_PUSH_PER_WEEK/DAY`, `MOMENTS_ACCOUNTANT_SPENDS`, `MOMENTS_TIPS_*` (Basel's values, 2026-12-04). `/v1/me` names `moments` in features while the engine is on. API 1.298.0-mut1224.
-- Docs: `docs/moments/README.md`; ADR-441, ADR-442 (provisional numbers).
+- Config: `MOMENTS_ENGINE`, `MOMENTS_INAPP_PER_WEEK/DAY`, `MOMENTS_PUSH_PER_WEEK/DAY`, `MOMENTS_ACCOUNTANT_SPENDS`, `MOMENTS_TIPS_*` (Basel's values, 2026-12-04). `/v1/me` names `moments` in features while the engine is on. API 1.300.0-mut1224.
+- Docs: `docs/moments/README.md`; ADR-441, ADR-442.
 - Tests: `moments/__tests__/{budget,catalog,choose,tips-level,ignored-answer}.test.ts`, `__tests__/routes-moments-mut1224.test.ts`, `scripts/__tests__/moments-catalog.test.ts`.
+
+## 2026-12-04 — Scanner's signature mirror runs again (MUT-1252)
+**Why:** after api 0.26.0 the mirror job (`POST /update-mirror`) returned 500: `cvd update` failed with `ModuleNotFoundError: No module named 'pkg_resources'`. On the base image's Python 3.14, pip no longer installs setuptools, and cvdupdate 1.1.1 imports `pkg_resources`. The malware scan stays off until the mirror has signatures.
+- `server/scanner/Dockerfile`: installs `setuptools<81` (81 drops `pkg_resources`) next to `cvdupdate==1.1.1`. The test stage runs `cvd --help` first, so a missing module fails the image build.
+
+## 2026-12-04 — API image build gets a 4 GB heap for tsc
+**Why:** the api 0.26.0 image build ran out of memory in `npm run build` (tsc at Node's default ~2 GB heap).
+- `server/Dockerfile`: the builder's `npm run build` runs with `NODE_OPTIONS=--max-old-space-size=4096`.
+## 2026-12-04 — Operator test push: `npm run push:test -- <email>` (MUT-1251, API 1.298.0-mut1251, ADR-352 amendment)
+**Why:** push could not be checked end to end on demand: desk pushes go out only on digest days and reminders are planned on the phone. Basel wants to test push for accountants and owners alike.
+- `POST /admin/v1/users/{userId}/push-test` (admin token, like every /admin/ write): kind `test` through the real PushService to every live phone of the person, whatever their role. Answers `{ userId, sent, failed, removed, devices: [{ platform, environment, result: sent | failed | token_gone, errorCode? }] }`, never a token. 404 `NO_PUSH_DEVICE` («No phone registered»), 409 `PUSH_DISABLED` without `FCM_PROJECT_ID`. Audited `user.push_tested` {sent, failed, removed} on each of the person's profiles (hidden from API keys on /v1/audit, `SESSION_ONLY_ACTIONS`). No analytics.
+- `server/src/push/`: `PushSender.send` answers `{ outcome, errorCode? }` (FCM's FcmError `errorCode`, else its Google `status`, else `HTTP_<status>`; `ACCESS_TOKEN_UNAVAILABLE`; `SEND_ERROR` when the sender threw). `PushService.sendTest` shares the per-device send and gone-token cleanup with `notifyUser`. Kind `test` copy: «إشعار تجريبي» / “Test notification” / «התראת בדיקה» under متابعة / MTB3A.
+- `server/src/scripts/users.ts` `push-test <email>` (`npm run push:test`), one line per phone with the code's meaning (PERMISSION_DENIED = the FCM role grant is missing; UNREGISTERED = token deleted).
+- OpenAPI and `src/hosted/api/schema.d.ts` regenerated. Tests: `push.test.ts`, `routes-push-test-mut1251.test.ts`, `users-cli.test.ts`.
+
+## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
+**Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.
+- `server/infrastructure/terraform/variables.tf`, `main.tf`: `reminders` (bool, default false) sets `REMINDERS_ENABLED=true` on the API. Production sets `reminders = true`; `daily_checkin` stays off.
+## 2026-12-04 — AI receipt reading needs the person's agreement, through the consent engine (MUT-1253, epic MUT-1006)
+**Why:** Basel: before AI reading turns on, the person agrees, calmly, that AI can make mistakes, that they check each receipt, and that MTB3A answers for its service and servers, not for what the AI reads. The agreement is kept with the account; the server refuses an opt-in without it.
+- `server/src/consent/catalog.json` 1.2.0: `receipt_ai` v1 (person; ios, android, portal), strings `receiptAi.title`, `point1..3`, `accept`, `decline`, no art. `catalog.ts`: optional `points` (1–4) beside or instead of the `taken`/`notTaken` pair (which go together); `illustration` and `motif` optional. Pinned in `scripts/__tests__/consent-catalog.test.ts`.
+- `server/src/consent/view.ts` `acceptedCurrent`; `server/src/receipts/ai/opt-in.ts`: `PUT /v1/me/receipt-ai {on:true}` answers 409 `AI_AGREEMENT_REQUIRED` (new code, `errors.ts`, portal `serverErrorCodes.ts`) without a yes to the current `receipt_ai`, after the plan check and before `readFirst` and the first-time backfill; off never needs it. OpenAPI and `src/hosted/api/schema.d.ts` regenerated; API 1.299.0-mut1253.
+- Portal: `consent/ConsentAsk.tsx` renders plain points and only the parts an entry has, `over` lifts it above a drawer; `consent/useReceiptAiAgreement.tsx` asks before `ReceiptAiSwitchRow` (source settings) and `ReceiptAiOffer` (source prompt) turn on, records the yes, then turns on; "Not now" sends nothing; a 409 reopens it. The one-line `hosted.receiptAi.consent` (the processor) is gone from the row and the offer: the agreement's first point says it. Strings `hosted.consentAsk.receiptAi.*` in ar, en, he (the ticket's wording, approved).
+- QA: `qa/support/portalApi.ts` keeps the agreement (`receiptAi.agreed`) and refuses an opt-in without it; `qa/features/portal/receipts.yaml` + `qa/specs/portal/receipts.spec.ts`: `ai-agreement`, `ai-agreement-not-now`, `ai-turn-off`.
+- ADR-386 and ADR-371 amendments; `docs/consent/README.md` (points, agreements).
+
+## 2026-12-04 — Consent catalog 1.1.0: the reminders' notifications ask (MUT-1237, epic MUT-1110)
+**Why:** the phone's reminders ask (MUT-606) had its own sheet; every notifications ask should look and count the same as the desk's (`notifications_desk`, MUT-1114). Ships with phone 0.6.0; this API change must be live first. No migration.
+- `server/src/consent/catalog.json` 1.1.0: `notifications_reminders` v1, device scope, permission `notifications`, ios/android, `consent_notifications` art, strings `reminders.*`, reask never. Pinned in `scripts/__tests__/consent-catalog.test.ts` (sha256 068fa9a3…); the phone's copy is byte-identical.
+- `server/src/routes/consents.ts`: the PUT description names both device-scope asks (OpenAPI and `src/hosted/api/schema.d.ts` regenerated; description only, API version unchanged). The operator's consent table gains two rows (reminders v1 ios, android).
+- Tests: `catalog.test.ts`, `view.test.ts` (422 on portal, operator rows), `routes-consents.test.ts` (202 and anonymous counts under its own id, nothing stored about the person).
+## 2026-12-04 — MUT-1257: receipts by email move to receipts@inbox.mtb3a.com
+**Why:** `mtb3a.com`'s MX and SPF are Microsoft 365's; MUT-1080's runbook would have turned on Cloudflare Email Routing at the apex and stopped every @mtb3a.com mailbox receiving. Basel chose the subdomain `inbox` (ADR-390 amendment).
+- `server/src/receipt-email/senders.ts`: `RECEIPTS_ADDRESS = 'receipts@inbox.mtb3a.com'`. The envelope check, the signed To/Cc rule and Gmail's `+caf_=receipts=inbox.mtb3a.com` target all read it, so mail naming only the old address is REFUSED (`not_our_address`, `caf_target_mismatch`) or NOT_ADDRESSED. `isOwnAddress` keeps refusing the apex and every subdomain (`OWN_DOMAIN`), no longer derived from the address. Dev-inbound's envelope uses the constant.
+- Fixtures: the synthetic set regenerated for the new address (new keys and `dns.json`) with the spike generator, which now signs and writes UTF-8 bytes itself; two new fixtures (`manual-gmail-old-address`, `gmail-filter-forward-old-address`). Tests: a direct forward and a Gmail auto-forward to the new address file; the old address does not.
+- OpenAPI descriptions (webhook, job, `PUT /v1/receipt-email/enabled`) and `src/hosted/api/schema.d.ts` regenerated; no contract change. Prisma doc comment only (no migration).
+- Help page `forward-receipts-by-email` (ar, en, he), the accountant review packet, portal tests, `qa/support/receiptEmailApi.ts` and `qa/features/portal/email-receipts.yaml`: the new address.
+- Worker `inbound-mail.js` (no address check of its own; comment and tests), Terraform comment and `email_receipts` description, `docs/operations/before-release.md` MUT-1080: Email Routing on `inbox.mtb3a.com` only, with a warning never to touch the apex MX/SPF and `dig` checks for both. Privacy draft `docs/legal/drafts/privacy-receipts-by-email.md`: the address only (the live policy does not name it).
+
+## 2026-12-04 — API image build gets a 4 GB heap for tsc
+**Why:** the api 0.26.0 image build ran out of memory in `npm run build` (tsc at Node's default ~2 GB heap).
+- `server/Dockerfile`: the builder's `npm run build` runs with `NODE_OPTIONS=--max-old-space-size=4096`.
+
+## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
+**Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.
+- `server/infrastructure/terraform/variables.tf`, `main.tf`: `reminders` (bool, default false) sets `REMINDERS_ENABLED=true` on the API. Production sets `reminders = true`; `daily_checkin` stays off.
 
 ## 2026-12-04 — Section tab strips scroll sideways on a phone (MUT-1217)
 **Why:** interim release QA (`portal.approval.flow`, 4d7592953): with Statements and Needs receipt on, Spent's six tabs made the page 25 px wider than a 375 px phone in Arabic.

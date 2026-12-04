@@ -6,8 +6,14 @@
  * Kept free of Node-only imports: the memory store (which the portal's signed-out mode runs in the browser) imports it.
  */
 
-/** The one public address people forward to (ADR draft in spike-1068.md §8, D1). */
-export const RECEIPTS_ADDRESS = 'receipts@mtb3a.com';
+/**
+ * The one public address people forward to (ADR-390 and its MUT-1257 amendment). It lives on the `inbox` subdomain,
+ * where Cloudflare Email Routing runs: the apex mtb3a.com's mail is Microsoft 365's and must never be routed.
+ */
+export const RECEIPTS_ADDRESS = 'receipts@inbox.mtb3a.com';
+
+/** Our own domain: the apex and every subdomain of it (the inbox, notify. and Microsoft 365's mailboxes). */
+const OWN_DOMAIN = 'mtb3a.com';
 
 /** A verification link works for 72 hours (plan MUT-1072 AC9). */
 export const SENDER_VERIFY_TTL_MS = 72 * 3_600_000;
@@ -58,11 +64,10 @@ export function senderEmailKey(raw: string): string {
   return `${local}@${domain}`;
 }
 
-/** Never add the receipts address itself (a loop), nor any address on our own domain. */
+/** Never add the receipts address itself (a loop), nor any address on our own domain or its subdomains. */
 export function isOwnAddress(raw: string): boolean {
   const email = displaySenderEmail(raw);
-  const own = RECEIPTS_ADDRESS.slice(RECEIPTS_ADDRESS.indexOf('@') + 1);
-  return email.endsWith(`@${own}`) || email.endsWith(`.${own}`);
+  return email.endsWith(`@${OWN_DOMAIN}`) || email.endsWith(`.${OWN_DOMAIN}`);
 }
 
 export interface SenderStateInput {

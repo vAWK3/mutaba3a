@@ -3,7 +3,7 @@ import type { ReceiptEmail, ReceiptEmailArrival, ReceiptEmailSender } from '../.
 import { atSenderLimit, canRemove, canResend, localDayOf, orderedSenders, stripViewOf } from '../receiptEmail';
 
 const email = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
-  address: 'receipts@mtb3a.com',
+  address: 'receipts@inbox.mtb3a.com',
   senders: [],
   maxSenders: 10,
   available: true,

@@ -10,8 +10,8 @@ import { allHeaders, bodyText, firstHeader, headerText, htmlToText, parseMime, t
  *   1. Gmail's forwarding confirmation (MUT-1088 stores it): From forwarding-noreply@google.com, DKIM d=google.com over
  *      From and Subject, DMARC pass, the requester a live sender, and a link on a Google host.
  *   2. Manual forward: one From, aligned DMARC pass, the From's key is a live sender, AND the aligned signature covers
- *      To or Cc naming receipts@mtb3a.com (stops a re-sent old signed mail; a Bcc-only forward does not file).
- *   3. Gmail automatic forward: the envelope `<user>+caf_=receipts=mtb3a.com@<domain>`, Cloudflare's SPF pass for that
+ *      To or Cc naming receipts@inbox.mtb3a.com (stops a re-sent old signed mail; a Bcc-only forward does not file).
+ *   3. Gmail automatic forward: the envelope `<user>+caf_=receipts=inbox.mtb3a.com@<domain>`, Cloudflare's SPF pass for that
  *      domain, a valid ARC chain whose latest seal is google.com, and `<user>@<domain>` a live sender. Identity from
  *      the envelope only, never X-Forwarded-For.
  *   4. Outlook Redirect and other unsigned forwarders: dropped (AUTO_UNATTRIBUTABLE).

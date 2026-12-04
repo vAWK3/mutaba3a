@@ -470,7 +470,7 @@ export interface AppDependencies {
    */
   emailReceipts?: EmailReceiptsConfig;
   /**
-   * MUT-1073 (ADR-390): the intake for receipts@mtb3a.com. Absent = the webhook and its jobs answer 503 (and 404 while
+   * MUT-1073 (ADR-390): the intake for receipts@inbox.mtb3a.com. Absent = the webhook and its jobs answer 503 (and 404 while
    * EMAIL_RECEIPTS is off). `secret` is INBOUND_HMAC_SECRET (the Worker's); `verifier` the task's Google OIDC check
    * (defaults to receiptReadVerifier: the same queue service account).
    */
@@ -641,7 +641,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.298.0-mut1224';
+export const API_VERSION = '1.300.0-mut1224';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1138,7 +1138,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
   // MUT-1061: the batch job, on the read queue's OIDC (404 while BOOKS_CHECK is off: the dark-launch table).
   app.route('/', booksCheckJobRoutes({ batch: booksCheckBatch, verifier: deps.receiptReadVerifier ?? null }));
-  // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.com's intake, on the unguarded store (a job acts for no principal).
+  // MUT-1073 (epic MUT-1067, ADR-390): receipts@inbox.mtb3a.com's intake, on the unguarded store (a job acts for no principal).
   // Always mounted, like the Resend webhook: unconfigured, the webhook and its jobs answer 503 (404 while the flag is off).
   const inbound = deps.inboundEmail ?? { secret: null, dispatcher: null, production: true };
   // MUT-1088: one box for the intake (seals) and GET /v1/receipt-email (opens).
@@ -1210,7 +1210,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? new SlidingWindowRateLimiter(PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
   app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment }));
   app.route('/', adminOAuthClientRoutes({ store, logger: deps.logger, issuer: sessions.portalOrigin ?? null, localHttp: deps.oauthClientLocalHttp ?? false }));
-  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts }));
+  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts, push: deps.push ?? DISABLED_PUSH }));
   // MUT-1151 (ADR-420): the incident register and the two-step coverage list.
   app.route('/', adminSecurityRoutes({ store, logger: deps.logger }));
   // MUT-367: the signup review queue (operator; the store guard refuses every principal, as for accountSetup).

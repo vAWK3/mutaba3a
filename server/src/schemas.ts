@@ -2559,6 +2559,20 @@ export const AdminHandoverResponseSchema = z
   .object({ organizationId: z.string().uuid(), fromUserId: z.string().uuid(), toUserId: z.string().uuid() })
   .openapi('AdminHandover');
 
+/** MUT-1251: the operator's test push, one row per live phone of the person; never a token. */
+export const PushTestDeviceSchema = z
+  .object({
+    platform: z.enum(['ios', 'android']),
+    environment: z.enum(['production', 'sandbox']),
+    result: z.enum(['sent', 'failed', 'token_gone']).openapi({ description: '`token_gone`: the platform refused the token for good; its row is deleted' }),
+    errorCode: z.string().optional().openapi({ description: 'FCM’s error code when not sent (UNREGISTERED, PERMISSION_DENIED, …); SEND_ERROR when FCM never answered, ACCESS_TOKEN_UNAVAILABLE when Google gave the API no token', example: 'PERMISSION_DENIED' }),
+  })
+  .openapi('PushTestDevice');
+
+export const AdminPushTestResponseSchema = z
+  .object({ userId: z.string().uuid(), sent: z.number().int(), failed: z.number().int(), removed: z.number().int(), devices: z.array(PushTestDeviceSchema) })
+  .openapi('AdminPushTest');
+
 export const EndOwnerInviteResponseSchema = z.object({ result: z.enum(['cancelled', 'dismissed']) }).openapi('EndOwnerInviteResult');
 
 export const OwnerInviteParamSchema = ProfileIdParamSchema.extend({ inviteId: z.string().uuid().openapi({ param: { name: 'inviteId', in: 'path' } }) });
@@ -7104,7 +7118,7 @@ export const UsagePruneSummarySchema = z
     accountantMessages: z.object({ sends: z.number().int(), deliveries: z.number().int() }).optional(),
     /** MUT-1094: files of receipts the books check deleted more than 30 days ago, removed now. Additive since 1.288.0-mut1094. */
     booksCheckReceiptFiles: z.number().int().optional(),
-    /** MUT-1224: moments ledger rows older than the same 13 months. Additive since 1.298.0-mut1224. */
+    /** MUT-1224: moments ledger rows older than the same 13 months. Additive since 1.300.0-mut1224. */
     momentEvents: z.number().int().optional(),
   })
   .openapi('UsagePruneSummary');
@@ -7316,7 +7330,7 @@ export const ReminderPrefsSchema = z
     tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). Since MUT-1224 it mirrors `tipsLevel !== off`.' }),
     tipsLevel: z.enum(['more', 'normal', 'fewer', 'off']).openapi({
       description:
-        'MUT-1224 (ADR-442): how many tips and offers you get, on every surface: more (2 a week), normal (1 a week), fewer (1 every 14 days) or off (none). A row from before reads tips:false as off and anything else as normal. Additive since 1.298.0-mut1224.',
+        'MUT-1224 (ADR-442): how many tips and offers you get, on every surface: more (2 a week), normal (1 a week), fewer (1 every 14 days) or off (none). A row from before reads tips:false as off and anything else as normal. Additive since 1.300.0-mut1224.',
     }),
   })
   .openapi('ReminderPrefs');
@@ -7327,7 +7341,7 @@ export const UpdateReminderPrefsRequestSchema = z
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
     tips: z.boolean().optional().openapi({ description: 'Old apps: true keeps the Tips level unless it is off (then normal); false is off. tipsLevel wins when both are sent.' }),
-    tipsLevel: z.enum(['more', 'normal', 'fewer', 'off']).optional().openapi({ description: 'MUT-1224. Additive since 1.298.0-mut1224.' }),
+    tipsLevel: z.enum(['more', 'normal', 'fewer', 'off']).optional().openapi({ description: 'MUT-1224. Additive since 1.300.0-mut1224.' }),
   })
   .strict()
   .openapi('UpdateReminderPrefsRequest', { description: 'Only the fields named change; a kind not named keeps its switch.' });
@@ -7825,7 +7839,7 @@ export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true)
 
 export const ReceiptEmailSchema = z
   .object({
-    /** Where to forward: receipts@mtb3a.com. */
+    /** Where to forward: receipts@inbox.mtb3a.com. */
     address: z.string(),
     /** Your addresses (and your accountant's for your profiles), oldest first. With `profileId`, only those pointing there. */
     senders: z.array(ReceiptEmailSenderSchema),
@@ -7837,7 +7851,7 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
     introSeen: z.boolean(),
-    /** MUT-1141: the account's switch. False: mail to receipts@mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
+    /** MUT-1141: the account's switch. False: mail to receipts@inbox.mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
     enabled: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
@@ -8168,7 +8182,7 @@ export const AccountantMessageDispatchSummarySchema = z
   })
   .openapi('AccountantMessageDispatchSummary');
 
-// ---- MUT-1224 (epic MUT-1222, ADR-441, ADR-442): the moments arbiter, ledger and switches. Additive since 1.298.0-mut1224.
+// ---- MUT-1224 (epic MUT-1222, ADR-441, ADR-442): the moments arbiter, ledger and switches. Additive since 1.300.0-mut1224.
 
 const MomentClassSchema = z.enum(['required', 'consent', 'service', 'accountant', 'celebration', 'discovery', 'commercial']);
 const MomentEventKindSchema = z.enum(['shown', 'answered', 'sent', 'opened', 'goal', 'suppressed']);

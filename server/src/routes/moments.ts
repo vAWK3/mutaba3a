@@ -105,7 +105,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         'Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. ' +
         '`entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. ' +
         '`allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. ' +
-        'With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.298.0-mut1224.',
+        'With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224.',
       security: PERSON,
       request: { query: MomentsNextQuerySchema },
       responses: {
@@ -203,7 +203,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         'Class and interrupting come from the catalog, not the client. `at` is the device time, clamped to the last 7 days and at most 5 minutes ahead. ' +
         'An `answered` event of an ADR-383 ask (`source.kind` prompt) also applies the answer to that ask, once (as POST /v1/me/prompts/{key}/answer or the profile one; a profile ask needs `profileId` of a profile you own). ' +
         '`ignored` hides a prompt ask 3 days (a second one ends it). `fewer_like_this` skips the moment’s group 30 days; `undo` within 10 seconds takes it back. Consent answers keep PUT /v1/me/consents, which writes its own rows. ' +
-        '422 for an unknown moment, an answer the ask does not take, or more than 8 meta keys; nothing is written then. Additive since 1.298.0-mut1224.',
+        '422 for an unknown moment, an answer the ask does not take, or more than 8 meta keys; nothing is written then. Additive since 1.300.0-mut1224.',
       security: PERSON,
       request: { body: { required: true, content: { 'application/json': { schema: MomentEventsRequestSchema } } } },
       responses: {
@@ -286,7 +286,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       summary: 'What the phone’s push planner may spend (MUT-1224, for MUT-1228)',
       description:
         'Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). ' +
-        'Additive since 1.298.0-mut1224.',
+        'Additive since 1.300.0-mut1224.',
       security: PERSON,
       request: { query: PushPlanQuerySchema },
       responses: {

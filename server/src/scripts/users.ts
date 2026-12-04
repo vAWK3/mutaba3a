@@ -36,6 +36,7 @@ import { FEATURES } from '../features.js';
  *   npm run feature:revoke -- --email nour@firm.ps --feature agent_access
  *   npm run feature:list   -- --feature agent_access                (who holds it now)
  *   npm run accountant:create -- --email dana@books.ps --name "Dana" --currency ILS --timezone Asia/Jerusalem [--create-limit 50 --lookup-limit 100]
+ *   npm run push:test -- dana@books.ps [--url "$URL"]          (MUT-1251: a test push to every phone of theirs, one line per phone)
  *
  * MUT-300 (ADR-099): `firm-enable` turns firm features on in place. An owned
  * Business profile stays its owner's, who becomes OWNER; an operator firm
@@ -61,7 +62,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
+const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -128,6 +129,7 @@ const USAGE = [
   '          (MUT-762: a new person, approved at once to create customers; prints the one-time setup link. Limits per UTC day, default 50 and 100)',
   '  attachments-scan-report   (MUT-56: npm run attachments:scan-report; stored files per malware-scan state: the proof every pilot file was scanned)',
   '  attachments-rescan --kind attachment|expense_receipt --id <uuid>   (a FAILED file goes back to PENDING; the sweep scans it within a minute)',
+  '  push-test <email>   (MUT-1251: one test push to every phone of theirs; prints one line per phone, never a token)',
   'MUTABA3A_ADMIN_TOKEN is read from the environment.',
 ].join('\n');
 
@@ -149,9 +151,12 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
     return 2;
   }
   let values: Record<string, string | boolean | undefined>;
+  let positionals: string[];
   try {
-    values = parseArgs({
+    ({ values, positionals } = parseArgs({
       args: rest,
+      // MUT-1251: `push-test <email>` takes the address bare; every other command refuses a stray argument below.
+      allowPositionals: true,
       options: {
         url: { type: 'string' },
         email: { type: 'string' },
@@ -185,9 +190,13 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         id: { type: 'string' },
         note: { type: 'string' },
       },
-    }).values;
+    }));
   } catch (e) {
     deps.err(`${(e as Error).message}\n${USAGE}`);
+    return 2;
+  }
+  if (positionals.length > (command === 'push-test' ? 1 : 0)) {
+    deps.err(`Unexpected argument: ${positionals.join(' ')}\n${USAGE}`);
     return 2;
   }
 
@@ -203,7 +212,7 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
       if (!value) throw new CliError(`--${name} is required`);
       return value;
     };
-    await COMMAND_HANDLERS[command]({ client, need, optional: text, flag: (name) => values[name] === true, out: deps.out });
+    await COMMAND_HANDLERS[command]({ client, need, optional: text, flag: (name) => values[name] === true, positional: positionals[0], out: deps.out });
     return 0;
   } catch (e) {
     if (!(e instanceof CliError)) throw e;
@@ -245,6 +254,8 @@ interface HandlerContext {
   need(name: string): string;
   optional(name: string): string | undefined;
   flag(name: string): boolean;
+  /** MUT-1251: the one bare argument a command may take (`push-test <email>`). */
+  positional: string | undefined;
   out(line: string): void;
 }
 
@@ -696,10 +707,50 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
   ...ATTACHMENT_HANDLERS,
   ...OPERATOR_HANDLERS,
   'accountant-create': accountantCreate,
+  'push-test': pushTest,
   'signup-reviews': signupReviews,
   'release-pending-signups': releasePendingSignups,
 };
 
+
+/** MUT-1251: what POST /admin/v1/users/{id}/push-test answers per phone; never a token. */
+interface PushTestDevice {
+  platform: string;
+  environment: string;
+  result: 'sent' | 'failed' | 'token_gone';
+  errorCode?: string;
+}
+
+/** MUT-1251: what an FCM error code means for the operator, for the codes a misconfiguration or a lost phone gives. */
+const PUSH_ERROR_HINTS: Readonly<Record<string, string>> = {
+  PERMISSION_DENIED: 'the API\'s service account lacks the FCM role on the Firebase project',
+  ACCESS_TOKEN_UNAVAILABLE: 'Google gave the API no access token: check its service account or FCM_SERVICE_ACCOUNT_JSON',
+  UNREGISTERED: 'the app was removed or its token rotated; the row is deleted',
+  SENDER_ID_MISMATCH: 'the phone registered with another Firebase project',
+  THIRD_PARTY_AUTH_ERROR: 'the APNs key in Firebase is missing or wrong',
+  INVALID_ARGUMENT: 'FCM refused the message or the token',
+  QUOTA_EXCEEDED: 'FCM\'s sending limit; try again later',
+  UNAVAILABLE: 'FCM is unavailable; try again',
+  INTERNAL: 'FCM failed; try again',
+  SEND_ERROR: 'FCM never answered (network or timeout)',
+};
+
+function describePushDevice(d: PushTestDevice): string {
+  const result = d.result === 'token_gone' ? 'token gone' : d.result;
+  const hint = d.errorCode ? PUSH_ERROR_HINTS[d.errorCode] : undefined;
+  return `  ${d.platform} ${d.environment}: ${result}${d.errorCode ? ` ${d.errorCode}` : ''}${hint ? ` (${hint})` : ''}`;
+}
+
+/** MUT-1251: `push:test <email>` (or --email): one test push to every phone of the person; one line per phone. */
+async function pushTest({ client, optional, positional, out }: HandlerContext): Promise<void> {
+  const email = positional ?? optional('email');
+  if (!email) throw new CliError('push-test needs the person\'s email: push:test -- <email>');
+  const user = await client.userByEmail(email);
+  const answer = await client.call<{ sent: number; failed: number; removed: number; devices: PushTestDevice[] }>('POST', `/admin/v1/users/${user.id}/push-test`);
+  out(`${user.email}: ${answer.devices.length} ${answer.devices.length === 1 ? 'phone' : 'phones'}`);
+  for (const d of answer.devices) out(describePushDevice(d));
+  out(`${answer.sent} sent, ${answer.failed} failed, ${answer.removed} removed`);
+}
 
 /** MUT-762: a whole number from 1 to 1000 (the server's own bound), or undefined when the flag is absent. */
 function dailyLimit(optional: HandlerContext['optional'], name: string): number | undefined {

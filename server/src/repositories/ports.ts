@@ -3643,7 +3643,7 @@ export interface LedgerStore {
   expenses: ExpenseRepository;
   expenseCategories: ExpenseCategoryRepository;
   expenseReceipts: ExpenseReceiptRepository;
-  /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com by verified senders. */
+  /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@inbox.mtb3a.com by verified senders. */
   inboundEmails: InboundEmailRepository;
   /** MUT-254: vendors per profile; session-only like expenses (store guard `expenses`). */
   vendors: VendorRepository;

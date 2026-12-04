@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import type { PushDelivery, PushOutcome, PushSender } from './ports.js';
+import type { PushDelivery, PushOutcome, PushSender, PushSendResult } from './ports.js';
 
 /**
  * MUT-780 (ADR-350): Firebase Cloud Messaging HTTP v1, for both platforms (FCM relays to APNs for iOS with the APNs
@@ -18,6 +18,8 @@ const DEFAULT_TOKEN_URI = 'https://oauth2.googleapis.com/token';
 const REQUEST_TIMEOUT_MS = 10_000;
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
 const ASSERTION_LIFETIME_S = 3600;
+/** MUT-1251: Google gave no access token (the metadata server or the key's exchange refused); FCM was never asked. */
+export const ACCESS_TOKEN_UNAVAILABLE = 'ACCESS_TOKEN_UNAVAILABLE';
 
 export interface ServiceAccount {
   clientEmail: string;
@@ -67,18 +69,19 @@ export class FcmPushSender implements PushSender {
     this.now = options.now ?? (() => new Date());
   }
 
-  async send(delivery: PushDelivery): Promise<PushOutcome> {
+  async send(delivery: PushDelivery): Promise<PushSendResult> {
     const accessToken = await this.accessToken();
-    if (!accessToken) return 'failed';
+    if (!accessToken) return { outcome: 'failed', errorCode: ACCESS_TOKEN_UNAVAILABLE };
     const response = await this.fetchImpl(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(this.options.projectId)}/messages:send`, {
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
       body: JSON.stringify({ message: fcmMessage(delivery) }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (response.ok) return 'sent';
+    if (response.ok) return { outcome: 'sent' };
     if (response.status === 401) this.cached = null;
-    return outcomeOfError(response.status, await response.text().catch(() => ''));
+    const text = await response.text().catch(() => '');
+    return { outcome: outcomeOfError(response.status, text), errorCode: fcmErrorCode(response.status, text) };
   }
 
   private async accessToken(): Promise<string | null> {
@@ -110,6 +113,23 @@ export function fcmMessage(delivery: PushDelivery): Record<string, unknown> {
     android: { priority: 'HIGH' },
     apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
   };
+}
+
+/**
+ * MUT-1251: FCM's own name for the error: the FcmError detail's `errorCode` (UNREGISTERED, SENDER_ID_MISMATCH, …), else
+ * the Google status (PERMISSION_DENIED when the API's account lacks the FCM role), else `HTTP_<status>`. FCM's error body
+ * names no token, and only this code leaves the sender.
+ */
+export function fcmErrorCode(status: number, text: string): string {
+  try {
+    const error = (JSON.parse(text) as { error?: { status?: unknown; details?: Array<{ errorCode?: unknown }> } }).error;
+    const detail = error?.details?.find((d) => typeof d.errorCode === 'string')?.errorCode;
+    if (typeof detail === 'string') return detail;
+    if (typeof error?.status === 'string') return error.status;
+  } catch {
+    // not JSON: a proxy's page
+  }
+  return `HTTP_${status}`;
 }
 
 /** UNREGISTERED (or a 404) means the token is gone for good. Anything else, a bad payload included, keeps the row. */
