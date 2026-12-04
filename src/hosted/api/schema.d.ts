@@ -7050,6 +7050,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients/messages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send yourself a test of a message
+         * @description MUT-1189. The message filled for one of your readable client books, delivered to you only: in your own From your accountant list, plus push with a phone, else email (unless you turned accountant mail off). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan's monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.296.0-mut1189.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MessageTestRequest"];
+                };
+            };
+            responses: {
+                /** @description The test was written; push or email follow within moments */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MessageTestResponse"];
+                    };
+                };
+                /** @description Not an accountant with an active client, not your template, not your client book, or accountant messages are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: 20 tests a day */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/messages/{id}": {
         parameters: {
             query?: never;
@@ -7936,7 +8006,7 @@ export interface paths {
         put?: never;
         /**
          * Answer one of your soft asks (MUT-603)
-         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
+         * @description notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.
          */
         post: {
             parameters: {
@@ -29706,7 +29776,7 @@ export interface paths {
         };
         /**
          * VAT for your accountant: on sales, on purchases and the difference, per currency (MUT-313)
-         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period. On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
+         * @description Invoice basis (D9). On sales: the VAT of receivables posted in the period, less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.
          */
         get: {
             parameters: {
@@ -29759,7 +29829,7 @@ export interface paths {
         };
         /**
          * The rows behind one side of the VAT summary, in one currency (MUT-313)
-         * @description Newest first, keyset-paged. `side` output lists receivables, input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
+         * @description Newest first, keyset-paged. `side` output lists receivables and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary's figure for the side.
          */
         get: {
             parameters: {
@@ -45811,6 +45881,8 @@ export interface components {
             receiptsSince: number | null;
             /** @description MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row. */
             receiptsCantClaim: number | null;
+            /** @description MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197. */
+            overdueBills: number | null;
             /** @description MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0. */
             viaPartnerLink: boolean;
         };
@@ -46263,6 +46335,37 @@ export interface components {
              */
             whatsapp: boolean;
         };
+        MessageTestResponse: {
+            /**
+             * Format: uuid
+             * @description The test, in your own From your accountant list.
+             */
+            messageId: string;
+            /** @enum {string} */
+            locale: "ar" | "en" | "he";
+            /** @description The variables that client book has no value for (dropped from the text). */
+            missing: ("clientName" | "businessName" | "accountantName" | "officeName" | "vatPeriod" | "vatDueDate")[];
+            /** @description Where it goes to you: always the app; push with a phone; email with no phone, unless you turned accountant mail off. */
+            channels: ("app" | "push" | "email")[];
+        };
+        /** @description MUT-1189: one of your templates (`templateId`, `version`) or a one-off message (`bodies`), exactly one of the two, filled for `profileId`. */
+        MessageTestRequest: {
+            /** Format: uuid */
+            templateId?: string;
+            /** @description With templateId: a past version (default: the current one). */
+            version?: number;
+            bodies?: components["schemas"]["MessageBodies"];
+            /**
+             * Format: uuid
+             * @description The client book whose values (its name, business and VAT period) fill the message.
+             */
+            profileId: string;
+            /**
+             * @description The language to read it in (default: the client book's first owner's).
+             * @enum {string}
+             */
+            locale?: "ar" | "en" | "he";
+        };
         MessageSendList: {
             items: components["schemas"]["MessageSend"][];
             /** Format: uuid */
@@ -46464,6 +46567,8 @@ export interface components {
                 bankTexts: boolean;
                 quietDays: boolean;
                 owed: boolean;
+                /** @description MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193. */
+                streak: boolean;
             };
             /** @enum {string} */
             bestTime: "learn" | "morning" | "afternoon" | "evening";
@@ -46479,6 +46584,7 @@ export interface components {
                 bankTexts?: boolean;
                 quietDays?: boolean;
                 owed?: boolean;
+                streak?: boolean;
             };
             /** @enum {string} */
             bestTime?: "learn" | "morning" | "afternoon" | "evening";
@@ -51990,7 +52096,7 @@ export interface components {
         };
         VatSummaryBlock: {
             currency: components["schemas"]["Currency"];
-            /** @description VAT on sales: the VAT of the receivables posted in the period */
+            /** @description VAT on sales: the VAT of the receivables posted in the period, less the VAT of the receivable credit notes issued in it (MUT-1199) */
             outputVat: string;
             /** @description VAT on purchases: bills by issue date plus approved expenses that no bill payment posted */
             inputVat: string;
@@ -52004,8 +52110,11 @@ export interface components {
             nextCursor: string | null;
         };
         VatSummaryRow: {
-            /** @enum {string} */
-            kind: "receivable" | "bill" | "expense";
+            /**
+             * @description `credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199.
+             * @enum {string}
+             */
+            kind: "receivable" | "credit" | "bill" | "expense";
             /** Format: uuid */
             id: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

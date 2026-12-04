@@ -122,6 +122,8 @@ export interface DeskFields {
   invoicesSince: number | null;
   receiptsSince: number | null;
   receiptsCantClaim: number | null;
+  /** MUT-1197: live OPEN bills past their due date, as of the profile's own today. */
+  overdueBills: number | null;
 }
 
 /** The latest of a profile's CONFIRMED periods by period end, as the desk shows it; null when none is filed or the pack no longer reads the key. */
@@ -203,14 +205,18 @@ async function profileFactsOf(store: LedgerStore, grants: readonly AccountantGra
   return new Map(facts.filter((f) => f !== null));
 }
 
+/** A profile's today in its own calendar (UTC when its zone is unknown). */
+function monthWindowTodayOf(organization: Pick<Organization, 'timezone'>, now: Date): string {
+  try {
+    return todayIn(organization.timezone, now);
+  } catch {
+    return todayIn('UTC', now);
+  }
+}
+
 /** One profile's current month in its own calendar, as a money-date window [first of month, first of next). */
 function monthWindowOf(organization: Pick<Organization, 'id' | 'timezone'>, now: Date): ClientActivityWindow {
-  let today: string;
-  try {
-    today = todayIn(organization.timezone, now);
-  } catch {
-    today = todayIn('UTC', now);
-  }
+  const today = monthWindowTodayOf(organization, now);
   const month = monthOf(today);
   return { organizationId: organization.id, from: `${month}-01`, before: `${addMonths(month, 1)}-01` };
 }
@@ -254,6 +260,9 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const filed = new Map(readIds.map((id) => [id, lastFiledOf(confirmed.get(id) ?? [], views.get(id)?.country ?? null)]));
   const deskWindows = read.map((r) => ({ organizationId: r.profileId, after: filed.get(r.profileId)?.endDate ?? null, firm: profiles.get(r.profileId)!.organization.firmEnabledAt !== null }));
   const desk = deskWindows.length > 0 ? await store.entries.clientDeskCounts(deskWindows) : new Map<string, ClientDeskCounts>();
+  // MUT-1197: overdue bills per client, as of each profile's own today; a profile without firm features has none.
+  const billWindows = read.map((r) => ({ organizationId: r.profileId, asOf: monthWindowTodayOf(profiles.get(r.profileId)!.organization, activityAt) }));
+  const overdueBills = billWindows.length > 0 ? await store.bills.overdueCounts(billWindows) : new Map<string, number>();
   const noteOf = new Map(grants.filter((g) => g.status === 'ACTIVE').map((g) => [g.organizationId, g.contactPhone]));
   // MUT-583: the "Via your link" badge: which rows' owners came through this accountant's partner link (one read).
   const ownerOfRow = new Map(rows.map((r) => [r.profileId, profileOwnerOf(profiles.get(r.profileId)!.organization)]));
@@ -276,6 +285,7 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       invoicesSince: counts ? counts.invoices : null,
       receiptsSince: counts ? counts.receipts : null,
       receiptsCantClaim: counts ? counts.cantClaim : null,
+      overdueBills: readable ? (overdueBills.get(row.profileId) ?? 0) : null,
       viaPartnerLink: viaLink.has(ownerOfRow.get(row.profileId) ?? ''),
     };
   });

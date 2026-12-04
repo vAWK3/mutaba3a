@@ -1623,6 +1623,12 @@ export interface PeriodSourceRows {
 /** MUT-643: the refund fields a ledger line reads (`statements/lines.ts`). */
 export type LedgerRefundRow = Pick<RefundRecord, 'id' | 'customerId' | 'currency' | 'amountMinor' | 'refundedOn' | 'createdAt' | 'issuedDocumentId' | 'method' | 'reference'>;
 
+/** MUT-1199: a credit with the fields of its receivable the VAT summary lists. */
+export interface CreditInPeriod {
+  credit: CreditRecord;
+  receivable: Pick<ReceivableRecord, 'id' | 'currency' | 'title' | 'customerId' | 'projectId'>;
+}
+
 export interface ReceivableRepository {
   getById(organizationId: string, id: string): Promise<ReceivableRecord | null>;
   /** In the order of `ids`; unknown or foreign ids are skipped. */
@@ -1643,6 +1649,12 @@ export interface ReceivableRepository {
   /** Appends a credit and moves credited_minor / status atomically; throws InsufficientCapacity if it exceeds the outstanding (M4). */
   credit(organizationId: string, receivableId: string, input: CreditInput, at: Date): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
+  /**
+   * MUT-1199: the credits whose `effectiveDate` falls in [from, to] on this profile's live receivables, with the VAT
+   * (`vatMinor` above zero) they take off, oldest first by (effectiveDate, id). One query; the VAT summary nets them
+   * from sales VAT in the period they are issued.
+   */
+  creditsIn(organizationId: string, from: IsoDate, to: IsoDate): Promise<CreditInPeriod[]>;
   /**
    * MUT-478: everything a customer statement reads for one currency, in a fixed number of queries (never one per
    * row): the customer's live receivables, their credits, its payments of any status with every allocation they made,
@@ -7398,6 +7410,12 @@ export type UpdateBillPatch = Partial<Pick<CreateBillInput, 'vendorId' | 'vendor
 /** B308-11: the fields a bill keeps once anything is paid on it. */
 export const BILL_MONEY_FIELDS = ['vendorId', 'vendor', 'currency', 'grossMinor', 'vatTreatment', 'vatRateBasisPoints', 'netMinor', 'vatMinor', 'issueDate'] as const satisfies readonly (keyof UpdateBillPatch)[];
 
+/** MUT-1197: one profile and the day its overdue bills are counted as of. */
+export interface BillOverdueWindow {
+  organizationId: string;
+  asOf: IsoDate;
+}
+
 export interface BillFilter {
   status?: BillStatus;
   vendorId?: string;
@@ -7519,6 +7537,11 @@ export interface BillRepository {
   list(organizationId: string, filter: BillFilter, page: { limit: number; cursor: BillCursor | null }): Promise<{ items: BillRecord[]; nextCursor: BillCursor | null }>;
   /** Every live OPEN bill of the profile (the payables summary). */
   openBills(organizationId: string): Promise<BillRecord[]>;
+  /**
+   * MUT-1197: per profile, how many live OPEN bills are overdue as of the window's `asOf` (due before it; the profile's own
+   * today), in one query whatever the number of windows. Every window's organization is in the answer (0 when none).
+   */
+  overdueCounts(windows: readonly BillOverdueWindow[]): Promise<Map<string, number>>;
   /** Optimistic; B308-11: a money field with anything paid is `has_payments`, nothing written. */
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateBillPatch, at: Date, audit: AuditEventInput[]): Promise<UpdateBillResult>;
   /** Soft; refused while a POSTED payment pays it; frees its receipt (TO_REVIEW). Deleted already: `changed: false`. */
@@ -8444,7 +8467,15 @@ export interface AccountantMessageMuteRecord {
   createdAt: Date;
 }
 
+/** MUT-1189: a test the accountant sends to themself: one message with no send behind it. */
+export type CreateAccountantMessageTestResult = { kind: 'created' } | { kind: 'daily_cap'; testsToday: number };
+
 export interface AccountantMessageRepository {
+  /**
+   * MUT-1189: writes one test message (`sendId` null, the accountant as author and reader) with its deliveries, under the
+   * accountant's lock, unless `dailyTests` of them were already written in [dayFrom, dayTo). No usage is counted.
+   */
+  createTest(input: { accountantUserId: string; message: NewAccountantMessage; dailyTests: number; dayFrom: Date; dayTo: Date; at: Date }): Promise<CreateAccountantMessageTestResult>;
   /**
    * Writes a SCHEDULED send under the accountant's lock, after checking (in this order) the Idempotency-Key digest, the
    * daily send cap, the cadence of each client book, and the monthly cap: `used + scheduled this month + n <= cap`.

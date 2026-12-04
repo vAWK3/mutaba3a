@@ -16,8 +16,8 @@ import { openYou, youRow } from '../../support/you';
 async function openPayments(page: Page) {
   await page.goto('/');
   await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Paid' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
 }
 
 async function addReceived(page: Page, amount: string) {
@@ -29,7 +29,7 @@ async function addReceived(page: Page, amount: string) {
   await expect(drawer).toBeHidden();
 }
 
-const paymentsTable = (page: Page) => page.getByRole('table', { name: 'Payments' });
+const paymentsTable = (page: Page) => page.getByRole('table', { name: 'Money in' });
 
 /** Clear this site's data: both local databases (records and, since MUT-287, receipt files), from a same-origin page that doesn't run the app, so nothing holds them open. */
 async function clearSiteData(page: Page) {
@@ -60,13 +60,13 @@ const RATE_DAY = new Date(Date.now() - 24 * 60 * 60 * 1000);
 const PUBLIC_FX_SNAPSHOT = { rateDate: RATE_DAY.toISOString().slice(0, 10), perEur: { USD: 1.1208, ILS: 3.4769 }, fetchedAt: new Date().toISOString(), source: 'live' };
 
 /** One of the four destinations (MUT-424): its page is titled with the tab's word. */
-async function openSection(page: Page, destination: 'Owed' | 'Paid' | 'Spent' | 'Clients') {
+async function openSection(page: Page, destination: 'Income' | 'Received' | 'Spent' | 'Clients') {
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: destination }).click();
-  await expect(page.getByRole('heading', { level: 1, name: destination })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
 }
 
 /** A page one level in (MUT-424): the destination, then its row at the bottom of the page. */
-async function openOneLevelIn(page: Page, destination: 'Owed' | 'Paid' | 'Clients', row: string, heading: string) {
+async function openOneLevelIn(page: Page, destination: 'Income' | 'Received' | 'Clients', row: string, heading: string) {
   await openSection(page, destination);
   await page.getByRole('navigation', { name: `More in ${destination}` }).getByRole('link', { name: new RegExp(`^${row}`) }).click();
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
@@ -149,7 +149,7 @@ test('Signed out, add a client from the picker, record money owed and part of it
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
   });
 
@@ -199,7 +199,7 @@ test('Signed out, add a client and a matter from the pickers, record money owed 
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
   });
 
@@ -318,7 +318,7 @@ test('Download my records, clear the site\'s data, restore the file, and every r
     await expect(confirm).toContainText('Replace everything on this device with the 2 records in this file?');
     await confirm.getByRole('button', { name: 'Replace' }).click();
     await expect(page.getByText('Records restored.')).toBeVisible();
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Paid' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
     await expect(paymentsTable(page)).toContainText('75.00');
   });
 
@@ -450,13 +450,13 @@ test('Signed out and online, a trip group in two currencies shows the ≈ line; 
 
 test('Signed out, log a conversion, reload, and edit it', { tag: '@portal.local.conversion' }, async ({ page, step }) => {
   const server = await signedOutServer(page);
-  const table = page.getByRole('table', { name: 'Conversions' });
+  const table = page.getByRole('table', { name: 'Currency exchange' });
 
   await step('Open Conversions signed out and log 1000 USD to 3700 ILS', async () => {
     await page.goto('/');
-    await openOneLevelIn(page, 'Paid', 'Currency conversions', 'Conversions');
-    await page.getByRole('button', { name: 'Log conversion' }).first().click();
-    const drawer = page.getByRole('dialog', { name: 'Log conversion' });
+    await openOneLevelIn(page, 'Received', 'Currency exchange', 'Currency exchange');
+    await page.getByRole('button', { name: 'Log exchange' }).first().click();
+    const drawer = page.getByRole('dialog', { name: 'Log exchange' });
     await drawer.getByLabel('From amount').fill('1000');
     await drawer.getByLabel('From currency').selectOption('USD');
     await drawer.getByLabel('To amount').fill('3700');
@@ -469,7 +469,7 @@ test('Signed out, log a conversion, reload, and edit it', { tag: '@portal.local.
   await step('Reload, open it, change the to amount to 3650 and save', async () => {
     await page.reload();
     await table.getByRole('row', { name: /Rent transfer/ }).getByRole('button').first().click();
-    const drawer = page.getByRole('dialog', { name: 'Edit conversion' });
+    const drawer = page.getByRole('dialog', { name: 'Edit exchange' });
     await expect(drawer.getByLabel('To amount')).toHaveValue('3700.00');
     await drawer.getByLabel('To amount').fill('3650');
     await drawer.getByRole('button', { name: 'Save' }).click();
@@ -569,7 +569,7 @@ test('Signed out, one payment on a client’s page pays two money-owed entries, 
   await step('Open the portal signed out and record 900.00 and then 600.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     await addOwed('900', 'Menu design', true);
     await addOwed('600', 'Shop sign', false);
@@ -622,7 +622,7 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
   await step('Open the portal signed out and record 900.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     await addIncome('Owed', '900', 'Menu design', true);
   });

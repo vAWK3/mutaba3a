@@ -1154,7 +1154,7 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
-    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
+    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;

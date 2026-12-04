@@ -4,7 +4,7 @@ title: Accountant messages, the accountant's side (MUT-982, MUT-983; epic MUT-97
 tier: secondary
 # Design A (Basel, 2026-12-03): the desk's Messages tab (Scheduled, Sent, Templates) and the send drawer. In-memory API:
 # qa/support/clientBooksApi.ts with `messages: new MessagesStub()` (qa/support/messagesStub.ts). The server half is
-# MUT-980/981's tests. "Send me a test" is not here: the server has no test route yet.
+# MUT-980/981's tests. "Send me a test" (MUT-1189 server, MUT-1198 portal) is the templates-test-send flow.
 paths:
   - src/hosted/pages/client-books/ClientBooksPage.tsx
   - src/hosted/pages/client-books/messages/TemplatesPanel.tsx
@@ -34,6 +34,18 @@ features:
       - The editor shows the chip as [Client name] in the text, never braces
       - The preview names the missing VAT due date, struck through, with "1 missing"
       - The save sends tokens with If-Match 1 and the editor then shows Version 2
+  - id: templates-test-send
+    title: "In a template's editor, pick a client and press Send me a test, which goes to the accountant only"
+    tier: secondary
+    tickets: [MUT-1198, MUT-1189]
+    steps:
+      - On Client books, open Messages, then Ready-made, and Copy "Send me the receipts"
+      - Pick Studio in For client
+      - Press Send me a test
+    expect:
+      - A toast says Test sent
+      - "One test went to POST /v1/clients/messages/test with the Studio client book and the editor text, and nothing was sent to any client"
+      - Sent still lists nothing
   - id: send-now
     title: "Send a template to all clients: Check lists who goes, Lina is left out for a missing detail, and Sent shows each client's channels"
     tier: secondary

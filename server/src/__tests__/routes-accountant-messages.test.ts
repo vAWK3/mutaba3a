@@ -372,3 +372,85 @@ describe('logs', () => {
     expect(all).not.toContain(d.owners[1]!.email);
   });
 });
+
+describe('send me a test (MUT-1189)', () => {
+  const test = (d: Desk, body: Record<string, unknown>, who: Person = d.accountant) => call(d, 'POST', '/v1/clients/messages/test', who, body);
+  const mails = (d: Desk, to: string) => d.h.transport.list({ to }).filter((m) => m.template === 'accountant-message');
+
+  it('fills the message for that client book and goes to the accountant only: app, and email without a phone', async () => {
+    const d = await desk(2);
+    const res = await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
+    expect(res.status).toBe(201);
+    const out = await read(res);
+    expect(out).toMatchObject({ locale: expect.any(String), missing: [], channels: ['app', 'email'] });
+    await drain(d);
+    // In the accountant's own list, filled with the client's name; nobody else got anything.
+    const mine = await read(await call(d, 'GET', '/v1/me/accountant-messages', d.accountant));
+    expect(mine.items).toHaveLength(1);
+    expect(mine.items[0].body).toContain('Owner 0');
+    for (const o of d.owners) expect(await read(await call(d, 'GET', '/v1/me/accountant-messages', o))).toMatchObject({ items: [], unread: 0 });
+    expect(mails(d, d.accountant.email)).toHaveLength(1);
+    for (const o of d.owners) expect(mails(d, o.email)).toHaveLength(0);
+    // Not a send: no send rows, no cap use.
+    expect(await read(await call(d, 'GET', '/v1/clients/messages', d.accountant))).toMatchObject({ items: [] });
+    const cap = (await recipients(d, { kind: 'all' }, { bodies: { en: TEXT } })).cap;
+    expect(cap).toMatchObject({ used: 0, scheduledThisMonth: 0 });
+  });
+
+  it('a phone gets the push instead of the email; a template and a language work', async () => {
+    const d = await desk(1);
+    await registerPhone(d, d.accountant, 'tok-acc');
+    const tpl = await read(await call(d, 'POST', '/v1/clients/message-templates', d.accountant, { name: 'Receipts', bodies: { ar: 'مرحبا {{clientName}}', en: TEXT } }));
+    const res = await test(d, { templateId: tpl.id, profileId: d.books[0], locale: 'ar' });
+    expect(res.status).toBe(201);
+    expect(await read(res)).toMatchObject({ locale: 'ar', channels: ['app', 'push'] });
+    await drain(d);
+    expect(d.sender.deliveries).toHaveLength(1);
+    expect(d.sender.deliveries[0]).toMatchObject({ token: 'tok-acc', data: { kind: 'accountant_message' } });
+    expect(mails(d, d.accountant.email)).toHaveLength(0);
+  });
+
+  it('is not a send at night: it goes at once', async () => {
+    const d = await desk(1);
+    d.h.setNow(new Date('2026-11-06T20:00:00Z'));
+    await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
+    await drain(d);
+    expect(mails(d, d.accountant.email)).toHaveLength(1);
+  });
+
+  it('20 a day, then 429; the next day again; checks as save checks', async () => {
+    const d = await desk(1);
+    for (let i = 0; i < 20; i++) expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] })).status).toBe(201);
+    const over = await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
+    expect(over.status).toBe(429);
+    expect((await read(over)).error.code).toBe('RATE_LIMITED');
+    // Sends are counted apart.
+    const check = await recipients(d, { kind: 'all' }, { bodies: { en: TEXT } });
+    expect((await send(d, { filter: { kind: 'all' }, confirmedIds: check.recipients.map((r: Loose) => r.profileId) })).status).toBe(201);
+    d.h.setNow(new Date(T0.getTime() + DAY));
+    expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] })).status).toBe(201);
+    expect((await read(await test(d, { bodies: { en: 'Pay {{unknown}}' }, profileId: d.books[0] }))).error.code).toBe('UNKNOWN_VARIABLE');
+    expect((await test(d, { profileId: d.books[0] })).status).toBe(422);
+  });
+
+  it('404 for a non-accountant, a book that is not yours, someone else\'s template; never logs the text', async () => {
+    const d = await desk(1);
+    expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] }, d.owners[0]!)).status).toBe(404);
+    const stranger = await person(d.h, { displayName: 'Stranger' });
+    const theirs = await businessOf(d.h, stranger, 'Not shared');
+    expect((await test(d, { bodies: { en: TEXT }, profileId: theirs })).status).toBe(404);
+    expect((await test(d, { templateId: '00000000-0000-4000-8000-000000000009', profileId: d.books[0] })).status).toBe(404);
+    const secret = 'Hello {{clientName}}, the secret word is pomegranate.';
+    await test(d, { bodies: { en: secret }, profileId: d.books[0] });
+    await drain(d);
+    const all = d.logs.join('\n');
+    expect(all).toContain('accountant_message_test_sent');
+    expect(all).not.toContain('pomegranate');
+    expect(all).not.toContain('Owner 0');
+  });
+
+  it('is off with the flag', async () => {
+    const d = await desk(1, { flag: false });
+    expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] })).status).toBe(404);
+  });
+});

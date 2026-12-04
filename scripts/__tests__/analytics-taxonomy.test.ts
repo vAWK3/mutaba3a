@@ -92,6 +92,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.32.0': 'c89b2996586219ad05d201cc02c840829d160ceefe6f78de54db6590ef7e003f',
   // MUT-313: vat_summary_opened (portal only).
   '2.33.0': 'dd36570f2db7178717916a7e7b931c6c7d161881437730c614e06198cecf2aec',
+  // MUT-1198: acct_msg_test_sent (portal only).
+  '2.34.0': 'e2370259d117bcdc4b215a9cb641d354cdac0b7edd41d5f331804d1e3b6784b7',
+  // MUT-1193: `streak` joins the reminder kinds of reminder_opened and reminder_settings_changed.
+  '2.35.0': '14da0774188a40663e6ffae798753607bdd4b8b34c7ac73e0b4a4bd8cff4ce2e',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -396,6 +400,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       acct_msg_sent: ['portal'],
       acct_msg_scheduled_cancelled: ['portal'],
       acct_msg_template_saved: ['portal'],
+      acct_msg_test_sent: ['portal'],
       client_acct_msg_opened: ['portal', 'ios', 'android'],
       client_acct_msg_muted: ['portal', 'ios', 'android'],
       // MUT-1060 (epic MUT-1055): the books check (MUT-1062/1063 send them; MUT-1094 the fixes).

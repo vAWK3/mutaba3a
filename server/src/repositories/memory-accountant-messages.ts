@@ -191,6 +191,16 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     return due.map(copySend);
   };
 
+  createTest: AccountantMessageRepository['createTest'] = async ({ accountantUserId, message: m, dailyTests, dayFrom, dayTo, at }) => {
+    if (!this.deps.organizationExists(m.organizationId)) throw new ForeignKeyViolation('accountant_messages.organizationId');
+    if (!this.deps.personExists(m.recipientUserId)) throw new ForeignKeyViolation('accountant_messages.recipientUserId');
+    const testsToday = [...this.#messages.values()].filter((x) => x.sendId === null && x.accountantUserId === accountantUserId && x.recipientUserId === accountantUserId && within(x.createdAt, dayFrom, dayTo)).length;
+    if (testsToday >= dailyTests) return { kind: 'daily_cap', testsToday };
+    this.#messages.set(m.id, { id: m.id, sendId: null, organizationId: m.organizationId, recipientUserId: m.recipientUserId, accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body, missingVars: [...m.missingVars], readAt: null, createdAt: at });
+    for (const d of m.deliveries) this.#deliveries.set(`${m.id}:${d.channel}`, { messageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, leaseUntil: null, attempts: 0, providerRef: null, updatedAt: at });
+    return { kind: 'created' };
+  };
+
   materialize: AccountantMessageRepository['materialize'] = async ({ sendId, messages, usage, at }) => {
     const send = this.#sends.get(sendId);
     if (!send || send.status !== 'SENDING') return { kind: 'not_sending' };

@@ -70,6 +70,11 @@ export function useMessagePreview(request: Schemas['PreviewMessageRequest'] | nu
   });
 }
 
+/** MUT-1198: the message filled for one client, sent to the accountant only. */
+export function useSendMessageTest() {
+  return useMutation({ mutationFn: (body: Schemas['MessageTestRequest']) => api.testMessage(body) });
+}
+
 /** Who a message would go to: one resolver, the same one the send calls. */
 export function useMessageRecipients(body: Schemas['MessageRecipientsRequest'] | null) {
   return useQuery({

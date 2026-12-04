@@ -4169,6 +4169,15 @@ export class PrismaLedgerStore implements LedgerStore {
         return { receivable, credit };
       });
     },
+    // MUT-1199: one query; credits that take VAT off a live receivable, by their own effective date.
+    creditsIn: async (organizationId, from, to) => {
+      const rows = await this.prisma.receivableCredit.findMany({
+        where: { organizationId, effectiveDate: { gte: from, lte: to }, vatMinor: { gt: 0n }, receivable: { deletedAt: null } },
+        include: { receivable: { select: { id: true, currency: true, title: true, customerId: true, projectId: true } } },
+        orderBy: [{ effectiveDate: 'asc' }, { id: 'asc' }],
+      });
+      return rows.map(({ receivable, ...credit }) => ({ credit, receivable }));
+    },
     listCredits: (organizationId, receivableId) => this.prisma.receivableCredit.findMany({ where: { organizationId, receivableId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
     // MUT-478: six queries, each filtered through its parent's (organizationId, customerId) index; never one per row. One
     // REPEATABLE READ snapshot, so a payment and the charge it pays, committed together between two reads, never land on
@@ -4628,6 +4637,15 @@ export class PrismaLedgerStore implements LedgerStore {
       const items = rows.slice(0, page.limit);
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { dueDate: last.dueDate, id: last.id } : null };
+    },
+    // MUT-1197: one query whatever the number of clients; a window with no overdue bill answers 0.
+    overdueCounts: async (windows) => {
+      if (windows.length === 0) return new Map();
+      const rows = await this.prisma.$queryRaw<Array<{ organizationId: string; overdue: bigint }>>`
+        SELECT w.org::text AS "organizationId",
+          (SELECT count(*) FROM "bills" b WHERE b."organizationId" = w.org AND b."deletedAt" IS NULL AND b."status" = 'OPEN' AND b."dueDate" < w.d) AS overdue
+        FROM unnest(${windows.map((w) => w.organizationId)}::uuid[], ${windows.map((w) => w.asOf)}::text[]) AS w(org, d)`;
+      return new Map(rows.map((row) => [row.organizationId, Number(row.overdue)]));
     },
     openBills: (organizationId) => this.prisma.bill.findMany({ where: { organizationId, deletedAt: null, status: 'OPEN' }, orderBy: [{ dueDate: 'asc' }, { id: 'asc' }] }),
     update: (organizationId, id, expectedVersion, patch, at, audit) =>

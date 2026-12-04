@@ -46,6 +46,34 @@ test('Copy a ready-made template, add a chip, preview for a client and save a ne
   });
 });
 
+test('Send me a test from a template: it goes to the accountant only', { tag: '@portal.accountant-messages.templates-test-send' }, async ({ page, step }) => {
+  const messages = new MessagesStub();
+  const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], messages });
+
+  await step('Open Client books › Messages › Ready-made and copy the receipts message', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await page.getByRole('link', { name: 'Client books' }).click();
+    await page.getByTestId('messages-tab-button').click();
+    await page.getByTestId('msg-part-ready').click();
+    await page.getByRole('button', { name: 'Copy' }).first().click();
+    await expect(page.getByLabel('Text')).toBeVisible();
+  });
+
+  await step('Pick a client: the test button is on', async () => {
+    await expect(page.getByTestId('msg-test-send')).toBeDisabled();
+    await page.getByLabel('For client').selectOption({ label: 'Studio' });
+    await expect(page.getByTestId('msg-test-send')).toBeEnabled();
+  });
+
+  await step('Press Send me a test: a toast says so and one test went to the accountant', async () => {
+    await page.getByTestId('msg-test-send').click();
+    await expect(page.getByText('Test sent')).toBeVisible();
+    expect(messages.tests).toHaveLength(1);
+    expect(api.log.filter((call) => call.method === 'POST' && call.path === '/v1/clients/messages')).toHaveLength(0);
+    expect(messages.sends).toHaveLength(0);
+  });
+});
+
 async function openSendFlow(page: Page, api: ClientBooksApi) {
   await api.open(page, `/p/${OFFICE_A}`);
   await page.getByRole('link', { name: 'Client books' }).click();

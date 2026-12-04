@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-04 — Portal and Hebrew glossary: the business-seat vocabulary (MUT-1202, MUT-1205, epic MUT-1201, ADR-426) — TESTED (typecheck, lint, hosted unit tests 4,085 pass, `release-qa lint` clean); QA flows NOT re-recorded
+**Why:** "Paid", "Payments" and "Conversions" had no direction; Income had no destination (Basel, 2026-12-04).
+- Portal: destinations `owed`/`paid` become `income`/`received` (`shell/destinations.ts`, `hosted.destinations.*`); every URL keeps its path (E1), so `/owed` is Income's overview, `/receivables` its list, `/payments` is Money in, `/conversions` is Currency exchange. Page titles: Overview header Income, Payments header Money in (`hosted.payments.title`), Conversions page Currency exchange. Columns Paid → Received, Amount → Billed on income rows; badge Paid → Settled; settle drawer "Received on" / "Received in full"; the conversion strings say exchange. en, ar, he together.
+- Hebrew glossary (`docs/i18n/he-glossary.md` and `.json`): Money in כסף נכנס, Settled מסולק (the word the Open/Settled tab already used), Billed חויב, Currency exchange החלפת מטבע (המרות retired; המרה stays for the base-currency display), the Received row's Arabic is المستلَم, two registers noted. Glossary CLI test 12 already failed at the base on unrelated `he.json` terms (משרד, בטל, עלות, ניסיון חוזר): not touched.
+- Not changed: bills ("Paid" there is the owner paying a supplier), payment as a noun (a Payment, Payment request, Payment method), API field names, analytics events, the phone, landing, emails and exports (MUT-1203, 1204, 1206).
+- Tests: `i18n/__tests__/vocabulary.test.ts`, `shell/__tests__/destinations.test.ts`, `glossary-lint.test.mjs`; QA spec words updated in `qa/specs/portal/{shell,conversions,income,local-mode}.spec.ts` and `qa/features/portal/{shell,conversions}.yaml` (not run). Flows to re-record: portal.shell (several), conversions, income settle, local-mode; skipped: bills ("Paid" there is the owner paying a supplier), client, documents, desk.
+- Open: what Income lists. A direct "received" entry is stored as a payment, so it appears under Received, not in the Owed list; whether Income should show both is Basel's call.
+
+## 2026-12-04 — Decision: the business-seat vocabulary (MUT-1201, ADR-426) — DOCS ONLY, no code
+**Why:** "Paid", "Payments" and "Conversions" have no direction, and Income has no section (Basel, 2026-12-04).
+- Decided: Income is a nav section with Owed inside it; nav Received, page Money in; Paid becomes Received/Settled; Amount becomes Billed on income rows; Conversions becomes Currency exchange; accounting words only in official exports, ordinary words everywhere in-app.
+- Files: `.claude/DECISIONS.md` (ADR-426), `.claude/designs/vocabulary-income-money-in.md`. Tickets MUT-1202 to MUT-1206. Arabic confirmed by Basel; Hebrew awaits his confirmation (MUT-1205).
+
 ## 2026-12-04 — Statement Confirm refuses expense rows dated in a closed month (MUT-1200, follow-up to MUT-312)
 **Why:** Confirm created entries in a closed month; MUT-312 only covered expense, bill and inbox writes.
 - Server: `bankStatementReads.confirm` (memory and Postgres, inside the Confirm's transaction, org row `FOR SHARE` as for expenses) refuses with 409 `PERIOD_CLOSED` (`details`: month, closedThrough) when any EXPENSE row is dated in a closed month; nothing is written (no entries, no row keys, the read stays DONE/REVIEW). Income, LINK and SKIP rows are never locked (D11: income and links don't change a ledger date). No API version change (new 409 documented on the route).
@@ -20,6 +33,20 @@
 - Hebrew: the Hebrew UI does not show statements (Basel: ar + en); `he.json` carries the drafted strings only because the parity test needs the keys.
 - Tests: `Statements.test.tsx`, `statementReview.test.ts`, the list in `routes-bank-statements.test.ts`; QA: `qa/features/portal/statements.yaml`, `qa/specs/portal/statements.spec.ts`, `qa/support/statementsApi.ts`.
 
+## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189 and MUT-1198, epic MUT-977, API 1.296.0-mut1189, contract 2.34.0) — TESTED (unit, Postgres)
+
+## 2026-12-04 — Streak switch in /v1/me/reminders and a streak reminder kind (MUT-1193, API 1.297.0-mut1193, contract 2.35.0) — TESTED (unit)
+**Why:** the phone's streak reminder (mutaba3a-flutter feature/mut-608-streak) had no server switch and was counted as daily_checkin.
+- Server: `kinds.streak` in `GET/PUT /v1/me/reminders` (default on; a PUT naming other kinds keeps it); `streak` joins the reminder kinds, so `backoff.streak` is a valid prompt key. Personal books only is the phone's rule; the switch is per person. No migration.
+- Contract 2.35.0: `streak` in the `kind` of `reminder_opened` and of `reminder_settings_changed` (the phone's switch emits it).
+- The portal's Phone reminders group lists its five kinds as before; the phone wires `remindersSettingsKindStreak` (MUT-1128).
+- Stacked on feature/mut-1189-test-send (API 1.294.0, contract 2.34.0).
+
+## 2026-12-04 — Send me a test: POST /v1/clients/messages/test (MUT-1189 and MUT-1198, epic MUT-977, API 1.294.0-mut1189, contract 2.34.0) — TESTED (unit, Postgres)
+**Why:** MUT-982's AC says the test send reaches the accountant; MUT-981 did not ship the route, so the portal editor had no test button.
+- Server: `POST /v1/clients/messages/test` `{templateId[, version] | bodies, profileId, locale?}` fills the message for one readable client book and writes it to the accountant only: their own From your accountant list (`sendId` null), plus push with a phone, else email unless accountant mail is off. Goes at once (no quiet hours). No recipient rows, no cap use; 20 a day (429 RATE_LIMITED, counted apart from sends). Audit `accountant_message.test_sent` on the client book (ids only); the log line carries the message id only. New store method `accountantMessages.createTest` (memory and Postgres, one contract). No migration.
+- Portal (MUT-1198, same branch): the button «أرسل لي تجربة» under the editor's preview (needs a client and text; toast on success, error toast otherwise), the event `acct_msg_test_sent` (contract 2.34.0, portal, no properties) and the QA flow `templates-test-send` (stub route in `messagesStub.ts`).
+- Tests: `Messages.test.tsx`, `routes-accountant-messages.test.ts` (new describe), `store-contract-accountant-messages.ts`, `route-security.test.ts`.
 ## 2026-12-05 — VAT for your accountant: Firm › VAT (MUT-313, epic MUT-298, API 1.293.0-mut313, ADR-099 amendment "VAT summary") — TESTED (QA: unit, Postgres)
 **Why:** an owner or bookkeeper hands the accountant one summary per VAT period, with the rows behind each figure (Basel picked layout B, 2026-12-03).
 - Server: `GET /v1/summaries/vat` and `GET /v1/summaries/vat/rows` (`routes/vat-summary.ts`, `summaries/vat-summary.ts`); store windows `receivables.list` `postedFrom/postedTo` and `bills.list` `issuedFrom/issuedTo`. Invoice basis (D9): a half-paid bill's VAT counts once; no-VAT rows counted apart; waiting and rejected expenses left out. Amounts are decimal strings.

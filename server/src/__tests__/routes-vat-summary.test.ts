@@ -137,6 +137,27 @@ describe('the VAT summary (MUT-313)', () => {
     expect(next.nextCursor).toBeNull();
   });
 
+  it('nets receivable credit notes from sales VAT in the period they are issued, each as its own negative row (MUT-1199)', async () => {
+    const { h, firm, lina } = await seeded();
+    const [october] = (await h.store.receivables.list(firm.id, { postedFrom: '2026-10-01', postedTo: '2026-10-31' }, { limit: 10, cursor: null })).items;
+    const [november] = (await h.store.receivables.list(firm.id, { postedFrom: '2026-11-01', postedTo: '2026-11-30' }, { limit: 10, cursor: null })).items;
+    const credit = (receivableId: string, effectiveDate: string, vatMinor: bigint) =>
+      h.store.receivables.credit(firm.id, receivableId, { amountMinor: 2000n + vatMinor, netMinor: 2000n, vatMinor, reason: 'Discount', reasonCode: 'DISCOUNT', effectiveDate, requestId: null }, NOW);
+    // Issued inside the period (against the October receivable), and one issued in November (outside, any receivable).
+    expect(await credit(october!.id, '2026-10-20', 340n)).not.toBeNull();
+    expect(await credit(november!.id, '2026-11-05', 900n)).not.toBeNull();
+    const summary = await read(await h.app.request(`/v1/summaries/vat?${Q}`, { headers: lina.on() }));
+    expect(summary.currencies[0]).toEqual({ currency: 'ILS', outputVat: '166.60', inputVat: '25.50', difference: '141.10', unrecordedCount: 1 });
+    const rows = await read(await h.app.request(`/v1/summaries/vat/rows?${Q}&currency=ILS&side=output`, { headers: lina.on() }));
+    expect(rows.items.map((r: Loose) => [r.kind, r.date, r.net, r.vat, r.gross])).toEqual([
+      ['credit', '2026-10-20', '-20.00', '-3.40', '-23.40'],
+      ['receivable', '2026-10-05', '1000.00', '170.00', '1170.00'],
+    ]);
+    // November's credit nets in November (999.00 of sales VAT less 9.00), and October's credit not at all.
+    const nov = await read(await h.app.request('/v1/summaries/vat?from=2026-11-01&to=2026-11-30', { headers: lina.on() }));
+    expect(nov.currencies.find((b: Loose) => b.currency === 'ILS').outputVat).toBe('990.00');
+  });
+
   it('says a period is closed once every month in it is', async () => {
     const { h, rana, lina } = await setup();
     expect((await read(await h.app.request(`/v1/summaries/vat?from=2026-10-01&to=2026-10-31`, { headers: lina.on() }))).closed).toBe(false);

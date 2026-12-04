@@ -1777,6 +1777,7 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   invoicesSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row.' }),
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
+  overdueBills: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
 }).openapi('AccountantClientWithStats');
 
@@ -7307,7 +7308,7 @@ export const PeriodStatusResponseSchema = z
 
 export const ReminderPrefsSchema = z
   .object({
-    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }),
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean().openapi({ description: 'MUT-1193: the logging-streak reminder (personal books only, on the phone). Off by default (opt-in, MUT-608). Additive since 1.297.0-mut1193.' }) }),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])),
     tips: z.boolean().openapi({ description: 'MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null).' }),
@@ -7316,7 +7317,7 @@ export const ReminderPrefsSchema = z
 
 export const UpdateReminderPrefsRequestSchema = z
   .object({
-    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean() }).partial().strict().optional(),
+    kinds: z.object({ period: z.boolean(), receipts: z.boolean(), bankTexts: z.boolean(), quietDays: z.boolean(), owed: z.boolean(), streak: z.boolean() }).partial().strict().optional(),
     bestTime: z.enum(['learn', 'morning', 'afternoon', 'evening']).optional(),
     daysOff: z.array(z.enum(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'])).max(7).optional(),
     tips: z.boolean().optional(),
@@ -8064,6 +8065,25 @@ export const MessageSendSchema = z
     cancelledAt: z.string().datetime().nullable(),
   })
   .openapi('MessageSend');
+
+export const MessageTestRequestSchema = z
+  .object({
+    templateId: z.string().uuid().optional(),
+    version: z.number().int().min(1).optional().openapi({ description: 'With templateId: a past version (default: the current one).' }),
+    bodies: MessageBodiesSchema.optional(),
+    profileId: z.string().uuid().openapi({ description: 'The client book whose values (its name, business and VAT period) fill the message.' }),
+    locale: MessageLocaleSchema.optional().openapi({ description: 'The language to read it in (default: the client book\'s first owner\'s).' }),
+  })
+  .openapi('MessageTestRequest', { description: 'MUT-1189: one of your templates (`templateId`, `version`) or a one-off message (`bodies`), exactly one of the two, filled for `profileId`.' });
+
+export const MessageTestResponseSchema = z
+  .object({
+    messageId: z.string().uuid().openapi({ description: 'The test, in your own From your accountant list.' }),
+    locale: MessageLocaleSchema,
+    missing: z.array(MessageVariableName).openapi({ description: 'The variables that client book has no value for (dropped from the text).' }),
+    channels: z.array(z.enum(['app', 'push', 'email'])).openapi({ description: 'Where it goes to you: always the app; push with a phone; email with no phone, unless you turned accountant mail off.' }),
+  })
+  .openapi('MessageTestResponse');
 
 export const MessageSendListQuerySchema = z.object({
   state: z.enum(['scheduled', 'sent']).default('sent').openapi({ param: { name: 'state', in: 'query' }, description: '`scheduled`: soonest first; `sent`: everything else, newest first.' }),

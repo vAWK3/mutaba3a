@@ -247,8 +247,8 @@
     },
     "destinations": {
       "home": "Home",
-      "owed": "Owed",
-      "paid": "Paid",
+      "income": "Income",
+      "received": "Received",
       "spent": "Spent",
       "clients": "Clients",
       "firm": "Firm"
@@ -259,7 +259,7 @@
         "label": "Owed"
       },
       "conversions": {
-        "label": "Currency conversions"
+        "label": "Currency exchange"
       },
       "documents": {
         "label": "Documents"
@@ -315,7 +315,7 @@
         "DUE": "Due",
         "OVERDUE": "Overdue",
         "PARTIALLY_PAID": "Partly paid",
-        "PAID": "Paid",
+        "PAID": "Settled",
         "VOID": "Void",
         "CANCELLED": "Cancelled"
       },
@@ -403,7 +403,7 @@
         "matter": "Matter",
         "agreed": "Agreed",
         "posted": "Billed",
-        "paid": "Paid",
+        "paid": "Received",
         "outstanding": "Outstanding",
         "status": "Status"
       },
@@ -471,8 +471,8 @@
         "client": "Client",
         "matter": "Matter",
         "due": "Due",
-        "gross": "Amount",
-        "paid": "Paid",
+        "gross": "Billed",
+        "paid": "Received",
         "outstanding": "Outstanding",
         "status": "Status",
         "date": "Date"
@@ -484,7 +484,7 @@
       }
     },
     "payments": {
-      "title": "Payments",
+      "title": "Money in",
       "columns": {
         "number": "No.",
         "client": "Client",
@@ -684,8 +684,8 @@
       }
     },
     "conversions": {
-      "title": "Conversions",
-      "record": "Log conversion",
+      "title": "Currency exchange",
+      "record": "Log exchange",
       "columns": {
         "date": "Date",
         "from": "From",
@@ -693,11 +693,11 @@
         "notes": "Notes"
       },
       "empty": {
-        "title": "No conversions logged on this profile yet"
+        "title": "No currency exchanges logged on this profile yet"
       },
       "drawer": {
-        "newTitle": "Log conversion",
-        "editTitle": "Edit conversion",
+        "newTitle": "Log exchange",
+        "editTitle": "Edit exchange",
         "fromAmount": "From amount",
         "fromCurrency": "From currency",
         "toAmount": "To amount",
@@ -707,16 +707,16 @@
         "notes": "Notes",
         "notesPlaceholder": "Optional notes",
         "impliedRate": "Implied rate: 1 {from} = {rate} {to}",
-        "deleteConfirm": "Delete this conversion ({from} → {to})? This can't be undone.",
-        "gone": "This conversion no longer exists"
+        "deleteConfirm": "Delete this exchange ({from} → {to})? This can't be undone.",
+        "gone": "This exchange no longer exists"
       },
       "errors": {
         "amountInvalid": "Enter a valid amount",
         "toAmountInvalid": "Enter a valid amount",
         "dateInvalid": "Enter a valid date",
         "dateTooOld": "The date can't be more than ten years ago",
-        "sameCurrency": "Choose a different currency to convert to",
-        "conflict": "This conversion changed elsewhere — showing the latest version",
+        "sameCurrency": "Choose a different currency to exchange into",
+        "conflict": "This exchange changed elsewhere — showing the latest version",
         "network": "Couldn't connect. Try again."
       }
     },
@@ -784,9 +784,9 @@
       "actions": "Actions",
       "due": "due {date}",
       "amount": "Amount ({currency})",
-      "paidOn": "Paid on",
+      "paidOn": "Received on",
       "method": "Method",
-      "paidInFull": "Paid in full",
+      "paidInFull": "Received in full",
       "stillOwed": "{amount} still owed",
       "exceeds": "Exceeds what's left ({amount})",
       "nothingLeft": "Nothing left to pay on this entry",
@@ -875,7 +875,7 @@
     "savedFlash": {
       "saved": "Saved",
       "expenseSaved": "Expense saved",
-      "conversionSaved": "Conversion saved",
+      "conversionSaved": "Exchange saved",
       "show": "Show",
       "anchored": "Showing from a saved entry",
       "showLatest": "Show latest"
@@ -1930,7 +1930,7 @@
           "payments": "Payments",
           "expenses": "Expenses",
           "receipts": "Receipts",
-          "conversions": "Conversions"
+          "conversions": "Currency exchanges"
         },
         "totalsTitle": "Totals by currency",
         "totals": {
@@ -2000,8 +2000,8 @@
         "archived-entry": "Archived entries",
         "currency": "Entries in a currency MTB3A doesn't support",
         "amount": "Entries with a zero or negative amount",
-        "conversion-incomplete": "Conversions missing their second currency",
-        "conversion-same-currency": "Conversions into the same currency",
+        "conversion-incomplete": "Currency exchanges missing their second currency",
+        "conversion-same-currency": "Currency exchanges into the same currency",
         "receipt-unattached": "Receipts not attached to an expense",
         "vendors": "Your saved vendor list (vendor names on expenses are kept)",
         "recurring-rules": "Recurring expense rules",
@@ -4401,6 +4401,11 @@
         "YEARLY": "Annual"
       },
       "cantClaim": "{count} can't claim",
+      "overdueBills": {
+        "one": "{count} overdue bill",
+        "other": "{count} overdue bills",
+        "zero": "{count} overdue bills"
+      },
       "contact": {
         "title": "Contact",
         "email": "Email",
@@ -5782,6 +5787,9 @@
         "body": "Text",
         "preview": "Preview",
         "previewFor": "For client",
+        "sendTest": "Send me a test",
+        "testSent": "Test sent",
+        "testFailed": "Couldn't send the test",
         "noClient": "Choose a client",
         "missing": "{n} missing",
         "save": "Save",

@@ -66,6 +66,23 @@ test('the glossary json and md agree and have no duplicate terms', () => {
   }
 });
 
+test('the business-seat vocabulary of ADR-426 is in the glossary (MUT-1205)', () => {
+  const he = (term) => glossary.find((g) => g.term === term)?.he;
+  assert.equal(he('Money in'), 'כסף נכנס');
+  assert.equal(he('Settled'), 'מסולק');
+  assert.equal(he('Billed'), 'חויב');
+  assert.equal(he('Currency exchange'), 'החלפת מטבע');
+  assert.equal(he('Received'), 'התקבל');
+  assert.equal(he('Conversion'), 'המרה');
+});
+
+test('"המרות" is retired for a currency trade; "המרה" stays for the base-currency display (MUT-1205)', () => {
+  const f = write('exchange.json', JSON.stringify({ a: 'המרות', b: 'החלפת מטבע', c: 'סכום לאחר המרה' }));
+  const p = lintFile(f, glossary);
+  assert.equal(p.length, 1);
+  assert.match(p[0], /"המרות" is ruled out; use "החלפת מטבע"/);
+});
+
 test('no glossary term is ruled out by another, and the existing document labels pass', () => {
   const all = glossary.map((g) => g.he);
   for (const g of glossary) for (const w of g.ruledOut) assert.ok(!all.includes(w), `${w} is both a term and ruled out`);

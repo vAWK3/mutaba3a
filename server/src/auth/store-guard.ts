@@ -327,6 +327,7 @@ export const STORE_ACCESS: StoreAccess = {
     countOutstandingByProject: 'read',
     credit: { write: 'payments' },
     listCredits: 'read',
+    creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.
     createAdjustment: { write: 'payments' },
     softDeleteAdjustment: { write: 'payments' },
@@ -713,6 +714,8 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'bills' },
     list: { read: 'bills' },
     openBills: { read: 'bills' },
+    // MUT-1197: the accountant's desk counts, read from his own session like entries.clientDeskCounts.
+    overdueCounts: 'sessionOnly',
     update: { write: 'bills' },
     softDelete: { write: 'bills' },
     receipts: { read: 'bills' },
@@ -769,6 +772,7 @@ export const STORE_ACCESS: StoreAccess = {
     cancel: 'sessionOnly',
     cadenceOf: 'sessionOnly',
     pendingOf: 'sessionOnly',
+    createTest: 'sessionOnly',
     claimDue: 'operator',
     materialize: 'operator',
     claimDeliveries: 'operator',

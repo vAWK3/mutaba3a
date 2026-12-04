@@ -10,11 +10,11 @@ import { FakeApi, conversion, todayInJerusalem } from '../../support/portalApi';
 
 test('a successful conversion save shows the animated save-feedback icon in the saved notice', { tag: '@portal.conversions.save-feedback-animation' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
-  const drawer = page.getByRole('dialog', { name: 'Log conversion' });
+  const drawer = page.getByRole('dialog', { name: 'Log exchange' });
 
   await step('Open Conversions and add a new conversion', async () => {
     await api.open(page, `/p/${OFFICE_A}/conversions`);
-    await page.getByRole('button', { name: 'Log conversion' }).first().click();
+    await page.getByRole('button', { name: 'Log exchange' }).first().click();
     await expect(drawer).toBeVisible();
   });
 
@@ -32,15 +32,15 @@ test('a successful conversion save shows the animated save-feedback icon in the 
 
 test('Log a conversion: the drawer shows the implied rate, refuses one currency to itself, and the conversion is listed', { tag: '@portal.conversions.log' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
-  const drawer = page.getByRole('dialog', { name: 'Log conversion' });
+  const drawer = page.getByRole('dialog', { name: 'Log exchange' });
 
   await step('Open Conversions: nothing logged yet', async () => {
     await api.open(page, `/p/${OFFICE_A}/conversions`);
     await expect(page.getByRole('heading', { name: 'No conversions logged on this profile yet' })).toBeVisible();
   });
 
-  await step('Choose Log conversion: 1000 USD to 3700 ILS shows the rate', async () => {
-    await page.getByRole('button', { name: 'Log conversion' }).first().click();
+  await step('Choose Log exchange: 1000 USD to 3700 ILS shows the rate', async () => {
+    await page.getByRole('button', { name: 'Log exchange' }).first().click();
     await expect(page).toHaveURL(/newConversion=true/);
     await expect(drawer.getByLabel('Date')).toHaveValue(todayInJerusalem());
     await drawer.getByLabel('From amount').fill('1000');
@@ -66,7 +66,7 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
   });
 
   await step('It is listed with both legs', async () => {
-    const row = page.getByRole('table', { name: 'Conversions' }).getByRole('row', { name: /Rent transfer/ });
+    const row = page.getByRole('table', { name: 'Currency exchange' }).getByRole('row', { name: /Rent transfer/ });
     await expect(row).toContainText('$1,000.00');
     await expect(row).toContainText('3,700.00');
   });
@@ -81,11 +81,11 @@ test('Log a conversion: the drawer shows the implied rate, refuses one currency 
 test('Edit a conversion: a change made elsewhere first is loaded into the drawer, then the edit saves at the latest version', { tag: '@portal.conversions.edit' }, async ({ page, step }) => {
   const rent = conversion(1, { amount: '1000.00', currency: 'USD', toAmount: '3700.00', toCurrency: 'ILS', notes: 'Rent transfer' });
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], conversions: [rent] });
-  const drawer = page.getByRole('dialog', { name: 'Edit conversion' });
+  const drawer = page.getByRole('dialog', { name: 'Edit exchange' });
 
   await step('Open Conversions and choose the rent transfer', async () => {
     await api.open(page, `/p/${OFFICE_A}/conversions`);
-    await page.getByRole('table', { name: 'Conversions' }).getByRole('button', { name: /Oct 4, 2026/ }).click();
+    await page.getByRole('table', { name: 'Currency exchange' }).getByRole('button', { name: /Oct 4, 2026/ }).click();
     await expect(page).toHaveURL(new RegExp(`conversion=${rent.id}`));
     await expect(drawer.getByLabel('To amount')).toHaveValue('3700.00');
     await expect(drawer.getByLabel('Notes')).toHaveValue('Rent transfer');
@@ -112,14 +112,14 @@ test('Edit a conversion: a change made elsewhere first is loaded into the drawer
     const patch = api.last('PATCH', /^\/v1\/conversions\//);
     expect(patch?.headers['if-match']).toBe('2');
     expect(patch?.body).toEqual({ occurredOn: '2026-10-04', amount: '1000.00', currency: 'USD', toAmount: '3650', toCurrency: 'ILS', notes: 'Rent transfer, October' });
-    await expect(page.getByRole('table', { name: 'Conversions' })).toContainText('3,650.00');
+    await expect(page.getByRole('table', { name: 'Currency exchange' })).toContainText('3,650.00');
   });
 });
 
 test('Delete a conversion: the in-place confirm names both legs, Cancel keeps it, Delete removes it, and its old link says it is gone', { tag: '@portal.conversions.delete' }, async ({ page, step }) => {
   const rent = conversion(1, { amount: '1000.00', currency: 'USD', toAmount: '3700.00', toCurrency: 'ILS', notes: 'Rent transfer' });
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], conversions: [rent] });
-  const drawer = page.getByRole('dialog', { name: 'Edit conversion' });
+  const drawer = page.getByRole('dialog', { name: 'Edit exchange' });
 
   await step('Open the rent transfer', async () => {
     await api.open(page, `/p/${OFFICE_A}/conversions?conversion=${rent.id}`);

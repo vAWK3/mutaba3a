@@ -1485,6 +1485,7 @@ export const api = {
     request<MessageTemplate>('PATCH', `/v1/clients/message-templates/${encodeURIComponent(id)}`, { body, ifMatchVersion: String(version) }),
   archiveMessageTemplate: (id: string) => request<void>('POST', `/v1/clients/message-templates/${encodeURIComponent(id)}/archive`, { body: {} }),
   messageSettings: (signal?: AbortSignal) => request<Schemas['MessageSettings']>('GET', '/v1/clients/message-settings', { signal }),
+  testMessage: (body: Schemas['MessageTestRequest']) => request<Schemas['MessageTestResponse']>('POST', '/v1/clients/messages/test', { body }),
   previewMessage: (body: Schemas['PreviewMessageRequest'], signal?: AbortSignal) => request<Schemas['PreviewMessageResponse']>('POST', '/v1/clients/messages/preview', { body, signal }),
   /** MUT-983 (MUT-981): who a message goes to (the Check step), the send, the lists, one send, cancel and retry. */
   messageRecipients: (body: Schemas['MessageRecipientsRequest'], signal?: AbortSignal) => request<MessageRecipients>('POST', '/v1/clients/messages/recipients', { body, signal }),

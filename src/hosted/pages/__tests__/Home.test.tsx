@@ -252,7 +252,7 @@ describe('home, In & out (MUT-657)', () => {
     expect(locationOf(router)).toBe(`/p/${ORG_A}?view=in-out`);
     await screen.findByRole('region', { name: 'Money in' });
     const nav = screen.getByRole('navigation', { name: 'Sections' });
-    await user.click(within(nav).getByRole('link', { name: 'Paid' }));
+    await user.click(within(nav).getByRole('link', { name: 'Received' }));
     await user.click(within(nav).getByRole('link', { name: 'Home' }));
     expect(locationOf(router)).toBe(`/p/${ORG_A}`);
     expect(await screen.findByRole('button', { name: 'Receipts & to-dos' })).toHaveAttribute('aria-pressed', 'true');
