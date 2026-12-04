@@ -12,6 +12,12 @@
 ## 2026-12-04 — API image build gets a 4 GB heap for tsc
 **Why:** the api 0.26.0 image build ran out of memory in `npm run build` (tsc at Node's default ~2 GB heap).
 - `server/Dockerfile`: the builder's `npm run build` runs with `NODE_OPTIONS=--max-old-space-size=4096`.
+## 2026-12-04 — Operator test push: `npm run push:test -- <email>` (MUT-1251, API 1.298.0-mut1251, ADR-352 amendment)
+**Why:** push could not be checked end to end on demand: desk pushes go out only on digest days and reminders are planned on the phone. Basel wants to test push for accountants and owners alike.
+- `POST /admin/v1/users/{userId}/push-test` (admin token, like every /admin/ write): kind `test` through the real PushService to every live phone of the person, whatever their role. Answers `{ userId, sent, failed, removed, devices: [{ platform, environment, result: sent | failed | token_gone, errorCode? }] }`, never a token. 404 `NO_PUSH_DEVICE` («No phone registered»), 409 `PUSH_DISABLED` without `FCM_PROJECT_ID`. Audited `user.push_tested` {sent, failed, removed} on each of the person's profiles (hidden from API keys on /v1/audit, `SESSION_ONLY_ACTIONS`). No analytics.
+- `server/src/push/`: `PushSender.send` answers `{ outcome, errorCode? }` (FCM's FcmError `errorCode`, else its Google `status`, else `HTTP_<status>`; `ACCESS_TOKEN_UNAVAILABLE`; `SEND_ERROR` when the sender threw). `PushService.sendTest` shares the per-device send and gone-token cleanup with `notifyUser`. Kind `test` copy: «إشعار تجريبي» / “Test notification” / «התראת בדיקה» under متابعة / MTB3A.
+- `server/src/scripts/users.ts` `push-test <email>` (`npm run push:test`), one line per phone with the code's meaning (PERMISSION_DENIED = the FCM role grant is missing; UNREGISTERED = token deleted).
+- OpenAPI and `src/hosted/api/schema.d.ts` regenerated. Tests: `push.test.ts`, `routes-push-test-mut1251.test.ts`, `users-cli.test.ts`.
 
 ## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
 **Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.

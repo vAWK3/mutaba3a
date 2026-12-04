@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.297.0-mut1193
+  version: 1.298.0-mut1251
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20334,6 +20334,56 @@ components:
         - operator
         - operatorAt
         - changed
+    AdminPushTest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        sent:
+          type: integer
+        failed:
+          type: integer
+        removed:
+          type: integer
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PushTestDevice"
+      required:
+        - userId
+        - sent
+        - failed
+        - removed
+        - devices
+    PushTestDevice:
+      type: object
+      properties:
+        platform:
+          type: string
+          enum:
+            - ios
+            - android
+        environment:
+          type: string
+          enum:
+            - production
+            - sandbox
+        result:
+          type: string
+          enum:
+            - sent
+            - failed
+            - token_gone
+          description: "`token_gone`: the platform refused the token for good; its row is deleted"
+        errorCode:
+          type: string
+          description: FCM’s error code when not sent (UNREGISTERED, PERMISSION_DENIED, …); SEND_ERROR when FCM never answered, ACCESS_TOKEN_UNAVAILABLE when Google gave the API no token
+          example: PERMISSION_DENIED
+      required:
+        - platform
+        - environment
+        - result
     OperatorProvisioningApproval:
       type: object
       properties:
@@ -48311,6 +48361,46 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Unknown user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/users/{userId}/push-test:
+    post:
+      tags:
+        - Admin
+      summary: Send one test push to every phone of a person, whatever their role, and answer per phone (MUT-1251)
+      description: "The operator’s `push:test`: kind `test` («إشعار تجريبي» / “Test notification” / «התראת בדיקה», title MTB3A / متابعة) through the real PushService to every device whose session is live. Each phone answers `sent`, `failed` with FCM’s error code, or `token_gone` (its row is deleted). Never a token. 404 NOT_FOUND details.reason NO_PUSH_DEVICE when no phone is registered; 409 CONFLICT details.reason PUSH_DISABLED when the server has no FCM_PROJECT_ID. Audited `user.push_tested` {sent, failed, removed} on every profile the person belongs to. No analytics."
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "200":
+          description: Sent; one row per phone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPushTest"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown user, or NOT_FOUND details.reason NO_PUSH_DEVICE (no phone registered)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT details.reason PUSH_DISABLED: push is off on this server (no FCM_PROJECT_ID)"
           content:
             application/json:
               schema:
