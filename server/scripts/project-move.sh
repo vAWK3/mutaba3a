@@ -441,8 +441,14 @@ step_secret_values() {
   else
     info "rollback direction: ${TO} keeps its own operator secrets"
   fi
-  # R5/D9: the legacy forwarder's copy of the token the production project generated.
-  copy_secret "${LIVE_PROJECT}" "${OLD_PROJECT}" "${FORWARDER_SECRET}"
+  # R5/D9: the legacy forwarder's copy of the token the production project generated. MUT-1119: only into a
+  # forwarder project. The previous project still serves with its own token, which the forwarder project relays with;
+  # overwriting it would break that relay. How the previous project forwards after C3 is MUT-1212's.
+  if [[ "${OLD_ROLE}" == forwarder ]]; then
+    copy_secret "${LIVE_PROJECT}" "${OLD_PROJECT}" "${FORWARDER_SECRET}"
+  else
+    info "${FORWARDER_SECRET}: ${OLD_PROJECT} is the previous project and keeps its own (MUT-1212 decides its forwarding)"
+  fi
   [[ "${ROTATE}" == 1 ]] && cat <<EOF
 
 Once the cutover is verified, revoke the old provider keys (R7): the Stripe restricted key and webhook signing secret,
@@ -632,6 +638,10 @@ EOF
 }
 
 step_forward() {
+  # MUT-1119: only a forwarder project (legacy_stack = true) can become the forwarder today; the previous project's
+  # stack generates its own token and has no forwarder account. MUT-1212 builds that side before C3.
+  [[ "${OLD_ROLE}" == forwarder ]] \
+    || die "forward from the previous project ${OLD_PROJECT} isn't built yet (MUT-1212, DEPLOYMENT.md §6i); nothing changed"
   [[ "${FROM}" == "${OLD_PROJECT}" && "${TO}" == "${LIVE_PROJECT}" ]] \
     || die "forward turns ${OLD_PROJECT}'s service into the forwarder to ${LIVE_PROJECT}: --from ${OLD_PROJECT} --to ${LIVE_PROJECT}"
   describe_service "${TO}"

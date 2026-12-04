@@ -203,6 +203,16 @@ describe('project-move.sh with the legacy list (MUT-1119)', { timeout: 60_000 },
     expect(r.calls).toEqual([]);
   });
 
+  it('never copies the live project\'s forwarder token over the previous project\'s, and refuses forward from it (MUT-1212 builds that)', () => {
+    const d = tfvarsIn({ 'production.tfvars': `project_id = "${IL}"\nregion = "me-west1"\n`, 'previous.tfvars': `project_id = "${NEW}"\nregion = "${NEW_REGION}"\n` });
+    const values = move({ GCP_CONFIG: cfg, MOVE_TF_DIR: d }, 'secret-values', '--from', NEW, '--to', IL, '--dry-run');
+    expect(values.out + values.err).toMatch(/mutaba3a-api-forwarder-token: mtb3a-production is the previous project and keeps its own/);
+    expect(values.out).not.toMatch(/versions add mutaba3a-api-forwarder-token --project=mtb3a-production\b/);
+    const fwd = move({ GCP_CONFIG: cfg, MOVE_TF_DIR: d }, 'forward', '--from', NEW, '--to', IL, '--dry-run');
+    expect(fwd.status).not.toBe(0);
+    expect(fwd.err).toMatch(/forward from the previous project mtb3a-production isn't built yet \(MUT-1212/);
+  });
+
   it('refuses a move between two old projects, and a project the list doesn\'t name', () => {
     const between = move({ GCP_CONFIG: cfg }, 'copy', '--from', OLD, '--to', NEW, '--dry-run');
     expect(between.status).not.toBe(0);

@@ -8655,11 +8655,11 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ## ADR-433: Production Moves to me-west1 Now; the Per-Customer Region Split Follows When International Accounts Need It (MUT-1174; amends ADR-232's MUT-523 amendment and ADR-024's residency line; sequences MUT-1117)
 
-**Status:** Proposed (epic-ops planner, 2026-12-04). Basel picks A, B or C (inbox item MUT-1174). Full draft, options table and consequences: `.claude/designs/mut-1174/adr-433-israeli-books-in-israel.md`.
+**Status:** Accepted (Basel, 2026-12-04: option A; Barmajiyat opens and owns the cloud accounts). Proposed by the epic-ops planner the same day. Full draft, options table and consequences: `.claude/designs/mut-1174/adr-433-israeli-books-in-israel.md`. MUT-1119 built the stack's code (2026-12-04): `production-il.tfvars.example`, `config/gcp.json`'s `legacy` list (`forwarder` / `previous`, `PREVIOUS_STACK=1`), `tests/region_me_west1.tftest.hcl`, `server/DEPLOYMENT.md` §6i C0–C1; nothing applied. Receipt AI stays on Vertex `eu` pending the legal check; the second Israeli backup provider is still being chosen (MUT-1211).
 
 **Context:** §25(א) and §25(ו) of the bookkeeping instructions keep an Israeli business's books, and a quarterly backup at a different notified place, in Israel. Production is in europe-west1 since 2026-10-30 (ADR-232, MUT-523). The Tax Authority registration (MUT-567) must state a compliant location.
 
-**Decision (recommended, option A):**
+**Decision (option A):**
 1. A new project `mtb3a-production-il` in me-west1 receives all of production through MUT-487's `project-move.sh` (MUT-1119, MUT-1212). One project, one region (ADR-232) stays the rule; db-f1-micro ZONAL (ADR-233) unchanged; backups and PITR pinned to me-west1.
 2. The second place in Israel is AWS S3 il-central-1: a weekly `age`-encrypted export, quarter copies kept 7 years under Object Lock, web-identity access only, a quarterly restore drill (MUT-1211).
 3. Receipt AI stays on Vertex `eu` (Claude isn't offered in me-west1; no in-region processing guarantee there): processing only, nothing stored, declared, asked of the lawyer.
