@@ -698,6 +698,12 @@ variable "payroll" {
   default     = false
 }
 
+variable "reminders" {
+  description = "MUT-603 (epic MUT-601, ADR-383): sets REMINDERS_ENABLED=true: period-status answers reminderDefaults.flags.reminders true, so the portal shows the period card and the phone plans its reminders. false (default) = the apps plan none. Needs the privacy policy (MUT-616) live on the website."
+  type        = bool
+  default     = false
+}
+
 variable "daily_checkin" {
   description = "MUT-1002 (ADR-385): sets DAILY_CHECKIN_ENABLED=true: the apps offer the opt-in daily expense check-in and the 15-minute sweep (POST /jobs/v1/daily-checkin/sweep) sends it. false (default) = the sweep answers 404. Turn on only after the privacy policy (MUT-616) is approved; needs the MUT-1002 migration applied, push (fcm_project_id) for the push channel and MUT-615 for the mail channel."
   type        = bool

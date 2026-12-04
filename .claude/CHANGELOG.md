@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-04 — Terraform switch for reminders, on in production (api 0.26.0)
+**Why:** Basel turned reminders on with this release; the privacy policy that covers them (MUT-616) is live since web-v0.9.0. `REMINDERS_ENABLED` (MUT-603) had no Terraform variable.
+- `server/infrastructure/terraform/variables.tf`, `main.tf`: `reminders` (bool, default false) sets `REMINDERS_ENABLED=true` on the API. Production sets `reminders = true`; `daily_checkin` stays off.
+
 ## 2026-12-04 — Section tab strips scroll sideways on a phone (MUT-1217)
 **Why:** interim release QA (`portal.approval.flow`, 4d7592953): with Statements and Needs receipt on, Spent's six tabs made the page 25 px wider than a 375 px phone in Arabic.
 - `src/hosted/hosted.css`: MUT-527's operator-only rule now applies to every underline `.hp-section-tabs`: tabs keep one line, the strip scrolls sideways (no scrollbar), and tabs are tighter under 400 px. The segmented variant is unchanged; the operator's own copy of the rule is removed.
