@@ -604,6 +604,20 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 - [ ] Basel: before the first accountant connects, read Israel's and Palestine's utility and marketing prices from Meta's CSV rate card and put them in the accountant guide.
 - [ ] Engineering (MUT-987): check coexistence on one Israeli and one Palestinian test number, and keep the app secret and the webhook verify token in Secret Manager (never in tfvars).
 
+## MUT-1000: payroll release checklist (epic MUT-989, ADR-395, ADR-396)
+
+Payroll ships dark. Nothing here is done by the build; the release is Basel's command. The flag is `PAYROLL` (config default false, Terraform `payroll`, default false; dev and QA set it on in `server/.env.example`). Turning it on needs no code change: every payroll route, the portal's Employees and Payroll screens, the desk's Payslips column, the public `/u` page's API and the phone's Employees row follow it (each answers 404 or stays hidden while it is off).
+
+- [ ] Server release first: applies migrations `20261204020000_mut992_payroll_enums`, `20261204020100_mut992_payroll_employees`, `20261204030000_mut993_upload_links`, `20261204040000_mut994_payslips` (all additive; QA may have renumbered, apply what the release carries). The migrations go out with `payroll = false`.
+- [ ] Terraform apply creates the `PAYROLL_PII_KEY` secret (`payroll.tf`: generated 32 random bytes, `prevent_destroy`, accessor bound to the API service account, mounted in Cloud Run). Check the secret has a version in Secret Manager before turning the flag on: the API refuses to start on production or staging with `PAYROLL` on and no key. Never put the key in tfvars. Losing it makes every stored ID number unreadable: note where the key is backed up.
+- [ ] Retention (Basel, 2026-12-03: delete 7 years after the end day, ADR-396 d7; MUT-1147): nothing to set. The Cloud Scheduler job `payroll-retention-sweep` (daily 01:40 Asia/Jerusalem, `payroll.tf`) is created only while `payroll = true`. After the first run check Cloud Run logs for the sweep's counts (no names or IDs are logged). **Basel:** the 7-year figure has not been checked with an accountant or a lawyer; confirm it before the flag goes on, since a sweep deletes for good.
+- [ ] Portal, website and phone: the portal ships inside the API image (`api-v*`); the phone needs the build that carries MUT-999 (Employees row). Both read the flag from the server, so ship them before or with the flip; an older phone simply never shows the row.
+- [ ] Hebrew strings (AC 4, ADR-376 d7): `npm run i18n:glossary` reports no payroll key (employees, payroll, upload page). Basel reads the Hebrew checklist and upload-page copy once before the flip (MUT-991 signed the checklist names).
+- [ ] Turn it on: Terraform `payroll = true` in `production.tfvars`, apply. The flag turns on the retention job at the same time. Then: sign in as an owner of a Business profile and see Employees under You > Profiles; as an accountant with an active grant see Payroll in the client's book and the Payslips column on the desk; open an upload link on a phone.
+- [ ] Back out: `payroll = false` and apply. Routes answer 404 again, the scheduler job is removed, data stays (the sweep only runs while on).
+- [ ] Not in this release: bulk payslips by ID (MUT-997, not built; the server's `match-ids` is unused by any screen).
+- [ ] Release QA: `portal.payroll.*` and `portal.payroll-guest.*` (specs in `qa/specs/portal/payroll*.spec.ts`) and, in the phone repo, `ios.profiles.employees` (automated by MUT-1207's seed `qa/scripts/qa-payroll-state.sh` + `npm run qa:payroll-seed` here).
+
 ## MUT-992: payroll, server (API 1.271.0-mut992, epic MUT-989, ADR-395, ADR-396)
 
 ## MUT-994: payroll payslips and the desk's month status (API 1.273.0-mut994, epic MUT-989)
@@ -618,7 +632,7 @@ Report: `docs/whatsapp/meta-tech-provider.md`. None of this ships with a release
 
 - [ ] Server release applies migrations `20261204020000_mut992_payroll_enums` (enum values alone) then `20261204020100_mut992_payroll_employees` (additive: `employees`, `employee_checklist_items`, `attachments.employeeId`). QA may renumber both (MUT-981 also took `20261203230000`).
 - [ ] Terraform creates the `PAYROLL_PII_KEY` secret (`payroll.tf`, generated, `prevent_destroy`) and mounts it; the API refuses to start on production or staging with `PAYROLL` on and no key.
-- [ ] Dark: Terraform `payroll` (env `PAYROLL`), default false, every payroll route 404 before authentication. MUT-1000 turns it on, after the portal (MUT-995/996/998) and Basel's answers on decision mut-989 (ID optional, firm roles, retention MUT-1147).
+- [ ] Dark: Terraform `payroll` (env `PAYROLL`), default false, every payroll route 404 before authentication. Basel turns it on at the release (see the MUT-1000 checklist above).
 
 ## MUT-980: accountant message templates (API 1.264.0-mut980, epic MUT-977)
 

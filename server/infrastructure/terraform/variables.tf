@@ -693,7 +693,7 @@ variable "accountant_messages" {
 }
 
 variable "payroll" {
-  description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on by MUT-1000 (the release), never before."
+  description = "MUT-992 (epic MUT-989, ADR-395, ADR-396): sets PAYROLL=true: owners and their accountants keep employees and their documents. false (default) = every payroll route answers 404. Needs the MUT-992 migrations applied first; PAYROLL_PII_KEY is generated in payroll.tf. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1000)."
   type        = bool
   default     = false
 }
