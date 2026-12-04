@@ -41,7 +41,7 @@ resource "google_logging_project_sink" "auth_events" {
   unique_writer_identity = true
 }
 
-# MUT-1212 (ADR-433): a log bucket can't move between projects, so the me-west1 move exports the previous project's
+# MUT-1212 (ADR-433): a log bucket can't move between projects, so the Tel Aviv move exports the previous project's
 # last 365 days into this bucket (project-move.sh auth-log) and the 12-month promise holds across the move. Only on the
 # project a move lands in (auth_log_archive = true). Objects go after 366 days: by then every event in them is older
 # than 12 months.

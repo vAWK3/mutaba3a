@@ -41,7 +41,7 @@ if [[ -z "$proj" ]]; then
 fi
 want="me-west1"; [[ "$proj" == "${PREV}" ]] && want="europe-west1"
 if [[ -n "$reg" && "$reg" != "$want" ]]; then echo "wrong region: $proj is in $want, not $reg" >&2; exit 95; fi
-key="\$(echo "$proj" | tr 'a-z-' 'A-Z_')"
+key=$(echo "$proj" | tr 'a-z-' 'A-Z_')
 case "$args" in
   "run services describe"*)
     ing=all; grep -q -- "--project=$proj --ingress=internal" "${calls}" && ing=internal

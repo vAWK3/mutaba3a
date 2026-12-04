@@ -12,7 +12,8 @@ that has the detail. `make release` doesn't print this section.
 ### Every shell
 
 From `mini-crm/`: `source scripts/prod-env.sh`. It exports `GCP_PROJECT_ID`, `CLOUDSDK_CORE_ACCOUNT`, `URL`,
-`MUTABA3A_ADMIN_TOKEN`, `STRIPE_SECRET_KEY` and `MUTABA3A_JOB_TOKEN` from Secret Manager (`mtb3a-production`)
+`MUTABA3A_ADMIN_TOKEN`, `STRIPE_SECRET_KEY` and `MUTABA3A_JOB_TOKEN` from Secret Manager (the project production runs
+in, from `config/gcp.json`: `mtb3a-production` until the me-west1 move's C3, then `mtb3a-production-il`)
 and prints ✓ or ✗ per name, never a value. Then run the scripts from `server/`. The `users` scripts
 (`billing:*`, `signups:*`, `users`) talk to localhost unless you pass `--url "$URL"`.
 
@@ -59,6 +60,21 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] Stages 1–5 together in one switch release (Basel, 2026-11-28), once "Before flipping 1–5" in "Switch rollout" is all ticked. Stage 6 later.
 - [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing, apex MX/SPF), then `email_receipts = true`.
 
+### The me-west1 move (MUT-1212, server/DEPLOYMENT.md §6i), in order
+
+- [ ] C0: `mtb3a-production-il` created on Barmajiyat Ltd's billing account, its state bucket in me-west1; then
+      `server/scripts/move-config.sh c0 --write`, committed through the merge lock.
+- [ ] C1: MUT-1119's stack applied beside the live one (tfvars, front-door state, `secrets`, images,
+      `secret-values`, the closed stack), then `project-move.sh pre-check`.
+- [ ] MUT-1211 applied (the second Israeli backup place, provider Basel's pick), one export taken and one restored.
+- [ ] MUT-1213's policy and forms live on the web.
+- [ ] C2: `rehearse` timed (timing record in §6i), signing rehearsed, the restore drill.
+- [ ] The move email's words approved (`MOVE_NOTICE_APPROVED`), then `npm run move:notice -- … --send --yes`, at
+      least 72 hours before C3.
+- [ ] Basel's yes on §6i's summary (counts, measured minutes, rollback).
+- [ ] C3 (freeze → copy → auth-log → signing → open → forward, then the front door, the old forwarder, the smoke),
+      C4 (`malafat-url`, webhooks), C5 evidence on MUT-1212. C6: MUT-1214 fourteen days later.
+
 ### Waiting on someone else
 
 - [ ] Barmajiyat's Israeli VAT file open, before the first Israeli charge (MUT-749).
@@ -70,6 +86,8 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 ### Later, by date
 
 - [ ] From 2026-12-26 (a month of checked logs): `auth_log_bucket_locked = true`. This can't be undone (MUT-710).
+      If the me-west1 move (MUT-1212) is still ahead, wait for it and lock `mtb3a-production-il`'s bucket: a locked
+      bucket stays behind in the project it was locked in.
 - [ ] 2027-12-03: the annual review and tabletop drill of `docs/operations/incident-procedure.md` (MUT-1154, privacy regulation 11(c)).
 - [ ] The move's C5: record the IAM policy, the copy output, the downtime and the cost, then revoke the old Stripe,
       Resend, webhook and Turnstile keys (MUT-487).
@@ -83,6 +101,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 
 ## server
 
+- **MUT-1212 (ADR-433): the me-west1 move's tooling, code only.** Nothing to apply for a normal release; every move step is Basel's (server/DEPLOYMENT.md §6i, the checklist above). New: `project-move.sh` steps `pre-check`, `auth-log`, `signing`, `malafat-url`, `secrets` also carries the two-step seal key, payroll PII key, inbound HMAC and the previous project's forwarder token; `scripts/move-config.sh` (the config commits); `npm run move:notice` (draft words, refuses to send until approved); `npm run signing:check`; Terraform `previous_stack` and `auth_log_archive` (both default false: a release plans no change). `scripts/prod-env.sh` now reads its project from `config/gcp.json`.
 - **MUT-1119 (ADR-433): `config/gcp.json`'s `legacy` list, and the Tel Aviv stack in code.** Nothing to apply for a normal release: production is still `mtb3a-production` (europe-west1) and `LEGACY_STACK=1` still means `malafat-production`. A checkout with an older `config/gcp.json` (`legacyProject`) still reads the same. New: `PREVIOUS_STACK=1` and `previous.tfvars`, used only once the me-west1 move's C0 commit names `mtb3a-production` as the `previous` project (server/DEPLOYMENT.md §6i). The stack itself (`production-il.tfvars.example`) is applied by Basel at MUT-1212 C1, never by a release.
 - **MUT-1098 (API 1.253.0-mut1098, ADR-387): co-owner invites, dark.** Apply migration `20261203160000_mut1098_owner_invites` first (additive: two enums, one table, two partial unique indexes; merging it restarts the shared dev API). Nothing else for a normal release: Terraform's `owner_invites_enabled` defaults to false, so every owner-invite route answers 404. The AASA now lists `/owner-invite*`: deploy this API at least a day before the phone release that opens the link (MUT-1100). Turn `owner_invites_enabled = true` with the release that ships MUT-1099/1100.
 - **MUT-1099 (portal): co-owners in Owners and `/owner-invite`.** Ships with the API above; nothing shows until `owner_invites_enabled = true` (the portal reads `ownerInvites: null`). Analytics contract 2.26.0 (11 `co_owner_*` / `handover_*` / `profile_handed_over` events, shared with the phone's MUT-1100).

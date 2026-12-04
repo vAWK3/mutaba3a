@@ -714,12 +714,14 @@ apply_with() {
 
 # tfvars_sets <project> <variable>: the project's tfvars set it on an uncommented line.
 tfvars_sets() {
-  local vars="${TF_DIR}/$(tfvars_of "$1")"
+  local vars
+  vars="${TF_DIR}/$(tfvars_of "$1")"
   [[ -f "${vars}" ]] && grep -q "^[[:space:]]*$2[[:space:]]*=" "${vars}"
 }
 # tfvars_true <project> <variable>: … to true.
 tfvars_true() {
-  local vars="${TF_DIR}/$(tfvars_of "$1")"
+  local vars
+  vars="${TF_DIR}/$(tfvars_of "$1")"
   [[ -f "${vars}" ]] && grep -q "^[[:space:]]*$2[[:space:]]*=[[:space:]]*true" "${vars}"
 }
 
@@ -841,6 +843,7 @@ step_pre_check() {
 # MUT-1212 (C3): the authentication log's last 365 days, from the source's log bucket into the target's archive bucket
 # (MUT-710 keeps them 12 months; a log bucket can't move between projects). One gzipped JSON object per run.
 step_auth_log() {
+  # shellcheck disable=SC2034 # exists: only the describe's success matters
   local stamp object archive exists
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   archive="$(auth_archive_of "${TO}")"

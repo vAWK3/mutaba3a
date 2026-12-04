@@ -68,6 +68,8 @@ export const TEMPLATE_IDS = [
   'pilot-end-d1',
   'pilot-end-end',
   'pilot-end-grace-over',
+  // MUT-1212 (ADR-433): the one notice before the me-west1 move (date and window). Sent by an operator command only.
+  'move-notice',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -129,6 +131,8 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   'pilot-end-d1',
   'pilot-end-end',
   'pilot-end-grace-over',
+  // MUT-1212: the operator's move notice, once per person (its idempotency key), never capped away by signup requests.
+  'move-notice',
 ]);
 
 /**
@@ -160,6 +164,8 @@ export interface TemplateVars {
   'pilot-end-d1': PilotEndMailVars;
   'pilot-end-end': PilotEndMailVars;
   'pilot-end-grace-over': PilotEndMailVars;
+  /** MUT-1212 (ADR-433): the move's day (Asia/Jerusalem) and its window, "HH:MM" Israel time. */
+  'move-notice': { day: CalendarDay; from: string; to: string };
   /** MUT-366: a SIGNUP link to /setup. */
   'finish-signup': { link: string; validHours: number };
   /** MUT-366: a signup request for an address that already has an account. */
