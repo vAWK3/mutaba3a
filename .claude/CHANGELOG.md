@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-04 — Payroll release checklist (MUT-1000, epic MUT-989)
+**Why:** the last ticket of the epic: everything Basel needs to turn `PAYROLL` on. Docs only, no code change; the flag stays off.
+- `docs/operations/before-release.md`: one MUT-1000 checklist (migrations, `PAYROLL_PII_KEY`, retention job and the 7-year figure for Basel to confirm, flip and back-out, Hebrew review, QA ids). Terraform comments no longer say a ticket turns the flag on.
+- ADR-395 and ADR-396 Accepted (the ticket's "ADR-392/393" are these after the renumbering). Catalog check: payroll has portal features `portal.payroll.*`, `portal.payroll-guest.*`; the phone's is `ios.profiles.employees` (automated by MUT-1207). `release-qa lint`: no errors, no payroll file unmapped. MUT-997 (bulk by ID) is not built, so no `payroll-bulk-match` yet.
+
 ## 2026-12-04 — QA seed for the phone Employees flow: `npm run qa:payroll-seed` (MUT-1207, follow-up to MUT-999)
 **Why:** ios.profiles.employees was a manual entry: the local QA API had no payroll data. Tooling only, no API or schema change.
 - `server/src/scripts/qa-payroll-seed.ts` (local dev databases only: `mutaba3a_dev` or `mutaba3a_test`): leaves a Business profile with exactly two employees (Samer: ID card received, Form 101 confirmed, one clean 2026-11 payslip; Amal: bank letter received), their files written where the local attachments driver reads them (rows READY and CLEAN), no upload link, and removes what the flow added before. Idempotent. The phone repo's `qa/scripts/qa-payroll-state.sh` makes `qa-payroll@` and "QA Payroll Co" and runs it. The API needs `PAYROLL=true` and `ATTACHMENTS_DRIVER=local`.
