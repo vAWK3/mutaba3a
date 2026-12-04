@@ -8652,3 +8652,21 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 **Consequences:** tickets MUT-1202 (portal), 1203 (phone), 1204 (landing, emails, push), 1205 (Hebrew glossary and lint), 1206 (exports). Arabic is confirmed; the Hebrew words are confirmed with Basel before the strings are fixed (MUT-1205). QA: only flows whose words change are re-recorded; flows that only share a string are not.
 
 **Alternatives rejected:** "Payments received" as the nav word (long on a phone's tab bar); "Receipts" for money in (collides with expense receipts); "Collected" for Settled (implies chasing); keeping Owed as a top-level destination beside Income (two sections for overlapping rows).
+
+## ADR-433: Production Moves to me-west1 Now; the Per-Customer Region Split Follows When International Accounts Need It (MUT-1174; amends ADR-232's MUT-523 amendment and ADR-024's residency line; sequences MUT-1117)
+
+**Status:** Proposed (epic-ops planner, 2026-12-04). Basel picks A, B or C (inbox item MUT-1174). Full draft, options table and consequences: `.claude/designs/mut-1174/adr-433-israeli-books-in-israel.md`.
+
+**Context:** §25(א) and §25(ו) of the bookkeeping instructions keep an Israeli business's books, and a quarterly backup at a different notified place, in Israel. Production is in europe-west1 since 2026-10-30 (ADR-232, MUT-523). The Tax Authority registration (MUT-567) must state a compliant location.
+
+**Decision (recommended, option A):**
+1. A new project `mtb3a-production-il` in me-west1 receives all of production through MUT-487's `project-move.sh` (MUT-1119, MUT-1212). One project, one region (ADR-232) stays the rule; db-f1-micro ZONAL (ADR-233) unchanged; backups and PITR pinned to me-west1.
+2. The second place in Israel is AWS S3 il-central-1: a weekly `age`-encrypted export, quarter copies kept 7 years under Object Lock, web-identity access only, a quarterly restore drill (MUT-1211).
+3. Receipt AI stays on Vertex `eu` (Claude isn't offered in me-west1; no in-region processing guarantee there): processing only, nothing stored, declared, asked of the lawyer.
+4. The signing key is new in me-west1 with a new interim certificate; the certifying authority's certificate is bought for that key.
+5. `mtb3a-production` (europe-west1) is emptied after 14 days (MUT-1214) and kept as phase 2's international stack (MUT-1117).
+6. The privacy policy, form 511 / תוספת 1 and the business's notice letter name me-west1 and il-central-1 (MUT-1213).
+
+**Alternatives rejected:** B, the split now (right end state, but directory, routing, sign-up choice and a phone release would come before registration); C, Israel for good (closes MUT-1117 for no saving); a copy only in Israel (§25(א) is about where the books are); a relief per business; a region change inside the same project (no clean rollback); another me-west1 zone as the second place (can't be named as a different place).
+
+**Overrides (log):** ADR-232's MUT-523 amendment (production is `mtb3a-production-il` in me-west1); ADR-024's residency line (me-west1, with a second copy at AWS il-central-1).
