@@ -96,8 +96,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.34.0': 'e2370259d117bcdc4b215a9cb641d354cdac0b7edd41d5f331804d1e3b6784b7',
   // MUT-1193: `streak` joins the reminder kinds of reminder_opened and reminder_settings_changed.
   '2.35.0': '14da0774188a40663e6ffae798753607bdd4b8b34c7ac73e0b4a4bd8cff4ce2e',
-  // MUT-TBD (adoption tab): conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
-  '2.36.0': 'b8c97ff8ceb1691495f35a3ad29b73049997b7c5e5870855e020e29155bf3e4e',
+  // MUT-1256: conversion_recorded, expense_group_created, bill_created, invoicing_setup_completed, language_changed, home_view_changed, connect_approved, two_factor_enabled (portal only), before any code sends them.
+  '2.36.0': '78e24966c2d95e6a9c8c34f99ad2c3f9340be719aa77e96328b02ce4cf1cbd27',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -316,7 +316,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       handover_declined: ['portal', 'ios', 'android'],
       handover_accepted: ['portal', 'ios', 'android'],
       profile_handed_over: ['portal', 'ios', 'android'],
-      // MUT-TBD (adoption tab): features nothing else counted (portal only).
+      // MUT-1256: features nothing else counted (portal only).
       conversion_recorded: ['portal'],
       expense_group_created: ['portal'],
       bill_created: ['portal'],

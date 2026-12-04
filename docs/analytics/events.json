@@ -860,7 +860,7 @@
     },
     "conversion_recorded": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): a currency exchange was saved in the Currency exchange drawer. Sent when the server confirms the save.",
+      "description": "MUT-1256: a currency exchange was saved in the Currency exchange drawer. Sent when the server confirms the save.",
       "properties": {
         "from_currency": { "type": "currency", "description": "The currency given." },
         "to_currency": { "type": "currency", "description": "The currency received." }
@@ -868,40 +868,40 @@
     },
     "expense_group_created": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): an expense group was created. Sent when the server confirms the create."
+      "description": "MUT-1256: an expense group was created. Sent when the server confirms the create."
     },
     "bill_created": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): a vendor bill was saved in the new-bill drawer, with or without a receipt. Sent when the server confirms the save.",
+      "description": "MUT-1256: a vendor bill was saved in the new-bill drawer, with or without a receipt. Sent when the server confirms the save.",
       "properties": {
         "currency": { "type": "currency", "description": "The bill's currency." }
       }
     },
     "invoicing_setup_completed": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): the last step of Invoicing setup was finished, so the profile can issue documents. Once per profile."
+      "description": "MUT-1256: the last step of Invoicing setup was finished, so the profile can issue documents. Once per profile."
     },
     "language_changed": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): the person chose a different interface language. Not sent for the first-visit default.",
+      "description": "MUT-1256: the person chose a different interface language. Not sent for the first-visit default.",
       "properties": {
         "to": { "type": "enum", "values": ["ar", "en", "he"], "description": "The language chosen." }
       }
     },
     "home_view_changed": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): the home page was switched between its two views.",
+      "description": "MUT-1256: the home page was switched between its two views.",
       "properties": {
         "view": { "type": "enum", "values": ["receipts", "in_out"], "description": "The view switched to: Receipts and to-dos, or In and out." }
       }
     },
     "connect_approved": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): the person approved another app's access to their account on the connect page (/connect/approve). No app name is sent."
+      "description": "MUT-1256: the person approved another app's access to their account on the connect page (/connect/approve). No app name is sent."
     },
     "two_factor_enabled": {
       "emitters": ["portal"],
-      "description": "MUT-TBD (adoption tab): two-step sign-in was turned on. Sent when the server confirms it."
+      "description": "MUT-1256: two-step sign-in was turned on. Sent when the server confirms it."
     }
   }
 }

@@ -1,6 +1,6 @@
 # Operator › Usage › Features (feature adoption)
 
-Status: draft for Basel's approval (CLAUDE.md Phase 1). Ticket: to be filed (child of the operator epic, MUT-458).
+Status: draft for Basel's approval (CLAUDE.md Phase 1). Tickets: MUT-1255 (the tab) and MUT-1256 (emit the eight events), children of the operator epic MUT-458.
 Test plan: `.claude/designs/operator-feature-adoption-tests.md` (written after approval).
 
 ## 1. Problem
@@ -116,4 +116,4 @@ Seed: a profile per plan with one income, one bill, one conversion and one share
 
 ## 11. Companion work already done or staged
 - PostHog dashboards MTB3A feature usage and MTB3A pilot and billing exist (project Mutaba3a). Sentry uptime monitors for the API and the website exist but are disabled until the org has a free uptime seat.
-- Contract 2.36.0 (eight unmetered-feature events, portal only, before any code sends them) is in `docs/analytics/events.json`; those events stay empty until the portal emits them (MUT ticket to file: emit with `trackPortal`, one place per drawer, tests per `portalAnalytics.test.ts`).
+- Contract 2.36.0 (eight unmetered-feature events, portal only, before any code sends them) is in `docs/analytics/events.json`; those events stay empty until the portal emits them (MUT-1256: emit with `trackPortal`, one place per drawer, tests per `portalAnalytics.test.ts`).

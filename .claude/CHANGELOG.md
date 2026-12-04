@@ -5,9 +5,9 @@
 
 ---
 
-## 2026-12-04 — Analytics contract 2.36.0: eight unmetered-feature events, before any code sends them (operator adoption tab) — TESTED (unit)
+## 2026-12-04 — Analytics contract 2.36.0: eight unmetered-feature events, before any code sends them (MUT-1256, brief MUT-1255) — TESTED (unit)
 **Why:** the operator wants to see which features are used and which are not. The usage ledger covers metered actions only, and PostHog had no event for currency exchange, expense groups, bills, invoicing setup, language, the home view, connect approval or two-step sign-in.
-- `docs/analytics/events.json` 2.36.0 (portal only): `conversion_recorded` (from_currency, to_currency), `expense_group_created`, `bill_created` (currency), `invoicing_setup_completed`, `language_changed` (to), `home_view_changed` (view), `connect_approved`, `two_factor_enabled`. No emitter yet: a follow-up ticket sends them with `trackPortal` from each drawer. The Flutter copy is unaffected (no phone emitters).
+- `docs/analytics/events.json` 2.36.0 (portal only): `conversion_recorded` (from_currency, to_currency), `expense_group_created`, `bill_created` (currency), `invoicing_setup_completed`, `language_changed` (to), `home_view_changed` (view), `connect_approved`, `two_factor_enabled`. No emitter yet: MUT-1256 sends them with `trackPortal` from each drawer. The Flutter copy is unaffected (no phone emitters).
 - `scripts/__tests__/analytics-taxonomy.test.ts`: the 2.36.0 hash row and the emitters list.
 - Design brief for the tab itself: `.claude/designs/operator-feature-adoption.md` (awaiting approval; nothing built).
 - Outside the repo: PostHog dashboards "MTB3A feature usage" and "MTB3A pilot and billing" (project Mutaba3a); Sentry uptime monitors for the API and the website, created disabled (no free uptime seat).
