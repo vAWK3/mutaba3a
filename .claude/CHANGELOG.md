@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-04 — Pilot-end follow-ups: co-owner recap, pilot_end push, drop-to-Starter flag, `grace` stage (MUT-1215, epic MUT-1101, API 1.298.0-mut1215, contract 2.36.0, ADR-440) — TESTED (unit)
+**Why:** MUT-1106/1107 found four server gaps: no recap for a co-owner, no `pilot_end` push, no first-seen signal for `pilot_dropped_to_starter`, and no `grace` value in the analytics `stage`. All behind `PILOT_END`.
+- `GET /v1/billing`: `sharedPilotRecap` (a co-owner's recap of the creator's pilot over the shared businesses; `billing/recap-read.ts` `sharedPilotRecapFor`), and `pilotEnded.droppedSeenAt` once the grace is over.
+- `POST /v1/billing/pilot-dropped-seen` (`first` is true for one call) + `users.pilotDroppedSeenAt` (migration `20261206120000_mut1215_pilot_dropped_seen`, additive; store `pilotDroppedSeenOf` / `markPilotDroppedSeen`, memory and Prisma).
+- Push kind `pilot_end` (ar/en/he), sent by `runPilotEnd` for d7 and d1 to the creator and co-owners (`billing/pilot-end-job.ts`); notices with channel PUSH; the `pilot-end` series switch and quiet hours respected; summary gains `push` counts (route schema, optional).
+- Contract 2.36.0: `grace` in the pilot-end `stage` enum (taxonomy test and pin updated).
+- Tests: `billing/__tests__/pilot-end-push.test.ts`, `__tests__/billing-pilot-recap.test.ts` (shared recap), `__tests__/billing-pilot-end.test.ts` (seen flag), store contract (Prisma and memory), `scripts/__tests__/analytics-taxonomy.test.ts`, `push/__tests__`.
+- Not built here (app follow-ups, on the ticket): phone and portal read the new fields and fire `pilot_dropped_to_starter` on `first: true`.
+
 ## 2026-12-04 — Payroll release checklist (MUT-1000, epic MUT-989)
 **Why:** the last ticket of the epic: everything Basel needs to turn `PAYROLL` on. Docs only, no code change; the flag stays off.
 - `docs/operations/before-release.md`: one MUT-1000 checklist (migrations, `PAYROLL_PII_KEY`, retention job and the 7-year figure for Basel to confirm, flip and back-out, Hebrew review, QA ids). Terraform comments no longer say a ticket turns the flag on.

@@ -9,6 +9,7 @@ import { runPilotEnd, type PilotEndMailRunOptions } from '../billing/pilot-end-j
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import { StripeGatewayError } from '../billing/stripe/gateway.js';
 import type { Mailer } from '../email/ports.js';
+import type { PushService } from '../push/service.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -35,6 +36,8 @@ export interface PilotEndMailRouteOptions {
   /** Where the per-tester offer is read from (cached); absent, the mails carry no offer. */
   checkout?: CheckoutGateway | null;
   offers?: readonly OfferEntry[];
+  /** MUT-1215: the phone push for d7 and d1; absent = no push. */
+  push?: PushService;
 }
 
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -64,7 +67,7 @@ export function pilotEndMailRoutes(options: PilotEndMailRouteOptions): OpenAPIHo
       const offer = await pilotOfferOrNothing(options.checkout, options.offers ?? OFFERS, plan, 'year', catalogs, { endsAt }, now, false, options.logger, 'pilot-end-mail');
       return offer ? mailOfferOf(offer) : null;
     };
-    return runPilotEnd({ store: options.store, mailer: options.mailer, logger: options.logger, now, origin, pepper: options.pepper, mailCap: options.mailCap, budget: options.budget, headroom: options.headroom, dryRun, offerFor });
+    return runPilotEnd({ store: options.store, mailer: options.mailer, logger: options.logger, now, origin, pepper: options.pepper, mailCap: options.mailCap, budget: options.budget, headroom: options.headroom, dryRun, offerFor, ...(options.push ? { push: options.push } : {}) });
   };
 
   app.openapi(

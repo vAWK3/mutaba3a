@@ -587,6 +587,9 @@ export const STORE_ACCESS: StoreAccess = {
     hasLivePilot: 'sessionOnly',
     markPilotWelcomeSeen: 'sessionOnly',
     // MUT-777: the tester's own yes (the route passes the session's user); the operator's grant records it on their behalf.
+    // MUT-1215: the person's own first sight of the grace's end (the route passes the session's user).
+    pilotDroppedSeenOf: 'sessionOnly',
+    markPilotDroppedSeen: 'sessionOnly',
     pilotWatchConsentOf: 'sessionOnly',
     markPilotWatchConsent: 'sessionOnly',
     // MUT-362: Settings › Billing reads the person's own account; the route passes the session's user, never a parameter.

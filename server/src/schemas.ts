@@ -814,6 +814,12 @@ export const BillingPilotEndedSchema = z
     graceEndsAt: z.string().datetime().optional(),
     /** MUT-1102: `grace` until `graceEndsAt`, then `grace_over`. Absent like `graceEndsAt`. Additive since 1.255.0-mut1102. */
     stage: PilotStageSchema.nullable().optional(),
+    /**
+     * MUT-1215 (ADR-440): with PILOT_END on, once the grace is over (`stage` grace_over): when a client first saw it, else
+     * null. A client that reads null sends `pilot_dropped_to_starter` and calls POST /v1/billing/pilot-dropped-seen, which
+     * says whether it was the first. Absent before the grace ends, for a revoked pilot and while PILOT_END is off.
+     */
+    droppedSeenAt: z.string().datetime().nullable().optional(),
   })
   .openapi('BillingPilotEnded');
 
@@ -843,6 +849,19 @@ export const BillingPilotRecapSchema = z
     ),
   })
   .openapi('BillingPilotRecap');
+
+/**
+ * MUT-1215 (ADR-440): a co-owner's view of the creator's pilot (they have no grant of their own): the recap over the
+ * businesses the two share, the cohort, the pilot's end and its stage. No Starter drops (those are the creator's meters).
+ */
+export const BillingSharedPilotRecapSchema = BillingPilotRecapSchema.extend({
+  cohort: z.string(),
+  endsAt: z.string().datetime(),
+  stage: PilotStageSchema.nullable(),
+}).openapi('BillingSharedPilotRecap');
+
+/** MUT-1215: the answer to the first sight of the grace's end: `first` is true for exactly one call. */
+export const PilotDroppedSeenSchema = z.object({ droppedSeenAt: z.string().datetime().nullable(), first: z.boolean() }).openapi('PilotDroppedSeen');
 
 export const PilotWelcomeSeenSchema = z.object({ welcomeSeenAt: z.string().datetime() }).openapi('PilotWelcomeSeen');
 
@@ -952,6 +971,8 @@ export const BillingOverviewSchema = z
     pilotEnded: z.union([BillingPilotEndedSchema, z.null()]).optional(),
     /** MUT-1103 (ADR-388): the pilot's recap while `pilot` or `pilotEnded` is shown (PILOT_END on); else null or absent. Additive since 1.257.0-mut1103. */
     pilotRecap: z.union([BillingPilotRecapSchema, z.null()]).optional(),
+    /** MUT-1215 (ADR-440): a co-owner's recap of the creator's pilot (PILOT_END on; null for anyone else or a creator, whose `pilotRecap` is the own). Additive since 1.298.0-mut1215. */
+    sharedPilotRecap: z.union([BillingSharedPilotRecapSchema, z.null()]).optional(),
   })
   .openapi('BillingOverview');
 
@@ -1108,6 +1129,21 @@ export const PilotEndMailSummarySchema = z
       headroom: z.number().int().openapi({ description: 'The global mail cap’s room fell under PILOT_END_MAIL_HEADROOM: tomorrow' }),
     }),
     incomplete: z.boolean(),
+    /** MUT-1215 (ADR-440): the phone push for the 7-day and 1-day stages, counts only; present when push is configured. */
+    push: z
+      .object({
+        due: z.number().int().openapi({ description: 'Pushed, or in a dry run would be' }),
+        sent: z.number().int(),
+        noDevice: z.number().int().openapi({ description: 'Due but no live phone: tried again by the next run while the stage lasts' }),
+        failed: z.number().int(),
+        skipped: z.object({
+          'already-sent': z.number().int(),
+          'one-per-day': z.number().int(),
+          'topic-off': z.number().int().openapi({ description: 'The person turned the pilot-end series off (it stops its push too)' }),
+          'quiet-hours': z.number().int().openapi({ description: 'The run fell in 21:00-08:30 Jerusalem' }),
+        }),
+      })
+      .optional(),
   })
   .openapi('PilotEndMailSummary');
 
