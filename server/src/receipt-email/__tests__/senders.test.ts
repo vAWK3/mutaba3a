@@ -31,17 +31,24 @@ describe('MUT-1072 isOwnAddress', () => {
     expect(isOwnAddress('x@notmtb3a.com')).toBe(false);
   });
 
-  it('MUT-1257: the apex stays ours though the address moved to the inbox subdomain (apex mail is Microsoft 365)', () => {
+  it('MUT-1257: the apex stays ours though the address is on another domain (apex mail is Microsoft 365)', () => {
     expect(isOwnAddress('info@mtb3a.com')).toBe(true);
-    expect(isOwnAddress('other@inbox.mtb3a.com')).toBe(true);
-    expect(isOwnAddress('x@notinbox.mtb3a.com')).toBe(true);
-    expect(isOwnAddress('x@inbox.mtb3a.com.evil.example')).toBe(false);
+    expect(isOwnAddress('x@notify.mtb3a.com')).toBe(true);
+    expect(isOwnAddress('x@mtb3a.com.evil.example')).toBe(false);
+  });
+
+  it('MUT-1257 (amended): the receipts domain mtb3a.cloud and its subdomains are ours too, nothing that only ends alike', () => {
+    expect(isOwnAddress('receipts@mtb3a.cloud')).toBe(true);
+    expect(isOwnAddress('other@mtb3a.cloud')).toBe(true);
+    expect(isOwnAddress('x@sub.mtb3a.cloud')).toBe(true);
+    expect(isOwnAddress('x@notmtb3a.cloud')).toBe(false);
+    expect(isOwnAddress('x@mtb3a.cloud.evil.example')).toBe(false);
   });
 });
 
 describe('MUT-1257 RECEIPTS_ADDRESS', () => {
-  it('is receipts@inbox.mtb3a.com: Cloudflare Email Routing runs on the inbox subdomain only', () => {
-    expect(RECEIPTS_ADDRESS).toBe('receipts@inbox.mtb3a.com');
+  it('is receipts@mtb3a.cloud: Cloudflare Email Routing runs on that domain, apart from the Microsoft 365 apex', () => {
+    expect(RECEIPTS_ADDRESS).toBe('receipts@mtb3a.cloud');
   });
 });
 

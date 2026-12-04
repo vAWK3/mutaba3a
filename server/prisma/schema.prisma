@@ -3698,7 +3698,7 @@ model ReceiptEmailSender {
   @@map("receipt_email_senders")
 }
 
-/// MUT-1073 (epic MUT-1067, ADR-390): one email a verified sender forwarded to receipts@inbox.mtb3a.com. Unknown, spoofed and
+/// MUT-1073 (epic MUT-1067, ADR-390): one email a verified sender forwarded to receipts@mtb3a.cloud. Unknown, spoofed and
 /// unattributable mail never gets a row (only a log count). One unique index lives in the migration only: a profile
 /// holds a Message-ID once among its non-duplicate rows (`dedupeKey`, NULL on a DUPLICATE row).
 model InboundEmail {

@@ -6068,7 +6068,7 @@ export class MemoryLedgerStore implements LedgerStore {
     () => this.events,
   );
 
-  // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@inbox.mtb3a.com ----
+  // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
     personExists: (userId) => this.people.has(userId),
     organizationExists: (organizationId) => this.orgs.has(organizationId),
