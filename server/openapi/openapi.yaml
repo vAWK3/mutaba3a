@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.297.0-mut1193
+  version: 1.298.0-mut1224
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4318,6 +4318,7 @@ components:
             - keep
             - fewer
             - turn_off
+            - ignored
             - null
         stoppedAt:
           type: string
@@ -4415,9 +4416,243 @@ components:
             - keep
             - fewer
             - turn_off
+            - ignored
       required:
         - answer
-      description: later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line.
+      description: "later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it."
+    MomentsNextResponse:
+      type: object
+      properties:
+        moment:
+          $ref: "#/components/schemas/Moment"
+        allowance:
+          $ref: "#/components/schemas/MomentAllowance"
+        tipsLevel:
+          type: string
+          enum:
+            - more
+            - normal
+            - fewer
+            - off
+        holdout:
+          type: boolean
+          description: MUT-1232; false until then.
+        engine:
+          type: boolean
+          description: "MOMENTS_ENGINE: false = the moment is what the old rules would offer (the one feature prompt)."
+        off:
+          type: array
+          items:
+            type: string
+          description: "Moments the operator switched off: never show these, even the ones the client decides alone."
+      required:
+        - moment
+        - allowance
+        - tipsLevel
+        - holdout
+        - engine
+        - off
+    Moment:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+        class:
+          type: string
+          enum:
+            - required
+            - consent
+            - service
+            - accountant
+            - celebration
+            - discovery
+            - commercial
+        interrupting:
+          type: boolean
+        source:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - prompt
+                - consent
+                - client
+                - server
+            key:
+              type: string
+              description: "prompt: the ADR-383 key to answer (POST /v1/me/moments/events, or the prompts routes)."
+            scope:
+              type: string
+              enum:
+                - user
+                - profile
+            consentId:
+              type: string
+            detector:
+              type: string
+          required:
+            - kind
+        payload:
+          type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+            guideId:
+              type: string
+              nullable: true
+          description: "Ids and counts only, never copy: clients render the copy deck."
+      required:
+        - id
+        - class
+        - interrupting
+        - source
+        - payload
+    MomentAllowance:
+      type: object
+      properties:
+        inApp:
+          type: integer
+          minimum: 0
+          maximum: 1
+          description: Interrupting moments the phone may still show offline before validUntil (at most 1).
+        push:
+          type: integer
+          minimum: 0
+          description: Pushes left now (the smaller of the 7-day and 24-hour budgets).
+        validUntil:
+          type: string
+          format: date-time
+      required:
+        - inApp
+        - push
+        - validUntil
+    MomentEventsResponse:
+      type: object
+      properties:
+        accepted:
+          type: integer
+        duplicates:
+          type: integer
+      required:
+        - accepted
+        - duplicates
+      description: "accepted: rows taken in now; duplicates: ids already recorded (counted once)."
+    MomentEventsRequest:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/MomentEventInput"
+          minItems: 1
+          maxItems: 50
+      required:
+        - events
+      additionalProperties: false
+    MomentEventInput:
+      type: object
+      properties:
+        clientEventId:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_.:-]+$
+          description: Unique per person; a retry or an offline replay with the same id counts once.
+        momentId:
+          type: string
+          maxLength: 64
+        kind:
+          type: string
+          enum:
+            - shown
+            - answered
+            - sent
+            - opened
+            - goal
+            - suppressed
+        answer:
+          type: string
+          enum:
+            - later
+            - accept
+            - stop
+            - keep
+            - fewer
+            - turn_off
+            - ignored
+            - fewer_like_this
+            - undo
+          description: "ignored: closed without touching the card (hides a prompt ask 3 days; a second ends it). fewer_like_this: its group is skipped 30 days. undo: reverts this moment’s fewer_like_this from the last 10 seconds."
+        channel:
+          type: string
+          enum:
+            - phone
+            - portal
+            - push_local
+            - push_server
+            - email
+        at:
+          type: string
+          format: date-time
+          description: When it happened on the device; clamped to the last 7 days and at most 5 minutes ahead.
+        profileId:
+          type: string
+          format: uuid
+        meta:
+          type: object
+          additionalProperties:
+            anyOf:
+              - type: string
+                maxLength: 40
+              - type: number
+              - type: boolean
+          description: "At most 8 keys: slot, entry, placement (save_confirmation), appBuild, and for suppressed rows reason (not_seen, holdout, expired, switched_off)… Never content, names or amounts."
+      required:
+        - clientEventId
+        - momentId
+        - kind
+        - channel
+        - at
+      additionalProperties: false
+    PushPlanResponse:
+      type: object
+      properties:
+        pushLeft:
+          type: integer
+          description: Pushes the phone may still plan now (the smaller of the 7-day and 24-hour budgets).
+        perDay:
+          type: integer
+        perWeek:
+          type: integer
+        sentThisWeek:
+          type: integer
+        serverPushesPlanned:
+          type: array
+          items:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              momentId:
+                type: string
+            required:
+              - at
+              - momentId
+          description: Pushes the server will send in the window (MUT-1247 fills it; empty until then).
+        validUntil:
+          type: string
+          format: date-time
+      required:
+        - pushLeft
+        - perDay
+        - perWeek
+        - sentThisWeek
+        - serverPushesPlanned
+        - validUntil
     ReminderPrefs:
       type: object
       properties:
@@ -4465,12 +4700,21 @@ components:
               - sat
         tips:
           type: boolean
-          description: "MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null)."
+          description: "MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). Since MUT-1224 it mirrors `tipsLevel !== off`."
+        tipsLevel:
+          type: string
+          enum:
+            - more
+            - normal
+            - fewer
+            - off
+          description: "MUT-1224 (ADR-442): how many tips and offers you get, on every surface: more (2 a week), normal (1 a week), fewer (1 every 14 days) or off (none). A row from before reads tips:false as off and anything else as normal. Additive since 1.298.0-mut1224."
       required:
         - kinds
         - bestTime
         - daysOff
         - tips
+        - tipsLevel
     UpdateReminderPrefsRequest:
       type: object
       properties:
@@ -4512,6 +4756,15 @@ components:
           maxItems: 7
         tips:
           type: boolean
+          description: "Old apps: true keeps the Tips level unless it is off (then normal); false is off. tipsLevel wins when both are sent."
+        tipsLevel:
+          type: string
+          enum:
+            - more
+            - normal
+            - fewer
+            - off
+          description: MUT-1224. Additive since 1.298.0-mut1224.
       additionalProperties: false
       description: Only the fields named change; a kind not named keeps its switch.
     DailyCheckinPrefs:
@@ -21622,6 +21875,148 @@ components:
       required:
         - minShown
         - rows
+    OperatorMomentsResponse:
+      type: object
+      properties:
+        catalogVersion:
+          type: string
+        engine:
+          type: boolean
+        moments:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorMoment"
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              momentId:
+                type: string
+              enabled:
+                type: boolean
+              changedBy:
+                type: string
+              at:
+                type: string
+                format: date-time
+            required:
+              - momentId
+              - enabled
+              - changedBy
+              - at
+          description: The newest 50 switch changes, newest first.
+      required:
+        - catalogVersion
+        - engine
+        - moments
+        - changes
+    OperatorMoment:
+      type: object
+      properties:
+        id:
+          type: string
+        class:
+          type: string
+          enum:
+            - required
+            - consent
+            - service
+            - accountant
+            - celebration
+            - discovery
+            - commercial
+        surfaces:
+          type: array
+          items:
+            type: string
+            enum:
+              - phone
+              - portal
+              - push
+        interrupting:
+          type: boolean
+        sourceKind:
+          type: string
+          enum:
+            - prompt
+            - consent
+            - client
+            - server
+        group:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        updatedBy:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          nullable: true
+          format: date-time
+        counts:
+          type: object
+          properties:
+            shown:
+              type: integer
+            answered:
+              type: integer
+            sent:
+              type: integer
+            opened:
+              type: integer
+            goal:
+              type: integer
+            suppressed:
+              type: integer
+          required:
+            - shown
+            - answered
+            - sent
+            - opened
+            - goal
+            - suppressed
+          description: Rows in the last 30 days.
+      required:
+        - id
+        - class
+        - surfaces
+        - interrupting
+        - sourceKind
+        - group
+        - enabled
+        - updatedBy
+        - updatedAt
+        - counts
+    OperatorMomentSwitchResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        enabled:
+          type: boolean
+        changed:
+          type: boolean
+        updatedBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - enabled
+        - changed
+        - updatedBy
+        - updatedAt
+    OperatorMomentSwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
+      additionalProperties: false
     OperatorProvisionedAccounts:
       type: object
       properties:
@@ -22229,6 +22624,8 @@ components:
             - sends
             - deliveries
         booksCheckReceiptFiles:
+          type: integer
+        momentEvents:
           type: integer
       required:
         - deleted
@@ -31281,6 +31678,190 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: this ask does not take that answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/moments/next:
+    get:
+      tags:
+        - Reminders
+      summary: The one moment to show now, and what the budget still allows (MUT-1224)
+      description: "At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. `entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. `allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.298.0-mut1224."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - phone
+              - portal
+            description: Where the moment would show.
+          required: true
+          description: Where the moment would show.
+          name: surface
+          in: query
+        - schema:
+            type: string
+            enum:
+              - after_save
+              - idle
+              - launch
+            default: idle
+            description: "after_save: the save confirmation is up or just closed; idle: Recent, Settings or Home with nothing on top; launch: required gates only."
+          required: false
+          description: "after_save: the save confirmation is up or just closed; idle: Recent, Settings or Home with nothing on top; launch: required gates only."
+          name: slot
+          in: query
+        - schema:
+            type: string
+            enum:
+              - app
+              - widget
+              - quick_action
+              - share
+              - siri
+              - deeplink
+              - notification
+              - mcp
+            default: app
+            description: How this session began. Anything but app returns only required moments.
+          required: false
+          description: How this session began. Anything but app returns only required moments.
+          name: entry
+          in: query
+        - schema:
+            type: string
+            maxLength: 1000
+            pattern: ^[a-z0-9_.,]*$
+            description: Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.
+          required: false
+          description: Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.
+          name: candidates
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it."
+          required: false
+          description: "The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it."
+          name: profileId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: The phone says a period was reviewed on it (the portal tip).
+          required: false
+          description: The phone says a period was reviewed on it (the portal tip).
+          name: periodReviewedOnPhone
+          in: query
+      responses:
+        "200":
+          description: The moment, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MomentsNextResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/moments/events:
+    post:
+      tags:
+        - Reminders
+      summary: "Report what happened to moments: shown, answered, sent, opened, goal, suppressed (MUT-1224)"
+      description: "Up to 50 events. Each `clientEventId` counts once per person: a retry or an offline replay of the same id is a duplicate, never a second spend. Class and interrupting come from the catalog, not the client. `at` is the device time, clamped to the last 7 days and at most 5 minutes ahead. An `answered` event of an ADR-383 ask (`source.kind` prompt) also applies the answer to that ask, once (as POST /v1/me/prompts/{key}/answer or the profile one; a profile ask needs `profileId` of a profile you own). `ignored` hides a prompt ask 3 days (a second one ends it). `fewer_like_this` skips the moment’s group 30 days; `undo` within 10 seconds takes it back. Consent answers keep PUT /v1/me/consents, which writes its own rows. 422 for an unknown moment, an answer the ask does not take, or more than 8 meta keys; nothing is written then. Additive since 1.298.0-mut1224."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MomentEventsRequest"
+      responses:
+        "200":
+          description: Taken in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MomentEventsResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED, CROSS_SITE_REQUEST, or READ_ONLY_PROFILE (a profile ask on a profile you do not own)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: a profile ask on a profile that is not yours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/moments/push-plan:
+    get:
+      tags:
+        - Reminders
+      summary: What the phone’s push planner may spend (MUT-1224, for MUT-1228)
+      description: Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). Additive since 1.298.0-mut1224.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 14
+            default: 7
+          required: false
+          name: days
+          in: query
+      responses:
+        "200":
+          description: The plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushPlanResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
           content:
             application/json:
               schema:
@@ -50338,6 +50919,93 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/moments:
+    get:
+      tags:
+        - Operator
+      summary: Every moment in the catalog with its switch and its last 30 days (MUT-1224)
+      description: Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.298.0-mut1224.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The moments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMomentsResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/moments/{momentId}:
+    put:
+      tags:
+        - Operator
+      summary: Turn one moment on or off on every surface, no release (MUT-1224)
+      description: "Off: the arbiter never returns it and GET /v1/me/moments/next lists it in `off`, on the phone and the portal, within 60 seconds. Idempotent: setting what it already is changes nothing (`changed: false`, no change row). Each change is kept in the switch history with who and when. Needs the operator step-up. Additive since 1.298.0-mut1224."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            example: tip.scan
+          required: true
+          name: momentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorMomentSwitchRequest"
+      responses:
+        "200":
+          description: The switch now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMomentSwitchResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST or OPERATOR_STEP_UP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such moment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/accounts/{userId}/accountant-provisioning:
     get:
       tags:
@@ -50965,7 +51633,7 @@ paths:
         - jobToken: []
       responses:
         "200":
-          description: "What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months)"
+          description: "What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months; MUT-1224: moments ledger rows older than 13 months)"
           content:
             application/json:
               schema:

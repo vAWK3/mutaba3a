@@ -8140,6 +8140,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/moments/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The one moment to show now, and what the budget still allows (MUT-1224)
+         * @description At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. `entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. `allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.298.0-mut1224.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Where the moment would show. */
+                    surface: "phone" | "portal";
+                    /** @description after_save: the save confirmation is up or just closed; idle: Recent, Settings or Home with nothing on top; launch: required gates only. */
+                    slot?: "after_save" | "idle" | "launch";
+                    /** @description How this session began. Anything but app returns only required moments. */
+                    entry?: "app" | "widget" | "quick_action" | "share" | "siri" | "deeplink" | "notification" | "mcp";
+                    /** @description Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored. */
+                    candidates?: string;
+                    /** @description The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it. */
+                    profileId?: string;
+                    /** @description The phone says a period was reviewed on it (the portal tip). */
+                    periodReviewedOnPhone?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The moment, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MomentsNextResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/moments/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report what happened to moments: shown, answered, sent, opened, goal, suppressed (MUT-1224)
+         * @description Up to 50 events. Each `clientEventId` counts once per person: a retry or an offline replay of the same id is a duplicate, never a second spend. Class and interrupting come from the catalog, not the client. `at` is the device time, clamped to the last 7 days and at most 5 minutes ahead. An `answered` event of an ADR-383 ask (`source.kind` prompt) also applies the answer to that ask, once (as POST /v1/me/prompts/{key}/answer or the profile one; a profile ask needs `profileId` of a profile you own). `ignored` hides a prompt ask 3 days (a second one ends it). `fewer_like_this` skips the moment’s group 30 days; `undo` within 10 seconds takes it back. Consent answers keep PUT /v1/me/consents, which writes its own rows. 422 for an unknown moment, an answer the ask does not take, or more than 8 meta keys; nothing is written then. Additive since 1.298.0-mut1224.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MomentEventsRequest"];
+                };
+            };
+            responses: {
+                /** @description Taken in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MomentEventsResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED, CROSS_SITE_REQUEST, or READ_ONLY_PROFILE (a profile ask on a profile you do not own) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: a profile ask on a profile that is not yours */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/moments/push-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the phone’s push planner may spend (MUT-1224, for MUT-1228)
+         * @description Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). Additive since 1.298.0-mut1224.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The plan */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushPlanResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/reminders": {
         parameters: {
             query?: never;
@@ -35689,6 +35906,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/moments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every moment in the catalog with its switch and its last 30 days (MUT-1224)
+         * @description Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.298.0-mut1224.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The moments */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorMomentsResponse"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/moments/{momentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn one moment on or off on every surface, no release (MUT-1224)
+         * @description Off: the arbiter never returns it and GET /v1/me/moments/next lists it in `off`, on the phone and the portal, within 60 seconds. Idempotent: setting what it already is changes nothing (`changed: false`, no change row). Each change is kept in the switch history with who and when. Needs the operator step-up. Additive since 1.298.0-mut1224.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    momentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorMomentSwitchRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorMomentSwitchResponse"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST or OPERATOR_STEP_UP_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such moment */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/accounts/{userId}/accountant-provisioning": {
         parameters: {
             query?: never;
@@ -36631,7 +36995,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months) */
+                /** @description What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months; MUT-1224: moments ledger rows older than 13 months) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -46517,7 +46881,7 @@ export interface components {
             /** Format: date-time */
             hiddenUntil: string | null;
             /** @enum {string|null} */
-            lastAnswer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | null;
+            lastAnswer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored" | null;
             /** Format: date-time */
             stoppedAt: string | null;
             due: boolean;
@@ -46555,10 +46919,100 @@ export interface components {
                 guideId: string | null;
             } | null;
         };
-        /** @description later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. */
+        /** @description later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it. */
         AnswerPromptRequest: {
             /** @enum {string} */
-            answer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off";
+            answer: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored";
+        };
+        MomentsNextResponse: {
+            moment: components["schemas"]["Moment"];
+            allowance: components["schemas"]["MomentAllowance"];
+            /** @enum {string} */
+            tipsLevel: "more" | "normal" | "fewer" | "off";
+            /** @description MUT-1232; false until then. */
+            holdout: boolean;
+            /** @description MOMENTS_ENGINE: false = the moment is what the old rules would offer (the one feature prompt). */
+            engine: boolean;
+            /** @description Moments the operator switched off: never show these, even the ones the client decides alone. */
+            off: string[];
+        };
+        Moment: {
+            id: string;
+            /** @enum {string} */
+            class: "required" | "consent" | "service" | "accountant" | "celebration" | "discovery" | "commercial";
+            interrupting: boolean;
+            source: {
+                /** @enum {string} */
+                kind: "prompt" | "consent" | "client" | "server";
+                /** @description prompt: the ADR-383 key to answer (POST /v1/me/moments/events, or the prompts routes). */
+                key?: string;
+                /** @enum {string} */
+                scope?: "user" | "profile";
+                consentId?: string;
+                detector?: string;
+            };
+            /** @description Ids and counts only, never copy: clients render the copy deck. */
+            payload: {
+                /** Format: uuid */
+                profileId?: string;
+                guideId?: string | null;
+            };
+        } | null;
+        MomentAllowance: {
+            /** @description Interrupting moments the phone may still show offline before validUntil (at most 1). */
+            inApp: number;
+            /** @description Pushes left now (the smaller of the 7-day and 24-hour budgets). */
+            push: number;
+            /** Format: date-time */
+            validUntil: string;
+        };
+        /** @description accepted: rows taken in now; duplicates: ids already recorded (counted once). */
+        MomentEventsResponse: {
+            accepted: number;
+            duplicates: number;
+        };
+        MomentEventsRequest: {
+            events: components["schemas"]["MomentEventInput"][];
+        };
+        MomentEventInput: {
+            /** @description Unique per person; a retry or an offline replay with the same id counts once. */
+            clientEventId: string;
+            momentId: string;
+            /** @enum {string} */
+            kind: "shown" | "answered" | "sent" | "opened" | "goal" | "suppressed";
+            /**
+             * @description ignored: closed without touching the card (hides a prompt ask 3 days; a second ends it). fewer_like_this: its group is skipped 30 days. undo: reverts this moment’s fewer_like_this from the last 10 seconds.
+             * @enum {string}
+             */
+            answer?: "later" | "accept" | "stop" | "keep" | "fewer" | "turn_off" | "ignored" | "fewer_like_this" | "undo";
+            /** @enum {string} */
+            channel: "phone" | "portal" | "push_local" | "push_server" | "email";
+            /**
+             * Format: date-time
+             * @description When it happened on the device; clamped to the last 7 days and at most 5 minutes ahead.
+             */
+            at: string;
+            /** Format: uuid */
+            profileId?: string;
+            /** @description At most 8 keys: slot, entry, placement (save_confirmation), appBuild, and for suppressed rows reason (not_seen, holdout, expired, switched_off)… Never content, names or amounts. */
+            meta?: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        PushPlanResponse: {
+            /** @description Pushes the phone may still plan now (the smaller of the 7-day and 24-hour budgets). */
+            pushLeft: number;
+            perDay: number;
+            perWeek: number;
+            sentThisWeek: number;
+            /** @description Pushes the server will send in the window (MUT-1247 fills it; empty until then). */
+            serverPushesPlanned: {
+                /** Format: date-time */
+                at: string;
+                momentId: string;
+            }[];
+            /** Format: date-time */
+            validUntil: string;
         };
         ReminderPrefs: {
             kinds: {
@@ -46573,8 +47027,13 @@ export interface components {
             /** @enum {string} */
             bestTime: "learn" | "morning" | "afternoon" | "evening";
             daysOff: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
-            /** @description MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). */
+            /** @description MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). Since MUT-1224 it mirrors `tipsLevel !== off`. */
             tips: boolean;
+            /**
+             * @description MUT-1224 (ADR-442): how many tips and offers you get, on every surface: more (2 a week), normal (1 a week), fewer (1 every 14 days) or off (none). A row from before reads tips:false as off and anything else as normal. Additive since 1.298.0-mut1224.
+             * @enum {string}
+             */
+            tipsLevel: "more" | "normal" | "fewer" | "off";
         };
         /** @description Only the fields named change; a kind not named keeps its switch. */
         UpdateReminderPrefsRequest: {
@@ -46589,7 +47048,13 @@ export interface components {
             /** @enum {string} */
             bestTime?: "learn" | "morning" | "afternoon" | "evening";
             daysOff?: ("sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat")[];
+            /** @description Old apps: true keeps the Tips level unless it is off (then normal); false is off. tipsLevel wins when both are sent. */
             tips?: boolean;
+            /**
+             * @description MUT-1224. Additive since 1.298.0-mut1224.
+             * @enum {string}
+             */
+            tipsLevel?: "more" | "normal" | "fewer" | "off";
         };
         DailyCheckinPrefs: {
             push: boolean;
@@ -53110,6 +53575,53 @@ export interface components {
                 yesRate: number | null;
             }[];
         };
+        OperatorMomentsResponse: {
+            catalogVersion: string;
+            engine: boolean;
+            moments: components["schemas"]["OperatorMoment"][];
+            /** @description The newest 50 switch changes, newest first. */
+            changes: {
+                momentId: string;
+                enabled: boolean;
+                changedBy: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        OperatorMoment: {
+            id: string;
+            /** @enum {string} */
+            class: "required" | "consent" | "service" | "accountant" | "celebration" | "discovery" | "commercial";
+            surfaces: ("phone" | "portal" | "push")[];
+            interrupting: boolean;
+            /** @enum {string} */
+            sourceKind: "prompt" | "consent" | "client" | "server";
+            group: string | null;
+            enabled: boolean;
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+            /** @description Rows in the last 30 days. */
+            counts: {
+                shown: number;
+                answered: number;
+                sent: number;
+                opened: number;
+                goal: number;
+                suppressed: number;
+            };
+        };
+        OperatorMomentSwitchResponse: {
+            id: string;
+            enabled: boolean;
+            changed: boolean;
+            updatedBy: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OperatorMomentSwitchRequest: {
+            enabled: boolean;
+        };
         OperatorProvisionedAccounts: {
             items: {
                 /** Format: uuid */
@@ -53325,6 +53837,7 @@ export interface components {
                 deliveries: number;
             };
             booksCheckReceiptFiles?: number;
+            momentEvents?: number;
         };
         UnclaimedSweepSummary: {
             looked: number;
