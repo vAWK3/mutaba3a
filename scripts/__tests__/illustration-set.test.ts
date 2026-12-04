@@ -152,7 +152,9 @@ describe('the generated set', () => {
   const outDir = join(process.cwd(), 'src/components/illustrations/generated');
 
   it('matches the sources with no hand edits (rerun npm run illustrations:generate)', () => {
-    const sources = readdirSync(sourceDir).filter((name) => name.endsWith('.svg')).sort();
+    const sources = readdirSync(sourceDir)
+      .filter((name) => name.endsWith('.svg') && !name.startsWith('books-check-hero')) // landing and store art (MUT-1058)
+      .sort();
     for (const file of sources) {
       const name = sceneComponentName(file);
       const fresh = generateSceneComponent(name, sceneFromSvg(readFileSync(join(sourceDir, file), 'utf8'), file), file);

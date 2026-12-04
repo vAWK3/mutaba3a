@@ -6,6 +6,14 @@ import { BillPaidRtlScene } from './BillPaidRtlScene';
 import { BillPaidScene } from './BillPaidScene';
 import { BillsEmptyRtlScene } from './BillsEmptyRtlScene';
 import { BillsEmptyScene } from './BillsEmptyScene';
+import { BooksCheckEmptyRtlScene } from './BooksCheckEmptyRtlScene';
+import { BooksCheckEmptyScene } from './BooksCheckEmptyScene';
+import { BooksCheckFirstRtlScene } from './BooksCheckFirstRtlScene';
+import { BooksCheckFirstScene } from './BooksCheckFirstScene';
+import { BooksCheckRunRtlScene } from './BooksCheckRunRtlScene';
+import { BooksCheckRunStillRtlScene } from './BooksCheckRunStillRtlScene';
+import { BooksCheckRunStillScene } from './BooksCheckRunStillScene';
+import { BooksCheckRunScene } from './BooksCheckRunScene';
 import { ChangeScheduledRtlScene } from './ChangeScheduledRtlScene';
 import { ChangeScheduledScene } from './ChangeScheduledScene';
 import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
@@ -163,6 +171,14 @@ export const SCENE_ART = {
   'bill-paid': BillPaidScene,
   'bills-empty-rtl': BillsEmptyRtlScene,
   'bills-empty': BillsEmptyScene,
+  'books-check-empty-rtl': BooksCheckEmptyRtlScene,
+  'books-check-empty': BooksCheckEmptyScene,
+  'books-check-first-rtl': BooksCheckFirstRtlScene,
+  'books-check-first': BooksCheckFirstScene,
+  'books-check-run-rtl': BooksCheckRunRtlScene,
+  'books-check-run-still-rtl': BooksCheckRunStillRtlScene,
+  'books-check-run-still': BooksCheckRunStillScene,
+  'books-check-run': BooksCheckRunScene,
   'change-scheduled-rtl': ChangeScheduledRtlScene,
   'change-scheduled': ChangeScheduledScene,
   'claimed-spot-rtl': ClaimedSpotRtlScene,

@@ -76,6 +76,12 @@ export const MOMENTS = [
   // MUT-1115 (epic MUT-1110): the consent ask's portal drawer art (342x170) and the Never-included motif (52); both read in one direction, so each has a -rtl drawing.
   { name: 'consent-usage-portal-drawer', pair: false, tier: 'minimal', rtl: true },
   { name: 'consent-never-52', pair: false, tier: 'minimal', rtl: true },
+  // MUT-1058 (Books check): D2 empty, D3 first run, D5 run and its reduced-motion still. The landing and store hero
+  // (`books-check-hero*`) ships as plain files, not as a scene.
+  { name: 'books-check-empty', pair: false, tier: 'minimal', rtl: true },
+  { name: 'books-check-first', pair: false, tier: 'minimal', rtl: true },
+  { name: 'books-check-run', pair: false, tier: 'minimal', rtl: true },
+  { name: 'books-check-run-still', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.
