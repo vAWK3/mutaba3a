@@ -1,10 +1,11 @@
-import type { BillRecord, ExpenseRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { BillRecord, CreditInPeriod, ExpenseRecord, ReceivableRecord } from '../repositories/ports.js';
 import { isClosedDate } from '../close/period.js';
 import type { IsoDate } from '../dates.js';
 
 /**
  * MUT-313 (firm-books §7, D9, D11): the VAT summary for the accountant. Invoice basis, per currency, never summed:
- *  - output (on sales): the VAT on receivables posted in the period;
+ *  - output (on sales): the VAT on receivables posted in the period, less the VAT of receivable credit notes issued in
+ *    the period (MUT-1199, Basel: net them in the period they are issued; a credit is its own row with negative amounts);
  *  - input (on purchases): the VAT on bills by issue date, plus the VAT on APPROVED expenses that no bill payment posted
  *    (a bill's payment posts an expense for the same money; counting both would count a paid bill's VAT twice);
  *  - unrecorded: a bill or an expense counted in a period that has no VAT recorded (treatment unknown), listed apart;
@@ -14,7 +15,7 @@ import type { IsoDate } from '../dates.js';
  */
 
 export type VatSide = 'output' | 'input' | 'unrecorded';
-export type VatRowKind = 'receivable' | 'bill' | 'expense';
+export type VatRowKind = 'receivable' | 'credit' | 'bill' | 'expense';
 
 export interface VatRow {
   kind: VatRowKind;
@@ -42,15 +43,20 @@ export interface VatBlock {
 
 export interface VatSources {
   receivables: readonly ReceivableRecord[];
+  /** MUT-1199: credits issued in the period (effective date) on live receivables, with VAT. */
+  credits?: readonly CreditInPeriod[];
   bills: readonly BillRecord[];
   /** APPROVED expenses of the period (the route filters); bill-posted ones are dropped here. */
   expenses: readonly ExpenseRecord[];
 }
 
-export function vatRowsOf({ receivables, bills, expenses }: VatSources): VatRow[] {
+export function vatRowsOf({ receivables, credits = [], bills, expenses }: VatSources): VatRow[] {
   const rows: VatRow[] = [];
   for (const r of receivables) {
     rows.push({ kind: 'receivable', id: r.id, side: 'output', date: r.postingDate, currency: r.currency, netMinor: r.netMinor, vatMinor: r.vatMinor, grossMinor: r.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
+  }
+  for (const { credit: c, receivable: r } of credits) {
+    rows.push({ kind: 'credit', id: c.id, side: 'output', date: c.effectiveDate, currency: r.currency, netMinor: -c.netMinor, vatMinor: -c.vatMinor, grossMinor: -c.amountMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId });
   }
   for (const b of bills) {
     const recorded = b.vatTreatment !== null && b.vatMinor !== null;

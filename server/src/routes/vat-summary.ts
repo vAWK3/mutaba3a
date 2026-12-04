@@ -38,7 +38,7 @@ const VatRowsQuerySchema = VatQuerySchema.extend({
 const VatBlockSchema = z
   .object({
     currency: CurrencySchema,
-    outputVat: AmountSchema.openapi({ description: 'VAT on sales: the VAT of the receivables posted in the period' }),
+    outputVat: AmountSchema.openapi({ description: 'VAT on sales: the VAT of the receivables posted in the period, less the VAT of the receivable credit notes issued in it (MUT-1199)' }),
     inputVat: AmountSchema.openapi({ description: 'VAT on purchases: bills by issue date plus approved expenses that no bill payment posted' }),
     difference: AmountSchema.openapi({ description: 'outputVat minus inputVat; negative when purchases carry more VAT than sales' }),
     unrecordedCount: z.number().int().nonnegative().openapi({ description: 'Bills and expenses counted in the period that have no VAT recorded' }),
@@ -57,7 +57,7 @@ const VatSummarySchema = z
 
 const VatRowSchema = z
   .object({
-    kind: z.enum(['receivable', 'bill', 'expense']),
+    kind: z.enum(['receivable', 'credit', 'bill', 'expense']).openapi({ description: '`credit` (MUT-1199): a receivable credit note issued in the period, with negative net, vat and gross. Additive since 1.295.0-mut1199.' }),
     id: z.string().uuid(),
     date: IsoDateSchema,
     currency: CurrencySchema,
@@ -88,12 +88,13 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
   /** The period's rows on the invoice basis; the stores' filters keep deleted, PENDING and REJECTED rows out. */
   async function sources(organizationId: string, from: string, to: string): Promise<{ rows: VatRow[]; sources: VatSources }> {
-    const [receivables, bills, expenses] = await Promise.all([
+    const [receivables, credits, bills, expenses] = await Promise.all([
       listAll((cursor: PageCursor | null) => store.receivables.list(organizationId, { postedFrom: from, postedTo: to }, { limit: 200, cursor })),
+      store.receivables.creditsIn(organizationId, from, to),
       listAll((cursor: BillCursor | null) => store.bills.list(organizationId, { issuedFrom: from, issuedTo: to }, { limit: 200, cursor })),
       listAll((cursor: ExpenseCursor | null) => store.expenses.list(organizationId, { from, to, ...COUNTED }, { limit: 200, cursor })),
     ]);
-    const all: VatSources = { receivables, bills, expenses };
+    const all: VatSources = { receivables, credits, bills, expenses };
     return { rows: vatRowsOf(all), sources: all };
   }
 
@@ -104,7 +105,7 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Summaries'],
       summary: 'VAT for your accountant: on sales, on purchases and the difference, per currency (MUT-313)',
       description:
-        'Invoice basis (D9). On sales: the VAT of receivables posted in the period. On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.',
+        'Invoice basis (D9). On sales: the VAT of receivables posted in the period, less the VAT of receivable credit notes issued (effective) in the period (MUT-1199). On purchases: the VAT of bills by issue date plus approved expenses that no bill payment posted, so a paid bill counts once. Bills and expenses with no VAT recorded are counted apart (`unrecordedCount`). Deleted, reversed, waiting and rejected items are left out. One block per currency, never summed. A summary for the accountant, not a return.',
       security: PERSON,
       middleware: [requireScope('summaries:read'), requireScope('bills:read')] as const,
       request: { query: VatQuerySchema },
@@ -140,7 +141,7 @@ export function vatSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/summaries/vat/rows',
       tags: ['Summaries'],
       summary: 'The rows behind one side of the VAT summary, in one currency (MUT-313)',
-      description: 'Newest first, keyset-paged. `side` output lists receivables, input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary\'s figure for the side.',
+      description: 'Newest first, keyset-paged. `side` output lists receivables and, as their own rows with negative net, vat and gross, the credit notes issued in the period (MUT-1199); input lists bills and expenses with VAT recorded, unrecorded lists those without. Their VAT adds up to the summary\'s figure for the side.',
       security: PERSON,
       middleware: [requireScope('summaries:read'), requireScope('bills:read')] as const,
       request: { query: VatRowsQuerySchema },
