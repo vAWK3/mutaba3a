@@ -165,12 +165,13 @@ run "the_dkim_value_publishes_resends_records_dns_only" {
     condition = (
       cloudflare_dns_record.email["dkim"].name == "resend._domainkey.placeholder.example" && cloudflare_dns_record.email["dkim"].type == "TXT"
       && cloudflare_dns_record.email["dkim"].content == "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC"
-      && cloudflare_dns_record.email["return_path_mx"].name == "send.placeholder.example" && cloudflare_dns_record.email["return_path_mx"].type == "MX"
-      && cloudflare_dns_record.email["return_path_mx"].content == "feedback-smtp.eu-west-1.amazonses.com" && cloudflare_dns_record.email["return_path_mx"].priority == 10
-      && cloudflare_dns_record.email["return_path_spf"].content == "v=spf1 include:amazonses.com ~all"
+      && cloudflare_dns_record.email["return_path"].name == "send.placeholder.example" && cloudflare_dns_record.email["return_path"].type == "CNAME"
+      && cloudflare_dns_record.email["return_path"].content == "send.forge.rmta.net"
+      && cloudflare_dns_record.email["return_path_regional"].name == "rsend.placeholder.example" && cloudflare_dns_record.email["return_path_regional"].type == "CNAME"
+      && cloudflare_dns_record.email["return_path_regional"].content == "rsend-euw1.forge.rmta.net"
       && cloudflare_dns_record.email["dmarc"].name == "_dmarc.placeholder.example" && cloudflare_dns_record.email["dmarc"].content == "v=DMARC1; p=none"
     )
-    error_message = "DKIM, the return-path MX and SPF on send., and DMARC p=none, under the apex from config/hosts.json."
+    error_message = "DKIM, the Forge return-path CNAMEs on send. and rsend., and DMARC p=none, under the apex from config/hosts.json."
   }
 
   assert {
@@ -192,30 +193,26 @@ run "a_mail_subdomain_moves_dkim_and_the_return_path_under_it" {
   assert {
     condition = (
       cloudflare_dns_record.email["dkim"].name == "resend._domainkey.notify.placeholder.example"
-      && cloudflare_dns_record.email["return_path_mx"].name == "send.notify.placeholder.example"
-      && cloudflare_dns_record.email["return_path_spf"].name == "send.notify.placeholder.example"
+      && cloudflare_dns_record.email["return_path"].name == "send.notify.placeholder.example"
+      && cloudflare_dns_record.email["return_path_regional"].name == "rsend.notify.placeholder.example"
       && cloudflare_dns_record.email["dmarc"].name == "_dmarc.placeholder.example"
     )
     error_message = "With mailSubdomain, DKIM and send.* sit under <mailSubdomain>.<apex>; DMARC stays on the apex."
   }
 }
 
-run "a_report_address_adds_rua_and_the_region_moves_the_mx" {
+run "a_report_address_adds_rua" {
   command = plan
 
   variables {
     hosts_file            = "../../../config/fixtures/hosts.placeholder.json"
     resend_dkim_value     = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC"
     dmarc_report_address  = "dmarc@placeholder.example"
-    resend_sending_region = "us-east-1"
   }
 
   assert {
-    condition = (
-      cloudflare_dns_record.email["dmarc"].content == "v=DMARC1; p=none; rua=mailto:dmarc@placeholder.example"
-      && cloudflare_dns_record.email["return_path_mx"].content == "feedback-smtp.us-east-1.amazonses.com"
-    )
-    error_message = "rua is added only with an address; the MX follows the sending region."
+    condition     = cloudflare_dns_record.email["dmarc"].content == "v=DMARC1; p=none; rua=mailto:dmarc@placeholder.example"
+    error_message = "rua is added only with an address (Forge's region codes cover eu-west-1 only)."
   }
 }
 
