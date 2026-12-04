@@ -25,9 +25,23 @@ describe('MUT-1072 senderEmailKey', () => {
 
 describe('MUT-1072 isOwnAddress', () => {
   it('refuses the receipts address and anything on our domain', () => {
+    expect(isOwnAddress(RECEIPTS_ADDRESS)).toBe(true);
     expect(isOwnAddress('receipts@mtb3a.com')).toBe(true);
-    expect(isOwnAddress(`x@notify.${RECEIPTS_ADDRESS.slice(RECEIPTS_ADDRESS.indexOf('@') + 1)}`)).toBe(true);
+    expect(isOwnAddress('x@notify.mtb3a.com')).toBe(true);
     expect(isOwnAddress('x@notmtb3a.com')).toBe(false);
+  });
+
+  it('MUT-1257: the apex stays ours though the address moved to the inbox subdomain (apex mail is Microsoft 365)', () => {
+    expect(isOwnAddress('info@mtb3a.com')).toBe(true);
+    expect(isOwnAddress('other@inbox.mtb3a.com')).toBe(true);
+    expect(isOwnAddress('x@notinbox.mtb3a.com')).toBe(true);
+    expect(isOwnAddress('x@inbox.mtb3a.com.evil.example')).toBe(false);
+  });
+});
+
+describe('MUT-1257 RECEIPTS_ADDRESS', () => {
+  it('is receipts@inbox.mtb3a.com: Cloudflare Email Routing runs on the inbox subdomain only', () => {
+    expect(RECEIPTS_ADDRESS).toBe('receipts@inbox.mtb3a.com');
   });
 });
 

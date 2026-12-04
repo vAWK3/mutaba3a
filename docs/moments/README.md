@@ -1,0 +1,63 @@
+# Moments catalog, ledger and budget (MUT-1222, ADR-441, ADR-442)
+
+Every ask, tip, celebration, gate and push MTB3A can put in front of a person is one entry of one catalog. The server
+chooses which one (at most one per call), keeps one ledger of what was shown, and holds one budget across phone,
+portal and push. Clients choose *when* (the slot) and render the moment with its existing widget.
+
+- **The catalog:** `server/src/moments/catalog.json` (canonical), validated at boot by `server/src/moments/catalog.ts`.
+  The portal imports it from there; the phone keeps a byte-identical copy at `assets/moments/catalog.json` in
+  `mutaba3a-flutter` (MUT-1225), pinned by the sha256 in `scripts/__tests__/moments-catalog.test.ts`.
+- **The budget:** `server/src/moments/budget.ts` (pure), held to the shared vectors
+  `server/src/moments/__tests__/fixtures/budget-cases.json` (the phone copies them for its offline allowance; also pinned).
+- **The arbiter:** `server/src/moments/choose.ts` (pure) over `eligibility.ts` (what each moment's own state says).
+- **The ledger:** table `moment_events`, person-scoped, idempotent by `(userId, clientEventId)`, no content, deleted with
+  the person, pruned after 13 months by the daily usage prune.
+- **The API:** `GET /v1/me/moments/next`, `POST /v1/me/moments/events`, `GET /v1/me/moments/push-plan`;
+  `GET /v1/operator/moments`, `PUT /v1/operator/moments/{id}` (the per-moment switch, table `moment_switches`, history
+  in `moment_switch_changes`).
+
+## An entry
+
+| Field | Meaning |
+|---|---|
+| `id` | `<family>.<name>` (`tip.scan`, `ask.rhythm`, `gate.terms`); never reused |
+| `class` | `required` > `consent` > `service` > `accountant` > `celebration` > `discovery` > `commercial` (the order is the rank) |
+| `surfaces` | `phone`, `portal`, or `push` (a push moment is push only and not interrupting) |
+| `interrupting` | covers what the person was doing; only these spend the in-app budget and only these `next` returns |
+| `source` | where its state lives: `prompt` (ADR-383 key, `scope` user/profile), `consent` (ADR-386 id), `client` (a detector the client implements), `server` (a detector here). `needsCandidate: true` on a prompt or consent whose conditions only the client knows: the client names it in `candidates`, the server still checks its state |
+| `group` | the tip group "Fewer like this" lowers for 30 days |
+| `goal`, `goalWindowDays` | what doing the thing looks like (MUT-1232 counts it) |
+| `expiryDays` | dropped this many days after it was first eligible (a `suppressed` row, reason `expired`) |
+| `freeInSaveConfirmation` | celebrations only: inside the save confirmation it spends nothing (Basel, 2026-12-04) |
+
+## The budget (Basel, 2026-12-04; all env)
+
+Rolling 7 days per person, a "day" is the last 24 hours. `MOMENTS_INAPP_PER_WEEK=2`, `MOMENTS_INAPP_PER_DAY=1`,
+`MOMENTS_PUSH_PER_WEEK=3`, `MOMENTS_PUSH_PER_DAY=1`, `MOMENTS_ACCOUNTANT_SPENDS=true`, Tips `MOMENTS_TIPS_MORE_PER_WEEK=2`,
+`MOMENTS_TIPS_NORMAL_PER_WEEK=1`, `MOMENTS_TIPS_FEWER_EVERY_DAYS=14` (Off is none).
+
+| class | in-app | rule |
+|---|---|---|
+| required | bypasses, spends nothing | never refused |
+| consent | spends | never refused by the budget; at most one consent moment a 7 days |
+| service, accountant | spends | never refused by the week; still at most the per-day cap |
+| celebration | spends, except inside the save confirmation | at most one a day |
+| discovery | only what is left | Tips quota (shared with commercial), 3 days apart, Fewer like this skips its group 30 days |
+| commercial | only what is left | Tips quota, one a 14 days |
+
+What spends: a `shown` row of an interrupting moment on `phone` or `portal`; a `sent` row on `push_local` or
+`push_server`. `answered` (including `ignored`), `opened`, `goal` and `suppressed` (`not_seen`, `holdout`, `expired`,
+`switched_off`) spend nothing themselves.
+
+## Adding a moment
+
+1. Add the entry to `catalog.json`, bump `version`, and append its sha256 to `scripts/__tests__/moments-catalog.test.ts`.
+2. A `prompt` source needs an ADR-383 policy (`prompts/policy.ts`), a `consent` source an entry in `consent/catalog.json`,
+   a `client` detector a name in `CLIENT_DETECTORS` and an implementation in each client listing its surface.
+3. Copy the catalog to the phone (`assets/moments/catalog.json`) in the same release.
+
+## Flags
+
+`MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on
+`/v1/me` has no `moments`, the ledger is still written. On: the arbiter chooses, legacy `GET /v1/me/prompts/next` honours
+the budget, and period-status `reminderDefaults.caps` reads `MOMENTS_PUSH_PER_*` instead of `REMINDER_CAP_PER_*`.

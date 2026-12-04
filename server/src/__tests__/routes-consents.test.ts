@@ -9,6 +9,7 @@ import { get, harness, json, operator, passwordSignIn, person, read, withSession
  */
 const USAGE = '/v1/me/consents/usage_analytics';
 const DESK = '/v1/me/consents/notifications_desk';
+const REMINDERS = '/v1/me/consents/notifications_reminders';
 
 const put = (h: Harness, path: string, token: string, body: unknown, extra: Record<string, string> = {}) => h.app.request(path, json(body, { ...withSession(token), ...extra }, 'PUT'));
 const usageState = async (h: Harness, token: string): Promise<Loose> => (await read(await get(h, '/v1/me/consents', token))).consents.find((c: Loose) => c.id === 'usage_analytics');
@@ -26,8 +27,12 @@ describe('GET /v1/me/consents and PUT /v1/me/consents/{consentId} (MUT-1112)', (
     const p = await signedIn(h);
     const res = await get(h, '/v1/me/consents', p.token);
     expect(res.status).toBe(200);
-    expect(await read(res)).toEqual({ consents: [{ id: 'usage_analytics', version: 2, answer: null, ask: true }] });
-    expect((await read(await get(h, '/v1/me', p.token))).consents).toEqual([{ id: 'usage_analytics', version: 2, answer: null, ask: true }]);
+    const never = [
+      { id: 'usage_analytics', version: 2, answer: null, ask: true },
+      { id: 'receipt_ai', version: 1, answer: null, ask: true },
+    ];
+    expect(await read(res)).toEqual({ consents: never });
+    expect((await read(await get(h, '/v1/me', p.token))).consents).toEqual(never);
   });
 
   it('AC2: a yes is kept with the account and never asked again, on any device', async () => {
@@ -103,7 +108,22 @@ describe('GET /v1/me/consents and PUT /v1/me/consents/{consentId} (MUT-1112)', (
       { consentId: 'notifications_desk', version: 1, surface: 'ios', choice: 'yes', count: 1 },
     ]);
     expect(await h.store.consents.answersOf(p.id)).toEqual([]);
-    expect((await read(await get(h, '/v1/me/consents', p.token))).consents.map((c: Loose) => c.id)).toEqual(['usage_analytics']);
+    expect((await read(await get(h, '/v1/me/consents', p.token))).consents.map((c: Loose) => c.id)).toEqual(['usage_analytics', 'receipt_ai']);
+  });
+
+  it('MUT-1237: the reminders ask counts like the desk ask, under its own id, and stores nothing about the person', async () => {
+    const h = harness();
+    const p = await signedIn(h);
+    const first = await put(h, REMINDERS, p.token, prompt(1, 'no'), { 'idempotency-key': 'reminders-ask-0001' });
+    expect(first.status).toBe(202);
+    expect(await read(first)).toEqual({ id: 'notifications_reminders', counted: true });
+    await put(h, REMINDERS, p.token, prompt(1, 'yes', 'android'), { 'idempotency-key': 'reminders-ask-0002' });
+    expect((await put(h, REMINDERS, p.token, prompt(1, 'yes', 'portal'), { 'idempotency-key': 'reminders-ask-0003' })).status).toBe(422);
+    expect(await counts(h)).toEqual([
+      { consentId: 'notifications_reminders', version: 1, surface: 'android', choice: 'yes', count: 1 },
+      { consentId: 'notifications_reminders', version: 1, surface: 'ios', choice: 'no', count: 1 },
+    ]);
+    expect(await h.store.consents.answersOf(p.id)).toEqual([]);
   });
 
   it('404s an unknown consent and 422s a bad version, surface, source or body', async () => {
@@ -118,6 +138,15 @@ describe('GET /v1/me/consents and PUT /v1/me/consents/{consentId} (MUT-1112)', (
     expect((await put(h, DESK, p.token, prompt(1, 'yes', 'portal'), key)).status).toBe(422);
     expect((await put(h, DESK, p.token, { version: 1, choice: 'no', source: 'legacy', surface: 'ios' }, { 'idempotency-key': 'desk-ask-0010' })).status).toBe(422);
     expect(await counts(h)).toEqual([]);
+  });
+
+  it('MUT-1253: the AI reading agreement is kept with the account under its version, surface and time', async () => {
+    const h = harness();
+    const p = await signedIn(h);
+    const res = await put(h, '/v1/me/consents/receipt_ai', p.token, { version: 1, choice: 'yes', source: 'settings', surface: 'portal' });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toEqual({ id: 'receipt_ai', version: 1, answer: { version: 1, choice: 'yes', answeredAt: h.clock.now.toISOString() }, ask: false });
+    expect(await h.store.consents.answersOf(p.id)).toEqual([expect.objectContaining({ consentId: 'receipt_ai', version: 1, choice: 'yes', source: 'settings', surface: 'portal', answeredAt: h.clock.now })]);
   });
 
   it('401s without a session', async () => {
@@ -146,6 +175,7 @@ describe('GET /v1/operator/consents (MUT-1112)', () => {
     expect(body.minShown).toBe(5);
     expect(body.rows.find((r: Loose) => r.consentId === 'usage_analytics' && r.version === 2 && r.surface === 'ios')).toEqual({ consentId: 'usage_analytics', version: 2, current: true, surface: 'ios', yes: 6, no: 9, yesRate: 0.4 });
     expect(body.rows.find((r: Loose) => r.consentId === 'usage_analytics' && r.version === 1 && r.surface === 'ios')).toMatchObject({ current: false, yes: null, no: null, yesRate: null });
-    expect(body.rows).toHaveLength(8);
+    // usage v2 and v1 on 3 surfaces, notifications_desk and notifications_reminders (MUT-1237) on 2 each, receipt_ai (MUT-1253) on 3.
+    expect(body.rows).toHaveLength(13);
   });
 });

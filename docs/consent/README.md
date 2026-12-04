@@ -23,8 +23,8 @@ illustration, a title, a ✓ list of what is included, a ✗ list of what never 
 | `scope` | `person`: the answer is kept with the account, so every device and the next sign-in read it. `device`: the answer stays on the device (an OS permission is per device); the server only counts it |
 | `permission` | for a `device` ask that opens an OS dialog after a yes: `notifications` |
 | `surfaces` | where it is asked: `ios`, `android`, `portal` (a `device` ask never on `portal`) |
-| `illustration`, `motif` | asset keys of the Claude Design illustration and the ✗-list motif |
-| `strings` | string ids, never text: `title`, `taken` (3–4), `notTaken` (3–4), `accept`, `decline`. Each client maps an id to its own key: Flutter `consent` + PascalCase (`usage.taken1` → `consentUsageTaken1`), portal `hosted.consent.` + id (`hosted.consent.usage.taken1`). Every id needs ar, en and he in each client (their parity tests) |
+| `illustration`, `motif` | optional asset keys of the Claude Design illustration and the ✗-list motif (none: a text-only ask, MUT-1253) |
+| `strings` | string ids, never text: `title`, `taken` (3–4) and `notTaken` (3–4) together, and/or `points` (1–4 plain sentences, no ✓/✗, for an agreement such as `receipt_ai`, MUT-1253), `accept`, `decline`. Each client maps an id to its own key: Flutter `consent` + PascalCase (`usage.taken1` → `consentUsageTaken1`), portal `hosted.consent.` + id (`hosted.consent.usage.taken1`). Every id needs ar, en and he in each client (their parity tests) |
 | `reask` | `accepted: never` (a yes is never asked again); `declinedOlderVersion: once` or `never` |
 
 ## The re-ask rules
@@ -64,3 +64,13 @@ wording fix that keeps the meaning keeps the version. Every usage item rests on 
 
 Consent screens are the one exception to the minimal-copy rule, and only as lists: 3–4 items per list, each up to 4
 words, never a paragraph, no "learn more" line. The copy deck is `.claude/designs/mut-1110/copy-deck.md`.
+
+## An agreement (MUT-1253)
+
+An agreement is a person-scope entry with `points` instead of the data lists, asked when the person turns something on
+(not at launch): `receipt_ai` before AI receipt reading. The server checks it as **a yes under the entry's current
+version** (`acceptedCurrent` in `server/src/consent/view.ts`); the feature's own route refuses without it
+(`PUT /v1/me/receipt-ai` answers 409 `AI_AGREEMENT_REQUIRED`). Clients record the yes (`source: settings` from a switch,
+`prompt` from an in-context offer) and only then turn the feature on. "Not now" sends nothing, so the person is asked
+again the next time. A new version of an agreement means everyone agrees again before turning it on (a yes under an
+older version no longer counts), whatever `reask` says.

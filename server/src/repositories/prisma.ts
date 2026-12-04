@@ -18,6 +18,7 @@ import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
+import { prismaMoments } from './prisma-moments.js';
 import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
@@ -5443,6 +5444,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = prismaConsents(() => this.prisma);
+  readonly moments = prismaMoments(() => this.prisma);
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = prismaSecurity(() => this.prisma);
 
@@ -5760,6 +5762,13 @@ export class PrismaLedgerStore implements LedgerStore {
     hasLivePilot: async (userId, at) =>
       (await this.prisma.entitlementGrant.count({ where: { userId, cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, revokedAt: null, expiresAt: { gt: at } }, take: 1 })) > 0,
     pilotWelcomeSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotWelcomeSeenAt: true } }))?.pilotWelcomeSeenAt ?? null,
+    pilotDroppedSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotDroppedSeenAt: true } }))?.pilotDroppedSeenAt ?? null,
+    markPilotDroppedSeen: async (userId, at, notBefore) => {
+      // Conditional on the row, so two devices at once: exactly one changes it.
+      const { count } = await this.prisma.user.updateMany({ where: { id: userId, OR: [{ pilotDroppedSeenAt: null }, { pilotDroppedSeenAt: { lt: notBefore } }] }, data: { pilotDroppedSeenAt: at } });
+      const row = await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotDroppedSeenAt: true } });
+      return row?.pilotDroppedSeenAt ? { seenAt: row.pilotDroppedSeenAt, changed: count > 0 } : null;
+    },
     pilotWatchConsentOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotWatchConsentAt: true } }))?.pilotWatchConsentAt ?? null,
     markPilotWatchConsent: async (userId, at) => {
       // Conditional, like the Welcome: the first yes is the one kept.

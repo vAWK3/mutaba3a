@@ -1,10 +1,10 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=studio.co.il; spf=pass smtp.mailfrom=studio.co.il; dmarc=pass header.from=studio.co.il
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=studio.co.il; s=google; t=1764633600; h=from:to:subject:date:message-id; bh=DFtedii/NBP2ZhVpL1/ozEqMopp72hvJFz5PFtrJi9M=; b=UCDzJ0VpgCbMTpcCkOHSVrasjctlq4zTSqrU1ClvB1U8qHU7HULF8mbgN9ILiEDX+JmlmO+jCJcYkW037UBAAMZvGLc4KtvT1zfifdFKzYn7vOaxFDF2xt9LjDO3AMV646rbXAItqNVfyVYyM2/CkXA2Ww2OGN9LmdYIMWs19mPdunVPpuGwdJwDk47UKPsqXngxHc7xIT7HfUq2BJGxna5vyT/K5AlcOkh2mxCbk85kziDRIPGnK7FjlviNZ0/Q36StUl1nif2gDY2FCfhUB65AJAUFZif4a3Az0qDzXSSZuMgnMSmmPXj8ztv2FM6+PIxED8BQE6YMzQhPzUOJxw==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=studio.co.il; s=google; t=1764633600; h=from:to:subject:date:message-id; bh=DFtedii/NBP2ZhVpL1/ozEqMopp72hvJFz5PFtrJi9M=; b=kjhxzzTXrVIeZGhSdcMkOOW2CMlbFyU/F5xYL1huF/QbKmW4VR8IS36KiqYgR1lm+IuBRWn0EjpXm9yhC9rcoZ+u/dN40OwLr0yPsRIcr9NzRzMakyPMN6F/4T6kCB3qpGEXzfwn2UIIBzE+/E3QCcPVHA6csRqW2bvqlWjBTHCsBzVhnfKLpF3lcfEHaaG9dcyUJOUXaqwu8AKnnm4YfbrYuOo5ze1T8DAfuf1yfZBVhSdDUHibwlD0Qqa7dOU+57ne5X3H5A4d6T2fgnhjptt4yvJU44H9phhJY0Z6+XGkifwG14vfqe9WgbguV0ZLo7YmxaMet1706o4Niit9qg==
 From: Dana <dana@studio.co.il>
-To: receipts@mtb3a.com
+To: receipts@inbox.mtb3a.com
 Subject: Fwd: חשבונית
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <e7a749b5-d5c7-4989-82bd-b869a5b2c7e1@x>
+Message-ID: <e95cae08-bb5c-442d-aebe-ed7c4f5ec866@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 

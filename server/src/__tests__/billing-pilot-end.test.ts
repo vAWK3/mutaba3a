@@ -117,6 +117,66 @@ describe('MUT-1102 pilot grace (PILOT_END on)', () => {
   });
 });
 
+describe('MUT-1215 the first sight of the grace’s end', () => {
+  async function afterGrace(h: Harness) {
+    h.store.setPilotEnd(true);
+    const tester = await signedIn(h);
+    await pilotEnding(h, tester.id);
+    h.clock.now = new Date(GRACE_ENDS);
+    minutes(h, 60);
+    const later = await signedInAgain(h, tester);
+    const token = await passwordSignIn(h, tester.email, tester.password);
+    return { tester, later, token };
+  }
+  const seen = async (h: Harness, token: string) => (await read(await h.app.request('/v1/billing/pilot-dropped-seen', json({}, withSession(token))))) as Loose;
+
+  it('GET says `droppedSeenAt: null` after the grace; the first POST is first, every later one (any device) is not, and GET then says when', async () => {
+    const h = harness();
+    const { later, token } = await afterGrace(h);
+    expect((await later.billing()).pilotEnded).toMatchObject({ stage: 'grace_over', droppedSeenAt: null });
+    const first = await seen(h, token);
+    expect(first).toMatchObject({ first: true, droppedSeenAt: h.clock.now.toISOString() });
+    minutes(h, 30);
+    expect(await seen(h, token)).toEqual({ first: false, droppedSeenAt: first.droppedSeenAt });
+    expect((await read(await get(h, '/v1/billing', token))).pilotEnded).toMatchObject({ stage: 'grace_over', droppedSeenAt: first.droppedSeenAt });
+  });
+
+  it('records nothing before the grace is over, for a revoked pilot, with no pilot, or with PILOT_END off; and the grace shows no `droppedSeenAt`', async () => {
+    const h = harness();
+    h.store.setPilotEnd(true);
+    const tester = await signedIn(h);
+    await pilotEnding(h, tester.id);
+    minutes(h, 60);
+    expect((await tester.billing()).pilotEnded).not.toHaveProperty('droppedSeenAt');
+    expect(await seen(h, tester.token)).toEqual({ first: false, droppedSeenAt: null });
+
+    const nobody = await signedIn(h);
+    expect(await seen(h, nobody.token)).toEqual({ first: false, droppedSeenAt: null });
+
+    const revoked = await signedIn(h);
+    const grant = await read(await adminGrant(h, { ...PILOT, userId: revoked.id }));
+    await h.app.request(`/admin/v1/billing/grants/${grant.id}`, { method: 'DELETE', headers: ADMIN });
+    expect(await seen(h, revoked.token)).toEqual({ first: false, droppedSeenAt: null });
+    expect((await revoked.billing()).pilotEnded).not.toHaveProperty('droppedSeenAt');
+
+    const off = harness();
+    const t = await signedIn(off);
+    await pilotEnding(off, t.id);
+    off.clock.now = new Date(GRACE_ENDS);
+    minutes(off, 60);
+    const token = await passwordSignIn(off, t.email, t.password);
+    expect(await seen(off, token)).toEqual({ first: false, droppedSeenAt: null });
+  });
+
+  it('an instant stored before this pilot’s grace ended does not count: the drop is first again', async () => {
+    const h = harness();
+    const { tester, later, token } = await afterGrace(h);
+    await h.store.billing.markPilotDroppedSeen(tester.id, new Date('2026-09-01T00:00:00Z'), new Date('2026-08-01T00:00:00Z'));
+    expect((await later.billing()).pilotEnded.droppedSeenAt).toBeNull();
+    expect((await seen(h, token)).first).toBe(true);
+  });
+});
+
 describe('MUT-1102 PILOT_END off: today’s behaviour', () => {
   it('no grace, and `pilot` / `pilotEnded` have exactly the shape of before', async () => {
     const h = harness();

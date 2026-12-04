@@ -45,7 +45,7 @@ test('Receivables opens on what is still open, and its filters narrow it in the 
     await expect(page).toHaveURL(/status=SETTLED/);
     await expect(table.getByRole('row')).toHaveCount(2);
     await expect(table).toContainText('Website');
-    await expect(table).toContainText('Paid');
+    await expect(table).toContainText('Settled');
   });
 
   await step('Back to All, then pick Client 1: the matter filter offers only that client’s matters', async () => {
@@ -84,7 +84,7 @@ test('Payments lists what was received, and a row opens to show which receivable
       payment(3, { customerId: C2, amount: '90.00', number: 'PAY-0003', status: 'REVERSED' }),
     ],
   });
-  const table = page.getByRole('table', { name: 'Payments' });
+  const table = page.getByRole('table', { name: 'Money in' });
 
   await step('Open Payments', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
@@ -212,15 +212,15 @@ test('A Malafat-fed profile’s income lists say why nothing can be added there'
   });
 
   await step('Payments says the same, with no Add income', async () => {
-    await page.getByRole('link', { name: 'Paid', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+    await page.getByRole('link', { name: 'Received', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
     await expect(note).toBeVisible();
     await expect(page.getByRole('button', { name: '+ Add income' })).toHaveCount(0);
   });
 
   await step('A link asking for the Add income drawer opens nothing here', async () => {
     await page.goto(`/p/${FIRM}/payments?newIncome=received`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 

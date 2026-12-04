@@ -103,7 +103,7 @@ test('signed in, the portal opens on home for the first profile, and Owed and th
     await expect(nav.getByRole('link')).toHaveText([...DESTINATIONS]);
     for (const destination of DESTINATIONS) {
       await nav.getByRole('link', { name: destination, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: destination })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
       await expect(nav.getByRole('link', { name: destination, exact: true })).toHaveAttribute('aria-current', 'page');
     }
   });
@@ -157,7 +157,7 @@ test('from Income, Received and Clients, the Owed list, Currency exchange and Do
 
     await step(`Go back to ${destination} from the page's own link`, async () => {
       await main.getByRole('link', { name: destination, exact: true }).click();
-      await expect(page.getByRole('heading', { level: 1, name: destination })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: destination === 'Received' ? 'Money in' : destination })).toBeVisible();
     });
   }
 

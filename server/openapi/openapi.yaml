@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.297.0-mut1193
+  version: 1.301.0-mut1215
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1193,6 +1193,7 @@ components:
                 - TERMS_VERSION_STALE
                 - SENDER_TAKEN
                 - TERMS_NOT_FINAL
+                - AI_AGREEMENT_REQUIRED
                 - SETUP_LINK_UNUSABLE
                 - VALIDATION_FAILED
                 - AMOUNT_NOT_ALLOWED
@@ -4318,6 +4319,7 @@ components:
             - keep
             - fewer
             - turn_off
+            - ignored
             - null
         stoppedAt:
           type: string
@@ -4415,9 +4417,243 @@ components:
             - keep
             - fewer
             - turn_off
+            - ignored
       required:
         - answer
-      description: later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line.
+      description: "later hides it for the key's days; accept and stop end it; keep, fewer and turn_off answer a back-off line. ignored (MUT-1224, any key): closed without touching it; hides it 3 days without using a show, a second ignored ends it."
+    MomentsNextResponse:
+      type: object
+      properties:
+        moment:
+          $ref: "#/components/schemas/Moment"
+        allowance:
+          $ref: "#/components/schemas/MomentAllowance"
+        tipsLevel:
+          type: string
+          enum:
+            - more
+            - normal
+            - fewer
+            - off
+        holdout:
+          type: boolean
+          description: MUT-1232; false until then.
+        engine:
+          type: boolean
+          description: "MOMENTS_ENGINE: false = the moment is what the old rules would offer (the one feature prompt)."
+        off:
+          type: array
+          items:
+            type: string
+          description: "Moments the operator switched off: never show these, even the ones the client decides alone."
+      required:
+        - moment
+        - allowance
+        - tipsLevel
+        - holdout
+        - engine
+        - off
+    Moment:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+        class:
+          type: string
+          enum:
+            - required
+            - consent
+            - service
+            - accountant
+            - celebration
+            - discovery
+            - commercial
+        interrupting:
+          type: boolean
+        source:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - prompt
+                - consent
+                - client
+                - server
+            key:
+              type: string
+              description: "prompt: the ADR-383 key to answer (POST /v1/me/moments/events, or the prompts routes)."
+            scope:
+              type: string
+              enum:
+                - user
+                - profile
+            consentId:
+              type: string
+            detector:
+              type: string
+          required:
+            - kind
+        payload:
+          type: object
+          properties:
+            profileId:
+              type: string
+              format: uuid
+            guideId:
+              type: string
+              nullable: true
+          description: "Ids and counts only, never copy: clients render the copy deck."
+      required:
+        - id
+        - class
+        - interrupting
+        - source
+        - payload
+    MomentAllowance:
+      type: object
+      properties:
+        inApp:
+          type: integer
+          minimum: 0
+          maximum: 1
+          description: Interrupting moments the phone may still show offline before validUntil (at most 1).
+        push:
+          type: integer
+          minimum: 0
+          description: Pushes left now (the smaller of the 7-day and 24-hour budgets).
+        validUntil:
+          type: string
+          format: date-time
+      required:
+        - inApp
+        - push
+        - validUntil
+    MomentEventsResponse:
+      type: object
+      properties:
+        accepted:
+          type: integer
+        duplicates:
+          type: integer
+      required:
+        - accepted
+        - duplicates
+      description: "accepted: rows taken in now; duplicates: ids already recorded (counted once)."
+    MomentEventsRequest:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/MomentEventInput"
+          minItems: 1
+          maxItems: 50
+      required:
+        - events
+      additionalProperties: false
+    MomentEventInput:
+      type: object
+      properties:
+        clientEventId:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_.:-]+$
+          description: Unique per person; a retry or an offline replay with the same id counts once.
+        momentId:
+          type: string
+          maxLength: 64
+        kind:
+          type: string
+          enum:
+            - shown
+            - answered
+            - sent
+            - opened
+            - goal
+            - suppressed
+        answer:
+          type: string
+          enum:
+            - later
+            - accept
+            - stop
+            - keep
+            - fewer
+            - turn_off
+            - ignored
+            - fewer_like_this
+            - undo
+          description: "ignored: closed without touching the card (hides a prompt ask 3 days; a second ends it). fewer_like_this: its group is skipped 30 days. undo: reverts this moment’s fewer_like_this from the last 10 seconds."
+        channel:
+          type: string
+          enum:
+            - phone
+            - portal
+            - push_local
+            - push_server
+            - email
+        at:
+          type: string
+          format: date-time
+          description: When it happened on the device; clamped to the last 7 days and at most 5 minutes ahead.
+        profileId:
+          type: string
+          format: uuid
+        meta:
+          type: object
+          additionalProperties:
+            anyOf:
+              - type: string
+                maxLength: 40
+              - type: number
+              - type: boolean
+          description: "At most 8 keys: slot, entry, placement (save_confirmation), appBuild, and for suppressed rows reason (not_seen, holdout, expired, switched_off)… Never content, names or amounts."
+      required:
+        - clientEventId
+        - momentId
+        - kind
+        - channel
+        - at
+      additionalProperties: false
+    PushPlanResponse:
+      type: object
+      properties:
+        pushLeft:
+          type: integer
+          description: Pushes the phone may still plan now (the smaller of the 7-day and 24-hour budgets).
+        perDay:
+          type: integer
+        perWeek:
+          type: integer
+        sentThisWeek:
+          type: integer
+        serverPushesPlanned:
+          type: array
+          items:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              momentId:
+                type: string
+            required:
+              - at
+              - momentId
+          description: Pushes the server will send in the window (MUT-1247 fills it; empty until then).
+        validUntil:
+          type: string
+          format: date-time
+      required:
+        - pushLeft
+        - perDay
+        - perWeek
+        - sentThisWeek
+        - serverPushesPlanned
+        - validUntil
     ReminderPrefs:
       type: object
       properties:
@@ -4465,12 +4701,21 @@ components:
               - sat
         tips:
           type: boolean
-          description: "MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null)."
+          description: "MUT-611: the Tips switch. On by default; off, no feature prompt is offered (GET /v1/me/prompts/next answers null). Since MUT-1224 it mirrors `tipsLevel !== off`."
+        tipsLevel:
+          type: string
+          enum:
+            - more
+            - normal
+            - fewer
+            - off
+          description: "MUT-1224 (ADR-442): how many tips and offers you get, on every surface: more (2 a week), normal (1 a week), fewer (1 every 14 days) or off (none). A row from before reads tips:false as off and anything else as normal. Additive since 1.300.0-mut1224."
       required:
         - kinds
         - bestTime
         - daysOff
         - tips
+        - tipsLevel
     UpdateReminderPrefsRequest:
       type: object
       properties:
@@ -4512,6 +4757,15 @@ components:
           maxItems: 7
         tips:
           type: boolean
+          description: "Old apps: true keeps the Tips level unless it is off (then normal); false is off. tipsLevel wins when both are sent."
+        tipsLevel:
+          type: string
+          enum:
+            - more
+            - normal
+            - fewer
+            - off
+          description: MUT-1224. Additive since 1.300.0-mut1224.
       additionalProperties: false
       description: Only the fields named change; a kind not named keeps its switch.
     DailyCheckinPrefs:
@@ -16051,6 +16305,10 @@ components:
           anyOf:
             - $ref: "#/components/schemas/BillingPilotRecap"
             - nullable: true
+        sharedPilotRecap:
+          anyOf:
+            - $ref: "#/components/schemas/BillingSharedPilotRecap"
+            - nullable: true
       required:
         - configured
         - subscription
@@ -16736,6 +16994,10 @@ components:
           format: date-time
         stage:
           $ref: "#/components/schemas/PilotStage"
+        droppedSeenAt:
+          type: string
+          nullable: true
+          format: date-time
       required:
         - cohort
         - endedAt
@@ -16818,6 +17080,22 @@ components:
         - minutesSaved
         - rows
         - starterDrops
+    BillingSharedPilotRecap:
+      allOf:
+        - $ref: "#/components/schemas/BillingPilotRecap"
+        - type: object
+          properties:
+            cohort:
+              type: string
+            endsAt:
+              type: string
+              format: date-time
+            stage:
+              $ref: "#/components/schemas/PilotStage"
+          required:
+            - cohort
+            - endsAt
+            - stage
     BillingRedirect:
       type: object
       properties:
@@ -16952,6 +17230,18 @@ components:
           format: date-time
       required:
         - watchConsentAt
+    PilotDroppedSeen:
+      type: object
+      properties:
+        droppedSeenAt:
+          type: string
+          nullable: true
+          format: date-time
+        first:
+          type: boolean
+      required:
+        - droppedSeenAt
+        - first
     YearlySwitchPreview:
       type: object
       properties:
@@ -20334,6 +20624,56 @@ components:
         - operator
         - operatorAt
         - changed
+    AdminPushTest:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        sent:
+          type: integer
+        failed:
+          type: integer
+        removed:
+          type: integer
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PushTestDevice"
+      required:
+        - userId
+        - sent
+        - failed
+        - removed
+        - devices
+    PushTestDevice:
+      type: object
+      properties:
+        platform:
+          type: string
+          enum:
+            - ios
+            - android
+        environment:
+          type: string
+          enum:
+            - production
+            - sandbox
+        result:
+          type: string
+          enum:
+            - sent
+            - failed
+            - token_gone
+          description: "`token_gone`: the platform refused the token for good; its row is deleted"
+        errorCode:
+          type: string
+          description: FCM’s error code when not sent (UNREGISTERED, PERMISSION_DENIED, …); SEND_ERROR when FCM never answered, ACCESS_TOKEN_UNAVAILABLE when Google gave the API no token
+          example: PERMISSION_DENIED
+      required:
+        - platform
+        - environment
+        - result
     OperatorProvisioningApproval:
       type: object
       properties:
@@ -21622,6 +21962,148 @@ components:
       required:
         - minShown
         - rows
+    OperatorMomentsResponse:
+      type: object
+      properties:
+        catalogVersion:
+          type: string
+        engine:
+          type: boolean
+        moments:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorMoment"
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              momentId:
+                type: string
+              enabled:
+                type: boolean
+              changedBy:
+                type: string
+              at:
+                type: string
+                format: date-time
+            required:
+              - momentId
+              - enabled
+              - changedBy
+              - at
+          description: The newest 50 switch changes, newest first.
+      required:
+        - catalogVersion
+        - engine
+        - moments
+        - changes
+    OperatorMoment:
+      type: object
+      properties:
+        id:
+          type: string
+        class:
+          type: string
+          enum:
+            - required
+            - consent
+            - service
+            - accountant
+            - celebration
+            - discovery
+            - commercial
+        surfaces:
+          type: array
+          items:
+            type: string
+            enum:
+              - phone
+              - portal
+              - push
+        interrupting:
+          type: boolean
+        sourceKind:
+          type: string
+          enum:
+            - prompt
+            - consent
+            - client
+            - server
+        group:
+          type: string
+          nullable: true
+        enabled:
+          type: boolean
+        updatedBy:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          nullable: true
+          format: date-time
+        counts:
+          type: object
+          properties:
+            shown:
+              type: integer
+            answered:
+              type: integer
+            sent:
+              type: integer
+            opened:
+              type: integer
+            goal:
+              type: integer
+            suppressed:
+              type: integer
+          required:
+            - shown
+            - answered
+            - sent
+            - opened
+            - goal
+            - suppressed
+          description: Rows in the last 30 days.
+      required:
+        - id
+        - class
+        - surfaces
+        - interrupting
+        - sourceKind
+        - group
+        - enabled
+        - updatedBy
+        - updatedAt
+        - counts
+    OperatorMomentSwitchResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        enabled:
+          type: boolean
+        changed:
+          type: boolean
+        updatedBy:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - enabled
+        - changed
+        - updatedBy
+        - updatedAt
+    OperatorMomentSwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
+      additionalProperties: false
     OperatorProvisionedAccounts:
       type: object
       properties:
@@ -22229,6 +22711,8 @@ components:
             - sends
             - deliveries
         booksCheckReceiptFiles:
+          type: integer
+        momentEvents:
           type: integer
       required:
         - deleted
@@ -23337,6 +23821,43 @@ components:
             - headroom
         incomplete:
           type: boolean
+        push:
+          type: object
+          properties:
+            due:
+              type: integer
+              description: Pushed, or in a dry run would be
+            sent:
+              type: integer
+            noDevice:
+              type: integer
+              description: "Due but no live phone: tried again by the next run while the stage lasts"
+            failed:
+              type: integer
+            skipped:
+              type: object
+              properties:
+                already-sent:
+                  type: integer
+                one-per-day:
+                  type: integer
+                topic-off:
+                  type: integer
+                  description: The person turned the pilot-end series off (it stops its push too)
+                quiet-hours:
+                  type: integer
+                  description: The run fell in 21:00-08:30 Jerusalem
+              required:
+                - already-sent
+                - one-per-day
+                - topic-off
+                - quiet-hours
+          required:
+            - due
+            - sent
+            - noDevice
+            - failed
+            - skipped
       required:
         - dryRun
         - checked
@@ -31281,6 +31802,190 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: this ask does not take that answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/moments/next:
+    get:
+      tags:
+        - Reminders
+      summary: The one moment to show now, and what the budget still allows (MUT-1224)
+      description: "At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. `entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. `allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - phone
+              - portal
+            description: Where the moment would show.
+          required: true
+          description: Where the moment would show.
+          name: surface
+          in: query
+        - schema:
+            type: string
+            enum:
+              - after_save
+              - idle
+              - launch
+            default: idle
+            description: "after_save: the save confirmation is up or just closed; idle: Recent, Settings or Home with nothing on top; launch: required gates only."
+          required: false
+          description: "after_save: the save confirmation is up or just closed; idle: Recent, Settings or Home with nothing on top; launch: required gates only."
+          name: slot
+          in: query
+        - schema:
+            type: string
+            enum:
+              - app
+              - widget
+              - quick_action
+              - share
+              - siri
+              - deeplink
+              - notification
+              - mcp
+            default: app
+            description: How this session began. Anything but app returns only required moments.
+          required: false
+          description: How this session began. Anything but app returns only required moments.
+          name: entry
+          in: query
+        - schema:
+            type: string
+            maxLength: 1000
+            pattern: ^[a-z0-9_.,]*$
+            description: Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.
+          required: false
+          description: Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.
+          name: candidates
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it."
+          required: false
+          description: "The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it."
+          name: profileId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: The phone says a period was reviewed on it (the portal tip).
+          required: false
+          description: The phone says a period was reviewed on it (the portal tip).
+          name: periodReviewedOnPhone
+          in: query
+      responses:
+        "200":
+          description: The moment, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MomentsNextResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/moments/events:
+    post:
+      tags:
+        - Reminders
+      summary: "Report what happened to moments: shown, answered, sent, opened, goal, suppressed (MUT-1224)"
+      description: "Up to 50 events. Each `clientEventId` counts once per person: a retry or an offline replay of the same id is a duplicate, never a second spend. Class and interrupting come from the catalog, not the client. `at` is the device time, clamped to the last 7 days and at most 5 minutes ahead. An `answered` event of an ADR-383 ask (`source.kind` prompt) also applies the answer to that ask, once (as POST /v1/me/prompts/{key}/answer or the profile one; a profile ask needs `profileId` of a profile you own). `ignored` hides a prompt ask 3 days (a second one ends it). `fewer_like_this` skips the moment’s group 30 days; `undo` within 10 seconds takes it back. Consent answers keep PUT /v1/me/consents, which writes its own rows. 422 for an unknown moment, an answer the ask does not take, or more than 8 meta keys; nothing is written then. Additive since 1.300.0-mut1224."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MomentEventsRequest"
+      responses:
+        "200":
+          description: Taken in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MomentEventsResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED, CROSS_SITE_REQUEST, or READ_ONLY_PROFILE (a profile ask on a profile you do not own)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: a profile ask on a profile that is not yours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/moments/push-plan:
+    get:
+      tags:
+        - Reminders
+      summary: What the phone’s push planner may spend (MUT-1224, for MUT-1228)
+      description: Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). Additive since 1.300.0-mut1224.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 14
+            default: 7
+          required: false
+          name: days
+          in: query
+      responses:
+        "200":
+          description: The plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushPlanResponse"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED
           content:
             application/json:
               schema:
@@ -44110,6 +44815,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/billing/pilot-dropped-seen:
+    post:
+      tags:
+        - Billing
+      summary: A client saw the pilot’s grace end
+      description: "MUT-1215 (ADR-440): web or phone calls this the first time it opens after the pilot’s 7-day grace ended with no paid plan (`GET /v1/billing` `pilotEnded.stage` is `grace_over` and `droppedSeenAt` is null). The first call stores the instant and answers `first: true`: that client sends `pilot_dropped_to_starter`. Every later call, on any device, answers `first: false` with the stored instant. Before the grace is over, for a revoked pilot, after paying and with PILOT_END off it records nothing and answers `droppedSeenAt: null`, `first: false`. Additive since 1.301.0-mut1215."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Recorded, or not due
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PilotDroppedSeen"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED, or CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/billing/yearly-switch:
     get:
       tags:
@@ -45061,7 +45794,7 @@ paths:
     post:
       tags:
         - Email
-      summary: Inbound mail for receipts@mtb3a.com, from the Cloudflare Email Worker (MUT-1073)
+      summary: Inbound mail for receipts@inbox.mtb3a.com, from the Cloudflare Email Worker (MUT-1073)
       description: "Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073."
       security: []
       responses:
@@ -45106,7 +45839,7 @@ paths:
       tags:
         - Email
       summary: File one stored inbound email (Cloud Tasks) (MUT-1073)
-      description: Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.com under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.
+      description: Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@inbox.mtb3a.com under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.
       security:
         - googleOidc: []
       requestBody:
@@ -48315,6 +49048,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/users/{userId}/push-test:
+    post:
+      tags:
+        - Admin
+      summary: Send one test push to every phone of a person, whatever their role, and answer per phone (MUT-1251)
+      description: "The operator’s `push:test`: kind `test` («إشعار تجريبي» / “Test notification” / «התראת בדיקה», title MTB3A / متابعة) through the real PushService to every device whose session is live. Each phone answers `sent`, `failed` with FCM’s error code, or `token_gone` (its row is deleted). Never a token. 404 NOT_FOUND details.reason NO_PUSH_DEVICE when no phone is registered; 409 CONFLICT details.reason PUSH_DISABLED when the server has no FCM_PROJECT_ID. Audited `user.push_tested` {sent, failed, removed} on every profile the person belongs to. No analytics."
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "200":
+          description: Sent; one row per phone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminPushTest"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Unknown user, or NOT_FOUND details.reason NO_PUSH_DEVICE (no phone registered)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT details.reason PUSH_DISABLED: push is off on this server (no FCM_PROJECT_ID)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /admin/v1/users/{userId}/accountant-provisioning:
     put:
       tags:
@@ -50338,6 +51111,93 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/moments:
+    get:
+      tags:
+        - Operator
+      summary: Every moment in the catalog with its switch and its last 30 days (MUT-1224)
+      description: Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.300.0-mut1224.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The moments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMomentsResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/moments/{momentId}:
+    put:
+      tags:
+        - Operator
+      summary: Turn one moment on or off on every surface, no release (MUT-1224)
+      description: "Off: the arbiter never returns it and GET /v1/me/moments/next lists it in `off`, on the phone and the portal, within 60 seconds. Idempotent: setting what it already is changes nothing (`changed: false`, no change row). Each change is kept in the switch history with who and when. Needs the operator step-up. Additive since 1.300.0-mut1224."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            example: tip.scan
+          required: true
+          name: momentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorMomentSwitchRequest"
+      responses:
+        "200":
+          description: The switch now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMomentSwitchResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST or OPERATOR_STEP_UP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such moment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/accounts/{userId}/accountant-provisioning:
     get:
       tags:
@@ -50965,7 +51825,7 @@ paths:
         - jobToken: []
       responses:
         "200":
-          description: "What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months)"
+          description: "What was deleted, and the cut-offs (MUT-981: also accountant message sends and deliveries older than 13 months; MUT-1224: moments ledger rows older than 13 months)"
           content:
             application/json:
               schema:
@@ -52630,7 +53490,7 @@ paths:
       tags:
         - Receipts
       summary: "Receipts by email: turn it off or on for your account (MUT-1141)"
-      description: "Off: mail to receipts@mtb3a.com from your addresses is refused and nothing is stored or filed; your addresses stay, and mail already held waits (it expires after 31 days as usual) and files again once you turn it on. On is the default. Idempotent: the answer is the state after the call. Needs no paid plan, so a lapsed account can always switch it off. 404 where receipts by email is off for you. Additive since 1.268.0-mut1141."
+      description: "Off: mail to receipts@inbox.mtb3a.com from your addresses is refused and nothing is stored or filed; your addresses stay, and mail already held waits (it expires after 31 days as usual) and files again once you turn it on. On is the default. Idempotent: the answer is the state after the call. Needs no paid plan, so a lapsed account can always switch it off. 404 where receipts by email is off for you. Additive since 1.268.0-mut1141."
       security:
         - session: []
         - deviceSession: []
@@ -53023,7 +53883,7 @@ paths:
       tags:
         - Sessions
       summary: Answer a consent (MUT-1112)
-      description: "Person scope (`usage_analytics`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112."
+      description: "Person scope (`usage_analytics`, `receipt_ai`): your answer is kept with your account, so your other devices and your next sign-in read it; the latest answer wins. `source: legacy` is a version-1 answer a device kept from before, sent once: kept only when you have no answer yet. Answers 200 with the consent as GET /v1/me/consents shows it. Repeating the same answer changes nothing, so no Idempotency-Key. Device scope (`notifications_desk`, `notifications_reminders`): nothing about you is stored; needs an Idempotency-Key (a retry replays the first answer); answers 202 with whether it was counted. Either way, an answer to the ask (`source: prompt`) adds one to an anonymous count per consent, version, surface and answer (no person, no time), once per new or changed answer. 404 for an unknown consent; 422 for a version that is neither current nor in its history, a surface the consent is not asked on, or a legacy answer to a device-scope consent. Additive since 1.250.0-mut1112."
       security:
         - session: []
         - deviceSession: []
@@ -53099,7 +53959,7 @@ paths:
       tags:
         - Sessions
       summary: Turn AI receipt reading on or off (MUT-1013)
-      description: On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
+      description: On records your consent with its time and the current consent version, in every profile’s audit log (`user.receipt_ai_changed`); off clears it. Needs Solo, Business or Firm on one of your profiles (403 PLAN_REQUIRED; turning off always works), and since 1.299.0-mut1253 your yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai; 409 AI_AGREEMENT_REQUIRED without it, nothing changed, nothing read). The first time it is on, your To-review receipts from the last 30 days that still miss date, total or vendor are read once, up to the remaining AI reads of each profile’s plan. From the review’s offer, `readFirst` names your own To-review receipt to read first (404 otherwise). Idempotent, so no Idempotency-Key. 404 where AI reading is off on this server. Additive since 1.232.0-mut1013.
       security:
         - session: []
         - deviceSession: []
@@ -53130,6 +53990,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "NOT_FOUND: AI reading is off here, or `readFirst` is not your To-review receipt"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "AI_AGREEMENT_REQUIRED: no yes to the current `receipt_ai` agreement (MUT-1253)"
           content:
             application/json:
               schema:

@@ -933,6 +933,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-603 (epic MUT-601): the phone and portal reminders; off = period-status says flags.reminders false and the apps plan none.
+        dynamic "env" {
+          for_each = var.reminders ? { REMINDERS_ENABLED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1002 (ADR-385): the opt-in daily check-in; off = the 15-minute sweep answers 404 and the apps don't offer it.
         dynamic "env" {
           for_each = var.daily_checkin ? { DAILY_CHECKIN_ENABLED = "true" } : {}

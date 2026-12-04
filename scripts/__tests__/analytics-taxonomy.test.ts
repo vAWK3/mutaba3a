@@ -96,6 +96,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.34.0': 'e2370259d117bcdc4b215a9cb641d354cdac0b7edd41d5f331804d1e3b6784b7',
   // MUT-1193: `streak` joins the reminder kinds of reminder_opened and reminder_settings_changed.
   '2.35.0': '14da0774188a40663e6ffae798753607bdd4b8b34c7ac73e0b4a4bd8cff4ce2e',
+  // MUT-1215 (epic MUT-1101): `grace` joins the pilot-end `stage`, so events in the 7-day grace carry one.
+  '2.36.0': '0b784ec004011fd422a5debf1d74fbc7e31577ff858eb73ed1a673d525cf4aa4',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -420,7 +422,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_first_invoice_issued')).toEqual({ hours_since_start: 'integer' });
     expect(shape('pilot_usage_near_cap')).toEqual({ limit: ['documents', 'scans', 'businesses', 'partners'] });
     // MUT-1109 (ADR-388 amends ADR-298): the pilot-end funnel carries the cohort, but only from a closed list (an unlisted cohort is `other`).
-    const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace_over'];
+    const stages = ['d30', 'd14', 'd7', 'd1', 'end', 'grace', 'grace_over'];
     const cohorts = ['dec_2026', 'other'];
     const offers = ['pilot', 'launch', 'none'];
     expect(shape('pilot_end_mail_opened')).toEqual({ stage: stages, cohort: cohorts });

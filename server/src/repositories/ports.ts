@@ -1,6 +1,8 @@
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
 import type { ConsentSurface } from '../consent/catalog.js';
+import type { MomentClass } from '../moments/catalog.js';
+import type { MomentChannel, MomentEventKind } from '../moments/budget.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -3326,6 +3328,14 @@ export interface BillingRepository {
   pilotWelcomeSeenOf(userId: string): Promise<Date | null>;
   /** MUT-752: records the Welcome closed (first time only; later calls keep the first date). Null for an unknown user. */
   markPilotWelcomeSeen(userId: string, at: Date): Promise<Date | null>;
+  /** MUT-1215 (ADR-440): when a client first saw the pilot's grace end; null = not yet (or an unknown user). */
+  pilotDroppedSeenOf(userId: string): Promise<Date | null>;
+  /**
+   * MUT-1215: records the first sight of the grace's end. Sets only when nothing is stored or what is stored is older than
+   * `notBefore` (the grace's end), so two devices racing keep one instant (`changed` is true for exactly one of them) and a
+   * later pilot's drop is first again. Null for an unknown user.
+   */
+  markPilotDroppedSeen(userId: string, at: Date, notBefore: Date): Promise<{ seenAt: Date; changed: boolean } | null>;
   /** MUT-777 (ADR-333): when the person said yes to watched sessions; null = not asked or no (or an unknown user). */
   pilotWatchConsentOf(userId: string): Promise<Date | null>;
   /** MUT-777: records the yes (first time only; later calls keep the first date). Null for an unknown user. */
@@ -3641,7 +3651,7 @@ export interface LedgerStore {
   expenses: ExpenseRepository;
   expenseCategories: ExpenseCategoryRepository;
   expenseReceipts: ExpenseReceiptRepository;
-  /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.com by verified senders. */
+  /** MUT-1073 (epic MUT-1067): emails forwarded to receipts@inbox.mtb3a.com by verified senders. */
   inboundEmails: InboundEmailRepository;
   /** MUT-254: vendors per profile; session-only like expenses (store guard `expenses`). */
   vendors: VendorRepository;
@@ -3698,6 +3708,8 @@ export interface LedgerStore {
   payroll: PayrollRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
+  /** MUT-1224 (ADR-441): the moments ledger (person-scoped) and the operator's per-moment switches. */
+  moments: MomentsRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -4826,6 +4838,60 @@ export interface ConsentRepository {
   countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
   /** Every counter (the operator's read). */
   counts(): Promise<ConsentCountRecord[]>;
+}
+
+// ---- MUT-1224 (ADR-441, ADR-442): the moments ledger and the operator's switches ------------------------------------
+
+/** One ledger row: something that happened to one moment for one person. No content: ids, counts, slot, entry, build. */
+export interface MomentEventRecord {
+  userId: string;
+  profileId: string | null;
+  momentId: string;
+  class: MomentClass;
+  kind: MomentEventKind;
+  channel: MomentChannel;
+  answer: string | null;
+  interrupting: boolean;
+  at: Date;
+  clientEventId: string;
+  meta: Record<string, unknown> | null;
+}
+
+export interface MomentSwitchRecord {
+  momentId: string;
+  enabled: boolean;
+  updatedBy: string;
+  updatedAt: Date;
+}
+
+export interface MomentSwitchChangeRecord {
+  momentId: string;
+  enabled: boolean;
+  changedBy: string;
+  at: Date;
+}
+
+export interface MomentsRepository {
+  /** The person's rows with `at` after `since`, oldest first (one indexed read; ≤ ~100 rows over 14 days). */
+  eventsOf(userId: string, since: Date): Promise<MomentEventRecord[]>;
+  /** Which of these client event ids the person already has (an answer is applied once). */
+  knownClientEventIds(userId: string, clientEventIds: readonly string[]): Promise<Set<string>>;
+  /** Inserts each row unless the person already has its clientEventId (ON CONFLICT DO NOTHING). Returns the ids taken in. */
+  record(events: readonly MomentEventRecord[]): Promise<{ accepted: string[]; duplicates: string[] }>;
+  /** When each moment was first eligible for the person (aging and expiry). */
+  firstEligibleOf(userId: string): Promise<Record<string, Date>>;
+  /** Stamps `at` on each moment that has no first-eligible time yet; existing ones keep theirs. */
+  markFirstEligible(userId: string, momentIds: readonly string[], at: Date): Promise<void>;
+  /** Every switch row (no row = on). */
+  switches(): Promise<MomentSwitchRecord[]>;
+  /** Sets one switch and appends its change row in one transaction; `changed` false when it already was so (no change row). */
+  setSwitch(input: { momentId: string; enabled: boolean; by: string; at: Date }): Promise<{ switch: MomentSwitchRecord; changed: boolean }>;
+  /** The newest switch changes, newest first (the audit trail). */
+  switchChanges(limit: number): Promise<MomentSwitchChangeRecord[]>;
+  /** Rows since `since`, counted per moment and kind (the operator's 30 days). */
+  countsSince(since: Date): Promise<Array<{ momentId: string; kind: MomentEventKind; count: number }>>;
+  /** Deletes rows with `at` before `before` (the daily prune, 13 months). Returns how many. */
+  prune(before: Date): Promise<number>;
 }
 
 /** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */

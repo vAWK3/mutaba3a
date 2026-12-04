@@ -1,10 +1,10 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=shop.example; spf=softfail smtp.mailfrom=gmail.com; dmarc=pass header.from=shop.example; arc=fail
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=mjo3xqcvLxNkKm6RES1aaf03P7R6hPY2H9cB/BKSJagBL2am0HppZCpJ07Qsm4lT64Sa8dRVTurXFGyGFcm8tiBc/y5VBS0BKBIIhr5ZztCF4IyCIc5wnW6S6PF9C0EXk/jrDxbXFi628WhxAXiTHTkHzDg2Lg3d0sfUZt9nWRbBsfshOcUyyzTY1iWeHNRQvW/+sHDeYePiS46FCw6GSjVkC65S+5hJ5IAvzX4YMntyWFj2hcleoVuCiTP8Y0oQn5QgTQXfPWNOhM1UqKfKol8KrxPhzC8Dg5sNqIFIJANJaA0cozK8/VwkNPXgOQeL4wHy7+XSSklDybhupDLX9w==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=shop.example; s=s1; t=1764633600; h=from:to:subject:date:message-id; bh=iduF4IcBtGsp0zKbDVFyDfsXTPGAXSJrmXfF5eRTZLA=; b=UkTZVezsxa5J6EF8i/Ze5ESf0pSASf6MNHT+FsVuGIQDbuBjM6IK02HJCfeMJLtSpMCooBfbHRA8FdcXVLhGOfYXUu2Djuql9o+2bEUV+gApHahkTGFeeTT1iLu0xXsoMuJXB7LeUoO9QJA3k+tfvh8BzXgau3MQAUU2Y1IMs0U0JexiaW3c2hTVLK3pNIqMukr9I85nton2GSUCsqF90IzswsgBQ/8anvUtjSZW3Fr3YzgnGJvtSNXrJLOQcIBRhOuypADWrs257DzzDjDbrD0vTeHcClkQjxzw3L8WkG8PoAOjmJH31No5cxiLUSJcmUdCZh6nUIXqufG6x+QdTw==
 From: Shop <orders@shop.example>
 To: alice@gmail.com
 Subject: Your order #A1234 is confirmed
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <67bb52aa-fec7-4bdf-8569-2d3c56604daa@x>
+Message-ID: <495301c3-7604-471d-9e9f-817569b7b515@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 

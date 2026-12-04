@@ -25,7 +25,7 @@ async function openPortal(page: Page, api: FakeApi, path = `/p/${OFFICE_A}/payme
   // As an ordinary browser, so a silence can't be posthog-js's bot filter
   await actAsPerson(page);
   await api.open(page, path);
-  if (path.endsWith('/payments')) await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+  if (path.endsWith('/payments')) await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
 }
 
 async function nextEvent(analytics: AnalyticsSpy, name: string): Promise<SentEvent> {
@@ -44,7 +44,7 @@ async function openPortalSharing(page: Page, api: FakeApi, analytics: AnalyticsS
   await openPortal(page, api, `/p/${OFFICE_A}`);
   await turnOnFromPrompt(page, analytics);
   await page.goto(`/p/${OFFICE_A}/payments`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
   // The opening of this page is counted before a spec samples the request count
   await nextEvent(analytics, 'portal_opened');
 }

@@ -115,6 +115,53 @@ describe('LandingProviders path language', () => {
     expect(window.location.pathname).toBe('/');
   });
 
+  it('moving the address to the English page still lands on its #section (MUT-1218)', async () => {
+    chooseLanguage('en');
+    window.history.replaceState(null, '', '/#get-it');
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(
+      <LandingProviders page={{ path: '/', language: 'ar' }}>
+        <section id="get-it">get it</section>
+      </LandingProviders>,
+    );
+    await waitFor(() => expect(`${window.location.pathname}${window.location.hash}`).toBe('/en/#get-it'));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.contexts[0]).toBe(document.getElementById('get-it'));
+  });
+
+  it('waits for a #section that shows up after the address moved (a page loading its chunk)', async () => {
+    chooseLanguage('en');
+    window.history.replaceState(null, '', '/#get-it');
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(<LandingProviders page={{ path: '/', language: 'ar' }}>{null}</LandingProviders>);
+    await waitFor(() => expect(window.location.pathname).toBe('/en/'));
+    expect(scrolled).not.toHaveBeenCalled();
+    const late = document.createElement('section');
+    late.id = 'get-it';
+    document.body.appendChild(late);
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+    expect(scrolled.mock.contexts[0]).toBe(late);
+    late.remove();
+  });
+
+  it('a later switch does not jump back to the #section', async () => {
+    window.history.replaceState(null, '', '/en/#get-it');
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    render(
+      <LandingProviders page={{ path: '/', language: 'en' }}>
+        <section id="get-it">get it</section>
+        <Switch to="ar" />
+      </LandingProviders>,
+    );
+    scrolled.mockClear();
+    fireEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
   it('a switch moves the address to that language\'s page, keeping the query', async () => {
     window.history.replaceState(null, '', '/en/terms?lang=en');
     render(

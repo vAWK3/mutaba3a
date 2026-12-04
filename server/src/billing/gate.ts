@@ -69,6 +69,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/billing/pilot-welcome': 'open',
   // MUT-777 (ADR-333): the tester's yes to watched sessions is theirs to give whatever their standing.
   'POST /v1/billing/pilot-watch-consent': 'open',
+  // MUT-1215 (ADR-440): a client reports the first sight of the grace's end, whatever the person's standing now.
+  'POST /v1/billing/pilot-dropped-seen': 'open',
   // MUT-731 (ADR-284): choosing Starter or the active business is how a read-only person writes again; the trial step
   // shown is the person's own onboarding.
   'POST /v1/billing/starter': 'open',
