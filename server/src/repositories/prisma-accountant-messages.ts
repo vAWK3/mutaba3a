@@ -243,6 +243,20 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
       return rows.sort((a, b) => a.scheduledFor.getTime() - b.scheduledFor.getTime() || a.id.localeCompare(b.id)).map(toSend);
     },
 
+    createTest: ({ accountantUserId, message: m, dailyTests, dayFrom, dayTo, at }) =>
+      translate(() =>
+        client().$transaction(async (tx) => {
+          await lockAccountant(tx, accountantUserId);
+          const testsToday = await tx.accountantMessage.count({ where: { sendId: null, accountantUserId, recipientUserId: accountantUserId, createdAt: { gte: dayFrom, lt: dayTo } } });
+          if (testsToday >= dailyTests) return { kind: 'daily_cap' as const, testsToday };
+          await tx.accountantMessage.create({
+            data: { id: m.id, sendId: null, organizationId: m.organizationId, recipientUserId: m.recipientUserId, accountantUserId, accountantName: m.accountantName, locale: m.locale, body: m.body, missingVars: [...m.missingVars], createdAt: at },
+          });
+          await tx.accountantMessageDelivery.createMany({ data: m.deliveries.map((d) => ({ messageId: m.id, channel: d.channel, status: d.status, reason: d.reason, notBefore: d.notBefore, updatedAt: at })) });
+          return { kind: 'created' as const };
+        }),
+      ),
+
     materialize: async ({ sendId, messages, usage, at }) => {
       try {
         return await translate(() =>

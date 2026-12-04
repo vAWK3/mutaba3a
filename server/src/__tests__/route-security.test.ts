@@ -241,6 +241,7 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/messages/preview',
   // MUT-981 (epic MUT-977): sending, the client's own messages and the mutes (session-only, no profile).
   'POST /v1/clients/messages/recipients',
+  'POST /v1/clients/messages/test',
   'POST /v1/clients/messages',
   'GET /v1/clients/messages',
   'GET /v1/clients/messages/{id}',

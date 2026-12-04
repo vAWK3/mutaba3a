@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.295.0-mut1199
+  version: 1.296.0-mut1189
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3808,6 +3808,71 @@ components:
         - message
         - filter
         - confirmedIds
+    MessageTestResponse:
+      type: object
+      properties:
+        messageId:
+          type: string
+          format: uuid
+          description: The test, in your own From your accountant list.
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+              - clientName
+              - businessName
+              - accountantName
+              - officeName
+              - vatPeriod
+              - vatDueDate
+          description: The variables that client book has no value for (dropped from the text).
+        channels:
+          type: array
+          items:
+            type: string
+            enum:
+              - app
+              - push
+              - email
+          description: "Where it goes to you: always the app; push with a phone; email with no phone, unless you turned accountant mail off."
+      required:
+        - messageId
+        - locale
+        - missing
+        - channels
+    MessageTestRequest:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+          description: "With templateId: a past version (default: the current one)."
+        bodies:
+          $ref: "#/components/schemas/MessageBodies"
+        profileId:
+          type: string
+          format: uuid
+          description: The client book whose values (its name, business and VAT period) fill the message.
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+          description: "The language to read it in (default: the client book's first owner's)."
+      required:
+        - profileId
+      description: "MUT-1189: one of your templates (`templateId`, `version`) or a one-off message (`bodies`), exactly one of the two, filled for `profileId`."
     MessageSendList:
       type: object
       properties:
@@ -30535,6 +30600,46 @@ paths:
                 $ref: "#/components/schemas/MessageSendList"
         "404":
           description: Not an accountant with an active client, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/messages/test:
+    post:
+      tags:
+        - Accountant messages
+      summary: Send yourself a test of a message
+      description: "MUT-1189. The message filled for one of your readable client books, delivered to you only: in your own From your accountant list, plus push with a phone, else email (unless you turned accountant mail off). It is not a send: no recipient rows, no client is messaged, nothing counts against your plan's monthly limit. More than 20 tests a day: 429 RATE_LIMITED. Additive since 1.296.0-mut1189."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageTestRequest"
+      responses:
+        "201":
+          description: The test was written; push or email follow within moments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTestResponse"
+        "404":
+          description: Not an accountant with an active client, not your template, not your client book, or accountant messages are off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, EMPTY_BODY, UNKNOWN_VARIABLE or AMOUNT_NOT_ALLOWED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: 20 tests a day"
           content:
             application/json:
               schema:

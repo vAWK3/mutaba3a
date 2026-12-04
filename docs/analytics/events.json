@@ -1,5 +1,5 @@
 {
-  "version": "2.33.0",
+  "version": "2.34.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -275,6 +275,11 @@
     "acct_msg_scheduled_cancelled": {
       "emitters": ["portal"],
       "description": "MUT-983: an accountant cancelled a scheduled send.",
+      "properties": {}
+    },
+    "acct_msg_test_sent": {
+      "emitters": ["portal"],
+      "description": "MUT-1198: an accountant pressed Send me a test in the template editor and the server accepted it. Never the text or the client.",
       "properties": {}
     },
     "acct_msg_template_saved": {

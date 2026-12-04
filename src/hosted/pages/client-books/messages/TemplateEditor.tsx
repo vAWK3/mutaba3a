@@ -5,8 +5,9 @@ import { hebrewUiEnabled } from '../../../../lib/i18n/languages';
 import { ApiError, type MessageLocale, type MessageVariable } from '../../../api/client';
 import { trackAccountantMessage } from '../../../analytics/accountantMessageAnalytics';
 import { Drawer } from '../../../components/Drawer';
+import { useToast } from '../../../components/Toast';
 import { useClientBooks } from '../../../data/clientBooksQueries';
-import { useMessageTemplates, useSaveMessageTemplate } from '../../../data/accountantMessageQueries';
+import { useMessageTemplates, useSaveMessageTemplate, useSendMessageTest } from '../../../data/accountantMessageQueries';
 import { formatInstant } from '../../../format/dates';
 import { BODY_MAX, bodiesOf, fromDisplay, insertAt, localesOffered, MESSAGE_LOCALES, toDisplay } from './messageRules';
 import { MessagePreview } from './MessagePreview';
@@ -28,6 +29,8 @@ export function TemplateEditor({ id, onClose, onSaved }: { id: string | 'new'; o
   const templates = useMessageTemplates();
   const books = useClientBooks();
   const save = useSaveMessageTemplate();
+  const sendTest = useSendMessageTest();
+  const toast = useToast();
   const template = id === 'new' ? null : templates.data?.items.find((item) => item.id === id) ?? null;
   const nameId = useId();
   const bodyId = useId();
@@ -104,6 +107,18 @@ export function TemplateEditor({ id, onClose, onSaved }: { id: string | 'new'; o
       if (error instanceof ApiError && error.status === 409) setFailure('stale');
       else if (error instanceof ApiError && error.code === 'AMOUNT_NOT_ALLOWED') setFailure('amount');
       else setFailure('save');
+    }
+  };
+
+  const testText = bodies[active] ?? '';
+  const onTest = async () => {
+    if (!previewFor || !testText) return;
+    try {
+      await sendTest.mutateAsync({ profileId: previewFor, locale: active, bodies: { [active]: testText } });
+      trackAccountantMessage('acct_msg_test_sent');
+      toast(t('hosted.msg.ed.testSent'), { tone: 'info' });
+    } catch {
+      toast(t('hosted.msg.ed.testFailed'));
     }
   };
 
@@ -189,6 +204,9 @@ export function TemplateEditor({ id, onClose, onSaved }: { id: string | 'new'; o
               ))}
             </select>
             <MessagePreview profileId={previewFor} locale={active} bodies={bodies} />
+            <Button type="button" variant="secondary" onClick={() => void onTest()} isLoading={sendTest.isPending} disabled={!previewFor || !testText || tooLong} keepLabelWhileLoading data-testid="msg-test-send">
+              {t('hosted.msg.ed.sendTest')}
+            </Button>
           </div>
           {savedAt && (
             <p role="status" className="hp-muted">

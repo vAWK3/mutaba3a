@@ -8467,7 +8467,15 @@ export interface AccountantMessageMuteRecord {
   createdAt: Date;
 }
 
+/** MUT-1189: a test the accountant sends to themself: one message with no send behind it. */
+export type CreateAccountantMessageTestResult = { kind: 'created' } | { kind: 'daily_cap'; testsToday: number };
+
 export interface AccountantMessageRepository {
+  /**
+   * MUT-1189: writes one test message (`sendId` null, the accountant as author and reader) with its deliveries, under the
+   * accountant's lock, unless `dailyTests` of them were already written in [dayFrom, dayTo). No usage is counted.
+   */
+  createTest(input: { accountantUserId: string; message: NewAccountantMessage; dailyTests: number; dayFrom: Date; dayTo: Date; at: Date }): Promise<CreateAccountantMessageTestResult>;
   /**
    * Writes a SCHEDULED send under the accountant's lock, after checking (in this order) the Idempotency-Key digest, the
    * daily send cap, the cadence of each client book, and the monthly cap: `used + scheduled this month + n <= cap`.
