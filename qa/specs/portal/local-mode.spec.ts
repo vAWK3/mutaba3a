@@ -99,7 +99,7 @@ test('A first visit chooses this device on the welcome and opens the app in Arab
 
   await step('The nav has home and the same four destinations as signed in (MUT-424, MUT-657)', async () => {
     const links = page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link');
-    await expect(links).toHaveText(['الرئيسية', 'المستحق', 'المدفوع', 'المصروف', 'العملاء']);
+    await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'العملاء']);
   });
 
   await step('You is this device\'s: Sign in, Your data and What is MTB3A?, then Language and the terms, nothing that needs an account', async () => {
@@ -148,7 +148,7 @@ test('Signed out, add a client from the picker, record money owed and part of it
 
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
     await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
   });
@@ -198,7 +198,7 @@ test('Signed out, add a client and a matter from the pickers, record money owed 
 
   await step('Open the Owed list signed out', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
     await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
   });
@@ -346,7 +346,7 @@ test('When a signed-in session ends, the portal offers Sign in or Continue on th
 
   await step('The session ends on the server; open Owed', async () => {
     api.signedIn = false;
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
   });
 
   await step('Sign-in says so and offers both doors; nothing switched by itself', async () => {
@@ -568,7 +568,7 @@ test('Signed out, one payment on a client’s page pays two money-owed entries, 
 
   await step('Open the portal signed out and record 900.00 and then 600.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
     await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     await addOwed('900', 'Menu design', true);
@@ -621,7 +621,7 @@ test('Signed out, money received earlier is applied to a client’s owed entry f
 
   await step('Open the portal signed out and record 900.00 owed by a new client, Ramallah Bakery', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
     await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Owed' })).toBeVisible();
     await addIncome('Owed', '900', 'Menu design', true);

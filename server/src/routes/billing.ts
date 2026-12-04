@@ -501,7 +501,7 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         '(`GET /v1/billing` `pilotEnded.stage` is `grace_over` and `droppedSeenAt` is null). The first call stores the instant and answers ' +
         '`first: true`: that client sends `pilot_dropped_to_starter`. Every later call, on any device, answers `first: false` with the stored instant. ' +
         'Before the grace is over, for a revoked pilot, after paying and with PILOT_END off it records nothing and answers `droppedSeenAt: null`, `first: false`. ' +
-        'Additive since 1.298.0-mut1215.',
+        'Additive since 1.301.0-mut1215.',
       security: SESSION_ONLY,
       responses: {
         200: { description: 'Recorded, or not due', content: { 'application/json': { schema: PilotDroppedSeenSchema } } },

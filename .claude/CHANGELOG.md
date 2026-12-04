@@ -5,7 +5,7 @@
 
 ---
 
-## 2026-12-04 — Pilot-end follow-ups: co-owner recap, pilot_end push, drop-to-Starter flag, `grace` stage (MUT-1215, epic MUT-1101, API 1.298.0-mut1215, contract 2.36.0, ADR-440) — TESTED (unit)
+## 2026-12-04 — Pilot-end follow-ups: co-owner recap, pilot_end push, drop-to-Starter flag, `grace` stage (MUT-1215, epic MUT-1101, API 1.301.0-mut1215, contract 2.36.0, ADR-440) — TESTED (unit)
 **Why:** MUT-1106/1107 found four server gaps: no recap for a co-owner, no `pilot_end` push, no first-seen signal for `pilot_dropped_to_starter`, and no `grace` value in the analytics `stage`. All behind `PILOT_END`.
 - `GET /v1/billing`: `sharedPilotRecap` (a co-owner's recap of the creator's pilot over the shared businesses; `billing/recap-read.ts` `sharedPilotRecapFor`), and `pilotEnded.droppedSeenAt` once the grace is over.
 - `POST /v1/billing/pilot-dropped-seen` (`first` is true for one call) + `users.pilotDroppedSeenAt` (migration `20261206120000_mut1215_pilot_dropped_seen`, additive; store `pilotDroppedSeenOf` / `markPilotDroppedSeen`, memory and Prisma).

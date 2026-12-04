@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { DEFAULT_LANGUAGE, LanguageProvider, landingLanguageOf, useLanguage, type LandingLanguage } from '../../lib/i18n';
 import { ThemeProvider } from '../../lib/theme';
 import { ROOT_LANGUAGE, localizedPath, type SiteLanguage } from './seo/languages';
@@ -29,12 +29,41 @@ export interface LandingPathContext {
  */
 function UrlFollowsLanguage({ path }: { path: string }) {
   const { language } = useLanguage();
+  const arrived = useRef(false);
   useEffect(() => {
     const { pathname, search, hash } = window.location;
     const next = localizedPath(path, language);
-    if (next !== pathname) window.history.replaceState(window.history.state, '', `${next}${search}${hash}`);
+    const firstVisit = !arrived.current;
+    arrived.current = true;
+    if (next === pathname) return;
+    window.history.replaceState(window.history.state, '', `${next}${search}${hash}`);
+    // MUT-1218: moving the address on arrival drops the browser's own jump to `#get-it`; a later switch never jumps
+    if (firstVisit && hash) scrollToSectionWhenShown(hash);
   }, [language, path]);
   return null;
+}
+
+/** How long a section named in the address may take to appear (a page that waits for its chunk) before we give up. */
+const SECTION_WAIT_MS = 5000;
+
+/** Scrolls to the hash's section now, or as soon as it is in the page. Stops by itself once done or after the wait. */
+function scrollToSectionWhenShown(hash: string) {
+  const id = decodeURIComponent(hash.slice(1));
+  const land = () => {
+    const section = document.getElementById(id);
+    section?.scrollIntoView();
+    return section !== null;
+  };
+  if (land()) return;
+  const observer = new MutationObserver(() => {
+    if (land()) stop();
+  });
+  const timer = window.setTimeout(() => stop(), SECTION_WAIT_MS);
+  function stop() {
+    observer.disconnect();
+    window.clearTimeout(timer);
+  }
+  observer.observe(document.body, { childList: true, subtree: true });
 }
 
 /**

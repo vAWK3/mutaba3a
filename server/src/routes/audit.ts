@@ -24,8 +24,10 @@ export const FEATURE_GRANTED = 'user.feature_granted';
 export const FEATURE_REVOKED = 'user.feature_revoked';
 /** MUT-461 (/qa-reconcile D1): an operator signing a person out everywhere is a security event about them, not the profile's. */
 export const SESSIONS_REVOKED = 'user.sessions_revoked';
+/** MUT-1251: the operator's test push to a person's phones is about the person, not the profile. */
+export const PUSH_TESTED = 'user.push_tested';
 /** MUT-434: which agents a person connected is theirs, not the profile's financial history. */
-export const SESSION_ONLY_ACTIONS = [OWED_REDATED, PAYMENT_REDATED, FEATURE_GRANTED, FEATURE_REVOKED, AGENT_CONNECTED, AGENT_DISCONNECTED, SESSIONS_REVOKED] as const;
+export const SESSION_ONLY_ACTIONS = [OWED_REDATED, PAYMENT_REDATED, FEATURE_GRANTED, FEATURE_REVOKED, AGENT_CONNECTED, AGENT_DISCONNECTED, SESSIONS_REVOKED, PUSH_TESTED] as const;
 
 /** /v1/audit — the organization's financial history for API keys (M6 brief §2). */
 export function auditRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {

@@ -173,6 +173,8 @@ export const ERROR_CODES = {
   SENDER_TAKEN: 409,
   /** MUT-1065: the partner terms are still a draft (the operator hasn't made them final); nobody can accept them yet. */
   TERMS_NOT_FINAL: 409,
+  /** MUT-1253: turning AI receipt reading on needs a yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai) first. */
+  AI_AGREEMENT_REQUIRED: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
   VALIDATION_FAILED: 422,
