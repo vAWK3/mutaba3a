@@ -136,7 +136,7 @@ describe('SettleClientDrawer (MUT-1025)', () => {
     await screen.findAllByTestId('settle-client-row');
     await user.click(within(rows()[1]!).getByRole('checkbox'));
     expect(amountField()).toHaveValue('6000.00');
-    expect(outcomes()).toEqual(['Paid in full', 'Skipped', 'Paid in full']);
+    expect(outcomes()).toEqual(['Received in full', 'Skipped', 'Received in full']);
   });
 
   it('a typed amount stays and fills selected rows oldest first, the last partly', async () => {
@@ -145,7 +145,7 @@ describe('SettleClientDrawer (MUT-1025)', () => {
     await screen.findAllByTestId('settle-client-row');
     await user.clear(amountField());
     await user.type(amountField(), '7400');
-    expect(outcomes()).toEqual(['Paid in full', 'Paid in full', '₪2,400.00 now · ₪600.00 still owed']);
+    expect(outcomes()).toEqual(['Received in full', 'Received in full', '₪2,400.00 now · ₪600.00 still owed']);
     // Unselecting keeps the typed figure and re-runs the split.
     await user.click(within(rows()[0]!).getByRole('checkbox'));
     expect(amountField()).toHaveValue('7400');

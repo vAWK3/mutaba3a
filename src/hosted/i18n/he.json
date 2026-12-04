@@ -248,8 +248,8 @@
     },
     "destinations": {
       "home": "ראשי",
-      "owed": "חובות פתוחים",
-      "paid": "שולם",
+      "income": "הכנסות",
+      "received": "התקבל",
       "spent": "הוצאות",
       "clients": "לקוחות",
       "firm": "עסק"
@@ -260,7 +260,7 @@
         "label": "חובות פתוחים"
       },
       "conversions": {
-        "label": "המרות מטבע"
+        "label": "החלפת מטבע"
       },
       "documents": {
         "label": "מסמכים"
@@ -316,7 +316,7 @@
         "DUE": "לתשלום",
         "OVERDUE": "באיחור",
         "PARTIALLY_PAID": "שולם חלקית",
-        "PAID": "שולם",
+        "PAID": "מסולק",
         "VOID": "בוטל",
         "CANCELLED": "בוטל"
       },
@@ -404,7 +404,7 @@
         "matter": "עניין",
         "agreed": "המוסכם",
         "posted": "חויב",
-        "paid": "שולם",
+        "paid": "התקבל",
         "outstanding": "יתרה לתשלום",
         "status": "מצב"
       },
@@ -472,8 +472,8 @@
         "client": "לקוח",
         "matter": "עניין",
         "due": "תאריך פירעון",
-        "gross": "סכום",
-        "paid": "שולם",
+        "gross": "חויב",
+        "paid": "התקבל",
         "outstanding": "יתרה לתשלום",
         "status": "מצב",
         "date": "תאריך"
@@ -485,7 +485,7 @@
       }
     },
     "payments": {
-      "title": "תשלומים",
+      "title": "כסף נכנס",
       "columns": {
         "number": "מספר",
         "client": "לקוח",
@@ -686,8 +686,8 @@
       }
     },
     "conversions": {
-      "title": "המרות",
-      "record": "רישום המרה",
+      "title": "החלפת מטבע",
+      "record": "רישום החלפת מטבע",
       "columns": {
         "date": "תאריך",
         "from": "מ-",
@@ -695,11 +695,11 @@
         "notes": "הערות"
       },
       "empty": {
-        "title": "עדיין לא נרשמו המרות בפרופיל הזה"
+        "title": "עדיין לא נרשמה החלפת מטבע בפרופיל הזה"
       },
       "drawer": {
-        "newTitle": "רישום המרה",
-        "editTitle": "עריכת המרה",
+        "newTitle": "רישום החלפת מטבע",
+        "editTitle": "עריכת החלפת מטבע",
         "fromAmount": "הסכום שהומר",
         "fromCurrency": "המטבע שהומר",
         "toAmount": "הסכום שהתקבל",
@@ -709,16 +709,16 @@
         "notes": "הערות",
         "notesPlaceholder": "הערות אופציונליות",
         "impliedRate": "שער משתמע: 1 {from} = {rate} {to}",
-        "deleteConfirm": "למחוק את ההמרה הזו ({from} → {to})? פעולה זו אינה הפיכה.",
-        "gone": "ההמרה הזו כבר לא קיימת"
+        "deleteConfirm": "למחוק את החלפת המטבע הזו ({from} → {to})? פעולה זו אינה הפיכה.",
+        "gone": "החלפת המטבע הזו כבר לא קיימת"
       },
       "errors": {
         "amountInvalid": "הזינו סכום תקין",
         "toAmountInvalid": "הזינו סכום תקין",
         "dateInvalid": "הזינו תאריך תקין",
         "dateTooOld": "התאריך לא יכול להיות לפני יותר מעשר שנים",
-        "sameCurrency": "בחרו מטבע אחר להמרה אליו",
-        "conflict": "ההמרה הזו שונתה במקום אחר — מוצגת הגרסה האחרונה",
+        "sameCurrency": "בחרו מטבע אחר להחלפה אליו",
+        "conflict": "החלפת המטבע הזו שונתה במקום אחר — מוצגת הגרסה האחרונה",
         "network": "לא ניתן להתחבר. נסו שוב."
       }
     },
@@ -786,9 +786,9 @@
       "actions": "פעולות",
       "due": "לתשלום עד {date}",
       "amount": "סכום ({currency})",
-      "paidOn": "תאריך התשלום",
+      "paidOn": "תאריך הקבלה",
       "method": "אמצעי תשלום",
-      "paidInFull": "שולם במלואו",
+      "paidInFull": "התקבל במלואו",
       "stillOwed": "נותרו {amount} לתשלום",
       "exceeds": "חורג ממה שנותר ({amount})",
       "nothingLeft": "אין עוד מה לשלם על הרשומה הזו",
@@ -881,7 +881,7 @@
     "savedFlash": {
       "saved": "נשמר",
       "expenseSaved": "ההוצאה נשמרה",
-      "conversionSaved": "ההמרה נשמרה",
+      "conversionSaved": "החלפת המטבע נשמרה",
       "show": "הצגה",
       "anchored": "מוצג מרשומה שנשמרה",
       "showLatest": "הצגת העדכנית"
@@ -1980,7 +1980,7 @@
           "payments": "תשלומים",
           "expenses": "הוצאות",
           "receipts": "קבלות",
-          "conversions": "המרות"
+          "conversions": "החלפות מטבע"
         },
         "totalsTitle": "סיכומים לפי מטבע",
         "totals": {
@@ -2052,8 +2052,8 @@
         "archived-entry": "רישומים בארכיון",
         "currency": "רישומים במטבע ש-MTB3A אינה תומכת בו",
         "amount": "רישומים בסכום אפס או שלילי",
-        "conversion-incomplete": "המרות חסרות את המטבע השני",
-        "conversion-same-currency": "המרות לאותו מטבע",
+        "conversion-incomplete": "החלפות מטבע חסרות את המטבע השני",
+        "conversion-same-currency": "החלפות מטבע לאותו מטבע",
         "receipt-unattached": "קבלות שלא צורפו להוצאה",
         "vendors": "רשימת הספקים השמורה (שמות הספקים בהוצאות נשמרים)",
         "recurring-rules": "כללי הוצאות חוזרות",
@@ -4510,6 +4510,12 @@
         "YEARLY": "שנתי"
       },
       "cantClaim": "{count} לא ניתנים להפעלה",
+      "overdueBills": {
+        "zero": "{count} חשבוניות ספקים באיחור",
+        "one": "חשבונית ספק באיחור",
+        "two": "{count} חשבוניות ספקים באיחור",
+        "other": "{count} חשבוניות ספקים באיחור"
+      },
       "contact": {
         "title": "קשר",
         "email": "דוא״ל",
@@ -5964,6 +5970,122 @@
       "sales": "מכירות",
       "purchases": "רכישות",
       "noVatTab": "ללא מע״מ רשום"
+    },
+    "statements": {
+      "tab": "דפי חשבון",
+      "title": "דפי חשבון",
+      "add": "הוספת דף חשבון",
+      "listLabel": "דפי חשבון",
+      "drop": "שחררו כאן דף חשבון",
+      "dropHint": "PDF, עד 20 עמודים",
+      "chooseFile": "בחירת קובץ",
+      "uploading": "מעלה…",
+      "reading": "קורא…",
+      "pages": "{done} מתוך {total} עמודים",
+      "kindCard": "כרטיס ••{last4}",
+      "kindBank": "חשבון ••{last4}",
+      "untitled": "דף חשבון",
+      "deletesOn": "יימחק ב-{date}",
+      "rowsToReview": {
+        "one": "שורה {count} לבדיקה",
+        "two": "{count} שורות לבדיקה",
+        "other": "{count} שורות לבדיקה"
+      },
+      "confirmed": "אושר",
+      "failed": "לא נקרא",
+      "offline": "לא מחובר",
+      "errors": {
+        "type": "{name} אינו PDF",
+        "size": "{name} גדול מ-10 MB",
+        "upload": "לא ניתן להעלות את {name}"
+      },
+      "sections": {
+        "decide": "להחלטה",
+        "add": "להוספה",
+        "inBooks": "כבר בספרים",
+        "skipped": "מדולגות",
+        "unreadable": "לא נקראו"
+      },
+      "choice": {
+        "label": "בחירה",
+        "expense": "הוצאה",
+        "income": "הכנסה",
+        "link": "קישור לרשומה קיימת",
+        "skip": "דילוג"
+      },
+      "why": {
+        "sign": "נכנס או יצא?",
+        "own": "בין החשבונות שלך",
+        "cardTotal": "סך הכרטיס",
+        "dup": "נוסף מדף {month}",
+        "refund": "זיכוי",
+        "malafat": "ההכנסה מגיעה מ-Malafat",
+        "match": "אותה קנייה"
+      },
+      "noClient": "ללא לקוח",
+      "clientLabel": "לקוח",
+      "categoryLabel": "קטגוריה",
+      "noCategory": "ללא קטגוריה",
+      "entryLabel": "רשומה",
+      "descriptionLabel": "תיאור",
+      "dateLabel": "תאריך",
+      "moneyIn": "נכנס",
+      "moneyOut": "יצא",
+      "addByHand": "הוספה ידנית",
+      "reviewLabel": "שורות הדף",
+      "totalMismatch": "שורות שנקראו: {read} · בדף: {printed}",
+      "counts": "{e} הוצאות · {i} הכנסות · {l} מקושרות · {s} מדולגות",
+      "confirm": "אישור",
+      "confirmFailed": "לא נוסף דבר. נסו שוב.",
+      "doneTitle": "בוצע",
+      "fileDeleted": "קובץ הדף נמחק.",
+      "undo": "ביטול",
+      "undoTooLate": "אי אפשר לבטל עכשיו",
+      "back": "חזרה לדפי החשבון",
+      "needsReceiptN": {
+        "one": "חסרה קבלה אחת",
+        "two": "חסרות {count} קבלות",
+        "other": "חסרות {count} קבלות"
+      },
+      "select": {
+        "all": "בחירת הכול",
+        "row": "בחירת שורה",
+        "count": "{count} נבחרו"
+      },
+      "bulk": {
+        "choice": "קביעת בחירה",
+        "category": "קביעת קטגוריה"
+      },
+      "failure": {
+        "title": "לא ניתן לקרוא את הדף",
+        "unreadable": "הקובץ לא ברור",
+        "too_large": "יותר מ-20 עמודים",
+        "too_many_rows": "יותר מ-2,000 שורות",
+        "generic": "לא ניתן לקרוא את הקובץ",
+        "anotherFile": "קובץ אחר"
+      },
+      "gone": "הדף לא נמצא",
+      "homeToReview": {
+        "one": "דף לבדיקה · שורה אחת",
+        "two": "דף לבדיקה · {count} שורות",
+        "other": "דף לבדיקה · {count} שורות"
+      },
+      "needs": {
+        "tab": "חסרה קבלה",
+        "tabCount": "חסרה קבלה · {count}",
+        "title": "חסרה קבלה",
+        "empty": "אין מה להשלים.",
+        "invoiceTitle": "חסרה חשבונית",
+        "attach": "צירוף",
+        "noReceipt": "אין קבלה",
+        "attached": "הקבלה צורפה",
+        "waived": "סומן «אין קבלה»",
+        "attachFailed": "לא ניתן לצרף את {name}",
+        "listLabel": "רשומות מדפי חשבון",
+        "fromStatement": "מדף החשבון",
+        "homeGroup": "חסרה קבלה · {count}",
+        "toReceived": "פתיחת התקבולים"
+      }
     }
   }
 }

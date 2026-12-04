@@ -278,7 +278,7 @@ describe('portal expenses: an anchored list', () => {
 
 describe('portal conversions: after save (D7)', () => {
   async function logConversion(user: ReturnType<typeof renderPortal>['user']) {
-    await user.click(screen.getAllByRole('button', { name: 'Log conversion' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Log exchange' })[0]);
     const [fromAmount, toAmount] = await screen.findAllByPlaceholderText('0.00');
     await user.type(fromAmount, '100.00');
     await user.type(toAmount, '365.00');
@@ -297,17 +297,17 @@ describe('portal conversions: after save (D7)', () => {
     await screen.findByText('Old');
     await logConversion(user);
     await waitFor(async () => expect(await rowWith('New')).toHaveClass('row-flash'));
-    expect(screen.queryByText('Conversion saved')).not.toBeInTheDocument();
+    expect(screen.queryByText('Exchange saved')).not.toBeInTheDocument();
   });
 
-  it('says "Conversion saved · Show" when the list does not show it, and Show anchors on it', async () => {
+  it('says "Exchange saved · Show" when the list does not show it, and Show anchors on it', async () => {
     const { user, router } = portal(`/p/${ORG_A}/conversions?currency=EUR`, {
       'GET /v1/conversions': (req) => ok(page(req.url.searchParams.get('anchor') === K2 ? [conversion({ id: K2, notes: 'New' })] : [])),
       'POST /v1/conversions': () => ok(conversion({ id: K2, notes: 'New' }), 201),
     });
     await screen.findByText('Nothing matches these filters.');
     await logConversion(user);
-    const notice = (await screen.findByText('Conversion saved')).closest('[role="status"]') as HTMLElement;
+    const notice = (await screen.findByText('Exchange saved')).closest('[role="status"]') as HTMLElement;
     await user.click(within(notice).getByRole('button', { name: 'Show' }));
     await waitFor(() => expect(locationOf(router)).toContain(`anchor=${K2}`));
     expect(locationOf(router)).not.toContain('currency');

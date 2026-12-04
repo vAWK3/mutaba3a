@@ -83,7 +83,7 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 
 /** MUT-161: logged currency conversions — session-only. MUT-194 (ADR-075) adds PATCH and DELETE. */
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
-const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
+const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
   'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.

@@ -1777,6 +1777,7 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
   invoicesSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: documents in the client’s invoices since the end of `lastFiled` (from the start when none): live receivables by posting date, any origin (issued here, recorded, installment, retainer), plus received payments that settle none. Null for an ended or locked row.' }),
   receiptsSince: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: live expenses with a ready receipt dated after the end of `lastFiled` (from the start when none). Null for an ended or locked row.' }),
   receiptsCantClaim: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-762: of `receiptsSince`, the ones that need an allocation number and have none (the expense flag `allocationNumberMissing`, ADR-246); 0 on a profile without firm features. Null for an ended or locked row.' }),
+  overdueBills: z.number().int().nonnegative().nullable().openapi({ description: 'MUT-1197: the client’s live OPEN bills past their due date, as of the client’s own today (0 on a profile without bills). Null for an ended or locked row. Additive since 1.294.0-mut1197.' }),
   viaPartnerLink: z.boolean().openapi({ description: 'MUT-583: the profile’s owner signed up through your partner link (source PARTNER_LINK, not VOID) and you are an active partner; false otherwise (accounts you created or pilot testers get no badge). Since 1.239.0.' }),
 }).openapi('AccountantClientWithStats');
 

@@ -59,7 +59,7 @@ export function ConversionsList({ filters, setFilters }: ConversionsListProps) {
   const { writable } = useWriteGate();
   const { t, language } = useLanguage();
   // MUT-424: conversions sit one level in under Paid
-  const back = useBackTo('paid');
+  const back = useBackTo('received');
   const list = useConversions(profile.id, filters);
 
   const rows = useMemo(() => (list.data ? shape(list.data, language) : undefined), [list.data, language]);

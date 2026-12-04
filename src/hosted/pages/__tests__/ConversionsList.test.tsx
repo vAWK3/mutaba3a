@@ -42,24 +42,24 @@ function portal(path: string, routes: Record<string, Handler> = {}) {
 describe('ConversionsList', () => {
   it('lists conversions with date, from/to amounts and notes', async () => {
     portal(`/p/${ORG_A}/conversions`, { 'GET /v1/conversions': () => ok(page([conversion({ notes: 'Transferred to ILS account' })])) });
-    const table = await screen.findByRole('table', { name: 'Conversions' });
+    const table = await screen.findByRole('table', { name: 'Currency exchange' });
     const row = within(table).getAllByRole('row')[1];
     expect(row).toHaveTextContent('$100.00');
     expect(row).toHaveTextContent('₪365.00');
     expect(row).toHaveTextContent('Transferred to ILS account');
   });
 
-  it('shows an empty state with a "Log conversion" action when there are none', async () => {
+  it('shows an empty state with a "Log exchange" action when there are none', async () => {
     portal(`/p/${ORG_A}/conversions`);
-    expect(await screen.findByText('No conversions logged on this profile yet')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Log conversion' }).length).toBeGreaterThan(0);
+    expect(await screen.findByText('No currency exchanges logged on this profile yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Log exchange' }).length).toBeGreaterThan(0);
   });
 
   it('opens the drawer via the header button and sets ?newConversion=1', async () => {
     const { user, router } = portal(`/p/${ORG_A}/conversions`);
-    await screen.findByText('No conversions logged on this profile yet');
-    await user.click(screen.getAllByRole('button', { name: 'Log conversion' })[0]);
-    expect(await screen.findByText('Log conversion', { selector: '.drawer-title' })).toBeInTheDocument();
+    await screen.findByText('No currency exchanges logged on this profile yet');
+    await user.click(screen.getAllByRole('button', { name: 'Log exchange' })[0]);
+    expect(await screen.findByText('Log exchange', { selector: '.drawer-title' })).toBeInTheDocument();
     expect(locationOf(router)).toContain('newConversion=true');
   });
 
@@ -69,39 +69,39 @@ describe('ConversionsList', () => {
     const before = api.count('GET /v1/conversions');
     expect(before).toBeGreaterThan(0);
 
-    await user.click(screen.getAllByRole('button', { name: 'Log conversion' })[0]);
-    await screen.findByText('Log conversion', { selector: '.drawer-title' });
+    await user.click(screen.getAllByRole('button', { name: 'Log exchange' })[0]);
+    await screen.findByText('Log exchange', { selector: '.drawer-title' });
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByText('Log conversion', { selector: '.drawer-title' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Log exchange', { selector: '.drawer-title' })).not.toBeInTheDocument());
 
     expect(api.count('GET /v1/conversions')).toBe(before);
   });
 
   it('clears the drawer search params on close', async () => {
     const { user, router } = portal(`/p/${ORG_A}/conversions`);
-    await screen.findByText('No conversions logged on this profile yet');
-    await user.click(screen.getAllByRole('button', { name: 'Log conversion' })[0]);
-    await screen.findByText('Log conversion', { selector: '.drawer-title' });
+    await screen.findByText('No currency exchanges logged on this profile yet');
+    await user.click(screen.getAllByRole('button', { name: 'Log exchange' })[0]);
+    await screen.findByText('Log exchange', { selector: '.drawer-title' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(locationOf(router)).not.toContain('newConversion'));
   });
 
   it('opens the edit drawer by clicking a row, with ?conversion=<id> (MUT-194)', async () => {
     const { user, router } = portal(`/p/${ORG_A}/conversions`, { 'GET /v1/conversions': () => ok(page([conversion()])), 'GET /v1/conversions/c1': () => ok(conversion()) });
-    const table = await screen.findByRole('table', { name: 'Conversions' });
+    const table = await screen.findByRole('table', { name: 'Currency exchange' });
     await user.click(within(table).getAllByRole('row')[1]!);
-    expect(await screen.findByText('Edit conversion', { selector: '.drawer-title' })).toBeInTheDocument();
+    expect(await screen.findByText('Edit exchange', { selector: '.drawer-title' })).toBeInTheDocument();
     expect(locationOf(router)).toContain('conversion=c1');
     expect((screen.getByLabelText('From amount') as HTMLInputElement).value).toBe('100.00');
   });
 
   it('opens the edit drawer with Enter on the focused row button (D8/D11)', async () => {
     const { user, router } = portal(`/p/${ORG_A}/conversions`, { 'GET /v1/conversions': () => ok(page([conversion()])), 'GET /v1/conversions/c1': () => ok(conversion()) });
-    const table = await screen.findByRole('table', { name: 'Conversions' });
+    const table = await screen.findByRole('table', { name: 'Currency exchange' });
     const rowButton = within(within(table).getAllByRole('row')[1]!).getByRole('button');
     rowButton.focus();
     await user.keyboard('{Enter}');
-    expect(await screen.findByText('Edit conversion', { selector: '.drawer-title' })).toBeInTheDocument();
+    expect(await screen.findByText('Edit exchange', { selector: '.drawer-title' })).toBeInTheDocument();
     expect(locationOf(router)).toContain('conversion=c1');
   });
 
@@ -110,7 +110,7 @@ describe('ConversionsList', () => {
       'GET /v1/conversions': () => ok(page([conversion({ id: 'c0000000-0000-4000-8000-000000000001' })])),
       'GET /v1/conversions/c0000000-0000-4000-8000-000000000001': () => ok(conversion({ id: 'c0000000-0000-4000-8000-000000000001' })),
     });
-    await screen.findByText('Edit conversion', { selector: '.drawer-title' });
+    await screen.findByText('Edit exchange', { selector: '.drawer-title' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(locationOf(router)).not.toContain('conversion='));
   });
@@ -126,7 +126,7 @@ describe('ConversionsList', () => {
         return new Response(null, { status: 204 });
       },
     });
-    await screen.findByText('Edit conversion', { selector: '.drawer-title' });
+    await screen.findByText('Edit exchange', { selector: '.drawer-title' });
     await waitFor(() => expect((screen.getByLabelText('From amount') as HTMLInputElement).value).toBe('100.00'));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     // MUT-417: the footer turns into an in-place confirm; its own Delete removes the record.
@@ -138,14 +138,14 @@ describe('ConversionsList', () => {
 
   it('offers JOD in the currency filter (D7, TD-117)', async () => {
     portal(`/p/${ORG_A}/conversions`, { 'GET /v1/conversions': () => ok(page([conversion()])) });
-    await screen.findByRole('table', { name: 'Conversions' });
+    await screen.findByRole('table', { name: 'Currency exchange' });
     const filter = screen.getByLabelText('Currency') as HTMLSelectElement;
     expect(Array.from(filter.options).map((o) => o.value)).toContain('JOD');
   });
 
-  it('is one level in under Paid, at the same URL (MUT-424)', async () => {
+  it('is one level in under Received, at the same URL (MUT-424)', async () => {
     portal(`/p/${ORG_A}/payments`);
-    const deeper = await screen.findByRole('navigation', { name: 'More in Paid' });
-    expect(within(deeper).getByRole('link', { name: /^Currency conversions/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
+    const deeper = await screen.findByRole('navigation', { name: 'More in Received' });
+    expect(within(deeper).getByRole('link', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
   });
 });

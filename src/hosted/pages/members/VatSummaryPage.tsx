@@ -201,7 +201,7 @@ function VatRows({ profile, window, currency, currencies, onCurrency, side, onSi
             <Empty title={t('hosted.vatSummary.empty')} />
           ) : (
             <>
-              <HostedTable columns={columns} rows={items} rowKey={(row) => row.id} label={t('hosted.vatSummary.rows')} onRowClick={open} linkColumn="party" canOpen={(row) => row.kind !== 'receivable'} />
+              <HostedTable columns={columns} rows={items} rowKey={(row) => row.id} label={t('hosted.vatSummary.rows')} onRowClick={open} linkColumn="party" canOpen={(row) => row.kind === 'expense' || row.kind === 'bill'} />
               {rows.hasNextPage && (
                 <Button variant="secondary" onClick={() => void rows.fetchNextPage()} disabled={rows.isFetchingNextPage}>
                   {t('hosted.vatSummary.loadMore')}

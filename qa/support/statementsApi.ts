@@ -1,0 +1,155 @@
+import type { Page, Request, Route } from '@playwright/test';
+import { OFFICE_A, openSignedInPortal, type StubProfile } from './portal';
+
+/**
+ * MUT-793/794 (epic MUT-790): an in-memory API for bank statements over MUT-791/792/1135's routes: the list, one read
+ * with its rows (a suggestion each), the choices, Confirm, Undo, Needs receipt and No receipt, and the library's counts.
+ * A read uploaded here is PENDING for two polls, then DONE with the seeded rows. Nothing reaches a real server.
+ */
+
+export const PROFILE = OFFICE_A;
+export const READ_ID = 'a0000000-0000-4000-8000-000000000001';
+export const UPLOADED_ID = 'a0000000-0000-4000-8000-000000000002';
+const CATEGORY = 'c0000000-0000-4000-8000-00000000000a';
+const OTHER_CATEGORY = 'c0000000-0000-4000-8000-00000000000b';
+const EXPENSE = 'e0000000-0000-4000-8000-000000000001';
+const STAMP = '2026-12-03T09:00:00.000Z';
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const error = (status: number, code: string, details: unknown = null) => json({ error: { code, message: code, details, requestId: 'qa' } }, status);
+
+export interface Logged {
+  method: string;
+  path: string;
+  body: Record<string, unknown> | null;
+}
+
+type Choice = { choice: string; categoryId: string | null; customerId: string | null; link: { kind: 'expense'; id: string } | null; description: string | null; occurredOn: string | null; sign: 'IN' | 'OUT' | null; updatedAt: string };
+
+const row = (n: number, description: string, minor: string, suggestion: Record<string, unknown>, matches: unknown[] = []) => ({
+  page: 1, date: `2026-11-0${n}`, description, category: null, amountMinor: minor, currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: `row${n}`, suggestion, matches,
+});
+
+export interface StatementsOptions {
+  /** The server has statements off: every /v1/bank-statements call answers 404. */
+  off?: boolean;
+  /** Entries a statement made that still need a receipt. */
+  needs?: number;
+}
+
+export class StatementsApi {
+  readonly log: Logged[] = [];
+  private choices = new Map<string, Choice>();
+  private status: 'DONE' | 'REVIEW' | 'CONFIRMED' = 'DONE';
+  private version = 3;
+  private uploaded = false;
+  private polls = 0;
+  private needs: { id: string; title: string }[];
+  private waived = new Set<string>();
+
+  constructor(readonly options: StatementsOptions = {}) {
+    this.needs = Array.from({ length: options.needs ?? 0 }, (_, i) => ({ id: `e0000000-0000-4000-8000-0000000001${i}0`.slice(0, 36), title: ['SUPER-PHARM', 'PAPER SHOP', 'GAS STATION'][i] ?? `Entry ${i}` }));
+  }
+
+  calls(method: string, pattern: RegExp): Logged[] {
+    return this.log.filter((c) => c.method === method && pattern.test(c.path));
+  }
+
+  async open(page: Page, path: string, language: 'en' | 'ar' = 'en') {
+    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null }];
+    return openSignedInPortal(page, { profiles, language, path, handle: (route, request, url) => this.handle(route, request, url) });
+  }
+
+  private async handle(route: Route, request: Request, url: URL): Promise<boolean> {
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = request.postDataJSON() as Record<string, unknown> | null;
+    } catch {
+      body = null;
+    }
+    const method = request.method();
+    this.log.push({ method, path: url.pathname, body });
+    const answer = this.answer(method, url.pathname, body);
+    if (!answer) return false;
+    await route.fulfill(answer);
+    return true;
+  }
+
+  private choiceOf(key: string) {
+    return this.choices.get(key) ?? null;
+  }
+
+  private reading() {
+    const transactions = [
+      row(1, 'SUPER-PHARM', '-4500', { choice: 'EXPENSE', reason: null, categoryId: CATEGORY }),
+      row(2, 'PAPER SHOP', '-900', { choice: 'LINK', reason: 'match', link: { kind: 'expense', id: EXPENSE } }, [{ kind: 'expense', id: EXPENSE, score: 0.9, daysApart: 0, reasons: ['amount'], vendorMatch: 'similar', occurredOn: '2026-11-02', vendor: 'Paper Shop' }]),
+      row(3, 'ISRACARD', '-10000', { choice: 'SKIP', reason: 'cardTotal' }),
+    ].map((t) => ({ ...t, choice: this.choiceOf(t.rowKey) }));
+    const undecided = [{ page: 2, date: '2026-11-06', description: 'TRANSFER X', amountMinor: '7000', currency: 'ILS', rowKey: 'u1', suggestion: { choice: 'SKIP', reason: 'sign' }, matches: [], choice: this.choiceOf('u1') }];
+    return { kind: 'card', accountTail: '4821', statementDate: '2026-12-02', currency: 'ILS', transactions, unreadable: [{ page: 2, text: '12/11 ?? ??', reason: 'amount_unreadable' }], undecided, checks: [] };
+  }
+
+  private read(id: string) {
+    const pending = id === UPLOADED_ID && this.polls < 2;
+    if (pending) this.polls += 1;
+    return {
+      id, status: pending ? 'PENDING' : this.status, version: this.version, failReason: null, pagesTotal: 2, pagesDone: pending ? this.polls : 2,
+      expiresAt: '2026-12-10T00:00:00.000Z', createdAt: STAMP, reading: pending ? null : this.reading(),
+    };
+  }
+
+  private answer(method: string, path: string, body: Record<string, unknown> | null) {
+    const key = `${method} ${path}`;
+    if (path.startsWith('/v1/bank-statements') && this.options.off) return error(404, 'NOT_FOUND');
+    if (key === 'GET /v1/receipts/counts') return json({ toReview: 0, filed: 0 });
+    if (key === 'GET /v1/expense-categories') {
+      return json({ items: [{ id: CATEGORY, name: 'Groceries', color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }, { id: OTHER_CATEGORY, name: 'Travel', color: null, archived: false, version: 1, createdAt: STAMP, updatedAt: STAMP }] });
+    }
+    if (key === 'GET /v1/bank-statements/reads') {
+      const item = (id: string) => ({ id, status: this.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, expiresAt: '2026-12-10T00:00:00.000Z', createdAt: STAMP });
+      return json({ items: this.uploaded ? [item(UPLOADED_ID), item(READ_ID)] : [item(READ_ID)] });
+    }
+    if (key === 'POST /v1/bank-statements/reads') {
+      const again = this.uploaded;
+      this.uploaded = true;
+      return json(this.read(UPLOADED_ID), again ? 200 : 202);
+    }
+    const one = /^\/v1\/bank-statements\/reads\/([^/]+)(\/choices|\/confirm|\/confirm\/undo)?$/.exec(path);
+    if (one) {
+      const [, id, tail] = one;
+      if (method === 'GET' && !tail) return json(this.read(id!));
+      if (method === 'PUT' && tail === '/choices') {
+        for (const c of (body?.choices as Array<Record<string, unknown>>) ?? []) {
+          if (c.choice === null) this.choices.delete(String(c.rowKey));
+          else this.choices.set(String(c.rowKey), { choice: String(c.choice), categoryId: (c.categoryId as string) ?? null, customerId: (c.customerId as string) ?? null, link: (c.linkTo as Choice['link']) ?? null, description: (c.description as string) ?? null, occurredOn: (c.occurredOn as string) ?? null, sign: (c.sign as 'IN' | 'OUT') ?? null, updatedAt: STAMP });
+        }
+        this.status = 'REVIEW';
+        this.version += 1;
+        return json(this.read(id!));
+      }
+      if (method === 'POST' && tail === '/confirm') {
+        this.status = 'CONFIRMED';
+        this.version += 1;
+        this.needs = this.needs.length > 0 ? this.needs : [{ id: EXPENSE.replace(/1$/, '9'), title: 'SUPER-PHARM' }];
+        return json({ readId: id, confirmId: 'c0000000-0000-4000-8000-0000000000c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: 1, linked: 1, skipped: 2, duplicates: 0 } });
+      }
+      if (method === 'POST' && tail === '/confirm/undo') {
+        this.status = 'REVIEW';
+        this.version += 1;
+        this.needs = [];
+        return json(this.read(id!));
+      }
+    }
+    if (key === 'GET /v1/expenses/needs-receipt') {
+      const items = this.needs.filter((n) => !this.waived.has(n.id)).map((n) => ({ id: n.id, occurredOn: '2026-11-03', title: n.title, vendor: null, amount: '45.00', currency: 'ILS', categoryId: CATEGORY }));
+      return json({ groups: items.length > 0 ? [{ statementMonth: '2026-11', items }] : [], needsInvoice: null, nextCursor: null });
+    }
+    const waive = /^\/v1\/expenses\/([^/]+)\/receipt-waived$/.exec(path);
+    if (waive && method === 'POST') {
+      if (body?.waived) this.waived.add(waive[1]!);
+      else this.waived.delete(waive[1]!);
+      return json({ id: waive[1], receiptWaived: Boolean(body?.waived), version: 2 });
+    }
+    return null;
+  }
+}

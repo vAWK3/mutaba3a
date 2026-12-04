@@ -64,7 +64,7 @@ export function OverviewPage({ filters, setFilters }: OverviewPageProps) {
   return (
     <>
       {/* MUT-424: today's Overview is the Owed destination; MUT-657 moved it to /owed and its notices to home */}
-      <PageHeader title={t('hosted.destinations.owed')} />
+      <PageHeader title={t('hosted.destinations.income')} />
       <QueryView
         queries={[summary, directory]}
         data={data}
@@ -76,7 +76,7 @@ export function OverviewPage({ filters, setFilters }: OverviewPageProps) {
           <OverviewBody summary={s} names={names} payables={p} currency={filters.currency} onCurrency={(currency) => setFilters({ ...filters, currency })} />
         )}
       </QueryView>
-      <DeeperLinks destination="owed" links={[{ key: 'receivables', to: `/p/${profile.id}/receivables` }]} />
+      <DeeperLinks destination="income" links={[{ key: 'receivables', to: `/p/${profile.id}/receivables` }]} />
     </>
   );
 }
@@ -166,7 +166,7 @@ function OverviewBody({ summary, names, payables, currency, onCurrency }: Overvi
         {options.length > 1 && <SegmentedTabs<Currency> options={options.map((value) => ({ value, label: value }))} value={stripCurrency} onChange={onCurrency} />}
       </div>
       <p className="hp-asof">{t('hosted.overview.asOf', { date: formatDay(summary.asOf, language) })}</p>
-      {rows.length > 0 && <HostedTable label={t('hosted.destinations.owed')} columns={columns} rows={rows} rowKey={(row) => row.id} />}
+      {rows.length > 0 && <HostedTable label={t('hosted.receivables.title')} columns={columns} rows={rows} rowKey={(row) => row.id} />}
     </>
   );
 }

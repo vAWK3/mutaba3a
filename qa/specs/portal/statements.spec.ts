@@ -1,0 +1,107 @@
+import { test, expect } from '../../support/qa';
+import { PROFILE, READ_ID, StatementsApi } from '../../support/statementsApi';
+
+/**
+ * Spent › Statements (MUT-793, layout A "Review table in Spent, one Confirm") and Needs receipt (MUT-794), over MUT-791,
+ * MUT-792 and MUT-1135's routes in an in-memory API (qa/support/statementsApi.ts).
+ */
+
+const SPENT = `/p/${PROFILE}/expenses`;
+
+test('Review a statement in one table and Confirm once, then Undo and Confirm again', { tag: '@portal.statements.review-confirm' }, async ({ page, step }) => {
+  const api = new StatementsApi();
+
+  await step('Open the statement waiting for review', async () => {
+    await api.open(page, `${SPENT}/statements`);
+    await page.getByRole('link', { name: /Card ••4821/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/statements/${READ_ID}$`));
+  });
+
+  await step('The sections lead with To decide; the footer counts what will be written', async () => {
+    const sections = page.getByRole('region');
+    await expect(sections).toHaveCount(5);
+    await expect(page.getByRole('region', { name: 'To decide' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Already in your books' })).toBeVisible();
+    await expect(page.getByRole('region', { name: "Couldn't read" })).toBeVisible();
+    await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 0 income · 1 linked · 2 skipped');
+  });
+
+  await step('Choose Income for the unsure row and change a category: saved per row, nothing written yet', async () => {
+    await page.getByRole('region', { name: 'To decide' }).getByRole('combobox', { name: 'Choice' }).selectOption('INCOME');
+    await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 1 income · 1 linked · 1 skipped');
+    await page.getByRole('region', { name: 'To add' }).getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Travel' });
+    await expect.poll(() => api.calls('PUT', /\/choices$/).length).toBe(2);
+    expect(api.calls('POST', /\/confirm$/)).toHaveLength(0);
+  });
+
+  await step('Confirm once: the summary shows counts only, with Undo', async () => {
+    await page.getByTestId('statement-confirm').click();
+    const summary = page.getByTestId('statement-summary');
+    await expect(summary).toContainText('1 expenses · 1 income · 1 linked · 2 skipped');
+    await expect(summary).toContainText('The statement file is deleted.');
+    await expect(page.getByTestId('statement-needs-receipt')).toBeVisible();
+  });
+
+  await step('Undo brings the review back with the choices kept; Confirm works again', async () => {
+    await page.getByTestId('statement-undo').click();
+    await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 1 income · 1 linked · 1 skipped');
+    await page.getByTestId('statement-confirm').click();
+    await expect(page.getByTestId('statement-summary')).toBeVisible();
+    expect(api.calls('POST', /\/confirm$/)).toHaveLength(2);
+  });
+});
+
+test('Upload a statement: a non-PDF is refused by name, a PDF is read and opens, the same file opens the same read', { tag: '@portal.statements.upload' }, async ({ page, step }) => {
+  const api = new StatementsApi();
+  await api.open(page, `${SPENT}/statements`);
+  const input = page.getByTestId('statement-input');
+
+  await step('A JPEG is refused with its name and nothing is sent', async () => {
+    await input.setInputFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('x') });
+    await expect(page.getByText("photo.jpg isn't a PDF")).toBeVisible();
+    expect(api.calls('POST', /\/reads$/)).toHaveLength(0);
+  });
+
+  await step('A PDF is read, then the review opens', async () => {
+    await input.setInputFiles({ name: 'isracard-nov.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect(page.getByText('Reading…')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'To decide' })).toBeVisible({ timeout: 15_000 });
+  });
+
+  await step('The same file again opens the same statement', async () => {
+    await page.goto(`${SPENT}/statements`);
+    await page.getByTestId('statement-input').setInputFiles({ name: 'isracard-nov.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect(page).toHaveURL(/\/statements\/a0000000-0000-4000-8000-000000000002$/);
+  });
+});
+
+test('Needs receipt lists entries from a statement; No receipt takes one off with Undo; Home shows the group without amounts', { tag: '@portal.statements.needs-receipt' }, async ({ page, step }) => {
+  const api = new StatementsApi({ needs: 2 });
+
+  await step('Home names the group, its count and the entries, never an amount', async () => {
+    await api.open(page, `/p/${PROFILE}`);
+    const group = page.getByRole('region', { name: 'Needs receipt' });
+    await expect(group).toContainText('SUPER-PHARM');
+    await expect(group).not.toContainText('45');
+    await group.getByRole('link', { name: /See all|Needs receipt/ }).first().click();
+    await expect(page).toHaveURL(/\/expenses\/needs-receipt$/);
+  });
+
+  await step('No receipt removes the entry and Undo brings it back', async () => {
+    const rows = page.getByTestId('needs-receipt-row');
+    await expect(rows).toHaveCount(2);
+    await rows.first().getByRole('button', { name: 'No receipt' }).click();
+    await expect(rows).toHaveCount(1);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(rows).toHaveCount(2);
+  });
+});
+
+test('With statements off on the server, Spent has no Statements tab', { tag: '@portal.statements.off' }, async ({ page, step }) => {
+  const api = new StatementsApi({ off: true });
+  await step('Open Spent', async () => {
+    await api.open(page, SPENT);
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Expenses' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Statements' })).toHaveCount(0);
+  });
+});

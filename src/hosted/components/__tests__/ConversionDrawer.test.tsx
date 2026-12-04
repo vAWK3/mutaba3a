@@ -45,7 +45,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('ConversionDrawer (hosted)', () => {
   it('renders the create form with both amount inputs in decimal-text mode', async () => {
     renderDrawer();
-    await screen.findByText('Log conversion');
+    await screen.findByText('Log exchange');
     const [fromAmount, toAmount] = (await screen.findAllByPlaceholderText('0.00')) as HTMLInputElement[];
     expect(fromAmount.type).toBe('text');
     expect(fromAmount.getAttribute('dir')).toBe('ltr');
@@ -97,7 +97,7 @@ describe('ConversionDrawer (hosted)', () => {
     const selects = screen.getAllByRole('combobox');
     await user.selectOptions(selects[1]!, 'USD');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Choose a different currency to convert to')).toBeInTheDocument();
+    expect(await screen.findByText('Choose a different currency to exchange into')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -208,7 +208,7 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
   it('prefills both legs, the date and the notes from the server, under an edit title', async () => {
     server();
     renderDrawer({ mode: 'edit', conversionId: ID });
-    expect(await screen.findByText('Edit conversion')).toBeInTheDocument();
+    expect(await screen.findByText('Edit exchange')).toBeInTheDocument();
     await waitFor(() => expect(fields().fromAmount.value).toBe('100.00'));
     const f = fields();
     expect(f.fromCurrency.value).toBe('USD');
@@ -231,7 +231,7 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
     const user = userEvent.setup();
     fetchMock.mockImplementation(async () => fail(404, 'NOT_FOUND'));
     const { onClose } = renderDrawer({ mode: 'edit', conversionId: ID });
-    expect(await screen.findByText('This conversion no longer exists')).toBeInTheDocument();
+    expect(await screen.findByText('This exchange no longer exists')).toBeInTheDocument();
     expect(screen.queryByText("Can't reach MTB3A right now")).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
@@ -245,7 +245,7 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     fetchMock.mockImplementation(async () => fail(404, 'NOT_FOUND'));
     renderDrawer({ mode: 'edit', conversionId: ID });
-    expect(await screen.findByText('لم يعد هذا التحويل موجوداً')).toBeInTheDocument();
+    expect(await screen.findByText('لم تعد عملية الصرف هذه موجودة')).toBeInTheDocument();
   });
 
   it('shows an error, and no form, when the conversion cannot be loaded', async () => {
@@ -294,7 +294,7 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
     await user.type(fields().toAmount, '366.50');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('This conversion changed elsewhere — showing the latest version')).toBeInTheDocument();
+    expect(await screen.findByText('This exchange changed elsewhere — showing the latest version')).toBeInTheDocument();
     await waitFor(() => expect(fields().toAmount.value).toBe('370.00'));
     expect(fields().notes.value).toBe('changed on the phone');
     expect(onClose).not.toHaveBeenCalled();
@@ -315,7 +315,7 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
     const { onClose } = renderDrawer({ mode: 'edit', conversionId: ID, onDeleted });
     await waitFor(() => expect(fields().fromAmount.value).toBe('100.00'));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
-    const confirmGroup = screen.getByRole('group', { name: "Delete this conversion ($100.00 → ₪365.00)? This can't be undone." });
+    const confirmGroup = screen.getByRole('group', { name: "Delete this exchange ($100.00 → ₪365.00)? This can't be undone." });
     expect(within(confirmGroup).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     await user.click(within(confirmGroup).getByRole('button', { name: 'Delete' }));
@@ -336,7 +336,7 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('group', { name: /Delete this conversion/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Delete this exchange/ })).not.toBeInTheDocument();
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     expect(onDeleted).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -362,9 +362,9 @@ describe('ConversionDrawer (hosted) edit mode (MUT-194)', () => {
     localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
     server();
     renderDrawer({ mode: 'edit', conversionId: ID });
-    expect(await screen.findByText('تعديل التحويل')).toBeInTheDocument();
+    expect(await screen.findByText('تعديل عملية الصرف')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'حذف' }));
-    const message = screen.getByRole('group', { name: /حذف هذا التحويل/ }).textContent ?? '';
+    const message = screen.getByRole('group', { name: /حذف عملية الصرف هذه/ }).textContent ?? '';
     expect(message).toContain('100.00');
     expect(message).toContain('365.00');
   });
