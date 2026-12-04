@@ -1,3 +1,4 @@
+import { momentsSettingsFrom } from './moments/settings.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
@@ -315,7 +316,15 @@ const app = createApp({
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
-  reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },
+  // MUT-1224: with MOMENTS_ENGINE the push budget (MOMENTS_PUSH_PER_*) replaces REMINDER_CAP_PER_* in period-status, so old phones plan to it.
+  reminders: {
+    enabled: config.REMINDERS_ENABLED,
+    slot: config.REMINDER_DEFAULT_SLOT,
+    caps: config.MOMENTS_ENGINE ? { perDay: config.MOMENTS_PUSH_PER_DAY, perWeek: config.MOMENTS_PUSH_PER_WEEK } : { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK },
+    dailyCheckin: config.DAILY_CHECKIN_ENABLED,
+  },
+  // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
+  moments: momentsSettingsFrom(config),
   // MUT-1073: receipts@mtb3a.com's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,

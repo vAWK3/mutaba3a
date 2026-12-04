@@ -1,6 +1,8 @@
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
 import type { ConsentSurface } from '../consent/catalog.js';
+import type { MomentClass } from '../moments/catalog.js';
+import type { MomentChannel, MomentEventKind } from '../moments/budget.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
 import type { KeyScope } from '../auth/scopes.js';
@@ -3698,6 +3700,8 @@ export interface LedgerStore {
   payroll: PayrollRepository;
   /** MUT-1112 (ADR-386): each person's latest answer to a person-scope consent, and the anonymous answer counts. */
   consents: ConsentRepository;
+  /** MUT-1224 (ADR-441): the moments ledger (person-scoped) and the operator's per-moment switches. */
+  moments: MomentsRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -4826,6 +4830,60 @@ export interface ConsentRepository {
   countAnswer(input: Omit<ConsentCountRecord, 'count'>): Promise<void>;
   /** Every counter (the operator's read). */
   counts(): Promise<ConsentCountRecord[]>;
+}
+
+// ---- MUT-1224 (ADR-441, ADR-442): the moments ledger and the operator's switches ------------------------------------
+
+/** One ledger row: something that happened to one moment for one person. No content: ids, counts, slot, entry, build. */
+export interface MomentEventRecord {
+  userId: string;
+  profileId: string | null;
+  momentId: string;
+  class: MomentClass;
+  kind: MomentEventKind;
+  channel: MomentChannel;
+  answer: string | null;
+  interrupting: boolean;
+  at: Date;
+  clientEventId: string;
+  meta: Record<string, unknown> | null;
+}
+
+export interface MomentSwitchRecord {
+  momentId: string;
+  enabled: boolean;
+  updatedBy: string;
+  updatedAt: Date;
+}
+
+export interface MomentSwitchChangeRecord {
+  momentId: string;
+  enabled: boolean;
+  changedBy: string;
+  at: Date;
+}
+
+export interface MomentsRepository {
+  /** The person's rows with `at` after `since`, oldest first (one indexed read; ≤ ~100 rows over 14 days). */
+  eventsOf(userId: string, since: Date): Promise<MomentEventRecord[]>;
+  /** Which of these client event ids the person already has (an answer is applied once). */
+  knownClientEventIds(userId: string, clientEventIds: readonly string[]): Promise<Set<string>>;
+  /** Inserts each row unless the person already has its clientEventId (ON CONFLICT DO NOTHING). Returns the ids taken in. */
+  record(events: readonly MomentEventRecord[]): Promise<{ accepted: string[]; duplicates: string[] }>;
+  /** When each moment was first eligible for the person (aging and expiry). */
+  firstEligibleOf(userId: string): Promise<Record<string, Date>>;
+  /** Stamps `at` on each moment that has no first-eligible time yet; existing ones keep theirs. */
+  markFirstEligible(userId: string, momentIds: readonly string[], at: Date): Promise<void>;
+  /** Every switch row (no row = on). */
+  switches(): Promise<MomentSwitchRecord[]>;
+  /** Sets one switch and appends its change row in one transaction; `changed` false when it already was so (no change row). */
+  setSwitch(input: { momentId: string; enabled: boolean; by: string; at: Date }): Promise<{ switch: MomentSwitchRecord; changed: boolean }>;
+  /** The newest switch changes, newest first (the audit trail). */
+  switchChanges(limit: number): Promise<MomentSwitchChangeRecord[]>;
+  /** Rows since `since`, counted per moment and kind (the operator's 30 days). */
+  countsSince(since: Date): Promise<Array<{ momentId: string; kind: MomentEventKind; count: number }>>;
+  /** Deletes rows with `at` before `before` (the daily prune, 13 months). Returns how many. */
+  prune(before: Date): Promise<number>;
 }
 
 /** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */

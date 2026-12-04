@@ -583,6 +583,8 @@ model User {
   billingInvoices        BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers         ConsentAnswer[]
+  /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
+  momentEvents           MomentEvent[]
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested BooksCheckRun[]       @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied BooksCheckFinding[] @relation("BooksCheckFindingAppliedBy")
@@ -3797,6 +3799,57 @@ model ConsentCount {
 
   @@id([consentId, version, surface, choice])
   @@map("consent_counts")
+}
+
+/// MUT-1224 (ADR-441, epic MUT-1222): the moments ledger. One row per thing that happened to one moment for one person:
+/// shown, answered, sent (push), opened, goal, suppressed. Append-only, idempotent by (userId, clientEventId), no
+/// content (ids, counts, slot, entry, app build only). The rolling-7-day budget (ADR-442) is read from it. Deleted with
+/// the person; pruned after 13 months (the daily usage prune).
+model MomentEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// For a profile-scoped moment (rhythm, inviteAccountant); no foreign key: the row is the person's.
+  profileId     String?  @db.Uuid
+  momentId      String   @db.VarChar(64)
+  class         String   @db.VarChar(16)
+  kind          String   @db.VarChar(12)
+  channel       String   @db.VarChar(12)
+  answer        String?  @db.VarChar(16)
+  interrupting  Boolean
+  /// When it happened (the client's clock for offline events, clamped to [received - 7 days, received + 5 minutes]).
+  at            DateTime
+  clientEventId String   @db.VarChar(64)
+  meta          Json?
+
+  @@unique([userId, clientEventId])
+  @@index([userId, at])
+  @@index([at])
+  @@map("moment_events")
+}
+
+/// MUT-1224 (ADR-442): the operator's switch per moment, no release needed. A moment with no row is on.
+model MomentSwitch {
+  momentId  String   @id @db.VarChar(64)
+  enabled   Boolean
+  /// The operator's label (byLabelOf), as plan-limit changes keep it.
+  updatedBy String   @db.VarChar(120)
+  updatedAt DateTime
+
+  @@map("moment_switches")
+}
+
+/// MUT-1224: every switch change, append-only: the audit trail (a switch belongs to no profile, so the per-profile
+/// audit log cannot hold it; the plan-limit precedent).
+model MomentSwitchChange {
+  id        String   @id @default(uuid()) @db.Uuid
+  momentId  String   @db.VarChar(64)
+  enabled   Boolean
+  changedBy String   @db.VarChar(120)
+  at        DateTime
+
+  @@index([momentId, at])
+  @@map("moment_switch_changes")
 }
 
 enum ConsentChoice {

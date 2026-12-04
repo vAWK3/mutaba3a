@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-04 — Moments engine, server half: catalog, ledger, budget, arbiter API, switches, Tips level (MUT-1224)
+**Why:** epic MUT-1222: one place decides which ask, tip or celebration a person sees, counted together across phone, portal and push (ADR-441, ADR-442). Dark behind `MOMENTS_ENGINE` (default off); the ledger is written either way.
+- `server/src/moments/`: `catalog.json` + `catalog.ts` (28 moments, boot validation and cross-checks against ADR-383 and ADR-386), `budget.ts` (pure, rolling 7 days, class rules, Tips quota, Fewer like this/Undo), `choose.ts` (pure arbiter), `eligibility.ts`, `ledger.ts`, `settings.ts`, `switches.ts` (60-second cache).
+- Routes: `routes/moments.ts` (`GET /v1/me/moments/next`, `POST /v1/me/moments/events`, `GET /v1/me/moments/push-plan`), `routes/operator-moments.ts` (`GET /v1/operator/moments`, `PUT /v1/operator/moments/{id}`).
+- Prisma: `moment_events`, `moment_switches`, `moment_switch_changes` (migration `20261206010000_mut1224_moments_ledger`); repositories `memory-moments.ts`, `prisma-moments.ts`; purge catalog and the daily usage prune (13 months); store guard classification.
+- Legacy writers: the prompts answer routes, the consent PUT and the daily check-in sweep write ledger rows; legacy `GET /v1/me/prompts/next` honours the budget under the engine.
+- ADR-383: answer `ignored` (any key; 3-day hide, a second ends it). `reminderPrefs.tipsLevel` (more|normal|fewer|off) with the legacy `tips` boolean mapped both ways.
+- Config: `MOMENTS_ENGINE`, `MOMENTS_INAPP_PER_WEEK/DAY`, `MOMENTS_PUSH_PER_WEEK/DAY`, `MOMENTS_ACCOUNTANT_SPENDS`, `MOMENTS_TIPS_*` (Basel's values, 2026-12-04). `/v1/me` names `moments` in features while the engine is on. API 1.298.0-mut1224.
+- Docs: `docs/moments/README.md`; ADR-441, ADR-442 (provisional numbers).
+- Tests: `moments/__tests__/{budget,catalog,choose,tips-level,ignored-answer}.test.ts`, `__tests__/routes-moments-mut1224.test.ts`, `scripts/__tests__/moments-catalog.test.ts`.
+
 ## 2026-12-04 — Section tab strips scroll sideways on a phone (MUT-1217)
 **Why:** interim release QA (`portal.approval.flow`, 4d7592953): with Statements and Needs receipt on, Spent's six tabs made the page 25 px wider than a 375 px phone in Arabic.
 - `src/hosted/hosted.css`: MUT-527's operator-only rule now applies to every underline `.hp-section-tabs`: tabs keep one line, the strip scrolls sideways (no scrollbar), and tabs are tighter under 400 px. The segmented variant is unchanged; the operator's own copy of the rule is removed.
