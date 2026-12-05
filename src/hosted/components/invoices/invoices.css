@@ -54,3 +54,22 @@
 .hp-invoice-footer { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; inline-size: 100%; }
 .hp-invoice-footer-end { display: inline-flex; gap: var(--space-2); }
 .hp-invoice-outcome { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* Approve checked (§5.5): cells as text buttons, the action choice, refusals, and the sticky bar with key hints */
+.hp-invoice-check { inline-size: 20px; block-size: 20px; margin: var(--space-3); accent-color: var(--accent); }
+.hp-invoice-cell { min-block-size: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: text; }
+.hp-invoice-cell:hover { text-decoration: underline dotted; }
+.hp-invoice-cell:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-invoice-cell-compact { min-inline-size: 44px; color: var(--muted); }
+.hp-invoice-cell-input { min-inline-size: 8ch; max-inline-size: 16ch; }
+.hp-invoice-action { display: inline-flex; flex-direction: column; gap: var(--space-0-5); align-items: flex-start; }
+.hp-invoice-select { min-block-size: 44px; inline-size: auto; }
+.hp-invoice-refused { color: var(--error); font-size: var(--text-label); }
+.hp-invoice-refused-row td { background: var(--error-subtle); }
+.hp-invoice-approve-bar { position: sticky; inset-block-end: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; justify-content: flex-end; margin-block-start: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-2); }
+.hp-invoice-approve-bar > :first-child { margin-inline-end: auto; font-weight: var(--weight-medium); }
+.hp-invoice-keys { font-size: var(--text-label); }
+.hp-invoice-keys .kbd { display: inline-block; min-inline-size: 1.6em; padding-inline: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; text-align: center; }
+@media (max-width: 760px) {
+  .hp-invoice-keys, .hp-invoice-cell-compact { display: none; }
+}

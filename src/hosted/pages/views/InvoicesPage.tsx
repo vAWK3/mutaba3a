@@ -124,6 +124,8 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
           onFilter={(filter) => setSearch({ ...search, filter: filter === 'all' ? undefined : filter })}
           onOpen={(id) => setSearch({ ...search, invoice: id })}
           receiptsLibrary={receiptsLibrary}
+          writable={writable}
+          online={online}
           footer={
             list.hasNextPage && (
               <Button variant="secondary" size="sm" className="hp-invoice-more" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>

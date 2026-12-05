@@ -118,6 +118,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
   'src/hosted/pages/statements/StatementPage.tsx': { auto: 3 }, // MUT-793: a row's description, vendor and file name
   'src/hosted/components/invoices/InvoiceSheet.tsx': { ltr: 1 }, // MUT-509: an invoice number, as issued (B)
+  'src/hosted/components/invoices/InvoiceCell.tsx': { ltr: 1 }, // MUT-509: the invoice number's input (B)
   'src/hosted/pages/home/ToIssueGroup.tsx': { auto: 1 }, // MUT-660: a client's name
   'src/hosted/pages/home/VatPeriodGroup.tsx': { auto: 1 }, // MUT-783: a client's name
   'src/hosted/pages/client-books/VatPeriodDrawer.tsx': { auto: 3 }, // MUT-783: the owner's note, and a client's name; MUT-614: the accountant's own note typed in the Ask pane and its preview

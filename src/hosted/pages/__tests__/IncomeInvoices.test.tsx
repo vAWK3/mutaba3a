@@ -256,12 +256,12 @@ describe('the sheet (AC3, AC4)', () => {
       },
     });
     const table = await sheet();
-    within(rowOf(table, '3381')).getByRole('button', { name: /3381/ }).focus();
+    within(rowOf(table, '3381')).getByRole('button', { name: /^Tax invoice 3381/ }).focus();
     const preview = await screen.findByRole('tooltip');
     expect(await within(preview).findByTitle('Preview of 3381.pdf')).toHaveAttribute('src', 'https://storage.googleapis.com/qa-bucket/p-1');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
-    within(rowOf(table, '4000')).getByRole('button', { name: /4000/ }).focus();
+    within(rowOf(table, '4000')).getByRole('button', { name: /^Tax invoice 4000/ }).focus();
     expect(await screen.findByText('The file is no longer available')).toBeInTheDocument();
   });
 });
@@ -360,5 +360,85 @@ describe('the review drawer (AC5, AC6)', () => {
     expect(within(drawer).getByText('Added as Owed')).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: 'Open entry' })).toBeInTheDocument();
     expect(within(drawer).queryByRole('button', { name: 'Approve and next' })).toBeNull();
+  });
+});
+
+const byAction = (id: string, kind: 'item' | 'daily', action = 'add') => approved(id, { outcome: kind === 'daily' ? { action: 'daily', receivableId: 'day-1' } : { action, receivableId: 'rcv-new' } });
+
+function bulkApprove(answer: (id: string, kind: 'item' | 'daily', action?: string) => object = byAction): Handler {
+  return ({ body }) => {
+    const request = body as { items?: { id: string; action: string }[]; dailyTotals?: { ids: string[] }[] };
+    const results = [
+      ...(request.items ?? []).map((i) => (i.action === 'skip' ? { ...approved(i.id), status: 'skipped' } : answer(i.id, 'item', i.action))),
+      ...(request.dailyTotals ?? []).flatMap((d) => d.ids.map((id) => answer(id, 'daily'))),
+    ];
+    return ok({ results, approved: results.length });
+  };
+}
+type ApproveBody = { items?: { id: string; action: string; fields?: object }[]; dailyTotals?: { ids: string[]; day: string }[] };
+
+describe('approve checked (AC7, AC8)', () => {
+  it('checks the confident rows, approves them together and says what happened', async () => {
+    const { user, api } = inboxPortal(INVOICES, reviewWorld(bulkApprove()));
+    const approve = await screen.findByRole('button', { name: 'Approve selected · 5' });
+    expect(screen.getByRole('checkbox', { name: 'Select 3381' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select 3375' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Select B-77' })).not.toBeChecked();
+    await user.click(approve);
+    await waitFor(() => expect(approveBody(api)).toHaveLength(1));
+    const body = approveBody(api)[0] as ApproveBody;
+    expect(body.items!.map((i) => [i.id, i.action])).toEqual([
+      ['a-3381', 'attach'],
+      ['b-3382', 'attach'],
+      ['c-3383', 'add'],
+    ]);
+    expect(body.dailyTotals!.map((d) => d.ids)).toEqual([['w-1', 'w-2', 'w-3'], ['z-1']]);
+    expect(await screen.findByText('Attached 2 · Added 1 · Daily totals 1')).toBeInTheDocument();
+  });
+
+  it('sends a day without the receipt left out, and the action the person chose', async () => {
+    const { user, api } = inboxPortal(INVOICES, reviewWorld(bulkApprove()));
+    await screen.findByRole('button', { name: 'Approve selected · 5' });
+    await user.click(screen.getAllByRole('button', { name: /^Receipts of / })[0]!);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Action for w-2' }), 'Leave out');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Action for 3383' }), 'Add as Received');
+    await user.click(screen.getByRole('button', { name: 'Approve selected · 5' }));
+    await waitFor(() => expect(approveBody(api)).toHaveLength(1));
+    const body = approveBody(api)[0] as ApproveBody;
+    expect(body.dailyTotals![0]!.ids).toEqual(['w-1', 'w-3']);
+    expect(body.items!.find((i) => i.id === 'c-3383')).toEqual({ id: 'c-3383', action: 'add', fields: { docType: 'INVOICE_RECEIPT' } });
+  });
+
+  it('keeps a refused row checked, with its reason, under Needs attention', async () => {
+    const { user } = inboxPortal(INVOICES, reviewWorld(bulkApprove((id, kind, action) => (id === 'c-3383' ? refused(id, 'FIELD_MISSING', { field: 'documentDate' }) : byAction(id, kind, action)))));
+    await user.click(await screen.findByRole('button', { name: 'Approve selected · 5' }));
+    expect(await screen.findByText('Fill this in.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Select 3383' })).toBeChecked();
+    expect(within(screen.getByRole('group', { name: 'Filter' })).getByRole('button', { name: 'Needs attention 2' })).toBeInTheDocument();
+  });
+
+  it('edits a cell in place, saving with If-Match', async () => {
+    const item = uxSample().items[2]!;
+    const { user, api } = inboxPortal(INVOICES, reviewWorld(undefined, { 'PATCH /v1/income-invoices/c-3383': () => ok({ ...item, version: 2, fields: { ...item.fields, number: '3390' } }) }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Invoice number: 3383' }));
+    const input = screen.getByRole('textbox', { name: 'Edit Invoice number: 3383' });
+    await user.clear(input);
+    await user.type(input, '3390{Enter}');
+    await waitFor(() => expect(api.count('PATCH /v1/income-invoices/c-3383')).toBe(1));
+    const patch = api.calls.find((c) => c.method === 'PATCH')!;
+    expect(patch.headers.get('If-Match')).toBe('1');
+    expect(patch.body).toEqual({ number: '3390' });
+  });
+
+  it('moves with J and K and opens with Enter', async () => {
+    const { user, router } = inboxPortal(INVOICES, reviewWorld());
+    const first = await screen.findByRole('checkbox', { name: 'Select 3381' });
+    first.focus();
+    await user.keyboard('j');
+    expect(screen.getByRole('checkbox', { name: 'Select 3382' })).toHaveFocus();
+    await user.keyboard('k');
+    expect(first).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(locationOf(router)).toBe(`${INVOICES}?invoice=a-3381`));
   });
 });
