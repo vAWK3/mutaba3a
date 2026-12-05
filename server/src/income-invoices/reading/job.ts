@@ -1,11 +1,13 @@
 import { todayFor } from '../../agreements/compose.js';
 import type { AttachmentStorage } from '../../attachments/storage.js';
 import type { Logger } from '../../logger.js';
+import type { ReceiptAiModel } from '../../receipts/ai/model.js';
 import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '../../receipts/ocr-client.js';
 import type { ReadDispatcher } from '../../receipts/reading/dispatcher.js';
 import type { IncomeInvoiceCleanupBounds, IncomeInvoiceRecord, JsonObject, LedgerStore } from '../../repositories/ports.js';
 import { vatPackFor } from '../../vat-periods/pack.js';
 import { suggestionFor as defaultSuggestionFor, type SuggestionFor } from '../suggest.js';
+import { createInvoiceAiReader } from './ai.js';
 import { readIssuedInvoice } from './read-issued-invoice.js';
 import type { OwnIdentity } from './types.js';
 
@@ -17,6 +19,10 @@ import type { OwnIdentity } from './types.js';
  * up on the exhausted, and runs the inbox's cleanup: the files of discarded and moved items past `purgeAfter`, and
  * uploads never finished in 24 hours. Logs carry ids, codes, counts and timings, never a word or an amount the document
  * says; every failure leaves as an `OcrReadError` with a fixed message.
+ *
+ * Slice 6 (ADR-371): where the AI fallback is on, an item the OCR read left without its number, date or total is
+ * handed to the AI read (ai.ts) as its own task on the same dispatcher (`phase: 'ai'`, `<id>-ai-<attempt>`); the sweep
+ * asks again for those too, and the suggestion is stored again once the AI filled a field.
  */
 
 /** Longer than Cloud Tasks' 60 s dispatch deadline, so a read still running is never claimed twice. */
@@ -45,7 +51,10 @@ export interface InvoiceSweepSummary {
 export interface InvoiceReader {
   /** After an upload completes: ask for its read (best effort; the sweep asks again). */
   requested(record: IncomeInvoiceRecord): Promise<void>;
+  /** The OCR read; a task for an item whose OCR read ended and whose AI read waits runs that (a task without its phase). */
   readOne(invoiceId: string): Promise<InvoiceJobStatus>;
+  /** Slice 6: the job's `phase: 'ai'`; `none` where the AI fallback is off. */
+  readAi(invoiceId: string): Promise<InvoiceJobStatus>;
   sweep(): Promise<InvoiceSweepSummary>;
 }
 
@@ -59,6 +68,8 @@ export interface InvoiceReaderOptions {
   now: () => Date;
   /** The matcher (slice 4); a test may stand in its own. */
   suggestionFor?: SuggestionFor;
+  /** Slice 6: the AI fallback (RECEIPT_AI on and a model configured); absent or null, items are read by OCR only. */
+  ai?: { model: ReceiptAiModel } | null;
 }
 
 /** The reader version a read stamps (`income-invoice-<engine>-<generation>`). */
@@ -109,6 +120,11 @@ export function createInvoiceReader(options: InvoiceReaderOptions): InvoiceReade
     return ended.kind === 'skipped' ? 'skipped' : 'none';
   }
 
+  /** Slice 6: the AI fallback's phase, on the same dispatcher; its saves store the suggestion again. */
+  const ai = options.ai
+    ? createInvoiceAiReader({ store, storage, ocr, dispatcher, logger, now, model: options.ai.model, flagOn: true, saved: async (record) => suggest(record, await store.organizations.getById(record.organizationId)) })
+    : null;
+
   /** The matcher's answer, stored on the item. A matcher failure never fails the read: the item is read, unsuggested. */
   async function suggest(record: IncomeInvoiceRecord, organization: Parameters<typeof todayFor>[0] | null): Promise<boolean> {
     try {
@@ -128,12 +144,14 @@ export function createInvoiceReader(options: InvoiceReaderOptions): InvoiceReade
     const started = Date.now();
     const at = now();
     const claim = await items.claimRead(invoiceId, at, INVOICE_READ_LEASE_MS);
+    // No OCR read to claim: the task may be the AI read's (Cloud Tasks posts its phase, which the job route drops).
+    if (claim.kind === 'none' && ai) return ai.readAi(invoiceId);
     if (claim.kind !== 'claimed') {
       logger.info({ invoiceId, status: claim.kind }, 'invoice read not claimed');
       return claim.kind;
     }
     const record = claim.record;
-    type Extra = { code?: OcrReadErrorCode | 'exhausted'; engine?: string; lines?: number; suggested?: boolean };
+    type Extra = { code?: OcrReadErrorCode | 'exhausted'; engine?: string; lines?: number; suggested?: boolean; ai?: boolean };
     const done = (status: InvoiceJobStatus, extra: Extra = {}) => {
       logger.info({ invoiceId, status, attempts: record.readAttempts, durationMs: Date.now() - started, ...extra }, 'invoice read');
       return status;
@@ -153,13 +171,19 @@ export function createInvoiceReader(options: InvoiceReaderOptions): InvoiceReade
       );
       if (ended.kind !== 'saved') return done(ended.kind === 'skipped' ? 'skipped' : 'none', { engine: result.engine });
       const suggested = await suggest(ended.record, organization);
-      return done('done', { engine: result.engine, lines: result.lines.length, suggested });
+      // Slice 6: what OCR left empty goes to the AI read when the gate passes (never throws).
+      const asked = ai ? await ai.afterOcr(ended.record) : false;
+      return done('done', { engine: result.engine, lines: result.lines.length, suggested, ...(asked ? { ai: true } : {}) });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');
       if (failure.terminal) return done(await fail(record, failure.code), { code: failure.code });
       await scrubbed('store_failed', () => items.releaseRead(record.id));
       return done('retry', { code: failure.code });
     }
+  }
+
+  function readAi(invoiceId: string): Promise<InvoiceJobStatus> {
+    return ai ? ai.readAi(invoiceId) : Promise.resolve('none');
   }
 
   function sweep(): Promise<InvoiceSweepSummary> {
@@ -199,8 +223,15 @@ export function createInvoiceReader(options: InvoiceReaderOptions): InvoiceReade
       }
     }
     logger.info({ ...summary }, 'invoice read sweep');
+    // Slice 6: the AI phase's waiting reads, in the same sweep.
+    if (ai) {
+      const aiSummary = await ai.sweep();
+      summary.enqueued += aiSummary.enqueued;
+      summary.failed += aiSummary.failed;
+      summary.enqueueErrors += aiSummary.enqueueErrors;
+    }
     return summary;
   }
 
-  return { requested, readOne, sweep };
+  return { requested, readOne, readAi, sweep };
 }

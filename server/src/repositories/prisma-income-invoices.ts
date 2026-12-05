@@ -11,6 +11,7 @@ import type {
   ExternalInvoiceDocType,
   IncomeInvoiceDocType,
   IncomeInvoiceOutcome,
+  IncomeInvoiceAiReadStatus,
   IncomeInvoiceReadStatus,
   IncomeInvoiceRecord,
   IncomeInvoiceRepository,
@@ -37,7 +38,7 @@ export function toIncomeInvoice(row: IncomeInvoiceRow): IncomeInvoiceRecord {
     source: row.source as IncomeInvoiceSource,
     status: row.status as IncomeInvoiceStatus,
     readStatus: row.readStatus as IncomeInvoiceReadStatus,
-    aiReadStatus: row.aiReadStatus as IncomeInvoiceReadStatus,
+    aiReadStatus: row.aiReadStatus as IncomeInvoiceAiReadStatus,
     docType: row.docType as IncomeInvoiceDocType | null,
     read: row.read as JsonObject | null,
     edited: row.edited as JsonObject | null,
@@ -202,6 +203,51 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
         await db().incomeInvoice.findMany({
           where: { readStatus: 'PENDING', OR: [{ readLeaseUntil: null }, { readLeaseUntil: { lt: now } }] },
           orderBy: [{ readRequestedAt: 'asc' }, { id: 'asc' }],
+          take: limit,
+        })
+      ).map(toIncomeInvoice),
+
+    // Slice 6 (ADR-371): the AI fallback's read. Each step one conditional UPDATE; `edited` and `version` are never written.
+    markAiPending: async (id, at) => {
+      const { count } = await db().incomeInvoice.updateMany({ where: { id, status: 'TO_REVIEW', readStatus: 'DONE', aiReadStatus: 'NONE' }, data: { aiReadStatus: 'PENDING', aiReadRequestedAt: at, aiReadFailReason: null } });
+      const row = count === 1 ? await byId(id) : null;
+      return row ? toIncomeInvoice(row) : null;
+    },
+
+    claimAiRead: async (id, now, leaseMs) => {
+      const { count } = await db().incomeInvoice.updateMany({
+        where: { id, aiReadStatus: 'PENDING', OR: [{ aiReadLeaseUntil: null }, { aiReadLeaseUntil: { lt: now } }] },
+        data: { aiReadLeaseUntil: new Date(now.getTime() + leaseMs), aiReadAttempts: { increment: 1 } },
+      });
+      const row = await byId(id);
+      if (count === 1 && row) return { kind: 'claimed', record: toIncomeInvoice(row) };
+      return row?.aiReadStatus === 'PENDING' ? { kind: 'busy' } : { kind: 'none' };
+    },
+
+    releaseAiRead: async (id) => {
+      await db().incomeInvoice.updateMany({ where: { id, aiReadStatus: 'PENDING' }, data: { aiReadLeaseUntil: null } });
+    },
+
+    finishAiRead: async (id, outcome) => {
+      const found = await byId(id);
+      if (!found) return { kind: 'not_found' };
+      const written =
+        outcome.status === 'DONE'
+          ? { aiReadStatus: 'DONE', aiReadFailReason: null, ...(outcome.read ? { read: outcome.read as Prisma.InputJsonValue } : {}) }
+          : { aiReadStatus: outcome.status, aiReadFailReason: outcome.failReason ? outcome.failReason.slice(0, 40) : null };
+      const saved = await db().incomeInvoice.updateMany({ where: { id, aiReadStatus: 'PENDING', status: 'TO_REVIEW' }, data: { ...written, aiReadLeaseUntil: null } });
+      if (saved.count === 1) return { kind: 'saved', record: toIncomeInvoice((await byId(id))!) };
+      // No longer To review: the AI read ends, and nothing it found is written.
+      const ended = await db().incomeInvoice.updateMany({ where: { id, aiReadStatus: 'PENDING', status: { not: 'TO_REVIEW' } }, data: { aiReadStatus: 'SKIPPED', aiReadLeaseUntil: null } });
+      if (ended.count === 1) return { kind: 'skipped', record: toIncomeInvoice((await byId(id))!) };
+      return { kind: 'not_pending' };
+    },
+
+    listAiPendingForSweep: async (now, limit) =>
+      (
+        await db().incomeInvoice.findMany({
+          where: { aiReadStatus: 'PENDING', OR: [{ aiReadLeaseUntil: null }, { aiReadLeaseUntil: { lt: now } }] },
+          orderBy: [{ aiReadRequestedAt: 'asc' }, { id: 'asc' }],
           take: limit,
         })
       ).map(toIncomeInvoice),

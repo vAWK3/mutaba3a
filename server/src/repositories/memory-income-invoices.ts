@@ -9,6 +9,7 @@ import type {
   CompleteIncomeInvoiceInput,
   CompleteIncomeInvoiceResult,
   FinishIncomeInvoiceReadOutcome,
+  FinishIncomeInvoiceAiReadOutcome,
   FinishIncomeInvoiceReadResult,
   IncomeInvoiceCleanupBounds,
   IncomeInvoiceCounts,
@@ -43,6 +44,12 @@ const REPOSITORY_METHODS = [
   'removeForCleanup',
   'claimForApproval',
   'matchFacts',
+  // Slice 6: the AI fallback's read.
+  'markAiPending',
+  'claimAiRead',
+  'releaseAiRead',
+  'finishAiRead',
+  'listAiPendingForSweep',
 ] as const satisfies ReadonlyArray<keyof IncomeInvoiceRepository>;
 
 /** MUT-507: the usage key of an item's scan, so a retried complete never counts twice. */
@@ -240,6 +247,50 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
     return [...this.rows.values()]
       .filter((r) => r.readStatus === 'PENDING' && (!r.readLeaseUntil || r.readLeaseUntil < now))
       .sort((a, b) => (a.readRequestedAt?.getTime() ?? 0) - (b.readRequestedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
+      .slice(0, limit)
+      .map(copy);
+  }
+
+  // ---- Slice 6 (ADR-371): the AI fallback's read ----
+
+  async markAiPending(id: string, at: Date): Promise<IncomeInvoiceRecord | null> {
+    const r = this.rows.get(id);
+    if (!r || r.status !== 'TO_REVIEW' || r.readStatus !== 'DONE' || r.aiReadStatus !== 'NONE') return null;
+    Object.assign(r, { aiReadStatus: 'PENDING', aiReadRequestedAt: at, aiReadFailReason: null });
+    return copy(r);
+  }
+
+  async claimAiRead(id: string, now: Date, leaseMs: number): Promise<ClaimIncomeInvoiceReadResult> {
+    const r = this.rows.get(id);
+    if (!r || r.aiReadStatus !== 'PENDING') return { kind: 'none' };
+    if (r.aiReadLeaseUntil && r.aiReadLeaseUntil >= now) return { kind: 'busy' };
+    Object.assign(r, { aiReadLeaseUntil: new Date(now.getTime() + leaseMs), aiReadAttempts: r.aiReadAttempts + 1 });
+    return { kind: 'claimed', record: copy(r) };
+  }
+
+  async releaseAiRead(id: string): Promise<void> {
+    const r = this.rows.get(id);
+    if (r && r.aiReadStatus === 'PENDING') r.aiReadLeaseUntil = null;
+  }
+
+  async finishAiRead(id: string, outcome: FinishIncomeInvoiceAiReadOutcome): Promise<FinishIncomeInvoiceReadResult> {
+    const r = this.rows.get(id);
+    if (!r) return { kind: 'not_found' };
+    if (r.aiReadStatus !== 'PENDING') return { kind: 'not_pending' };
+    r.aiReadLeaseUntil = null;
+    if (r.status !== 'TO_REVIEW') {
+      r.aiReadStatus = 'SKIPPED';
+      return { kind: 'skipped', record: copy(r) };
+    }
+    if (outcome.status === 'DONE') Object.assign(r, { aiReadStatus: 'DONE', aiReadFailReason: null, ...(outcome.read ? { read: structuredClone(outcome.read) } : {}) });
+    else Object.assign(r, { aiReadStatus: outcome.status, aiReadFailReason: outcome.failReason ?? null });
+    return { kind: 'saved', record: copy(r) };
+  }
+
+  async listAiPendingForSweep(now: Date, limit: number): Promise<IncomeInvoiceRecord[]> {
+    return [...this.rows.values()]
+      .filter((r) => r.aiReadStatus === 'PENDING' && (!r.aiReadLeaseUntil || r.aiReadLeaseUntil < now))
+      .sort((a, b) => (a.aiReadRequestedAt?.getTime() ?? 0) - (b.aiReadRequestedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
       .slice(0, limit)
       .map(copy);
   }

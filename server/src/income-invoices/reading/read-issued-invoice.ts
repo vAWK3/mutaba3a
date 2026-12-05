@@ -79,7 +79,7 @@ function invoiceNumberOn(rows: readonly Row[]): Reading<string> | null {
  * The jurisdiction's standard VAT rate on the document date; with no date read, every standard rate it has had (a
  * rate that was standard once is not flagged when the date is unknown).
  */
-function standardVatRates(pack: JurisdictionPack, documentDate: string | null): number[] {
+export function standardVatRates(pack: JurisdictionPack, documentDate: string | null): number[] {
   const { vat, datedTables } = pack;
   if (documentDate) return [vat.rateOn(documentDate)];
   const starts = datedTables.find((table) => table.name === 'vat.standardRate')?.starts ?? [];

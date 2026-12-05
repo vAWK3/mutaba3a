@@ -1065,6 +1065,12 @@ export const STORE_ACCESS: StoreAccess = {
     saveSuggestion: 'operator',
     listForCleanup: 'operator',
     removeForCleanup: 'operator',
+    // Slice 6 (ADR-371): the AI fallback's read, the same job's second phase.
+    markAiPending: 'operator',
+    claimAiRead: 'operator',
+    releaseAiRead: 'operator',
+    finishAiRead: 'operator',
+    listAiPendingForSweep: 'operator',
   },
 };
 

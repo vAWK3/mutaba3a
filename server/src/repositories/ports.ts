@@ -9028,7 +9028,8 @@ export interface IncomeInvoiceRecord {
   readerVersion: string | null;
   /** What the reader found, per field `{ value, source, confidence }` (income-invoices/reading). Only the reader writes it. */
   read: JsonObject | null;
-  aiReadStatus: IncomeInvoiceReadStatus;
+  /** Slice 6 (ADR-371): the AI fallback's read, after the OCR one; SKIPPED when the gate or the item said no. */
+  aiReadStatus: IncomeInvoiceAiReadStatus;
   aiReadAttempts: number;
   aiReadLeaseUntil: Date | null;
   aiReadRequestedAt: Date | null;
@@ -9147,7 +9148,33 @@ export type ClaimIncomeInvoiceForApprovalResult =
   | { kind: 'not_reviewable'; record: IncomeInvoiceRecord }
   | { kind: 'not_found' };
 
-export interface IncomeInvoiceRepository {
+// ---- MUT-507 slice 6 (ADR-371): the inbox's AI fallback read, the receipts' AI reader's port for an inbox item ----
+
+export type IncomeInvoiceAiReadStatus = IncomeInvoiceReadStatus | 'SKIPPED';
+
+/** How an AI read ended. DONE writes `read` when given (the AI's fields merged, fill-absent); FAILED and SKIPPED a code. */
+export type FinishIncomeInvoiceAiReadOutcome = { status: 'DONE'; read?: JsonObject } | { status: 'FAILED'; failReason: string } | { status: 'SKIPPED'; failReason?: string | null };
+
+export interface IncomeInvoiceAiReadRepository {
+  /**
+   * Ask for the AI read of one item, in one guarded UPDATE: To review, its OCR read DONE, never asked for an AI read
+   * before (aiReadStatus NONE). It becomes AI-PENDING requested `at`. Never moves `version`. Null when nothing was written.
+   */
+  markAiPending(id: string, at: Date): Promise<IncomeInvoiceRecord | null>;
+  /** `claimRead` for the AI read: its own lease (`aiReadLeaseUntil`) and attempts. Any profile. */
+  claimAiRead(id: string, now: Date, leaseMs: number): Promise<ClaimIncomeInvoiceReadResult>;
+  /** Gives an AI-PENDING item's lease back after a failure worth retrying. */
+  releaseAiRead(id: string): Promise<void>;
+  /**
+   * Ends the AI read of an AI-PENDING item and frees its lease. While To review, DONE writes `read` when given (never
+   * `edited`, never `version`); otherwise the AI read becomes SKIPPED and nothing is written (`skipped`).
+   */
+  finishAiRead(id: string, outcome: FinishIncomeInvoiceAiReadOutcome): Promise<FinishIncomeInvoiceReadResult>;
+  /** AI-PENDING items whose lease is free, oldest request first: the AI sweep's work. Any profile. */
+  listAiPendingForSweep(now: Date, limit: number): Promise<IncomeInvoiceRecord[]>;
+}
+
+export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
   /** Creates one PENDING_UPLOAD item per file, in one write. */
   startUploads(input: StartIncomeInvoiceUploadsInput): Promise<IncomeInvoiceRecord[]>;
   /**

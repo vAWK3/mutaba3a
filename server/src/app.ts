@@ -1201,8 +1201,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? new SlidingWindowRateLimiter(RECEIPT_UPLOAD_POLICY.perMinute);
   // MUT-507: the invoice inbox, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (deps.invoiceInbox && deps.receiptReading && deps.attachments) {
-    const invoiceReader = createInvoiceReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.invoiceInbox.dispatcher, logger: deps.logger, now });
-    if (deps.invoiceInbox.dispatcher instanceof InlineDispatcher) deps.invoiceInbox.dispatcher.bind((id) => invoiceReader.readOne(id));
+    // Slice 6 (ADR-371): the AI fallback's phase of the same job, where RECEIPT_AI is on and a model is configured, as for receipts.
+    const invoiceAi = deps.receiptAi && deps.receiptAiModel ? { model: deps.receiptAiModel } : null;
+    const invoiceReader = createInvoiceReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.invoiceInbox.dispatcher, logger: deps.logger, now, ai: invoiceAi });
+    if (deps.invoiceInbox.dispatcher instanceof InlineDispatcher) deps.invoiceInbox.dispatcher.bind((id, phase) => (phase === 'ai' ? invoiceReader.readAi(id) : invoiceReader.readOne(id)));
     app.route(
       '/',
       incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }),

@@ -82,7 +82,7 @@ describe('STORE_ACCESS', () => {
   });
 
   it('MUT-507: the invoice inbox is the payments domain for people; its jobs are the operator\'s', () => {
-    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup']);
+    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup', 'markAiPending', 'claimAiRead', 'releaseAiRead', 'finishAiRead', 'listAiPendingForSweep']);
     const methods = entries.filter(([repo]) => repo === 'incomeInvoices');
     expect(methods.length).toBeGreaterThan(jobs.size);
     for (const [, method, access] of methods) {
@@ -237,11 +237,16 @@ describe('STORE_ACCESS', () => {
       'inboundEmails.saveGmailConfirmation',
       'inboundEmails.settle',
       'inboundEmails.start',
-      // MUT-507: the invoice inbox's read job, its stored suggestion and the cleanup sweep, across every profile.
+      // MUT-507: the invoice inbox's read job (and its AI phase, slice 6), its stored suggestion and the cleanup sweep, across every profile.
+      'incomeInvoices.claimAiRead',
       'incomeInvoices.claimRead',
+      'incomeInvoices.finishAiRead',
       'incomeInvoices.finishRead',
+      'incomeInvoices.listAiPendingForSweep',
       'incomeInvoices.listForCleanup',
       'incomeInvoices.listPendingForSweep',
+      'incomeInvoices.markAiPending',
+      'incomeInvoices.releaseAiRead',
       'incomeInvoices.releaseRead',
       'incomeInvoices.removeForCleanup',
       'incomeInvoices.saveSuggestion',
