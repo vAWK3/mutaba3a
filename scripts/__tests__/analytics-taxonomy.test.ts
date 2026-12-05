@@ -102,6 +102,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.37.0': '47a4aec9d39c52fafdc72df58223ee7018f4af9fb4dfa10bff06fc9f9be11915',
   // MUT-1226 (epic MUT-1222): moment_shown and moment_answered, from the portal and both apps.
   '2.38.0': 'f32bf018b203dce2ec482ceeb19619d4f04ef98eccc832aa3c6d7b1dbba5f023',
+  // MUT-1248 (epic MUT-1222): tips_level_changed, from the portal and both apps.
+  '2.39.0': 'f885eff8c7088b57a895da8d45d3715c790068e5ae0d58cd1776192095efd3fa',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -379,6 +381,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       prompt_answered: ['portal', 'ios', 'android'],
       moment_shown: ['portal', 'ios', 'android'],
       moment_answered: ['portal', 'ios', 'android'],
+      tips_level_changed: ['portal', 'ios', 'android'],
       // MUT-1135 (epic MUT-790): a statement's Confirm, its Undo, and No receipt (MUT-793/794/795 send them).
       statement_confirmed: ['portal', 'ios', 'android'],
       receipt_email_sheet_opened: ['portal', 'ios', 'android'],

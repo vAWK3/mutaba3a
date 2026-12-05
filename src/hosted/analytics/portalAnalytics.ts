@@ -72,7 +72,7 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
 /** MUT-1226 (contract 2.38.0): a moment from the arbiter fully on screen for 1 s (`moment`, `moment_class`, `channel`, `slot`), and answered (`moment`, `answer`). */
-export type MomentEvent = 'moment_shown' | 'moment_answered';
+export type MomentEvent = 'moment_shown' | 'moment_answered' | 'tips_level_changed';
 /** MUT-611 (contract 2.22.0): the one feature prompt shown (`id`), and answered (`id`, `answer`). */
 export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
@@ -589,4 +589,12 @@ export function trackMomentShown(id: string, momentClass: string, slot: MomentSl
 /** MUT-1226 (contract 2.38.0): the person answered a moment. */
 export function trackMomentAnswered(id: string, answer: MomentAnswer): void {
   void trackPortal('moment_answered', { moment: momentValue(id), answer });
+}
+
+export type TipsLevelName = 'more' | 'normal' | 'fewer' | 'off';
+
+/** MUT-1248 (contract 2.39.0): the person set the Tips level under You › Notifications. Only a real change is counted. */
+export function trackTipsLevelChanged(from: TipsLevelName, to: TipsLevelName): void {
+  if (from === to) return;
+  void trackPortal('tips_level_changed', { from, to, source: 'settings' });
 }

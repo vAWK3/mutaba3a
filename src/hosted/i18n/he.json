@@ -5366,7 +5366,13 @@
         "turnOn": "הפעלה",
         "offline": "אין חיבור",
         "saveFailed": "השמירה נכשלה. נסו שוב.",
-        "tips": "טיפים"
+        "tips": "טיפים",
+        "tipsLevel": {
+          "more": "יותר",
+          "normal": "רגיל",
+          "fewer": "פחות",
+          "off": "כבוי"
+        }
       }
     },
     "rhythm": {
@@ -5584,7 +5590,11 @@
       "invoicing": {
         "title": "הפיקו את החשבונית הראשונה",
         "body": "הפקת המסמכים מוכנה"
-      }
+      },
+      "fewerLikeThis": "פחות מסוג זה",
+      "fewerDone": "מעכשיו פחות מסוג זה",
+      "undo": "ביטול",
+      "close": "סגירה"
     },
     "mailCategory": {
       "offAsk": "לכבות את „{kind}”?",

@@ -147,7 +147,7 @@ function Engine({ hasProfile }: { hasProfile: boolean }) {
       const { facts: f, blocked: isBlocked, entry: e, spent: skipped } = latest.current;
       const store = useMomentStore.getState();
       if (isBlocked || tabMomentUsed() || store.chosen) return;
-      const drawable = renderableNow(f, { ignoreDrawer: true });
+      const drawable = renderableNow(f, { ignoreDrawer: true, afterSave: true });
       if (drawable.size === 0) return;
       const mine: Pending = { token: ++token, moment: null, ready: false };
       pending = mine;
@@ -186,20 +186,32 @@ function Engine({ hasProfile }: { hasProfile: boolean }) {
   // Left the screen within that second (and not just under a drawer): suppressed, spends nothing. A moment that never
   // reached the screen and can no longer be drawn is let go so another can be chosen.
   const wasOnScreen = useRef(false);
+  const underDrawer = useRef(false);
   useEffect(() => {
     if (!chosen) {
       wasOnScreen.current = false;
       return;
     }
-    if (onScreen) {
+    // Read live: a card that comes back after a drawer closes mounts in this very commit, and its report is not in the hooks' values yet.
+    const live = useMomentStore.getState();
+    if (onScreen || live.onScreen.has(chosen.moment.id)) {
       wasOnScreen.current = true;
       return;
     }
-    if (shownPosted || facts.drawerOpen) return;
+    if (shownPosted) return;
+    // Under a drawer: wait. The commit that sees it close is one before the moment draws again, so that one waits too.
+    if (facts.drawerOpen || live.drawerOpen) {
+      underDrawer.current = true;
+      return;
+    }
+    if (underDrawer.current) {
+      underDrawer.current = false;
+      return;
+    }
     if (wasOnScreen.current) {
       wasOnScreen.current = false;
       void recordNotSeen(chosen);
-    } else if (!renderableNow(facts, { ignoreDrawer: true }).has(chosen.moment.id)) {
+    } else if (!renderableNow(facts, { ignoreDrawer: true, afterSave: chosen.slot === 'after_save' }).has(chosen.moment.id)) {
       useMomentStore.getState().clear();
     }
   }, [chosen, onScreen, shownPosted, facts]);

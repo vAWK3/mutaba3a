@@ -8740,3 +8740,15 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 **Consequences:** the release scribe pastes the month's draft into the console; no scheduler to pause. A Markdown subset is the only rich text; anything else is shown as text. The Flutter catalog copy must be re-synced with 1.4.0.
 
+
+## ADR-447: The Tip Rides a Pause: a Card after a Save, the Grown Notice on Idle Home, Tips as a Four-Part Level (MUT-1248, epic MUT-1222; builds on ADR-443, ADR-446 neighbours; Basel's pick "Inside the pause", 2026-12-04)
+
+**Status:** accepted (number provisional: renumber at merge if another branch took 447).
+
+1. **Two forms, one body.** With the arbiter on, a `tip.*` moment chosen for `after_save` is a card over the page (bottom inline-start); chosen for `idle` it is Home's notice (MUT-611's banner spot, grown). Flag off, the banner is unchanged.
+2. **MUT-628's confirmation is full-screen, not the strip ANIMATION-SPEC §9.6 grows from.** The card therefore opens from zero height at its bottom edge once the confirmation has closed (Done is never held; the tip waits for nothing and counts nothing until a second fully on screen). The `settle` curve and the fades are §9.6's; there is no strip row to collapse.
+3. **The card never takes focus, never times out, is hidden by a drawer and ended by a route change** (`ignored` after a second shown, `not_seen` before). Esc closes it only from inside, ✕ is a 44 px target.
+4. **After a save the tip may draw on any page** (it floats over the page); idle it stays Home's. `renderableNow(…, { afterSave })`.
+5. **Fewer like this** is an answer with a 5 s Undo toast (the server takes undo for 10 s), never a dialog; a failed save keeps the tip up.
+6. **Tips** is a `SegmentedControl` of `reminderPrefs.tipsLevel`; a server with only `tips` reads on as Normal. `tips_level_changed {from, to, source}` is counted only on a real change (contract 2.39.0).
+7. **Tips without their own Claude Design art keep the Tip icon** (the permanent fallback of the brief); only `scan` has D1 art today, `invite-accountant` (D2) is wired by MUT-609.

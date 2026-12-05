@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { answerMoment, postEvents, recordNotSeen, recordShown, resetLedgerOutbox } from '../momentLedger';
+import { answerMoment, postEvents, recordNotSeen, recordShown, resetLedgerOutbox, undoMoment } from '../momentLedger';
 import { tabMomentUsed } from '../momentSession';
 import { useMomentStore, type ChosenMoment } from '../momentStore';
 
@@ -95,5 +95,29 @@ describe('the portal writes the moments ledger', () => {
     expect(await postEvents([{ clientEventId: 'evt-aaaaaaaa', momentId: 'tip.scan', kind: 'shown', channel: 'portal', at: new Date().toISOString() }])).toBe(false);
     expect(await postEvents([{ clientEventId: 'evt-bbbbbbbb', momentId: 'tip.scan', kind: 'suppressed', channel: 'portal', at: new Date().toISOString() }])).toBe(true);
     expect((mocks.post.mock.calls[1]![0] as Array<{ clientEventId: string }>).map((e) => e.clientEventId)).toEqual(['evt-aaaaaaaa', 'evt-bbbbbbbb']);
+  });
+});
+
+/** MUT-1248 (plan §1.8): Fewer like this and its Undo. */
+describe('Fewer like this and Undo', () => {
+  it('fewer_like_this is an answer like any other: shown first, then the answer, counted, the moment over', async () => {
+    useMomentStore.getState().choose(tip());
+    expect(await answerMoment('tip.scan', 'fewer_like_this', { keepOnFailure: true })).toBe('done');
+    expect(sent().map((e) => [e.kind, e.answer])).toEqual([['shown', undefined], ['answered', 'fewer_like_this']]);
+    expect(mocks.answered).toHaveBeenCalledWith('tip.scan', 'fewer_like_this');
+    expect(useMomentStore.getState().chosen).toBeNull();
+  });
+
+  it('a failed fewer_like_this keeps the moment up (so the tip stays and the person can try again)', async () => {
+    useMomentStore.getState().choose(tip());
+    mocks.post.mockRejectedValue(new Error('offline'));
+    expect(await answerMoment('tip.scan', 'fewer_like_this', { keepOnFailure: true })).toBe('failed');
+    expect(useMomentStore.getState().chosen?.moment.id).toBe('tip.scan');
+  });
+
+  it('undo writes one answered row for that moment on the portal channel with the slot it was asked in, and is counted', async () => {
+    expect(await undoMoment('tip.scan', 'after_save')).toBe(true);
+    expect(sent()).toEqual([expect.objectContaining({ momentId: 'tip.scan', kind: 'answered', answer: 'undo', channel: 'portal', meta: { slot: 'after_save' } })]);
+    expect(mocks.answered).toHaveBeenCalledWith('tip.scan', 'undo');
   });
 });

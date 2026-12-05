@@ -400,3 +400,39 @@ test('You › Notifications: the Daily check-in group has the email switch, the 
   });
 });
 
+
+test('You › Notifications: Tips is a four-part level, a level set on the phone shows here, a press saves it, and it keeps after a reload', { tag: '@portal.you.tips-level' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: {}, reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' }, tipsLevel: 'fewer' } });
+  const tips = () => page.getByRole('radiogroup', { name: 'Tips' });
+
+  await step('Open You › Notifications with the level already Fewer (set on the phone)', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you`);
+    await openYou(page, 'notifications');
+    await expect(tips().getByRole('radio')).toHaveText(['More', 'Normal', 'Fewer', 'Off']);
+    await expect(tips().getByRole('radio', { name: 'Fewer' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: 'Tips' })).toHaveCount(0);
+  });
+
+  await step('Choose Off: it applies at once and sends only the level', async () => {
+    await tips().getByRole('radio', { name: 'Off' }).click();
+    await expect(tips().getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
+    expect(api.calls('PUT', /^\/v1\/me\/reminders$/).map((c) => c.body)).toEqual([{ tipsLevel: 'off' }]);
+  });
+
+  await step('Reload: it is still Off; arrow keys move the choice from there', async () => {
+    await page.reload();
+    await expect(tips().getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
+    await tips().getByRole('radio', { name: 'Off' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tips().getByRole('radio', { name: 'Fewer' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('Open it at 375 px and in Arabic: the four labels stay readable, no horizontal scroll', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expectNoHorizontalOverflow(page);
+    await api.open(page, `/p/${OFFICE_A}/you`, 'ar');
+    await openYou(page, 'notifications');
+    await expect(page.getByRole('radiogroup', { name: 'نصائح' }).getByRole('radio')).toHaveText(['أكثر', 'عادي', 'أقل', 'إيقاف']);
+    await expectNoHorizontalOverflow(page);
+  });
+});

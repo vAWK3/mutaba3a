@@ -5643,7 +5643,13 @@
         "turnOn": "شغّلها",
         "offline": "غير متصل",
         "saveFailed": "تعذّر الحفظ. حاول مرة أخرى.",
-        "tips": "نصائح"
+        "tips": "نصائح",
+        "tipsLevel": {
+          "more": "أكثر",
+          "normal": "عادي",
+          "fewer": "أقل",
+          "off": "إيقاف"
+        }
       }
     },
     "rhythm": {
@@ -5879,7 +5885,11 @@
       "invoicing": {
         "title": "أصدر أول فاتورة",
         "body": "الفوترة جاهزة لديك"
-      }
+      },
+      "fewerLikeThis": "أقل من هذا النوع",
+      "fewerDone": "أقل من هذا النوع من الآن",
+      "undo": "تراجع",
+      "close": "إغلاق"
     },
     "mailCategory": {
       "offAsk": "إيقاف «{kind}»؟",

@@ -241,3 +241,102 @@ test('Not now hides the check-in offer; it is not asked for at all when it is no
   });
 });
 
+
+/**
+ * MUT-1248 (epic MUT-1222, "Inside the pause"): the tip as a card right after a save, the grown notice on idle Home, Fewer
+ * like this with its Undo, and Tips Off. The server's choosing and budget are route-tested; this is what the portal draws.
+ * Five expenses without a receipt make the scan tip due.
+ */
+const TIP = 'Keep the receipt with the expense';
+/** Past the idle wait (1.5 s) and the second a tip must be on screen (1 s). */
+const SETTLE_MS = 3000;
+const tipWorld = (seed: Partial<FakeApiSeed> = {}) =>
+  world({ moments: true, featurePrompt: { guideId: null }, expenses: [1, 2, 3, 4, 5].map((n) => expense(n, { amount: `${n * 10}.00`, occurredOn: '2026-11-01' })), ...seed });
+
+test('Save an expense: the scan tip arrives as a card after Done, not a dialog, never closes by itself, and Esc from inside closes it', { tag: '@portal.home.moment-slot' }, async ({ page, step }) => {
+  const api = tipWorld({ tipSlot: 'after_save' });
+  const card = page.getByRole('region', { name: TIP });
+
+  await step('Open Home, then Spent through the pill, and choose Record expense', async () => {
+    await api.open(page, HOME);
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Spent' }).click();
+    await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
+  });
+
+  await step('Fill an amount and a category, then save', async () => {
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
+    await drawer.getByPlaceholder('0.00').fill('12.50');
+    await drawer.getByLabel('Category').selectOption({ label: 'Food' });
+    await drawer.getByRole('button', { name: 'Save' }).click();
+  });
+
+  await step('After Done the card rises at the bottom: art, title, body, Not now, Fewer like this and a close button; no dialog', async () => {
+    await expect(card).toBeVisible({ timeout: 10_000 });
+    await expect(card).toContainText('Scan reads the amount and date from a photo');
+    await expect(card.getByRole('button', { name: 'Not now' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Fewer like this' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Close' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(card).not.toContainText('Undo');
+  });
+
+  await step('It is counted shown after a second, and it is still there seconds later', async () => {
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'tip.scan' && e.kind === 'shown').length).toBe(1);
+    expect(api.momentEvents.find((e) => e.kind === 'shown')).toMatchObject({ meta: { slot: 'after_save' } });
+    await page.waitForTimeout(SETTLE_MS);
+    await expect(card).toBeVisible();
+  });
+
+  await step('Esc outside the card does nothing; Esc from a card button closes it unanswered', async () => {
+    await page.keyboard.press('Escape');
+    await expect(card).toBeVisible();
+    await card.getByRole('button', { name: 'Not now' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    await expect.poll(() => api.momentEvents.filter((e) => e.kind === 'answered').map((e) => e.answer)).toEqual(['ignored']);
+  });
+});
+
+test('Fewer like this on Home’s tip: it closes with no dialog, a toast offers Undo, and Undo brings the tip back', { tag: '@portal.home.moment-fewer-like-this' }, async ({ page, step }) => {
+  const api = tipWorld();
+  const notice = page.getByRole('region', { name: TIP });
+
+  await step('Open Home: the tip is a notice with art, a line, Show me how is absent without a guide, Not now and Fewer like this', async () => {
+    await api.open(page, HOME);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('Scan reads the amount and date from a photo');
+    await expect(notice.getByRole('button', { name: 'Fewer like this' })).toBeVisible();
+  });
+
+  await step('Press Fewer like this: the notice closes, nothing asks to confirm, and a toast offers Undo', async () => {
+    await notice.getByRole('button', { name: 'Fewer like this' }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('toast-live')).toContainText('Fewer like this from now on');
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect.poll(() => api.momentEvents.filter((e) => e.kind === 'answered').map((e) => e.answer)).toEqual(['fewer_like_this']);
+  });
+
+  await step('Press Undo: the answer is taken back', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.momentEvents.filter((e) => e.kind === 'answered').map((e) => e.answer)).toEqual(['fewer_like_this', 'undo']);
+  });
+});
+
+test('Tips Off: no tip shows, and an ask that is not a tip (the usage consent) still does', { tag: '@portal.home.moment-tips-off' }, async ({ page, step }) => {
+  const api = tipWorld({ usageConsent: {}, reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' }, tipsLevel: 'off' } });
+
+  await step('Open Home with the tip due and Tips set to Off: the usage ask shows', async () => {
+    await api.open(page, HOME);
+    await expect(page.getByRole('complementary', { name: 'Share usage counts?' })).toBeVisible();
+  });
+
+  await step("Answer Don't share and wait: no tip follows", async () => {
+    await page.getByRole('complementary', { name: 'Share usage counts?' }).getByRole('button', { name: "Don't share" }).click();
+    await expect(page.getByRole('complementary', { name: 'Share usage counts?' })).toHaveCount(0);
+    await page.waitForTimeout(SETTLE_MS);
+    await expect(page.getByRole('region', { name: TIP })).toHaveCount(0);
+    expect(api.momentEvents.filter((e) => e.momentId === 'tip.scan')).toEqual([]);
+  });
+});

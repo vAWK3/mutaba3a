@@ -65,6 +65,8 @@
 | Component | Path | Use |
 |---|---|---|
 | `SaveMomentHost` / `presentSaveMoment` | `src/hosted/components/SaveMoment/` | The portal's full-screen save confirmation (art, "[amount] for [profile] as [type]", 6 s Undo, Confirm, Done). A drawer calls `useHeldCreate()(request)` instead of awaiting its create; resolves `saved` or `undone`. Expense and income only; `registerAfterSave` is the `after_save` slot (MUT-1226). |
+| `TipNotice` / `TipSaveCardHost` | `src/hosted/moments/TipCard.tsx` | MUT-1248: the arbiter's tip, drawn from one body two ways: Home's grown notice (idle slot) and the card after a save (after_save slot, bottom inline-start, shell, after `main`). Art, title, body, Show me how, Not now, Fewer like this (+ ✕ on the card); settle height motion; never takes focus. |
+| `useTipAnswers` | `src/hosted/moments/useTipAnswers.ts` | MUT-1248: a tip's answers through the moments ledger; Fewer like this closes it and offers a 5 s Undo toast (`undoMoment`). |
 | `HeldCreate` | `.../SaveMoment/heldCreate.ts` | A request sent once on Confirm / timeout, never after Undo, by keepalive on `pagehide`. |
 
 ## Signup and Home (MUT-788)

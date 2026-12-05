@@ -43,6 +43,13 @@ describe('renderableNow: each ask’s own rule, then the page', () => {
     expect(candidatesOf(renderableNow(facts({ checkinOfferDue: true, homeView: 'in-out' })))).toEqual([]);
   });
 
+  it('MUT-1248: after a save the tip can draw on any page (it is a card over the page); idle it is Home’s only', () => {
+    expect([...renderableNow(facts({ onHome: false }))]).toEqual([]);
+    expect([...renderableNow(facts({ onHome: false }), { afterSave: true })]).toEqual(['tip.scan']);
+    expect([...renderableNow(facts({ onHome: false, drawerOpen: true }), { afterSave: true })]).toEqual([]);
+    expect([...renderableNow(facts({ onHome: false, drawerOpen: true }), { afterSave: true, ignoreDrawer: true })]).toEqual(['tip.scan']);
+  });
+
   it('an open drawer hides the in-page asks and the celebration; the usage ask is its own sheet, so it only needs its own rule', () => {
     const open = renderableNow(facts({ drawerOpen: true, passkeyDue: true, pilotQueued: true, usageAsk: true, trialWelcomeDue: true }));
     expect([...open].sort()).toEqual(['consent.usage_analytics']);

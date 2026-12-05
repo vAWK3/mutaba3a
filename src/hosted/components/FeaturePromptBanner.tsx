@@ -4,9 +4,8 @@ import { isGuideId } from '../../content/guides';
 import { useT } from '../../lib/i18n/core';
 import { trackPrompt } from '../analytics/portalAnalytics';
 import { useAnswerFeaturePrompt, useFeaturePrompt } from '../data/featurePromptQueries';
-import { useChosenMoment, useMomentGate, useMomentRendered, useMomentsOn } from '../moments/momentGate';
-import { answerMoment } from '../moments/momentLedger';
-import { tipIdOf } from '../moments/portalMoments';
+import { useMomentsOn } from '../moments/momentGate';
+import { TipNotice } from '../moments/TipCard';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 
 /**
@@ -20,25 +19,18 @@ import { useAccountDrawers } from '../shell/AccountDrawers';
 export function FeaturePromptBanner() {
   const arbiter = useMomentsOn();
   const query = useFeaturePrompt();
-  const tip = useChosenMoment((moment) => tipIdOf(moment.source) !== null);
-  const open = useMomentGate(tip?.id ?? '');
-  if (arbiter) {
-    const id = tip ? tipIdOf(tip.source) : null;
-    return tip && id && open ? <Banner id={id} promptKey={tip.source.key ?? ''} guideId={tip.payload.guideId ?? null} momentId={tip.id} /> : null;
-  }
+  // MUT-1248: with the arbiter on, the idle tip is the grown notice (art, body, Fewer like this); the tip after a save is the
+  // card in the shell. Flag off: the banner below, exactly as before.
+  if (arbiter) return <TipNotice />;
   const prompt = query.data?.prompt;
-  return prompt ? <Banner id={prompt.id} promptKey={prompt.key} guideId={prompt.guideId} momentId={null} /> : null;
+  return prompt ? <Banner id={prompt.id} promptKey={prompt.key} guideId={prompt.guideId} /> : null;
 }
 
-function Banner({ id, promptKey, guideId, momentId }: { id: string; promptKey: string; guideId: string | null; momentId: string | null }) {
+function Banner({ id, promptKey, guideId }: { id: string; promptKey: string; guideId: string | null }) {
   const t = useT();
   const { openGuide } = useAccountDrawers();
   const answer = useAnswerFeaturePrompt();
-  useMomentRendered(momentId ?? '', momentId !== null);
-  const respond = (value: 'accept' | 'stop') => {
-    if (momentId === null) answer.mutate({ key: promptKey, answer: value });
-    else void answerMoment(momentId, value);
-  };
+  const respond = (value: 'accept' | 'stop') => answer.mutate({ key: promptKey, answer: value });
   const shown = useRef<string | null>(null);
   useEffect(() => {
     if (shown.current === id) return;

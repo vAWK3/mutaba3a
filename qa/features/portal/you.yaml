@@ -175,6 +175,25 @@ features:
       - The Email group's fourth row reads Product news, Once a month, on
       - Each switch sends its own change ({ category productNews }) and the state survives the reload; an off row reads Unsubscribed
       - The page asks first, then says Turned off: Product news
+  # MUT-1248 (epic MUT-1222): the Tips switch became a four-part level, the same value the phone reads and writes.
+  - id: tips-level
+    title: You › Notifications' Tips is a More / Normal / Fewer / Off level; a level set on the phone shows here, a press saves it and it keeps after a reload
+    tier: secondary
+    tickets: [MUT-1248]
+    paths:
+      - src/hosted/components/PhoneRemindersGroup.tsx
+      - src/hosted/data/periodStatusQueries.ts
+      - src/components/ui/SegmentedControl.tsx
+      - src/hosted/pages/you/YouNotifications.tsx
+      - server/src/reminders/prefs.ts
+    steps:
+      - Open You › Notifications with the level already Fewer
+      - Choose Off, then reload, then press the left arrow
+      - Open it at 375 px and in Arabic
+    expect:
+      - Tips is a four-part control (More, Normal, Fewer, Off) with Fewer chosen, and no Tips switch
+      - Off applies at once and sends only tipsLevel; after the reload it is still Off, and the left arrow moves the choice to Fewer
+      - The four labels read in Arabic (أكثر عادي أقل إيقاف), right to left, with no horizontal scroll at 375 px
   - id: mail-off-category
     title: A reminder mail's mail-off page asks first, turns that category off, confirms what was turned off and offers to turn it back on
     tier: secondary
