@@ -1,0 +1,23 @@
+{
+  "id": "share-your-partner-link",
+  "surfaces": ["portal"],
+  "title": { "ar": "رابط الشراكة", "en": "Share your partner link" },
+  "lead": { "ar": "شريك «متابعة» المعتمد يشارك رابطه ويتابع من سجّل عبره.", "en": "An approved MTB3A partner shares their link and sees who signed up through it." },
+  "hero": "guide-partner-hero",
+  "steps": [
+    {
+      "text": { "ar": "افتح «دفاتر العملاء» ثم تبويب «الشراكة».", "en": "Open Client books, then the Partner tab." },
+      "scene": "guide-partner-1"
+    },
+    {
+      "text": { "ar": "اقرأ «شروط الشراكة» واضغط «أوافق على الشروط».", "en": "Read the Partner terms and press I accept the terms." },
+      "scene": "guide-partner-2"
+    },
+    {
+      "text": { "ar": "شارك «رابطك»: «نسخ الرابط»، أو «رمز QR»، أو «مشاركة»، أو «نسخ الرسالة».", "en": "Share Your link: Copy link, QR code, Share or Copy message." },
+      "scene": "guide-partner-3"
+    }
+  ],
+  "note": { "ar": "يعرض الجدول كل عميل وحالته: سجّل، في التجربة، يدفع، أو توقّف.", "en": "The table lists each client and their status: Signed up, In trial, Paying or Stopped." },
+  "ifStuck": { "ar": "إن لم يظهر تبويب «الشراكة» فحسابك غير معتمد شريكًا بعد. وإن ظهرت «شروط محدَّثة» فاقبلها لتتابع.", "en": "If there is no Partner tab, your account is not an approved partner yet. If it says Updated terms, accept them to carry on." }
+}
