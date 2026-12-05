@@ -80,7 +80,8 @@ export function prismaProductNews(db: () => PrismaClient): ProductNewsRepository
 
     recipientsPage: async ({ after, limit }) => {
       const rows = await db().user.findMany({
-        where: { status: 'ACTIVE', closeRequestedAt: null, ...(after ? { id: { gt: after } } : {}) },
+        // The mail is for owners: an accountant (an accepted grant, ended or not, or an approved provisioner) has their own news.
+        where: { status: 'ACTIVE', closeRequestedAt: null, accountantGrants: { none: {} }, accountantProvisioningEnabledAt: null, ...(after ? { id: { gt: after } } : {}) },
         select: { id: true, email: true, locale: true, mailPrefs: true },
         orderBy: { id: 'asc' },
         take: limit,
