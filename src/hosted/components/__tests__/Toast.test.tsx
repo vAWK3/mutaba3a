@@ -217,4 +217,31 @@ describe('Toast drain bar (MUT-665, motion-statement-link)', () => {
       expect(screen.getByTestId('toast-live')).toBeEmptyDOMElement();
     });
   });
+
+  /** MUT-1248: the tips' Fewer like this Undo lasts 5 s, held while hovered or focused like the others. */
+  describe('a toast with its own duration', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('goes at its own ms, not 6 s', () => {
+      function Own() {
+        const show = useToast();
+        return (
+          <button type="button" onClick={() => show('Fewer like this from now on', { tone: 'info', ms: 5000, action: { label: 'Undo', onAction: () => {} } })}>
+            go
+          </button>
+        );
+      }
+      render(
+        <ToastProvider>
+          <Own />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'go' }));
+      act(() => vi.advanceTimersByTime(4999));
+      expect(screen.getByTestId('toast-live')).toHaveTextContent('Fewer like this from now on');
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId('toast-live')).toBeEmptyDOMElement();
+    });
+  });
 });

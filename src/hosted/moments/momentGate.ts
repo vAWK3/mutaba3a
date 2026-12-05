@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect } from 'react';
-import { useMomentStore, type NextMoment } from './momentStore';
+import { useMomentStore, type ChosenMoment, type NextMoment } from './momentStore';
 import { portalMomentOf } from './portalMoments';
 
 /**
@@ -32,6 +32,11 @@ export function useChosenMoment(id: string | ((candidate: NextMoment) => boolean
   const chosen = useMomentStore((state) => state.chosen?.moment ?? null);
   if (!chosen) return null;
   return (typeof id === 'string' ? chosen.id === id : id(chosen)) ? chosen : null;
+}
+
+/** The slot the chosen moment was asked in (`after_save` draws the card over the page, `idle` the Home notice), or null. */
+export function useChosenSlot(): ChosenMoment['slot'] | null {
+  return useMomentStore((state) => state.chosen?.slot ?? null);
 }
 
 /** A component says it is drawing the moment `id` now: "fully on screen" starts counting. */

@@ -5215,7 +5215,13 @@
         "turnOn": "Turn on",
         "offline": "Offline",
         "saveFailed": "Couldn’t save. Try again.",
-        "tips": "Tips"
+        "tips": "Tips",
+        "tipsLevel": {
+          "more": "More",
+          "normal": "Normal",
+          "fewer": "Fewer",
+          "off": "Off"
+        }
       }
     },
     "rhythm": {
@@ -5427,7 +5433,11 @@
       "invoicing": {
         "title": "Issue your first invoice",
         "body": "Invoicing is set up and ready"
-      }
+      },
+      "fewerLikeThis": "Fewer like this",
+      "fewerDone": "Fewer like this from now on",
+      "undo": "Undo",
+      "close": "Close"
     },
     "mailCategory": {
       "offAsk": "Turn off “{kind}”?",

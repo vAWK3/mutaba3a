@@ -21,6 +21,7 @@ import { ProfileDrawers } from './ProfileDrawers';
 import { TrialWelcomeOpener } from './TrialWelcomeOpener';
 import { PilotWelcomeOpener } from './PilotWelcomeOpener';
 import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
+import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
 import { YouIsland } from './YouIsland';
 import { backOf, sectionOf } from './youRoutes';
@@ -163,6 +164,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {!local && <PilotMilestones />}
       {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
       <SaveMomentHost />
+      {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}
+      <TipSaveCardHost />
     </div>
   );
 }
