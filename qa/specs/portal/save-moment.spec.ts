@@ -154,7 +154,7 @@ test('In Arabic the confirmation reads right to left, in Arabic, and its fill dr
     await expect(moment.getByTestId('save-moment-confirm')).toHaveText('تأكيد');
     const anchored = await moment.locator('.sm-drain').evaluate((el) => {
       const origin = getComputedStyle(el).transformOrigin.split(' ')[0] ?? '';
-      return Math.abs(parseFloat(origin) - el.getBoundingClientRect().width) < 2 || origin === '100%';
+      return Math.abs(parseFloat(origin) - (el as HTMLElement).offsetWidth) < 2 || origin === '100%';
     });
     expect(anchored).toBe(true);
   });
