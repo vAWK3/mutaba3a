@@ -7,6 +7,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
+import { hasFeature } from '../features.js';
 import { assertScanRoomFor, scanLimitError } from '../expenses/receipts-compose.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
@@ -92,6 +93,11 @@ export interface IncomeInvoiceRouteOptions {
   urlTtlSeconds: number;
   /** MUT-389: the receipts library is on here; move-to-receipts answers 404 otherwise. */
   receiptsLibrary?: boolean;
+  /**
+   * MUT-1294 (ADR-448 decision 29, INVOICE_INBOX_FOR_ALL): everyone has the inbox. Absent or false: only a person holding
+   * the operator's `invoice_inbox` grant; anyone else gets 404, as if the routes were not mounted.
+   */
+  forAll?: boolean;
 }
 
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -218,6 +224,15 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
   const app = new OpenAPIHono<AppEnv>();
   const { storage, reader } = options;
   app.use(INCOME_INVOICE_READ_JOB_PATH, oidcAuth(options.verifier));
+  if (!options.forAll) {
+    // Read on every request, never cached, so a revoke closes the inbox on the next one (MUT-433 D6). The read job is not a person's.
+    const grantOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
+      if (!(await hasFeature(store, sessionAuth(c).user.id, 'invoice_inbox'))) throw new ApiError('NOT_FOUND', 'Not found');
+      await next();
+    };
+    app.use('/v1/income-invoices', grantOnly);
+    app.use('/v1/income-invoices/*', grantOnly);
+  }
 
   const gate = (c: Context<AppEnv>, write: boolean): Organization => invoiceInboxProfileOf(c, write);
 

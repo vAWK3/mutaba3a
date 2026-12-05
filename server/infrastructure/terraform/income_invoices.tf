@@ -10,7 +10,11 @@
 locals {
   invoice_inbox_enabled = local.ocr_enabled && var.invoice_inbox_enabled
   invoice_read_path     = "/jobs/v1/income-invoices/read"
-  invoice_inbox_api_env = local.invoice_inbox_enabled ? { INVOICE_INBOX = "true" } : { INVOICE_INBOX = "false" }
+  # MUT-1294: off for_all, the operator's per-person `invoice_inbox` grant opens the inbox (INVOICE_INBOX_FOR_ALL unset).
+  invoice_inbox_api_env = local.invoice_inbox_enabled ? merge(
+    { INVOICE_INBOX = "true" },
+    var.invoice_inbox_for_all ? { INVOICE_INBOX_FOR_ALL = "true" } : {}
+  ) : { INVOICE_INBOX = "false" }
 }
 
 resource "google_cloud_scheduler_job" "invoice_read_sweep" {

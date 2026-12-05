@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Amazon and eBay order emails: per-shop rules from real mail (MUT-1074, API 1.307.0-mut1074) — TESTED
+**Why:** the first real shop emails (Basel's, anonymised) showed the generic reader fills no total, no date and a wrong vendor, and that an eBay "order update: shipped" mail classified as an order and would have filed as a receipt.
+- Server: `receipts/extract/shops/index.ts` (`readShopOrder`: a table per shop, one matcher; Amazon `Order Total` / `Order #`, eBay `Total charged to x -NNNN` / `Order number`; two different orders or two different totals read nothing); `readBody(original, body, dateOn)` tries schema.org markup, then the shop's rules, and uses the email's own date (profile day) as the order date; `classify.ts` reads "is being shipped" as shipping, so eBay order updates file nothing (`NOT_A_PURCHASE`).
+- Branch brought up to date: merged `mac-main` (402 commits); suggestion sources keep `fingerprint` (MUT-1078) and `rules`; openapi and `schema.d.ts` regenerated.
+- Tests: `email/inbound/__tests__/shop-orders.test.ts` (fixtures in `__tests__/fixtures/shop-mail/`), and three end-to-end cases through dev-inbound in `routes-receipt-email-inbound.test.ts`.
+- Not built: SHEIN, AliExpress, ASOS, Next (no samples yet), Amazon shipped/delivered/refund and eBay refund samples, Arabic and Hebrew mail, the 90% accuracy gate, the WeasyPrint renderer, the AI fallback.
+- Release-QA: no catalog feature watches these server files and there is no new screen (the arrivals row is MUT-1076), so no flow re-recorded.
+
 ---
 
 ## 2026-12-06 — Books check: sure matches without a vendor; a statement filed onto several payments is not a copy (MUT-1306, epic MUT-1055) — TESTED (books-check unit + route suites; read-only rerun on 5 real profiles, outside the repo)
@@ -24,6 +32,11 @@
 - API 1.307.0-mut1219 (1.306.0 is MUT-509's on its branch); OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
 
+## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED
+**Why:** AliExpress, Amazon, SHEIN, ASOS, eBay and Next put the total only in the HTML body (epic MUT-1067).
+- Server: `email/inbound/classify.ts` (shop from the original sender; kind in en, ar, he); `receipts/extract/schema-order.ts` (JSON-LD `Order`: total, currency, date, vendor, order number; two orders = marked, never read); body-only mail suggests those fields with source `rules`; a known shop's shipping, delivery or cancellation email files nothing (`NOT_A_PURCHASE`); the same shop and order number files once per profile (`inbound_emails.shop` / `orderRefHash`, `orderSeen`); a refund keeps its amount empty.
+- Not built (needs the real, anonymised emails of MUT-1068, or its own story): per-shop rules and the 90% accuracy gate, the WeasyPrint renderer in the OCR sidecar, the AI text variant (`source = email_body`), "File anyway".
+- Tests: `email/inbound/__tests__/body-read.test.ts`.
 ## 2026-12-06 — Guides: rollout plan, live-guide wording, phone surfaces, Arabic polish (MUT-672, MUT-677) — TESTED (`src/content` 65 tests)
 **Why:** Basel wants features introduced one by one on a plan, on the portal and the phone. The engine ships guides by merge, so the plan is gate-based (copy deck MUT-673, art, feature live on the surface, Hebrew MUT-689).
 - `.claude/designs/guides-and-help/guide-rollout-plan.md` (new): gates A to D, 12 guides with phone decisions, order of work.
@@ -61,6 +74,14 @@
 - Not covered by a test: the Postgres filter (the `test:db` suite has no product-news contract); its `none: {}` relation filter type-checks.
 
 ---
+
+## 2026-12-06 — The invoice inbox opens per person from the operator console (epic MUT-1294, ADR-448 decision 29, API 1.309.0-mut1294) — TESTED (income-invoice route tests incl. 5 grant tests, user-features and operator account tests, server tsc, eslint, openapi:check, terraform test invoice_inbox_for_all)
+**Why:** Basel asked to turn the inbox on per person as operator instead of only for everyone by env.
+- New operator feature `invoice_inbox` (`server/src/features.ts`): Operator › account › Features lists it (labels en, ar, he).
+- With `INVOICE_INBOX` on, `/v1/me` names `invoice_inbox` only for a granted owner of a Business profile, and `/v1/income-invoices/**` answers 404 to anyone not granted. `INVOICE_INBOX_FOR_ALL=true` skips the grant (config, `AppEnv.invoiceInbox`: `off` | `granted` | `all`).
+- Terraform: variable `invoice_inbox_for_all` (default false) sets `INVOICE_INBOX_FOR_ALL=true` only while the inbox is on; `tests/invoice_inbox_for_all.tftest.hcl`.
+- Phone QA's `qa/scripts/local-api.sh` (Flutter) sets `INVOICE_INBOX_FOR_ALL=true`.
+- Files: `server/src/{features,config,index,app,app-shell}.ts`, `server/src/auth/middleware.ts`, `server/src/routes/{me,income-invoices}.ts`, route tests, `server/infrastructure/terraform/{income_invoices,variables}.tf`, `src/hosted/i18n/{en,ar,he}.json`.
 
 ## 2026-12-06 — Income › Invoices in the portal (MUT-509, epic MUT-1294) — TESTED (vitest: inbox rules, queries, uploads, the page, sheet, drawer, approve checked, MUT-647 column; tsc, eslint; release-QA specs written, not recorded)
 **Why:** a business that issues invoices in its POS or ERP drops the copies on Income › Invoices, reviews them in a sheet or one at a time beside the original, and approves them into Owed or Received. Plan `.claude/designs/mut-509-invoices-portal.md` (approved 2026-12-05).

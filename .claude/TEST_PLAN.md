@@ -5765,6 +5765,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Added in slice 7: the job's `phase: 'ai'`, the AI sweep's partial index, and `HAS_DOCUMENT` on attach.
 - QA: with MUT-509 (portal) and MUT-510 (phone).
 - MUT-509 server additions (API 1.306.0-mut509): store contract (both stores) for a list over a status set, `duplicateOf` stored at completion, and `approvalClients`; route tests in `routes-income-invoices-approve.test.ts` ("what the portal’s and the phone’s lists read": `status=ALL` paging and what it leaves out, `matchedCustomer` by number then name and equal to approve's client, null cases, a correction moving it, one store read per page, `duplicateOf` after a reload) and in `routes-income-invoices.test.ts` (`/v1/me` `invoice_inbox`: owner and co-owner yes; personal-only, bookkeeper, accountant and switch off no).
+- The operator's `invoice_inbox` grant (ADR-448 decision 29): `routes-income-invoices.test.ts` "the operator’s invoice_inbox grant" (grant opens routes and revoke closes them, `/v1/me` only for a granted Business owner, for-all without a grant, nothing with `INVOICE_INBOX` off); exact lists in `user-features.test.ts` and `routes-operator-billing-firms.test.ts`; Terraform `tests/invoice_inbox_for_all.tftest.hcl`.
 
 ## MUT-509: Income › Invoices in the portal (2026-12-06)
 - Unit: `data/__tests__/invoiceInbox.test.ts` (rows, filters, actions, As, defaults, approve items and batches, summary, refusals, outcomes, links), `format/__tests__/minor.test.ts`, `fileHash.test.ts`, `planUsage.test.ts` (`planLimitFromDetails`), `receiptUpload.test.ts` (`putWithProgress`).
@@ -5787,3 +5788,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-1304 — the account email as a sender at intake (2026-12-06, run: memory store)
 - `routes-receipt-email-inbound.test.ts`: a forward from the sign-in email files with no sender row beforehand and leaves one `isAccountEmail` VERIFIED row; an unverified email, a person without the door (stage 2, no grant) and an address that is nobody's sign-in email stay unknown with nothing created; another account's verified sender for the address still wins.
 - Existing `routes-receipt-email.test.ts` (the screen's account-email cases) still pass through the shared helper.
+
+## MUT-1074 — shop order emails (2026-12-06)
+`email/inbound/__tests__/shop-orders.test.ts`: classifier on real Amazon and eBay mail; Amazon and eBay readers (total, currency, vendor, order number, date, hashed order ref); spoofed domain, missing total, two totals, refund. `routes-receipt-email-inbound.test.ts`: eBay confirmation files once, eBay shipped files nothing, Amazon confirmation files. Fixtures are anonymised real mail. Plan: `.claude/designs/mut-1074-shop-order-emails-tests.md`.
+

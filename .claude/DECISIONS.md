@@ -8793,6 +8793,9 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 27. **`duplicateOf`** is stored on the item when `uploads/complete` finds the same file (new nullable column, migration `20261206190000`), so a reload still shows it; older items stay null.
 28. **`invoice_inbox` in `/v1/me` features** while `INVOICE_INBOX` is on and the person owns or co-owns a profile the gate opens (decision 2). Accountants' client books never count, and a delegated token never sees it. The per-profile answer is still the gate's 403; the feature only says whether to show the inbox at all.
 
+**Amendment (MUT-1294, 2026-12-06, Basel: "Yes, add the grant"; API 1.309.0-mut1294):**
+29. **The operator opens the inbox per person.** `invoice_inbox` is an operator feature grant (`FEATURES`, Operator › account › Features). While `INVOICE_INBOX` is on, the inbox opens only for people granted it: `/v1/me` names `invoice_inbox` only for them (decision 28's owner and Business rules still apply), and every `/v1/income-invoices` route answers 404 to anyone else (the job route is untouched). `INVOICE_INBOX_FOR_ALL=true` (Terraform `invoice_inbox_for_all`, default false) opens it to every owner without the grant. With `INVOICE_INBOX` off, neither does anything. Revoking closes it on the next request; items already in the inbox stay and come back with a new grant.
+
 **Consequences:** before the AI fallback runs on invoices, Basel decides whether a new consent version is needed: the opt-in and privacy wording cover receipts only, and an invoice names the business's clients (`docs/operations/before-release.md`). Release QA for these flows is recorded with MUT-509 (portal) and MUT-510 (phone).
 
 ## MUT-609: the invite offer is a discovery moment the server decides (2026-12-05)
@@ -8832,3 +8835,12 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 4. `ENGINE_VERSION` 2. API 1.311.0-mut1306 (no shape change; the candidate's description says the new rule).
 
 **Consequences.** On the read-only rerun of 2026-12-06, profile A has 3 EXACT R5 (each checked by hand) and no R1; the other four profiles have no R5 candidates. Fixtures: `__fixtures__/exact-unknown-vendor.ts` (positive cases and the statement); the hostile set gains six unknown-vendor cases that must stay SUGGESTED, and its old same-day blank-vendor case moves to the positive fixtures (the hostile one is now two days apart).
+## ADR-449: A Shop's Order Email Is Read by That Shop's Rules, Only From Its Verified Domain; the Charged Total, the Email's Date (MUT-1074, epic MUT-1067)
+**Status:** Accepted (2026-12-06, Basel approved the brief `.claude/designs/mut-1074-shop-order-emails.md`). Extends ADR-390.
+1. Shop rules run on mail whose original sender domain is the shop's (`classify.shopOf`) and that passed the sender checks of ADR-390; the same words from another domain read nothing.
+2. Only a confirmation or payment email files. Shipping, delivery and cancellation mail of a known shop files nothing (`NOT_A_PURCHASE`, "File anyway"); a refund files with its amount empty.
+3. The total is what the shop states as charged or as the order total (eBay: item plus shipping, not the item price; Amazon: `Order Total`, order time, import fees may follow). A page with two different orders or two different totals reads nothing.
+4. The vendor is the shop's name from its table, never a line of the body; a marketplace's seller is not the vendor.
+5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
+6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
+

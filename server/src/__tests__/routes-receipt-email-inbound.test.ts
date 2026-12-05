@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import type { ResolveTxt } from '../email/inbound/auth.js';
 import { INBOUND_HEADERS, messageIdHashOf, signEnvelope } from '../email/inbound/envelope.js';
+import { htmlToText } from '../email/inbound/mime.js';
 import { inboundQuarantineKey } from '../email/inbound/outcomes.js';
 import type { MemoryLedgerStore } from '../repositories/memory.js';
 import { InlineInboundDispatcher, INBOUND_WEBHOOK_PATH } from '../routes/receipt-email-inbound.js';
@@ -379,5 +380,52 @@ describe('MUT-1073 the store\'s file transaction', () => {
 describe('MUT-1073 quarantine', () => {
   it('names the quarantine object by the id the task carries', () => {
     expect(inboundQuarantineKey('abc')).toBe('inbound/quarantine/abc.eml');
+  });
+});
+
+/**
+ * MUT-1074: a real Amazon / eBay order email (anonymised, `shop-mail/`) forwarded by a verified sender, through
+ * dev-inbound (From trusted, no DNS). Confirmations file with the shop's fields; an eBay shipping update files nothing.
+ */
+describe('MUT-1074 shop order emails', () => {
+  const SHOP_FIXTURES = join(here, '../email/inbound/__tests__/fixtures/shop-mail');
+  function forwarded(name: string): Buffer {
+    const meta = JSON.parse(readFileSync(join(SHOP_FIXTURES, `${name}.json`), 'utf8')) as { from: string; subject: string; date: string };
+    const text = htmlToText(readFileSync(join(SHOP_FIXTURES, `${name}.html`), 'utf8'));
+    return Buffer.from(
+      ['From: Alice <alice@gmail.com>', 'To: receipts@mtb3a.cloud', `Subject: Fwd: ${meta.subject}`, 'Date: Tue, 1 Dec 2026 09:00:00 +0200', `Message-ID: <${randomUUID()}@x>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', '', '---------- Forwarded message ---------', `From: ${meta.from}`, `Date: ${meta.date}`, `Subject: ${meta.subject}`, 'To: Alice <alice@gmail.com>', '', text].join('\r\n'),
+    );
+  }
+  const devInbound = (h: Harness, raw: Buffer) => h.app.request('/admin/v1/dev-inbound?from=alice%40gmail.com', { method: 'POST', headers: { ...ADMIN, 'content-type': 'message/rfc822' }, body: raw });
+
+  it('an eBay order confirmation files with the charged total, eBay as vendor and its order number; the same order again files once', async () => {
+    const { h, store } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    expect((await devInbound(h, forwarded('ebay-ordered-en-1'))).status).toBe(200);
+    const [receipt] = [...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL') as Array<{ suggested?: { totalMinor?: { value: string }; vendorName?: { value: string }; documentNumber?: { value: string } } }>;
+    expect(receipt?.suggested?.totalMinor?.value).toBe('4441');
+    expect(receipt?.suggested?.vendorName?.value).toBe('eBay');
+    expect(receipt?.suggested?.documentNumber?.value).toBe('27-00001-00001');
+    await devInbound(h, forwarded('ebay-ordered-en-1'));
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+  });
+
+  it('an eBay order update (shipped) files nothing and shows as not a purchase', async () => {
+    const { h, store } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    await devInbound(h, forwarded('ebay-shipped-en-1'));
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect((await arrivals(h, p.token)).map((a) => a.outcome)).toEqual(['not_a_purchase']);
+  });
+
+  it('an Amazon order confirmation files with the order total and Amazon as vendor', async () => {
+    const { h, store } = setup();
+    const p = await signedIn(h);
+    await verifiedSender(h, p, 'alice@gmail.com');
+    await devInbound(h, forwarded('amazon-ordered-en-1'));
+    const [receipt] = [...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL') as Array<{ suggested?: { totalMinor?: { value: string }; vendorName?: { value: string }; currency?: { value: string } } }>;
+    expect(receipt?.suggested).toMatchObject({ totalMinor: { value: '6936' }, vendorName: { value: 'Amazon' }, currency: { value: 'USD' } });
   });
 });

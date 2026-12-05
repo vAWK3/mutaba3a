@@ -3066,3 +3066,7 @@ When a record is created by the save that uses it (an invoice approval creates i
 
 ## One allowance for every scan upload (MUT-509)
 `useScanAllowance<T>` holds the Starter cap and the gift for any upload that spends scans (receipts, the invoice inbox): `admit` before sending, `refuse` with what the server held back, `continueWithGift` sends those again. A caller keeps its own orchestration (per file for receipts; start in chunks, PUT three at a time, complete per chunk for the inbox).
+
+## Per-shop rule table for an order email (MUT-1074)
+`SHOP_RULES` in `receipts/extract/shops/index.ts`: per shop a vendor name and the regexes for its order total and order number; `readShopOrder(shop, text)` is the one matcher (every occurrence must agree, two orders read nothing). Keywords for kinds live in `email/inbound/classify.ts`. A new shop adds data, not code, and arrives with anonymised real fixtures under `email/inbound/__tests__/fixtures/shop-mail/`.
+

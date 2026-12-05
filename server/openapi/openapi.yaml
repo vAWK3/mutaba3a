@@ -12484,6 +12484,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12507,6 +12508,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12530,6 +12532,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12553,6 +12556,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12577,6 +12581,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12601,6 +12606,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12625,6 +12631,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12649,6 +12656,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12673,6 +12681,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12696,6 +12705,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12719,6 +12729,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12742,6 +12753,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12766,6 +12778,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12790,6 +12803,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -21086,6 +21100,54 @@ components:
                 - amount
                 - currency
                 - vendor
+            rules:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
           required:
             - qr
             - pdf-text
@@ -21093,6 +21155,7 @@ components:
             - vendor
             - ai
             - fingerprint
+            - rules
           description: "MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009)."
         recheck:
           type: object

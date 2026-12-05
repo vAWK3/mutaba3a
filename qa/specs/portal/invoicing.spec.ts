@@ -430,14 +430,14 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(page.getByTestId(`external-badge-${paid.id}`)).toBeVisible();
   });
 
-  await step('Remove it: the Received offers Attach again; in Arabic the Owed reads "صادرة من جهة أخرى"', async () => {
+  await step('Remove it: the Received offers Attach again; in Arabic the Owed reads "الفاتورة 3382"', async () => {
     await page.getByTestId(`external-badge-${paid.id}`).click();
     await attached.getByTestId('external-remove').click();
     await expect(page.getByTestId(`external-attach-${paid.id}`)).toBeVisible();
     expect(api.last('DELETE', /^\/v1\/issuing\/external-invoices\//)).toBeTruthy();
     await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByTestId(`external-badge-${owed.id}`)).toHaveText('صادرة من جهة أخرى');
+    await expect(page.getByTestId(`external-badge-${owed.id}`)).toHaveText('الفاتورة 3382');
     await expectNoHorizontalOverflow(page);
   });
 });
