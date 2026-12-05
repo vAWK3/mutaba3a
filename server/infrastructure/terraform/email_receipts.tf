@@ -1,6 +1,6 @@
 # MUT-1080 (epic MUT-1067, ADR-390): receipts by email.
 #
-#   receipts@inbox.<apex> ──► Cloudflare Email Routing ──► Worker inbound-mail.js (frontdoor/worker; deployed by hand, see
+#   receipts@mtb3a.cloud ──► Cloudflare Email Routing ──► Worker inbound-mail.js (frontdoor/worker; deployed by hand, see
 #                       docs/operations/before-release.md MUT-1080) ──► POST <api>/v1/email/inbound, HMAC-signed with
 #                       INBOUND_HMAC_SECRET ──► stored, then filed by a Cloud Task on READ_QUEUE (receipt_ocr.tf)
 #   Cloud Scheduler receipt-email-maintenance, daily 00:10 Jerusalem ──► POST <api>/jobs/v1/receipt-email/maintenance

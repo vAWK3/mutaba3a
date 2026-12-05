@@ -1,10 +1,10 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com; spf=pass smtp.mailfrom=google.com; dmarc=pass header.from=google.com
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=mut1088; t=1764633600; h=from:to:subject:date:message-id; bh=OMOAiQj4pf52xBtkW5E+iM9Vhsn6svh65XzcwJCxEBk=; b=ftss/rKNpWb4B1v15ElUwv+sIZQn9p84mf5XPQhymOqaeaZr3z/uIS8XXgLZjvUSGojDZTrwI9JLTako9dlBD21MKuNY3O5YwbkHSTyEkHSJlBqEB3BuBhNtZaM6Zg4rc11FqgtGrahyD5t7NMnj39XLWZi0503hi3lsGN5ld/9WcuOQih7oRAkgwGDUbmxOrp1C2mISF2gYHXHIyuqxL4VSHd6vXvEfwr7lRGQM2T65YpmWc02WXeYLxCx2A+a2pvqlDAlEXCQSDBD4wBM+MuuOsO2nnToKA3sdfo4TVl/cO9rOO//xsBcUbE64bdNYwc2T637fUuJSAx7PP3KQjw==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=mut1088; t=1764633600; h=from:to:subject:date:message-id; bh=OMOAiQj4pf52xBtkW5E+iM9Vhsn6svh65XzcwJCxEBk=; b=KlZBFSLpuMqsyC8hTrQIeLLTfMJFyXtT9dSJEafyVrYKqwEYJcdtmmPH1R98HXef5PB2/dxHDuG0/Ky9f+/TgvIQ7IBDTaX0OJIlAQQdNtELpRJT3iF04mRaCqb1hvPFlDoYBM6//5Ad+iMJoKOZtC7D29+wFPvFsgs71rf+VoW8GudaAcAmxT/nPdynbmS5MSm0TAwJZs+kffwRP32F3HUTxk9XUXCHUm1CRI1yfp5cEiidFdtBm+/O3ALwvVWGl2HvM7ULu0NzQAiqckC/U7JTPQ8y977QgmIt8LZ8pmeldyCjcB0VqAO5QZx8Mg9un7cXgBkkVTq7U7NwMXnhXA==
 From: Gmail Team <forwarding-noreply@google.com>
-To: receipts@inbox.mtb3a.com
+To: receipts@mtb3a.cloud
 Subject: (#123456780) Gmail Forwarding Confirmation - Receive Mail from alice@gmail.com
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <de795d07-3f46-4c29-aaf3-bfbdd7854421@x>
+Message-ID: <931227f4-c952-471e-ab69-2b6be46646c1@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 7bit

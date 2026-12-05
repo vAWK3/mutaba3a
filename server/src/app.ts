@@ -470,7 +470,7 @@ export interface AppDependencies {
    */
   emailReceipts?: EmailReceiptsConfig;
   /**
-   * MUT-1073 (ADR-390): the intake for receipts@inbox.mtb3a.com. Absent = the webhook and its jobs answer 503 (and 404 while
+   * MUT-1073 (ADR-390): the intake for receipts@mtb3a.cloud. Absent = the webhook and its jobs answer 503 (and 404 while
    * EMAIL_RECEIPTS is off). `secret` is INBOUND_HMAC_SECRET (the Worker's); `verifier` the task's Google OIDC check
    * (defaults to receiptReadVerifier: the same queue service account).
    */
@@ -1138,7 +1138,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
   // MUT-1061: the batch job, on the read queue's OIDC (404 while BOOKS_CHECK is off: the dark-launch table).
   app.route('/', booksCheckJobRoutes({ batch: booksCheckBatch, verifier: deps.receiptReadVerifier ?? null }));
-  // MUT-1073 (epic MUT-1067, ADR-390): receipts@inbox.mtb3a.com's intake, on the unguarded store (a job acts for no principal).
+  // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.cloud's intake, on the unguarded store (a job acts for no principal).
   // Always mounted, like the Resend webhook: unconfigured, the webhook and its jobs answer 503 (404 while the flag is off).
   const inbound = deps.inboundEmail ?? { secret: null, dispatcher: null, production: true };
   // MUT-1088: one box for the intake (seals) and GET /v1/receipt-email (opens).
