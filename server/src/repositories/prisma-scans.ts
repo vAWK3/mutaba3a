@@ -2,12 +2,22 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { ScanKind, ScanReport, ScanRepository, ScanStatus, ScanTarget } from './ports.js';
 
 /**
- * MUT-56: the malware scan's state machine over both file tables (`attachments`, `expense_receipts`). Every claim is one
- * statement (D7: a CTE with FOR UPDATE SKIP LOCKED through $queryRaw, because Postgres has no UPDATE ... FOR UPDATE SKIP
- * LOCKED), so overlapping sweeps never scan a row twice.
+ * MUT-56: the malware scan's state machine over the file tables (`attachments`, `expense_receipts`, and MUT-507's
+ * `income_invoices`). Every claim is one statement (D7: a CTE with FOR UPDATE SKIP LOCKED through $queryRaw, because
+ * Postgres has no UPDATE ... FOR UPDATE SKIP LOCKED), so overlapping sweeps never scan a row twice.
  */
-const TABLES = { attachment: Prisma.raw('"attachments"'), expense_receipt: Prisma.raw('"expense_receipts"') } as const;
-const KINDS: ScanKind[] = ['attachment', 'expense_receipt'];
+const TABLES = { attachment: Prisma.raw('"attachments"'), expense_receipt: Prisma.raw('"expense_receipts"'), income_invoice: Prisma.raw('"income_invoices"') } as const;
+const KINDS: ScanKind[] = ['attachment', 'expense_receipt', 'income_invoice'];
+/**
+ * When a row's bytes are live and worth a scan: a READY, undeleted file; MUT-507: an inbox item To review or approved
+ * (it has no deletedAt; discarded and moved items are never scanned, and one still uploading has no bytes yet).
+ */
+const LIVE = {
+  attachment: Prisma.sql`"status" = 'READY' AND "deletedAt" IS NULL`,
+  expense_receipt: Prisma.sql`"status" = 'READY' AND "deletedAt" IS NULL`,
+  income_invoice: Prisma.sql`"status" IN ('TO_REVIEW', 'APPROVED')`,
+} as const;
+const INCOME_LIVE = { in: ['TO_REVIEW', 'APPROVED'] };
 const STATUSES: ScanStatus[] = ['PENDING', 'CLEAN', 'INFECTED', 'FAILED'];
 
 interface Row {
@@ -35,7 +45,7 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
     const rows = await client().$queryRaw<Row[]>`
       WITH c AS (
         SELECT "id" FROM ${table}
-        WHERE "scanStatus" = 'PENDING' AND "status" = 'READY' AND "deletedAt" IS NULL AND "storageKey" <> ''
+        WHERE "scanStatus" = 'PENDING' AND ${LIVE[kind]} AND "storageKey" <> ''
           AND ("scanLeaseUntil" IS NULL OR "scanLeaseUntil" < ${now}::timestamp)
         ORDER BY "scanQueuedAt" ASC NULLS FIRST, "id"
         LIMIT 1
@@ -50,7 +60,7 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
   };
 
   const countsOf = async (kind: ScanKind): Promise<Record<ScanStatus, number>> => {
-    const rows = await client().$queryRaw<Array<{ scanStatus: ScanStatus; n: bigint }>>`SELECT "scanStatus", count(*) AS n FROM ${TABLES[kind]} WHERE "status" = 'READY' AND "deletedAt" IS NULL GROUP BY "scanStatus"`;
+    const rows = await client().$queryRaw<Array<{ scanStatus: ScanStatus; n: bigint }>>`SELECT "scanStatus", count(*) AS n FROM ${TABLES[kind]} WHERE ${LIVE[kind]} GROUP BY "scanStatus"`;
     const out = { PENDING: 0, CLEAN: 0, INFECTED: 0, FAILED: 0 };
     for (const r of rows) out[r.scanStatus] = Number(r.n);
     return out;
@@ -71,7 +81,7 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
       for (const kind of KINDS) {
         const rows = await client().$queryRaw<Row[]>`
           UPDATE ${TABLES[kind]} SET "scanStatus" = 'FAILED', "scanLeaseUntil" = NULL
-          WHERE "scanStatus" = 'PENDING' AND "status" = 'READY' AND "deletedAt" IS NULL
+          WHERE "scanStatus" = 'PENDING' AND ${LIVE[kind]}
             AND ("scanAttempts" >= ${maxAttempts}::int OR "scanQueuedAt" < ${oldest}::timestamp)
             AND ("scanLeaseUntil" IS NULL OR "scanLeaseUntil" < ${now}::timestamp)
           RETURNING "id", "organizationId", "storageKey", "objectGeneration", "scanAttempts", "scanQueuedAt", "filename"`;
@@ -80,30 +90,45 @@ export function prismaScans(client: () => PrismaClient): ScanRepository {
       return failed;
     },
     pinGeneration: async (t, generation) => {
-      const where = { id: t.id, scanStatus: 'PENDING' as const, objectGeneration: null, deletedAt: null };
-      if (t.kind === 'attachment') await client().attachment.updateMany({ where, data: { objectGeneration: generation } });
-      else await client().expenseReceipt.updateMany({ where, data: { objectGeneration: generation } });
+      const data = { objectGeneration: generation };
+      if (t.kind === 'income_invoice') await client().incomeInvoice.updateMany({ where: { id: t.id, scanStatus: 'PENDING', objectGeneration: null, status: INCOME_LIVE }, data });
+      else if (t.kind === 'attachment') await client().attachment.updateMany({ where: { id: t.id, scanStatus: 'PENDING', objectGeneration: null, deletedAt: null }, data });
+      else await client().expenseReceipt.updateMany({ where: { id: t.id, scanStatus: 'PENDING', objectGeneration: null, deletedAt: null }, data });
     },
     applyVerdict: async (t, generation, v, at) => {
       const status = v.verdict === 'CLEAN' ? ('CLEAN' as const) : ('INFECTED' as const);
-      const where = { id: t.id, scanStatus: 'PENDING' as const, deletedAt: null, OR: [{ objectGeneration: null }, { objectGeneration: generation }] };
+      const pinned = { scanStatus: 'PENDING' as const, OR: [{ objectGeneration: null }, { objectGeneration: generation }] };
       const data = { scanStatus: status, objectGeneration: generation, scanLeaseUntil: null, scannedAt: at, scanEngine: v.engine.slice(0, 80) };
-      const { count } = t.kind === 'attachment' ? await client().attachment.updateMany({ where, data }) : await client().expenseReceipt.updateMany({ where, data });
+      const { count } =
+        t.kind === 'income_invoice'
+          ? await client().incomeInvoice.updateMany({ where: { id: t.id, ...pinned, status: INCOME_LIVE }, data })
+          : t.kind === 'attachment'
+            ? await client().attachment.updateMany({ where: { id: t.id, ...pinned, deletedAt: null }, data })
+            : await client().expenseReceipt.updateMany({ where: { id: t.id, ...pinned, deletedAt: null }, data });
       return count === 1;
     },
     markFailed: async (t) => {
       const where = { id: t.id, scanStatus: 'PENDING' as const };
       const data = { scanStatus: 'FAILED' as const, scanLeaseUntil: null };
-      const { count } = t.kind === 'attachment' ? await client().attachment.updateMany({ where, data }) : await client().expenseReceipt.updateMany({ where, data });
+      const { count } =
+        t.kind === 'income_invoice'
+          ? await client().incomeInvoice.updateMany({ where, data })
+          : t.kind === 'attachment'
+            ? await client().attachment.updateMany({ where, data })
+            : await client().expenseReceipt.updateMany({ where, data });
       return count === 1;
     },
     rescan: async (kind, id, at) => {
-      const where = { id, scanStatus: 'FAILED' as const, deletedAt: null };
       const data = { scanStatus: 'PENDING' as const, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: at };
-      const { count } = kind === 'attachment' ? await client().attachment.updateMany({ where, data }) : await client().expenseReceipt.updateMany({ where, data });
+      const { count } =
+        kind === 'income_invoice'
+          ? await client().incomeInvoice.updateMany({ where: { id, scanStatus: 'FAILED', status: INCOME_LIVE }, data })
+          : kind === 'attachment'
+            ? await client().attachment.updateMany({ where: { id, scanStatus: 'FAILED', deletedAt: null }, data })
+            : await client().expenseReceipt.updateMany({ where: { id, scanStatus: 'FAILED', deletedAt: null }, data });
       return count === 1;
     },
-    report: async (): Promise<ScanReport> => ({ attachments: await countsOf('attachment'), expenseReceipts: await countsOf('expense_receipt') }),
+    report: async (): Promise<ScanReport> => ({ attachments: await countsOf('attachment'), expenseReceipts: await countsOf('expense_receipt'), incomeInvoices: await countsOf('income_invoice') }),
   };
 }
 

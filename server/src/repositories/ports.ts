@@ -849,7 +849,7 @@ export interface AttachmentRepository {
 }
 
 /** MUT-56: which table a scan row lives in. */
-export type ScanKind = 'attachment' | 'expense_receipt';
+export type ScanKind = 'attachment' | 'expense_receipt' | 'income_invoice';
 
 /** One file the sweep has claimed (leased) to scan. */
 export interface ScanTarget {
@@ -874,11 +874,14 @@ export interface ScanVerdict {
 export interface ScanReport {
   attachments: Record<ScanStatus, number>;
   expenseReceipts: Record<ScanStatus, number>;
+  /** MUT-507: invoice-inbox items, counted while TO_REVIEW or APPROVED (their file is live). */
+  incomeInvoices: Record<ScanStatus, number>;
 }
 
 export interface ScanRepository {
   /**
-   * Claims ONE READY, live, PENDING row whose lease is free (oldest scan clock first, attachments before receipts), in one
+   * Claims ONE READY, live, PENDING row whose lease is free (oldest scan clock first, attachments before receipts, then
+   * MUT-507's invoice-inbox items, live while TO_REVIEW or APPROVED), in one
    * statement (`FOR UPDATE SKIP LOCKED`): `scanLeaseUntil = now + leaseMs`, `scanAttempts + 1`, and `scanQueuedAt` filled when
    * still null (a row an older revision completed). Null when nothing is waiting.
    */
@@ -1080,6 +1083,11 @@ export interface CustomerRepository {
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateCustomerPatch, at: Date): Promise<UpdateResult<CustomerRecord>>;
   /** Idempotent: an archived customer is returned unchanged. */
   archive(organizationId: string, id: string, at: Date): Promise<CustomerRecord | null>;
+  /**
+   * MUT-507: the profile's oldest ACTIVE customer with this registration number (stored normalized, so the caller
+   * normalizes too: `pack.taxId.normalize`); null when none. An archived customer is never returned.
+   */
+  findByTaxId(organizationId: string, taxId: string): Promise<CustomerRecord | null>;
 }
 
 export interface ProjectRepository {
@@ -1569,6 +1577,8 @@ export interface ReceivableFilter {
   postedFrom?: IsoDate;
   postedTo?: IsoDate;
   status?: ReceivableStatus;
+  /** MUT-507: the invoice inbox's candidates: exact gross. */
+  amountMinor?: bigint;
 }
 
 /** MUT-65: a bare "Owed" receivable, written directly (not through an Agreement/Installment). */
@@ -1876,6 +1886,9 @@ export interface PaymentFilter {
   receivedAfter?: IsoDate;
   /** MUT-481: exact match. */
   receiptNumber?: string;
+  /** MUT-507: the invoice inbox's candidates: exact amount, and currency. */
+  amountMinor?: bigint;
+  currency?: string;
 }
 
 /** MUT-443: what `payments.correct` writes: the original's reversal and its replacement, as one. */
@@ -3758,6 +3771,13 @@ export interface LedgerStore {
   bills: BillRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
+  /**
+   * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, copies of invoices a business issued elsewhere waiting to become
+   * income. Reads `{ read: 'payments' }`, writes `{ write: 'payments' }`; the read job and the cleanup sweep, operator.
+   */
+  incomeInvoices: IncomeInvoiceRepository;
+  /** MUT-507 slice 5: approving inbox items into income, one transaction each. Writes `{ write: 'payments' }`. */
+  incomeInvoiceApprovals: IncomeInvoiceApprovalRepository;
 }
 
 // ---- MUT-314 (ADR-248): period downloads ---------------------------------------
@@ -6724,6 +6744,13 @@ export interface ExternalInvoiceFileInput {
   requestId: string | null;
 }
 
+/**
+ * MUT-507 (ADR-448): what an external invoice is. Null on rows from before (and MUT-647's attach): read by entry kind,
+ * OWED a tax invoice and RECEIVED an invoice-receipt.
+ */
+export const EXTERNAL_INVOICE_DOC_TYPES = ['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY'] as const;
+export type ExternalInvoiceDocType = (typeof EXTERNAL_INVOICE_DOC_TYPES)[number];
+
 export interface ExternalInvoiceRecord {
   id: string;
   organizationId: string;
@@ -6735,7 +6762,13 @@ export interface ExternalInvoiceRecord {
   createdByUserId: string;
   createdAt: Date;
   removedAt: Date | null;
+  /** MUT-507: one of several originals behind one entry (a daily total); one live whole row per entry, any number of parts. */
+  part: boolean;
+  docType: ExternalInvoiceDocType | null;
 }
+
+/** MUT-647's attach input; MUT-507 adds `part` and `docType` (absent: a whole invoice, typed by its entry kind). */
+export type AttachExternalInvoiceInput = Omit<ExternalInvoiceRecord, 'id' | 'removedAt' | 'part' | 'docType'> & { part?: boolean; docType?: ExternalInvoiceDocType | null };
 
 export interface IssuedDocumentCounterRecord {
   organizationId: string;
@@ -7055,12 +7088,20 @@ export interface IssuingRepository {
    */
   keepOriginalPdf(organizationId: string, documentId: string, pdf: Pick<IssuedOriginalPdfRecord, 'bytes' | 'sha256' | 'copyIndex'>, at: Date): Promise<IssuedOriginalPdfRecord | null>;
   gaps(organizationId: string): Promise<IssuedNumberGap[]>;
-  /** MUT-647: attaches an invoice issued elsewhere; `exists` when the entry already has a live one. */
-  attachExternal(input: Omit<ExternalInvoiceRecord, 'id' | 'removedAt'>, file: ExternalInvoiceFileInput): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }>;
-  /** The live external invoices of these entries (one per entry at most). */
+  /**
+   * MUT-647: attaches an invoice issued elsewhere; `exists` when the entry already has a live one. MUT-507: a `part`
+   * row is refused (`exists`) only by a live whole row, so a day's originals sit side by side; a whole row is refused by
+   * any live row. `file` null links to the profile's live attachment `attachmentId` already stored (an invoice-receipt's
+   * second link, OWED and RECEIVED on one file); ForeignKeyViolation when there is none.
+   */
+  attachExternal(input: AttachExternalInvoiceInput, file: ExternalInvoiceFileInput | null): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }>;
+  /** The live external invoices of these entries (one whole row per entry at most, MUT-507: or a daily total's parts). */
   liveExternal(organizationId: string, entryKind: ExternalEntryKind, entryIds: readonly string[]): Promise<ExternalInvoiceRecord[]>;
   getExternal(organizationId: string, id: string): Promise<ExternalInvoiceRecord | null>;
-  /** Marks it removed and its file's attachment deleted (both rows stay); null when there is no live one with that id. */
+  /**
+   * Marks it removed and its file's attachment deleted (both rows stay); null when there is no live one with that id.
+   * MUT-507: the attachment is deleted only when no other live external invoice points at it (a paid Owed's two links).
+   */
   removeExternal(organizationId: string, id: string, at: Date): Promise<ExternalInvoiceRecord | null>;
   /**
    * MUT-660: the rows `documentsDue` reads, in a few indexed reads: Owed entries that aren't deleted or document-made,
@@ -8922,4 +8963,420 @@ export interface EmployeeUploadLinkRecord {
   createdAt: Date;
   uploadsCount: number;
   lastUsedAt: Date | null;
+}
+
+// ---- MUT-507 (epic MUT-1294, ADR-448): the invoice inbox ---------------------------
+
+export const INCOME_INVOICE_STATUSES = ['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED'] as const;
+export type IncomeInvoiceStatus = (typeof INCOME_INVOICE_STATUSES)[number];
+export const INCOME_INVOICE_READ_STATUSES = ['NONE', 'PENDING', 'DONE', 'FAILED'] as const;
+export type IncomeInvoiceReadStatus = (typeof INCOME_INVOICE_READ_STATUSES)[number];
+export const INCOME_INVOICE_DOC_TYPES = [...EXTERNAL_INVOICE_DOC_TYPES, 'UNKNOWN'] as const;
+export type IncomeInvoiceDocType = (typeof INCOME_INVOICE_DOC_TYPES)[number];
+/** EMAIL comes with MUT-1297. */
+export type IncomeInvoiceSource = 'UPLOAD' | 'EMAIL';
+
+/** What an approval did, stored on the item (a retry answers it as `approved`). `moved` is move-to-receipts's. */
+export type IncomeInvoiceOutcomeAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'moved';
+export interface IncomeInvoiceOutcome {
+  action: IncomeInvoiceOutcomeAction;
+  receivableId?: string;
+  paymentId?: string;
+  creditId?: string;
+  customerId?: string;
+  receiptId?: string;
+}
+
+/** The matcher's suggested action (`match.ts`). */
+export type IncomeInvoiceSuggestedAction = 'attach' | 'settle' | 'add' | 'daily' | 'credit' | 'duplicate' | 'move_to_receipts';
+/** Computed once when a read finishes and stored, so the list needs no query per row: the action and up to 5 candidates. */
+export interface IncomeInvoiceSuggestion {
+  action: IncomeInvoiceSuggestedAction;
+  candidates: Array<{ entryKind: ExternalEntryKind; entryId: string }>;
+}
+
+export interface IncomeInvoiceRecord {
+  id: string;
+  organizationId: string;
+  /** Minted at upload; the `attachments` row with this id is created only at approval. */
+  attachmentId: string;
+  /** '' once the cleanup removed the file (a DISCARDED or MOVED item past `purgeAfter`). */
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentSha256: string;
+  uploadBatchId: string | null;
+  source: IncomeInvoiceSource;
+  status: IncomeInvoiceStatus;
+  /** Null once that person deleted their account. */
+  uploadedByUserId: string | null;
+  createdAt: Date;
+  scanStatus: ScanStatus;
+  objectGeneration: string | null;
+  scanAttempts: number;
+  scanLeaseUntil: Date | null;
+  scanQueuedAt: Date | null;
+  scannedAt: Date | null;
+  scanEngine: string | null;
+  readStatus: IncomeInvoiceReadStatus;
+  readAttempts: number;
+  readLeaseUntil: Date | null;
+  readRequestedAt: Date | null;
+  /** The first claim: the give-up clock runs from it. */
+  readFirstClaimedAt: Date | null;
+  /** A code only, never document text. */
+  readFailReason: string | null;
+  readerVersion: string | null;
+  /** What the reader found, per field `{ value, source, confidence }` (income-invoices/reading). Only the reader writes it. */
+  read: JsonObject | null;
+  /** Slice 6 (ADR-371): the AI fallback's read, after the OCR one; SKIPPED when the gate or the item said no. */
+  aiReadStatus: IncomeInvoiceAiReadStatus;
+  aiReadAttempts: number;
+  aiReadLeaseUntil: Date | null;
+  aiReadRequestedAt: Date | null;
+  aiReadFailReason: string | null;
+  /** Null until read. */
+  docType: IncomeInvoiceDocType | null;
+  billToYou: boolean;
+  /** A person's corrections; the effective value is `edited ?? read`, computed on the server only. */
+  edited: JsonObject | null;
+  suggestion: IncomeInvoiceSuggestion | null;
+  outcome: IncomeInvoiceOutcome | null;
+  approvedAt: Date | null;
+  approvedByUserId: string | null;
+  /**
+   * MUT-507 review: the document number the item was approved with. A credit note writes no link, so a second approval
+   * of the same credit note number is found by this (with the outcome's action).
+   */
+  approvedNumber: string | null;
+  discardedAt: Date | null;
+  purgeAfter: Date | null;
+  /** Moves with a person's write (`edited`, discard, approval); a read never moves it. */
+  version: number;
+}
+
+/** One file of an upload: the caller mints both ids and derives `storageKey` from the attachment id. */
+export interface IncomeInvoiceUploadFile {
+  id: string;
+  attachmentId: string;
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentSha256: string;
+}
+
+export interface StartIncomeInvoiceUploadsInput {
+  organizationId: string;
+  uploadedByUserId: string;
+  uploadBatchId: string | null;
+  source?: IncomeInvoiceSource;
+  files: readonly IncomeInvoiceUploadFile[];
+  at: Date;
+}
+
+export interface CompleteIncomeInvoiceInput {
+  organizationId: string;
+  id: string;
+  at: Date;
+  /** The verified object's version; the scan and every download are pinned to it. */
+  generation: string | null;
+  /** SCAN / INVOICE, entity `income-invoice:${id}`, under the plan's scan cap; null records nothing. */
+  usage: UsageStamp | null;
+}
+
+export type CompleteIncomeInvoiceResult =
+  /** PENDING_UPLOAD → TO_REVIEW with its read PENDING. `duplicateOf`: the profile's oldest other TO_REVIEW or APPROVED item with the same bytes. */
+  | { kind: 'ready'; record: IncomeInvoiceRecord; duplicateOf: string | null }
+  /** Past PENDING_UPLOAD already (a retry): nothing written, nothing counted. */
+  | { kind: 'already'; record: IncomeInvoiceRecord }
+  /** The scan cap is reached: nothing written; the item stays PENDING_UPLOAD and is cleaned up. */
+  | { kind: 'plan_limit'; used: number; cap: number }
+  /** No such item on the profile. */
+  | { kind: 'not_found' };
+
+export interface IncomeInvoiceCursor {
+  createdAt: Date;
+  id: string;
+}
+
+export interface IncomeInvoicePage {
+  items: IncomeInvoiceRecord[];
+  nextCursor: IncomeInvoiceCursor | null;
+}
+
+/** `toReview`: TO_REVIEW items; `reading`: those of them still being read (OCR or AI read PENDING). */
+export interface IncomeInvoiceCounts {
+  toReview: number;
+  reading: number;
+}
+
+/** A write a person makes on a TO_REVIEW item. `not_reviewable`: it is not To review (any more). */
+export type IncomeInvoiceWriteResult =
+  | { kind: 'updated'; record: IncomeInvoiceRecord }
+  | { kind: 'stale'; record: IncomeInvoiceRecord }
+  | { kind: 'not_reviewable'; record: IncomeInvoiceRecord }
+  | { kind: 'not_found' };
+
+export type ClaimIncomeInvoiceReadResult = { kind: 'claimed'; record: IncomeInvoiceRecord } | { kind: 'busy' } | { kind: 'none' };
+
+/** How a read ended. DONE writes `read` and the classification; FAILED a code. */
+export type FinishIncomeInvoiceReadOutcome =
+  | { status: 'DONE'; read: JsonObject; docType: IncomeInvoiceDocType; billToYou: boolean; readerVersion: string }
+  | { status: 'FAILED'; failReason: string };
+
+export type FinishIncomeInvoiceReadResult =
+  | { kind: 'saved'; record: IncomeInvoiceRecord }
+  /** The item left To review meanwhile (approved, discarded, moved): the read is ended and nothing it found is written. */
+  | { kind: 'skipped'; record: IncomeInvoiceRecord }
+  | { kind: 'not_pending' }
+  | { kind: 'not_found' };
+
+/** The cleanup sweep's bounds: DISCARDED and MOVED files past `purgeAfter`, PENDING_UPLOAD rows created before `pendingUploadBefore`. */
+export interface IncomeInvoiceCleanupBounds {
+  now: Date;
+  pendingUploadBefore: Date;
+}
+
+export interface ClaimIncomeInvoiceForApprovalInput {
+  organizationId: string;
+  id: string;
+  userId: string;
+  at: Date;
+  outcome: IncomeInvoiceOutcome;
+  /** The number it is approved with (`approvedNumber`). */
+  number?: string;
+  /** MUT-507 review: what the approval was worked out from; a To-review item that no longer matches answers `stale`. */
+  expected?: InboxApprovalExpected;
+}
+
+export type ClaimIncomeInvoiceForApprovalResult =
+  | { kind: 'claimed'; record: IncomeInvoiceRecord }
+  /** Still To review, but changed since the approval read it (a person's edit, or a read that ended). */
+  | { kind: 'stale'; record: IncomeInvoiceRecord }
+  /** Approved before (another tab, or a retry after a 5xx): the stored outcome, answered as approved. */
+  | { kind: 'already_approved'; record: IncomeInvoiceRecord; outcome: IncomeInvoiceOutcome | null }
+  /** Not To review (pending upload, discarded, moved). */
+  | { kind: 'not_reviewable'; record: IncomeInvoiceRecord }
+  | { kind: 'not_found' };
+
+// ---- MUT-507 slice 6 (ADR-371): the inbox's AI fallback read, the receipts' AI reader's port for an inbox item ----
+
+export type IncomeInvoiceAiReadStatus = IncomeInvoiceReadStatus | 'SKIPPED';
+
+/** How an AI read ended. DONE writes `read` when given (the AI's fields merged, fill-absent); FAILED and SKIPPED a code. */
+export type FinishIncomeInvoiceAiReadOutcome = { status: 'DONE'; read?: JsonObject } | { status: 'FAILED'; failReason: string } | { status: 'SKIPPED'; failReason?: string | null };
+
+export interface IncomeInvoiceAiReadRepository {
+  /**
+   * Ask for the AI read of one item, in one guarded UPDATE: To review, its OCR read DONE, never asked for an AI read
+   * before (aiReadStatus NONE). It becomes AI-PENDING requested `at`. Never moves `version`. Null when nothing was written.
+   */
+  markAiPending(id: string, at: Date): Promise<IncomeInvoiceRecord | null>;
+  /** `claimRead` for the AI read: its own lease (`aiReadLeaseUntil`) and attempts. Any profile. */
+  claimAiRead(id: string, now: Date, leaseMs: number): Promise<ClaimIncomeInvoiceReadResult>;
+  /** Gives an AI-PENDING item's lease back after a failure worth retrying. */
+  releaseAiRead(id: string): Promise<void>;
+  /**
+   * Ends the AI read of an AI-PENDING item and frees its lease. While To review, DONE writes `read` when given (never
+   * `edited`, never `version`); otherwise the AI read becomes SKIPPED and nothing is written (`skipped`).
+   */
+  finishAiRead(id: string, outcome: FinishIncomeInvoiceAiReadOutcome): Promise<FinishIncomeInvoiceReadResult>;
+  /** AI-PENDING items whose lease is free, oldest request first: the AI sweep's work. Any profile. */
+  listAiPendingForSweep(now: Date, limit: number): Promise<IncomeInvoiceRecord[]>;
+}
+
+export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
+  /** Creates one PENDING_UPLOAD item per file, in one write. */
+  startUploads(input: StartIncomeInvoiceUploadsInput): Promise<IncomeInvoiceRecord[]>;
+  /**
+   * PENDING_UPLOAD → TO_REVIEW, its read PENDING (requested `at`), and the SCAN (INVOICE) usage under the scan cap, in one
+   * transaction: at the cap nothing is written (`plan_limit`). The usage key is the item's, so a retry never counts twice.
+   */
+  complete(input: CompleteIncomeInvoiceInput): Promise<CompleteIncomeInvoiceResult>;
+  /** The profile's item in any status; another profile's is null. */
+  getById(organizationId: string, id: string): Promise<IncomeInvoiceRecord | null>;
+  /** The profile's items in one status (absent: To review), newest first, keyset-paged. Never PENDING_UPLOAD unless asked. */
+  list(organizationId: string, filter: { status?: IncomeInvoiceStatus }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
+  counts(organizationId: string): Promise<IncomeInvoiceCounts>;
+  /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
+  saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;
+  /** TO_REVIEW → DISCARDED; its file goes after `purgeAfter`. The scan stays counted. A second discard answers `updated` again. */
+  discard(organizationId: string, id: string, at: Date, purgeAfter: Date): Promise<IncomeInvoiceWriteResult>;
+  /** A billToYou item moved to receipts: TO_REVIEW → MOVED with outcome `moved` and the receipt; its file goes after `purgeAfter`. */
+  markMoved(organizationId: string, id: string, receiptId: string, at: Date, purgeAfter: Date): Promise<IncomeInvoiceWriteResult>;
+  /**
+   * The read job's claim (any profile): a read-PENDING item whose lease is free gets one more attempt and a lease until
+   * `now + leaseMs`; the first claim starts the give-up clock. Never moves `version`.
+   */
+  claimRead(id: string, now: Date, leaseMs: number): Promise<ClaimIncomeInvoiceReadResult>;
+  /** Gives a read-PENDING item's lease back after a failure worth retrying. */
+  releaseRead(id: string): Promise<void>;
+  /**
+   * Ends the read of a read-PENDING item and frees its lease. DONE writes `read`, `docType`, `billToYou` and the
+   * reader's version (never `edited`, never `version`) while the item is To review; otherwise `skipped`.
+   */
+  finishRead(id: string, outcome: FinishIncomeInvoiceReadOutcome, at: Date): Promise<FinishIncomeInvoiceReadResult>;
+  /** Read-PENDING items whose lease is free, oldest request first: the sweep's work. Any profile. */
+  listPendingForSweep(now: Date, limit: number): Promise<IncomeInvoiceRecord[]>;
+  /** The matcher's answer, stored while the item is To review (false otherwise). Never moves `version`. */
+  saveSuggestion(id: string, suggestion: IncomeInvoiceSuggestion | null): Promise<boolean>;
+  /** What the cleanup sweep removes, oldest first: DISCARDED/MOVED items with a file past `purgeAfter`, stale PENDING_UPLOAD rows. */
+  listForCleanup(bounds: IncomeInvoiceCleanupBounds, limit: number): Promise<IncomeInvoiceRecord[]>;
+  /**
+   * The cleanup of one item, only while it still qualifies: a stale PENDING_UPLOAD row is deleted; a DISCARDED or MOVED
+   * item keeps its row with no file (`storageKey` '', `purgeAfter` null). Returns the key whose file the caller removes.
+   */
+  removeForCleanup(id: string, bounds: IncomeInvoiceCleanupBounds): Promise<{ storageKey: string } | null>;
+  /**
+   * Approval's first step, conditional in one transaction: TO_REVIEW → APPROVED with `outcome`, the person and the time
+   * (the version moves). Two tabs can't both claim; an APPROVED item answers its stored outcome.
+   */
+  claimForApproval(input: ClaimIncomeInvoiceForApprovalInput): Promise<ClaimIncomeInvoiceForApprovalResult>;
+  /**
+   * MUT-507 slice 4: what the matcher (income-invoices/suggest.ts) needs besides its candidate lists, in one call of a
+   * few indexed reads, never a scan: the duplicate check, which candidates MTB3A documented, and their clients' names.
+   */
+  matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts>;
+}
+
+/** MUT-507 slice 4: `matchFacts`'s question. Empty lists and a null number ask nothing of the database. */
+export interface IncomeInvoiceMatchFactsQuery {
+  /** The item's document number: is it already on a live external invoice of the profile? */
+  number: string | null;
+  receivableIds: readonly string[];
+  paymentIds: readonly string[];
+  customerIds: readonly string[];
+}
+
+export interface IncomeInvoiceMatchFacts {
+  /** The profile's oldest live external invoice with that number, or null. */
+  sameNumber: ExternalInvoiceRecord | null;
+  /** Of the receivables asked, those MTB3A issued an invoice for (`invoiceDocumentOn`'s rule). */
+  documentedReceivableIds: string[];
+  /** Of the payments asked, those with an MTB3A receipt or invoice-receipt, for any share (`moneyDocumentOn`'s rule). */
+  documentedPaymentIds: string[];
+  /** The customers asked for (archived ones too), with their names and registration numbers. */
+  customers: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
+}
+
+// ---- MUT-507 slice 5 (epic MUT-1294, ADR-448): approving inbox items into income ---------------------------------
+
+/** Who an approved Owed is for: a client of the profile, a new one (created in the approval), or the walk-in client. */
+export type InboxApprovalCustomer =
+  | { kind: 'existing'; customerId: string }
+  | { kind: 'new'; customer: Omit<CreateCustomerInput, 'organizationId'> }
+  /** The profile's walk-in client (`walk_in_customers`), found or created under the organization's lock; `name` only when created. */
+  | { kind: 'walk_in'; name: string }
+  /**
+   * MUT-507 review: resolved in the approval's transaction, under the organization's lock: the oldest active client with
+   * `taxId`; else the one active client whose folded name is `name` (`clientByName`); else a new client with both. No
+   * name and no client with the number: CUSTOMER_REQUIRED_FOR_OWED.
+   */
+  | { kind: 'find_or_create'; taxId: string | null; name: string };
+
+/** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */
+export type InboxReceivableFields = Omit<CreateAdjustmentReceivableInput, 'organizationId' | 'customerId'>;
+/** The Received an approval records; its client is the Owed's (or the settled Owed's), and it pays that Owed in full. */
+export type InboxPaymentFields = Pick<CreatePaymentInput, 'currency' | 'amountMinor' | 'receivedOn' | 'method' | 'notes' | 'requestId' | 'createdByUserId' | 'captureSource' | 'clientRequestKey'>;
+
+/**
+ * MUT-507 review (ADR-448 decision 18): what an approval was worked out from. The claim matches all three, so a person's
+ * edit (the version moves) or a read that ended (its status moves; a read never moves the version) between the
+ * approval's read and its claim refuses it STALE instead of being ignored. Read statuses only move forward
+ * (NONE → PENDING → DONE | FAILED | SKIPPED), so a match means nothing landed.
+ */
+export interface InboxApprovalExpected {
+  version: number;
+  readStatus: IncomeInvoiceReadStatus;
+  aiReadStatus: IncomeInvoiceAiReadStatus;
+}
+
+/** One inbox item an approval takes: the number, date and type its link and its attachment carry. */
+export interface InboxApprovalItem {
+  invoiceId: string;
+  number: string;
+  documentDate: IsoDate;
+  docType: ExternalInvoiceDocType | null;
+  /** The person's corrections the approval was made with, stored as the item's `edited`; absent: `edited` stays. */
+  edited?: JsonObject;
+  /** The item as the approval read it (the API always sends it); absent: not pinned. */
+  expected?: InboxApprovalExpected;
+}
+
+/**
+ * What one approval writes (each its own transaction). `attach`: a MUT-647 link on an existing entry. `settle`: a
+ * Received paying that open Owed (a receipt for an earlier tax invoice). `add`: an Owed, paid in full in the same
+ * write when `payment` is set (an invoice-receipt or a receipt: decision 6). `credit`: MUT-453's credit on that Owed.
+ * `daily`: the day's walk-in sales as one paid Owed under the walk-in client, one `part` link per original on each.
+ */
+export type InboxApprovalWrite =
+  | { action: 'attach'; entryKind: ExternalEntryKind; entryId: string; currency: string }
+  | { action: 'settle'; receivableId: string; payment: InboxPaymentFields }
+  | { action: 'add'; customer: InboxApprovalCustomer; receivable: InboxReceivableFields; payment: InboxPaymentFields | null }
+  | { action: 'credit'; receivableId: string; currency: string; credit: CreditInput }
+  | { action: 'daily'; customer: Extract<InboxApprovalCustomer, { kind: 'walk_in' }>; receivable: InboxReceivableFields; payment: InboxPaymentFields };
+
+/** What an approval made, for its audit (written in the same transaction) and the answer. */
+export interface InboxApprovalMade {
+  outcome: IncomeInvoiceOutcome;
+  /** The client this approval created (a new client, or the walk-in client's first use); null when none. */
+  createdCustomerId: string | null;
+  externalInvoiceIds: string[];
+}
+
+export interface ApproveIncomeInvoicesInput {
+  organizationId: string;
+  userId: string;
+  at: Date;
+  requestId: string | null;
+  /** One item, or a daily total's originals (claimed together: all of them or none). */
+  items: readonly InboxApprovalItem[];
+  write: InboxApprovalWrite;
+  /** The file must have been scanned CLEAN (where files are scanned); otherwise `NOT_SCANNED`. */
+  requireClean: boolean;
+  /**
+   * MUT-507 review: unless set, each item's number is checked again under the organization's lock: a live link with it,
+   * or (for a credit note) an approved credit note with it, refuses DOCUMENT_NUMBER_EXISTS with that entry.
+   */
+  allowDuplicate?: boolean;
+  audit: (made: InboxApprovalMade) => AuditEventInput[];
+}
+
+/** Why the store refused an approval it re-checked inside its transaction (nothing is written then). */
+export type InboxApprovalRefusal =
+  | 'NOT_FOUND'
+  | 'NOT_REVIEWABLE'
+  | 'NOT_SCANNED'
+  | 'ENTRY_NOT_FOUND'
+  | 'ENTRY_NOT_OPEN'
+  | 'CURRENCY_MISMATCH'
+  | 'EXTERNAL_INVOICE_EXISTS'
+  | 'ISSUED_HERE'
+  | 'HAS_DOCUMENT'
+  | 'EXCEEDS_OUTSTANDING'
+  | 'CUSTOMER_NOT_FOUND'
+  // MUT-507 review: re-checked under the organization's lock and the item's own.
+  | 'STALE'
+  | 'DOCUMENT_NUMBER_EXISTS'
+  | 'CUSTOMER_REQUIRED_FOR_OWED';
+
+export type ApproveIncomeInvoicesResult =
+  | { kind: 'approved'; made: InboxApprovalMade; records: IncomeInvoiceRecord[] }
+  /** Approved before (another tab, or a retry after a 5xx): its stored outcome, answered as approved. */
+  | { kind: 'already_approved'; outcome: IncomeInvoiceOutcome | null }
+  /** `entry`: for DOCUMENT_NUMBER_EXISTS, the entry the number is on. */
+  | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject; entry?: { kind: ExternalEntryKind; id: string } };
+
+/**
+ * MUT-507 slice 5: approval, one transaction per item (or per daily total). It starts with the conditional
+ * TO_REVIEW → APPROVED claim of every item it takes, re-checks the chosen entry under its row lock (live, POSTED or not
+ * voided, same currency, no live link, no MTB3A document), writes the entries, creates each item's INVOICE attachment
+ * under its `attachmentId` with the item's scan state (no second scan), the links, the outcome and the audit.
+ */
+export interface IncomeInvoiceApprovalRepository {
+  approve(input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult>;
+  /** The profile's walk-in client, or null before its first daily total. */
+  walkInCustomerOf(organizationId: string): Promise<string | null>;
 }

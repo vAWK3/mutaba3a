@@ -4531,9 +4531,10 @@ export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 /**
  * MUT-436 (ADR-201): a stored capture source, as responses carry it — every input value, plus 'mcp' (the person's own
  * Claude), which only the MCP tools write. Requests keep CaptureSourceSchema, so no client can claim 'mcp'.
- * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135).
+ * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135). MUT-507: 'invoice' = made by
+ * approving an invoice issued elsewhere from the invoice inbox.
  */
-export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement']).openapi('StoredCaptureSource');
+export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement', 'invoice']).openapi('StoredCaptureSource');
 export type StoredCaptureSource = z.infer<typeof StoredCaptureSourceSchema>;
 /** MUT-61: who put a payment on the ledger — Malafat's integration, or a person capturing money they were handed. */
 export const PaymentOriginSchema = z.enum(['integration', 'capture', 'issued_document']).openapi('PaymentOrigin');
@@ -6611,6 +6612,10 @@ export const ExternalInvoiceSchema = z
     filename: z.string(),
     mimeType: z.string(),
     createdAt: z.string().datetime(),
+    /** MUT-507: one of several originals behind one entry (a day's walk-in sales). */
+    part: z.boolean(),
+    /** MUT-507: what the document is; null on links made before (read by entry kind: OWED a tax invoice, RECEIVED an invoice-receipt). */
+    docType: z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).nullable(),
   })
   .openapi('ExternalInvoice');
 export const ExternalInvoiceListSchema = z.object({ items: z.array(ExternalInvoiceSchema) }).openapi('ExternalInvoiceList');
@@ -8457,3 +8462,217 @@ export const OperatorMomentSwitchRequestSchema = z.object({ enabled: z.boolean()
 export const OperatorMomentSwitchResponseSchema = z
   .object({ id: z.string(), enabled: z.boolean(), changed: z.boolean(), updatedBy: z.string(), updatedAt: z.string().datetime() })
   .openapi('OperatorMomentSwitchResponse');
+
+// ---- MUT-507 (epic MUT-1294, ADR-448): the invoice inbox ------------------------------------------------------------
+
+const IncomeInvoiceMinorSchema = z.string().regex(/^\d{1,18}$/).openapi({ description: 'Minor units of `currency`, a decimal string.' });
+export const IncomeInvoiceDocTypeSchema = z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).openapi('IncomeInvoiceDocType');
+export const IncomeInvoiceStatusSchema = z.enum(['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']).openapi('IncomeInvoiceStatus');
+
+/** The fields as the person sees them: each the person's correction when they made one, otherwise what was read. */
+export const IncomeInvoiceFieldsSchema = z
+  .object({
+    number: z.string().max(40).nullable(),
+    documentDate: IsoDateSchema.nullable(),
+    dueDate: IsoDateSchema.nullable(),
+    currency: CurrencySchema.nullable(),
+    netMinor: IncomeInvoiceMinorSchema.nullable(),
+    vatMinor: IncomeInvoiceMinorSchema.nullable(),
+    grossMinor: IncomeInvoiceMinorSchema.nullable(),
+    vatRateBasisPoints: z.number().int().min(0).max(10_000).nullable(),
+    docType: IncomeInvoiceDocTypeSchema.nullable(),
+    billedToName: z.string().max(200).nullable(),
+    billedToRegistrationNo: z.string().max(20).nullable(),
+  })
+  .openapi('IncomeInvoiceFields');
+
+/** PATCH /v1/income-invoices/{id}: only the fields sent change; null clears one. Laid over the earlier corrections. */
+export const UpdateIncomeInvoiceRequestSchema = IncomeInvoiceFieldsSchema.partial().strict().openapi('UpdateIncomeInvoiceRequest');
+
+export const IncomeInvoiceSuggestionSchema = z
+  .object({
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'duplicate', 'move_to_receipts']),
+    candidates: z.array(z.object({ entryKind: z.enum(['OWED', 'RECEIVED']), entryId: uuid })).max(5),
+  })
+  .openapi('IncomeInvoiceSuggestion');
+
+export const IncomeInvoiceOutcomeSchema = z
+  .object({
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'moved']),
+    receivableId: uuid.optional(),
+    paymentId: uuid.optional(),
+    creditId: uuid.optional(),
+    customerId: uuid.optional(),
+    receiptId: uuid.optional(),
+  })
+  .openapi('IncomeInvoiceOutcome');
+
+export const IncomeInvoiceSchema = z
+  .object({
+    id: uuid,
+    status: IncomeInvoiceStatusSchema,
+    version: z.number().int().openapi({ description: 'Send it in If-Match with PATCH.' }),
+    filename: z.string(),
+    mimeType: AttachmentMimeTypeSchema,
+    sizeBytes: z.number().int(),
+    uploadBatchId: uuid.nullable(),
+    source: z.enum(['upload', 'email']),
+    createdAt: z.string().datetime(),
+    scanStatus: ScanStatusSchema,
+    reading: z.enum(['pending', 'done', 'failed']).nullable().openapi({ description: 'pending: being read (keep polling). done: read. failed: could not be read (fill the fields in). null: not uploaded yet.' }),
+    readFailReason: z.string().nullable(),
+    fields: IncomeInvoiceFieldsSchema,
+    editedFields: z.array(z.string()).openapi({ description: 'The fields the person corrected; the rest are as read.' }),
+    issuer: z.object({ name: z.string().nullable(), registrationNo: z.string().nullable() }).openapi({ description: 'Who issued it, as read.' }),
+    billToYou: z.boolean().openapi({ description: 'Issued to this business by someone else: a supplier’s bill, never income.' }),
+    rateUnusual: z.boolean().openapi({ description: 'The VAT rate read is neither 0 nor the standard rate: confirm it.' }),
+    suggestion: IncomeInvoiceSuggestionSchema.nullable(),
+    dailyGroup: z.string().nullable().openapi({ description: '`daily:<date>:<currency>` for a To-review walk-in sale (no named client; a receipt, invoice-receipt or Z report), approved together as the day’s one entry. The list carries each group’s total.' }),
+    outcome: IncomeInvoiceOutcomeSchema.nullable(),
+    approvedAt: z.string().datetime().nullable(),
+    discardedAt: z.string().datetime().nullable(),
+  })
+  .openapi('IncomeInvoice');
+
+export const IncomeInvoiceDailyGroupSchema = z
+  .object({
+    key: z.string(),
+    date: IsoDateSchema,
+    currency: CurrencySchema,
+    count: z.number().int(),
+    totalMinor: IncomeInvoiceMinorSchema.openapi({ description: 'The sum of the group’s gross amounts, computed on the server over every To-review item of the group.' }),
+    complete: z.boolean().openapi({ description: 'False while an item of the group has no amount yet: the total is short.' }),
+  })
+  .openapi('IncomeInvoiceDailyGroup');
+
+export const ListIncomeInvoicesQuerySchema = z.object({
+  ...pageQuery,
+  status: z.enum(['TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']).default('TO_REVIEW'),
+});
+export const IncomeInvoicePageSchema = z
+  .object({
+    items: z.array(IncomeInvoiceSchema),
+    nextCursor: z.string().nullable(),
+    dailyGroups: z.array(IncomeInvoiceDailyGroupSchema).openapi({ description: 'The totals of the daily groups this page’s items belong to.' }),
+  })
+  .openapi('IncomeInvoicePage');
+export const IncomeInvoiceCountsSchema = z.object({ toReview: z.number().int(), reading: z.number().int().openapi({ description: 'Of those, still being read.' }) }).openapi('IncomeInvoiceCounts');
+export const IncomeInvoiceIdParamSchema = z.object({ invoiceId: uuid.openapi({ param: { name: 'invoiceId', in: 'path' } }) });
+
+export const StartIncomeInvoiceUploadsRequestSchema = z
+  .object({
+    files: z
+      .array(
+        z
+          .object({
+            filename: z.string().min(1).max(200),
+            mimeType: AttachmentMimeTypeSchema,
+            sizeBytes: z.number().int().positive(),
+            sha256: z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'The file’s SHA-256, lowercase hex: the same file already on the profile is flagged, never refused.' }),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50),
+    uploadBatchId: uuid.optional(),
+  })
+  .strict()
+  .openapi('StartIncomeInvoiceUploadsRequest');
+export const StartIncomeInvoiceUploadsResponseSchema = z
+  .object({ items: z.array(z.object({ invoice: IncomeInvoiceSchema, upload: SignedUploadSchema })) })
+  .openapi('StartIncomeInvoiceUploadsResponse');
+
+export const CompleteIncomeInvoiceUploadsRequestSchema = z.object({ ids: z.array(uuid).min(1).max(50) }).strict().openapi('CompleteIncomeInvoiceUploadsRequest');
+export const CompleteIncomeInvoiceUploadsResponseSchema = z
+  .object({
+    results: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['ready', 'refused']),
+        reason: z.enum(['PLAN_LIMIT', 'NOT_FOUND', 'UPLOAD_INCOMPLETE', 'UPLOAD_MISMATCH']).nullable().openapi({ description: 'Why it was refused. PLAN_LIMIT: the month’s scans ran out partway (the item stays unfinished and is removed after a day). UPLOAD_INCOMPLETE / UPLOAD_MISMATCH: no object yet, or not the declared size or type.' }),
+        duplicateOf: uuid.nullable().openapi({ description: 'The profile already holds the same file (the oldest such item); kept, flagged.' }),
+        invoice: IncomeInvoiceSchema.nullable(),
+      }),
+    ),
+    limit: PlanLimitDetailsSchema.optional().openapi({ description: 'Present when an item was refused PLAN_LIMIT: the refusal’s details, with `gift: "available"` when the over-cap gift can still be taken.' }),
+  })
+  .openapi('CompleteIncomeInvoiceUploadsResponse');
+
+/** At most this many inbox items in one approve request, single items and daily totals' originals together. */
+export const MAX_INCOME_INVOICE_APPROVALS = 50;
+
+export const ApproveIncomeInvoiceItemSchema = z
+  .object({
+    id: uuid,
+    action: z.enum(['attach', 'settle', 'add', 'credit', 'skip']).openapi({
+      description:
+        'attach: link it to an existing entry (`entryKind`, `entryId`). settle: a receipt paying that open Owed (`receivableId`). add: a new Owed (a tax invoice) or a paid Owed (an invoice-receipt or a receipt). credit: a credit note on that open Owed (`receivableId`). skip: leave it To review.',
+    }),
+    entryKind: ExternalEntryKindSchema.optional(),
+    entryId: uuid.optional(),
+    receivableId: uuid.optional(),
+    fields: UpdateIncomeInvoiceRequestSchema.optional().openapi({ description: 'Corrections made with the approval, laid over earlier ones (as PATCH) and stored with it.' }),
+    customer: z
+      .union([z.object({ id: uuid }).strict(), z.object({ name: z.string().trim().min(1).max(200), taxId: z.string().max(20).nullable().optional() }).strict()])
+      .optional()
+      .openapi({ description: 'add only: the client, or a new one to create. Absent: found by the registration number read, then by its name; created when neither finds one.' }),
+    method: PaymentMethodSchema.optional().openapi({ description: 'settle, or add of an invoice-receipt or a receipt: how it was paid; CASH by default.' }),
+    allowDuplicate: z.boolean().optional().openapi({ description: 'Approve even though a document with the same number is already on the profile.' }),
+  })
+  .strict()
+  .openapi('ApproveIncomeInvoiceItem');
+
+export const ApproveIncomeInvoiceDailyTotalSchema = z
+  .object({
+    ids: z.array(uuid).min(1).max(MAX_INCOME_INVOICE_APPROVALS),
+    day: IsoDateSchema,
+    currency: CurrencySchema,
+    allowDuplicate: z.boolean().optional(),
+  })
+  .strict()
+  .openapi('ApproveIncomeInvoiceDailyTotal');
+
+export const ApproveIncomeInvoicesRequestSchema = z
+  .object({
+    items: z.array(ApproveIncomeInvoiceItemSchema).max(MAX_INCOME_INVOICE_APPROVALS).optional(),
+    dailyTotals: z.array(ApproveIncomeInvoiceDailyTotalSchema).max(MAX_INCOME_INVOICE_APPROVALS).optional().openapi({ description: 'A day’s walk-in sales of one currency (its receipts, or its one Z report), each total one paid Owed under the walk-in client.' }),
+  })
+  .strict()
+  .openapi('ApproveIncomeInvoicesRequest');
+
+export const ApproveIncomeInvoiceResultSchema = z
+  .object({
+    id: uuid,
+    status: z.enum(['approved', 'refused', 'skipped']).openapi({ description: 'approved also for an item approved before (another tab, or a retry): its stored outcome.' }),
+    reason: z.string().nullable().openapi({
+      description:
+        'Why it was refused: NOT_FOUND, NOT_REVIEWABLE, NOT_SCANNED, BILL_TO_YOU, FIELD_MISSING (details.field), WRONG_DOC_TYPE, AMOUNT_INVALID, AMOUNTS_DONT_ADD_UP, RATE_UNCONFIRMED, DATE_INVALID, DOCUMENT_NUMBER_EXISTS (entry: the existing one), CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_NOT_FOUND, TAX_ID_INVALID, ENTRY_NOT_FOUND, ENTRY_NOT_OPEN, CURRENCY_MISMATCH, EXTERNAL_INVOICE_EXISTS, ISSUED_HERE, HAS_DOCUMENT, EXCEEDS_OUTSTANDING, CREDIT_EXCEEDS_OUTSTANDING, RECEIVABLE_NOT_OPEN, MIXED_DAILY_GROUP, MIXED_VAT_RATES (a daily total mixing VAT rates: approve each rate as its own), STALE (the item changed since it was read: reload), BUSY (try again).',
+    }),
+    outcome: IncomeInvoiceOutcomeSchema.nullable(),
+    entry: z.object({ kind: ExternalEntryKindSchema, id: uuid }).nullable().openapi({ description: 'The entry it was approved onto (an Owed, or the Received it settled with); for DOCUMENT_NUMBER_EXISTS, the entry that number is on.' }),
+    differenceMinor: z.string().regex(/^-?\d+$/).nullable().openapi({ description: 'attach: the document’s total less the entry’s amount, minor units (0 when they agree).' }),
+    outstandingMinor: z.string().regex(/^\d+$/).nullable().openapi({ description: 'attach: what is still open on the entry (an Owed’s outstanding, a Received’s unallocated amount), minor units.' }),
+    details: z.record(z.string(), z.unknown()).optional(),
+  })
+  .openapi('ApproveIncomeInvoiceResult');
+
+export const ApproveIncomeInvoicesResponseSchema = z
+  .object({ results: z.array(ApproveIncomeInvoiceResultSchema), approved: z.number().int().openapi({ description: 'How many items are approved after this request.' }) })
+  .openapi('ApproveIncomeInvoicesResponse');
+
+export const MoveIncomeInvoiceToReceiptsResponseSchema = z
+  .object({ invoice: IncomeInvoiceSchema, receiptId: uuid.openapi({ description: 'The new To-review receipt in the receipts library.' }) })
+  .openapi('MoveIncomeInvoiceToReceiptsResponse');
+
+export const IncomeInvoiceReadJobRequestSchema = z
+  .object({ invoiceId: uuid, phase: z.literal('ai').optional().openapi({ description: "`ai` runs the AI read of an item whose OCR read ended; left out, the OCR read." }) })
+  .openapi('IncomeInvoiceReadJobRequest');
+export const IncomeInvoiceReadJobResultSchema = z
+  .object({
+    status: z.enum(['done', 'failed', 'skipped', 'busy', 'none', 'retry', 'swept']),
+    enqueued: z.number().int().optional(),
+    failed: z.number().int().optional(),
+    enqueueErrors: z.number().int().optional(),
+    cleaned: z.number().int().optional(),
+  })
+  .openapi('IncomeInvoiceReadJobResult');

@@ -281,6 +281,10 @@ model Organization {
   payslips           Payslip[]
   /// MUT-791: statements uploaded to be read into transactions; kept 7 days, then swept with their files.
   bankStatementReads BankStatementRead[]
+  /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
+  incomeInvoices     IncomeInvoice[]
+  /// MUT-507 slice 5: the profile's walk-in client (daily totals are a paid Owed under it), once it was first used.
+  walkInCustomer     WalkInCustomer?
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
   bankStatementRowKeys BankStatementRowKey[]
   /// MUT-1135: each Confirm of a statement (what it made is on the entries, by statementConfirmId).
@@ -540,6 +544,9 @@ model User {
   /// MUT-433 (ADR-196): operator-granted feature flags (server/src/features.ts).
   featureGrants       UserFeatureGrant[]
   bankStatementReads  BankStatementRead[]
+  /// MUT-507: invoice-inbox items this person uploaded, and those they approved.
+  incomeInvoices         IncomeInvoice[]            @relation("IncomeInvoiceUploadedBy")
+  approvedIncomeInvoices IncomeInvoice[]            @relation("IncomeInvoiceApprovedBy")
   /// MUT-367: the review a PENDING_REVIEW signup waits on (kept, unlinked, after a decline).
   signupReview        SignupReview?
 
@@ -1169,8 +1176,12 @@ model Customer {
   expenses       Expense[]
   /// MUT-665: live statement links to this client's statement.
   statementLinks StatementLink[]
+  /// MUT-507 slice 5: set when this client is the profile's walk-in client.
+  walkInOf       WalkInCustomer?
 
   @@index([organizationId, createdAt, id])
+  /// MUT-507: the invoice inbox finds the client by the registration number it read.
+  @@index([organizationId, taxId])
   @@map("customers")
 }
 
@@ -3301,6 +3312,12 @@ model ExternalInvoice {
   createdByUserId String    @db.Uuid
   createdAt       DateTime  @default(now())
   removedAt       DateTime?
+  /// MUT-507 (ADR-448): one of several originals behind one entry (a day's walk-in receipts). The one-live-per-entry
+  /// partial unique index covers part = false only (raw SQL).
+  part            Boolean   @default(false)
+  /// MUT-507: what the document is (TAX_INVOICE | INVOICE_RECEIPT | RECEIPT | CREDIT_NOTE | DAILY_SUMMARY, closed in
+  /// code); null = by entry kind, as before (OWED a tax invoice, RECEIVED an invoice-receipt).
+  docType         String?   @db.VarChar(16)
 
   @@index([organizationId, entryKind, entryId])
   @@map("external_invoices")
@@ -4327,4 +4344,99 @@ model BooksCheckFixAll {
   @@index([organizationId, appliedAt(sort: Desc)])
   @@index([runId])
   @@map("books_check_fix_alls")
+}
+
+/// MUT-507 (epic MUT-1294, ADR-448): a copy of an invoice the business issued in its own POS/ERP, waiting as To review
+/// until a person approves it into income. Its file is stored once, under `attachmentId` (minted at upload); the
+/// `attachments` row with that id is created only at approval. Statuses, read states, doc types and the source are
+/// closed in code (VARCHAR). The partial index on (readStatus, readLeaseUntil) WHERE PENDING is raw SQL in the migration.
+model IncomeInvoice {
+  id                 String       @id @db.Uuid
+  organizationId     String       @db.Uuid
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  attachmentId       String       @unique @db.Uuid
+  storageKey         String
+  filename           String
+  mimeType           String       @db.VarChar(64)
+  sizeBytes          Int
+  /// SHA-256 of the bytes, lowercase hex: the same file on the profile is flagged as a duplicate, never refused.
+  contentSha256      String       @db.Char(64)
+  uploadBatchId      String?      @db.Uuid
+  /// UPLOAD; EMAIL comes with MUT-1297.
+  source             String       @default("UPLOAD") @db.VarChar(8)
+  /// PENDING_UPLOAD | TO_REVIEW | APPROVED | DISCARDED | MOVED
+  status             String       @default("PENDING_UPLOAD") @db.VarChar(16)
+  /// SET NULL when the uploader deletes their account.
+  uploadedByUserId   String?      @db.Uuid
+  uploadedBy         User?        @relation("IncomeInvoiceUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  createdAt          DateTime
+  /// MUT-56: the malware scan (see Attachment); only CLEAN items can be approved.
+  scanStatus         ScanStatus   @default(PENDING)
+  objectGeneration   String?
+  scanAttempts       Int          @default(0)
+  scanLeaseUntil     DateTime?
+  scanQueuedAt       DateTime?
+  scannedAt          DateTime?
+  scanEngine         String?      @db.VarChar(80)
+  /// NONE | PENDING | DONE | FAILED
+  readStatus         String       @default("NONE") @db.VarChar(8)
+  readAttempts       Int          @default(0)
+  readLeaseUntil     DateTime?
+  readRequestedAt    DateTime?
+  readFirstClaimedAt DateTime?
+  /// A code only, never document text.
+  readFailReason     String?      @db.VarChar(40)
+  readerVersion      String?      @db.VarChar(40)
+  /// What the reader found, per field `{ value, source, confidence }`. Only the reader writes it.
+  read               Json?
+  /// The AI fallback (ADR-371): its own state, lease and attempts.
+  aiReadStatus       String       @default("NONE") @db.VarChar(8)
+  aiReadAttempts     Int          @default(0)
+  aiReadLeaseUntil   DateTime?
+  aiReadRequestedAt  DateTime?
+  aiReadFailReason   String?      @db.VarChar(40)
+  /// TAX_INVOICE | INVOICE_RECEIPT | RECEIPT | CREDIT_NOTE | DAILY_SUMMARY | UNKNOWN; null until read.
+  docType            String?      @db.VarChar(16)
+  /// The document was issued to this business, not by it (never income; offered to receipts).
+  billToYou          Boolean      @default(false)
+  /// A person's corrections; the effective value is `edited ?? read`, computed on the server.
+  edited             Json?
+  /// The matcher's stored answer: the action and up to 5 candidates.
+  suggestion         Json?
+  /// What approval did: `{ action, receivableId?, paymentId?, creditId?, customerId?, receiptId? }`.
+  outcome            Json?
+  approvedAt         DateTime?
+  approvedByUserId   String?      @db.Uuid
+  approvedBy         User?        @relation("IncomeInvoiceApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-507 review: the number it was approved with; a credit note writes no link, so its number is found here.
+  approvedNumber     String?      @db.VarChar(64)
+  discardedAt        DateTime?
+  /// DISCARDED and MOVED items: the file is removed after this (30 days), then this is cleared.
+  purgeAfter         DateTime?
+  version            Int          @default(1)
+
+  /// The inbox list and its counts, newest first.
+  @@index([organizationId, status, createdAt(sort: Desc)])
+  /// The same file uploaded again to the profile.
+  @@index([organizationId, contentSha256])
+  /// The scan sweep's claim (as attachments and expense_receipts).
+  @@index([scanStatus, scanQueuedAt])
+  /// The cleanup sweep: PENDING_UPLOAD rows past 24 hours, DISCARDED and MOVED past purgeAfter.
+  @@index([status, createdAt])
+  /// MUT-507 review: an approved credit note's number, checked again by a later approval.
+  @@index([organizationId, approvedNumber])
+  @@map("income_invoices")
+}
+
+/// MUT-507 slice 5 (ADR-448 decision 7): the profile's walk-in client «زبائن نقديون», under which a day's walk-in sales
+/// become one paid Owed. Created with the first daily total, under the organization's row lock; the row is the marker,
+/// so the person may rename the client and the next day's total still finds it.
+model WalkInCustomer {
+  organizationId String       @id @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String       @unique @db.Uuid
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime
+
+  @@map("walk_in_customers")
 }

@@ -744,3 +744,11 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - The owner can publish one **live statement link** per client and currency (`app.mtb3a.com/s#<token>`, the token derived from the link id with the session pepper, never stored). The public page shows the latest 500 movements and a client-layout PDF; turned off it answers 410 and the page says the link is no longer active; Undo within 10 minutes.
 - The phone's send sheet is the Flutter repo's.
 
+## MUT-507 — The invoice inbox (2026-12-05, ADR-448, epic MUT-1294, server half)
+- **What it is.** Copies of invoices a business issued elsewhere wait as To review (`income_invoices`), are read, matched and approved into income. Hosted only: the routes are mounted outside the portal's local routes, behind the server switch `INVOICE_INBOX` (needs `SERVER_OCR`). Signed out, the portal does not offer it.
+- **Who.** Owner or co-owner of a Business profile that is not a Malafat firm, signed in as a person. Others get 403 `PROFILE_KIND_NOT_ALLOWED` or `READ_ONLY_PROFILE`. Accountants are excluded in v1.
+- **Routes** (`/v1/income-invoices`): `uploads`, `uploads/complete`, list, `counts`, `{id}`, `{id}/file`, `PATCH {id}`, `approve`, `{id}/discard`, `{id}/move-to-receipts`. Job: `POST /jobs/v1/income-invoices/read` (Google OIDC): `{invoiceId}` reads, `{invoiceId, phase: 'ai'}` runs the AI read, no body sweeps.
+- **The job.** Lease 90 s, 3 attempts, give up after 30 minutes. The sweep asks again for lapsed OCR and AI reads, removes the files of discarded and moved items after 30 days and uploads never finished in a day. Cloud Scheduler `invoice-read-sweep` every 5 minutes.
+- **AI fallback.** After the OCR read, an item missing its number, date or total is read by the AI for an opted-in uploader on a paid plan with room under the AI-read cap. It fills only empty fields and never a field a person corrected.
+- **Approval** writes the MUT-647 link, so documents-due and the issue gate keep working. MUT-647's list, file and remove routes also pass the inbox gate.
+

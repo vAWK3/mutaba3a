@@ -1,5 +1,5 @@
 import type { Logger } from '../../logger.js';
-import type { AuditActorType, LedgerStore, ScanTarget } from '../../repositories/ports.js';
+import type { AuditActorType, LedgerStore, ScanKind, ScanTarget } from '../../repositories/ports.js';
 import type { AttachmentStorage } from '../storage.js';
 import type { MalwareScanner } from './scanner-client.js';
 
@@ -30,8 +30,9 @@ export interface ScanSweepSummary {
   budgetSpent: boolean;
 }
 
-const AUDIT_PREFIX = { attachment: 'attachment', expense_receipt: 'expense_receipt' } as const;
-const ENTITY = { attachment: 'attachment', expense_receipt: 'expense_receipt' } as const;
+// MUT-507: invoice-inbox items are audited as theirs (`income_invoice.scanned`, `.quarantined`, `.scan_failed`).
+const AUDIT_PREFIX = { attachment: 'attachment', expense_receipt: 'expense_receipt', income_invoice: 'income_invoice' } as const satisfies Record<ScanKind, string>;
+const ENTITY = { attachment: 'attachment', expense_receipt: 'expense_receipt', income_invoice: 'income_invoice' } as const satisfies Record<ScanKind, string>;
 
 /**
  * MUT-56 (D2, D7): the only trigger. Fails what has run out of tries or time, then claims ONE row at a time (a lease, so an

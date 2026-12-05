@@ -22190,7 +22190,7 @@ export interface paths {
         };
         /**
          * The invoices issued elsewhere attached to these entries
-         * @description MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out.
+         * @description MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on.
          */
         get: {
             parameters: {
@@ -22386,7 +22386,7 @@ export interface paths {
         };
         /**
          * Open an attached invoice’s file
-         * @description MUT-647: a short-lived signed URL that shows the file inline.
+         * @description MUT-647: a short-lived signed URL that shows the file inline. MUT-507: also with invoicing off where the invoice inbox is on.
          */
         get: {
             parameters: {
@@ -22475,7 +22475,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an attached invoice issued elsewhere
-         * @description MUT-647: the entry then has no document, so MTB3A can issue one for it again. The row is kept (removed), and its file leaves the entry’s files.
+         * @description MUT-647: the entry then has no document, so MTB3A can issue one for it again. The row is kept (removed), and its file leaves the entry’s files once no other live link shows it (MUT-507: a paid Owed’s two links share one file). Also with invoicing off where the invoice inbox is on.
          */
         delete: {
             parameters: {
@@ -29058,6 +29058,950 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["StatementReadJobResult"] | components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start uploading invoices issued elsewhere: each a To-review-to-be item and a signed PUT URL (MUT-507)
+         * @description Up to 50 files, each a PDF, JPEG or PNG of at most 10 MB. PUT each file’s bytes to its upload.url with upload.headers, then POST …/uploads/complete with the ids. Each finished file counts one scan: 409 PLAN_LIMIT (with `gift: "available"` when the over-cap gift can be taken) when the month’s scans can’t hold them all, and nothing is started. 429 past the per-person start budget, or when the profile holds 100 unfinished uploads (reason TOO_MANY_PENDING_UPLOADS); either leaves the Idempotency-Key free. A Business profile its owner or co-owner holds: 403 PROFILE_KIND_NOT_ALLOWED on a Personal profile or a firm.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartIncomeInvoiceUploadsRequest"];
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartIncomeInvoiceUploadsResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/uploads/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish uploads: each uploaded file goes To review, counts one scan, and is read in the background (MUT-507)
+         * @description Answers per id. `ready`: To review and being read (also for an id finished before: a retry never counts a second scan). `refused` with a reason: PLAN_LIMIT when the month’s scans ran out partway (`limit` carries the refusal’s details; the item stays unfinished and is removed after a day), UPLOAD_INCOMPLETE or UPLOAD_MISMATCH when no object matches what was declared yet, NOT_FOUND. The same file already on the profile is kept and flagged `duplicateOf`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CompleteIncomeInvoiceUploadsRequest"];
+                };
+            };
+            responses: {
+                /** @description Per id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CompleteIncomeInvoiceUploadsResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The inbox: one status, newest first, with the totals of the day groups on the page (MUT-507)
+         * @description To review by default. Each item carries its fields as the person sees them, whether it is still being read, the stored suggestion and, for a walk-in sale, its `dailyGroup`; `dailyGroups` totals each group over every To-review item.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Page size, 1–200. */
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                    status?: "TO_REVIEW" | "APPROVED" | "DISCARDED" | "MOVED";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeInvoicePage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many invoices wait To review, and how many of them are still being read (MUT-507) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeInvoiceCounts"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/{invoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One inbox item, its suggestion worked out again (MUT-507)
+         * @description A To-review item that is read gets fresh candidates (the stored suggestion may be older than an entry added since). Nothing is written.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeInvoice"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct what was read (If-Match on `version`) (MUT-507)
+         * @description Only the fields sent change (null clears one), laid over earlier corrections. A later read never overwrites them. 409 CONFLICT NOT_REVIEWABLE once the item is no longer To review.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateIncomeInvoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeInvoice"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/income-invoices/{invoiceId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short-lived signed URL for an inbox item’s file, once scanned clean (MUT-507)
+         * @description 422 ATTACHMENT_NOT_READY (with `scanStatus`) until the file is checked; 404 once a discarded item’s file was removed. `disposition=inline` displays it.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260. */
+                    disposition?: "attachment" | "inline";
+                };
+                header?: never;
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed URL */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AttachmentDownload"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/{invoiceId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard an inbox item (MUT-507)
+         * @description Discarded at once; its file is removed after 30 days. The scan it took stays counted. Discarding again answers the same. 409 CONFLICT NOT_REVIEWABLE once approved or moved.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Discarded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeInvoice"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve inbox invoices into income, one or many; each answered on its own (MUT-507)
+         * @description At most 50 items, single items and daily totals’ ids together. Each item, and each daily total, is its own transaction, so one refusal never stops the rest. attach links the document to an existing Owed or Received; settle records the Received a receipt for an earlier tax invoice pays; add records an Owed (a tax invoice: due on the document’s due date, else the issuer’s payment terms, else the 15th of next month) or a paid Owed (an invoice-receipt or a receipt) with the document’s own net, VAT and rate; credit credits an open Owed by a credit note. A daily total records a day’s walk-in sales of one currency (its receipts, or its Z report) as one paid Owed under the walk-in client. Only a file scanned clean is approved (NOT_SCANNED). An item approved before answers `approved` with its stored outcome. The same Idempotency-Key answers the same.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApproveIncomeInvoicesRequest"];
+                };
+            };
+            responses: {
+                /** @description Per item */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApproveIncomeInvoicesResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/income-invoices/{invoiceId}/move-to-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a supplier’s bill from the inbox to the receipts library (MUT-507)
+         * @description For an item read as issued to this business (`billToYou`): a To-review receipt on a copy of its file, with what was read carried over, and no second scan counted (the copy is checked for malware again). The item is then Moved; its file goes after 30 days. Moving again answers the same. 409 CONFLICT NOT_BILL_TO_YOU for anything else, NOT_REVIEWABLE once approved or discarded. 404 where the receipts library is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Moved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MoveIncomeInvoiceToReceiptsResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/income-invoices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read one inbox item (Cloud Tasks), or sweep and clean up (Cloud Scheduler) (MUT-507)
+         * @description With `{invoiceId, phase: "ai"}`: the AI read of an item whose OCR read ended (a task of its own). With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. Google OIDC only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["IncomeInvoiceReadJobRequest"];
+                };
+            };
+            responses: {
+                /** @description An end state, or the sweep ran */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeInvoiceReadJobResult"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description retry: the OCR service timed out or is unavailable; or JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IncomeInvoiceReadJobResult"] | components["schemas"]["ErrorEnvelope"];
                     };
                 };
             };
@@ -49050,7 +49994,7 @@ export interface components {
         /** @enum {string} */
         InboxEntryKind: "income" | "expense";
         /** @enum {string|null} */
-        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
+        StoredCaptureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | "invoice" | null;
         InboxCount: {
             count: number;
         };
@@ -49813,7 +50757,7 @@ export interface components {
              * @description The capture surface; 'malafat' = recorded by Malafat acting as the person (MUT-596). Null for `integration`.
              * @enum {string|null}
              */
-            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | null;
+            captureSource: "app" | "siri" | "widget" | "quick_action" | "share" | "mcp" | "malafat" | "statement" | "invoice" | null;
             /** @description Who captured it: null for payments recorded through the API key, and once that person's account is gone. */
             capturedBy: {
                 /** Format: uuid */
@@ -51581,6 +52525,9 @@ export interface components {
             mimeType: string;
             /** Format: date-time */
             createdAt: string;
+            part: boolean;
+            /** @enum {string|null} */
+            docType: "TAX_INVOICE" | "INVOICE_RECEIPT" | "RECEIPT" | "CREDIT_NOTE" | "DAILY_SUMMARY" | null;
         };
         /** @enum {string} */
         ExternalEntryKind: "OWED" | "RECEIVED";
@@ -53022,6 +53969,268 @@ export interface components {
         StatementReadJobRequest: {
             /** Format: uuid */
             readId: string;
+        };
+        StartIncomeInvoiceUploadsResponse: {
+            items: {
+                invoice: components["schemas"]["IncomeInvoice"];
+                upload: components["schemas"]["SignedUpload"];
+            }[];
+        };
+        IncomeInvoice: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["IncomeInvoiceStatus"];
+            /** @description Send it in If-Match with PATCH. */
+            version: number;
+            filename: string;
+            mimeType: components["schemas"]["AttachmentMimeType"];
+            sizeBytes: number;
+            /** Format: uuid */
+            uploadBatchId: string | null;
+            /** @enum {string} */
+            source: "upload" | "email";
+            /** Format: date-time */
+            createdAt: string;
+            scanStatus: components["schemas"]["ScanStatus"];
+            /**
+             * @description pending: being read (keep polling). done: read. failed: could not be read (fill the fields in). null: not uploaded yet.
+             * @enum {string|null}
+             */
+            reading: "pending" | "done" | "failed" | null;
+            readFailReason: string | null;
+            fields: components["schemas"]["IncomeInvoiceFields"];
+            /** @description The fields the person corrected; the rest are as read. */
+            editedFields: string[];
+            /** @description Who issued it, as read. */
+            issuer: {
+                name: string | null;
+                registrationNo: string | null;
+            };
+            /** @description Issued to this business by someone else: a supplier’s bill, never income. */
+            billToYou: boolean;
+            /** @description The VAT rate read is neither 0 nor the standard rate: confirm it. */
+            rateUnusual: boolean;
+            suggestion: components["schemas"]["IncomeInvoiceSuggestion"];
+            /** @description `daily:<date>:<currency>` for a To-review walk-in sale (no named client; a receipt, invoice-receipt or Z report), approved together as the day’s one entry. The list carries each group’s total. */
+            dailyGroup: string | null;
+            outcome: components["schemas"]["IncomeInvoiceOutcome"];
+            /** Format: date-time */
+            approvedAt: string | null;
+            /** Format: date-time */
+            discardedAt: string | null;
+        };
+        /** @enum {string} */
+        IncomeInvoiceStatus: "PENDING_UPLOAD" | "TO_REVIEW" | "APPROVED" | "DISCARDED" | "MOVED";
+        IncomeInvoiceFields: {
+            number: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueDate: string | null;
+            currency: components["schemas"]["Currency"] & unknown;
+            /** @description Minor units of `currency`, a decimal string. */
+            netMinor: string | null;
+            /** @description Minor units of `currency`, a decimal string. */
+            vatMinor: string | null;
+            /** @description Minor units of `currency`, a decimal string. */
+            grossMinor: string | null;
+            vatRateBasisPoints: number | null;
+            docType: components["schemas"]["IncomeInvoiceDocType"];
+            billedToName: string | null;
+            billedToRegistrationNo: string | null;
+        };
+        /** @enum {string|null} */
+        IncomeInvoiceDocType: "TAX_INVOICE" | "INVOICE_RECEIPT" | "RECEIPT" | "CREDIT_NOTE" | "DAILY_SUMMARY" | null;
+        IncomeInvoiceSuggestion: {
+            /** @enum {string} */
+            action: "attach" | "settle" | "add" | "daily" | "credit" | "duplicate" | "move_to_receipts";
+            candidates: {
+                /** @enum {string} */
+                entryKind: "OWED" | "RECEIVED";
+                /** Format: uuid */
+                entryId: string;
+            }[];
+        } | null;
+        IncomeInvoiceOutcome: {
+            /** @enum {string} */
+            action: "attach" | "settle" | "add" | "daily" | "credit" | "moved";
+            /** Format: uuid */
+            receivableId?: string;
+            /** Format: uuid */
+            paymentId?: string;
+            /** Format: uuid */
+            creditId?: string;
+            /** Format: uuid */
+            customerId?: string;
+            /** Format: uuid */
+            receiptId?: string;
+        } | null;
+        StartIncomeInvoiceUploadsRequest: {
+            files: {
+                filename: string;
+                mimeType: components["schemas"]["AttachmentMimeType"];
+                sizeBytes: number;
+                /** @description The file’s SHA-256, lowercase hex: the same file already on the profile is flagged, never refused. */
+                sha256: string;
+            }[];
+            /** Format: uuid */
+            uploadBatchId?: string;
+        };
+        CompleteIncomeInvoiceUploadsResponse: {
+            results: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                status: "ready" | "refused";
+                /**
+                 * @description Why it was refused. PLAN_LIMIT: the month’s scans ran out partway (the item stays unfinished and is removed after a day). UPLOAD_INCOMPLETE / UPLOAD_MISMATCH: no object yet, or not the declared size or type.
+                 * @enum {string|null}
+                 */
+                reason: "PLAN_LIMIT" | "NOT_FOUND" | "UPLOAD_INCOMPLETE" | "UPLOAD_MISMATCH" | null;
+                /**
+                 * Format: uuid
+                 * @description The profile already holds the same file (the oldest such item); kept, flagged.
+                 */
+                duplicateOf: string | null;
+                invoice: components["schemas"]["IncomeInvoice"] & unknown;
+            }[];
+            limit?: components["schemas"]["PlanLimitDetails"] & unknown;
+        };
+        CompleteIncomeInvoiceUploadsRequest: {
+            ids: string[];
+        };
+        IncomeInvoicePage: {
+            items: components["schemas"]["IncomeInvoice"][];
+            nextCursor: string | null;
+            /** @description The totals of the daily groups this page’s items belong to. */
+            dailyGroups: components["schemas"]["IncomeInvoiceDailyGroup"][];
+        };
+        IncomeInvoiceDailyGroup: {
+            key: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string;
+            currency: components["schemas"]["Currency"];
+            count: number;
+            /** @description The sum of the group’s gross amounts, computed on the server over every To-review item of the group. */
+            totalMinor: string;
+            /** @description False while an item of the group has no amount yet: the total is short. */
+            complete: boolean;
+        };
+        IncomeInvoiceCounts: {
+            toReview: number;
+            /** @description Of those, still being read. */
+            reading: number;
+        };
+        UpdateIncomeInvoiceRequest: {
+            number?: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate?: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            dueDate?: string | null;
+            currency?: components["schemas"]["Currency"] & unknown;
+            /** @description Minor units of `currency`, a decimal string. */
+            netMinor?: string | null;
+            /** @description Minor units of `currency`, a decimal string. */
+            vatMinor?: string | null;
+            /** @description Minor units of `currency`, a decimal string. */
+            grossMinor?: string | null;
+            vatRateBasisPoints?: number | null;
+            docType?: components["schemas"]["IncomeInvoiceDocType"];
+            billedToName?: string | null;
+            billedToRegistrationNo?: string | null;
+        };
+        ApproveIncomeInvoicesResponse: {
+            results: components["schemas"]["ApproveIncomeInvoiceResult"][];
+            /** @description How many items are approved after this request. */
+            approved: number;
+        };
+        ApproveIncomeInvoiceResult: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description approved also for an item approved before (another tab, or a retry): its stored outcome.
+             * @enum {string}
+             */
+            status: "approved" | "refused" | "skipped";
+            /** @description Why it was refused: NOT_FOUND, NOT_REVIEWABLE, NOT_SCANNED, BILL_TO_YOU, FIELD_MISSING (details.field), WRONG_DOC_TYPE, AMOUNT_INVALID, AMOUNTS_DONT_ADD_UP, RATE_UNCONFIRMED, DATE_INVALID, DOCUMENT_NUMBER_EXISTS (entry: the existing one), CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_NOT_FOUND, TAX_ID_INVALID, ENTRY_NOT_FOUND, ENTRY_NOT_OPEN, CURRENCY_MISMATCH, EXTERNAL_INVOICE_EXISTS, ISSUED_HERE, HAS_DOCUMENT, EXCEEDS_OUTSTANDING, CREDIT_EXCEEDS_OUTSTANDING, RECEIVABLE_NOT_OPEN, MIXED_DAILY_GROUP, MIXED_VAT_RATES (a daily total mixing VAT rates: approve each rate as its own), STALE (the item changed since it was read: reload), BUSY (try again). */
+            reason: string | null;
+            outcome: components["schemas"]["IncomeInvoiceOutcome"];
+            /** @description The entry it was approved onto (an Owed, or the Received it settled with); for DOCUMENT_NUMBER_EXISTS, the entry that number is on. */
+            entry: {
+                kind: components["schemas"]["ExternalEntryKind"];
+                /** Format: uuid */
+                id: string;
+            } | null;
+            /** @description attach: the document’s total less the entry’s amount, minor units (0 when they agree). */
+            differenceMinor: string | null;
+            /** @description attach: what is still open on the entry (an Owed’s outstanding, a Received’s unallocated amount), minor units. */
+            outstandingMinor: string | null;
+            details?: {
+                [key: string]: unknown;
+            };
+        };
+        ApproveIncomeInvoicesRequest: {
+            items?: components["schemas"]["ApproveIncomeInvoiceItem"][];
+            /** @description A day’s walk-in sales of one currency (its receipts, or its one Z report), each total one paid Owed under the walk-in client. */
+            dailyTotals?: components["schemas"]["ApproveIncomeInvoiceDailyTotal"][];
+        };
+        ApproveIncomeInvoiceItem: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description attach: link it to an existing entry (`entryKind`, `entryId`). settle: a receipt paying that open Owed (`receivableId`). add: a new Owed (a tax invoice) or a paid Owed (an invoice-receipt or a receipt). credit: a credit note on that open Owed (`receivableId`). skip: leave it To review.
+             * @enum {string}
+             */
+            action: "attach" | "settle" | "add" | "credit" | "skip";
+            entryKind?: components["schemas"]["ExternalEntryKind"];
+            /** Format: uuid */
+            entryId?: string;
+            /** Format: uuid */
+            receivableId?: string;
+            fields?: components["schemas"]["UpdateIncomeInvoiceRequest"] & unknown;
+            /** @description add only: the client, or a new one to create. Absent: found by the registration number read, then by its name; created when neither finds one. */
+            customer?: {
+                /** Format: uuid */
+                id: string;
+            } | {
+                name: string;
+                taxId?: string | null;
+            };
+            method?: components["schemas"]["PaymentMethod"] & unknown;
+            /** @description Approve even though a document with the same number is already on the profile. */
+            allowDuplicate?: boolean;
+        };
+        ApproveIncomeInvoiceDailyTotal: {
+            ids: string[];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            day: string;
+            currency: components["schemas"]["Currency"];
+            allowDuplicate?: boolean;
+        };
+        MoveIncomeInvoiceToReceiptsResponse: {
+            invoice: components["schemas"]["IncomeInvoice"];
+            /**
+             * Format: uuid
+             * @description The new To-review receipt in the receipts library.
+             */
+            receiptId: string;
+        };
+        IncomeInvoiceReadJobResult: {
+            /** @enum {string} */
+            status: "done" | "failed" | "skipped" | "busy" | "none" | "retry" | "swept";
+            enqueued?: number;
+            failed?: number;
+            enqueueErrors?: number;
+            cleaned?: number;
+        };
+        IncomeInvoiceReadJobRequest: {
+            /** Format: uuid */
+            invoiceId: string;
+            /**
+             * @description `ai` runs the AI read of an item whose OCR read ended; left out, the OCR read.
+             * @enum {string}
+             */
+            phase?: "ai";
         };
         BusinessLookup: {
             taxId: string;
@@ -54956,6 +56165,12 @@ export interface components {
                 INFECTED: number;
                 FAILED: number;
             };
+            incomeInvoices: {
+                PENDING: number;
+                CLEAN: number;
+                INFECTED: number;
+                FAILED: number;
+            };
         };
         AdminAttachmentRescan: {
             /** @enum {boolean} */
@@ -54964,7 +56179,7 @@ export interface components {
         };
         AdminAttachmentRescanRequest: {
             /** @enum {string} */
-            kind: "attachment" | "expense_receipt";
+            kind: "attachment" | "expense_receipt" | "income_invoice";
             /** Format: uuid */
             id: string;
         };

@@ -43,6 +43,12 @@ export const ERROR_CODES = {
    */
   ROLE_NOT_PERMITTED: 403,
   /**
+   * MUT-507 (ADR-448 decision 2): this kind of profile has no such feature (the invoice inbox is a Business profile's,
+   * not a Personal profile's or a firm's). `details`: { profileKind: PERSONAL | FIRM | MALAFAT_FIRM }. Nothing to fix by
+   * retrying; another profile may have it.
+   */
+  PROFILE_KIND_NOT_ALLOWED: 403,
+  /**
    * MUT-312 (firm-books §9, D2): a write dated in a firm's closed month (an expense, its approval decision, a receipt
    * approve, an inbox filing, a move; a bill create, change, delete, payment or reversal, MUT-800). `details`: { month, closedThrough } (YYYY-MM). Fixing it
    * means an owner reopening the month.

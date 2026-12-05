@@ -81,6 +81,16 @@ describe('STORE_ACCESS', () => {
     }
   });
 
+  it('MUT-507: the invoice inbox is the payments domain for people; its jobs are the operator\'s', () => {
+    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup', 'markAiPending', 'claimAiRead', 'releaseAiRead', 'finishAiRead', 'listAiPendingForSweep']);
+    const methods = entries.filter(([repo]) => repo === 'incomeInvoices');
+    expect(methods.length).toBeGreaterThan(jobs.size);
+    for (const [, method, access] of methods) {
+      if (jobs.has(method)) expect(access, method).toBe('operator');
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts'].includes(method) ? { read: 'payments' } : { write: 'payments' });
+    }
+  });
+
   it('keeps provisioning to the operator (ADR-037 decision 1)', () => {
     const operator = entries.filter(([, , a]) => a === 'operator').map(([r, m]) => `${r}.${m}`).sort();
     expect(operator).toEqual([
@@ -227,6 +237,19 @@ describe('STORE_ACCESS', () => {
       'inboundEmails.saveGmailConfirmation',
       'inboundEmails.settle',
       'inboundEmails.start',
+      // MUT-507: the invoice inbox's read job (and its AI phase, slice 6), its stored suggestion and the cleanup sweep, across every profile.
+      'incomeInvoices.claimAiRead',
+      'incomeInvoices.claimRead',
+      'incomeInvoices.finishAiRead',
+      'incomeInvoices.finishRead',
+      'incomeInvoices.listAiPendingForSweep',
+      'incomeInvoices.listForCleanup',
+      'incomeInvoices.listPendingForSweep',
+      'incomeInvoices.markAiPending',
+      'incomeInvoices.releaseAiRead',
+      'incomeInvoices.releaseRead',
+      'incomeInvoices.removeForCleanup',
+      'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
