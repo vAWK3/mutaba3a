@@ -7,6 +7,11 @@ import { checkReceiptFile } from './receiptFileRules';
 import { limitFromUsage, planLimitOf, type PlanLimit } from './planUsage';
 import { uploadErrorOf, useUploadReceipts } from './receiptQueries';
 import { useStarterUsage } from './useStarterUsage';
+import { BATCH_MIN_FILES, watchBatch } from './booksCheckBatch';
+import { useBooksCheckAccess } from './booksCheckQueries';
+import { isSubmitter } from './roleAccess';
+import { useOptionalProfile } from '../session/me';
+import { useIsLocalMode } from '../session/mode';
 import { giftBeforeTyping, useAcceptGift, usePlanUsage } from './usePlanUsage';
 
 /**
@@ -28,6 +33,8 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
   // MUT-733: the files the gift holds until Continue (the first refusal on a paid plan, or known before the upload).
   const [held, setHeld] = useState<File[]>([]);
   const paid = usePlanUsage();
+  const profile = useOptionalProfile();
+  const booksCheckOn = useBooksCheckAccess() !== null && !useIsLocalMode() && !(profile && isSubmitter(profile));
   const acceptGift = useAcceptGift(profileId);
   const byHand = () => {
     setPlanLimit(null);
@@ -54,7 +61,7 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
     });
     if (problems.length > 0) showToast(problems[0]);
     if (accepted.length === 0) return;
-    const outcomes = await uploads.upload(accepted);
+    const { outcomes, batchId } = await uploads.upload(accepted);
     const failed = outcomes.find((o) => o.error !== null);
     const landed = outcomes.filter((o) => o.error === null).length;
     const limit = failed ? planLimitOf(failed.error) : null;
@@ -65,7 +72,9 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
       const { key, seconds } = uploadErrorOf(failed.error);
       showToast(t(`hosted.receipts.errors.${key}`, { name: failed.file.name, seconds: seconds ?? 0 }));
     } else if (problems.length === 0 && landed > 0) {
-      showToast(tp('hosted.receipts.uploaded', landed), { tone: 'info' });
+      // MUT-1062 (AC5): a batch of three or more is answered by the books check's banner on Receipts, not by this toast.
+      if (batchId && landed >= BATCH_MIN_FILES && booksCheckOn) watchBatch(profileId, batchId);
+      else showToast(tp('hosted.receipts.uploaded', landed), { tone: 'info' });
     }
     if (landed > 0) onLanded?.(landed);
   };

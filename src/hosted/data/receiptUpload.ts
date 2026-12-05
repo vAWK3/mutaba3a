@@ -80,11 +80,14 @@ export function uploadExpenseReceipt(profileId: string, expenseId: string, file:
   );
 }
 
-/** A To-review receipt in the library (MUT-260 D9): an Idempotency-Key per file attempt. */
-export function uploadLibraryReceipt(profileId: string, file: File, idempotencyKey: string): Promise<ExpenseReceipt> {
+/**
+ * A To-review receipt in the library (MUT-260 D9): an Idempotency-Key per file attempt. MUT-1062: `batchId`, one uuid
+ * for every file of a drop of three or more, lets the server check the batch as one (MUT-1092/1061).
+ */
+export function uploadLibraryReceipt(profileId: string, file: File, idempotencyKey: string, batchId?: string): Promise<ExpenseReceipt> {
   return uploadReceiptFile(
     {
-      start: () => api.startLibraryUpload(profileId, fileBody(file), idempotencyKey),
+      start: () => api.startLibraryUpload(profileId, { ...fileBody(file), ...(batchId ? { batchId } : {}) }, idempotencyKey),
       complete: (receiptId) => api.completeLibraryReceipt(profileId, receiptId),
       remove: (receiptId) => api.deleteLibraryReceipt(profileId, receiptId),
     },

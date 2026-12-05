@@ -33,6 +33,8 @@ import { useBillsDue } from '../../data/billQueries';
 import { billsVisible, homeBillsDue } from '../../data/billRules';
 import { todayInZone } from '../../format/dates';
 import { ToApproveGroup } from './ToApproveGroup';
+import { BooksCheckGroup } from './BooksCheckGroup';
+import { useBooksCheckCount, useBooksCheckEnabled } from '../../data/booksCheckQueries';
 import { NotClosedGroup } from './NotClosedGroup';
 import { monthNotClosed } from '../../data/closeRules';
 import { usePendingExpenses } from '../../data/approvalQueries';
@@ -132,13 +134,15 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const statementsShown = statements.toReview.length > 0 || needsCount > 0;
   // MUT-307 (DR3): submitters' expenses waiting for an owner or a bookkeeper; never asked on this device or of others.
   const toApprove = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
+  // MUT-1062: the books check's findings that need the person; a count, hidden at 0 and where the check is off.
+  const booksCheckCount = useBooksCheckCount(profile.id, useBooksCheckEnabled(profile)) ?? 0;
   // MUT-312 (U6): the month waiting to be closed, for the people who close it.
   const notClosed = mayApproveExpenses(profile) && !local ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown && booksCheckCount === 0) body = <CalmLine />;
   else
     body = (
       <>
@@ -146,6 +150,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
         {notClosed && <NotClosedGroup profileId={profile.id} month={notClosed} />}
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
         {statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
+        {booksCheckCount > 0 && <BooksCheckGroup profileId={profile.id} count={booksCheckCount} />}
         {needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} count={needsCount} items={needsItems} />}
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
         {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}

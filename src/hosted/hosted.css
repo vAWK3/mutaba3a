@@ -921,6 +921,7 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
   .hp-section-tab { padding-inline: var(--space-2); }
 }
 .hp-section-tab:hover { color: var(--text); }
+.hp-section-tab-icon { display: inline-flex; vertical-align: middle; margin-inline-end: var(--space-1); }
 .hp-section-tab.hp-section-tab-on { color: var(--text); border-bottom-color: var(--m-primary-hover); }
 .hp-section-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
 /* SectionTabs drawn as a segmented pill (the You page's Profiles · Account · App, MUT-425). After the base rules

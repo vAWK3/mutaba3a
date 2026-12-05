@@ -14,6 +14,7 @@ import { RECEIPT_MIME_TYPES } from '../../data/receiptFileRules';
 import { useReceiptCounts, useReceipts, useReceiptsAvailability, type PendingUpload } from '../../data/receiptQueries';
 import { useReceiptFiles } from '../../data/useReceiptFiles';
 import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
+import { BooksCheckBatchBanner } from '../../components/BooksCheckBatchBanner';
 import { ReceiptEmailStrip } from '../../components/ReceiptEmailStrip';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import { useIsLocalMode } from '../../session/mode';
@@ -152,6 +153,8 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
       {fileInput}
       {/* MUT-731 (wireframe 2): Starter's scans used up; the expense can still be added by hand. */}
       {uploads.planLimit && <PlanLimitNotice limit={uploads.planLimit} onByHand={uploads.byHand} onContinue={uploads.continueWithGift} continuing={uploads.acceptingGift} />}
+      {/* MUT-1062: a batch's books check result, where the person already is */}
+      {!local && <BooksCheckBatchBanner />}
       {/* MUT-1075: the door to receipts by email, where the server has it on and the plan includes it */}
       {!local && <ReceiptEmailStrip />}
       <div className="hp-receipts-bar">

@@ -35,6 +35,7 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
+import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { NeedsReceiptPage } from './pages/statements/NeedsReceiptPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
@@ -404,6 +405,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-1062 (epic MUT-1055): Spent › Books check, a tab after Receipts. The page sends the person to Receipts when the check isn't theirs. */
+  const booksCheckRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/check',
+    component: BooksCheckPage,
+  });
+
   const receiptRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
@@ -595,6 +604,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       return (
         <Desk>
           <ClientBookPage key={profileId} profileId={profileId} search={search} setSearch={setSearch} />
+        </Desk>
+      );
+    },
+  });
+
+  /** MUT-1062: an accountant reads a client's books check, under the Client books breadcrumb. */
+  const clientBooksCheckRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/$profileId/check',
+    component: function ClientBooksCheck() {
+      const { profileId } = clientBooksCheckRoute.useParams();
+      return (
+        <Desk>
+          <ClientBooksCheckPage key={profileId} profileId={profileId} />
         </Desk>
       );
     },
@@ -832,6 +856,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       glanceRoute,
       clientBooksRoute,
       clientBookRoute,
+      clientBooksCheckRoute,
       messagesRoute,
       messageRoute,
       operatorRoute,
@@ -862,6 +887,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         groupsRoute,
         groupRoute,
         receiptsRoute,
+        booksCheckRoute,
         receiptRoute,
         billsRoute,
         statementsRoute,

@@ -50415,7 +50415,7 @@ export interface components {
             running: boolean;
             /** @description Open findings, by rule; only with full access. */
             findings?: components["schemas"]["BooksCheckFinding"][];
-            /** @description MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.308.0-mut1062. */
+            /** @description MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.311.0-mut1062. */
             dismissed?: components["schemas"]["BooksCheckFinding"][];
             subjects?: components["schemas"]["BooksCheckSubjects"];
         };

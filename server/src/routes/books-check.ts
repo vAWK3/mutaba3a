@@ -93,7 +93,7 @@ const LatestSchema = z
     run: BooksCheckRunSchema.nullable().openapi({ description: 'The latest finished run; null before the first.' }),
     running: z.boolean().openapi({ description: 'A run is going now.' }),
     findings: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'Open findings, by rule; only with full access.' }),
-    dismissed: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.308.0-mut1062.' }),
+    dismissed: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.311.0-mut1062.' }),
     subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.307.0-mut1219.' }),
   })
   .openapi('BooksCheckLatest');
