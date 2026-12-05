@@ -13,7 +13,7 @@ function message(over = {}) {
   const rejected = [];
   return {
     from: 'alice@gmail.com',
-    to: 'receipts@inbox.mtb3a.com',
+    to: 'receipts@mtb3a.cloud',
     rawSize: 1234,
     raw: 'raw-stream',
     headers: new Headers({ 'message-id': '<m1@mail.gmail.com>' }),
@@ -30,7 +30,7 @@ function apiSignature(env) {
 describe('signedHeaders', () => {
   it('signs exactly what the API checks', async () => {
     const h = await signedHeaders(message(), SECRET, NOW);
-    const env = { ts: String(NOW), from: 'alice@gmail.com', to: 'receipts@inbox.mtb3a.com', size: '1234', messageIdHash: createHash('sha256').update('<m1@mail.gmail.com>').digest('hex') };
+    const env = { ts: String(NOW), from: 'alice@gmail.com', to: 'receipts@mtb3a.cloud', size: '1234', messageIdHash: createHash('sha256').update('<m1@mail.gmail.com>').digest('hex') };
     assert.equal(h[HEADERS.messageIdHash], env.messageIdHash);
     assert.equal(h[HEADERS.signature], apiSignature(env));
     assert.equal(h[HEADERS.from], 'alice@gmail.com');
@@ -38,8 +38,8 @@ describe('signedHeaders', () => {
   });
 
   it('carries Gmail\'s +caf_ envelope as it came (the forwarder identity lives there)', async () => {
-    const h = await signedHeaders(message({ from: 'alice+caf_=receipts=inbox.mtb3a.com@gmail.com' }), SECRET, NOW);
-    assert.equal(h[HEADERS.from], 'alice+caf_=receipts=inbox.mtb3a.com@gmail.com');
+    const h = await signedHeaders(message({ from: 'alice+caf_=receipts=mtb3a.cloud@gmail.com' }), SECRET, NOW);
+    assert.equal(h[HEADERS.from], 'alice+caf_=receipts=mtb3a.cloud@gmail.com');
   });
 
   it('hashes an empty Message-ID when there is none', async () => {
