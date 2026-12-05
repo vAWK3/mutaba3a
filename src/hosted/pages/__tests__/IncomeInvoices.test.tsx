@@ -442,3 +442,20 @@ describe('approve checked (AC7, AC8)', () => {
     await waitFor(() => expect(locationOf(router)).toBe(`${INVOICES}?invoice=a-3381`));
   });
 });
+
+describe("Owed's Document column with the inbox on (MUT-647)", () => {
+  const RCV = 'b1111111-1111-4111-8111-111111111111';
+  const linked = (id: string, number: string, part: boolean) => ({ id, entryKind: 'OWED', entryId: RCV, number, documentDate: '2026-12-03', attachmentId: `a-${id}`, filename: `${number}.pdf`, mimeType: 'application/pdf', createdAt: '2026-12-04T10:00:00Z', part, docType: 'RECEIPT' });
+
+  it('shows a daily total\'s originals as one chip, and offers no Attach without invoicing', async () => {
+    inboxPortal(`/p/${ORG_A}/receivables`, {
+      routes: {
+        'GET /v1/customers': () => ok(page(CUSTOMERS)),
+        'GET /v1/receivables': () => ok(page([receivable(RCV, C1, 'p', '1170.00', 'OPEN'), receivable('b2222222-2222-4222-8222-222222222222', C1, 'p', '50.00', 'OPEN')])),
+        'GET /v1/issuing/external-invoices': () => ok({ items: [linked('x-1', 'R-1', true), linked('x-2', 'R-2', true)] }),
+      },
+    });
+    expect(await screen.findByRole('button', { name: 'Daily total · 2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Attach an invoice for/ })).toBeNull();
+  });
+});

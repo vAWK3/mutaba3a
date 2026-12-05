@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import type { Currency, ExternalEntryKind, ExternalInvoice } from '../api/client';
 import { useExternalInvoices } from '../data/externalInvoiceQueries';
+import { useInvoiceInboxAvailability } from '../data/incomeInvoiceQueries';
 import { useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
 import { useProfile, useWriteGate } from '../session/me';
 import { AttachExternalInvoiceDrawer } from './AttachExternalInvoiceDrawer';
@@ -14,6 +15,8 @@ import type { Column } from './HostedTable';
  * (document icon, "Issued elsewhere"); one without offers Attach, and takes a file dropped on its row. Only where
  * issuing is on for the profile (the setup answers), never signed out or on a personal profile. Rows MTB3A issued a
  * document for take nothing. An accountant sees what is attached and opens it, and attaches nothing.
+ * MUT-509: the column also shows where Income › Invoices serves the profile; without invoicing it only shows what was
+ * linked (Attach and the row drop stay invoicing-only). A daily total made from several originals reads «Daily total · n».
  */
 export interface ExternalRow {
   id: string;
@@ -23,7 +26,7 @@ export interface ExternalRow {
 
 interface Picked {
   id: string;
-  existing: ExternalInvoice | null;
+  existing: ExternalInvoice[];
   file: File | null;
 }
 
@@ -43,7 +46,9 @@ export function useExternalInvoiceColumn<Row extends ExternalRow>(
   const { t } = useLanguage();
   const on = useInvoicingWorthAsking(profile);
   const setup = useIssuingSetup(profile.id, on);
-  const shown = on && Boolean(setup.data);
+  const invoicing = on && Boolean(setup.data);
+  const inbox = useInvoiceInboxAvailability(profile).availability === 'on';
+  const shown = invoicing || inbox;
   const ids = useMemo(() => (rows ?? []).filter(eligible).map((r) => r.id), [rows, eligible]);
   const attached = useExternalInvoices(profile.id, kind, ids, shown);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -57,25 +62,27 @@ export function useExternalInvoiceColumn<Row extends ExternalRow>(
             header: t('hosted.external.column'),
             cell: (row: Row) => {
               if (!eligible(row)) return null;
-              const existing = byId?.get(row.id);
-              if (existing) {
+              const existing = byId?.get(row.id) ?? [];
+              const first = existing[0];
+              if (first) {
+                const parts = existing.length > 1 || first.part;
                 return (
                   <button
                     type="button"
                     className="hp-external-chip press"
                     data-testid={`external-badge-${row.id}`}
-                    aria-label={t('hosted.external.showRow', { number: existing.number, client: row.client })}
+                    aria-label={parts ? undefined : t('hosted.external.showRow', { number: first.number, client: row.client })}
                     onClick={(event) => {
                       event.stopPropagation();
                       setPicked({ id: row.id, existing, file: null });
                     }}
                   >
                     <FileIcon size={14} className="hp-external-glyph" />
-                    <span>{t('hosted.external.badge')}</span>
+                    <span>{parts ? t('hosted.invoices.external.daily', { count: existing.length }) : t('hosted.external.invoiceNumber', { number: first.number })}</span>
                   </button>
                 );
               }
-              const attach = writable ? (
+              const attach = writable && invoicing ? (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -84,7 +91,7 @@ export function useExternalInvoiceColumn<Row extends ExternalRow>(
                   aria-label={t('hosted.external.attachRow', { client: row.client })}
                   onClick={(event) => {
                     event.stopPropagation();
-                    setPicked({ id: row.id, existing: null, file: null });
+                    setPicked({ id: row.id, existing: [], file: null });
                   }}
                 >
                   {t('hosted.external.attachShort')}
@@ -102,18 +109,18 @@ export function useExternalInvoiceColumn<Row extends ExternalRow>(
             },
           }
         : undefined,
-    [shown, t, eligible, byId, writable, extra],
+    [shown, invoicing, t, eligible, byId, writable, extra],
   );
 
-  const canDrop = writable && shown;
-  const onRowFileDrop = canDrop ? (row: Row, file: File) => setPicked({ id: row.id, existing: null, file }) : undefined;
+  const canDrop = writable && invoicing;
+  const onRowFileDrop = canDrop ? (row: Row, file: File) => setPicked({ id: row.id, existing: [], file }) : undefined;
   const canDropFile = (row: Row) => eligible(row) && Boolean(byId) && !byId?.has(row.id);
 
   const row = picked ? rows?.find((r) => r.id === picked.id) : undefined;
   const drawer: ReactNode =
     picked && row ? (
       <AttachExternalInvoiceDrawer
-        key={`${picked.id}-${picked.existing?.id ?? 'new'}`}
+        key={`${picked.id}-${picked.existing[0]?.id ?? 'new'}`}
         profile={profile}
         entry={{ kind, id: row.id, client: row.client, amount: amountOf(row), currency: row.currency }}
         existing={picked.existing}
