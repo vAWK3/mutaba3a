@@ -26,7 +26,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed';
+export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent;
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -71,6 +71,8 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
+/** MUT-1226 (contract 2.38.0): a moment from the arbiter fully on screen for 1 s (`moment`, `moment_class`, `channel`, `slot`), and answered (`moment`, `answer`). */
+export type MomentEvent = 'moment_shown' | 'moment_answered';
 /** MUT-611 (contract 2.22.0): the one feature prompt shown (`id`), and answered (`id`, `answer`). */
 export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
@@ -570,4 +572,21 @@ export function resetPortalUsageForTests() {
   if (listening) window.removeEventListener('storage', onStorage);
   listening = false;
   usePortalUsage.setState({ choice: null, owner: null, ask: false });
+}
+
+/** The ledger's answers (the server's MomentEventInput list), which are also the contract's `answer` values. */
+export type MomentAnswer = 'later' | 'accept' | 'stop' | 'keep' | 'fewer' | 'turn_off' | 'ignored' | 'fewer_like_this' | 'undo';
+export type MomentSlotName = 'after_save' | 'idle' | 'launch';
+
+/** MUT-1226: the contract's `moment` value is the catalog id with its dots as underscores. */
+const momentValue = (id: string): string => id.replace(/\./g, '_');
+
+/** MUT-1226 (contract 2.38.0): a moment was fully on screen for 1 s. Once per showing. */
+export function trackMomentShown(id: string, momentClass: string, slot: MomentSlotName): void {
+  void trackPortal('moment_shown', { moment: momentValue(id), moment_class: momentClass, channel: 'portal', slot });
+}
+
+/** MUT-1226 (contract 2.38.0): the person answered a moment. */
+export function trackMomentAnswered(id: string, answer: MomentAnswer): void {
+  void trackPortal('moment_answered', { moment: momentValue(id), answer });
 }
