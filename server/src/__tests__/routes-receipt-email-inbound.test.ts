@@ -182,6 +182,22 @@ describe('MUT-1073 filing', () => {
   });
 });
 
+describe('Basel 2026-12-06: a Malafat-connected profile files emailed receipts like Business', () => {
+  it('a verified sender on a Malafat-connected profile: the forward files, no no-plan notice', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await signedIn(h, 'SOLO');
+    await verifiedSender(h, p, 'alice@gmail.com');
+    // The payer's plan lapses, and the profile is connected to Malafat (which bills this itself).
+    expect((await h.app.request(`/admin/v1/billing/grants/${p.grantId}`, { method: 'DELETE', headers: ADMIN })).status).toBe(200);
+    await store.integrations.connect({ organizationId: p.organizationId, provider: 'MALAFAT', externalTenantId: 't-malafat-inbound', displayName: 'Firm', connectedByApiKeyId: null, at: h.clock.now } as Loose);
+    const before = h.outbox.list({ to: p.email }).length;
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+    expect(h.outbox.list({ to: p.email }).slice(before)).toEqual([]);
+  });
+});
+
 describe('MUT-1141 the account switch on the intake', () => {
   const setEnabled = (h: Harness, token: string, enabled: boolean) => h.app.request('/v1/receipt-email/enabled', json({ enabled }, withSession(token, SAME_ORIGIN), 'PUT'));
 

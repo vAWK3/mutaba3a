@@ -95,6 +95,44 @@ describe('split', () => {
     expect(r.receipts[0]!.bytes.length).toBe(300_008);
   });
 
+  it('2026-12-06: a big signature image the body shows by cid is not a receipt when a real attachment is there', () => {
+    const r = split(
+      mail({
+        html: '<p>see attached</p><img src="cid:sig">',
+        atts: [
+          { type: 'image/jpeg', name: 'image1796507909406', bytes: JPG(129_000), disposition: 'inline', cid: 'sig' },
+          { type: 'application/pdf', name: 'attachment.pdf', bytes: PDF(166_000), disposition: 'attachment' },
+        ],
+      }),
+    );
+    expect(r.receipts.map((x) => x.filename)).toEqual(['attachment.pdf']);
+    expect(r.ignored).toBe(1);
+  });
+
+  it('2026-12-06: a big signature image under a body with real text is decoration, so the body is the receipt', () => {
+    const text = 'Thank you for your order. '.repeat(20);
+    const r = split(
+      mail({
+        text,
+        html: `<p>${text}</p><img src="cid:sig">`,
+        atts: [{ type: 'image/jpeg', name: 'image1796507890791', bytes: JPG(129_000), disposition: 'inline', cid: 'sig' }],
+      }),
+    );
+    expect(r.receipts).toEqual([]);
+    expect(r.ignored).toBe(1);
+  });
+
+  it('2026-12-06: a pasted receipt photo under a short note is still a receipt, however big the inline image', () => {
+    const r = split(mail({ text: 'please file', html: '<p>please file</p><img src="cid:p">', atts: [{ type: 'image/jpeg', bytes: JPG(129_000), disposition: 'inline', cid: 'p' }] }));
+    expect(r.receipts).toHaveLength(1);
+  });
+
+  it('2026-12-06: an image attached as a file (not shown by cid) stays a receipt beside a long body', () => {
+    const text = 'Thank you for your order. '.repeat(20);
+    const r = split(mail({ text, atts: [{ type: 'image/jpeg', name: 'receipt.jpg', bytes: JPG(129_000), disposition: 'attachment' }] }));
+    expect(r.receipts.map((x) => x.filename)).toEqual(['receipt.jpg']);
+  });
+
   it('goes by the bytes, not the declared type', () => {
     const r = split(mail({ atts: [{ type: 'application/octet-stream', name: 'scan', bytes: PDF(5_000) }, { type: 'application/pdf', name: 'fake.pdf', bytes: Buffer.alloc(5_000, 0x41) }] }));
     expect(r.receipts.map((x) => [x.filename, x.mimeType])).toEqual([['scan.pdf', 'application/pdf']]);

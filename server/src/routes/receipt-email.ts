@@ -99,8 +99,8 @@ export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> 
   'PUT /v1/receipt-email/enabled',
 ]);
 
-/** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer, Malafat and no plan don't. */
-export const EMAIL_RECEIPT_PLANS: ReadonlySet<UsagePlan> = new Set<UsagePlan>(['solo', 'business', 'firm']);
+/** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer and no plan don't. Malafat does (Basel, 2026-12-06), capped as Business (usage/caps.ts meterPlanOf). */
+export const EMAIL_RECEIPT_PLANS: ReadonlySet<UsagePlan> = new Set<UsagePlan>(['solo', 'business', 'firm', 'malafat']);
 
 export interface EmailReceiptsConfig {
   /** EMAIL_RECEIPTS: the deploy flag. */

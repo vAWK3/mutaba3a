@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-06 — Receipts by email: a Malafat-covered profile counts as Business; a signature image is never the receipt (MUT-1304 neighbours) — TESTED (usage, split, route and inbound suites)
+**Why:** Basel, 2026-12-05/06, testing in production. (1) A Malafat-connected firm got 403 PLAN_REQUIRED adding a sender: `payerPlanOf` answers `malafat`, which was outside `EMAIL_RECEIPT_PLANS`. Malafat bills this itself, so it now counts as Business for this meter (ADR-389 Amendment 1). (2) Two forwards filed the sender's signature (`image<timestamp>`, 129 KB inline JPEG shown by cid) as the receipt: the inline-logo rule stopped at 100 KB, so a 129 KB signature passed as a "pasted photo", and one email with a real PDF filed beside it only because the same bytes were already filed.
+- `usage/caps.ts`: `meterPlanOf(plan, meter)` (Malafat is Business for `EMAIL_RECEIPTS` only), used by `capOf` (so `hardCapOf`, the usage stamp and the screen's cap follow, from the operator-editable Business row). Other meters for Malafat stay uncapped.
+- `routes/receipt-email.ts`: `EMAIL_RECEIPT_PLANS` gains `malafat` (sender add, the screen's `available`, the intake's plan gate and held-mail release all read it).
+- `email/inbound/split.ts`: an inline image the HTML body shows by cid is skipped, at any size, when the email has a real attachment or the body has 300+ characters of text; with a short note it still counts (a receipt photo pasted into the body). With no receipt left, `documentsOf` renders the body as the receipt.
+- Known limit: a receipt photo pasted into a long email thread is read as decoration and the body is filed instead. The phone upload or attaching the file avoids it.
+- Not changed: MUT-1304 (the account email as an implicit sender at intake) is still open; MUT-1074's body rules (own branch) touch `pipeline.ts`, not `split.ts`.
+- Files: `server/src/usage/caps.ts`, `server/src/routes/receipt-email.ts`, `server/src/email/inbound/split.ts`, tests in `usage/__tests__/pure.test.ts`, `__tests__/routes-receipt-email.test.ts`, `__tests__/routes-receipt-email-inbound.test.ts`, `email/inbound/__tests__/parse.test.ts`.
+- Server `typecheck` shows only `repositories/prisma*.ts` errors from a stale generated Prisma client in the shared `node_modules` (income invoices, walk-in customers); none in the changed files.
+
 ## 2026-12-05 — The monthly product-news email is for owners, not accountants (MUT-1233, epic MUT-1222) — TESTED (product-news send test on the memory store)
 **Why:** Basel, 2026-12-05: accountants have their own pipeline of news and features; the owners' issue advertises owner features. Everyone else stays on by default (opt-out only), so the send shows who opens the app or comes back.
 - `productNews.recipientsPage` skips accountants: anyone who accepted an accountant grant (ended or not) or holds the provisioning approval. Memory (`memory-product-news.ts`, fed by `memory.ts`) and Postgres (`prisma-product-news.ts`) agree. No migration, no env.

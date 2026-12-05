@@ -8791,3 +8791,13 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ## MUT-609: the invite offer is a discovery moment the server decides (2026-12-05)
 `ask.invite_accountant` moves from `commercial` (client-named) to `discovery` (catalog 1.5.0): it takes the Tips level and the discovery spacing like a tip, and the server detects it (`inviteAccountantEligible`). It keeps no "Fewer like this" (its I don't have an accountant is the way out; planner comment 2026-12-04). `inviteAccountant` gets `ignoredSpendsShow`: an unanswered close spends one of the 3 offers (hide 30 days) instead of the generic 3-day hide. Overrides the catalog's earlier class for this id; ADR-441's class order is unchanged.
+
+## ADR-389 Amendment 1: Malafat Counts as Business for Receipts by Email (Basel, 2026-12-06)
+
+**Override log:**
+- **What changes:** ADR-389 D5 ("only Solo, Business and Firm payers may add senders") and the 2026-12-02 rule that Malafat is not a receiving plan.
+- **Why:** a Malafat-connected firm answered PLAN_REQUIRED in production on 2026-12-05. Malafat will bill emailed receipts separately, so the firm needs no plan of ours (Basel, 2026-12-06).
+- **What replaces it:** a profile whose plan is `malafat` receives emailed receipts and is capped as Business (200 a month, the operator-editable Business row, always a hard cap). `usage/caps.ts meterPlanOf` maps it for the `EMAIL_RECEIPTS` meter only; Malafat's other meters stay uncapped. Starter, legacy Freelancer and no plan still don't.
+- **Date / who:** 2026-12-06, Basel.
+
+**Also (split rule):** an inline image the HTML body shows by cid is never the receipt when the email has a real attachment or the body has 300+ characters of text; a big inline image under a short note still is (`email/inbound/split.ts`).
