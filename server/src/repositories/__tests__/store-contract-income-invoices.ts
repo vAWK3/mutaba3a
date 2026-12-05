@@ -385,5 +385,77 @@ export function describeLedgerStoreIncomeInvoicesContract(name: string, makeStor
       expect(await store.incomeInvoices.matchFacts(w.org.id, { number: `none-${unique()}`, receivableIds: [], paymentIds: [], customerIds: [] })).toEqual({ sameNumber: null, documentedReceivableIds: [], documentedPaymentIds: [], customers: [] });
       expect((await store.incomeInvoices.matchFacts(w.other.id, { number: null, receivableIds: [invoiced.id], paymentIds: [receipted.id], customerIds: [acme.id] })).customers).toEqual([]);
     });
+
+    // ---- MUT-509: what the portal's and the phone's lists need ------------------------------------------------------
+
+    it('lists a set of statuses together, newest first with the same cursor (MUT-509 "All")', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const ALL = ['TO_REVIEW', 'APPROVED', 'MOVED'] as const;
+      const toReview = await w.ready({ at: plus(1) });
+      const approved = await w.ready({ at: plus(2) });
+      const discarded = await w.ready({ at: plus(3) });
+      const moved = await w.ready({ at: plus(4) });
+      await w.upload(1, { at: plus(5) });
+      await store.incomeInvoices.claimForApproval({ organizationId: w.org.id, id: approved.id, userId: w.user.id, at: T0, outcome: { action: 'add', receivableId: randomUUID() } });
+      await store.incomeInvoices.discard(w.org.id, discarded.id, T0, plus(30 * DAY));
+      await store.incomeInvoices.markMoved(w.org.id, moved.id, randomUUID(), T0, plus(30 * DAY));
+
+      const page1 = await store.incomeInvoices.list(w.org.id, { status: ALL }, { cursor: null, limit: 2 });
+      expect(page1.items.map((i) => [i.id, i.status])).toEqual([
+        [moved.id, 'MOVED'],
+        [approved.id, 'APPROVED'],
+      ]);
+      const page2 = await store.incomeInvoices.list(w.org.id, { status: ALL }, { cursor: page1.nextCursor, limit: 2 });
+      expect(page2).toEqual({ items: [expect.objectContaining({ id: toReview.id, status: 'TO_REVIEW' })], nextCursor: null });
+      expect((await store.incomeInvoices.list(w.other.id, { status: ALL }, { cursor: null, limit: 10 })).items).toEqual([]);
+      // One status still lists only that one.
+      expect((await store.incomeInvoices.list(w.org.id, { status: 'DISCARDED' }, { cursor: null, limit: 10 })).items.map((i) => i.id)).toEqual([discarded.id]);
+    });
+
+    it('complete stores duplicateOf on the item: the oldest earlier live item with the same bytes (MUT-509)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const digest = sha();
+      const first = await w.ready({ contentSha256: digest, at: plus(1) });
+      expect(first.duplicateOf).toBeNull();
+      expect((await store.incomeInvoices.getById(w.org.id, first.id))!.duplicateOf).toBeNull();
+      const second = await w.ready({ contentSha256: digest, at: plus(2) });
+      expect(second.duplicateOf).toBe(first.id);
+      expect((await store.incomeInvoices.getById(w.org.id, second.id))!.duplicateOf).toBe(first.id);
+      // It stays as stored: listed, and after the first one is discarded.
+      await store.incomeInvoices.discard(w.org.id, first.id, T0, plus(30 * DAY));
+      expect((await store.incomeInvoices.list(w.org.id, {}, { cursor: null, limit: 10 })).items).toEqual([expect.objectContaining({ id: second.id, duplicateOf: first.id })]);
+      // A file uploaded but not finished has none.
+      const [pending] = await w.upload(1, { contentSha256: digest });
+      expect(pending!.duplicateOf).toBeNull();
+    });
+
+    it('approvalClients: the active clients with those registration numbers, and the oldest active clients for the name match (MUT-509)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const taxId = `5${Math.floor(Math.random() * 1e8).toString().padStart(8, '0')}`;
+      const customer = (organizationId: string, name: string, at: Date, tax: string | null = null) => store.customers.create({ organizationId, name, email: null, phone: null, notes: null, taxId: tax }, at);
+      const archived = await customer(w.org.id, 'Old Acme', plus(1), taxId);
+      await store.customers.archive(w.org.id, archived.id, plus(2));
+      const acme = await customer(w.org.id, 'Acme', plus(3), taxId);
+      const acme2 = await customer(w.org.id, 'Acme again', plus(4), taxId);
+      const galil = await customer(w.org.id, 'Galil', plus(5));
+      await customer(w.other.id, 'Elsewhere', plus(0), taxId);
+
+      const both = await store.incomeInvoices.approvalClients(w.org.id, { taxIds: [taxId, '000000018'], byName: true });
+      expect(both.withTaxId).toEqual([
+        { id: acme.id, name: 'Acme', taxId },
+        { id: acme2.id, name: 'Acme again', taxId },
+      ]);
+      expect(both.active).toEqual([
+        { id: acme.id, name: 'Acme', taxId },
+        { id: acme2.id, name: 'Acme again', taxId },
+        { id: galil.id, name: 'Galil', taxId: null },
+      ]);
+      // Nothing asked, nothing read.
+      expect(await store.incomeInvoices.approvalClients(w.org.id, { taxIds: [], byName: false })).toEqual({ withTaxId: [], active: [] });
+      expect(await store.incomeInvoices.approvalClients(w.other.id, { taxIds: [], byName: true })).toEqual({ withTaxId: [], active: [expect.objectContaining({ name: 'Elsewhere' })] });
+    });
   });
 }
