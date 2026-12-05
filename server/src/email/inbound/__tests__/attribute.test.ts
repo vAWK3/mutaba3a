@@ -95,7 +95,7 @@ describe('D3 attribution over the synthetic fixtures', () => {
 
 /**
  * MUT-1257: the address moved to receipts@mtb3a.cloud (Cloudflare Email Routing on its own domain mtb3a.cloud; the
- * apex mtb3a.com's mail is Microsoft 365's). Mail that names only the old receipts@mtb3a.com is not ours.
+ * apex domain's mail is Microsoft 365's). Mail that names only the old receipts@mtb3a.com is not ours.
  */
 describe('MUT-1257 receipts@mtb3a.cloud', () => {
   const ctx = { resolveTxt: resolver(dns), liveSender, autoForward: true };

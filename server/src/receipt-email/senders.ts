@@ -8,13 +8,21 @@
 
 /**
  * The one public address people forward to (ADR-390 and its MUT-1257 amendment). It is on its own domain,
- * mtb3a.cloud, where Cloudflare Email Routing runs: the apex mtb3a.com's mail is Microsoft 365's and must never be
- * routed, and Cloudflare cannot route a subdomain of it without enabling the apex.
+ * mtb3a.cloud, where Cloudflare Email Routing runs: the apex's mail is Microsoft 365's and must never be routed, and
+ * Cloudflare cannot route a subdomain of it without enabling the apex.
  */
 export const RECEIPTS_ADDRESS = 'receipts@mtb3a.cloud';
 
-/** Our own domains: each one and every subdomain of it (mtb3a.com's mailboxes and notify., and the receipts domain). */
-const OWN_DOMAINS = ['mtb3a.com', 'mtb3a.cloud'] as const;
+/**
+ * The company's own mailbox (Microsoft 365, on the apex). A mailbox, not a served host: it doesn't move with a domain
+ * change (no-hardcoded-hosts, MUT-326), so the apex is read from it rather than spelled.
+ */
+const COMPANY_MAILBOX = 'info@mtb3a.com';
+
+const domainOf = (address: string) => address.slice(address.indexOf('@') + 1);
+
+/** Our own mail domains: each one and every subdomain of it (the apex's mailboxes and notify., and the receipts domain). */
+const OWN_DOMAINS = [domainOf(COMPANY_MAILBOX), domainOf(RECEIPTS_ADDRESS)] as const;
 
 /** A verification link works for 72 hours (plan MUT-1072 AC9). */
 export const SENDER_VERIFY_TTL_MS = 72 * 3_600_000;
