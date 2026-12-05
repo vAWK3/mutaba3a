@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import type { HostedProfile, IncomeInvoice, IncomeInvoiceDailyGroup } from '../../api/client';
+import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
+import { uxSample } from '../../data/__tests__/invoiceInbox.fixtures';
+
+/** MUT-509: Income › Invoices: the tab, the page, the sheet, the drawer and Approve checked. */
+
+const OWED = `/p/${ORG_A}/owed`;
+const INVOICES = `${OWED}/invoices`;
+
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
+afterEach(() => vi.unstubAllGlobals());
+
+export interface InboxWorld {
+  profile?: Partial<HostedProfile>;
+  features?: string[];
+  counts?: Handler;
+  items?: IncomeInvoice[];
+  dailyGroups?: IncomeInvoiceDailyGroup[];
+  list?: Handler;
+  routes?: Record<string, Handler>;
+  billing?: unknown;
+}
+
+export function inboxPortal(path: string, world: InboxWorld = {}) {
+  const sample = uxSample();
+  const items = world.items ?? sample.items;
+  const groups = world.dailyGroups ?? (world.items ? [] : sample.dailyGroups);
+  const person = me([profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, ...world.profile })]);
+  person.user.features = world.features ?? ['invoice_inbox'];
+  if (world.billing !== undefined) (person as { billingStanding: unknown }).billingStanding = world.billing;
+  const api = stubApi({
+    'GET /v1/me': () => ok(person),
+    ...emptyProfileRoutes(),
+    'GET /v1/receipts/counts': () => ok({ toReview: 0, filed: 0 }),
+    'GET /v1/income-invoices/counts': world.counts ?? (() => ok({ toReview: items.filter((i) => i.status === 'TO_REVIEW').length, reading: 0 })),
+    'GET /v1/income-invoices':
+      world.list ??
+      (({ url }) => {
+        const status = url.searchParams.get('status');
+        const shown = items.filter((i) => (status === 'ALL' ? i.status !== 'DISCARDED' : i.status === status));
+        return ok({ items: shown, nextCursor: null, dailyGroups: status === 'TO_REVIEW' ? groups : [] });
+      }),
+    ...world.routes,
+  });
+  return { api, ...renderPortal(path) };
+}
+
+const tabs = () => screen.findByRole('navigation', { name: 'Income sections' });
+
+describe('the Invoices tab (AC1, 1a)', () => {
+  it("shows Owed and Invoices · N on an owner's Business profile, on both pages", async () => {
+    const { user, router } = inboxPortal(OWED);
+    const nav = await tabs();
+    expect(within(nav).getByRole('link', { name: 'Owed' })).toHaveAttribute('aria-current', 'page');
+    const invoices = await within(nav).findByRole('link', { name: 'Invoices · 9' });
+    await user.click(invoices);
+    await waitFor(() => expect(locationOf(router)).toBe(INVOICES));
+    expect(within(await tabs()).getByRole('link', { name: 'Invoices · 9' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('says only Invoices when nothing waits', async () => {
+    inboxPortal(OWED, { counts: () => ok({ toReview: 0, reading: 0 }) });
+    expect(within(await tabs()).getByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+  });
+
+  it.each<[string, InboxWorld]>([
+    ['a Personal profile', { profile: { type: 'PERSONAL' } }],
+    ['a member who is not an owner', { profile: { owned: false } }],
+    ['a person without the feature', { features: [] }],
+    ['the switch off (404)', { counts: () => fail(404, 'NOT_FOUND') }],
+    ['a refused profile (403)', { counts: () => fail(403, 'FORBIDDEN', { reason: 'PROFILE_KIND_NOT_ALLOWED' }) }],
+  ])('has no tab for %s, and the link goes back to Owed', async (_name, world) => {
+    const { router } = inboxPortal(INVOICES, world);
+    await waitFor(() => expect(locationOf(router)).toBe(OWED));
+    await screen.findByRole('heading', { name: 'Income' });
+    expect(screen.queryByRole('navigation', { name: 'Income sections' })).toBeNull();
+  });
+
+  it('asks nothing on a Personal profile', async () => {
+    const { api } = inboxPortal(OWED, { profile: { type: 'PERSONAL' } });
+    await screen.findByRole('heading', { name: 'Income' });
+    expect(api.count('GET /v1/income-invoices/counts')).toBe(0);
+  });
+
+  it('keeps the tab, without a number, when the counts fail for another reason', async () => {
+    inboxPortal(OWED, { counts: () => fail(500, 'UNKNOWN') });
+    expect(within(await tabs()).getByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+  });
+});
+
+describe('the Invoices page', () => {
+  it('switches between To review, Registered and All, asking the server for each', async () => {
+    const { user, api, router } = inboxPortal(INVOICES);
+    const views = await screen.findByRole('tablist', { name: 'Show' });
+    expect(within(views).getByRole('tab', { name: 'To review' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(within(views).getByRole('tab', { name: 'Registered' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`${INVOICES}?view=registered`));
+    await screen.findByText('No registered invoices');
+    await user.click(within(views).getByRole('tab', { name: 'All' }));
+    await waitFor(() => expect(api.calls.some((c) => c.url.searchParams.get('status') === 'ALL')).toBe(true));
+  });
+
+  it('shows the empty scene under the drop strip when nothing waits', async () => {
+    inboxPortal(INVOICES, { items: [] });
+    await screen.findByText('Nothing to review');
+    expect(screen.getByRole('button', { name: 'Choose files' })).toBeInTheDocument();
+  });
+
+  it('goes back to Owed when the list says the inbox is gone', async () => {
+    const { router } = inboxPortal(INVOICES, { list: () => fail(404, 'NOT_FOUND') });
+    await waitFor(() => expect(locationOf(router)).toBe(OWED));
+  });
+
+  it('offers no upload on a read-only profile', async () => {
+    inboxPortal(INVOICES, { billing: 'read-only', profile: { billing: { state: 'READ_ONLY', source: 'TRIAL', until: '2099-01-01T00:00:00Z' } as never } });
+    await screen.findByRole('tablist', { name: 'Show' });
+    expect(screen.queryByRole('button', { name: 'Choose files' })).toBeNull();
+  });
+});

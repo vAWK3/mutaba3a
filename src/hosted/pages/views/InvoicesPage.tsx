@@ -1,0 +1,90 @@
+import { useEffect, type ReactNode } from 'react';
+import { Navigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { useLanguage } from '../../../lib/i18n/core';
+import { Empty, Skeleton, Unreachable } from '../../components/QueryView';
+import { Scene } from '../../components/Scene';
+import { SectionTabs } from '../../components/SectionTabs';
+import { InvoiceDropStrip } from '../../components/invoices/InvoiceDropStrip';
+import type { InvoicesPageSearch } from '../../data/filters';
+import { incomeInvoicesKey, isInboxOff, useIncomeInvoiceList, useInvoiceInboxAvailability, type InvoiceView } from '../../data/incomeInvoiceQueries';
+import { useOnline } from '../../data/useOnline';
+import { useProfile, useWriteGate } from '../../session/me';
+import { useIncomeTabs } from './incomeTabs';
+import { PageHeader } from './shared';
+import '../../components/invoices/invoices.css';
+
+/**
+ * MUT-509: Income › Invoices. Drop invoices issued elsewhere, review them in the sheet or one at a time beside the
+ * original, approve. Shown only where the inbox serves the profile; a direct link elsewhere goes back to Owed.
+ * `top` is the slot MUT-1297's copies address will fill; nothing renders in it yet.
+ */
+export interface InvoicesPageProps {
+  search: InvoicesPageSearch;
+  setSearch: (next: InvoicesPageSearch) => void;
+  top?: ReactNode;
+}
+
+const SKELETON_ROWS = 5;
+
+export function InvoicesPage(props: InvoicesPageProps) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const { availability } = useInvoiceInboxAvailability(profile);
+  const tabs = useIncomeTabs();
+  if (availability === 'off') return <Navigate to={`/p/${profile.id}/owed` as never} replace />;
+  return (
+    <>
+      <PageHeader title={t('hosted.destinations.income')} />
+      {tabs && <SectionTabs {...tabs} />}
+      {availability === 'checking' ? <Skeleton rows={SKELETON_ROWS} /> : <InvoicesBody {...props} />}
+    </>
+  );
+}
+
+const viewOf = (search: InvoicesPageSearch): InvoiceView => search.view ?? 'to-review';
+
+function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
+  const profile = useProfile();
+  const { t } = useLanguage();
+  const queryClient = useQueryClient();
+  const view = viewOf(search);
+  const list = useIncomeInvoiceList(profile.id, view);
+  const { writable } = useWriteGate();
+  const online = useOnline();
+  const gone = list.isError && isInboxOff(list.error);
+
+  useEffect(() => {
+    // The switch turned off mid-session (or the profile lost the inbox): the counts say so, and the tab goes.
+    if (gone) void queryClient.invalidateQueries({ queryKey: incomeInvoicesKey(profile.id, 'counts') });
+  }, [gone, queryClient, profile.id]);
+  if (gone) return <Navigate to={`/p/${profile.id}/owed` as never} replace />;
+
+  const views: { value: InvoiceView; label: string }[] = [
+    { value: 'to-review', label: t('hosted.invoices.view.toReview') },
+    { value: 'registered', label: t('hosted.invoices.view.registered') },
+    { value: 'all', label: t('hosted.invoices.view.all') },
+  ];
+
+  return (
+    <>
+      {top}
+      {writable && view === 'to-review' && <InvoiceDropStrip onFiles={() => undefined} disabled={!online} hint={online ? undefined : t('hosted.statements.offline')} />}
+      <SegmentedTabs
+        label={t('hosted.invoices.view.label')}
+        options={views}
+        value={view}
+        onChange={(next) => setSearch({ ...(next === 'to-review' ? {} : { view: next }) })}
+        className="hp-invoice-views"
+      />
+      {list.isPending ? (
+        <Skeleton rows={SKELETON_ROWS} />
+      ) : list.isError ? (
+        <Unreachable onRetry={() => void list.refetch()} />
+      ) : list.list && list.list.items.length === 0 ? (
+        <Empty title={t(`hosted.invoices.empty.${view === 'to-review' ? 'toReview' : view}`)} art={<Scene name="empty-state" />} />
+      ) : null}
+    </>
+  );
+}

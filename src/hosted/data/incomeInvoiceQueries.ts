@@ -31,6 +31,7 @@ import { useSignedFile } from './signedFile';
 export const INVOICE_INBOX_FEATURE = 'invoice_inbox';
 export const incomeInvoicesKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'income-invoices', ...rest);
 const COUNTS_STALE_MS = 60_000;
+const COUNTS_RETRY_MS = 300;
 const ITEM_STALE_MS = 30_000;
 
 export type InvoiceView = 'to-review' | 'registered' | 'all';
@@ -63,7 +64,8 @@ export function useIncomeInvoiceCounts(profileId: string, enabled: boolean) {
     queryFn: () => api.incomeInvoiceCounts(profileId),
     staleTime: COUNTS_STALE_MS,
     enabled,
-    retry: (failures, error) => !isInboxOff(error) && failures < 2,
+    retry: (failures, error) => !isInboxOff(error) && failures < 1,
+    retryDelay: COUNTS_RETRY_MS,
   });
 }
 
