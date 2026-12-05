@@ -290,7 +290,8 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       const held = (notBefore: Date | null, channel: 'PUSH' | 'EMAIL' = 'PUSH', status: 'PENDING' | 'SENT' = 'PENDING') => ({ channel, status, reason: null, notBefore });
       const late = plus(5 * 3_600_000);
       const soon = plus(2 * 3_600_000);
-      const mine = message(a.bookId, a.id, 'x', [held(null, 'PUSH', 'SENT'), held(late), held(soon, 'EMAIL')]);
+      // One delivery per channel per message (the table's key): a sent push is the `sent` message below, a held one is `late`.
+      const mine = message(a.bookId, a.id, 'x', [held(late), held(soon, 'EMAIL')]);
       const sent = message(a.bookId, a.id, 'z', [held(plus(-MIN), 'PUSH', 'SENT')]);
       const other = message(b.bookId, b.id, 'w', [held(soon)]);
       await store.accountantMessages.materialize({ sendId: send.id, messages: [mine, sent, other], usage: { stamp: stamp(acc.id), cap: null, organizationIds: [a.bookId, b.bookId] }, at: T0 });
