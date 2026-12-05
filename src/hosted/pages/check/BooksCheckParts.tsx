@@ -4,17 +4,13 @@ import { Button } from '../../../components/ui/Button';
 import type { Currency } from '../../api/client';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import { minorStringToDecimal, type Candidate, type Cause, type Group, type Row, type Side } from '../../data/booksCheckRules';
+import { minorStringToDecimal, type Candidate, type Group, type Row, type Side } from '../../data/booksCheckRules';
+import { useCauseText } from './useCauseText';
 import { sideAmountText } from './booksCheckFormat';
 import { Scene } from '../../components/Scene';
 import { prefersReducedMotion } from './reducedMotion';
 
 /** The report's pieces (MUT-1062, layout A). Each takes what the server named; none computes a match. */
-
-export function useCauseText() {
-  const { t } = useLanguage();
-  return (cause: Cause | null): string => (cause ? t(`hosted.booksCheck.cause.${cause.key}`, cause.vars ?? {}) : '');
-}
 
 export function Amount({ side }: { side: Pick<Side, 'amountMinor' | 'currency'> }) {
   if (side.amountMinor === null || side.currency === null) return <span className="hp-bc-dash">—</span>;

@@ -34,7 +34,8 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
   const [held, setHeld] = useState<File[]>([]);
   const paid = usePlanUsage();
   const profile = useOptionalProfile();
-  const booksCheckOn = useBooksCheckAccess() !== null && !useIsLocalMode() && !(profile && isSubmitter(profile));
+  const local = useIsLocalMode();
+  const booksCheckOn = useBooksCheckAccess() !== null && !local && !(profile && isSubmitter(profile));
   const acceptGift = useAcceptGift(profileId);
   const byHand = () => {
     setPlanLimit(null);

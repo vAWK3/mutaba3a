@@ -29,7 +29,8 @@ import { checkReceiptFile } from '../../data/receiptFileRules';
 import { useOnline } from '../../data/useOnline';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatRunTime } from './booksCheckFormat';
-import { Amount, CandidateList, Chip, ReportGroup, SideCard, Spinner, StateScene, useCauseText } from './BooksCheckParts';
+import { Amount, CandidateList, Chip, ReportGroup, SideCard, Spinner, StateScene } from './BooksCheckParts';
+import { useCauseText } from './useCauseText';
 import './booksCheck.css';
 
 /**
@@ -72,8 +73,8 @@ export function BooksCheck({ profileId, readOnly, leaveTo, accountant = false }:
 
 function readLastOpened(profileId: string): number | null {
   try {
-    const value = Number(localStorage.getItem(`${LAST_OPENED_KEY}.${profileId}`));
-    return Number.isFinite(value) && value > 0 ? value : null;
+    const value = Date.parse(localStorage.getItem(`${LAST_OPENED_KEY}.${profileId}`) ?? '');
+    return Number.isFinite(value) ? value : null;
   } catch {
     return null;
   }
@@ -81,7 +82,7 @@ function readLastOpened(profileId: string): number | null {
 
 function writeLastOpened(profileId: string, at: number) {
   try {
-    localStorage.setItem(`${LAST_OPENED_KEY}.${profileId}`, String(at));
+    localStorage.setItem(`${LAST_OPENED_KEY}.${profileId}`, new Date(at).toISOString());
   } catch {
     // A convenience only
   }
@@ -387,7 +388,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
             onChoose={(expenseId) => setChosenExpense((current) => ({ ...current, [selected.id]: expenseId }))}
             readOnly={readOnly}
             canAct={canAct}
-            busy={(apply.isPending && apply.variables?.finding.id === selected.id) || (attach.isPending && addFor.current?.id === selected.id)}
+            busy={(apply.isPending && apply.variables?.finding.id === selected.id) || (attach.isPending && selected.action.type === 'addReceipt' && attach.variables?.expenseId === selected.action.expenseId)}
             onApply={() => onApply(selected)}
             onOpen={() => onOpen(selected)}
             onDismiss={() => onDismiss(selected)}

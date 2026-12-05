@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -593,6 +594,8 @@ export interface FakeApiSeed {
    * call answers 404, as a server with RECEIPTS_LIBRARY off does, so the Receipts tab stays hidden.
    */
   receipts?: StubLibraryReceipt[];
+  /** MUT-1062: the books check, with what a check finds (qa/support/booksCheckStub.ts). */
+  booksCheck?: BooksCheckSeed;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
   vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
   /**
@@ -1069,6 +1072,8 @@ export class FakeApi {
   private readonly verdicts: Record<string, Verdict | { refuse: 402 | 500 }>;
   /** MUT-333: set while the account is closing; then only Me, Keep my account and sign-out answer (403 ACCOUNT_CLOSING). */
   closure: { requestedAt: string; deleteAfter: string } | null;
+  /** MUT-1062: the books check (BOOKS_CHECK on); absent = off, /v1/me carries no `booksCheck` and every /v1/books-check call answers 404. */
+  readonly booksCheck: BooksCheckStub | null;
   /** MUT-260: the receipts library; null = off (404). */
   readonly libraryReceipts: StubLibraryReceipt[] | null;
   /** MUT-561: accountants per profile; null = accountant access off on this server. */
@@ -1116,6 +1121,7 @@ export class FakeApi {
   private readonly billsFake: FakeBills;
 
   constructor(seed: FakeApiSeed) {
+    this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.vatPeriod = seed.vatPeriod ? { ...seed.vatPeriod } : null;
     this.reports = { ...(seed.reports ?? {}) };
     this.verdicts = { ...(seed.verdicts ?? {}) };
@@ -1331,6 +1337,7 @@ export class FakeApi {
       billingStanding: this.billingStanding,
       consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
+      ...(this.booksCheck ? { booksCheck: { access: this.booksCheck.access } } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
@@ -2045,6 +2052,7 @@ export class FakeApi {
     if (resource === 'fx-rates' && method === 'GET') return this.fxRates === 'unavailable' ? json({ error: { code: 'FX_RATES_UNAVAILABLE', message: 'No rates' } }, 503) : json(this.fxRates);
     if (resource === 'conversions') return this.conversionAnswer(e, id);
     if (resource === 'receipts') return this.libraryAnswer(e, id, sub);
+    if (resource === 'books-check') return (this.booksCheck && this.booksCheck.answer(e)) ?? notFound();
     return undefined;
   }
 
@@ -2196,7 +2204,8 @@ export class FakeApi {
     }
     if (e.method === 'GET' && id === 'counts') return json({ toReview: ready.filter((r) => r.filingStatus === 'TO_REVIEW').length, filed: ready.filter((r) => r.filingStatus === 'FILED').length });
     if (e.method === 'POST' && id === 'uploads') {
-      const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number };
+      const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number; batchId?: string };
+      this.booksCheck?.noteUpload(b.batchId);
       const made = libraryReceipt(0, { id: this.nextId(0xb), filename: b.filename, mimeType: b.mimeType, sizeBytes: b.sizeBytes, status: 'PENDING_UPLOAD', receivedOn: this.today, completedAt: null });
       library.unshift(made);
       return json({ receipt: made, upload: { url: `${STORAGE}/upload/${made.id}`, method: 'PUT', headers: { 'Content-Type': b.mimeType }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);

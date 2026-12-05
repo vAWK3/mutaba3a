@@ -1,0 +1,151 @@
+import { test, expect } from '../../support/qa';
+import { OFFICE_A, office, type StubProfile } from '../../support/portal';
+import { FakeApi, category } from '../../support/portalApi';
+import { BC, booksCheckWorld } from '../../support/booksCheckStub';
+
+/**
+ * Books check on the portal (MUT-1062, layout A): the report, the batch banner, Fix all, one-tap fixes with Undo, Not a
+ * match and Restore, the changed-since row, the free plan's counts, the first run, and a submitter's absence. The
+ * in-memory API (qa/support/booksCheckStub.ts) plays the server's books-check routes.
+ */
+
+const groceries = category(1, 'Office');
+const BASE = `/p/${OFFICE_A}`;
+const PDF = { mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 qa') };
+const world = (over: Parameters<typeof booksCheckWorld>[0] = {}, profiles: StubProfile[] = [office(OFFICE_A, 'Nour Studio')]) =>
+  new FakeApi({ profiles, categories: [groceries], receipts: [], booksCheck: booksCheckWorld(over) });
+
+test('A batch is checked: the banner opens the report; Fix all, a one-tap fix and Not a match each have their way back', { tag: '@portal.books-check.report' }, async ({ page, step }) => {
+  const api = world();
+  const fixCalls = () => api.calls('POST', /^\/v1\/books-check\/runs\/[^/]+\/fix-all$/);
+
+  await step('Upload three receipts at once on Expenses › Receipts', async () => {
+    await api.open(page, `${BASE}/expenses/receipts`);
+    await page.getByTestId('receipts-upload-input').setInputFiles([1, 2, 3].map((n) => ({ name: `r${n}.pdf`, ...PDF })));
+    await expect.poll(() => api.calls('POST', /^\/v1\/receipts\/uploads$/).length).toBe(3);
+    const batches = new Set(api.calls('POST', /^\/v1\/receipts\/uploads$/).map((c) => (c.body as { batchId?: string }).batchId));
+    expect(batches.size).toBe(1);
+    expect([...batches][0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  await step('The banner says what the check found and View opens Books check', async () => {
+    const banner = page.getByTestId('books-check-banner');
+    await expect(banner).toContainText('2 matched · 1 need you');
+    await expect(page.getByTestId('toast-live')).not.toHaveText(/added to To review/);
+    await banner.getByRole('button', { name: 'View' }).click();
+    await expect(page).toHaveURL(new RegExp(`${BASE}/check$`));
+    await expect(page.getByRole('heading', { level: 2, name: 'Books check' })).toBeVisible();
+  });
+
+  await step('The counts, the group with the possible match first, and Fix all', async () => {
+    await expect(page.getByText('2 exact')).toBeVisible();
+    await expect(page.getByText('2 need you')).toBeVisible();
+    const group = page.getByRole('region', { name: /Receipts for recorded expenses/ });
+    await expect(group.getByRole('button').first()).toHaveAttribute('data-confidence', 'SUGGESTED');
+    await expect(page.getByRole('button', { name: 'Fix 2 exact' })).toBeEnabled();
+  });
+
+  await step('Fix all: the rows leave and the toast has Undo', async () => {
+    await page.getByRole('button', { name: 'Fix 2 exact' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/2 fixed/);
+    await expect(page.getByRole('button', { name: /AWS.*Exact/ })).toHaveCount(0);
+    expect(fixCalls()).toHaveLength(1);
+    expect(fixCalls()[0]!.headers['idempotency-key']).toBeTruthy();
+  });
+
+  await step('Undo takes both back, in place', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('button', { name: /AWS.*Exact/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Netlify.*Exact/ })).toBeVisible();
+    expect(api.calls('POST', /^\/v1\/books-check\/fix-alls\/[^/]+\/undo$/)).toHaveLength(1);
+  });
+
+  await step('File the possible match onto its second candidate: the row leaves; Undo brings it back', async () => {
+    await page.getByRole('button', { name: /Bezeq.*Possible/ }).click();
+    const pane = page.getByRole('complementary');
+    await pane.getByRole('radio').nth(1).check();
+    await pane.getByRole('button', { name: 'File onto expense' }).click();
+    const call = api.last('POST', new RegExp(`^/v1/books-check/findings/${BC.bezeq}/apply$`));
+    expect(call?.body).toEqual({ expenseId: BC.e(4) });
+    await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toBeVisible();
+  });
+
+  await step('Not a match moves it to Dismissed; Restore lists it again', async () => {
+    await page.getByRole('button', { name: /Bezeq.*Possible/ }).click();
+    await page.getByRole('complementary').getByRole('button', { name: 'Not a match' }).click();
+    await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Dismissed · 1' }).click();
+    await page.getByRole('button', { name: 'Restore' }).click();
+    await expect(page.getByRole('button', { name: /Bezeq.*Possible/ })).toBeVisible();
+  });
+
+  await step('Home shows Books check with what needs the person', async () => {
+    await page.goto(`${BASE}`);
+    const group = page.getByRole('region', { name: 'Books check' });
+    await expect(group).toBeVisible();
+    await expect(group.getByRole('link', { name: 'Books check' })).toHaveAttribute('href', `${BASE}/check`);
+  });
+});
+
+test('A fix refused because the records changed says so on the row and offers Check again', { tag: '@portal.books-check.changed-since' }, async ({ page, step }) => {
+  const api = world({ changed: [BC.aws] });
+  await step('Open Books check and file the first exact match', async () => {
+    await api.open(page, `${BASE}/check`);
+    await page.getByRole('button', { name: /AWS.*Exact/ }).click();
+    await page.getByRole('complementary').getByRole('button', { name: 'File onto expense' }).click();
+  });
+  await step('The row says Changed since the check and its button is Check again', async () => {
+    const pane = page.getByRole('complementary');
+    await expect(pane.getByText('Changed since the check')).toBeVisible();
+    await expect(pane.getByRole('button', { name: 'File onto expense' })).toHaveCount(0);
+    await pane.getByRole('button', { name: 'Check again' }).click();
+    await expect.poll(() => api.calls('POST', /^\/v1\/books-check\/runs$/).length).toBe(1);
+  });
+});
+
+test('A free plan sees the counts and See plans, never a row', { tag: '@portal.books-check.teaser' }, async ({ page, step }) => {
+  const free = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [groceries], receipts: [], booksCheck: booksCheckWorld({ access: 'counts', counts: { R1: 2, R2: 0, R3: 3, R4: 4, R5: 5, R6: 0, R7: 1 } }) });
+  await step('Open Books check: counts per kind and the paid-plans chip, no row', async () => {
+    await free.open(page, `${BASE}/check`);
+    await expect(page.getByText('15 to fix')).toBeVisible();
+    await expect(page.getByText('On paid plans')).toBeVisible();
+    await expect(page.getByText('Copies and doubles')).toBeVisible();
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Fix/ })).toHaveCount(0);
+  });
+  await step('See plans opens Billing', async () => {
+    await page.getByRole('button', { name: 'See plans' }).click();
+    await expect(page).toHaveURL(/billing=true/);
+  });
+});
+
+test('First run, then nothing to fix', { tag: '@portal.books-check.empty' }, async ({ page, step }) => {
+  const api = world({ ran: false, findings: [] });
+  await step('Open Books check on a profile never checked', async () => {
+    await api.open(page, `${BASE}/check`);
+    await expect(page.getByRole('button', { name: 'Check now' })).toBeVisible();
+  });
+  await step('Check now: Nothing to fix, with the time and Check again', async () => {
+    await page.getByRole('button', { name: 'Check now' }).click();
+    await expect(page.getByText('Nothing to fix')).toBeVisible();
+    await expect(page.getByText(/Checked .+ · \d{2}:\d{2}/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
+  });
+});
+
+test('A firm’s submitter has no Books check tab and the page sends them away', { tag: '@portal.books-check.role' }, async ({ page, step }) => {
+  const submitter: StubProfile = { id: OFFICE_A, name: 'Sader & Partners', type: 'BUSINESS', owned: false, writerOfRecord: null, firm: true, role: 'SUBMITTER' };
+  const api = world({}, [submitter]);
+  await step('Open Expenses: no Books check tab, no request', async () => {
+    await api.open(page, `${BASE}/expenses`);
+    await expect(page.getByRole('navigation', { name: 'Expenses pages' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Books check/ })).toHaveCount(0);
+    expect(api.calls('GET', /^\/v1\/books-check\//)).toHaveLength(0);
+  });
+  await step('The Books check address leads back to Expenses', async () => {
+    await page.goto(`${BASE}/check`);
+    await expect(page).toHaveURL(new RegExp(`${BASE}/expenses`));
+  });
+});
