@@ -1,0 +1,104 @@
+/**
+ * MUT-1226 (epic MUT-1222, ADR-441, ADR-443): what the portal can render, and when. Pure, so every rule is a unit test.
+ *
+ * The server's catalog (`server/src/moments/catalog.json`) lists every moment; the portal may not import server code, so
+ * the portal-surface ids sit here, held to the catalog by `__tests__/portalMoments.test.ts`. The portal renders six of them
+ * today, each with the component it always had (no visual change); the rest are named in `exclude` so the arbiter never
+ * picks what this page cannot draw.
+ */
+
+export type MomentSlot = 'after_save' | 'idle' | 'launch';
+
+/** Every catalog moment with `portal` among its surfaces and `interrupting`, in catalog order. */
+export const PORTAL_SURFACE_MOMENT_IDS = [
+  'gate.terms',
+  'gate.closing',
+  'consent.usage_analytics',
+  'ask.rhythm',
+  'ask.daily_checkin',
+  'notice.plan_limit',
+  'accountant.message',
+  'celebration.milestone',
+  'celebration.pilot_milestone',
+  'tip.scan',
+  'ask.passkey',
+  'ask.second_way_in',
+  'ask.invite_accountant',
+  'notice.trial',
+] as const;
+
+/** Where a moment's answer is stored: `consent` keeps PUT /v1/me/consents, `prompt` the ADR-383 key, `client` only the ledger. */
+export type MomentSourceKind = 'consent' | 'prompt' | 'client';
+
+export interface PortalMomentDef {
+  id: string;
+  source: MomentSourceKind;
+  /** The drawer or sheet is the moment itself: an open drawer does not hide it. */
+  overlayOk: boolean;
+}
+
+/** The moments the portal draws (ticket scope). The tip moments are matched by their `tip.` prefix. */
+export const PORTAL_MOMENTS: readonly PortalMomentDef[] = [
+  { id: 'consent.usage_analytics', source: 'consent', overlayOk: true },
+  { id: 'ask.daily_checkin', source: 'prompt', overlayOk: false },
+  { id: 'tip.scan', source: 'prompt', overlayOk: false },
+  { id: 'ask.passkey', source: 'client', overlayOk: false },
+  { id: 'notice.trial', source: 'client', overlayOk: true },
+  { id: 'celebration.pilot_milestone', source: 'client', overlayOk: false },
+];
+
+export const portalMomentOf = (id: string): PortalMomentDef | undefined => PORTAL_MOMENTS.find((m) => m.id === id);
+
+/** What each moment's own component says right now, before the arbiter and the page position are applied. */
+export interface RenderFacts {
+  onHome: boolean;
+  homeView: 'todo' | 'in-out';
+  /** A drawer or dialog is open over the page (URL overlay keys or a drawer in the DOM). */
+  drawerOpen: boolean;
+  /** MUT-1115's own rule for the usage ask, without the drawer check: the server says ask, on Home, not signed out. */
+  usageAsk: boolean;
+  /** The passkey card's own rule (`passkeySuggestionShows`). */
+  passkeyDue: boolean;
+  /** The daily check-in card's own rule (`offerDue`). */
+  checkinOfferDue: boolean;
+  /** MUT-418's first-run trial step is due (`trialWelcomeDue`) and a profile is open. */
+  trialWelcomeDue: boolean;
+  /** A pilot milestone is waiting to be celebrated. */
+  pilotQueued: boolean;
+  /** The save confirmation is on screen: a celebration waits for its Done. */
+  saving: boolean;
+}
+
+/**
+ * The moments this page could draw right now. `ignoreDrawer` is for the `after_save` request, made while the drawer that
+ * saved is still open and about to close.
+ */
+export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: boolean } = {}): ReadonlySet<string> {
+  const free = options.ignoreDrawer === true || !facts.drawerOpen;
+  const out = new Set<string>();
+  if (facts.usageAsk) out.add('consent.usage_analytics');
+  if (facts.trialWelcomeDue && free) out.add('notice.trial');
+  if (facts.pilotQueued && !facts.saving && free) out.add('celebration.pilot_milestone');
+  if (facts.onHome && free) {
+    out.add('tip.scan');
+    if (facts.passkeyDue) out.add('ask.passkey');
+    if (facts.checkinOfferDue && facts.homeView === 'todo') out.add('ask.daily_checkin');
+  }
+  return out;
+}
+
+/** The client-detected moments among the renderable ones: the ids the server cannot know are due, so we name them. */
+export function candidatesOf(renderable: ReadonlySet<string>): string[] {
+  return PORTAL_MOMENTS.filter((m) => m.source !== 'consent' && !m.id.startsWith('tip.') && renderable.has(m.id)).map((m) => m.id);
+}
+
+/** Every portal-surface moment that cannot be drawn now (or was already skipped this page load), sorted, for `exclude`. */
+export function exclusionsOf(renderable: ReadonlySet<string>, skipped: ReadonlySet<string> = new Set()): string[] {
+  return PORTAL_SURFACE_MOMENT_IDS.filter((id) => !renderable.has(id) || skipped.has(id)).sort();
+}
+
+/** The feature-prompt id a `tip.*` moment draws (`feature.scan` → `scan`), or null for a moment that is not a feature tip. */
+export function tipIdOf(source: { key?: string } | undefined): string | null {
+  const key = source?.key;
+  return key !== undefined && key.startsWith('feature.') ? key.slice('feature.'.length) : null;
+}

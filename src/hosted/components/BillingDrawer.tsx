@@ -56,6 +56,8 @@ import { trialWelcomeApplies } from '../data/trialPrompt';
 import { useAnswerTrialPrompt } from '../data/trialPromptQueries';
 import { ME_KEY, useMe } from '../session/me';
 import { takeTrialWelcomeOffer } from '../session/trialWelcomeOffer';
+import { useMomentRendered } from '../moments/momentGate';
+import { answerMoment } from '../moments/momentLedger';
 import { SUPPORT_EMAIL } from '../terms';
 import { Amount, Banner, BuyerChoice } from './billingParts';
 import { formatMinor, sentence } from './billingText';
@@ -1302,12 +1304,14 @@ function useTrialWelcome(active: boolean, billing: BillingOverview | undefined, 
   const endsAt = billing?.trial?.endsAt ?? me.profiles.find((p) => p.isPersonalDefault)?.billing?.until ?? null;
   const accept = () => {
     answer.mutate('welcome-accepted');
+    void answerMoment('notice.trial', 'accept');
     void trackPortal('trial_card_prompt_accepted', { prompt: 'first_run' });
     onStep('subscribe', true);
   };
   const skip = () => {
     if (active) {
       answer.mutate('welcome-skipped');
+      void answerMoment('notice.trial', 'later');
       void trackPortal('trial_card_prompt_skipped', { prompt: 'first_run' });
     }
     onClose();
@@ -1322,6 +1326,8 @@ function WelcomeBody({ welcome }: { welcome: TrialWelcome }) {
   const { language } = useLanguage();
   const headline = useRef<HTMLHeadingElement>(null);
   const shown = useRef(false);
+  // MUT-1226: the first-run step is the arbiter's `notice.trial` moment when it opened it; it counts as shown after 1 s here.
+  useMomentRendered('notice.trial');
   const tp = useTp();
   const date = welcome.endsAt ? formatInstant(welcome.endsAt, language) : '';
   // Review: someone first signing in days into the trial (an approval that waited) reads the days left, not "has started".

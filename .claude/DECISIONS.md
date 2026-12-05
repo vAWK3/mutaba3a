@@ -8674,3 +8674,19 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 4. **Contract 2.36.0:** `grace` joins the pilot-end `stage` enum of `pilot_end_mail_opened`, `pilot_recap_viewed`, `pilot_checkout_started` and `pilot_converted`, so events in the 7-day grace carry a stage (the phone sent none there until now). `pilot_dropped_to_starter` still carries only `cohort`.
 
 **Consequences:** app follow-ups (small, listed on MUT-1215): the phone and the portal read `sharedPilotRecap` for a co-owner's recap card and, after `grace_over`, call the seen endpoint and fire the event on `first: true`; both send `stage: grace` in the grace; the phone fixture syncs to contract 2.36.0. Nothing changes for a build that ignores the new fields. Ops: apply the migration before the API deploy; no new env or Terraform.
+
+
+## ADR-443: Clients Decide When: the Portal Asks the Arbiter at Slots, One Interrupting Moment per Tab (MUT-1225, MUT-1226, epic MUT-1222; builds on ADR-441, ADR-442)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; the portal side is dark behind `MOMENTS_ENGINE`). **Number:** 443 is free on every ref; this branch's file ends at ADR-440 (ADR-441 and ADR-442 are on main and the MUT-1224 branch but not in this stack's file), so QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Slots.** A client asks `GET /v1/me/moments/next` with a `slot`: `after_save` (after a save confirmation closes), `idle` (a settled page with nothing on top) and `launch` (required moments only). The server decides which moment and whether the budget allows it; the client decides when to ask and what it can draw.
+2. **Entry.** A session entered from a widget, quick action, share, Siri, MCP or a deep link gets no moment (the server enforces it from `entry`). The portal sends `entry=app` and does not ask at all on a deep-linked first render: a landing that is not Home is a deep link until the pathname changes.
+3. **At most one interrupting moment per tab session**, kept in `sessionStorage` (try/catch: with storage blocked the rule is held in memory for the tab). Signing out clears it.
+4. **`exclude=<csv>` on `next`.** The client names the catalog ids it cannot draw right now (a drawer is open, no host for it); the server skips them first, writing no ledger row, no expiry and no switch row for a skipped moment. Candidates for client-sourced and profile-bound asks come from the client (`candidates`).
+5. **The portal writes the ledger.** `shown` only after the moment has been fully on screen for 1 s (else a `suppressed` row, reason `not_seen`); `answered` through `POST /v1/me/moments/events` (ADR-383 answers apply once on the server), never through the legacy route as well. A consent is the exception: `PUT /v1/me/consents` already writes its own `shown` and `answered` rows, so the portal writes none (one spend, not two).
+6. **Placement.** Each ask keeps its own look and place; one `MomentsProvider` runs the engine and each moved component draws only when it is the chosen moment (`useMomentGate`). With `features.moments` off the gate is always open and the portal behaves as before. SecurityAlertNotice, LapseGate, PlanLimitNotice and FirmOnBanner stay outside the engine (required or status).
+7. **Telemetry (contract 2.38.0):** `moment_shown {moment, moment_class, channel, slot}` and `moment_answered {moment, answer}`; property names follow the taxonomy rules (no `id`, no repeat of the shared `surface`).
+
+**Consequences:** a new portal moment is a catalog entry, an events.json enum value and a `PORTAL_MOMENTS` row (a test holds the three to the catalog). The idle slot waits 1.5 s, so the consent drawer no longer opens instantly with the arbiter on. A tip card region of its own is MUT-1248.

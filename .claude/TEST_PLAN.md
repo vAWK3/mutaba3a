@@ -5715,3 +5715,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Unit: `SaveMoment/__tests__/heldCreate.test.ts` (send once, Undo, pagehide keepalive), `saveMomentStore.test.ts` (6 s auto-confirm, Confirm, Undo, refusal, after_save slot timing, tone, one at a time, analytics outcomes), `SaveMoment.test.tsx` (line, firm tone, Arabic, focus, Escape/Enter, Tab trap, reduced-motion countdown number).
 - Integration: `components/__tests__/SaveMomentDrawers.test.tsx` (income and expense with the real hold; Undo; Escape/Enter; pagehide keepalive; refusal), `shell/__tests__/PilotMilestones.test.tsx` (milestone waits for the moment), `SavedNotice.test.tsx` (`confirmed` saves).
 - QA: `portal.expenses.save-moment` (auto-confirm, Confirm, Undo/Escape/Enter, firm, income, Arabic, reload mid-countdown). Not yet run (QA runs it).
+
+## MUT-1226: portal moments arbiter (2026-12-05)
+- Unit: `src/hosted/moments/__tests__/` `portalMoments` (AC5 fixture: nothing answered or hidden re-shows; ids held to catalog.json), `momentLanding` (deep link), `momentSession` (one per tab, storage blocked), `momentLedger` (outbox, not_seen, answer once).
+- Integration: `moments.test.tsx` through the portal harness (consent first, one per tab, 1 s shown, deep link, arbiter off = as today). Existing shell, CheckinOfferCard, FeaturePromptBanner, PasskeySuggestion suites unchanged and green.
+- Server: `choose.test.ts` and `routes-moments-mut1224.test.ts` (`exclude` writes nothing; a portal answer is none on the phone). Contract: `moments-catalog.test.ts` telemetry block, `analytics-taxonomy.test.ts` 2.38.0.
+- QA: `portal.moments.arbiter` (two due asks, phone API none after a portal answer, deep link). Not yet run (QA runs it). Re-record `portal.usage-analytics.*`, `portal.home.checkin-offer`, `portal.guides.prompt-scan-banner`, the passkeys suggestion.

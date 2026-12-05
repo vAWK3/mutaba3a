@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { trackSaveMoment, type SaveMomentOutcome } from '../../analytics/portalAnalytics';
-import { runAfterSave } from './afterSaveSlot';
+import { runAfterSave, runSaveConfirmed } from './afterSaveSlot';
 import { HeldCreate, type HeldSend } from './heldCreate';
 
 /**
@@ -121,6 +121,8 @@ export function presentSaveMoment<T>(request: SaveMomentRequest<T>): Promise<Sav
       finished = true;
       clearTimeout(timers.countdown);
       patch(token, { phase: 'done' });
+      // MUT-1226 (plan §1.8): the moments slot is asked for at the confirm, not when the layer closes.
+      runSaveConfirmed({ kind, profileId: request.profileId });
       timers.beat = setTimeout(() => {
         beatOver = true;
         closeAfterDone();

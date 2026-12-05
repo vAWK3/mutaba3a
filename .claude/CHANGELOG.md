@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-05 — Portal: the moments arbiter and the asks moved onto it (MUT-1226, epic MUT-1222, ADR-443) — TESTED (unit, integration, light lane; QA not run; stacked on MUT-1229 and MUT-628)
+**Why:** the portal's asks each decided alone. With `features.moments` on, one engine asks `GET /v1/me/moments/next` and each ask draws only when chosen. Off: unchanged.
+- `src/hosted/moments/` (new): `useMoment` (TanStack), `MomentsProvider` (engine: idle and after_save slots, 1 s shown timer, not_seen), `momentGate` (`useMomentGate`, `useMomentRendered`), `momentStore`, `momentLedger` (events outbox, `answerMoment`), `momentLanding` (deep-link rule), `momentSession` (one per tab), `portalMoments` (what the portal can draw, `exclude`), `UsageAskMoment`.
+- Moved: usage consent, FeaturePromptBanner (tip.*), CheckinOfferCard, PasskeySuggestion, the trial first-run drawer, PilotMilestones (queue extracted to `data/pilotMilestoneQueue.ts`). Kept outside: SecurityAlertNotice, LapseGate, PlanLimitNotice, FirmOnBanner.
+- `SaveMoment`: `registerSaveConfirmed` / `runSaveConfirmed` (requests after_save at Confirm).
+- Server: `exclude` on `GET /v1/me/moments/next` (schema, route, `choose.ts`, openapi, `docs/moments/README.md`).
+- Contract 2.38.0: `moment_shown`, `moment_answered` (separate early commit dc413199b).
+- QA: feature `portal.moments.arbiter` (`qa/features/portal/moments.yaml`, `qa/specs/portal/moments.spec.ts`); FakeApi `moments: true` with a miniature arbiter. Re-record: `portal.usage-analytics.*`, `portal.home.checkin-offer`, `portal.guides.prompt-scan-banner`, the passkeys suggestion.
+
 ## 2026-12-05 — Feature ladder: the next tip is the first unlocked feature not yet used (MUT-1229, epic MUT-1222, ADR-441, catalog 1.2.0) — TESTED (unit, light lane; stacked on MUT-1247)
 **Why:** MUT-611 picked a feature tip in fixed catalog order with no prerequisites between features. Behind `MOMENTS_ENGINE` (off: the old order, unchanged).
 - `moments/ladder.ts` (new, pure): `nextOnLadder(facts, ladder, used, among?)`, the prerequisite vocabulary (`entries`, `phoneEntries`, `periodsClosed`, `vatPeriodDueInDays`, `>=`/`<=`), `usedWhen` (`scan`, `bankTexts`, `portal`, `accountantAccess`, `widgets`), `ladderFromCatalog`, `resolveLadder` (env override).

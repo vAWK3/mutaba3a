@@ -636,6 +636,15 @@ export interface FakeApiSeed {
    * guide Show me how opens (null = none).
    */
   featurePrompt?: { guideId: string | null };
+  /**
+   * MUT-1226 (ADR-443): the moments arbiter is on (`/v1/me` features names `moments`). GET /v1/me/moments/next answers as the
+   * server's arbiter does in miniature: the due ask of highest class, skipping `exclude`, anything answered, and anything
+   * but the app's own entry: consent.usage_analytics (the usage consent unanswered), ask.daily_checkin (named as a candidate
+   * while `dailyCheckin.offerDue`), then tip.scan (the `featurePrompt` rule). Phone and portal read the same state, so an
+   * answer on one is none on the other. POST /v1/me/moments/events keeps the rows (`momentEvents`) and applies an answer to
+   * the ask, once.
+   */
+  moments?: boolean;
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -1072,6 +1081,8 @@ export class FakeApi {
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
+  private readonly momentsOn: boolean;
+  private readonly momentsAnswered = new Set<string>();
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
@@ -1162,6 +1173,7 @@ export class FakeApi {
     this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
+    this.momentsOn = seed.moments ?? false;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
@@ -1294,7 +1306,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : [])] },
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
@@ -1371,6 +1383,44 @@ export class FakeApi {
       if (!joins) return notFound();
       if (!this.profiles.some((p) => p.stub.id === joins.id)) this.profiles.push({ stub: joins, defaultCurrency: 'ILS', version: 1 });
       return id === 'accept' ? json({ profileId: joins.id, profileName: joins.name }) : json({ email: 'reem@studio.ps', status: 'ACTIVE', profileId: joins.id, profileName: joins.name }, 201);
+    }
+    return notFound();
+  }
+
+  /** MUT-1226: every row POST /v1/me/moments/events took, in order (the ledger the phone and the portal share). */
+  readonly momentEvents: Array<Record<string, unknown>> = [];
+
+  /** MUT-1226: the arbiter in miniature (see `moments` in the seed). */
+  private momentsAnswer(method: string, sub: string | undefined, query: URLSearchParams, body: unknown) {
+    if (sub === 'events' && method === 'POST') {
+      const events = ((body ?? {}) as { events?: Array<Record<string, unknown>> }).events ?? [];
+      for (const event of events) {
+        this.momentEvents.push(event);
+        if (event.kind !== 'answered') continue;
+        this.momentsAnswered.add(String(event.momentId));
+        if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = String(event.answer);
+        if (event.momentId === 'ask.daily_checkin' && this.checkin) {
+          this.checkin.timesShown += 1;
+          this.checkin.offerDue = false;
+        }
+      }
+      return json({ accepted: events.length, duplicates: 0 });
+    }
+    if (sub === 'next' && method === 'GET') {
+      const exclude = new Set((query.get('exclude') ?? '').split(','));
+      const named = new Set((query.get('candidates') ?? '').split(','));
+      const consentDue = shouldAsk(USAGE_CONSENT_ENTRY, this.usageAnswer);
+      const checkinDue = named.has('ask.daily_checkin') && this.checkin?.offerDue === true;
+      const tipDue = this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+      const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
+        { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
+        { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
+        { id: 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
+      ];
+      const entryIsApp = (query.get('entry') ?? 'app') === 'app';
+      const pick = entryIsApp ? ordered.find((m) => m.due && !exclude.has(m.id) && !this.momentsAnswered.has(m.id)) : undefined;
+      const moment = pick ? { id: pick.id, class: pick.class, interrupting: true, source: pick.source, payload: pick.payload } : null;
+      return json({ moment, allowance: { inApp: 1, push: 1, validUntil: '2099-01-01T00:00:00.000Z' }, tipsLevel: 'normal', holdout: false, engine: true, off: [] });
     }
     return notFound();
   }
@@ -1753,6 +1803,8 @@ export class FakeApi {
       }
       return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
     }
+    // MUT-1226: the moments arbiter (next, events).
+    if (this.momentsOn && resource === 'me' && id === 'moments') return this.momentsAnswer(method, sub, query, e.body);
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {

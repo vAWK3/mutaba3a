@@ -1,10 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
-import { choosePortalUsage, syncPortalUsage } from '../analytics/portalAnalytics';
-import { USAGE_CONSENT, USAGE_CONSENT_ID } from '../consent/catalog';
-import { ConsentAsk } from '../consent/ConsentAsk';
-import { useUsageAsk } from '../consent/useUsageAsk';
+import { syncPortalUsage } from '../analytics/portalAnalytics';
+import { USAGE_CONSENT_ID } from '../consent/catalog';
+import { useUsageAskShown } from '../consent/useUsageAsk';
+import { MomentsProvider } from '../moments/MomentsProvider';
+import { UsageAskMoment } from '../moments/UsageAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ChartIcon } from '../components/Icons';
@@ -44,7 +45,16 @@ const CLIENT_BOOKS_PATH = '/client-books';
  * `pill` (MUT-562): a page outside any profile can bring its own pill (the desk's "Client books | My books"); a
  * profile's four destinations show otherwise.
  */
-export function HostedShell({ profile, children, pill }: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
+export function HostedShell(props: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
+  // MUT-1226: the moments arbiter's client wraps the whole shell, so the asks inside it (and the pages' own) can ask it.
+  return (
+    <MomentsProvider hasProfile={props.profile !== null}>
+      <ShellFrame {...props} />
+    </MomentsProvider>
+  );
+}
+
+function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
   const t = useT();
   const me = useMe();
   const userId = me.user.id;
@@ -67,7 +77,7 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
   useEffect(() => {
     if (!local) void syncPortalUsage(userId, usageConsent);
   }, [userId, local, usageConsent]);
-  const askUsage = useUsageAsk();
+  const askUsage = useUsageAskShown();
   // MUT-149: crash reports carry the internal user id, nothing else about the person (AC3, eng D5)
   useEffect(() => {
     if (!local) setReporterUser(userId);
@@ -138,8 +148,9 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
       <main className="hp-page">
         {children}
       </main>
-      {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. */}
-      {askUsage && <ConsentAsk entry={USAGE_CONSENT} onAnswer={(accepted) => void choosePortalUsage(accepted ? 'on' : 'off', 'first_run')} />}
+      {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter
+          chooses when (consent.usage_analytics); with it off, the ask shows as it always did. */}
+      {askUsage && <UsageAskMoment />}
       {/* MUT-183: New profile / Manage profiles, opened by URL from You › Profiles or the empty state. */}
       <ProfileDrawers active={profile} />
       {/* MUT-237: Change password and the other account drawers, opened by URL from You › Account. */}

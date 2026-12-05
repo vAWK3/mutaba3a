@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Schemas } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
+import { useMomentsOn } from '../moments/momentGate';
+import { answerMoment } from '../moments/momentLedger';
 
 export const DAILY_CHECKIN_KEY = ['daily-checkin'] as const;
 export const CHECKIN_PROMPT_KEY = ['daily-checkin-prompt'] as const;
@@ -41,10 +43,23 @@ export function useUpdateDailyCheckin(place: CheckinPlace) {
   });
 }
 
+/**
+ * MUT-1226 (ADR-443): with the moments arbiter on and this card its chosen moment, the answer goes in through
+ * POST /v1/me/moments/events (the server applies it to the ask, and the ledger gets its row in the same call); a failure
+ * leaves the card up with its buttons, as before.
+ */
 export function useAnswerCheckinPrompt() {
   const queryClient = useQueryClient();
+  const arbiter = useMomentsOn();
   return useMutation({
-    mutationFn: (answer: 'later' | 'accept' | 'stop') => api.answerCheckinPrompt(answer),
+    mutationFn: async (answer: 'later' | 'accept' | 'stop') => {
+      if (arbiter) {
+        const result = await answerMoment('ask.daily_checkin', answer, { keepOnFailure: true });
+        if (result === 'done') return;
+        if (result === 'failed') throw new Error('The moment answer was not taken');
+      }
+      await api.answerCheckinPrompt(answer);
+    },
     onSuccess: async () => {
       await Promise.all([queryClient.invalidateQueries({ queryKey: DAILY_CHECKIN_KEY }), queryClient.invalidateQueries({ queryKey: CHECKIN_PROMPT_KEY })]);
     },

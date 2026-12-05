@@ -1,0 +1,101 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { PORTAL_MOMENTS, PORTAL_SURFACE_MOMENT_IDS, candidatesOf, exclusionsOf, renderableNow, tipIdOf, type RenderFacts } from '../portalMoments';
+
+/**
+ * MUT-1226 (ADR-443): the portal's list of moments held to the server's catalog, and what each one's own rule says. The
+ * portal may not import server code, so the catalog is read as a file here.
+ */
+const catalog = JSON.parse(readFileSync('server/src/moments/catalog.json', 'utf8')) as {
+  moments: Array<{ id: string; surfaces: string[]; interrupting: boolean; source: { kind: string; key?: string } }>;
+};
+
+const NOTHING: RenderFacts = { onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotQueued: false, saving: false };
+const facts = (over: Partial<RenderFacts>): RenderFacts => ({ ...NOTHING, ...over });
+
+describe('the portal moment list against the catalog', () => {
+  it('names every interrupting portal-surface catalog moment, in catalog order (a new one fails here until the portal says what it does)', () => {
+    const ids = catalog.moments.filter((m) => m.surfaces.includes('portal') && m.interrupting).map((m) => m.id);
+    expect([...PORTAL_SURFACE_MOMENT_IDS]).toEqual(ids);
+  });
+
+  it('draws only moments the catalog lists on the portal, with the source kind the catalog gives (tips are prompts)', () => {
+    for (const moment of PORTAL_MOMENTS) {
+      const entry = catalog.moments.find((m) => m.id === moment.id);
+      expect(entry, moment.id).toBeDefined();
+      expect(PORTAL_SURFACE_MOMENT_IDS as readonly string[]).toContain(moment.id);
+      expect(entry!.source.kind, moment.id).toBe(moment.source);
+    }
+  });
+});
+
+describe('renderableNow: each ask’s own rule, then the page', () => {
+  it('draws nothing when nothing is due', () => {
+    expect([...renderableNow(NOTHING)]).toEqual(['tip.scan']);
+    expect(candidatesOf(renderableNow(NOTHING))).toEqual([]);
+  });
+
+  it('names a client-detected ask only while it is due and the page can draw it', () => {
+    const due = renderableNow(facts({ passkeyDue: true, checkinOfferDue: true }));
+    expect(candidatesOf(due)).toEqual(['ask.daily_checkin', 'ask.passkey']);
+    expect(candidatesOf(renderableNow(facts({ passkeyDue: true, onHome: false })))).toEqual([]);
+    expect(candidatesOf(renderableNow(facts({ checkinOfferDue: true, homeView: 'in-out' })))).toEqual([]);
+  });
+
+  it('an open drawer hides the in-page asks and the celebration; the usage ask is its own sheet, so it only needs its own rule', () => {
+    const open = renderableNow(facts({ drawerOpen: true, passkeyDue: true, pilotQueued: true, usageAsk: true, trialWelcomeDue: true }));
+    expect([...open].sort()).toEqual(['consent.usage_analytics']);
+    // the request made at Confirm sees the page as it will be once the drawer that saved has closed
+    const afterClose = renderableNow(facts({ drawerOpen: true, passkeyDue: true, pilotQueued: true }), { ignoreDrawer: true });
+    expect([...afterClose].sort()).toEqual(['ask.passkey', 'celebration.pilot_milestone', 'tip.scan']);
+  });
+
+  it('a celebration waits for the save confirmation’s Done', () => {
+    expect(renderableNow(facts({ pilotQueued: true, saving: true })).has('celebration.pilot_milestone')).toBe(false);
+    expect(renderableNow(facts({ pilotQueued: true, onHome: false })).has('celebration.pilot_milestone')).toBe(true);
+  });
+
+  it('the first-run trial step needs no Home, only no drawer', () => {
+    expect(renderableNow(facts({ trialWelcomeDue: true, onHome: false })).has('notice.trial')).toBe(true);
+    expect(renderableNow(facts({ trialWelcomeDue: true, drawerOpen: true })).has('notice.trial')).toBe(false);
+  });
+});
+
+describe('what the page tells the arbiter', () => {
+  it('excludes every portal moment it cannot draw now, sorted, and what was already spent this page load', () => {
+    const exclude = exclusionsOf(renderableNow(facts({ usageAsk: true })), new Set(['tip.scan']));
+    expect(exclude).not.toContain('consent.usage_analytics');
+    expect(exclude).toContain('tip.scan');
+    expect(exclude).toContain('accountant.message');
+    expect(exclude).toEqual([...exclude].sort());
+    expect(exclusionsOf(renderableNow(NOTHING))).toEqual(PORTAL_SURFACE_MOMENT_IDS.filter((id) => id !== 'tip.scan').sort());
+  });
+
+  it('stays under the endpoint’s 1000-character limit with every id excluded', () => {
+    expect(exclusionsOf(new Set()).join(',').length).toBeLessThan(1000);
+  });
+
+  it('reads the feature tip id from a prompt key', () => {
+    expect(tipIdOf({ key: 'feature.scan' })).toBe('scan');
+    expect(tipIdOf({ key: 'feature.bank-texts' })).toBe('bank-texts');
+    expect(tipIdOf({ key: 'dailyCheckin' })).toBeNull();
+    expect(tipIdOf(undefined)).toBeNull();
+  });
+});
+
+describe('AC5: nothing a person already answered or hid is offered again', () => {
+  const answered: Array<[string, Partial<RenderFacts>, string]> = [
+    ['usage ask answered (the server says do not ask)', { usageAsk: false }, 'consent.usage_analytics'],
+    ['passkey hidden or added (the server says not due)', { passkeyDue: false }, 'ask.passkey'],
+    ['daily check-in on, answered or too early (offerDue false)', { checkinOfferDue: false }, 'ask.daily_checkin'],
+    ['first-run trial step answered on any device', { trialWelcomeDue: false }, 'notice.trial'],
+    ['no pilot milestone waiting', { pilotQueued: false }, 'celebration.pilot_milestone'],
+  ];
+  it.each(answered)('%s: not renderable, so excluded and never named', (_label, state, id) => {
+    const renderable = renderableNow(facts(state));
+    expect(renderable.has(id)).toBe(false);
+    expect(candidatesOf(renderable)).not.toContain(id);
+    expect(exclusionsOf(renderable)).toContain(id);
+  });
+});

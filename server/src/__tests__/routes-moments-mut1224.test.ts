@@ -187,6 +187,16 @@ describe('POST /v1/me/moments/events (MUT-1224)', () => {
     expect(await ledger(h, p.id)).toEqual([]);
   });
 
+  it('MUT-1226: an answer the portal writes is none on the phone, and what the portal names is what the server weighs', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    await h.store.consents.recordAnswer({ userId: p.id, consentId: 'usage_analytics', version: 2, choice: 'yes', source: 'prompt', surface: 'portal', answeredAt: h.clock.now });
+    expect((await nextOn(h, p, 'phone', '&candidates=ask.daily_checkin')).moment?.id).toBe('ask.daily_checkin');
+    await events(h, p, [ev(h, { momentId: 'ask.daily_checkin', kind: 'answered', answer: 'later', channel: 'portal' })], false);
+    expect((await nextOn(h, p, 'phone', '&candidates=ask.daily_checkin')).moment).toBeNull();
+    expect((await nextOn(h, p, 'portal', '&candidates=ask.daily_checkin&exclude=ask.passkey')).moment).toBeNull();
+  });
+
   it('Fewer like this skips the group; Undo within 10 seconds takes it back', async () => {
     const h = harness({ moments: ENGINE });
     const p = await signedIn(h);

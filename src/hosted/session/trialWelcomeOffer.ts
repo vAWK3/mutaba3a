@@ -12,6 +12,11 @@ export function takeTrialWelcomeOffer(): boolean {
   return true;
 }
 
+/** MUT-1226: whether the step is still to be offered on this page, without taking the offer (the arbiter asks first). */
+export function trialWelcomeOfferPending(): boolean {
+  return !offered;
+}
+
 export function resetTrialWelcomeOffer(): void {
   offered = false;
 }
