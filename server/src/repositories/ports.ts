@@ -2,6 +2,7 @@ import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
 import type { ConsentSurface } from '../consent/catalog.js';
 import type { MomentClass } from '../moments/catalog.js';
+import type { GoalFact } from '../moments/goals.js';
 import type { MomentChannel, MomentEventKind } from '../moments/budget.js';
 import type { PurgeDecision } from '../accounts/purge-plan.js';
 import type { ApiKeyEnvironment } from '../auth/api-key.js';
@@ -3710,6 +3711,8 @@ export interface LedgerStore {
   consents: ConsentRepository;
   /** MUT-1224 (ADR-441): the moments ledger (person-scoped) and the operator's per-moment switches. */
   moments: MomentsRepository;
+  /** MUT-1232 (ADR-444): when a person did a thing the goals count (the nightly goals job; never a request path). */
+  goalFacts: GoalFactsRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -4892,6 +4895,29 @@ export interface MomentsRepository {
   countsSince(since: Date): Promise<Array<{ momentId: string; kind: MomentEventKind; count: number }>>;
   /** Deletes rows with `at` before `before` (the daily prune, 13 months). Returns how many. */
   prune(before: Date): Promise<number>;
+  /** MUT-1232: every person's rows of these kinds with `at` after `since`, oldest first (the goals job reads the exposure rows). */
+  rowsSince(since: Date, kinds: readonly MomentEventKind[]): Promise<MomentEventRecord[]>;
+  /**
+   * MUT-1232: the operator's numbers in one GROUP BY: rows and distinct people per moment, kind, answer and tag over the
+   * last 30 and 90 days (`tag`: a `goal` row's group, a `suppressed` row's reason, else empty).
+   */
+  aggregatesSince(since30: Date, since90: Date): Promise<MomentAggregateRecord[]>;
+}
+
+export interface MomentAggregateRecord {
+  momentId: string;
+  kind: MomentEventKind;
+  answer: string | null;
+  tag: string;
+  events30: number;
+  people30: number;
+  events90: number;
+  people90: number;
+}
+
+/** MUT-1232 (ADR-444): when each of these people did the thing, inside [from, to], from the product's own tables. */
+export interface GoalFactsRepository {
+  times(fact: GoalFact, userIds: readonly string[], from: Date, to: Date): Promise<Array<{ userId: string; at: Date }>>;
 }
 
 /** MUT-581: one currency's revenue, net of tax and of refunds' net share, in minor units. */

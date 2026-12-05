@@ -2416,7 +2416,44 @@
         "you": "ההגדרות שלי",
         "usage": "שימוש",
         "partners": "שותפים",
-        "pilotEnding": "פיילוטים שמסתיימים"
+        "pilotEnding": "פיילוטים שמסתיימים",
+        "moments": "רגעים"
+      },
+      "moments": {
+        "listLabel": "רגעים",
+        "empty": "אין רגעים",
+        "windowLabel": "תקופה",
+        "days30": "30 ימים",
+        "days90": "90 ימים",
+        "holdout": "קבוצת ביקורת {pct}%",
+        "shown": "הוצגו",
+        "goal": "יעד",
+        "holdoutGoal": "קבוצת ביקורת",
+        "fewPeople": "פחות מ-{count} אנשים",
+        "offSince": "כבוי מאז {date}",
+        "class": {
+          "required": "חובה",
+          "consent": "הסכמה",
+          "service": "שירות",
+          "accountant": "רואה חשבון",
+          "celebration": "חגיגה",
+          "discovery": "גילוי",
+          "commercial": "מסחרי"
+        },
+        "surface": {
+          "phone": "טלפון",
+          "portal": "פורטל",
+          "push": "התראה"
+        },
+        "answer": {
+          "accept": "אישור",
+          "stop": "עצירה",
+          "later": "אחר כך",
+          "ignored": "התעלמות",
+          "fewer_like_this": "פחות",
+          "undo": "ביטול",
+          "none": "נענה"
+        }
       },
       "pilotEnding": {
         "listLabel": "פיילוטים שמסתיימים",

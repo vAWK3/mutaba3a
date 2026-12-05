@@ -116,7 +116,7 @@ export default {
         // MUT-434: connecting an agent needs the live API's OAuth server and /mcp: the portal-selfservice app's.
         '!src/hosted/pages/connect/**', '!src/hosted/components/{ConnectClaudeDrawer,CopyField}.tsx', '!src/hosted/data/oauthQueries.ts', '!src/hosted/session/features.ts',
         // MUT-460: the operator console needs the live API's operator gate and a real passkey step-up.
-        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews,operatorPartnerQueries,operatorPilotEndingQueries}.ts',
+        '!src/hosted/pages/operator/**', '!src/hosted/operator/**', '!src/hosted/data/{operatorQueries,operatorUsageQueries,signupReviews,operatorPartnerQueries,operatorPilotEndingQueries,operatorMomentsQueries}.ts',
         // MUT-1019: /join needs the live API's code check and sign-up: portal-selfservice's.
         '!src/hosted/pages/join/**',
         '!src/hosted/data/partnerQueries.ts',
@@ -294,6 +294,7 @@ export default {
         'src/hosted/data/operatorQueries.ts',
         'src/hosted/data/operatorPartnerQueries.ts',
         'src/hosted/data/operatorPilotEndingQueries.ts',
+        'src/hosted/data/operatorMomentsQueries.ts',
         'src/hosted/pages/join/**',
         'src/hosted/data/partnerQueries.ts',
         // MUT-759: the pilot (Welcome, Pilot panel, milestones) on a real pilot grant.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.301.0-mut1215
+  version: 1.302.0-mut1232
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -21973,6 +21973,17 @@ components:
           type: string
         engine:
           type: boolean
+        holdoutPct:
+          type: integer
+          description: "MOMENTS_HOLDOUT_PCT: the share of people held out of discovery moments (MUT-1232)."
+        minPeople:
+          type: integer
+          description: A rate over fewer people than this is null (MUT-1232).
+        stepUpUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: "When the operator’s passkey step-up window ends (null = closed): the switch needs it (MUT-1232)."
         moments:
           type: array
           items:
@@ -22000,6 +22011,9 @@ components:
       required:
         - catalogVersion
         - engine
+        - holdoutPct
+        - minPeople
+        - stepUpUntil
         - moments
         - changes
     OperatorMoment:
@@ -22069,6 +22083,32 @@ components:
             - goal
             - suppressed
           description: Rows in the last 30 days.
+        goal:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+            windowDays:
+              type: integer
+            comparable:
+              type: boolean
+          required:
+            - id
+            - windowDays
+            - comparable
+          description: The catalog goal and its window; `comparable` false = measured from the person’s own answer, so there is no holdout rate (MUT-1232).
+        stats:
+          type: object
+          properties:
+            days30:
+              $ref: "#/components/schemas/OperatorMomentStats"
+            days90:
+              $ref: "#/components/schemas/OperatorMomentStats"
+          required:
+            - days30
+            - days90
+          description: "MUT-1232: shown, answers, goal rate and holdout goal rate over the last 30 and 90 days."
       required:
         - id
         - class
@@ -22080,6 +22120,50 @@ components:
         - updatedBy
         - updatedAt
         - counts
+        - goal
+        - stats
+    OperatorMomentStats:
+      type: object
+      properties:
+        shown:
+          type: integer
+          description: "Times shown (a push: sent)."
+        people:
+          type: integer
+          description: "People shown it (a push: sent it): the goal rate’s denominator."
+        answered:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Answers by answer (accept, stop, later, ignored, fewer_like_this, undo…); times, not people.
+        goalPeople:
+          type: integer
+        goalRate:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: goalPeople / people; null under minPeople people.
+        holdoutPeople:
+          type: integer
+          description: Held-out people who would have been shown it (discovery moments only).
+        holdoutGoalPeople:
+          type: integer
+        holdoutGoalRate:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: null under minPeople people, or when the goal is not comparable (no holdout counterpart).
+      required:
+        - shown
+        - people
+        - answered
+        - goalPeople
+        - goalRate
+        - holdoutPeople
+        - holdoutGoalPeople
+        - holdoutGoalRate
     OperatorMomentSwitchResponse:
       type: object
       properties:
@@ -22722,6 +22806,22 @@ components:
         - deleted
         - before
         - retention
+    MomentsGoalsRun:
+      type: object
+      properties:
+        cohorts:
+          type: integer
+          description: "People followed: shown a moment, or held out of it, in the last 90 days (one per person, moment and group)."
+        reached:
+          type: integer
+          description: Of those, the ones who reached the goal inside its window.
+        written:
+          type: integer
+          description: Goal rows taken in now (the rest were already there).
+      required:
+        - cohorts
+        - reached
+        - written
     UnclaimedSweepSummary:
       type: object
       properties:
@@ -51129,7 +51229,7 @@ paths:
       tags:
         - Operator
       summary: Every moment in the catalog with its switch and its last 30 days (MUT-1224)
-      description: Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.300.0-mut1224.
+      description: Catalog order. `counts` are ledger rows of the last 30 days per kind. `stats` are shown, answers by answer, goal rate and holdout goal rate over 30 and 90 days (rates null under `minPeople` people). A moment with no switch row is on. Additive since 1.300.0-mut1224; `stats`, `goal`, `holdoutPct`, `minPeople` and `stepUpUntil` since MUT-1232.
       security:
         - session: []
       responses:
@@ -51843,6 +51943,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UsagePruneSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/moments/goals:
+    post:
+      tags:
+        - Operator
+      summary: "Nightly: write a goal row for everyone who reached a moment’s goal in its window (Cloud Scheduler, MUT-1232)"
+      description: Counts people followed (shown or held out, last 90 days), those who reached the goal, and the goal rows taken in now. Idempotent per person, moment and group.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: What was counted and written
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MomentsGoalsRun"
         "401":
           description: JOB_UNAUTHORIZED
           content:

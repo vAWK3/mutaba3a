@@ -19,6 +19,7 @@ import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
 import { prismaMoments } from './prisma-moments.js';
+import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
@@ -5464,6 +5465,8 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = prismaConsents(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
+  /** MUT-1232 (ADR-444): when people did the things the goals count. */
+  readonly goalFacts = prismaGoalFacts(() => this.prisma);
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = prismaSecurity(() => this.prisma);
 

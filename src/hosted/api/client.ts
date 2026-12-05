@@ -387,6 +387,9 @@ export interface PartnerReportQuery {
   source: ReferralSource | undefined;
 }
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
+export type OperatorMoments = Schemas['OperatorMomentsResponse'];
+export type OperatorMoment = Schemas['OperatorMoment'];
+export type OperatorMomentStats = Schemas['OperatorMomentStats'];
 export type OperatorPilotEnding = Schemas['OperatorPilotEnding'];
 export type OperatorPilotEndingRow = Schemas['OperatorPilotEndingRow'];
 export type UsageMeterView = Schemas['UsageMeterView'];
@@ -887,6 +890,10 @@ export const api = {
   /** MUT-1065: make the partner terms final or back to draft (needs a fresh step-up; 409 CONFLICT reason TERMS_ACCEPTED). */
   operatorSetPartnerTermsState: (state: PartnerTermsState) => request<OperatorPartnerTerms>('PUT', '/v1/operator/partner-terms/status', { body: { state } }),
   /** MUT-1108: pilot testers whose pilot ends within 30 days or is in its grace. */
+  /** MUT-1232: every catalog moment with its switch and its 30 and 90 day numbers. */
+  operatorMoments: (signal?: AbortSignal) => request<OperatorMoments>('GET', '/v1/operator/moments', { signal }),
+  /** MUT-1224: one moment on or off on every surface (idempotent; needs the operator step-up). */
+  setOperatorMoment: (momentId: string, enabled: boolean) => request<Schemas['OperatorMomentSwitchResponse']>('PUT', `/v1/operator/moments/${encodeURIComponent(momentId)}`, { body: { enabled } }),
   operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */

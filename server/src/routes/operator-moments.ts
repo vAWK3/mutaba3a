@@ -1,10 +1,13 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { AppEnv } from '../auth/middleware.js';
+import { personSession, type AppEnv } from '../auth/middleware.js';
+import { operatorStepUpUntil } from '../auth/step-up.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { momentEntry, MOMENTS_CATALOG } from '../moments/catalog.js';
-import { MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { momentStats, MIN_PEOPLE } from '../moments/aggregates.js';
+import { goalRuleOf, goalWindowDaysOf } from '../moments/goals.js';
+import { holdoutOf, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
 import { MomentSwitchCache } from '../moments/switches.js';
 import { byLabelOf } from '../operator/actor.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -20,13 +23,15 @@ import { ErrorEnvelopeSchema, OperatorMomentsResponseSchema, OperatorMomentSwitc
  *   GET /v1/operator/moments               catalog, switches, 30-day counts, the newest 50 changes
  *   PUT /v1/operator/moments/{momentId}    { enabled }
  *
- * MUT-1232 adds goal rates and the holdout comparison; MUT-1230 the per-person learned values.
+ * MUT-1232 adds, per moment, shown, answers, the goal rate and the holdout's goal rate over 30 and 90 days (one GROUP BY
+ * over the ledger, `aggregatesSince`) and the goal with its window; MUT-1230 the per-person learned values.
  */
 export const OPERATOR_MOMENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/operator/moments', 'PUT /v1/operator/moments/:momentId']);
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const DAY_MS = 86_400_000;
 const COUNT_DAYS = 30;
+const STATS_DAYS = 90;
 const CHANGES_SHOWN = 50;
 
 const MomentIdParamSchema = z.object({
@@ -49,7 +54,7 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
       path: '/v1/operator/moments',
       tags: ['Operator'],
       summary: 'Every moment in the catalog with its switch and its last 30 days (MUT-1224)',
-      description: 'Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.300.0-mut1224.',
+      description: 'Catalog order. `counts` are ledger rows of the last 30 days per kind. `stats` are shown, answers by answer, goal rate and holdout goal rate over 30 and 90 days (rates null under `minPeople` people). A moment with no switch row is on. Additive since 1.300.0-mut1224; `stats`, `goal`, `holdoutPct`, `minPeople` and `stepUpUntil` since MUT-1232.',
       security: [{ session: [] }],
       responses: {
         200: { description: 'The moments', content: { 'application/json': { schema: OperatorMomentsResponseSchema } } },
@@ -60,7 +65,12 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
     }),
     async (c) => {
       const now = c.get('now')();
-      const [rows, counts, changes] = await Promise.all([store.moments.switches(), store.moments.countsSince(new Date(now.getTime() - COUNT_DAYS * DAY_MS)), store.moments.switchChanges(CHANGES_SHOWN)]);
+      const [rows, counts, changes, aggregates] = await Promise.all([
+        store.moments.switches(),
+        store.moments.countsSince(new Date(now.getTime() - COUNT_DAYS * DAY_MS)),
+        store.moments.switchChanges(CHANGES_SHOWN),
+        store.moments.aggregatesSince(new Date(now.getTime() - COUNT_DAYS * DAY_MS), new Date(now.getTime() - STATS_DAYS * DAY_MS)),
+      ]);
       const byId = new Map(rows.map((r) => [r.momentId, r]));
       const moments = MOMENTS_CATALOG.moments.map((entry) => {
         const row = byId.get(entry.id);
@@ -76,10 +86,12 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
           updatedBy: row?.updatedBy ?? null,
           updatedAt: row?.updatedAt.toISOString() ?? null,
           counts: tally,
+          goal: entry.goal ? { id: entry.goal, windowDays: goalWindowDaysOf(entry), comparable: goalRuleOf(entry)?.comparable === true } : null,
+          stats: { days30: momentStats(entry, aggregates, '30'), days90: momentStats(entry, aggregates, '90') },
         };
       });
       return c.json(
-        { catalogVersion: MOMENTS_CATALOG.version, engine: settings.engine, moments, changes: changes.map((ch) => ({ momentId: ch.momentId, enabled: ch.enabled, changedBy: ch.changedBy, at: ch.at.toISOString() })) },
+        { catalogVersion: MOMENTS_CATALOG.version, engine: settings.engine, holdoutPct: holdoutOf(settings).pct, minPeople: MIN_PEOPLE, stepUpUntil: operatorStepUpUntil(personSession(c).session, now)?.toISOString() ?? null, moments, changes: changes.map((ch) => ({ momentId: ch.momentId, enabled: ch.enabled, changedBy: ch.changedBy, at: ch.at.toISOString() })) },
         200,
       );
     },

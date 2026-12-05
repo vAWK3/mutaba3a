@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-05 — Moments: a 10% holdout, goal events and an operator view of what works (MUT-1232, epic MUT-1222, ADR-444, catalog 1.3.0, API 1.302.0-mut1232) — TESTED (unit, route, portal, terraform test; QA not run; stacked on MUT-1226)
+**Why:** the arbiter decides what to show; nothing measured whether showing a discovery moment changes behaviour. A held-out group that never sees discovery moments, a goal per moment counted from domain data, and the numbers in Operator > Moments answer that.
+- Server: `moments/holdout.ts` (`holdoutBucket` = first 4 bytes of sha256(userId + salt) as uint32 mod 100, `inHoldout`, `holdoutRow`), `holdout-defaults.ts`. `GET /v1/me/moments/next` withholds discovery moments from the holdout (engine on only) and writes one idempotent `suppressed` row, reason `holdout`, only when the budget would have shown it; the answer carries `holdout`. The legacy prompt route holds out discovery too under the engine.
+- `moments/goals.ts` (`runGoals`, `GOAL_RULES`) and `repositories/prisma-goal-facts.ts` (`GoalFactsRepository`): nightly, per moment, exposed vs holdout cohorts, an idempotent `goal` row (`at` = cohort start) when the person did the goal within `goalWindowDays`. Domain facts are comparable with the holdout; ledger rules (`rhythm_set`, `checkin_on`, `app_lock_on`, `moment_accepted`, `moment_opened`) are `comparable: false` (no holdout rate).
+- `POST /jobs/v1/moments/goals` (job token, `routes/moments-goals-job.ts`); Terraform `google_cloud_scheduler_job.moments_goals` (`10 4 * * *`, Asia/Jerusalem, paused with the others) and tftest `moments_goals.tftest.hcl`. No migration.
+- Catalog 1.3.0: every moment names a `goal` and `goalWindowDays` (a test holds it). The phone's byte-identical copy (`assets/moments/catalog.json`) must be re-synced to the new sha.
+- `GET /v1/operator/moments`: per moment `goal` and `stats.days30` / `days90` (`moments/aggregates.ts`, one GROUP BY via `MomentsRepository.aggregatesSince`), plus `holdoutPct`, `minPeople` (5), `stepUpUntil`. Rates are null under 5 people.
+- Env: `MOMENTS_HOLDOUT_PCT` (0..50, default 10), `MOMENTS_HOLDOUT_SALT` (set once; changing it reshuffles the holdout).
+- Portal: Operator > Moments (`/operator/moments`, `OperatorMomentsPage`, tab), 30/90 days, a switch per moment through the step-up, ar/en/he, RTL, keyboard.
+- QA: features `portal-selfservice.operator.moments-list` and `moments-switch`.
+- Files: `server/src/moments/{holdout,holdout-defaults,goals,aggregates,settings}.ts`, `catalog.json`, `routes/{moments,operator-moments,moments-goals-job}.ts`, `repositories/{ports,memory,memory-moments,prisma,prisma-moments,prisma-goal-facts}.ts`, `auth/store-guard.ts`, `schemas.ts`, `config.ts`, `app.ts`, `openapi.yaml`, `terraform/main.tf`, `src/hosted/{pages/operator/OperatorMomentsPage.tsx,data/operatorMomentsQueries.ts,api/client.ts,router.tsx,i18n/*.json,hosted.css}`, `qa/*`.
+
 ## 2026-12-05 — no-hardcoded-hosts green again on mac-main (follow-up to MUT-1257 and MUT-1212) — TESTED (the host test, 4 server files: 87 tests)
 **Why:** the MUT-1257 receipts-domain move and the MUT-1212 me-west1 move tests spelled the apex and run.app hosts, so `scripts/__tests__/no-hardcoded-hosts.test.ts` (MUT-326, ADR-155) failed on main and would have held the MUT-1222 release.
 - `server/src/receipt-email/senders.ts`: `OWN_DOMAINS` reads its domains from mailboxes (`COMPANY_MAILBOX` info@ on the apex, and `RECEIPTS_ADDRESS`) instead of spelling the apex; behaviour unchanged.

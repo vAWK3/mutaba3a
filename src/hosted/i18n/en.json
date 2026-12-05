@@ -2352,7 +2352,44 @@
         "you": "Your settings",
         "usage": "Usage",
         "partners": "Partners",
-        "pilotEnding": "Pilot ending"
+        "pilotEnding": "Pilot ending",
+        "moments": "Moments"
+      },
+      "moments": {
+        "listLabel": "Moments",
+        "empty": "No moments",
+        "windowLabel": "Period",
+        "days30": "30 days",
+        "days90": "90 days",
+        "holdout": "Holdout {pct}%",
+        "shown": "Shown",
+        "goal": "Goal",
+        "holdoutGoal": "Holdout",
+        "fewPeople": "Under {count} people",
+        "offSince": "Off since {date}",
+        "class": {
+          "required": "Required",
+          "consent": "Consent",
+          "service": "Service",
+          "accountant": "Accountant",
+          "celebration": "Celebration",
+          "discovery": "Discovery",
+          "commercial": "Commercial"
+        },
+        "surface": {
+          "phone": "Phone",
+          "portal": "Portal",
+          "push": "Push"
+        },
+        "answer": {
+          "accept": "Accepted",
+          "stop": "Stopped",
+          "later": "Later",
+          "ignored": "Ignored",
+          "fewer_like_this": "Fewer",
+          "undo": "Undone",
+          "none": "Answered"
+        }
       },
       "pilotEnding": {
         "listLabel": "Pilots ending",

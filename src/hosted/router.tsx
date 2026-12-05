@@ -85,6 +85,7 @@ import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
+import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -787,6 +788,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorPilotEndingPage />}</OperatorPage>,
   });
 
+  /** MUT-1232 (epic MUT-1222): every moment with its switch, shown, answers, goal rate and the holdout's, after Usage. */
+  const operatorMomentsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/moments',
+    component: () => <OperatorPage>{() => <OperatorMomentsPage />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
@@ -820,6 +829,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorUsageRoute,
       operatorPartnersRoute,
       operatorPilotEndingRoute,
+      operatorMomentsRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,

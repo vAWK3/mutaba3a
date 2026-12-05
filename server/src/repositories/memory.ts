@@ -302,6 +302,7 @@ import type {
   BillRecord,
   BillRepository,
   PilotEndNoticeRecord,
+  GoalFactsRepository,
   ScanRepository,
   ScanState,
   ScanTarget,
@@ -6106,6 +6107,37 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly consents = new MemoryConsents();
   /** MUT-1224 (ADR-441): the moments ledger and switches. */
   readonly moments = new MemoryMoments();
+  /** MUT-1232 (ADR-444): when people did the things the goals count, from the same maps the Postgres reads join. */
+  readonly goalFacts: GoalFactsRepository = {
+    times: async (fact, userIds, from, to) => {
+      const users = new Set(userIds);
+      const inside = (at: Date) => at.getTime() >= from.getTime() && at.getTime() <= to.getTime();
+      const mine = (rows: Array<{ userId: string | null; at: Date }>) => rows.filter((r): r is { userId: string; at: Date } => r.userId !== null && users.has(r.userId) && inside(r.at));
+      switch (fact.kind) {
+        case 'entry':
+          return mine([
+            ...[...this.exps.values()].filter((e) => !e.deletedAt).map((e) => ({ userId: e.createdByUserId, at: e.createdAt })),
+            ...[...this.pays.values()].filter((p) => p.origin === 'CAPTURE').map((p) => ({ userId: p.createdByUserId, at: p.createdAt })),
+          ]);
+        case 'receipt':
+          return mine([...this.expReceipts.values()].filter((r) => r.status === 'READY' && !r.deletedAt).map((r) => ({ userId: r.uploadedByUserId, at: r.createdAt })));
+        case 'shared_in':
+          return mine([...this.exps.values()].filter((e) => !e.deletedAt && e.captureSource === 'share').map((e) => ({ userId: e.createdByUserId, at: e.createdAt })));
+        case 'portal_session':
+          return mine([...this.sessionsById.values()].filter((s) => s.kind === 'cookie').map((s) => ({ userId: s.userId, at: s.createdAt })));
+        case 'push_device':
+          return mine([...this.pushDeviceBySession.values()].map((d) => ({ userId: d.userId, at: d.createdAt })));
+        case 'passkey':
+          return mine([...this.passkeyMap.values()].map((p) => ({ userId: p.userId, at: p.createdAt })));
+        case 'accountant_grant':
+          return mine([...this.accountantGrantMap.values()].map((g) => ({ userId: g.invitedByUserId, at: g.createdAt })));
+        case 'issued_document':
+          return mine([...this.issuedDocMap.values()].map((d) => ({ userId: this.orgs.get(d.organizationId)?.ownerUserId ?? null, at: d.issuedAt })));
+        case 'consent':
+          return mine((await Promise.all([...users].map((u) => this.consents.answersOf(u)))).flat().filter((a) => a.consentId === fact.consentId).map((a) => ({ userId: a.userId, at: a.answeredAt })));
+      }
+    },
+  };
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = new MemorySecurity();
 

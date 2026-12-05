@@ -214,6 +214,8 @@ describe('STORE_ACCESS', () => {
       // MUT-1093: ECB rates by day, read and cached by the books check's server code only.
       'fxDaily.get',
       'fxDaily.put',
+      // MUT-1232: the goals job's lookups of when people did things.
+      'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.
       'inboundEmails.deleteExpiredGmailConfirmations',
       'inboundEmails.deleteOutcomeRowsBefore',
@@ -251,8 +253,10 @@ describe('STORE_ACCESS', () => {
       'memberships.handOver',
       'memberships.revoke',
       // MUT-1224: the operator's moment switches and counts, and the daily prune of the ledger.
+      'moments.aggregatesSince',
       'moments.countsSince',
       'moments.prune',
+      'moments.rowsSince',
       'moments.setSwitch',
       'moments.switchChanges',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.

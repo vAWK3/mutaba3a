@@ -100,6 +100,13 @@ The clients choose when to ask (`slot`, `entry`); the server chooses which. A cl
 The portal (`src/hosted/moments/`) sends every portal-surface moment it cannot render at that moment, so a consent ask
 that waits for Home never blocks the passkey card behind it.
 
+## Holdout and goals (MUT-1232, ADR-444)
+
+- **Holdout.** `inHoldout(userId, {pct, salt})`: uint32 of the first 4 bytes of sha256(userId + salt) mod 100 < `MOMENTS_HOLDOUT_PCT` (default 10, 0 to 50). Not stored; same on every surface. With the engine on, held-out people get no discovery moment from `next` (the answer says `holdout: true`) or from the legacy prompt route. When the budget would have shown one, a single `suppressed` row, `meta.reason = 'holdout'`, is written (once per person and moment).
+- **Catalog fields.** Every entry has `goal` (what the person does) and `goalWindowDays` (7 for most classes, 14 for discovery and commercial, 1 to 3 for pushes). Catalog 1.3.0; the phone's copy must be re-synced.
+- **Goal job.** `POST /jobs/v1/moments/goals` (job token; Cloud Scheduler `mutaba3a-moments-goals`, daily 04:10 Asia/Jerusalem) writes an idempotent `goal` row per person who reached the goal inside the window (`meta.group` is `shown` or `holdout`). Domain goals compare with the holdout; ledger goals (`rhythm_set`, `checkin_on`, `app_lock_on`, `moment_accepted`, `moment_opened`) are flagged `comparable: false`.
+- **Operator > Moments** (`GET /v1/operator/moments`): per moment `goal` and `stats.days30` / `days90` (shown, people, answers, goal and holdout goal rate; rates null under 5 people), plus `holdoutPct`. The switch is the existing `PUT /v1/operator/moments/{id}`.
+
 ## Flags
 
 `MOMENTS_LADDER_OVERRIDE` (optional JSON, see the ladder). `MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on

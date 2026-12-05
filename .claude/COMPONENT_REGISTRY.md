@@ -30,6 +30,16 @@
 
 ---
 
+## Moments holdout, goals and operator view (MUT-1232, ADR-444)
+
+| Component | Path | Use |
+|---|---|---|
+| `inHoldout`, `holdoutRow`, `holdoutBucket` | `server/src/moments/holdout.ts` | Who is held out (hash, unstored) and the one `suppressed` row that marks it. |
+| `runGoals`, `GOAL_RULES` | `server/src/moments/goals.ts` | Nightly goal rows per cohort from a `GoalFactsRepository`. |
+| `momentStats` | `server/src/moments/aggregates.ts` | The 30/90-day numbers of one moment, null rates under `MIN_PEOPLE`. |
+| `MomentsRepository.aggregatesSince`, `rowsSince`; `GoalFactsRepository` | `server/src/repositories/ports.ts` | One GROUP BY for the operator view; when people did things. |
+| `OperatorMomentsPage`, `useOperatorMoments` | `src/hosted/pages/operator/`, `src/hosted/data/operatorMomentsQueries.ts` | Operator > Moments: `RowGroup` + `RowSwitch` rows, `SegmentedControl` for 30/90 days. |
+
 ## Moments arbiter, portal (MUT-1226, ADR-443)
 
 | Component | Path | Use |

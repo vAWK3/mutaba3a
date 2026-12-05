@@ -5,8 +5,9 @@ import { budgetLeft, BUDGET_WINDOW_DAYS, LEDGER_LOOKBACK_DAYS, spendsPush, type 
 import { momentEntry, MOMENTS_CATALOG, type MomentEntry } from '../moments/catalog.js';
 import { chooseMoment, type MomentSlot, type SessionEntry } from '../moments/choose.js';
 import { eligibleMoments } from '../moments/eligibility.js';
+import { holdoutRow, inHoldout } from '../moments/holdout.js';
 import { clampEventTime, ledgerRow, serverEventId } from '../moments/ledger.js';
-import { ladderOf, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { holdoutOf, ladderOf, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
 import { MomentSwitchCache } from '../moments/switches.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { featurePromptsOpen, nextFeaturePrompt, featureKey, type FeaturePrompt } from '../prompts/feature-catalog.js';
@@ -130,6 +131,8 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       const prefs = resolveReminderPrefs(prefsStored);
       const tipsLevel: TipsLevel = prefs.tipsLevel;
       const events = toBudgetEvents(rows);
+      // MUT-1232 (ADR-444): stable per person, the same on every surface; holdout people get no discovery moments.
+      const holdout = settings.engine && inHoldout(user.id, holdoutOf(settings));
       const excluded = new Set((query.exclude ?? '').split(',').filter((id) => id.length > 0));
       const periodReviewedOnPhone = query.periodReviewedOnPhone === 'true';
       const invoicingForAll = c.get('invoicingForAll');
@@ -170,18 +173,12 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         taxEnvironment,
         now,
       });
-      const result = chooseMoment({
-        candidates,
-        switchedOff: off,
-        excluded,
-        events,
-        config: settings.budget,
-        tipsLevel,
-        surface: query.surface,
-        slot: query.slot as MomentSlot,
-        entry: query.entry as SessionEntry,
-        now,
-      });
+      const pick = { candidates, switchedOff: off, excluded, events, config: settings.budget, tipsLevel, surface: query.surface, slot: query.slot as MomentSlot, entry: query.entry as SessionEntry, now };
+      const result = chooseMoment({ ...pick, holdout });
+      // ADR-444: a held-out person is shown no discovery moment; the one they would have been shown (what the same call
+      // chooses without the holdout) leaves a `suppressed` row, once per person and moment, so goal rates compare like with like.
+      const wouldHave = holdout ? chooseMoment(pick).moment : null;
+      const holdoutRows = wouldHave && wouldHave.class === 'discovery' ? [holdoutRow({ userId: user.id, entry: wouldHave, channel: query.surface, at: now, profileId })] : [];
       // Plan §1.8: `suppressed` rows the server knows of: expired (once per first-eligible time) and switched off (once a
       // day per moment). Neither spends anything.
       const stamps = new Map(candidates.map((cand) => [cand.entry.id, cand.firstEligibleAt]));
@@ -191,9 +188,9 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         ...result.expired.map((entry) => ledgerRow({ userId: user.id, entry, kind: 'suppressed', channel: query.surface, at: now, clientEventId: serverEventId('expired', user.id, entry.id, String(stamps.get(entry.id)?.getTime() ?? 0)), meta: { reason: 'expired' } })),
         ...switchedOff.map((entry) => ledgerRow({ userId: user.id, entry, kind: 'suppressed', channel: query.surface, at: now, clientEventId: serverEventId('switched', user.id, entry.id, day), meta: { reason: 'switched_off' } })),
       ];
-      if (suppressed.length > 0) await store.moments.record(suppressed);
+      if (suppressed.length + holdoutRows.length > 0) await store.moments.record([...suppressed, ...holdoutRows]);
       const moment = result.moment ? momentView(result.moment, profileId, featurePrompts.get(result.moment.id)) : null;
-      return c.json({ moment, allowance: result.allowance, tipsLevel, holdout: false, engine: true, off: [...off].sort() }, 200);
+      return c.json({ moment, allowance: result.allowance, tipsLevel, holdout, engine: true, off: [...off].sort() }, 200);
     },
   );
 
@@ -342,6 +339,11 @@ export async function legacyPromptAllowed(input: { store: LedgerStore; userId: s
   const [rows, off] = await Promise.all([store.moments.eventsOf(input.userId, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS)), input.switches.off(store, now)]);
   if (off.has(entry.id)) return false;
   const events = toBudgetEvents(rows);
-  const result = chooseMoment({ candidates: [{ entry, firstEligibleAt: now }], switchedOff: off, events, config: input.settings.budget, tipsLevel: input.tipsLevel, surface: input.surface, slot: 'idle', entry: 'app', now });
-  return result.moment !== null;
+  const pick = { candidates: [{ entry, firstEligibleAt: now }], switchedOff: off, events, config: input.settings.budget, tipsLevel: input.tipsLevel, surface: input.surface, slot: 'idle' as const, entry: 'app' as const, now };
+  // MUT-1232 (ADR-444): a held-out person is offered no feature tip by the old route either; the tip they would have had is marked once.
+  if (entry.class === 'discovery' && input.settings.engine && inHoldout(input.userId, holdoutOf(input.settings))) {
+    if (chooseMoment(pick).moment !== null) await store.moments.record([holdoutRow({ userId: input.userId, entry, channel: input.surface, at: now })]);
+    return false;
+  }
+  return chooseMoment(pick).moment !== null;
 }

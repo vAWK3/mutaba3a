@@ -33,6 +33,9 @@ import {
   makePartnerTermsFinal,
   partnerTermsAdmin,
   setPartnerTermsState,
+  momentsNext,
+  seedMomentRows,
+  type SeededMomentRow,
 } from '../../support/selfService';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, youRow } from '../../support/you';
@@ -1154,5 +1157,87 @@ test('Operator › Pilot ending lists a tester whose pilot ends soon, with days 
     await row.getByRole('button', { name: 'Copy message' }).click();
     await expect(row.getByRole('button', { name: 'Copied' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('your MTB3A pilot ends');
+  });
+});
+
+/**
+ * MUT-1232 (epic MUT-1222): Operator › Moments. The ledger is seeded as the arbiter and the nightly job write it: 6 people
+ * were shown tip.bank_texts and 3 reached its goal (2 accepted, 1 stopped); 5 held-out people would have been shown it and
+ * 1 reached the goal. The QA API runs with MOMENTS_ENGINE off (the portal's own gates), so the switch is checked where the
+ * old rules read it too: `off` on GET /v1/me/moments/next. That a switched-off moment makes `next` return another one is
+ * the engine's route test (routes-moments-mut1232).
+ */
+const MOMENT = 'tip.bank_texts';
+
+async function seedMomentLedger(label: string): Promise<void> {
+  const people: string[] = [];
+  for (let i = 0; i < 11; i += 1) people.push((await operatorAccount(address(`${label}-${i}`), 'en')).id);
+  const rows: SeededMomentRow[] = [];
+  people.slice(0, 6).forEach((userId, i) => {
+    rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'shown' });
+    if (i < 3) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'goal', meta: { group: 'shown' } });
+    if (i < 2) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'answered', answer: 'accept' });
+    if (i === 2) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'answered', answer: 'stop' });
+  });
+  people.slice(6).forEach((userId, i) => {
+    rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'suppressed', meta: { reason: 'holdout' } });
+    if (i === 0) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'goal', meta: { group: 'holdout' } });
+  });
+  seedMomentRows(rows);
+}
+
+const momentRow = (page: Page, id: string) => page.locator(`[data-moment="${id}"]`);
+
+test('Operator › Moments shows shown, the answers, the goal rate and the holdout rate of the seeded ledger for 30 days, then 90', { tag: '@portal-selfservice.operator.moments-list' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  await seedMomentLedger('moments-list');
+  await step('Open Operator › Moments', async () => {
+    await page.goto('/operator/moments');
+    await expect(page.getByRole('link', { name: 'Moments' })).toHaveAttribute('aria-current', 'page');
+    await expect(momentRow(page, 'gate.terms')).toBeVisible();
+  });
+  await step('The seeded moment reads shown 6, accepted 2, stopped 1, goal 50% and holdout 20%', async () => {
+    const row = momentRow(page, MOMENT);
+    await expect(row).toContainText('Shown 6 · Accepted 2 · Stopped 1');
+    await expect(row).toContainText('Goal 50% · Holdout 20%');
+  });
+  await step('Choose 90 days: the same people are in it', async () => {
+    await page.getByRole('radio', { name: '90 days' }).click();
+    await expect(momentRow(page, MOMENT)).toContainText('Goal 50% · Holdout 20%');
+  });
+  await step('A moment nobody has seen reads a dash, and the required gates have a locked switch', async () => {
+    await expect(momentRow(page, 'ask.invite_accountant')).toContainText('Goal – · Holdout –');
+    await expect(momentRow(page, 'gate.terms').getByRole('switch')).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+test('Switching a moment off in its row acts at once: the row reads off, and GET /v1/me/moments/next lists it as off until it is switched on again', { tag: '@portal-selfservice.operator.moments-switch' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const email = address('moments-person');
+  await operatorAccount(email, 'en', PASSWORD);
+  const cookie = await liveSession(email, PASSWORD);
+  await step('Open Operator › Moments: the moment is on and the person is not told it is off', async () => {
+    await page.goto('/operator/moments');
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    expect((await momentsNext(cookie)).off).not.toContain(MOMENT);
+  });
+  await step('Press the switch: the passkey sheet answers and the row reads off with its date', async () => {
+    await momentRow(page, MOMENT).getByRole('switch').click();
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await expect(momentRow(page, MOMENT)).toContainText('Off since');
+  });
+  await step('The arbiter lists it as off and never returns it', async () => {
+    const next = await momentsNext(cookie);
+    expect(next.off).toContain(MOMENT);
+    expect(next.moment?.id).not.toBe(MOMENT);
+  });
+  await step('Reload: it is still off. Press the switch again: it is on and no longer listed as off', async () => {
+    await page.reload();
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await momentRow(page, MOMENT).getByRole('switch').click();
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    expect((await momentsNext(cookie)).off).not.toContain(MOMENT);
   });
 });

@@ -507,4 +507,48 @@ features:
       - The row shows 6 days left, Business and that nothing is recorded yet
       - The 90-day tester is not listed
       - The row says Copied, and the clipboard holds the short message in the tester's language
-
+  # MUT-1232 (epic MUT-1222, ADR-444): Operator › Moments. The ledger is seeded as the arbiter and the nightly goals job write it
+  # (support/selfService.ts seedMomentRows): 6 people shown tip.bank_texts, 3 reached its goal; 5 held out, 1 reached it. The QA API
+  # runs with MOMENTS_ENGINE off, so the switch is proven where the old rules read it too (`off` on GET /v1/me/moments/next); that a
+  # switched-off moment makes `next` return another one is the engine's route test (server routes-moments-mut1232).
+  - id: moments-list
+    title: Operator › Moments lists every moment with shown, answers, goal rate and the holdout's goal rate over 30 and 90 days
+    tickets: [MUT-1232]
+    paths:
+      - src/hosted/pages/operator/OperatorMomentsPage.tsx
+      - src/hosted/data/operatorMomentsQueries.ts
+      - server/src/routes/operator-moments.ts
+      - server/src/moments/aggregates.ts
+      - server/src/moments/goals.ts
+      - server/src/moments/holdout.ts
+      - server/src/moments/holdout-defaults.ts
+      - server/src/routes/moments-goals-job.ts
+      - server/src/repositories/prisma-goal-facts.ts
+    steps:
+      - As the operator, open Operator › Moments
+      - Read the row of the moment 6 people were shown, 3 of whom reached its goal and 1 of 5 held-out people did
+      - Choose 90 days
+      - Read a moment nobody has seen, and a required gate
+    expect:
+      - The Moments tab is current
+      - The row reads Shown 6 · Accepted 2 · Stopped 1 and Goal 50% · Holdout 20%
+      - The same figures read at 90 days
+      - The unseen moment reads Goal – · Holdout –, and the required gate's switch is locked
+  - id: moments-switch
+    title: Switching a moment off in its row acts at once and the arbiter lists it as off until it is switched on again
+    tickets: [MUT-1232, MUT-1224]
+    paths:
+      - src/hosted/pages/operator/OperatorMomentsPage.tsx
+      - server/src/routes/operator-moments.ts
+      - server/src/moments/switches.ts
+      - server/src/routes/moments.ts
+    steps:
+      - As the operator, open Operator › Moments and read the switch of a discovery moment
+      - Press the switch
+      - Ask the arbiter, as a signed-in person, what is next
+      - Reload, then press the switch again
+    expect:
+      - The switch is on, and the person's next does not list the moment as off
+      - The passkey sheet answers; the row reads Off and Off since with the date
+      - The moment is listed in off and never returned
+      - It is still off after the reload; after the second press it is on and no longer listed as off
