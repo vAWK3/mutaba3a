@@ -3052,3 +3052,9 @@ A card that appears after something the person did (a save) is a non-modal regio
 A table of issues keyed by month with a DRAFT, APPROVED, SENT lifecycle, each transition a conditional `updateMany` so two operators cannot both win. The send (`product-news/run.ts`) is a function the console route and a job route both call: flag off, no issue, not approved or already sent each answer `skipped` with a reason and send nothing; otherwise it pages the recipients (200), sends through the mailer with the key `<kind>:<month>:<user>` (so a stopped run resumes without repeats), writes one ledger row per delivery, and marks the issue SENT only when everyone was reached. An opt-out category, its one-click headers and a mail-off link go with it.
 **Instances**: `server/src/product-news/run.ts`, `server/src/routes/operator-product-news.ts`, `server/src/routes/product-news-send.ts`.
 
+### Pattern: the AI read is a shared phase over a port (MUT-507, ADR-448 decision 16; ADR-371)
+`receipts/ai/ai-phase.ts` holds the AI read once: claim, gate, meter, model call, save, release, sweep. A kind of document supplies an `AiReadPort`: `markAiPending`, `claimAiRead`, `releaseAiRead`, `endAiRead`, `listAiPendingForSweep`, plus `askable`, `closed`, `needsAi`, `content`, `modelInput` and `save`. Receipts use `receipts/ai/ai-reader.ts`; the invoice inbox uses `income-invoices/reading/ai.ts`. A new kind adds a port, never a second phase. The job runs it as `phase: 'ai'`.
+
+### Pattern: a batch answers per item (MUT-507, ADR-448 decision 13; as `POST /v1/documents-due/issue`)
+A request that acts on many items answers 200 with `results: [{id, status, reason?, ...}]`, in request order. Each item is its own transaction and starts with a conditional claim, so two requests cannot do one item twice and a replay answers finished items with their stored outcome. The idempotency key is derived per item from the batch key. A refusal never fails the batch.
+

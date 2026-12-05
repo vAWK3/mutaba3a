@@ -30,6 +30,18 @@
 
 ---
 
+## Invoice inbox (MUT-507, ADR-448)
+
+| Component | Path | Use |
+|---|---|---|
+| `readIssuedInvoice` | `server/src/income-invoices/reading/read-issued-invoice.ts` | Pure: document type, due date, net/VAT/gross, who was billed and the seller check from an OCR read. |
+| `createInvoiceReader` | `server/src/income-invoices/reading/job.ts` | The read job: OCR read, AI phase, sweep and cleanup. |
+| `createAiReadPhase`, `AiReadPort` | `server/src/receipts/ai/ai-phase.ts` | The shared AI read; receipts and the inbox each supply a port. |
+| `matchInvoice`, `suggestionFor` | `server/src/income-invoices/match.ts`, `suggest.ts` | Candidates for an item, pure, and the store-backed suggestion. |
+| `invoiceInboxProfileOf` | `server/src/income-invoices/gate.ts` | Who may use the inbox. |
+| `approveItem`, `approveDaily` | `server/src/income-invoices/approve.ts` | The per-item approve batch. |
+| `incomeInvoices` repository | `server/src/repositories/ports.ts` | The inbox's storage (memory and Prisma). |
+
 ## Moments learning (MUT-1230, ADR-445)
 
 | Component | Path | Use |

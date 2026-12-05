@@ -8752,3 +8752,31 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 5. **Fewer like this** is an answer with a 5 s Undo toast (the server takes undo for 10 s), never a dialog; a failed save keeps the tip up.
 6. **Tips** is a `SegmentedControl` of `reminderPrefs.tipsLevel`; a server with only `tips` reads on as Normal. `tips_level_changed {from, to, source}` is counted only on a real change (contract 2.39.0).
 7. **Tips without their own Claude Design art keep the Tip icon** (the permanent fallback of the brief); only `scan` has D1 art today, `invite-accountant` (D2) is wired by MUT-609.
+
+## ADR-448: The Invoice Inbox: Invoices Issued Elsewhere Become Income Only When a Person Approves Them (MUT-507, epic MUT-1294; amends ADR-267 and ADR-371)
+
+**Date:** 2026-12-05. **Status:** Accepted (approved by Basel 2026-12-05; dark behind `INVOICE_INBOX`). **Number:** the plan and the code comments call this ADR-446, its number while it was built; ADR-446 is the product-news email, so this is 448, the next free one. Code and tests that say "ADR-446 decision N" mean this ADR's decision N. **Amends:** ADR-267 decision 1 (one live link per entry becomes: one whole link, or several `part` links) and the MUT-647 list, file and remove gate (now also open to the inbox gate); ADR-371 (the AI fallback becomes a shared phase).
+
+**Decisions (as built):**
+1. **A table of its own, `income_invoices`.** `external_invoices` stays the link between a document and an entry. Approval writes that link, so documents-due, the issue gate (409 `EXTERNAL_INVOICE_ATTACHED`) and the needs-invoice list keep working.
+2. **Not behind invoicing.** The gate `invoiceInboxProfileOf`: signed in, a Business profile that is not a Malafat firm, owner or co-owner, session or device session; writes also pass `writeRefusal('payments')`. Accountants are excluded. A Personal profile gets 403 `PROFILE_KIND_NOT_ALLOWED`.
+3. **Hosted only.** Mounted outside `PORTAL_ROUTES`, behind `INVOICE_INBOX`, which needs `SERVER_OCR`. A test pins it.
+4. **The file is stored once.** The attachment id is minted at upload; the `Attachment` row is created at approval with the item's scan state, so it is not scanned again. Only CLEAN items are approved (`NOT_SCANNED`). Scanning knows `income_invoice` as a third kind.
+5. **Real VAT from the document.** Net, VAT and rate come from the document; net + VAT must equal gross (`AMOUNTS_DONT_ADD_UP`).
+6. **Invoice-receipt and receipt** create an Owed and a payment that pays it in full, with two links on one file; `removeExternal` keeps a file another live link still uses. `external_invoices.docType` labels the link. A receipt for an earlier tax invoice settles that Owed (`settle`), it does not add a second one.
+7. **A daily total keeps every original**: one `part` link per original. A day's walk-in sales become one paid Owed under one walk-in client per profile (Basel, 2026-12-05), so the VAT summary counts them.
+8. **Matching** is computed when the read ends and stored as `suggestion` (the action and up to 5 candidates); `GET /{id}` recomputes it; approval re-checks under the row lock. An entry MTB3A documented is refused (`HAS_DOCUMENT`); one MTB3A issued is refused (`ISSUED_HERE`).
+9. **Reading never overwrites a person.** The reader writes `read`; a person's edits go to `edited`; the effective value is `edited ?? read`, on the server only.
+10. **VAT edge rules.** Attaching to an out-of-scope Owed leaves its VAT. A credit note's VAT is recomputed from the Owed's rate. A rate that is not the jurisdiction's rate or 0 must be confirmed. The credit reason code is `OTHER`.
+
+**Build-time decisions:**
+11. **The walk-in client marker.** Table `walk_in_customers` (one row per profile) marks which client is the walk-in client, so the person may rename it. Created with the first daily total.
+12. **`RATE_UNCONFIRMED`.** An item whose derived VAT rate is unusual is refused until the person corrects or confirms the rate (an `edited` rate).
+13. **Per-item refusal reasons.** `POST /approve` answers 200 with one result per item (`approved` or `refused` with a `reason`). Each item, and each daily total, is its own transaction that starts with the `TO_REVIEW → APPROVED` claim; a replay answers the finished items with their stored outcome and does the rest. At most 50 items.
+14. **`attachExternal` with a null file.** The link may point at an attachment row that approval creates in the same transaction, so a link never exists without its file.
+15. **The `issuedElsewhereLinks` flag.** `app.ts` passes it to the issuing routes when the inbox, receipt reading and attachments are all on. MUT-647's list, file and remove routes then pass the inbox gate as well as the invoicing gate.
+16. **The AI trigger and fill-absent rules.** The AI reads an item still missing number, date or total, for an uploader who opted in, on Solo, Business or Firm, with room under `AI_READS`; one read is metered once (`AI_READ`, keyed by the item). It fills only empty fields; the money group fills together, in one currency, only while net + VAT = gross; a corrected money field keeps the AI out of the group. The suggestion is stored again after it wrote a field. The shared core is `createAiReadPhase` over an `AiReadPort`.
+17. **The sweep has its own scheduler job.** `invoice-read-sweep`, every 5 minutes, `POST /jobs/v1/income-invoices/read` with no body; Terraform variable `invoice_inbox_enabled`. The job route takes `phase: 'ai'` so Cloud Tasks can post the AI read as its own task.
+
+**Consequences:** before the AI fallback runs on invoices, Basel decides whether a new consent version is needed: the opt-in and privacy wording cover receipts only, and an invoice names the business's clients (`docs/operations/before-release.md`). Release QA for these flows is recorded with MUT-509 (portal) and MUT-510 (phone).
+

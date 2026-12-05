@@ -5750,3 +5750,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-1248: portal Tips level, Fewer like this and the tip's slot
 - Portal: `moments/__tests__/tipCard.test.tsx` (the card after a save: asked at the confirm with `slot=after_save`, region after `main` with art/copy/answers, no dialog, focus not moved, shown after a second, no timer, Esc only from inside with focus returned, ✕, Show me how and Not now, hidden by a drawer and back, nothing when no tip, Arabic RTL art; Fewer like this on the card and on Home's notice with Undo, a failed save keeps the tip; a route change ends it as ignored or not_seen), `PhoneRemindersGroup.test.tsx` (level shown, legacy `tips`, a press saves only `tipsLevel` and counts one `tips_level_changed`, same level sends nothing, failure reverts, offline inert, arrows, Arabic), `momentLedger.test.ts` (fewer_like_this, undo), `portalMoments.test.ts` (afterSave), `Toast.test.tsx` (own duration), `scripts/__tests__/analytics-taxonomy.test.ts` + `moments-catalog.test.ts` (contract 2.39.0).
 - QA (specs written, not run): `portal.you.tips-level`, `portal.home.moment-slot`, `portal.home.moment-fewer-like-this`, `portal.home.moment-tips-off`; re-record `portal.reminders.phone-reminders` and `portal.moments.arbiter` (their screens changed).
+
+## MUT-507: the invoice inbox, server (2026-12-05)
+- Server: `server/src/income-invoices/**/__tests__`, `routes-income-invoices.test.ts`, `routes-income-invoices-approve.test.ts`, and the store contracts for the inbox, its approvals and its AI read on both stores. Every ticket scenario has a route test; the plan with files and acceptance-criteria mapping is `.claude/designs/mut-507-invoice-inbox-tests.md`.
+- Added in slice 7: the job's `phase: 'ai'`, the AI sweep's partial index, and `HAS_DOCUMENT` on attach.
+- QA: with MUT-509 (portal) and MUT-510 (phone).
+

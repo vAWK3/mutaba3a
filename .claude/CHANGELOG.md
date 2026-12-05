@@ -5,6 +5,18 @@
 
 ---
 
+## 2026-12-05 — The invoice inbox, server half (MUT-507, epic MUT-1294, ADR-448, API 1.304.0-mut507) — TESTED (route, unit, store contract on memory and Postgres, tsc, eslint, openapi:check; full suites run by the caller; QA with MUT-509/510; behind `INVOICE_INBOX`, off)
+**Why:** a business that issues invoices in its own POS or ERP keeps a copy of each in MTB3A. Each copy waits as To review, is read in the background, is matched to income already recorded, and becomes income only when a person approves it. Hosted only; the portal is MUT-509, the phone MUT-510. Plan: `.claude/designs/mut-507-invoice-inbox.md`.
+- Data (slice 1, `12c260235`): table `income_invoices` and its repository (memory and Prisma); `external_invoices.part` and `docType`, the one-live-per-entry index narrowed to `part = false`; `customers.findByTaxId`; the malware scan knows a third kind; store guard and purge catalog entries.
+- Reading (slices 2, 3; `99d4c7208`, `37fb6ac68`, `a7f149a17`): `readIssuedInvoice` (document type, due date, net/VAT/gross, who was billed, seller check). `createInvoiceReader`: lease 90 s, 3 attempts, give up after 30 min; its sweep also removes discarded and moved files after 30 days and uploads never finished in a day. Cloud Tasks in production, inline locally.
+- Routes (slice 3): signed uploads, complete, list with daily groups, counts, get, file, patch (If-Match), discard. Gate `invoiceInboxProfileOf` (Business, not a Malafat firm, owner or co-owner; Personal gets 403 `PROFILE_KIND_NOT_ALLOWED`). Session-only, accountants excluded.
+- Matching (slice 4, `5b111f673`): `match.ts` and `suggest.ts`; `matchFacts` on the store.
+- Approve (slice 5, `af29d715c`): `POST /v1/income-invoices/approve` (attach, settle, add, credit, skip, daily totals; at most 50; each item its own transaction) and `move-to-receipts`. MUT-647's list, file and remove routes also pass the inbox gate.
+- AI fallback (slice 6, `d8312d34e`): the receipts' AI reader split into a shared phase (`receipts/ai/ai-phase.ts`, `AiReadPort`); the inbox has its own port (`income-invoices/reading/ai.ts`).
+- This commit set (slice 7, `958e80505`): the job route takes `phase: 'ai'`; migration `20261206170000_mut507_ai_read_pending_idx`; API 1.304.0-mut507 with its pins, `openapi.yaml` and `schema.d.ts`; a test that attaching to an entry a document stands on is refused with `HAS_DOCUMENT`.
+- Deviations from the ticket: not offered signed out (no files or OCR there); not behind invoicing; walk-in daily totals are a paid Owed under one walk-in client so the VAT summary counts them (Basel, 2026-12-05); accountants are not offered it in v1.
+- Files: `server/src/income-invoices/**`, `server/src/routes/income-invoices.ts`, `server/src/receipts/ai/**`, `server/src/repositories/**`, `server/prisma/**`, `server/infrastructure/terraform/income_invoices.tf`, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/operations/before-release.md`.
+
 ## 2026-12-05 — Portal Tips level, Fewer like this and the tip's slot (MUT-1248, epic MUT-1222, Basel's pick "Inside the pause") — TESTED (unit, portal, tsc, eslint, release-qa lint; QA not run; stacked on MUT-1233, MUT-1226, MUT-628; no server change)
 **Why:** the portal half of MUT-1231: the person chooses how many tips they get, can say "fewer like this" on the tip itself, and a tip arrives where a pause already is instead of over their work.
 - Contract first (`docs/analytics/events.json` 2.39.0, own commit): `tips_level_changed {from, to, source: settings}` for the portal and both apps; `moment_answered` already carries `fewer_like_this` and `undo`.

@@ -216,3 +216,31 @@ Audit:
 - One OCR call per item (existing service), plus at most one AI read for opted-in paid plans.
 - One candidate query per read, stored. The list page never matches.
 - One Cloud Task per item. No new infrastructure: same queue, same scheduler job, one new job path.
+
+## As built (2026-12-05)
+
+Commits on `feature/mut-1294-invoices-elsewhere`:
+- `12c260235` slice 1: data layer.
+- `99d4c7208` slice 2: `readIssuedInvoice`.
+- `37fb6ac68` the reader takes its pack from the caller.
+- `152b970b9` the `suggestionFor` seam.
+- `5b111f673` slice 4: matching.
+- `a7f149a17` slice 3: uploads, read job, routes, Terraform.
+- `af29d715c` slice 5: approve and move-to-receipts.
+- `d8312d34e` slice 6: the AI fallback on a shared phase.
+- `958e80505` slice 7: job `phase: 'ai'`, AI sweep index, API 1.304.0-mut507.
+- The docs commit that follows this section.
+
+Deviations from the plan:
+- **ADR number.** The ADR is 448, not 446: 446 is the product-news email. Code comments still say ADR-446.
+- **Walk-in client.** A marker table `walk_in_customers` records which client is the walk-in client (migration `20261206160000`), so a person may rename it.
+- **`RATE_UNCONFIRMED`.** An unusual derived VAT rate is refused until confirmed through an edited rate.
+- **Refusal reasons.** The approve answer lists 24 per-item reasons (the `reason` description in `schemas.ts`).
+- **`attachExternal` takes a null file** so the link and the Attachment row are written in one transaction.
+- **`issuedElsewhereLinks`** is the flag that opens MUT-647's list, file and remove routes to the inbox gate.
+- **The AI phase** is a shared core (`receipts/ai/ai-phase.ts`) and the inbox has its own port; the job route takes `phase: 'ai'`.
+- **A second index and a second migration** (`20261206170000`) serve the AI sweep.
+- **The sweep** has its own Terraform scheduler job `invoice-read-sweep`, variable `invoice_inbox_enabled`.
+- **HAS_DOCUMENT** is the second line behind `ISSUED_HERE`: issuing from an entry marks it ISSUED_DOCUMENT, so the first answers for an entry MTB3A issued for.
+- **Open for Basel:** whether the AI opt-in consent needs a new version before the fallback runs on invoices.
+
