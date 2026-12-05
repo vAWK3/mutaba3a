@@ -1072,6 +1072,11 @@ export const STORE_ACCESS: StoreAccess = {
     finishAiRead: 'operator',
     listAiPendingForSweep: 'operator',
   },
+  // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
+  incomeInvoiceApprovals: {
+    approve: { write: 'payments' },
+    walkInCustomerOf: { read: 'payments' },
+  },
 };
 
 export interface StoreGuard {

@@ -8285,6 +8285,7 @@ components:
         - mcp
         - malafat
         - statement
+        - invoice
         - null
     InboxCount:
       type: object
@@ -10253,6 +10254,7 @@ components:
             - mcp
             - malafat
             - statement
+            - invoice
             - null
           description: The capture surface; 'malafat' = recorded by Malafat acting as the person (MUT-596). Null for `integration`.
         capturedBy:
@@ -14815,6 +14817,18 @@ components:
         createdAt:
           type: string
           format: date-time
+        part:
+          type: boolean
+        docType:
+          type: string
+          nullable: true
+          enum:
+            - TAX_INVOICE
+            - INVOICE_RECEIPT
+            - RECEIPT
+            - CREDIT_NOTE
+            - DAILY_SUMMARY
+            - null
       required:
         - id
         - entryKind
@@ -14825,6 +14839,8 @@ components:
         - filename
         - mimeType
         - createdAt
+        - part
+        - docType
     ExternalEntryKind:
       type: string
       enum:
@@ -19085,6 +19101,185 @@ components:
           nullable: true
           maxLength: 20
       additionalProperties: false
+    ApproveIncomeInvoicesResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApproveIncomeInvoiceResult"
+        approved:
+          type: integer
+          description: How many items are approved after this request.
+      required:
+        - results
+        - approved
+    ApproveIncomeInvoiceResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - approved
+            - refused
+            - skipped
+          description: "approved also for an item approved before (another tab, or a retry): its stored outcome."
+        reason:
+          type: string
+          nullable: true
+          description: "Why it was refused: NOT_FOUND, NOT_REVIEWABLE, NOT_SCANNED, BILL_TO_YOU, FIELD_MISSING (details.field), WRONG_DOC_TYPE, AMOUNT_INVALID, AMOUNTS_DONT_ADD_UP, RATE_UNCONFIRMED, DATE_INVALID, DOCUMENT_NUMBER_EXISTS (entry: the existing one), CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_NOT_FOUND, TAX_ID_INVALID, ENTRY_NOT_FOUND, ENTRY_NOT_OPEN, CURRENCY_MISMATCH, EXTERNAL_INVOICE_EXISTS, ISSUED_HERE, HAS_DOCUMENT, EXCEEDS_OUTSTANDING, CREDIT_EXCEEDS_OUTSTANDING, RECEIVABLE_NOT_OPEN, MIXED_DAILY_GROUP."
+        outcome:
+          $ref: "#/components/schemas/IncomeInvoiceOutcome"
+        entry:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              $ref: "#/components/schemas/ExternalEntryKind"
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          description: The entry it was approved onto (an Owed, or the Received it settled with); for DOCUMENT_NUMBER_EXISTS, the entry that number is on.
+        differenceMinor:
+          type: string
+          nullable: true
+          pattern: ^-?\d+$
+          description: "attach: the document’s total less the entry’s amount, minor units (0 when they agree)."
+        outstandingMinor:
+          type: string
+          nullable: true
+          pattern: ^\d+$
+          description: "attach: what is still open on the entry (an Owed’s outstanding, a Received’s unallocated amount), minor units."
+        details:
+          type: object
+          additionalProperties:
+            nullable: true
+      required:
+        - id
+        - status
+        - reason
+        - outcome
+        - entry
+        - differenceMinor
+        - outstandingMinor
+    ApproveIncomeInvoicesRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApproveIncomeInvoiceItem"
+          maxItems: 50
+        dailyTotals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApproveIncomeInvoiceDailyTotal"
+          maxItems: 50
+          description: A day’s walk-in sales of one currency (its receipts, or its one Z report), each total one paid Owed under the walk-in client.
+      additionalProperties: false
+    ApproveIncomeInvoiceItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+          enum:
+            - attach
+            - settle
+            - add
+            - credit
+            - skip
+          description: "attach: link it to an existing entry (`entryKind`, `entryId`). settle: a receipt paying that open Owed (`receivableId`). add: a new Owed (a tax invoice) or a paid Owed (an invoice-receipt or a receipt). credit: a credit note on that open Owed (`receivableId`). skip: leave it To review."
+        entryKind:
+          $ref: "#/components/schemas/ExternalEntryKind"
+        entryId:
+          type: string
+          format: uuid
+        receivableId:
+          type: string
+          format: uuid
+        fields:
+          allOf:
+            - $ref: "#/components/schemas/UpdateIncomeInvoiceRequest"
+            - description: Corrections made with the approval, laid over earlier ones (as PATCH) and stored with it.
+        customer:
+          anyOf:
+            - type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+              required:
+                - id
+              additionalProperties: false
+            - type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                taxId:
+                  type: string
+                  nullable: true
+                  maxLength: 20
+              required:
+                - name
+              additionalProperties: false
+          description: "add only: the client, or a new one to create. Absent: found by the registration number read, then by its name; created when neither finds one."
+        method:
+          allOf:
+            - $ref: "#/components/schemas/PaymentMethod"
+            - description: "settle, or add of an invoice-receipt or a receipt: how it was paid; CASH by default."
+        allowDuplicate:
+          type: boolean
+          description: Approve even though a document with the same number is already on the profile.
+      required:
+        - id
+        - action
+      additionalProperties: false
+    ApproveIncomeInvoiceDailyTotal:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 50
+        day:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        currency:
+          $ref: "#/components/schemas/Currency"
+        allowDuplicate:
+          type: boolean
+      required:
+        - ids
+        - day
+        - currency
+      additionalProperties: false
+    MoveIncomeInvoiceToReceiptsResponse:
+      type: object
+      properties:
+        invoice:
+          $ref: "#/components/schemas/IncomeInvoice"
+        receiptId:
+          type: string
+          format: uuid
+          description: The new To-review receipt in the receipts library.
+      required:
+        - invoice
+        - receiptId
     IncomeInvoiceReadJobResult:
       type: object
       properties:
@@ -43068,7 +43263,7 @@ paths:
       tags:
         - Issuing
       summary: The invoices issued elsewhere attached to these entries
-      description: "MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out."
+      description: "MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on."
       security:
         - session: []
         - deviceSession: []
@@ -43131,7 +43326,7 @@ paths:
       tags:
         - Issuing
       summary: Open an attached invoice’s file
-      description: "MUT-647: a short-lived signed URL that shows the file inline."
+      description: "MUT-647: a short-lived signed URL that shows the file inline. MUT-507: also with invoicing off where the invoice inbox is on."
       security:
         - session: []
         - deviceSession: []
@@ -43185,7 +43380,7 @@ paths:
       tags:
         - Issuing
       summary: Remove an attached invoice issued elsewhere
-      description: "MUT-647: the entry then has no document, so MTB3A can issue one for it again. The row is kept (removed), and its file leaves the entry’s files."
+      description: "MUT-647: the entry then has no document, so MTB3A can issue one for it again. The row is kept (removed), and its file leaves the entry’s files once no other live link shows it (MUT-507: a paid Owed’s two links share one file). Also with invoicing off where the invoice inbox is on."
       security:
         - session: []
         - deviceSession: []
@@ -47781,6 +47976,130 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IncomeInvoice"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/approve:
+    post:
+      tags:
+        - Invoice inbox
+      summary: Approve inbox invoices into income, one or many; each answered on its own (MUT-507)
+      description: "At most 50 items, single items and daily totals’ ids together. Each item, and each daily total, is its own transaction, so one refusal never stops the rest. attach links the document to an existing Owed or Received; settle records the Received a receipt for an earlier tax invoice pays; add records an Owed (a tax invoice: due on the document’s due date, else the issuer’s payment terms, else the 15th of next month) or a paid Owed (an invoice-receipt or a receipt) with the document’s own net, VAT and rate; credit credits an open Owed by a credit note. A daily total records a day’s walk-in sales of one currency (its receipts, or its Z report) as one paid Owed under the walk-in client. Only a file scanned clean is approved (NOT_SCANNED). An item approved before answers `approved` with its stored outcome. The same Idempotency-Key answers the same."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveIncomeInvoicesRequest"
+      responses:
+        "200":
+          description: Per item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApproveIncomeInvoicesResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/{invoiceId}/move-to-receipts:
+    post:
+      tags:
+        - Invoice inbox
+      summary: Move a supplier’s bill from the inbox to the receipts library (MUT-507)
+      description: "For an item read as issued to this business (`billToYou`): a To-review receipt on a copy of its file, with what was read carried over, and no second scan counted (the copy is checked for malware again). The item is then Moved; its file goes after 30 days. Moving again answers the same. 409 CONFLICT NOT_BILL_TO_YOU for anything else, NOT_REVIEWABLE once approved or discarded. 404 where the receipts library is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invoiceId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoveIncomeInvoiceToReceiptsResponse"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

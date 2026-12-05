@@ -35,6 +35,8 @@ export const PURGE_PROFILE_TABLES = [
   'external_references',
   // MUT-665: a client's statement links go with the profile (before the customers they name; also ON DELETE CASCADE).
   'statement_links',
+  // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
+  'walk_in_customers',
   'customers',
   'vat_rates',
   'receivables',

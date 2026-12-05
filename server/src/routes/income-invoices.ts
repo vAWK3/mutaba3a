@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
 import { todayFor, validationError } from '../agreements/compose.js';
-import { checkFile, storageKey } from '../attachments/rules.js';
+import { checkFile, receiptStorageKey, storageKey } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -10,16 +10,20 @@ import { ApiError } from '../errors.js';
 import { assertScanRoomFor, scanLimitError } from '../expenses/receipts-compose.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
+import { approveDaily, approveItem, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
+import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
 import { dailyGroupOf, dailyGroupTotals, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
 import { invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import type { InvoiceReader } from '../income-invoices/reading/job.js';
+import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { suggestionFor } from '../income-invoices/suggest.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
-import type { IncomeInvoiceCursor, IncomeInvoiceRecord, JsonObject, LedgerStore, Organization, UsageStamp } from '../repositories/ports.js';
+import type { IncomeInvoiceCursor, IncomeInvoiceRecord, JsonObject, LedgerStore, Organization, ReceiptSuggestion, SuggestedField, UsageStamp } from '../repositories/ports.js';
 import {
+  ApproveIncomeInvoicesRequestSchema,
+  ApproveIncomeInvoicesResponseSchema,
   AttachmentDownloadSchema,
   CompleteIncomeInvoiceUploadsRequestSchema,
   CompleteIncomeInvoiceUploadsResponseSchema,
@@ -32,6 +36,8 @@ import {
   IncomeInvoiceReadJobResultSchema,
   IncomeInvoiceSchema,
   ListIncomeInvoicesQuerySchema,
+  MAX_INCOME_INVOICE_APPROVALS,
+  MoveIncomeInvoiceToReceiptsResponseSchema,
   ReceiptDownloadQuerySchema,
   StartIncomeInvoiceUploadsRequestSchema,
   StartIncomeInvoiceUploadsResponseSchema,
@@ -54,6 +60,8 @@ import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResp
  *   GET   /v1/income-invoices/{invoiceId}/file     a signed URL, once its file is scanned clean
  *   PATCH /v1/income-invoices/{invoiceId}          a person's corrections (If-Match); reading never overwrites them
  *   POST  /v1/income-invoices/{invoiceId}/discard  Discarded; the file goes after 30 days, the scan stays counted
+ *   POST  /v1/income-invoices/approve              up to 50: attach, settle, add, credit, skip, and daily totals; per item
+ *   POST  /v1/income-invoices/{invoiceId}/move-to-receipts  a supplier's bill, to the receipts library (a copy of its file)
  *   POST  /jobs/v1/income-invoices/read            Cloud Tasks: read one item; no body: the sweep and the cleanup
  *
  * Hosted only (mounted in app.ts outside PORTAL_ROUTES, behind INVOICE_INBOX): the signed-out portal has no files and
@@ -77,6 +85,8 @@ export interface IncomeInvoiceRouteOptions {
   /** MUT-56: whether files are scanned here; a file is served only once CLEAN when they are. */
   scanning: boolean;
   urlTtlSeconds: number;
+  /** MUT-389: the receipts library is on here; move-to-receipts answers 404 otherwise. */
+  receiptsLibrary?: boolean;
 }
 
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -131,6 +141,52 @@ function oidcAuth(verifier: ReadJobVerifier | null): MiddlewareHandler<AppEnv> {
 /** Every To-review item of the profile, for the daily totals (a profile's inbox is small; bounded all the same). */
 const DAILY_SCAN_PAGE = 200;
 const DAILY_SCAN_MAX = 2_000;
+
+type ApproveBody = z.infer<typeof ApproveIncomeInvoicesRequestSchema>;
+
+/** The request's own shape (422): the count, each id once, and each action's entry. Everything else is per item. */
+function assertApprovalShape(items: NonNullable<ApproveBody['items']>, dailyTotals: NonNullable<ApproveBody['dailyTotals']>): void {
+  const ids = [...items.map((i) => i.id), ...dailyTotals.flatMap((g) => g.ids)];
+  if (ids.length === 0) throw validationError('NOTHING_TO_APPROVE', 'Send at least one item or daily total', { field: 'items' });
+  if (ids.length > MAX_INCOME_INVOICE_APPROVALS) throw validationError('TOO_MANY_ITEMS', `At most ${MAX_INCOME_INVOICE_APPROVALS} items in one request`, { field: 'items' });
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) throw validationError('DUPLICATE_ID', 'Each item at most once in a request', { field: 'items', id });
+    seen.add(id);
+  }
+  items.forEach((item, i) => {
+    const needs = item.action === 'attach' ? ['entryKind', 'entryId'] : item.action === 'settle' || item.action === 'credit' ? ['receivableId'] : [];
+    for (const field of needs) if ((item as Record<string, unknown>)[field] === undefined) throw validationError('FIELD_REQUIRED', `${item.action} needs ${field}`, { field: `items[${i}].${field}` });
+    if (item.customer && item.action !== 'add') throw validationError('FIELD_NOT_ALLOWED', 'customer is for add only', { field: `items[${i}].customer` });
+  });
+}
+
+/**
+ * Move-to-receipts: what was read, as a receipt's suggestion (the person's corrections over the read, each with the
+ * read's source where it had one). The issuer of a supplier's bill is the receipt's vendor.
+ */
+function receiptSuggestionOf(record: IncomeInvoiceRecord): ReceiptSuggestion {
+  const read = (record.read ?? {}) as Record<string, unknown>;
+  const f = effectiveFieldsOf(record);
+  const issuer = issuerOf(record);
+  const field = <T>(key: string, value: T | null): SuggestedField<T> | undefined => {
+    if (value === null || value === undefined) return undefined;
+    const at = read[key] as SuggestedField<unknown> | null | undefined;
+    return at && at.value === value ? { value, source: at.source, confidence: at.confidence } : { value, source: at?.source ?? 'ocr', confidence: 1 };
+  };
+  const party = (read.issuer ?? {}) as { name?: SuggestedField<string> | null; registrationNo?: SuggestedField<string> | null };
+  return {
+    readerVersion: record.readerVersion ?? 'income-invoice',
+    date: field('documentDate', f.documentDate),
+    totalMinor: field('grossMinor', f.grossMinor),
+    currency: field('currency', f.currency),
+    vatMinor: field('vatMinor', f.vatMinor),
+    vatRateBasisPoints: field('vatRateBasisPoints', f.vatRateBasisPoints),
+    vendorName: issuer.name && party.name ? { ...party.name } : undefined,
+    registrationNo: issuer.registrationNo && party.registrationNo ? { ...party.registrationNo } : undefined,
+    documentNumber: field('number', f.number),
+  };
+}
 
 export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
@@ -430,6 +486,115 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (before.status !== 'DISCARDED') await audit(c, INCOME_INVOICE_DISCARDED, id);
       return c.json(serializeIncomeInvoice(result.record), 200);
+    },
+  );
+
+  // ---- Slice 5: approve, and move a supplier's bill to receipts ----------------------------------------------------
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/income-invoices/approve',
+      tags: TAG,
+      summary: 'Approve inbox invoices into income, one or many; each answered on its own (MUT-507)',
+      description:
+        `At most ${MAX_INCOME_INVOICE_APPROVALS} items, single items and daily totals’ ids together. Each item, and each daily total, is its own transaction, so one refusal never stops the rest. ` +
+        'attach links the document to an existing Owed or Received; settle records the Received a receipt for an earlier tax invoice pays; add records an Owed (a tax invoice: due on the document’s due date, else the issuer’s payment terms, else the 15th of next month) or a paid Owed (an invoice-receipt or a receipt) with the document’s own net, VAT and rate; credit credits an open Owed by a credit note. ' +
+        'A daily total records a day’s walk-in sales of one currency (its receipts, or its Z report) as one paid Owed under the walk-in client. ' +
+        'Only a file scanned clean is approved (NOT_SCANNED). An item approved before answers `approved` with its stored outcome. The same Idempotency-Key answers the same.',
+      security: PERSON,
+      middleware: [requireScope('payments:write'), idempotent(store, 'income-invoices.approve')] as const,
+      request: { headers: IdempotencyHeaderSchema, body: jsonBody(ApproveIncomeInvoicesRequestSchema) },
+      responses: { 200: json('Per item', ApproveIncomeInvoicesResponseSchema), ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = gate(c, true);
+      const { user } = sessionAuth(c);
+      const body = c.req.valid('json');
+      const items = body.items ?? [];
+      const dailyTotals = body.dailyTotals ?? [];
+      assertApprovalShape(items, dailyTotals);
+      const now = c.get('now')();
+      const issuer = await store.issuing.getIssuer(organization.id);
+      const ctx: ApprovalContext = {
+        store,
+        organization,
+        userId: user.id,
+        locale: user.locale,
+        now,
+        today: todayFor(organization, now),
+        requestId: c.get('requestId'),
+        batchKey: c.req.valid('header')['idempotency-key'],
+        requireClean: options.scanning,
+        issuer: { paymentTermsDays: issuer?.paymentTermsDays ?? null, dealerType: issuer?.dealerType ?? null },
+        pack: await issuerPackOf(store, organization.id),
+        numbersSeen: new Map(),
+      };
+      const results: ApproveItemResult[] = [];
+      for (const item of items) results.push(await approveItem(ctx, item));
+      for (const group of dailyTotals) results.push(...(await approveDaily(ctx, group)));
+      return c.json({ results: results as z.infer<typeof ApproveIncomeInvoicesResponseSchema>['results'], approved: results.filter((r) => r.status === 'approved').length }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/income-invoices/{invoiceId}/move-to-receipts',
+      tags: TAG,
+      summary: 'Move a supplier’s bill from the inbox to the receipts library (MUT-507)',
+      description:
+        'For an item read as issued to this business (`billToYou`): a To-review receipt on a copy of its file, with what was read carried over, and no second scan counted (the copy is checked for malware again). The item is then Moved; its file goes after 30 days. ' +
+        'Moving again answers the same. 409 CONFLICT NOT_BILL_TO_YOU for anything else, NOT_REVIEWABLE once approved or discarded. 404 where the receipts library is off.',
+      security: PERSON,
+      middleware: [requireScope('payments:write'), idempotent(store, 'income-invoices.move-to-receipts')] as const,
+      request: { params: IncomeInvoiceIdParamSchema, headers: IdempotencyHeaderSchema },
+      responses: { 200: json('Moved', MoveIncomeInvoiceToReceiptsResponseSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      if (!options.receiptsLibrary) throw new ApiError('NOT_FOUND', 'Not found');
+      const organization = gate(c, true);
+      const { user } = sessionAuth(c);
+      const id = c.req.valid('param').invoiceId;
+      const now = c.get('now')();
+      const record = await mustGet(organization.id, id);
+      if (record.status === 'MOVED' && record.outcome?.receiptId) return c.json({ invoice: serializeIncomeInvoice(record), receiptId: record.outcome.receiptId }, 200);
+      if (record.status !== 'TO_REVIEW') throw notReviewable(record);
+      if (!record.billToYou) throw new ApiError('CONFLICT', 'Only a bill issued to this business moves to receipts', { reason: 'NOT_BILL_TO_YOU' });
+      if (options.scanning && record.scanStatus === 'INFECTED') throw new ApiError('CONFLICT', 'This file did not pass the malware check', { reason: 'FILE_INFECTED' });
+
+      const f = effectiveFieldsOf(record);
+      const created = await store.expenseReceipts.create(
+        { organizationId: organization.id, expenseId: null, filename: record.filename, mimeType: record.mimeType, sizeBytes: record.sizeBytes, receivedOn: f.documentDate ?? todayFor(organization, now), suggested: receiptSuggestionOf(record), uploadedByUserId: user.id, requestId: c.get('requestId') },
+        now,
+      );
+      const key = receiptStorageKey(organization.id, created.id);
+      const receipt = (await store.expenseReceipts.setKey(organization.id, created.id, key)) ?? created;
+      // A failure before the item is Moved leaves it To review: the receipt goes, and so does its copy.
+      const undo = async () => {
+        await store.expenseReceipts.softDelete(organization.id, receipt.id, now).catch(() => undefined);
+        await storage.remove(key).catch(() => undefined);
+      };
+      let moved: Awaited<ReturnType<LedgerStore['incomeInvoices']['markMoved']>>;
+      try {
+        // Storage first, outside any transaction. A copy is a new object: the receipt is scanned again (PENDING) and,
+        // with no read asked and no usage stamp, never read or counted a second time.
+        await storage.copy(record.storageKey, key);
+        const { generation } = await verifyUploadedObject(storage, { storageKey: key, sizeBytes: record.sizeBytes, mimeType: record.mimeType });
+        await store.expenseReceipts.complete(organization.id, receipt.id, now, undefined, null, generation);
+        moved = await store.incomeInvoices.markMoved(organization.id, id, receipt.id, now, new Date(now.getTime() + DISCARDED_FILE_RETENTION_MS));
+      } catch (err) {
+        await undo();
+        throw err;
+      }
+      if (moved.kind !== 'updated') {
+        await undo();
+        if (moved.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such invoice in the inbox');
+        if (moved.kind === 'not_reviewable' && moved.record.status === 'MOVED' && moved.record.outcome?.receiptId) return c.json({ invoice: serializeIncomeInvoice(moved.record), receiptId: moved.record.outcome.receiptId }, 200);
+        throw notReviewable(moved.record);
+      }
+      await audit(c, INCOME_INVOICE_MOVED, id, { receiptId: receipt.id });
+      return c.json({ invoice: serializeIncomeInvoice(moved.record), receiptId: receipt.id }, 200);
     },
   );
 

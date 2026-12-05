@@ -1004,6 +1004,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     metering: true,
     receiptsLibrary: deps.receiptsLibrary ?? false,
     logger: deps.logger,
+    // MUT-507: where the invoice inbox is mounted (below, under the same condition).
+    issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
     // MUT-571/572: hosted only, like the PDF.
     taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store, alerts: securityAlerts } : null,
     manualAllocationUrl: deps.manualAllocationUrl ?? null,
@@ -1207,7 +1209,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     if (deps.invoiceInbox.dispatcher instanceof InlineDispatcher) deps.invoiceInbox.dispatcher.bind((id, phase) => (phase === 'ai' ? invoiceReader.readAi(id) : invoiceReader.readOne(id)));
     app.route(
       '/',
-      incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }),
+      incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false }),
     );
   }
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.

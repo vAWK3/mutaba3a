@@ -24,6 +24,36 @@ describe('statementTags (MUT-664)', () => {
     expect(tags.get('p1:reversal')).toEqual({ documents: [], due: null });
   });
 
+  it('MUT-507: a document issued elsewhere is tagged by its own type, and a paid Owed shows its number once', () => {
+    const ext = (o: Partial<ExternalInvoiceRecord>) => ({ removedAt: null, part: false, docType: null, ...o }) as ExternalInvoiceRecord;
+    const plainPayment = { ...payment, payment: { receiptNumber: null } } as unknown as StatementLine;
+    const tags = statementTags([charge, plainPayment], {
+      issued: [],
+      external: [
+        // An invoice-receipt approved as a paid Owed: one file, two links.
+        ext({ entryKind: 'OWED', entryId: 'r1', attachmentId: 'a1', number: 'IR-5', docType: 'INVOICE_RECEIPT' }),
+        ext({ entryKind: 'RECEIVED', entryId: 'p1', attachmentId: 'a1', number: 'IR-5', docType: 'INVOICE_RECEIPT' }),
+      ],
+      due: [],
+    });
+    expect(tags.get('r1')!.documents).toEqual([]);
+    expect(tags.get('p1')!.documents).toEqual([{ id: null, source: 'EXTERNAL', docType: 'TAX_INVOICE_RECEIPT', number: 'IR-5' }]);
+
+    const receipts = statementTags([charge, plainPayment], {
+      issued: [],
+      external: [
+        ext({ entryKind: 'OWED', entryId: 'r1', attachmentId: 'a2', number: 'TI-1', docType: 'TAX_INVOICE' }),
+        ext({ entryKind: 'RECEIVED', entryId: 'p1', attachmentId: 'a3', number: 'R-1', docType: 'RECEIPT' }),
+        ext({ entryKind: 'RECEIVED', entryId: 'p1', attachmentId: 'a4', number: 'Z-3', docType: 'DAILY_SUMMARY', part: true }),
+        // A link from before MUT-507 (no docType): by entry kind, as before.
+        ext({ entryKind: 'RECEIVED', entryId: 'p1', attachmentId: 'a5', number: 'OLD-1' }),
+      ],
+      due: [],
+    });
+    expect(receipts.get('r1')!.documents).toEqual([{ id: null, source: 'EXTERNAL', docType: 'TAX_INVOICE', number: 'TI-1' }]);
+    expect(receipts.get('p1')!.documents.map((d) => [d.docType, d.number])).toEqual([['RECEIPT', 'R-1'], ['RECEIPT', 'Z-3'], ['TAX_INVOICE_RECEIPT', 'OLD-1']]);
+  });
+
   it('an Owed with nothing issued shows what it is due', () => {
     expect(statementTags([charge], { issued: [], external: [], due: [due('TAX_INVOICE', 'receivable', 'r1')] }).get('r1')).toEqual({ documents: [], due: 'TAX_INVOICE' });
   });

@@ -317,6 +317,7 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { CAPTURE_UNDO_REASON, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
@@ -6137,6 +6138,177 @@ export class MemoryLedgerStore implements LedgerStore {
   // ---- MUT-507 (epic MUT-1294): the invoice inbox (hosted only: never in `snapshot()`) ----
   readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage, (organizationId, query) => this.incomeInvoiceMatchFacts(organizationId, query));
 
+  // ---- MUT-507 slice 5: approving inbox items into income (hosted only: never in `snapshot()`) ----
+  /** The profile's walk-in client (`walk_in_customers`), by organization. */
+  private readonly walkInCustomers = new Map<string, string>();
+
+  readonly incomeInvoiceApprovals: IncomeInvoiceApprovalRepository = {
+    approve: async (input) => this.approveIncomeInvoicesNow(input),
+    walkInCustomerOf: async (organizationId) => this.walkInCustomers.get(organizationId) ?? null,
+  };
+
+  /**
+   * The memory store's approval: no await anywhere, and every check before the first write (it has no rollback), so a
+   * refusal writes nothing and two approvals of one item can't interleave. The same rules as `approveIncomeInvoicesTx`.
+   */
+  private approveIncomeInvoicesNow(input: ApproveIncomeInvoicesInput): ApproveIncomeInvoicesResult {
+    const { organizationId, write, at } = input;
+    const refused = (reason: InboxApprovalRefusal, details?: JsonObject): ApproveIncomeInvoicesResult => ({ kind: 'refused', reason, ...(details ? { details } : {}) });
+    const rows: IncomeInvoiceRecord[] = [];
+    for (const item of input.items) {
+      const row = this.incomeInvoices.row(item.invoiceId);
+      if (!row || row.organizationId !== organizationId) return refused('NOT_FOUND', { invoiceId: item.invoiceId });
+      if (row.status !== 'TO_REVIEW' && row.status !== 'APPROVED') return refused('NOT_REVIEWABLE', { invoiceId: item.invoiceId, status: row.status });
+      rows.push(row);
+    }
+    const before = rows.filter((r) => r.status === 'APPROVED');
+    if (before.length === rows.length) return { kind: 'already_approved', outcome: before[0]?.outcome ? structuredClone(before[0].outcome) : null };
+    if (before.length > 0) return refused('NOT_REVIEWABLE', { status: 'APPROVED' });
+    for (const row of rows) {
+      if (row.storageKey === '') return refused('NOT_FOUND', { invoiceId: row.id });
+      if (input.requireClean && row.scanStatus !== 'CLEAN') return refused('NOT_SCANNED', { invoiceId: row.id, scanStatus: row.scanStatus });
+    }
+
+    // The entry the approval writes on, checked as the Postgres transaction checks it under the row lock.
+    const owedOf = (receivableId: string, currency: string): { owed: ReceivableRecord } | { refusal: ApproveIncomeInvoicesResult } => {
+      const r = this.recs.get(receivableId);
+      if (!r || r.organizationId !== organizationId) return { refusal: refused('ENTRY_NOT_FOUND') };
+      if (r.deletedAt) return { refusal: refused('ENTRY_NOT_OPEN') };
+      if (r.origin === 'ISSUED_DOCUMENT') return { refusal: refused('ISSUED_HERE') };
+      if (r.currency !== currency) return { refusal: refused('CURRENCY_MISMATCH') };
+      const documented = [...this.issuedDocMap.values()].find((d) => d.organizationId === organizationId && d.receivableId === receivableId && d.docType !== 'CREDIT_NOTE' && d.docType !== 'PAYMENT_REQUEST');
+      return documented ? { refusal: refused('HAS_DOCUMENT', { documentId: documented.id }) } : { owed: r };
+    };
+    const liveLink = (entryKind: ExternalEntryKind, entryId: string, part: boolean) =>
+      [...this.externalInvoiceMap.values()].find((x) => x.organizationId === organizationId && x.entryKind === entryKind && x.entryId === entryId && !x.removedAt && (!part || !x.part));
+    let owed: ReceivableRecord | null = null;
+    let customerId: string | null = null;
+    switch (write.action) {
+      case 'attach': {
+        if (write.entryKind === 'OWED') {
+          const found = owedOf(write.entryId, write.currency);
+          if ('refusal' in found) return found.refusal;
+          owed = found.owed;
+        } else {
+          const p = this.pays.get(write.entryId);
+          if (!p || p.organizationId !== organizationId) return refused('ENTRY_NOT_FOUND');
+          if (p.status !== 'POSTED') return refused('ENTRY_NOT_OPEN');
+          if (p.origin === 'ISSUED_DOCUMENT') return refused('ISSUED_HERE');
+          if (p.currency !== write.currency) return refused('CURRENCY_MISMATCH');
+          const documented = [...this.issuedDocMap.values()].find((d) => d.organizationId === organizationId && d.paymentId === p.id && (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT'));
+          if (documented) return refused('HAS_DOCUMENT', { documentId: documented.id });
+        }
+        const live = liveLink(write.entryKind, write.entryId, false);
+        if (live) return refused('EXTERNAL_INVOICE_EXISTS', { externalInvoiceId: live.id, entryKind: write.entryKind, entryId: write.entryId });
+        break;
+      }
+      case 'settle':
+      case 'credit': {
+        const found = owedOf(write.receivableId, write.action === 'settle' ? write.payment.currency : write.currency);
+        if ('refusal' in found) return found.refusal;
+        if (found.owed.origin !== 'ADJUSTMENT') return refused(write.action === 'settle' ? 'ENTRY_NOT_OPEN' : 'ENTRY_NOT_FOUND');
+        if (found.owed.status !== 'OPEN') return refused('ENTRY_NOT_OPEN');
+        const amount = write.action === 'settle' ? write.payment.amountMinor : write.credit.amountMinor;
+        if (outstanding(found.owed) < amount) return refused('EXCEEDS_OUTSTANDING', { outstandingMinor: outstanding(found.owed).toString() });
+        owed = found.owed;
+        break;
+      }
+      case 'add':
+      case 'daily': {
+        if (write.customer.kind === 'existing') {
+          const c = this.custs.get(write.customer.customerId);
+          if (!c || c.organizationId !== organizationId) return refused('CUSTOMER_NOT_FOUND');
+          customerId = c.id;
+        }
+        if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('customers.organizationId');
+        break;
+      }
+    }
+    const payment = write.action === 'settle' || write.action === 'add' || write.action === 'daily' ? write.payment : null;
+    if (payment?.clientRequestKey && [...this.pays.values()].some((p) => p.organizationId === organizationId && p.clientRequestKey === payment.clientRequestKey)) throw new UniqueViolation('payments.clientRequestKey');
+
+    // Every check passed: the writes, none of which can fail now.
+    for (const [i, row] of rows.entries()) {
+      const edited = input.items[i]!.edited;
+      Object.assign(row, { status: 'APPROVED', approvedAt: at, approvedByUserId: input.userId, version: row.version + 1, ...(edited !== undefined ? { edited: structuredClone(edited) } : {}) });
+    }
+    let createdCustomerId: string | null = null;
+    const newCustomer = (fields: Omit<CreateCustomerInput, 'organizationId'>): string => {
+      const record: CustomerRecord = { id: randomUUID(), organizationId, ...fields, vatTreatment: fields.vatTreatment ?? null, taxId: fields.taxId ?? null, address: fields.address ?? null, documentsPreference: null, status: 'ACTIVE', archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      this.custs.set(record.id, record);
+      createdCustomerId = record.id;
+      return record.id;
+    };
+    if (write.action === 'add' || write.action === 'daily') {
+      if (write.customer.kind === 'new') customerId = newCustomer(write.customer.customer);
+      else if (write.customer.kind === 'walk_in') {
+        const marked = this.walkInCustomers.get(organizationId);
+        customerId = marked ?? newCustomer({ name: write.customer.name, email: null, phone: null, notes: null });
+        if (!marked) this.walkInCustomers.set(organizationId, customerId);
+      }
+    }
+    const paymentOf = (fields: InboxPaymentFields, payer: string | null, receivable: ReceivableRecord) =>
+      this.insertPayment({ ...fields, organizationId, customerId: payer, projectId: null, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [{ receivableId: receivable.id, amountMinor: fields.amountMinor }] }, at).payment;
+    const links: string[] = [];
+    const attach = (item: InboxApprovalItem, row: IncomeInvoiceRecord, owner: { customerId: string | null; paymentId: string | null }) => {
+      this.files.set(row.attachmentId, {
+        id: row.attachmentId, organizationId, kind: 'INVOICE', filename: row.filename, mimeType: row.mimeType, sizeBytes: row.sizeBytes, storageKey: row.storageKey, ...owner, projectId: null,
+        invoiceNumber: item.number, invoiceDate: item.documentDate, uploadedByKeyId: null, requestId: input.requestId, status: 'READY', createdAt: at, completedAt: at, deletedAt: null,
+        scanStatus: row.scanStatus, objectGeneration: row.objectGeneration, scanAttempts: row.scanAttempts, scanQueuedAt: row.scanQueuedAt, scannedAt: row.scannedAt, scanEngine: row.scanEngine, scanLeaseUntil: null,
+      });
+    };
+    const link = (item: InboxApprovalItem, row: IncomeInvoiceRecord, entryKind: ExternalEntryKind, entryId: string, part = false) => {
+      const record: ExternalInvoiceRecord = { id: randomUUID(), organizationId, entryKind, entryId, attachmentId: row.attachmentId, number: item.number, documentDate: item.documentDate, createdByUserId: input.userId, createdAt: at, removedAt: null, part, docType: item.docType };
+      this.externalInvoiceMap.set(record.id, record);
+      links.push(record.id);
+    };
+    const [item, row] = [input.items[0]!, rows[0]!];
+    let outcome: IncomeInvoiceOutcome;
+    switch (write.action) {
+      case 'attach':
+        attach(item, row, write.entryKind === 'OWED' ? { customerId: owed!.customerId, paymentId: null } : { customerId: null, paymentId: write.entryId });
+        link(item, row, write.entryKind, write.entryId);
+        outcome = write.entryKind === 'OWED' ? { action: 'attach', receivableId: write.entryId } : { action: 'attach', paymentId: write.entryId };
+        break;
+      case 'settle': {
+        const paid = paymentOf(write.payment, owed!.customerId, owed!);
+        attach(item, row, { customerId: null, paymentId: paid.id });
+        link(item, row, 'RECEIVED', paid.id);
+        outcome = { action: 'settle', receivableId: owed!.id, paymentId: paid.id, customerId: owed!.customerId };
+        break;
+      }
+      case 'credit': {
+        const credit: CreditRecord = { id: randomUUID(), organizationId, receivableId: owed!.id, ...write.credit, reasonCode: write.credit.reasonCode ?? null, createdAt: at };
+        this.credits.set(credit.id, credit);
+        owed!.creditedMinor += credit.amountMinor;
+        settle(owed!);
+        attach(item, row, { customerId: owed!.customerId, paymentId: null });
+        outcome = { action: 'credit', receivableId: owed!.id, creditId: credit.id, customerId: owed!.customerId };
+        break;
+      }
+      case 'add':
+      case 'daily': {
+        const f = write.receivable;
+        const receivable = this.newReceivable({
+          organizationId, customerId: customerId!, projectId: f.projectId, agreementId: null, origin: 'ADJUSTMENT', originId: null, currency: f.currency, netMinor: f.netMinor, vatMinor: f.vatMinor, grossMinor: f.grossMinor,
+          vatTreatment: f.vatTreatment, vatRateBasisPoints: f.vatRateBasisPoints, dueDate: f.dueDate, postingDate: f.postingDate, postedAt: f.postedAt, title: f.title, createdByUserId: f.createdByUserId,
+        });
+        const paid = write.payment ? paymentOf({ ...write.payment, amountMinor: receivable.grossMinor }, customerId, receivable) : null;
+        for (const [i, original] of input.items.entries()) {
+          attach(original, rows[i]!, paid ? { customerId: null, paymentId: paid.id } : { customerId, paymentId: null });
+          link(original, rows[i]!, 'OWED', receivable.id, write.action === 'daily');
+          if (paid) link(original, rows[i]!, 'RECEIVED', paid.id, write.action === 'daily');
+        }
+        outcome = { action: write.action, receivableId: receivable.id, ...(paid ? { paymentId: paid.id } : {}), customerId: customerId! };
+        break;
+      }
+    }
+    for (const r of rows) r.outcome = structuredClone(outcome);
+    const made: InboxApprovalMade = { outcome, createdCustomerId, externalInvoiceIds: links };
+    for (const [i, event] of input.audit(made).entries()) this.events.push({ id: randomUUID(), ...event, createdAt: new Date(at.getTime() + i) });
+    return { kind: 'approved', made, records: rows.map((r) => structuredClone(r)) };
+  }
+
   /** MUT-507 slice 4: `incomeInvoices.matchFacts` over this store's links, issued documents and customers. */
   private incomeInvoiceMatchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): IncomeInvoiceMatchFacts {
     const receivableIds = new Set(query.receivableIds);
@@ -6831,6 +7003,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.payroll.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).
     this.incomeInvoices.dropProfiles(deleted);
+    // MUT-507 slice 5: the walk-in client marker (ON DELETE CASCADE).
+    for (const organizationId of deleted) this.walkInCustomers.delete(organizationId);
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);

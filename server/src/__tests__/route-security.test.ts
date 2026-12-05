@@ -104,6 +104,9 @@ const INCOME_INVOICE_OPERATIONS = [
   'GET /v1/income-invoices/{invoiceId}/file',
   'PATCH /v1/income-invoices/{invoiceId}',
   'POST /v1/income-invoices/{invoiceId}/discard',
+  // Slice 5: approve, and a supplier's bill to receipts.
+  'POST /v1/income-invoices/approve',
+  'POST /v1/income-invoices/{invoiceId}/move-to-receipts',
 ];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];

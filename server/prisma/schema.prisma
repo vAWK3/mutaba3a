@@ -283,6 +283,8 @@ model Organization {
   bankStatementReads BankStatementRead[]
   /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
   incomeInvoices     IncomeInvoice[]
+  /// MUT-507 slice 5: the profile's walk-in client (daily totals are a paid Owed under it), once it was first used.
+  walkInCustomer     WalkInCustomer?
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
   bankStatementRowKeys BankStatementRowKey[]
   /// MUT-1135: each Confirm of a statement (what it made is on the entries, by statementConfirmId).
@@ -1174,6 +1176,8 @@ model Customer {
   expenses       Expense[]
   /// MUT-665: live statement links to this client's statement.
   statementLinks StatementLink[]
+  /// MUT-507 slice 5: set when this client is the profile's walk-in client.
+  walkInOf       WalkInCustomer?
 
   @@index([organizationId, createdAt, id])
   /// MUT-507: the invoice inbox finds the client by the registration number it read.
@@ -4418,4 +4422,17 @@ model IncomeInvoice {
   /// The cleanup sweep: PENDING_UPLOAD rows past 24 hours, DISCARDED and MOVED past purgeAfter.
   @@index([status, createdAt])
   @@map("income_invoices")
+}
+
+/// MUT-507 slice 5 (ADR-446 decision 7): the profile's walk-in client «زبائن نقديون», under which a day's walk-in sales
+/// become one paid Owed. Created with the first daily total, under the organization's row lock; the row is the marker,
+/// so the person may rename the client and the next day's total still finds it.
+model WalkInCustomer {
+  organizationId String       @id @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String       @unique @db.Uuid
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime
+
+  @@map("walk_in_customers")
 }

@@ -33,6 +33,12 @@ describe('MUT-333 catalog: tables and user columns added since', () => {
     expect(PURGE_USER_COLUMNS).toMatchObject({ 'income_invoices.uploadedByUserId': 'anonymize', 'income_invoices.approvedByUserId': 'anonymize' });
   });
 
+  it('MUT-507: the walk-in-customers marker goes with its profile, before the customer it names', () => {
+    const tables = PURGE_PROFILE_TABLES as readonly string[];
+    expect(tables.indexOf('walk_in_customers')).toBeGreaterThanOrEqual(0);
+    expect(tables.indexOf('walk_in_customers')).toBeLessThan(tables.indexOf('customers'));
+  });
+
   it('knows what each user reference does', () => {
     expect(PURGE_USER_COLUMNS).toMatchObject({
       'statement_links.createdByUserId': 'anonymize',

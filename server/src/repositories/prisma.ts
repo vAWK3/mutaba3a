@@ -15,7 +15,8 @@ import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
-import { prismaIncomeInvoices } from './prisma-income-invoices.js';
+import { claimIncomeInvoiceForApprovalTx, incomeInvoiceScanStateTx, prismaIncomeInvoices, setIncomeInvoiceOutcomeTx, toIncomeInvoice } from './prisma-income-invoices.js';
+import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalCustomer, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
@@ -5457,6 +5458,24 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
   /** MUT-507 (epic MUT-1294): the invoice inbox. */
   readonly incomeInvoices = prismaIncomeInvoices(() => this.prisma);
+  /**
+   * MUT-507 slice 5: approval, one transaction per item or daily total. A payment number taken by a concurrent write
+   * retries once (paymentWrite, as `fileAsIncome` does); a whole link that lost its race to another approval is
+   * EXTERNAL_INVOICE_EXISTS.
+   */
+  readonly incomeInvoiceApprovals: IncomeInvoiceApprovalRepository = {
+    approve: async (input) => {
+      try {
+        return await this.paymentWrite(() => this.prisma.$transaction((tx) => approveIncomeInvoicesTx(tx, input), INBOX_APPROVAL_TX_OPTIONS));
+      } catch (err) {
+        if (err instanceof InboxApprovalStop) return err.result;
+        if (err instanceof InsufficientCapacity) return { kind: 'refused', reason: 'EXCEEDS_OUTSTANDING' };
+        if (isUniqueViolation(err) && String((err as Prisma.PrismaClientKnownRequestError).meta?.target ?? '').includes('external_invoices')) return { kind: 'refused', reason: 'EXTERNAL_INVOICE_EXISTS' };
+        throw err;
+      }
+    },
+    walkInCustomerOf: async (organizationId) => (await this.prisma.walkInCustomer.findUnique({ where: { organizationId }, select: { customerId: true } }))?.customerId ?? null,
+  };
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
@@ -8845,4 +8864,224 @@ const RECEIPT_AI_SELECT = { receiptAiConsentAt: true, receiptAiConsentVersion: t
 
 function toReceiptAiState(row: { receiptAiConsentAt: Date | null; receiptAiConsentVersion: string | null; receiptAiOfferDismissedVersion: string | null; receiptAiBackfilledAt: Date | null }): ReceiptAiState {
   return { consentAt: row.receiptAiConsentAt, consentVersion: row.receiptAiConsentVersion, offerDismissedVersion: row.receiptAiOfferDismissedVersion, backfilledAt: row.receiptAiBackfilledAt };
+}
+
+// ---- MUT-507 slice 5 (epic MUT-1294, ADR-446): approving inbox items into income (ports.ts `incomeInvoiceApprovals`) ----
+
+/** Thrown inside an approval's transaction: it rolls back whatever was written and the store answers `result`. */
+class InboxApprovalStop extends Error {
+  constructor(readonly result: ApproveIncomeInvoicesResult) {
+    super('income invoice approval stopped');
+  }
+}
+
+const inboxRefusal = (reason: InboxApprovalRefusal, details?: JsonObject) => new InboxApprovalStop({ kind: 'refused', reason, ...(details ? { details } : {}) });
+
+/** The approval's transaction may lock several entries and create a client: the payment writes' budget, not 5 s. */
+const INBOX_APPROVAL_TX_OPTIONS = { timeout: 30_000, maxWait: 10_000 } as const;
+
+type InboxFile = NonNullable<Awaited<ReturnType<typeof incomeInvoiceScanStateTx>>>;
+interface LockedOwed {
+  id: string;
+  origin: string;
+  currency: string;
+  customerId: string;
+  status: string;
+  deletedAt: Date | null;
+  grossMinor: bigint;
+  paidMinor: bigint;
+  creditedMinor: bigint;
+}
+
+/**
+ * MUT-507 slice 5: one approval (ports.ts `approve`). The claims first, in id order (two daily totals sharing an item
+ * queue on it rather than deadlock); every entry it touches under its row lock (as statement Undo takes them), re-checked
+ * there; nothing written survives a refusal.
+ */
+async function approveIncomeInvoicesTx(tx: Tx, input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult> {
+  const { organizationId, at } = input;
+  const items = [...input.items].sort((a, b) => (a.invoiceId < b.invoiceId ? -1 : a.invoiceId > b.invoiceId ? 1 : 0));
+  let before: { outcome: IncomeInvoiceOutcome | null } | null = null;
+  let claimed = 0;
+  for (const item of items) {
+    const claim = await claimIncomeInvoiceForApprovalTx(tx, { organizationId, id: item.invoiceId, userId: input.userId, at, outcome: { action: input.write.action } });
+    if (claim.kind === 'not_found') throw inboxRefusal('NOT_FOUND', { invoiceId: item.invoiceId });
+    if (claim.kind === 'not_reviewable') throw inboxRefusal('NOT_REVIEWABLE', { invoiceId: item.invoiceId, status: claim.record.status });
+    if (claim.kind === 'already_approved') before ??= { outcome: claim.outcome };
+    else claimed += 1;
+  }
+  // Approved before as a whole: its stored outcome. Partly (a daily total overlapping an approved item): refused.
+  if (before) throw claimed === 0 ? new InboxApprovalStop({ kind: 'already_approved', outcome: before.outcome }) : inboxRefusal('NOT_REVIEWABLE', { status: 'APPROVED' });
+
+  const files = new Map<string, InboxFile>();
+  for (const item of items) {
+    const file = await incomeInvoiceScanStateTx(tx, organizationId, item.invoiceId);
+    if (!file || file.storageKey === '') throw inboxRefusal('NOT_FOUND', { invoiceId: item.invoiceId });
+    if (input.requireClean && file.scanStatus !== 'CLEAN') throw inboxRefusal('NOT_SCANNED', { invoiceId: item.invoiceId, scanStatus: file.scanStatus });
+    files.set(item.invoiceId, file);
+    if (item.edited !== undefined) await tx.incomeInvoice.updateMany({ where: { id: item.invoiceId, organizationId }, data: { edited: item.edited as Prisma.InputJsonValue } });
+  }
+
+  const made = await writeInboxApprovalTx(tx, input, items, files);
+  for (const item of items) await setIncomeInvoiceOutcomeTx(tx, organizationId, item.invoiceId, made.outcome);
+  const events = input.audit(made);
+  if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+  const rows = await tx.incomeInvoice.findMany({ where: { organizationId, id: { in: items.map((i) => i.invoiceId) } }, orderBy: { id: 'asc' } });
+  return { kind: 'approved', made, records: rows.map(toIncomeInvoice) };
+}
+
+/** The entries, attachments and links of one approval (`approveIncomeInvoicesTx`, after the claims). */
+async function writeInboxApprovalTx(tx: Tx, input: ApproveIncomeInvoicesInput, items: readonly InboxApprovalItem[], files: ReadonlyMap<string, InboxFile>): Promise<InboxApprovalMade> {
+  const { organizationId, write } = input;
+  const single = items[0]!;
+  const fileOf = (item: InboxApprovalItem) => files.get(item.invoiceId)!;
+  const links: string[] = [];
+  const link = async (item: InboxApprovalItem, entryKind: ExternalEntryKind, entryId: string, part = false) => links.push(await inboxLinkTx(tx, input, item, fileOf(item), entryKind, entryId, part));
+  switch (write.action) {
+    case 'attach': {
+      if (write.entryKind === 'OWED') {
+        const owed = await lockInboxOwedTx(tx, organizationId, write.entryId, write.currency);
+        await inboxAttachmentTx(tx, input, single, fileOf(single), { customerId: owed.customerId, paymentId: null });
+      } else {
+        await lockInboxPaymentTx(tx, organizationId, write.entryId, write.currency);
+        await inboxAttachmentTx(tx, input, single, fileOf(single), { customerId: null, paymentId: write.entryId });
+      }
+      await link(single, write.entryKind, write.entryId);
+      const outcome: IncomeInvoiceOutcome = write.entryKind === 'OWED' ? { action: 'attach', receivableId: write.entryId } : { action: 'attach', paymentId: write.entryId };
+      return { outcome, createdCustomerId: null, externalInvoiceIds: links };
+    }
+    case 'settle': {
+      const owed = await lockInboxOwedTx(tx, organizationId, write.receivableId, write.payment.currency);
+      if (owed.origin !== 'ADJUSTMENT' || owed.status !== 'OPEN') throw inboxRefusal('ENTRY_NOT_OPEN');
+      if (owed.grossMinor - owed.paidMinor - owed.creditedMinor < write.payment.amountMinor) throw inboxRefusal('EXCEEDS_OUTSTANDING', { outstandingMinor: (owed.grossMinor - owed.paidMinor - owed.creditedMinor).toString() });
+      const { payment } = await createPaymentTx(tx, inboxPaymentInput(input, write.payment, owed.customerId, [{ receivableId: owed.id, amountMinor: write.payment.amountMinor }]), input.at);
+      await inboxAttachmentTx(tx, input, single, fileOf(single), { customerId: null, paymentId: payment.id });
+      await link(single, 'RECEIVED', payment.id);
+      return { outcome: { action: 'settle', receivableId: owed.id, paymentId: payment.id, customerId: owed.customerId }, createdCustomerId: null, externalInvoiceIds: links };
+    }
+    case 'credit': {
+      const owed = await lockInboxOwedTx(tx, organizationId, write.receivableId, write.currency);
+      if (owed.origin !== 'ADJUSTMENT') throw inboxRefusal('ENTRY_NOT_FOUND');
+      if (owed.status !== 'OPEN') throw inboxRefusal('ENTRY_NOT_OPEN');
+      const { credit } = await creditTx(tx, organizationId, owed.id, write.credit, input.at);
+      await inboxAttachmentTx(tx, input, single, fileOf(single), { customerId: owed.customerId, paymentId: null });
+      return { outcome: { action: 'credit', receivableId: owed.id, creditId: credit.id, customerId: owed.customerId }, createdCustomerId: null, externalInvoiceIds: links };
+    }
+    case 'add':
+    case 'daily': {
+      const client = await inboxCustomerTx(tx, organizationId, write.customer, input.at);
+      const receivableInput = { ...write.receivable, organizationId, customerId: client.customerId };
+      const paymentFields = write.payment;
+      const { receivable, payment } = paymentFields
+        ? await createPaidOwedTx(tx, receivableInput, inboxPaymentInput(input, paymentFields, client.customerId, []), input.at)
+        : { receivable: await createAdjustmentTx(tx, receivableInput, input.at), payment: null };
+      const part = write.action === 'daily';
+      for (const item of items) {
+        await inboxAttachmentTx(tx, input, item, fileOf(item), payment ? { customerId: null, paymentId: payment.id } : { customerId: client.customerId, paymentId: null });
+        await link(item, 'OWED', receivable.id, part);
+        if (payment) await link(item, 'RECEIVED', payment.id, part);
+      }
+      const outcome: IncomeInvoiceOutcome = { action: write.action, receivableId: receivable.id, ...(payment ? { paymentId: payment.id } : {}), customerId: client.customerId };
+      return { outcome, createdCustomerId: client.created ? client.customerId : null, externalInvoiceIds: links };
+    }
+  }
+}
+
+/**
+ * MUT-507 (ADR-446 decision 6): an Owed and the Received that pays it in full, in the caller's transaction (an
+ * invoice-receipt, a receipt, a day's walk-in sales). The payment's allocations are replaced by the one to this Owed.
+ */
+async function createPaidOwedTx(tx: Tx, owed: CreateAdjustmentReceivableInput, payment: CreatePaymentInput, at: Date): Promise<{ receivable: ReceivableRecord; payment: PaymentRecord }> {
+  const receivable = await createAdjustmentTx(tx, owed, at);
+  const paid = await createPaymentTx(tx, { ...payment, currency: owed.currency, amountMinor: owed.grossMinor, allocations: [{ receivableId: receivable.id, amountMinor: owed.grossMinor }] }, at);
+  return { receivable: await tx.receivable.findUniqueOrThrow({ where: { id: receivable.id } }), payment: paid.payment };
+}
+
+function inboxPaymentInput(input: ApproveIncomeInvoicesInput, fields: InboxPaymentFields, customerId: string | null, allocations: AllocationInput[]): CreatePaymentInput {
+  return { ...fields, organizationId: input.organizationId, customerId, projectId: null, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations };
+}
+
+/** An Owed of the profile under its row lock: live (not voided), not a document MTB3A issued, the currency, no MTB3A invoice. */
+async function lockInboxOwedTx(tx: Tx, organizationId: string, receivableId: string, currency: string): Promise<LockedOwed> {
+  const [owed] = await tx.$queryRaw<LockedOwed[]>`
+    SELECT "id"::text AS "id", "origin"::text AS "origin", "currency", "customerId"::text AS "customerId", "status"::text AS "status", "deletedAt", "grossMinor", "paidMinor", "creditedMinor"
+    FROM "receivables" WHERE "id" = ${receivableId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  if (!owed) throw inboxRefusal('ENTRY_NOT_FOUND');
+  if (owed.deletedAt) throw inboxRefusal('ENTRY_NOT_OPEN');
+  if (owed.origin === 'ISSUED_DOCUMENT') throw inboxRefusal('ISSUED_HERE');
+  if (owed.currency !== currency) throw inboxRefusal('CURRENCY_MISMATCH');
+  const documented = await tx.issuedDocument.findFirst({ where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } }, select: { id: true } });
+  if (documented) throw inboxRefusal('HAS_DOCUMENT', { documentId: documented.id });
+  return owed;
+}
+
+/** A Received of the profile under its row lock (as statement Undo takes it): POSTED, not a document's, the currency, no MTB3A receipt. */
+async function lockInboxPaymentTx(tx: Tx, organizationId: string, paymentId: string, currency: string): Promise<void> {
+  const [payment] = await tx.$queryRaw<Array<{ status: string; origin: string; currency: string }>>`
+    SELECT "status"::text AS "status", "origin"::text AS "origin", "currency" FROM "payments" WHERE "id" = ${paymentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  if (!payment) throw inboxRefusal('ENTRY_NOT_FOUND');
+  if (payment.status !== 'POSTED') throw inboxRefusal('ENTRY_NOT_OPEN');
+  if (payment.origin === 'ISSUED_DOCUMENT') throw inboxRefusal('ISSUED_HERE');
+  if (payment.currency !== currency) throw inboxRefusal('CURRENCY_MISMATCH');
+  const documented = await tx.issuedDocument.findFirst({ where: { organizationId, paymentId, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] } }, select: { id: true } });
+  if (documented) throw inboxRefusal('HAS_DOCUMENT', { documentId: documented.id });
+}
+
+/** The item's INVOICE attachment under the id minted at upload, with its scan state (opened at once, never scanned again). */
+async function inboxAttachmentTx(tx: Tx, input: ApproveIncomeInvoicesInput, item: InboxApprovalItem, file: InboxFile, owner: { customerId: string | null; paymentId: string | null }): Promise<void> {
+  await tx.attachment.create({
+    data: {
+      id: file.attachmentId,
+      organizationId: input.organizationId,
+      kind: 'INVOICE',
+      filename: file.filename,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+      storageKey: file.storageKey,
+      customerId: owner.customerId,
+      paymentId: owner.paymentId,
+      invoiceNumber: item.number,
+      invoiceDate: item.documentDate,
+      requestId: input.requestId,
+      status: 'READY',
+      createdAt: input.at,
+      completedAt: input.at,
+      scanStatus: file.scanStatus,
+      objectGeneration: file.objectGeneration,
+      scanAttempts: file.scanAttempts,
+      scanQueuedAt: file.scanQueuedAt,
+      scannedAt: file.scannedAt,
+      scanEngine: file.scanEngine,
+    },
+  });
+}
+
+/** One MUT-647 link on the item's attachment (stored just before); `exists` refuses the approval. */
+async function inboxLinkTx(tx: Tx, input: ApproveIncomeInvoicesInput, item: InboxApprovalItem, file: InboxFile, entryKind: ExternalEntryKind, entryId: string, part: boolean): Promise<string> {
+  const linked = await attachExternalTx(
+    tx,
+    { organizationId: input.organizationId, entryKind, entryId, attachmentId: file.attachmentId, number: item.number, documentDate: item.documentDate, createdByUserId: input.userId, createdAt: input.at, part, docType: item.docType },
+    null,
+  );
+  if (linked.kind === 'exists') throw inboxRefusal('EXTERNAL_INVOICE_EXISTS', { externalInvoiceId: linked.record.id, entryKind, entryId });
+  return linked.record.id;
+}
+
+/**
+ * The approved Owed's client. The walk-in client is found by its marker row (never by name: the person may rename it)
+ * and created under the organization's row lock, so two daily totals at once make one.
+ */
+async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxApprovalCustomer, at: Date): Promise<{ customerId: string; created: boolean }> {
+  if (customer.kind === 'existing') {
+    const found = await tx.customer.findFirst({ where: { id: customer.customerId, organizationId }, select: { id: true } });
+    if (!found) throw inboxRefusal('CUSTOMER_NOT_FOUND');
+    return { customerId: found.id, created: false };
+  }
+  if (customer.kind === 'new') return { customerId: (await createCustomerTx(tx, { ...customer.customer, organizationId }, at)).id, created: true };
+  await lockOrganization(tx, organizationId);
+  const marker = await tx.walkInCustomer.findUnique({ where: { organizationId } });
+  if (marker) return { customerId: marker.customerId, created: false };
+  const created = await createCustomerTx(tx, { organizationId, name: customer.name, email: null, phone: null, notes: null }, at);
+  await tx.walkInCustomer.create({ data: { organizationId, customerId: created.id, createdAt: at } });
+  return { customerId: created.id, created: true };
 }

@@ -8,6 +8,7 @@ import { requireScope, sessionAuth } from '../auth/middleware.js';
 import { isDownloadable, MAX_ATTACHMENT_BYTES, storageKey } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
+import { invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import { readExternalInvoice } from '../issuing/external-reading.js';
 import type { OcrClient } from '../receipts/ocr-client.js';
 import { serverReaderVersion } from '../receipts/reading/reader.js';
@@ -30,6 +31,8 @@ import { conflictResponse, errorResponses, notFoundResponse, validationResponse 
  * the file (a PDF or a photo) and confirms its number and date; the server keeps it as an INVOICE attachment of the
  * entry, never numbers it and never puts it in the uniform file. Issuing a MTB3A document for that entry is refused
  * while it is attached (409 EXTERNAL_INVOICE_ATTACHED, in routes/issuing.ts). Session only, on a profile with issuing.
+ * MUT-507 (ADR-446 decision 1, amends ADR-267): the list, the file and remove also pass, with invoicing off, where the
+ * invoice inbox does (`invoiceInbox` on this server and its gate): the inbox's approvals write these links.
  */
 export interface ExternalInvoiceRouteDeps {
   store: LedgerStore;
@@ -38,6 +41,8 @@ export interface ExternalInvoiceRouteDeps {
   urlTtlSeconds: number;
   scanning?: boolean;
   issuingProfile: (c: Context<AppEnv>, write: boolean) => Promise<Organization>;
+  /** MUT-507: the invoice inbox is mounted on this server (hosted, INVOICE_INBOX); absent = off. */
+  invoiceInbox?: boolean;
   audit: (c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) => Promise<unknown>;
 }
 
@@ -82,6 +87,24 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
     return { bytes, mimeType };
   }
 
+  /**
+   * MUT-507: the list, the file and remove: the issuing gate, or, where it answers 404 (invoicing off), the invoice
+   * inbox's gate for a person on their own Business profile (never Malafat acting for them). Any other refusal of the
+   * inbox gate answers the issuing gate's 404, as before.
+   */
+  async function linksProfile(c: Context<AppEnv>, write: boolean): Promise<Organization> {
+    try {
+      return await deps.issuingProfile(c, write);
+    } catch (err) {
+      if (!deps.invoiceInbox || !(err instanceof ApiError) || err.code !== 'NOT_FOUND' || sessionAuth(c).via) throw err;
+      try {
+        return invoiceInboxProfileOf(c, write);
+      } catch {
+        throw err;
+      }
+    }
+  }
+
   /** The entry, its customer and whether MTB3A issued its document. */
   async function entryOf(organizationId: string, kind: 'OWED' | 'RECEIVED', id: string) {
     if (kind === 'OWED') {
@@ -104,6 +127,8 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
     filename: file.filename,
     mimeType: file.mimeType,
     createdAt: x.createdAt.toISOString(),
+    part: x.part,
+    docType: x.docType,
   });
 
   app.openapi(
@@ -189,14 +214,15 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
       path: '/v1/issuing/external-invoices',
       tags: ['Issuing'],
       summary: 'The invoices issued elsewhere attached to these entries',
-      description: 'MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out.',
+      description:
+        'MUT-647: one request for the page of Owed or Received on screen (at most 100 ids); entries without one are left out. MUT-507: an entry made from a day’s walk-in sales lists each original (`part`); `docType` says what each is. Also with invoicing off where the invoice inbox is on.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { query: ExternalInvoiceListQuerySchema },
       responses: { 200: json('The attached invoices', ExternalInvoiceListSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await deps.issuingProfile(c, false);
+      const organization = await linksProfile(c, false);
       const q = c.req.valid('query');
       if (!q.entryKind || q.entryIds.length === 0) return c.json({ items: [] }, 200);
       const live = await store.issuing.liveExternal(organization.id, q.entryKind, q.entryIds);
@@ -216,14 +242,14 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
       path: '/v1/issuing/external-invoices/{externalInvoiceId}/file',
       tags: ['Issuing'],
       summary: 'Open an attached invoice’s file',
-      description: 'MUT-647: a short-lived signed URL that shows the file inline.',
+      description: 'MUT-647: a short-lived signed URL that shows the file inline. MUT-507: also with invoicing off where the invoice inbox is on.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { params: ExternalInvoiceIdParamSchema },
       responses: { 200: json('The signed URL', ExternalInvoiceFileSchema), 503: errorOf('ATTACHMENTS_NOT_CONFIGURED'), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await deps.issuingProfile(c, false);
+      const organization = await linksProfile(c, false);
       const files = storage();
       const x = await store.issuing.getExternal(organization.id, c.req.valid('param').externalInvoiceId);
       const file = x ? await store.attachments.getById(organization.id, x.attachmentId) : null;
@@ -241,14 +267,15 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
       path: '/v1/issuing/external-invoices/{externalInvoiceId}',
       tags: ['Issuing'],
       summary: 'Remove an attached invoice issued elsewhere',
-      description: 'MUT-647: the entry then has no document, so MTB3A can issue one for it again. The row is kept (removed), and its file leaves the entry’s files.',
+      description:
+        'MUT-647: the entry then has no document, so MTB3A can issue one for it again. The row is kept (removed), and its file leaves the entry’s files once no other live link shows it (MUT-507: a paid Owed’s two links share one file). Also with invoicing off where the invoice inbox is on.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write')] as const,
       request: { params: ExternalInvoiceIdParamSchema },
       responses: { 204: { description: 'Removed' }, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await deps.issuingProfile(c, true);
+      const organization = await linksProfile(c, true);
       const now = c.get('now')();
       const removed = await store.issuing.removeExternal(organization.id, c.req.valid('param').externalInvoiceId, now);
       if (!removed) throw new ApiError('NOT_FOUND', 'No such attached invoice');

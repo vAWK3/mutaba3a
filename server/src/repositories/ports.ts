@@ -3776,6 +3776,8 @@ export interface LedgerStore {
    * income. Reads `{ read: 'payments' }`, writes `{ write: 'payments' }`; the read job and the cleanup sweep, operator.
    */
   incomeInvoices: IncomeInvoiceRepository;
+  /** MUT-507 slice 5: approving inbox items into income, one transaction each. Writes `{ write: 'payments' }`. */
+  incomeInvoiceApprovals: IncomeInvoiceApprovalRepository;
 }
 
 // ---- MUT-314 (ADR-248): period downloads ---------------------------------------
@@ -9246,4 +9248,94 @@ export interface IncomeInvoiceMatchFacts {
   documentedPaymentIds: string[];
   /** The customers asked for (archived ones too), with their names and registration numbers. */
   customers: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
+}
+
+// ---- MUT-507 slice 5 (epic MUT-1294, ADR-446): approving inbox items into income ---------------------------------
+
+/** Who an approved Owed is for: a client of the profile, a new one (created in the approval), or the walk-in client. */
+export type InboxApprovalCustomer =
+  | { kind: 'existing'; customerId: string }
+  | { kind: 'new'; customer: Omit<CreateCustomerInput, 'organizationId'> }
+  /** The profile's walk-in client (`walk_in_customers`), found or created under the organization's lock; `name` only when created. */
+  | { kind: 'walk_in'; name: string };
+
+/** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */
+export type InboxReceivableFields = Omit<CreateAdjustmentReceivableInput, 'organizationId' | 'customerId'>;
+/** The Received an approval records; its client is the Owed's (or the settled Owed's), and it pays that Owed in full. */
+export type InboxPaymentFields = Pick<CreatePaymentInput, 'currency' | 'amountMinor' | 'receivedOn' | 'method' | 'notes' | 'requestId' | 'createdByUserId' | 'captureSource' | 'clientRequestKey'>;
+
+/** One inbox item an approval takes: the number, date and type its link and its attachment carry. */
+export interface InboxApprovalItem {
+  invoiceId: string;
+  number: string;
+  documentDate: IsoDate;
+  docType: ExternalInvoiceDocType | null;
+  /** The person's corrections the approval was made with, stored as the item's `edited`; absent: `edited` stays. */
+  edited?: JsonObject;
+}
+
+/**
+ * What one approval writes (each its own transaction). `attach`: a MUT-647 link on an existing entry. `settle`: a
+ * Received paying that open Owed (a receipt for an earlier tax invoice). `add`: an Owed, paid in full in the same
+ * write when `payment` is set (an invoice-receipt or a receipt: decision 6). `credit`: MUT-453's credit on that Owed.
+ * `daily`: the day's walk-in sales as one paid Owed under the walk-in client, one `part` link per original on each.
+ */
+export type InboxApprovalWrite =
+  | { action: 'attach'; entryKind: ExternalEntryKind; entryId: string; currency: string }
+  | { action: 'settle'; receivableId: string; payment: InboxPaymentFields }
+  | { action: 'add'; customer: InboxApprovalCustomer; receivable: InboxReceivableFields; payment: InboxPaymentFields | null }
+  | { action: 'credit'; receivableId: string; currency: string; credit: CreditInput }
+  | { action: 'daily'; customer: Extract<InboxApprovalCustomer, { kind: 'walk_in' }>; receivable: InboxReceivableFields; payment: InboxPaymentFields };
+
+/** What an approval made, for its audit (written in the same transaction) and the answer. */
+export interface InboxApprovalMade {
+  outcome: IncomeInvoiceOutcome;
+  /** The client this approval created (a new client, or the walk-in client's first use); null when none. */
+  createdCustomerId: string | null;
+  externalInvoiceIds: string[];
+}
+
+export interface ApproveIncomeInvoicesInput {
+  organizationId: string;
+  userId: string;
+  at: Date;
+  requestId: string | null;
+  /** One item, or a daily total's originals (claimed together: all of them or none). */
+  items: readonly InboxApprovalItem[];
+  write: InboxApprovalWrite;
+  /** The file must have been scanned CLEAN (where files are scanned); otherwise `NOT_SCANNED`. */
+  requireClean: boolean;
+  audit: (made: InboxApprovalMade) => AuditEventInput[];
+}
+
+/** Why the store refused an approval it re-checked inside its transaction (nothing is written then). */
+export type InboxApprovalRefusal =
+  | 'NOT_FOUND'
+  | 'NOT_REVIEWABLE'
+  | 'NOT_SCANNED'
+  | 'ENTRY_NOT_FOUND'
+  | 'ENTRY_NOT_OPEN'
+  | 'CURRENCY_MISMATCH'
+  | 'EXTERNAL_INVOICE_EXISTS'
+  | 'ISSUED_HERE'
+  | 'HAS_DOCUMENT'
+  | 'EXCEEDS_OUTSTANDING'
+  | 'CUSTOMER_NOT_FOUND';
+
+export type ApproveIncomeInvoicesResult =
+  | { kind: 'approved'; made: InboxApprovalMade; records: IncomeInvoiceRecord[] }
+  /** Approved before (another tab, or a retry after a 5xx): its stored outcome, answered as approved. */
+  | { kind: 'already_approved'; outcome: IncomeInvoiceOutcome | null }
+  | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject };
+
+/**
+ * MUT-507 slice 5: approval, one transaction per item (or per daily total). It starts with the conditional
+ * TO_REVIEW → APPROVED claim of every item it takes, re-checks the chosen entry under its row lock (live, POSTED or not
+ * voided, same currency, no live link, no MTB3A document), writes the entries, creates each item's INVOICE attachment
+ * under its `attachmentId` with the item's scan state (no second scan), the links, the outcome and the audit.
+ */
+export interface IncomeInvoiceApprovalRepository {
+  approve(input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult>;
+  /** The profile's walk-in client, or null before its first daily total. */
+  walkInCustomerOf(organizationId: string): Promise<string | null>;
 }
