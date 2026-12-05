@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-06 — QA: owner seats per plan on the portal (MUT-704, AC 2) — TESTED (release-qa, 1 passed)
+**Why:** MUT-704's server was merged but no recorded flow showed the portal honouring the plan's partner seats.
+- `qa/features/portal/profiles.yaml` + `qa/specs/portal/profiles.spec.ts`: `portal.profiles.co-owner-seats` (Solo: no Invite a partner, "1 of 1 owners"; Business: two invitations, then "3 of 3 owners" and no button).
+- `qa/support/portal.ts`: `StubProfile.ownerLimit` (default 3).
+
 ## 2026-12-06 — Receipts by email: the account's own sign-in email is a sender at intake (MUT-1304) — TESTED (inbound and sender suites on the memory store)
 **Why:** production test 2026-12-05: forwards from the account owner's address were `unknown_sender` because the implicit account-email sender (ADR-389 D1, AC10) was only made when the person opened Receipts by email (`GET /v1/receipt-email`).
 - `receipt-email/account-sender.ts` (new): `ensureAccountEmailSender` (the creation the route used to hold) and `accountEmailSenderFor`, the intake's fallback: no VERIFIED row for the address, so the active person whose verified sign-in email it is, and who has the door (feature or ALL_PAID), gets the sender made on their personal profile, then the usual live check. Unverified or disabled accounts, people without the door and any other address stay unknown (nothing is created).

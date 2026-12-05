@@ -172,6 +172,19 @@ features:
       - The pending row reads "reem@studio.ps · Pending · ends {date}" with Cancel invitation
       - With three owners and invitations, "3 of 3 owners" replaces Invite a partner
       - Keep closes the confirm and the invitation stays
+  - id: co-owner-seats
+    title: Solo has no Invite a partner; Business invites two partners and the third is not offered (MUT-704)
+    tier: secondary
+    tickets: [MUT-704]
+    paths:
+      - src/hosted/components/ProfileOwnersSection.tsx
+      - src/hosted/data/ownerInvites.ts
+    steps:
+      - As the main owner of a Solo profile, open it in Manage profiles
+      - As the main owner of a Business profile, open it and invite reem@studio.ps, then omar@studio.ps
+    expect:
+      - The Solo profile reads "Only you own this profile." and "1 of 1 owners", with no Invite a partner
+      - The Business profile offers Invite a partner twice; after two invitations it reads "3 of 3 owners" and the button is gone
   - id: co-owner-invite-cancel
     title: The main owner cancels a pending invitation after an in-place confirm, and dismisses a declined one (MUT-1099)
     tier: secondary
