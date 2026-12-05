@@ -268,7 +268,7 @@ describe('MUT-1094 fixes over HTTP', () => {
     expect(await read(await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, 'same-key'))).toEqual(body);
     const again = await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`);
     expect(again.status).toBe(409);
-    expect((await read(again)).error.code).toBe('BOOKS_CHECK_STALE');
+    expect((await read(again)).error).toMatchObject({ code: 'BOOKS_CHECK_STALE', details: { reason: 'NOT_OPEN' } });
     expect((await read(await h.app.request(`/v1/receipts/${receiptId}`, { headers: p.as() }))).filingStatus).toBe('FILED');
     expect(await read(await post(h, p.as(), `/v1/books-check/findings/${r5.id}/undo`))).toEqual({ undone: true });
     expect((await read(await h.app.request(`/v1/receipts/${receiptId}`, { headers: p.as() }))).filingStatus).toBe('TO_REVIEW');

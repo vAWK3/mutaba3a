@@ -32,7 +32,8 @@ export interface Applied {
   affected: { receipts: string[]; expenses: string[] };
 }
 
-const stale = () => new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again');
+/** `CHANGED`: its records moved since the check (MUT-1062: the row says so and offers Check again). `NOT_OPEN`: it was applied, dismissed or replaced already, nothing moved (the row just leaves). */
+const stale = (reason: 'CHANGED' | 'NOT_OPEN' = 'CHANGED') => new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again', { reason });
 const notApplicable = (action: string) => new ApiError('VALIDATION_FAILED', 'This finding has no fix to apply here; open it instead', { reason: 'NOT_APPLICABLE', action });
 
 async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFindingRecord> {
@@ -188,13 +189,13 @@ function audit(ctx: ApplyContext, action: string, entityId: string, metadata: Re
 }
 
 async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fixAllId: string | null): Promise<Applied> {
-  if (finding.status !== 'OPEN') throw stale();
+  if (finding.status !== 'OPEN') throw stale('NOT_OPEN');
   await assertFresh(ctx, finding);
   const steps = await runAction(ctx, finding);
   if (!(await ctx.store.booksCheck.markApplied(finding.id, { at: ctx.now, userId: ctx.userId, inverse: steps, fixAllId }))) {
     // Applied twice at once: the other one won; this one's writes go back.
     await rollBack(ctx, steps);
-    throw stale();
+    throw stale('NOT_OPEN');
   }
   await audit(ctx, 'books_check.applied', finding.id, { rule: finding.rule, action: finding.action, confidence: finding.confidence });
   return { finding: { ...finding, status: 'APPLIED', appliedAt: ctx.now, appliedByUserId: ctx.userId, fixAllId }, affected: affectedOf(steps) };
@@ -224,7 +225,7 @@ function withChoice(finding: BooksCheckFindingRecord, choice: ApplyChoice | unde
 /** `POST /v1/books-check/findings/{id}/apply`, with MUT-1219's optional pick of another candidate. */
 export async function applyFinding(ctx: ApplyContext, findingId: string, choice?: ApplyChoice): Promise<Applied> {
   const finding = await mustFinding(ctx, findingId);
-  if (finding.status !== 'OPEN') throw stale();
+  if (finding.status !== 'OPEN') throw stale('NOT_OPEN');
   const applied = await applyOne(ctx, withChoice(finding, choice), null);
   // The stored finding keeps its own arguments; `affected` names the expense the receipt went onto.
   return { ...applied, finding: { ...applied.finding, actionArgs: finding.actionArgs } };
@@ -233,7 +234,7 @@ export async function applyFinding(ctx: ApplyContext, findingId: string, choice?
 /** `POST /v1/books-check/findings/{id}/dismiss`: hidden until its records change (the fingerprint it was found at). */
 export async function dismissFinding(ctx: ApplyContext, findingId: string): Promise<BooksCheckFindingRecord> {
   const finding = await mustFinding(ctx, findingId);
-  if (finding.status !== 'OPEN' || !(await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'DISMISSED'))) throw stale();
+  if (finding.status !== 'OPEN' || !(await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'DISMISSED'))) throw stale('NOT_OPEN');
   await ctx.store.booksCheck.dismiss(ctx.organizationId, finding.subjectKey, finding.dataFingerprint, ctx.userId, ctx.now);
   await audit(ctx, 'books_check.dismissed', finding.id, { rule: finding.rule });
   return { ...finding, status: 'DISMISSED' };
@@ -246,9 +247,9 @@ export async function dismissFinding(ctx: ApplyContext, findingId: string): Prom
  */
 export async function restoreFinding(ctx: ApplyContext, findingId: string): Promise<{ finding: BooksCheckFindingRecord; rerun: boolean }> {
   const finding = await mustFinding(ctx, findingId);
-  if (finding.status !== 'DISMISSED') throw stale();
+  if (finding.status !== 'DISMISSED') throw stale('NOT_OPEN');
   const held = (await ctx.store.booksCheck.dismissals(ctx.organizationId)).some((d) => d.subjectKey === finding.subjectKey && d.dataFingerprint === finding.dataFingerprint);
-  if (!held) throw stale();
+  if (!held) throw stale('NOT_OPEN');
   await ctx.store.booksCheck.undismiss(ctx.organizationId, finding.subjectKey);
   const latest = await ctx.store.booksCheck.latest(ctx.organizationId);
   const inLatest = latest?.run.id === finding.runId;
