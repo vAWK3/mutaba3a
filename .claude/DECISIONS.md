@@ -8810,3 +8810,13 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ## ADR-389 Amendment 2: The Account Email Is Made a Sender at Intake, Not Only on the Screen's First Read (MUT-1304, 2026-12-06)
 ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made on the first read". The intake never made it, so a person who switched the feature on and forwarded before opening Receipts by email was `unknown_sender`. Now the intake makes it too (`receipt-email/account-sender.ts accountEmailSenderFor`), only for an active person with a verified sign-in email and the door, on their personal profile, after the rows lookup finds nothing. No override: this is D1 as written.
+
+## ADR-449: A Shop's Order Email Is Read by That Shop's Rules, Only From Its Verified Domain; the Charged Total, the Email's Date (MUT-1074, epic MUT-1067)
+**Status:** Accepted (2026-12-06, Basel approved the brief `.claude/designs/mut-1074-shop-order-emails.md`). Extends ADR-390.
+1. Shop rules run on mail whose original sender domain is the shop's (`classify.shopOf`) and that passed the sender checks of ADR-390; the same words from another domain read nothing.
+2. Only a confirmation or payment email files. Shipping, delivery and cancellation mail of a known shop files nothing (`NOT_A_PURCHASE`, "File anyway"); a refund files with its amount empty.
+3. The total is what the shop states as charged or as the order total (eBay: item plus shipping, not the item price; Amazon: `Order Total`, order time, import fees may follow). A page with two different orders or two different totals reads nothing.
+4. The vendor is the shop's name from its table, never a line of the body; a marketplace's seller is not the vendor.
+5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
+6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
+

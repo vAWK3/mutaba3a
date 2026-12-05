@@ -861,6 +861,7 @@ export const STORE_ACCESS: StoreAccess = {
   inboundEmails: {
     start: 'operator',
     getById: 'operator',
+    orderSeen: 'operator',
     file: 'operator',
     settle: 'operator',
     listForUser: 'sessionOnly',
