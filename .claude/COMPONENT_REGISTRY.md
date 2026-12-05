@@ -2860,3 +2860,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/pages/members/MemberRow.tsx` | `MemberRow` (a member or a pending invitation: role select, Remove / Revoke / Leave in place, Resend) | Firm › Members (MUT-1130) |
 | `src/hosted/pages/operator/OperatorProductNews.tsx` | MUT-1233: Operator › Product news (issue rows, preview per language, Approve and Send through `OperatorConfirm`, a `Drawer` to write); reuses `RowGroup`, `RowButton`, `RowSwitch`, `SegmentedControl`, `useOperatorRun` | route `/operator/product-news` |
 
+| `src/hosted/pages/check/BooksCheck.tsx` | `BooksCheck` (the books-check report: groups, detail pane, Fix all, Undo toasts, Dismissed list, first/running/empty/error/offline/teaser states; `readOnly` and `accountant` modes), `BooksCheckParts` (`ReportGroup`, `ReportRow`, `SideCard`, `CandidateList`, `StateScene`), `BooksCheckPage` (`BooksCheckPage`, `ClientBooksCheckPage`) | Spent › Books check, Client books › Books check (MUT-1062) |
+| `src/hosted/components/BooksCheckBatchBanner.tsx` | `BooksCheckBatchBanner` («{m} matched · {n} need you», View) over `data/booksCheckBatch.ts` | Receipts (MUT-1062) |
+| `src/hosted/pages/home/BooksCheckGroup.tsx` | `BooksCheckGroup` (a count on Home's Waiting lane) | Home (MUT-1062) |
+| `src/hosted/components/SectionTabs.tsx` | `SectionTab.icon` (a mark before the label) | Expenses tabs: Books check (MUT-1062) |
