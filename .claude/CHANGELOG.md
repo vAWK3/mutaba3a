@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-06 — Guides: rollout plan, live-guide wording, phone surfaces, Arabic polish (MUT-672, MUT-677) — TESTED (`src/content` 65 tests)
+**Why:** Basel wants features introduced one by one on a plan, on the portal and the phone. The engine ships guides by merge, so the plan is gate-based (copy deck MUT-673, art, feature live on the surface, Hebrew MUT-689).
+- `.claude/designs/guides-and-help/guide-rollout-plan.md` (new): gates A to D, 12 guides with phone decisions, order of work.
+- `src/content/guides/`: `tax-authority` lead reworded; `accountant-access` and `issue-first-invoice` gain `phone`; Arabic note in `accountant-access` polished.
+- `src/content/guide-drafts/`: nine drafts (scan, bank text, Claude, record, owed, receipts by email, partner link, co-owner, phone sign-up) with a parse test and README; Arabic polished in five. Drafts never reach the portal registry or the public site.
+- Housekeeper may write drafts there (`docs.step_guides`). Phone bundle build (MUT-677) not started.
+
 ## 2026-12-06 — QA: owner seats per plan on the portal (MUT-704, AC 2) — TESTED (release-qa, 1 passed)
 **Why:** MUT-704's server was merged but no recorded flow showed the portal honouring the plan's partner seats.
 - `qa/features/portal/profiles.yaml` + `qa/specs/portal/profiles.spec.ts`: `portal.profiles.co-owner-seats` (Solo: no Invite a partner, "1 of 1 owners"; Business: two invitations, then "3 of 3 owners" and no button).
