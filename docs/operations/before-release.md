@@ -99,6 +99,11 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] The hand checks: the MCP connectors in Claude.ai and Claude Code (MUT-434/436), the mail preview across clients
       (MUT-484/468), the attachments-bucket CORS (portal receipt uploads), and a real-iPhone accountant invite (MUT-558).
 
+## MUT-1234: privacy policy for the moments ledger and the product-news email (epic MUT-1222)
+
+Wording draft in `landing.privacyPolicy.moments` and `landing.privacyPolicy.email` (en, ar): Basel approves it
+before `MOMENTS_LEARNING` (MUT-1230) or `PRODUCT_NEWS_MAIL` (MUT-1233) is turned on. The website policy has no Hebrew source.
+
 ## server
 
 - **MUT-1230 (API 1.303.0-mut1230, ADR-445, epic MUT-1222): the learned moments rhythm and budget multiplier, dark.** Apply migration `20261206130000_mut1230_moment_profile` first (additive: two nullable columns `users.momentProfile` and `users.momentProfileAt` and an index; merging it restarts the shared dev API). Terraform apply creates the Cloud Scheduler job `moments_learn` (`POST /jobs/v1/moments/learn`, daily 04:40 Asia/Jerusalem, job token, paused with the other jobs until Basel resumes them). `MOMENTS_LEARNING` defaults to false and stays off until Basel approves MUT-1234's privacy text: while off the job answers `enabled: false` and writes nothing, no profile is read, and the multiplier is 1. This job must not be resumed, and the flag must not be turned on, before that approval. It acts only with `MOMENTS_ENGINE` on.
