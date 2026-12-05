@@ -1,5 +1,5 @@
 import { readInvoiceNumber } from '../../issuing/external-reading.js';
-import { defaultPack } from '../../jurisdictions/index.js';
+import type { JurisdictionPack } from '../../jurisdictions/index.js';
 import { isConfident, round2 } from '../../receipts/extract/confidence.js';
 import { readReceipt } from '../../receipts/extract/extract.js';
 import type { Reading } from '../../receipts/extract/fields.js';
@@ -37,7 +37,7 @@ export function readIssuedInvoice(ocr: OcrResult, options: ReadIssuedInvoiceOpti
     gross: suggestion.totalMinor ?? null,
     vat: suggestion.vatMinor ?? null,
     vatRate: suggestion.vatRateBasisPoints ?? null,
-    standardRates: standardVatRates(documentDate?.value ?? null),
+    standardRates: standardVatRates(options.pack, documentDate?.value ?? null),
   });
   const billedTo = readBilledTo(rows);
   const issuerName = suggestion.vendorName ?? null;
@@ -79,8 +79,8 @@ function invoiceNumberOn(rows: readonly Row[]): Reading<string> | null {
  * The jurisdiction's standard VAT rate on the document date; with no date read, every standard rate it has had (a
  * rate that was standard once is not flagged when the date is unknown).
  */
-function standardVatRates(documentDate: string | null): number[] {
-  const { vat, datedTables } = defaultPack();
+function standardVatRates(pack: JurisdictionPack, documentDate: string | null): number[] {
+  const { vat, datedTables } = pack;
   if (documentDate) return [vat.rateOn(documentDate)];
   const starts = datedTables.find((table) => table.name === 'vat.standardRate')?.starts ?? [];
   return [...new Set(starts.map((start) => vat.rateOn(start)))];

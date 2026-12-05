@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OcrResult } from '../../../receipts/ocr-client.js';
 import { receipt } from '../../../receipts/extract/__tests__/fixtures.js';
+import { defaultPack } from '../../../jurisdictions/index.js';
 import { readIssuedInvoice } from '../read-issued-invoice.js';
 import type { IssuedDocType, IssuedInvoiceReading } from '../types.js';
 
@@ -18,7 +19,7 @@ const READER = 'income-invoice-test-1';
 const OWN = { registrationNumbers: [OWN_REG], names: ['נגריית אלפא', 'Alpha Carpentry', 'منجرة ألفا'] };
 
 const page = (rows: Parameters<typeof receipt>[0], extra: Partial<OcrResult> = {}): OcrResult => ({ engine: 'test', lines: receipt(rows), pages: 1, ...extra });
-const read = (ocr: OcrResult, own = OWN): IssuedInvoiceReading => readIssuedInvoice(ocr, { readerVersion: READER, own });
+const read = (ocr: OcrResult, own = OWN): IssuedInvoiceReading => readIssuedInvoice(ocr, { readerVersion: READER, own, pack: defaultPack() });
 const value = <T>(field: { value: T } | null): T | null => field?.value ?? null;
 
 /** A base64 TLV payload as JoFotara prints it (see receipts/extract/__tests__/qr-fixtures.ts). */

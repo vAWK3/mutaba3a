@@ -1,3 +1,4 @@
+import type { JurisdictionPack } from '../../jurisdictions/index.js';
 import type { SuggestedField } from '../../repositories/ports.js';
 
 /**
@@ -50,4 +51,6 @@ export interface OwnIdentity {
 export interface ReadIssuedInvoiceOptions {
   readerVersion: string;
   own: OwnIdentity;
+  /** The profile's jurisdiction (its issuer's country), for the standard VAT rate the unusual-rate flag compares with. */
+  pack: JurisdictionPack;
 }
