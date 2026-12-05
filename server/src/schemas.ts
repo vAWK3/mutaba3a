@@ -7883,7 +7883,7 @@ export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true)
 
 export const ReceiptEmailSchema = z
   .object({
-    /** Where to forward: receipts@inbox.mtb3a.com. */
+    /** Where to forward: receipts@mtb3a.cloud. */
     address: z.string(),
     /** Your addresses (and your accountant's for your profiles), oldest first. With `profileId`, only those pointing there. */
     senders: z.array(ReceiptEmailSenderSchema),
@@ -7895,7 +7895,7 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
     introSeen: z.boolean(),
-    /** MUT-1141: the account's switch. False: mail to receipts@inbox.mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
+    /** MUT-1141: the account's switch. False: mail to receipts@mtb3a.cloud from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
     enabled: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
