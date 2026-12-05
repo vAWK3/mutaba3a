@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1295 · Invoices issued elsewhere · wireframes</title>
+<style>
+/* Tokens: MColors / MColorsDark (lib/presentation/theme/mutaba3a_theme.dart). Motion: MMotion (same file). */
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--fieldBg:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--onPrimary:#FDF8F0;
+--lavender:#E0D7FF;--lavenderInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--butter:#F6E8B3;--butterInk:#67450A;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;--scrim:rgba(34,27,45,.35);
+--spring:cubic-bezier(.32,.72,0,1);--overshoot:cubic-bezier(.34,1.56,.64,1);--press:120ms;--toggle:350ms;--nav:420ms;--rmFade:200ms}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;
+--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--butter:#57451E;--butterInk:#F0DE99;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--scrim:rgba(0,0,0,.5)}}
+:root[data-theme="dark"]{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--fieldBg:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onPrimary:#2B1F3F;
+--lavender:#453A64;--lavenderInk:#DBCEFF;--mint:#134E39;--mintInk:#A5E9CA;--butter:#57451E;--butterInk:#F0DE99;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;--scrim:rgba(0,0,0,.5)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+button{font:inherit;cursor:pointer;color:inherit}
+.addr{font-family:ui-monospace,Menlo,monospace}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.amt{font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+/* page chrome */
+.bar{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:6px 11px;min-height:36px;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--onPrimary)}
+.groups{padding:8px 16px 0;display:grid;gap:6px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp b{font-size:12px;color:var(--ink2);min-width:150px}
+.grp button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:13px;min-height:30px}
+.grp button[aria-pressed="true"]{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
+.info{margin:10px 16px 0;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--ink2);max-width:1280px}
+.info b{color:var(--ink)}
+.stagewrap{padding:14px 16px 20px;overflow:hidden}
+.scaler{transform-origin:top left;position:relative}
+[dir="rtl"] .scaler{transform-origin:top right}
+.notpicked{margin:0 16px 40px;max-width:1280px;font-size:13px;color:var(--ink2)}
+.notpicked summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
+/* device frames */
+.dev{position:relative;overflow:hidden;background:var(--canvas)}
+.dev.phone{border:10px solid #1d1726;border-radius:48px}
+.dev.small{border:10px solid #1d1726;border-radius:30px}
+.dev.pad{border:14px solid #1d1726;border-radius:36px}
+.dev.web{border:1px solid var(--line);border-radius:12px}
+/* generic UI */
+.btn{min-height:44px;border-radius:10px;border:0;padding:0 16px;background:var(--primary);color:var(--onPrimary);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform var(--press) ease-out}
+.btn:active{transform:scale(.97)}
+.btn.sm{min-height:44px;padding:0 12px;font-size:14px}
+.btn.web{min-height:36px}
+.btn.ghost{background:transparent;color:var(--primary)}
+.btn.soft{background:var(--lavender);color:var(--lavenderInk)}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.45;cursor:default}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.h{font-size:13px;color:var(--ink2);margin:16px 2px 6px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.rows{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;min-height:52px;border-top:1px solid var(--line);position:relative}
+.row:first-child{border-top:0}
+.row .m{min-width:0;flex:1}
+.row .t{overflow-wrap:anywhere}
+.row .s{font-size:13px;color:var(--ink2);margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.chev::after{content:"›"}
+[dir="rtl"] .chev::after{content:"‹"}
+.chev{color:var(--ink2);font-size:18px}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--fieldBg);color:var(--ink2)}
+.chip.ok{background:var(--mint);color:var(--mintInk)}
+.chip.wait{background:var(--butter);color:var(--butterInk)}
+.chip.bad{background:var(--rose);color:var(--roseInk)}
+.chip.src{background:var(--lavender);color:var(--lavenderInk)}
+.addrbox{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--fieldBg);border-radius:12px;padding-block:6px;padding-inline:12px 6px;min-height:56px;flex-wrap:wrap}
+.addrbox .addr{font-size:16px;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.count{font-size:13px;color:var(--ink2);margin-top:8px}
+.count.warn{color:var(--butterInk);font-weight:600}
+.capblk{margin-top:10px;background:var(--butter);color:var(--butterInk);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.banner{border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner.lav{background:var(--lavender);color:var(--lavenderInk)}
+.banner.gray{background:var(--fieldBg);color:var(--ink2)}
+.ph{border:1px dashed var(--ink2);border-radius:12px;background:var(--fieldBg);color:var(--ink2);display:flex;align-items:center;justify-content:center;text-align:center;font:11px/1.4 ui-monospace,Menlo,monospace;padding:6px;direction:ltr;flex-direction:column}
+.ico{width:24px;height:24px;border:1px dashed currentColor;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font:8px ui-monospace,Menlo,monospace;opacity:.8;flex:none;direction:ltr}
+.toast{position:absolute;inset-inline:12px;bottom:28px;background:var(--ink);color:var(--canvas);border-radius:12px;padding-block:6px;padding-inline:14px 6px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;z-index:30;animation:toastIn var(--toggle) var(--spring)}
+.toast button{background:transparent;border:0;color:var(--lavender);font-weight:700;min-height:44px;padding:0 12px}
+.field{min-height:48px;border-radius:10px;background:var(--fieldBg);border:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field.err{border-color:var(--roseInk);border-width:2px}
+.lbl{font-size:13px;color:var(--ink2);margin:12px 0 4px;display:block}
+.hint{font-size:13px;margin-top:4px;color:var(--roseInk)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:currentColor;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.sk{background:var(--fieldBg);border-radius:8px;height:14px;margin:6px 0}
+.offl{background:var(--fieldBg);color:var(--ink2);font-size:13px;text-align:center;padding:6px;border-radius:10px;margin-bottom:10px}
+/* strip */
+.strip{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px;min-height:48px;margin-bottom:12px;cursor:pointer;transition:background var(--toggle) var(--spring),transform var(--press) ease-out}
+.strip:active{transform:scale(.98)}
+.strip .tx{font-size:13px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;min-width:0}
+.strip.lav{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}.strip.lav .tx{color:var(--lavenderInk)}
+.strip.but{background:var(--butter);color:var(--butterInk);border-color:transparent}.strip.but .tx{color:var(--butterInk)}
+.strip.mint{background:var(--mint);color:var(--mintInk);border-color:transparent}.strip.mint .tx{color:var(--mintInk)}
+.strip .warn{color:var(--butterInk);font-weight:600}
+.firstcard{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;position:relative}
+.firstcard .x{position:absolute;inset-inline-end:4px;top:4px;width:44px;height:44px;border:0;background:transparent;color:var(--ink2);font-size:18px;z-index:2}
+.firstcard.wide{flex-direction:row;align-items:stretch}
+/* screens */
+.ps{position:absolute;inset:0;display:flex;flex-direction:column}
+.pt{display:flex;justify-content:space-between;align-items:center;padding:4px 16px 10px;gap:8px}
+.pt h2{margin:0;font-size:24px}
+.bk{color:var(--primary);font-size:15px;background:none;border:0;padding:0 4px;min-height:44px;display:inline-flex;align-items:center;gap:4px}
+.pb{flex:1;overflow:auto;padding:0 16px 24px;position:relative}
+.segp{display:flex;background:var(--fieldBg);border-radius:10px;padding:3px;margin-bottom:12px}
+.segp span{flex:1;text-align:center;padding:6px;border-radius:8px;font-size:14px}
+.segp span.cur{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.sel{background:var(--lavender)!important}
+.dim{position:absolute;inset:0;background:var(--scrim);z-index:10;animation:fade var(--toggle) ease}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--canvas);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;z-index:11;animation:sheetUp var(--nav) var(--spring)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 2px;flex:none}
+.shh{display:flex;align-items:center;gap:10px;padding:6px 16px 8px}
+.shh h3{margin:0;font-size:18px;flex:1}
+.xbtn{width:44px;height:44px;border-radius:22px;border:0;background:var(--fieldBg);color:var(--ink2);font-size:16px;flex:none}
+.pfoot{padding:12px 16px 30px;border-top:1px solid var(--line);background:var(--surface)}
+.formsheet{position:absolute;left:50%;top:7%;width:540px;height:80%;transform:translateX(-50%);background:var(--canvas);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;z-index:11;animation:fsIn var(--nav) var(--spring);overflow:hidden}
+.panel{background:var(--canvas);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;min-width:0;animation:panelIn var(--nav) var(--spring);position:relative}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:560px;background:var(--canvas);border-inline-start:1px solid var(--line);box-shadow:0 0 32px rgba(0,0,0,.14);display:flex;flex-direction:column;z-index:12;animation:panelIn var(--nav) var(--spring)}
+.drawer.wide{width:880px}
+[dir="rtl"] .panel,[dir="rtl"] .drawer{animation-name:panelInR}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surface);gap:10px;min-height:60px}
+.dh h3{font-size:18px;margin:0;flex:1}
+.db{flex:1;overflow:auto;padding:14px 18px 24px;position:relative}
+/* portal */
+.side{width:200px;background:var(--surface);border-inline-end:1px solid var(--line);padding:16px 10px;flex:none}
+.side .wm{font-weight:700;color:var(--primary);padding:0 8px 14px}
+.side a{display:block;padding:8px 10px;border-radius:8px;text-decoration:none;font-size:14px;color:var(--ink)}
+.side a.cur{background:var(--lavender);color:var(--lavenderInk)}
+.main{flex:1;padding:22px 26px;overflow:auto;position:relative;min-width:0}
+.main h1{font-size:24px;margin:0 0 12px}
+.tabs2{display:flex;gap:6px;margin:4px 0 12px}
+.tabs2 span{padding:5px 12px;border-radius:999px;font-size:13px;background:var(--surface);border:1px solid var(--line)}
+.tabs2 span.cur{background:var(--lavender);color:var(--lavenderInk);border-color:transparent}
+.split{display:flex;gap:18px;align-items:flex-start}
+.prev{flex:none;border-radius:12px;border:1px solid var(--line);background:#fff;color:#222;padding:14px;font:12px/1.6 ui-monospace,Menlo,monospace;overflow:hidden}
+.prev .meta{font-family:system-ui;color:#555;border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:8px}
+.from{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding-block:6px;padding-inline:12px 6px;margin-bottom:12px;font-size:13px}
+.fl{margin-bottom:10px}
+.fl label{display:block;font-size:13px;color:var(--ink2);margin-bottom:3px}
+.okc{color:var(--mintInk)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ink2);margin:6px 0 10px}
+.pager button{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--surface)}
+.menu{position:absolute;inset-inline:12px;bottom:34px;background:var(--surface);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.25);z-index:12;overflow:hidden;animation:menuIn var(--toggle) var(--spring)}
+.menu .row{min-height:56px;cursor:pointer}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.keys span{background:var(--fieldBg);border-radius:12px;text-align:center;padding:14px 0;font-size:22px}
+.switch{width:51px;height:31px;border-radius:16px;background:var(--mintInk);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:27px;height:27px;border-radius:50%;background:#fff}
+.swipe{position:absolute;inset-block:0;inset-inline-end:0;width:96px;background:var(--roseInk);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+.browser{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.browser .url{flex:1;background:var(--fieldBg);border-radius:8px;padding:6px 10px;direction:ltr;text-align:center}
+.land{max-width:440px;margin:0 auto;padding:40px 20px;text-align:center}
+.land h2{font-size:22px;margin:16px 0 6px}
+.flip{animation:flip var(--toggle) var(--spring) both}
+@keyframes fade{from{opacity:0}}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes fsIn{from{transform:translate(-50%,8%);opacity:0}}
+@keyframes panelIn{from{transform:translateX(100%)}}
+@keyframes panelInR{from{transform:translateX(-100%)}}
+@keyframes toastIn{from{transform:translateY(140%)}}
+@keyframes menuIn{from{transform:translateY(20px);opacity:0}}
+@keyframes flip{0%{opacity:.2;transform:translateY(4px)}100%{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.pop{display:inline-block;animation:pop var(--toggle) var(--overshoot)}
+/* reduced motion: cross-fades, no movement (MMotion.reduceMotionFade) */
+.rm *, .rm *::before, .rm *::after{animation-name:fade!important;animation-duration:var(--rmFade)!important;animation-timing-function:ease!important;transition-property:opacity,background-color!important}
+.rm .spin{animation:none!important;border-color:currentColor}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-name:fade!important;animation-duration:200ms!important}.spin{animation:none!important}}
+/* Largest text demo */
+.ax .dev{font-size:21px}.ax .strip .tx,.ax .count,.ax .row .s{font-size:18px}.ax .addrbox{flex-direction:column;align-items:stretch}.ax .addrbox .btn{width:100%}.ax .h{font-size:17px}
+/* ---- MUT-1295 additions ---- */
+.sb{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:14px;font-weight:600;flex:none;direction:ltr}
+.fab{position:absolute;bottom:30px;inset-inline-end:20px;width:56px;height:56px;border-radius:28px;background:var(--primary);color:var(--onPrimary);font-size:28px;border:0;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+.tbl th{font-weight:600;color:var(--ink2);text-align:start;padding:8px 10px;background:var(--fieldBg);white-space:nowrap}
+.tbl td{padding:7px 10px;border-top:1px solid var(--line);vertical-align:middle}
+.tbl tr.focus td{background:var(--lavender);color:var(--lavenderInk)}
+.tbl tr.kid td{background:var(--canvas)}
+.tbl tr.kid td:nth-child(2){padding-inline-start:28px}
+.cell{border:1px solid transparent;border-radius:6px;padding:2px 5px;display:inline-block}
+.tbl tr:hover .cell{border-color:var(--line)}
+.cb{width:18px;height:18px;accent-color:var(--primary);vertical-align:middle}
+.act{display:inline-flex;gap:4px;align-items:center;border-radius:8px;padding:3px 8px;font-size:12px;white-space:nowrap;background:var(--fieldBg);color:var(--ink2)}
+.act.attach{background:var(--mint);color:var(--mintInk)}.act.add{background:var(--lavender);color:var(--lavenderInk)}.act.daily{background:var(--butter);color:var(--butterInk)}.act.dup,.act.bill{background:var(--rose);color:var(--roseInk)}
+.act::after{content:"▾";opacity:.6;font-size:10px}
+.chip.in{background:var(--mint);color:var(--mintInk)}.chip.out{background:var(--peach);color:var(--peachInk)}
+.doc{background:#fff;color:#222;border:1px solid #ddd;border-radius:8px;padding:16px;font:12px/1.7 system-ui;direction:rtl;text-align:right}
+.doc h4{margin:0 0 6px;font-size:15px}.doc .ln{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted #ccc}
+.doc .rd{background:#E0D7FF;border-radius:3px;padding:0 3px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;color:var(--ink2);background:var(--surface);display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.drop.on{border-color:var(--primary);background:var(--lavender);color:var(--lavenderInk)}
+.prog{height:4px;border-radius:2px;background:var(--fieldBg);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--primary)}
+.choice{border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--surface);display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+.choice.on{border-color:var(--primary)}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink2);flex:none;margin-top:2px}.choice.on .radio{border:7px solid var(--primary)}
+.mcard{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:4px 0;margin:6px 0 12px}
+.mcard .opt{display:flex;gap:10px;align-items:center;padding:8px 12px;min-height:48px}
+.mcard .opt + .opt{border-top:1px solid var(--line)}
+.mcard .opt.on .radio{border:7px solid var(--primary)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.dot::before{content:"";display:inline-block;width:6px;height:6px;border-radius:3px;background:var(--primary);margin-inline-end:6px;vertical-align:middle}
+.abar{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:10px;box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.filters span{padding:4px 10px;border-radius:999px;font-size:12px;background:var(--surface);border:1px solid var(--line)}
+.filters span.cur{background:var(--ink);color:var(--canvas);border-color:transparent}
+.sumcard{display:flex;gap:8px;flex-wrap:wrap}
+.sumcard span{background:var(--fieldBg);border-radius:10px;padding:8px 12px;font-size:13px}
+.kbd{font:11px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--ink2)}
+.altnote{max-width:1280px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <strong>MUT-1295 · <span id="ttl"></span> · B picked 2026-12-05</strong>
+  <span class="seg" id="alt"><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button></span>
+  <span class="seg" id="device"><button data-v="phone">Phone 390×844</button><button data-v="portal">Portal 1280</button></span>
+  <span class="seg" id="lang"><button data-v="ar">عربي</button><button data-v="en">English</button></span>
+  <span class="seg" id="theme"><button data-v="light">☀︎</button><button data-v="dark">☾</button></span>
+</div>
+<div class="groups" id="groups"></div>
+<div class="info" id="info" dir="ltr"></div>
+<div class="stagewrap" id="stagewrap"><div class="scaler" id="scaler"><div class="dev" id="dev"></div></div></div>
+<details class="notpicked"><summary>Not picked (Basel, 2026-12-05): A and C</summary>
+<p><b>A · In what is already there</b>: a Home group, an Income button, a Recent strip and the capture menu; no Invoices page. Kept here for reference.</p>
+<p><b>C · One door for every document</b>: receipts and invoices together, sorted by the seller check, one email address. Not carried into B; MUT-1297 keeps its separate copies address.</p>
+</details>
+<script>
+const S={alt:'B',device:'phone',lang:'ar',theme:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light',scr:'entry',sub:'match',toast:false};
+const W=(a,e)=>S.lang==='ar'?a:e;
+const amt=v=>`<span class="amt">₪ ${v}</span>`;
+const PROF=()=>W('متجر نور','Nour Shop');
+/* ---------- sample data (ux.md) ---------- */
+const INV=()=>[
+ {k:'tax',no:'3381',cl:W('شركة الريان','Al-Rayyan Co.'),t:'4,680.00',d:W('1 ك١','1 Dec'),as:'owed',act:'attach'},
+ {k:'ir',no:'3382',cl:W('مكتب حداد','Haddad Office'),t:'1,180.00',d:W('3 ك١','3 Dec'),as:'rec',act:'attach'},
+ {k:'tax',no:'3383',cl:W('نجوم للتجارة','Nujoum Trading'),t:'9,440.00',d:W('4 ك١','4 Dec'),as:'owed',act:'add'},
+ {k:'rcpt',no:'7710',cl:W('زبون عابر','Walk-in'),t:'120.00',d:W('3 ك١','3 Dec'),as:'rec',act:'daily'},
+ {k:'rcpt',no:'7711',cl:W('زبون عابر','Walk-in'),t:'85.50',d:W('3 ك١','3 Dec'),as:'rec',act:'daily'},
+ {k:'rcpt',no:'7712',cl:W('زبون عابر','Walk-in'),t:'240.00',d:W('3 ك١','3 Dec'),as:'rec',act:'daily'},
+ {k:'z',no:'Z-0412',cl:'—',t:'3,215.40',d:W('2 ك١','2 Dec'),as:'rec',act:'z'},
+ {k:'tax',no:'3381',cl:W('شركة الريان','Al-Rayyan Co.'),t:'4,680.00',d:W('1 ك١','1 Dec'),as:'owed',act:'dup'},
+ {k:'bill',no:'88412',cl:'בזק',t:'212.40',d:W('2 ك١','2 Dec'),as:'bill',act:'bill'}];
+const KIND={tax:()=>W('فاتورة ضريبية','Tax invoice'),ir:()=>W('فاتورة/إيصال','Invoice-receipt'),rcpt:()=>W('إيصال','Receipt'),z:()=>W('تقرير Z','Z report'),bill:()=>W('فاتورة مورّد','Supplier bill')};
+const ACT={attach:()=>W('إرفاق بالقيد','Attach to entry'),add:()=>W('إضافة كمستحق · عميل جديد','Add as Owed · new client'),daily:()=>W('إلى إجمالي 3 ك١','Into 3 Dec total'),z:()=>W('إجمالي يومي','Daily total'),dup:()=>W('مكرّرة · تخطٍّ','Duplicate · skip'),bill:()=>W('عليك · إلى الإيصالات','Bill to you · to Receipts')};
+const AS={owed:()=>W('مستحق','Owed'),rec:()=>W('مقبوض','Received'),bill:()=>W('مصروف','Expense')};
+const N=9;
+/* ---------- chrome ---------- */
+function phone(title,body,o={}){
+ return `<div class="ps"><div class="sb"><span>9:41</span><span>●●● ▮</span></div>
+ <div class="pt">${o.back?`<button class="bk"><span class="chev"></span>${o.back}</button>`:'<span></span>'}${o.right||''}</div>
+ <div class="pt" style="padding-top:0"><h2>${title}</h2>${o.right2||''}</div>
+ <div class="pb">${body}</div>${o.foot?`<div class="pfoot">${o.foot}</div>`:''}${o.fab?'<button class="fab" aria-label="+">+</button>':''}</div>
+ ${o.sheet?`<div class="dim"></div><div class="sheet" style="height:${o.sheetH||'88%'}"><div class="grab"></div>${o.sheet}</div>`:''}
+ ${o.toast?`<div class="toast">${o.toast}</div>`:''}`;
+}
+function sheetHead(t,extra=''){return `<div class="shh"><h3>${t}</h3>${extra}<button class="xbtn">✕</button></div>`}
+function portal(cur,main,o={}){
+ const D=[['home',W('الرئيسية','Home')],['income',W('الدخل','Income')],['received',W('المستلَم','Received')],['spent',W('المصروف','Spent')],['clients',W('العملاء','Clients')]];
+ return `<div style="display:flex;height:100%;position:relative"><nav class="side"><div class="wm">MTB3A</div><div style="font-size:12px;color:var(--ink2);padding:0 10px 10px">${PROF()}</div>
+ ${D.map(([k,l])=>`<a class="${k===cur?'cur':''}">${l}</a>`).join('')}</nav><div class="main">${main}</div>
+ ${o.drawer?`<div class="dim" style="inset-inline-start:200px"></div><div class="drawer ${o.wide?'wide':''}" style="${o.full?'width:calc(100% - 200px)':''}">${o.drawer}</div>`:''}
+ ${o.toast?`<div class="toast" style="inset-inline:auto 24px;inset-inline-start:auto;width:520px;bottom:24px">${o.toast}</div>`:''}</div>`;
+}
+function dHead(t,extra=''){return `<div class="dh"><h3>${t}</h3>${extra}<button class="xbtn">✕</button></div>`}
+/* ---------- shared pieces ---------- */
+function chipAct(a){return `<span class="act ${a==='z'?'daily':a}">${ACT[a]()}</span>`}
+function kindChip(i){return i.as==='bill'?`<span class="chip out">${W('مصروف','Expense')}</span>`:`<span class="chip in">${W('دخل','Income')}</span>`}
+function invRows(list,o={}){
+ return `<div class="rows">${list.map((i,ix)=>`<div class="row">${o.sel?`<input type="checkbox" class="cb" ${ix<7?'checked':''}>`:''}
+ <div class="m"><div class="t">${i.cl} · ${amt(i.t)}</div><div class="s">${o.kind?kindChip(i):''}<span>${KIND[i.k]()} ${i.no}</span><span>· ${i.d}</span>${chipAct(i.act)}</div></div>${o.sel?'':'<span class="chev"></span>'}</div>`).join('')}</div>`;
+}
+function original(i,sub){
+ if(i.k==='z')return `<div class="doc"><h4>דוח Z · 0412</h4><div class="ln"><span>תאריך</span><span class="rd">02/12/2026</span></div><div class="ln"><span>מזומן</span><span>1,104.20</span></div><div class="ln"><span>אשראי</span><span>2,111.20</span></div><div class="ln"><b>סה״כ</b><b class="rd">3,215.40</b></div></div>`;
+ if(sub==='bill')return `<div class="doc"><h4>בזק · חשבונית מס 88412</h4><div>לכבוד: <span class="rd">נור חנות</span></div><div class="ln"><span>תאריך</span><span class="rd">02/12/2026</span></div><div class="ln"><span>סה״כ לתשלום</span><b class="rd">212.40</b></div></div>`;
+ const nc=sub==='new';
+ return `<div class="doc"><h4>נור חנות · עוסק מורשה 515XXXXXX</h4><div style="font-size:14px;font-weight:700">חשבונית מס <span class="rd">${nc?'3383':'3381'}</span></div>
+ <div>לכבוד: <span class="rd">${nc?'נג׳ום סחר':'אל-ריאן בע״מ'}</span> · ח.פ. <span class="rd">${nc?'514XXXXXX':'513XXXXXX'}</span></div>
+ <div class="ln"><span>תאריך</span><span class="rd">${nc?'04/12/2026':'01/12/2026'}</span></div><div class="ln"><span>לתשלום עד</span><span class="rd">${nc?'03/01/2027':'30/01/2027'}</span></div>
+ <div class="ln"><span>שירותי אריזה · 40 יח׳</span><span>${nc?'8,000.00':'3,966.10'}</span></div><div class="ln"><span>מע״מ 18%</span><span class="rd">${nc?'1,440.00':'713.90'}</span></div>
+ <div class="ln"><b>סה״כ</b><b class="rd">${nc?'9,440.00':'4,680.00'}</b></div></div>`;
+}
+function field(l,v,read){return `<div class="fl"><label>${read?`<span class="dot"></span>`:''}${l}</label><div class="field">${v}</div></div>`}
+function reviewForm(sub,phoneMode){
+ const i=INV()[sub==='new'?2:0];
+ let top='';
+ if(S.alt==='C')top+=`<div class="segp"><span class="cur">${W('دخل','Income')}</span><span>${W('مصروف','Expense')}</span></div>`;
+ if(sub==='dup')top+=`<div class="banner" style="background:var(--rose);color:var(--roseInk)"><span>${W('الفاتورة 3381 موجودة','Invoice 3381 is already here')}</span><span><button class="btn sm soft">${W('إرفاق بهذا القيد','Attach to this entry')}</button> <button class="btn sm ghost">${W('سجّلها على أي حال','Register anyway')}</button></span></div>`;
+ if(sub==='bill')return `<div class="banner" style="background:var(--peach);color:var(--peachInk)"><span>${W('فاتورة عليك من בזק','A bill to you from בזק')}</span><button class="btn sm">${W('نقل إلى الإيصالات','Move to Receipts')}</button></div>`;
+ const match=sub==='match'?`<div class="lbl">${W('يطابق','Matches')}</div><div class="mcard"><div class="opt on"><span class="radio"></span><div class="m"><div>${W('المستحق · شركة الريان','Owed · Al-Rayyan Co.')} · ${amt('4,680.00')}</div><div class="s" style="font-size:12px;color:var(--ink2)">${W('1 ك١ · بلا فاتورة','1 Dec · no invoice')}</div></div></div><div class="opt"><span class="radio"></span>${W('إضافة كقيد جديد','Add as a new entry')}</div></div>`:'';
+ const client=sub==='new'?`<div class="field"><span>${W('أضف العميل «نجوم للتجارة»','Add client «Nujoum Trading»')}</span><span class="chip src">${W('جديد','New')}</span></div>`:`<div class="field"><span>${i.cl}</span><span class="chev"></span></div>`;
+ return `${top}<div class="segp"><span class="cur">${W('مستحق','Owed')}</span><span>${W('مقبوض','Received')}</span></div>${match}
+ <div class="fl"><label><span class="dot"></span>${W('العميل','Client')}</label>${client}</div>
+ <div class="${phoneMode?'':'grid2'}">${field(W('رقم الفاتورة','Invoice number'),`<span class="ltr">${i.no}</span>`,1)}${field(W('التاريخ','Date'),i.d,1)}${field(W('الاستحقاق','Due'),sub==='new'?W('3 ك٢','3 Jan'):W('30 ك٢','30 Jan'),1)}${field(W('العملة','Currency'),'ILS ₪',1)}${field(W('قبل الضريبة','Before VAT'),amt(sub==='new'?'8,000.00':'3,966.10'),1)}${field(W('الضريبة','VAT'),amt(sub==='new'?'1,440.00':'713.90'),1)}</div>
+ ${field(W('المجموع','Total'),`<b>${amt(i.t)}</b>`,1)}`;
+}
+function approveLabel(sub){return sub==='match'?W('إرفاق والتالي','Attach and next'):W('اعتمِد والتالي','Approve and next')}
+/* ---------- screens ---------- */
+const SCR={};
+SCR.entry=()=>{
+ const strip=(t,cls='lav')=>`<div class="strip ${cls}"><span class="tx"><b>${t}</b></span><span class="chev"></span></div>`;
+ if(S.device==='phone'){
+  if(S.alt==='A')return phone(W('الأحدث','Recent'),strip(W(`فواتير للمراجعة · ${N}`,`Invoices to review · ${N}`))+strip(W('فواتير للدفع · 2','Bills to pay · 2'),'but')+`<div class="h">${W('اليوم','Today')}</div>`+invRows(INV().slice(0,0))+`<div class="rows"><div class="row"><div class="m"><div class="t">${W('مكتب حداد','Haddad Office')} · ${amt('1,180.00')}</div><div class="s">${W('مقبوض · من كشف البنك','Received · from bank statement')}</div></div></div><div class="row"><div class="m"><div class="t">${W('وقود','Fuel')} · ${amt('300.00')}</div><div class="s">${W('مصروف','Expense')}</div></div></div></div>`,{back:PROF(),fab:1});
+  if(S.alt==='B')return phone(W('الفواتير','Invoices'),`<div class="segp"><span class="cur">${W(`للمراجعة · ${N}`,`To review · ${N}`)}</span><span>${W('مسجّلة','Registered')}</span><span>${W('الكل','All')}</span></div>`+invRows(INV()),{back:W('الأحدث','Recent'),right2:`<button class="btn sm ghost">${W('تحديد','Select')}</button>`,fab:1});
+  return phone(W('الأحدث','Recent'),strip(W(`للمراجعة · ${N+3}`,`To review · ${N+3}`)+` <span class="chip in">${W(`${N-1} دخل`,`${N-1} income`)}</span> <span class="chip out">${W('4 مصروف','4 expense')}</span>`)+`<div class="h">${W('اليوم','Today')}</div><div class="rows"><div class="row"><div class="m"><div class="t">${W('مكتب حداد','Haddad Office')} · ${amt('1,180.00')}</div><div class="s">${W('مقبوض','Received')}</div></div></div></div>`,{back:PROF(),fab:1});
+ }
+ if(S.alt==='A')return portal('home',`<h1>${W('الرئيسية','Home')}</h1><div class="split"><div style="flex:1"><div class="h">${W('للمراجعة','To review')}</div>
+ <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${W(`فواتير للمراجعة · ${N}`,`Invoices to review · ${N}`)}</b><button class="btn web">${W('راجِع الكل','Review all')}</button></div><div style="margin-top:10px">${invRows(INV().slice(0,3))}</div></div>
+ <div class="card" style="margin-top:12px"><b>${W('إيصالات للمراجعة · 3','Receipts to review · 3')}</b></div></div>
+ <div style="width:340px"><div class="h">${W('المستحق','Owed')}</div><div class="card">${amt('14,120.00')} · ${W('5 قيود','5 entries')}</div></div></div>`);
+ if(S.alt==='B')return portal('income',`<h1>${W('الدخل','Income')}</h1><div class="tabs2"><span>${W('المستحق','Owed')}</span><span class="cur">${W(`الفواتير · ${N}`,`Invoices · ${N}`)}</span></div>
+ <div class="from"><span>${W('عنوان النسخ','Copies address')}: <span class="addr">nour.sales@in.mtb3a.com</span></span><button class="btn web soft">${W('نسخ','Copy')}</button></div>
+ <div class="drop">${W('أفلِت الفواتير هنا','Drop invoices here')} <button class="btn web">${W('اختر ملفات','Choose files')}</button></div>
+ ${bulkTable(false)}`);
+ return portal('home',`<h1>${W('الرئيسية','Home')}</h1><div class="drop">${W('أفلِت المستندات هنا','Drop documents here')} <button class="btn web">${W('اختر ملفات','Choose files')}</button></div>
+ <div class="h" style="margin-top:16px">${W(`للمراجعة · ${N+3}`,`To review · ${N+3}`)}</div>${invRows(INV().slice(0,4).concat([{k:'bill',no:'5521',cl:W('محطة وقود','Fuel station'),t:'300.00',d:W('4 ك١','4 Dec'),as:'bill',act:'bill'}]),{kind:1})}`);
+};
+function bulkTable(sel){
+ const L=INV();
+ const kinds=S.alt==='C';
+ const rows=[];
+ L.forEach((i,ix)=>{
+  if(S.alt==='B'&&i.act==='daily'){ if(i.no==='7710')rows.push(`<tr><td><input type="checkbox" class="cb" checked></td><td><b>${W('إجمالي 3 ك١ · 3 إيصالات','3 Dec total · 3 receipts')}</b> ▾</td><td>${W('زبون عابر','Walk-in')}</td><td>${W('3 ك١','3 Dec')}</td><td>${amt('445.50')}</td><td>${AS.rec()}</td><td>${chipAct('z')}</td></tr>`);
+   rows.push(`<tr class="kid"><td></td><td>${KIND.rcpt()} ${i.no}</td><td>${i.cl}</td><td>${i.d}</td><td>${amt(i.t)}</td><td></td><td></td></tr>`);return;}
+  rows.push(`<tr class="${ix===0&&sel?'focus':''}"><td><input type="checkbox" class="cb" ${ix<7?'checked':''}></td>${kinds?`<td>${kindChip(i)}</td>`:''}<td><span class="cell">${KIND[i.k]()} <span class="ltr">${i.no}</span></span></td><td><span class="cell">${i.cl}</span></td><td><span class="cell">${i.d}</span></td><td><span class="cell">${amt(i.t)}</span></td><td>${AS[i.as]()}</td><td>${chipAct(i.act)}</td></tr>`);
+ });
+ return `<div class="filters"><span class="cur">${W(`الكل · ${N}`,`All · ${N}`)}</span><span>${W('تحتاج انتباهك · 2','Needs attention · 2')}</span><span>${W('مطابقة · 2','Matched · 2')}</span><span>${W('جديدة · 5','New · 5')}</span><span>${W('مكرّرة · 1','Duplicates · 1')}</span></div>
+ <table class="tbl"><tr><th></th>${kinds?`<th>${W('النوع','Kind')}</th>`:''}<th>${W('المستند','Document')}</th><th>${W('العميل','Client')}</th><th>${W('التاريخ','Date')}</th><th>${W('المجموع','Total')}</th><th>${W('يُسجَّل','As')}</th><th>${W('الإجراء','Action')}</th></tr>${rows.join('')}</table>
+ <div class="abar"><span style="font-size:13px;color:var(--ink2)">${W('7 محدَّدة','7 selected')} · <span class="kbd">J</span> <span class="kbd">K</span> <span class="kbd">Space</span></span><button class="btn web">${W('اعتمِد المحدَّد · 7','Approve selected · 7')}</button></div>`;
+}
+SCR.add=()=>{
+ const cap=S.sub==='cap';
+ const capBlk=`<div class="capblk"><span>${W('اكتمل حدّ المسح لهذا الشهر','This month\'s scan limit is reached')}</span><button class="btn sm">${W('اطّلع على برامج الاشتراك','See plans')}</button></div>`;
+ const up=[['3381.pdf',100,W('مقروءة','Read')],['3382.pdf',100,W('مقروءة','Read')],['3383.pdf',70,W('جارٍ القراءة…','Reading…')],['IMG_7710.jpg',30,W('جارٍ الرفع…','Uploading…')],['IMG_7711.jpg',0,W('بالانتظار','Waiting')]];
+ const upl=`<div class="rows">${up.map(([n,p,s])=>`<div class="row"><div class="m"><div class="t ltr" style="text-align:start">${n}</div><div class="prog"><i style="width:${p}%"></i></div></div><span class="chip ${p===100?'ok':'wait'}">${s}</span></div>`).join('')}</div>`;
+ if(S.device==='phone'){
+  if(S.alt==='C')return phone(W('الأحدث','Recent'),'',{back:PROF(),sheet:sheetHead(W('5 مستندات','5 documents'),`<span class="chip">${PROF()}</span>`)+`<div class="db">${cap?capBlk:''}${upl.replace(/chip ok">[^<]*/g,()=>`chip in">${W('دخل','Income')}`)}</div><div class="pfoot"><button class="btn block">${W('راجِع','Review')}</button></div>`});
+  const menu=`<div class="menu">${[W('امسح فاتورة','Scan an invoice'),W('اختر ملفات','Choose files'),W('امسح إيصالًا','Scan a receipt')].map((t,ix)=>`<div class="row ${ix<2?'sel':''}"><span class="ico">${ix?'doc':'cam'}</span><div class="m">${t}</div></div>`).join('')}</div>`;
+  if(S.sub==='menu')return phone(S.alt==='A'?W('الأحدث','Recent'):W('الفواتير','Invoices'),'',{back:PROF()})+`<div class="dim"></div>${menu}`;
+  return phone(S.alt==='A'?W('الأحدث','Recent'):W('الفواتير','Invoices'),'',{back:PROF(),sheet:sheetHead(W('5 فواتير','5 invoices'),`<span class="chip">${PROF()}</span>`)+`<div class="db">${cap?capBlk:''}${upl}</div><div class="pfoot"><button class="btn block">${W('راجِع 1 من 5','Review 1 of 5')}</button></div>`});
+ }
+ if(S.alt==='A')return portal('income',`<h1>${W('الدخل','Income')}</h1><div class="tabs2"><span class="cur">${W('المستحق','Owed')}</span><span>${W('الذمم','Receivables')}</span><button class="btn web soft" style="margin-inline-start:auto">${W('من فواتير','From invoices')}</button></div>
+ <div class="drop on" style="height:280px">${W('أفلِت الفواتير','Drop the invoices')}</div>${cap?capBlk:''}`,{toast:`<div style="flex:1"><b>${W('5 فواتير','5 invoices')}</b>${upl}</div>`});
+ if(S.alt==='B')return portal('income',`<h1>${W('الدخل','Income')}</h1><div class="tabs2"><span>${W('المستحق','Owed')}</span><span class="cur">${W('الفواتير · 5','Invoices · 5')}</span></div><div class="drop on">${W('أفلِت الفواتير هنا','Drop invoices here')}</div>${cap?capBlk:''}<div style="margin-top:12px">${upl}</div>`);
+ return portal('home',`<h1>${W('الرئيسية','Home')}</h1><div class="drop on">${W('أفلِت المستندات هنا','Drop documents here')}</div>${cap?capBlk:''}<div style="margin-top:12px">${upl.replace(/chip ok">[^<]*/,()=>`chip in">${W('دخل','Income')}`).replace(/chip ok">[^<]*/,()=>`chip out">${W('مصروف','Expense')}`)}</div>`);
+};
+SCR.review=()=>{
+ const sub=S.sub;
+ const doc=original(INV()[sub==='new'?2:0],sub);
+ const pager=`<div class="pager"><button>‹</button><span>${W(`1 من ${N}`,`1 of ${N}`)}</span><button>›</button></div>`;
+ if(S.device==='phone'){
+  return phone(S.alt==='B'?W('الفواتير','Invoices'):W('الأحدث','Recent'),'',{back:PROF(),sheetH:'94%',sheet:sheetHead(sub==='bill'?W('فاتورة مورّد','Supplier bill'):W('فاتورة صادرة من جهة أخرى','Invoice issued elsewhere'),`<span style="font-size:13px;color:var(--ink2)">${W(`1 من ${N}`,`1 of ${N}`)}</span>`)+`<div class="db"><div style="max-height:150px;overflow:hidden;border-radius:8px;margin-bottom:10px;position:relative">${doc}<button class="btn sm soft" style="position:absolute;bottom:6px;inset-inline-end:6px">${W('عرض الأصل','Show original')}</button></div>${reviewForm(sub,1)}</div>${sub==='bill'?'':`<div class="pfoot"><button class="btn block">${approveLabel(sub)}</button></div>`}`});
+ }
+ const back=S.alt==='B'?portal('income',`<h1>${W('الدخل','Income')}</h1><div class="tabs2"><span>${W('المستحق','Owed')}</span><span class="cur">${W(`الفواتير · ${N}`,`Invoices · ${N}`)}</span></div>${bulkTable(true)}`,{}):SCR._home();
+ const drawer=dHead(sub==='bill'?W('فاتورة مورّد','Supplier bill'):W('فاتورة صادرة من جهة أخرى','Invoice issued elsewhere'),pager)+`<div class="db"><div class="split"><div style="width:360px">${doc}</div><div style="flex:1">${reviewForm(sub,0)}</div></div></div>${sub==='bill'?'':`<div class="pfoot" style="padding:12px 18px;display:flex;gap:8px;justify-content:flex-end"><button class="btn web ghost">${W('تجاهُل','Discard')}</button><button class="btn web">${approveLabel(sub)}</button></div>`}`;
+ return back.replace(/<\/div>$/,'')+`<div class="dim" style="inset-inline-start:200px"></div><div class="drawer wide">${drawer}</div></div>`;
+};
+SCR._home=()=>S.alt==='A'?portal('home',`<h1>${W('الرئيسية','Home')}</h1><div class="card"><b>${W(`فواتير للمراجعة · ${N}`,`Invoices to review · ${N}`)}</b>${invRows(INV().slice(0,3))}</div>`):portal('home',`<h1>${W('الرئيسية','Home')}</h1><div class="h">${W(`للمراجعة · ${N+3}`,`To review · ${N+3}`)}</div>${invRows(INV().slice(0,4),{kind:1})}`);
+SCR.bulk=()=>{
+ if(S.device==='phone'){
+  const list=invRows(INV(),{sel:1,kind:S.alt==='C'});
+  return phone(S.alt==='B'?W('الفواتير','Invoices'):W(`للمراجعة · ${N}`,`To review · ${N}`),list,{back:W('تم','Done'),right2:`<button class="btn sm ghost">${W('تحديد الكل','Select all')}</button>`,foot:`<button class="btn block">${W('اعتمِد 7','Approve 7')}</button>`});
+ }
+ if(S.alt==='A')return portal('home',`<h1>${W('الرئيسية','Home')}</h1>`,{full:1,drawer:dHead(W(`فواتير للمراجعة · ${N}`,`Invoices to review · ${N}`))+`<div class="db">${bulkTable(true)}</div>`});
+ if(S.alt==='B')return portal('income',`<h1>${W('الدخل','Income')}</h1><div class="tabs2"><span>${W('المستحق','Owed')}</span><span class="cur">${W(`الفواتير · ${N}`,`Invoices · ${N}`)}</span></div>${bulkTable(true)}`);
+ return portal('home',`<h1>${W('الرئيسية','Home')}</h1>`,{full:1,drawer:dHead(W(`للمراجعة · ${N+3}`,`To review · ${N+3}`))+`<div class="db">${bulkTable(true)}</div>`});
+};
+SCR.daily=()=>{
+ const items=INV().slice(3,6);
+ const card=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${W('إجمالي 3 ك١','3 Dec total')}</b><b>${amt('445.50')}</b></div><div class="s" style="font-size:13px;color:var(--ink2);margin:4px 0 8px">${W('مقبوض · زبون عابر · 3 إيصالات','Received · walk-in · 3 receipts')}</div>
+ <div class="rows">${items.map(i=>`<div class="row"><div class="m">${KIND.rcpt()} <span class="ltr">${i.no}</span></div>${amt(i.t)}</div>`).join('')}</div></div>
+ <div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><b>${W('إجمالي 2 ك١','2 Dec total')}</b><b>${amt('3,215.40')}</b></div><div class="s" style="font-size:13px;color:var(--ink2)">${W('مقبوض · تقرير Z 0412','Received · Z report 0412')}</div></div>`;
+ if(S.device==='phone')return phone(S.alt==='B'?W('الفواتير','Invoices'):W('الأحدث','Recent'),'',{back:PROF(),sheetH:'70%',sheet:sheetHead(W('إجماليات يومية','Daily totals'))+`<div class="db">${card}</div><div class="pfoot"><button class="btn block">${W('اعتمِد 2','Approve 2')}</button></div>`});
+ if(S.alt==='B')return portal('income',`<h1>${W('الدخل','Income')}</h1><div class="tabs2"><span>${W('المستحق','Owed')}</span><span class="cur">${W(`الفواتير · ${N}`,`Invoices · ${N}`)}</span></div>${bulkTable(false)}`);
+ return portal('home',S.alt==='A'?`<h1>${W('الرئيسية','Home')}</h1>`:`<h1>${W('الرئيسية','Home')}</h1>`,{wide:0,drawer:dHead(W('إجماليات يومية','Daily totals'))+`<div class="db">${card}</div><div class="pfoot" style="padding:12px 18px;display:flex;justify-content:flex-end"><button class="btn web">${W('اعتمِد 2','Approve 2')}</button></div>`});
+};
+SCR.sw=()=>{
+ let body;
+ if(S.alt==='A')body=`<div class="choice"><span class="radio"></span><div><b>${W('أُصدر الفواتير في متابعة','I issue invoices in MTB3A')}</b></div></div><div class="choice on"><span class="radio"></span><div style="flex:1"><b>${W('أُصدرها في نظام آخر','I issue them in another system')}</b></div></div>`;
+ else if(S.alt==='B')body=`<div class="h">${W('الفواتير','Invoices')}</div><div class="rows"><div class="row"><div class="m">${W('نُصدر الفواتير في نظام آخر','We issue invoices in another system')}</div><span class="switch"></span></div><div class="row"><div class="m">${W('عنوان النسخ','Copies address')}</div><span class="chev"></span></div></div>`;
+ else body=`<div style="font-size:22px;font-weight:700;margin:10px 0 16px">${W('أين تُصدر فواتيرك؟','Where do you issue your invoices?')}</div>${[W('في متابعة','In MTB3A'),W('في نظام آخر','In another system'),W('لا أُصدر فواتير','I don\'t issue invoices')].map((t,ix)=>`<div class="choice ${ix===1?'on':''}"><span class="radio"></span><b>${t}</b></div>`).join('')}`;
+ const title=S.alt==='C'?W('ابدأ','Get started'):W('إعداد الفواتير','Invoicing setup');
+ const foot=`<button class="btn ${S.device==='phone'?'block':'web'}">${W('متابعة','Continue')}</button>`;
+ if(S.device==='phone')return phone(title,body,{back:S.alt==='C'?'':PROF(),foot});
+ return portal('home',`<h1>${title}</h1><div style="max-width:560px">${body}<div style="margin-top:14px">${foot}</div></div>`);
+};
+SCR.email=()=>{
+ const addr=S.alt==='C'?'nour.docs@in.mtb3a.com':'nour.sales@in.mtb3a.com';
+ const box=`<div class="lbl">${S.alt==='C'?W('عنوان المستندات','Documents address'):W('عنوان النسخ','Copies address')}</div><div class="addrbox"><span class="addr">${addr}</span><button class="btn sm soft">${W('نسخ','Copy')}</button></div>
+ <div class="rows" style="margin-top:12px"><div class="row"><div class="m">${W('مفعَّل','On')}</div><span class="switch"></span></div><div class="row"><div class="m" style="color:var(--roseInk)">${W('استبدال العنوان','Replace address')}</div></div></div>
+ ${S.alt==='C'?`<div style="margin-top:10px"><span class="chip in">${W('فواتير','Invoices')}</span> <span class="chip out">${W('إيصالات','Receipts')}</span></div>`:''}
+ <div class="h">${W('آخر الرسائل','Recent emails')}</div><div class="rows"><div class="row"><div class="m"><div class="t">${W('فاتورة 3383 · نجوم للتجارة','Invoice 3383 · Nujoum Trading')}</div><div class="s">${W('4 ك١ · 09:12','4 Dec · 09:12')}</div></div><span class="chip ok">${W('للمراجعة','To review')}</span></div><div class="row"><div class="m"><div class="t">${W('فاتورة 3381','Invoice 3381')}</div><div class="s">${W('4 ك١ · 09:10','4 Dec · 09:10')}</div></div><span class="chip bad">${W('مكرّرة','Duplicate')}</span></div></div>`;
+ const head=S.alt==='A'?`<div class="choice on"><span class="radio"></span><b>${W('أُصدرها في نظام آخر','I issue them in another system')}</b></div>`:'';
+ const title=S.alt==='A'?W('إعداد الفواتير','Invoicing setup'):S.alt==='B'?W('عنوان النسخ','Copies address'):W('المستندات بالبريد','Documents by email');
+ if(S.device==='phone')return phone(title,head+box,{back:S.alt==='B'?W('الفواتير','Invoices'):W('الإعدادات','Settings')});
+ return portal(S.alt==='B'?'income':'home',`<h1>${title}</h1><div style="max-width:560px">${head}${box}</div>`);
+};
+SCR.after=()=>{
+ const sum=`${W('أُرفقت 2 · أُضيفت 1 · إجمالي يومي 2 · تُخطّيت 1','Attached 2 · Added 1 · Daily totals 2 · Skipped 1')}`;
+ const rows=`<div class="rows"><div class="row"><div class="m"><div class="t">${W('شركة الريان','Al-Rayyan Co.')} · ${amt('4,680.00')}</div><div class="s"><span class="chip src">${W('الفاتورة 3381 · صادرة من جهة أخرى','Invoice 3381 · Issued elsewhere')}</span><span>${W('حتى 30 ك٢','due 30 Jan')}</span></div></div></div>
+ <div class="row"><div class="m"><div class="t">${W('نجوم للتجارة','Nujoum Trading')} · ${amt('9,440.00')}</div><div class="s"><span class="chip src">${W('الفاتورة 3383 · صادرة من جهة أخرى','Invoice 3383 · Issued elsewhere')}</span><span>${W('حتى 3 ك٢','due 3 Jan')}</span></div></div></div></div>`;
+ if(S.device==='phone')return phone(W('المستحق','Owed'),rows,{back:PROF(),toast:`<span>${sum}</span>`});
+ return portal('income',`<h1>${W('الدخل','Income')}</h1><div class="tabs2"><span class="cur">${W('المستحق','Owed')}</span>${S.alt==='B'?`<span>${W('الفواتير','Invoices')}</span>`:''}</div>${rows}`,{toast:`<span>${sum}</span><button>${W('تراجع','Undo')}</button>`});
+};
+/* ---------- groups + notes ---------- */
+const G=[['entry','Where it lives',[]],['add','Adding one or many',[['up','Uploading'],['menu','Phone + menu'],['cap','Over the scan allowance']]],['review','Single review',[['match','Matches an Owed'],['new','New client'],['dup','Duplicate'],['bill','Bill to you']]],['bulk','Bulk review',[]],['daily','Daily total',[]],['sw','Profile switch',[]],['email','Email copies',[]],['after','After approving',[]]];
+const ALT={A:['A · In what is already there','Home group + Income button (portal); Recent strip + capture menu (phone). No new page. Bulk table opens in a full drawer.'],
+B:['B · An Invoices page under Income','Income › Invoices tab: drop strip, copies address and the sheet-like table as the main view; walk-ins pre-grouped into daily totals. Phone: an Invoices screen with Select mode.'],
+C:['C · One door for every document','Receipts and invoices come in together; the seller check sorts them into Income / Expense (chip, flippable). One email address for everything; conflicts with MUT-1297 (separate address).']};
+const NOTE={entry:'Where the person meets To review. Count only, no explanation.',add:'Files read in the background; each shows its own state. Over the scan allowance: say so, offer plans (MUT-733).',review:'Original beside the form; dots mark read fields. The match comes first. Owed/Received follows the document type and can be changed.',bulk:'One action per row, suggested by the server; nothing written before Approve. Keyboard on the portal.',daily:'Walk-in receipts of one day and a Z report each become one Received entry per day and currency; originals stay on it.',sw:'Hides Issue offers and To issue; shows the invoice inbox. Can be switched back.',email:'Each attachment becomes a To-review item. Turn off or replace the address.',after:'Entries carry the invoice (MUT-647 badge). Summary with Undo.'};
+/* ---------- render ---------- */
+function render(){
+ document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=S.theme;
+ document.getElementById('ttl').textContent=W('فواتير صادرة من جهة أخرى · 3 بدائل','Invoices issued elsewhere · 3 alternatives');
+ for(const id of ['alt','device','lang','theme'])document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[id]));
+ const g=document.getElementById('groups');
+ g.innerHTML=`<div class="grp"><b>Screen</b>${G.map(([k,l])=>`<button data-scr="${k}" aria-pressed="${S.scr===k}">${l}</button>`).join('')}</div>`+((G.find(x=>x[0]===S.scr)[2]).length?`<div class="grp"><b>State</b>${G.find(x=>x[0]===S.scr)[2].map(([k,l])=>`<button data-sub="${k}" aria-pressed="${S.sub===k}">${l}</button>`).join('')}</div>`:'');
+ document.getElementById('info').innerHTML=`<b>${ALT[S.alt][0]}</b> ${ALT[S.alt][1]}<br><span>${NOTE[S.scr]}</span>`;
+ const dev=document.getElementById('dev');
+ const isP=S.device==='phone';
+ dev.className='dev '+(isP?'phone':'web');
+ const w=isP?390:1280,h=isP?844:800;
+ dev.style.width=w+'px';dev.style.height=h+'px';
+ dev.innerHTML=SCR[S.scr]();
+ const avail=document.getElementById('stagewrap').clientWidth-32;
+ const sc=Math.min(1,avail/(w+20));
+ const scaler=document.getElementById('scaler');scaler.style.transform=`scale(${sc})`;scaler.style.height=(h+20)*sc+'px';
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const seg=b.closest('.seg');
+ if(seg&&b.dataset.v){S[seg.id]=b.dataset.v;render();return}
+ if(b.dataset.scr){S.scr=b.dataset.scr;const subs=G.find(x=>x[0]===S.scr)[2];S.sub=subs.length?subs[0][0]:null;render();return}
+ if(b.dataset.sub){S.sub=b.dataset.sub;render()}
+});
+addEventListener('resize',render);
+render();
+</script>
+</body>
+</html>
