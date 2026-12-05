@@ -280,6 +280,33 @@ describe('MUT-1094 fixes over HTTP', () => {
     expect(await read(await post(h, p.as(), `/v1/books-check/fix-alls/${fix.fixAll.id}/undo`))).toEqual({ undone: [fix.applied[0].finding.id], notUndone: [] });
   });
 
+  it('MUT-1062: dismiss lists the finding under `dismissed`, Restore brings it back; a second Restore is 409; counts access sees none', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { receiptId } = await seedMatch(h, p);
+    await run(h, p.as());
+    const latest = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
+    expect(latest.dismissed).toEqual([]);
+    const r5 = latest.findings.find((f: Loose) => f.rule === 'R5');
+    expect((await post(h, p.as(), `/v1/books-check/findings/${r5.id}/dismiss`)).status).toBe(200);
+    const after = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
+    expect(after.findings.some((f: Loose) => f.id === r5.id)).toBe(false);
+    expect(after.dismissed.map((f: Loose) => f.id)).toEqual([r5.id]);
+    expect(after.subjects.receipts[receiptId]).toBeDefined();
+    const restored = await read(await post(h, p.as(), `/v1/books-check/findings/${r5.id}/restore`));
+    expect(restored.finding).toMatchObject({ id: r5.id, status: 'OPEN' });
+    const back = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
+    expect(back.findings.some((f: Loose) => f.id === r5.id)).toBe(true);
+    expect(back.dismissed).toEqual([]);
+    const twice = await post(h, p.as(), `/v1/books-check/findings/${r5.id}/restore`);
+    expect(twice.status).toBe(409);
+    expect((await read(twice)).error.code).toBe('BOOKS_CHECK_STALE');
+    const q = await personOn(h, null);
+    await seedMatch(h, q);
+    await run(h, q.as());
+    expect((await read(await h.app.request('/v1/books-check/latest', { headers: q.as() }))).dismissed).toBeUndefined();
+  });
+
   it('free plan: 403 PLAN_REQUIRED with the next plan; off: 404', async () => {
     const h = harness();
     const p = await personOn(h, null);

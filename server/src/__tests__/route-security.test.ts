@@ -91,7 +91,7 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   // MUT-1061: an upload batch's summary.
   'GET /v1/books-check/batches/{batchId}',
   // MUT-1094: apply, dismiss, Undo, Fix all.
-  'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo',
+  'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo', 'POST /v1/books-check/findings/{findingId}/restore',
   'POST /v1/books-check/runs/{runId}/fix-all', 'POST /v1/books-check/fix-alls/{fixAllId}/undo'];
 
 /** MUT-507 (ADR-448 decision 2): the invoice inbox — a person's session or the phone's device session, never a key or Malafat. */
