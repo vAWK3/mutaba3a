@@ -21,6 +21,7 @@ import { prismaConsents } from './prisma-consents.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
+import { prismaProductNews } from './prisma-product-news.js';
 import { prismaSecurity } from './prisma-security.js';
 import { membershipRoleOf } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
@@ -5469,6 +5470,8 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-1232 (ADR-444): when people did the things the goals count. */
   readonly goalFacts = prismaGoalFacts(() => this.prisma);
   readonly momentProfiles = prismaMomentProfiles(() => this.prisma);
+  /** MUT-1233: the monthly product-news issues. */
+  readonly productNews = prismaProductNews(() => this.prisma);
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = prismaSecurity(() => this.prisma);
 

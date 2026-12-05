@@ -527,7 +527,7 @@ export interface FakeApiSeed {
    * MUT-604 (MUT-601): reminders on for the open Business profile: the rhythm (null = unset, the ask is due), the previous
    * period as period-status sends it, whether an accountant is on MTB3A, and the person's reminder switches.
    */
-  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number };
+  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number; tipsLevel?: 'more' | 'normal' | 'fewer' | 'off' };
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
   /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
@@ -645,6 +645,12 @@ export interface FakeApiSeed {
    * the ask, once.
    */
   moments?: boolean;
+  /**
+   * MUT-1248: which slot the scan tip is due in (default both). `after_save` leaves Home idle quiet, so a spec can save an
+   * expense and see the card. Tips Off (the seeded reminders' `tipsLevel`) and a tip answered `fewer_like_this` (until its
+   * `undo`) make the tip not due, as the server's arbiter does.
+   */
+  tipSlot?: 'after_save' | 'idle' | 'both';
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -1075,13 +1081,14 @@ export class FakeApi {
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
   private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
-  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
+  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean; tipsLevel: 'more' | 'normal' | 'fewer' | 'off' } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
-  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
+  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
   private readonly momentsOn: boolean;
+  private readonly tipSlot: 'after_save' | 'idle' | 'both';
   private readonly momentsAnswered = new Set<string>();
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
@@ -1168,12 +1175,13 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
-    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
+    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: seed.reminders.tipsLevel !== 'off', tipsLevel: seed.reminders.tipsLevel ?? 'normal' } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
-    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
+    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, productNews: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
     this.momentsOn = seed.moments ?? false;
+    this.tipSlot = seed.tipSlot ?? 'both';
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
@@ -1397,6 +1405,12 @@ export class FakeApi {
       for (const event of events) {
         this.momentEvents.push(event);
         if (event.kind !== 'answered') continue;
+        if (event.answer === 'undo') {
+          // MUT-1248: Fewer like this taken back: the moment is due again.
+          this.momentsAnswered.delete(String(event.momentId));
+          if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = null;
+          continue;
+        }
         this.momentsAnswered.add(String(event.momentId));
         if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = String(event.answer);
         if (event.momentId === 'ask.daily_checkin' && this.checkin) {
@@ -1411,7 +1425,9 @@ export class FakeApi {
       const named = new Set((query.get('candidates') ?? '').split(','));
       const consentDue = shouldAsk(USAGE_CONSENT_ENTRY, this.usageAnswer);
       const checkinDue = named.has('ask.daily_checkin') && this.checkin?.offerDue === true;
-      const tipDue = this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+      const tipsLevel = this.reminders?.prefs.tipsLevel ?? 'normal';
+      const slotOk = this.tipSlot === 'both' || this.tipSlot === query.get('slot');
+      const tipDue = tipsLevel !== 'off' && slotOk && this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
       const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
         { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
@@ -1420,7 +1436,7 @@ export class FakeApi {
       const entryIsApp = (query.get('entry') ?? 'app') === 'app';
       const pick = entryIsApp ? ordered.find((m) => m.due && !exclude.has(m.id) && !this.momentsAnswered.has(m.id)) : undefined;
       const moment = pick ? { id: pick.id, class: pick.class, interrupting: true, source: pick.source, payload: pick.payload } : null;
-      return json({ moment, allowance: { inApp: 1, push: 1, validUntil: '2099-01-01T00:00:00.000Z' }, tipsLevel: 'normal', holdout: false, engine: true, off: [] });
+      return json({ moment, allowance: { inApp: 1, push: 1, validUntil: '2099-01-01T00:00:00.000Z' }, tipsLevel, holdout: false, engine: true, off: [] });
     }
     return notFound();
   }
@@ -1835,8 +1851,10 @@ export class FakeApi {
     if (!this.reminders && resource === 'me' && id === 'reminders' && !sub) return notFound();
     if (this.reminders && resource === 'me' && id === 'reminders' && !sub) {
       if (method === 'PUT') {
-        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean };
-        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: patch.tips ?? this.reminders.prefs.tips };
+        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean; tipsLevel?: 'more' | 'normal' | 'fewer' | 'off' };
+        // MUT-1248: tipsLevel wins; an old app's `tips` boolean is on = Normal (unless a level is set), off = Off.
+        const tipsLevel = patch.tipsLevel ?? (patch.tips === undefined ? this.reminders.prefs.tipsLevel : patch.tips ? (this.reminders.prefs.tipsLevel === 'off' ? 'normal' : this.reminders.prefs.tipsLevel) : 'off');
+        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: tipsLevel !== 'off', tipsLevel };
       }
       return json(this.reminders.prefs);
     }
@@ -1853,7 +1871,7 @@ export class FakeApi {
     }
     // MUT-615: a reminder mail's mail-off page (restored).
     if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
-      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
       if (change.token === 'dead.token') return notFound();
       this.mailPrefs[change.category] = change.on;
       return json({ category: change.category, on: change.on });
@@ -2302,11 +2320,11 @@ export class FakeApi {
       return json({ on: state.monthlySummary });
     }
     if (method === 'PUT') {
-      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
       state[change.category] = change.on;
       return json({ category: change.category, on: change.on });
     }
-    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin } });
+    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin }, productNews: { on: state.productNews } });
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */

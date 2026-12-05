@@ -414,6 +414,11 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/moments/{momentId}',
   // MUT-1230: one person's learned moments profile, read-only.
   'GET /v1/operator/moments/person',
+  // MUT-1233: the monthly product news (draft, approve, send).
+  'GET /v1/operator/product-news',
+  'PUT /v1/operator/product-news/{month}',
+  'POST /v1/operator/product-news/{month}/approve',
+  'POST /v1/operator/product-news/{month}/send',
 ];
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */

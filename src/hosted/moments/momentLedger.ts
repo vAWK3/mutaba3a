@@ -2,7 +2,7 @@ import { api, type Schemas } from '../api/client';
 import { trackMomentAnswered, trackMomentShown, type MomentAnswer } from '../analytics/portalAnalytics';
 import { markTabMomentUsed } from './momentSession';
 import { useMomentStore, type ChosenMoment } from './momentStore';
-import { portalMomentOf } from './portalMoments';
+import { portalMomentOf, type MomentSlot } from './portalMoments';
 
 /**
  * MUT-1226 (ADR-441, ADR-443): the portal writes the moments ledger through POST /v1/me/moments/events and counts its
@@ -104,4 +104,14 @@ export async function answerMoment(id: string, answer: MomentAnswer, options: { 
   store.spend(id);
   store.clear();
   return ok ? 'done' : 'failed';
+}
+
+/**
+ * MUT-1248 (plan §1.8): the person took back a "Fewer like this" within its toast. The moment is long gone from the
+ * store, so the row is written from its id and slot; the server restores the lowered group (within 10 s, idempotent).
+ */
+export async function undoMoment(id: string, slot: MomentSlot): Promise<boolean> {
+  const stub = { moment: { id } as ChosenMoment['moment'], slot };
+  trackMomentAnswered(id, 'undo');
+  return postEvents([eventOf(stub, 'answered', { answer: 'undo' })]);
 }

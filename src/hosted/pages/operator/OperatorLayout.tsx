@@ -31,6 +31,8 @@ export function OperatorLayout({ headingRef, children }: { headingRef: RefObject
     { to: '/operator/usage', label: t('hosted.operator.tabs.usage') },
     // MUT-1232 (epic MUT-1222): which moments work, with each one's switch.
     { to: '/operator/moments', label: t('hosted.operator.tabs.moments') },
+    // MUT-1233 (epic MUT-1222): the monthly product-news issues.
+    { to: '/operator/product-news', label: t('hosted.operator.tabs.productNews') },
     // MUT-1020 (epic MUT-579): each accountant partner's funnel next to the organic baseline.
     { to: '/operator/partners', label: t('hosted.operator.tabs.partners') },
     // MUT-1108 (epic MUT-1101): who is ending their pilot, with the recap and a WhatsApp draft.

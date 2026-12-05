@@ -21,6 +21,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.2.0': 'aa786ea9397c0b3bb8ad74018e12536fe755f17bf56a053cf33be9a692c02546',
   // MUT-1232: every moment names a goal (+ moment_accepted, moment_opened, entry_logged, checkin_on, passkey_added) and a goalWindowDays. The phone's copy must be re-synced.
   '1.3.0': 'f26856f076660398db6174a44675f59d6bffafd7196ca38d6f539b5d7903448d',
+  // MUT-1233: `newsHoldDays: 5` on tip.scan, tip.bank_texts and tip.portal (a feature tip waits after the product news that covers it). The phone's copy must be re-synced.
+  '1.4.0': '629b6b0f31f6cabd539e42136f0f414a9aea73ebad4ac9f113572891f4bfb65b',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */
@@ -58,5 +60,17 @@ describe('moments telemetry contract (MUT-1226)', () => {
     expect(contract.events.moment_shown.emitters).toEqual(['portal', 'ios', 'android']);
     expect(contract.events.moment_answered.emitters).toEqual(['portal', 'ios', 'android']);
     expect(contract.events.moment_answered.properties.answer.values).toEqual(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'fewer_like_this', 'undo']);
+  });
+});
+
+describe('tips level telemetry contract (MUT-1248)', () => {
+  const contract = JSON.parse(readFileSync('docs/analytics/events.json', 'utf8')) as { events: Record<string, { emitters: string[]; properties: Record<string, { values?: string[] }> }> };
+
+  it('tips_level_changed carries from, to and source, from the portal and both apps', () => {
+    const event = contract.events.tips_level_changed;
+    expect(event.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(Object.keys(event.properties)).toEqual(['from', 'to', 'source']);
+    expect(event.properties.from.values).toEqual(['more', 'normal', 'fewer', 'off']);
+    expect(event.properties.to.values).toEqual(['more', 'normal', 'fewer', 'off']);
   });
 });

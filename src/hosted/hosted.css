@@ -828,6 +828,11 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-you-row--static, .hp-you-row--static:hover, .hp-you-row--note, .hp-you-row--note:hover { cursor: default; background: transparent; }
 .hp-you-row--note { color: var(--muted); }
 .hp-you-row-note { margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-label); }
+/* MUT-1248: the Tips level, a four-part control in the row that held the switch; it wraps under the label when narrow. */
+.hp-tips-level { flex-wrap: wrap; }
+.hp-tips-level .segmented-control { margin-inline-start: auto; }
+.hp-tips-level .segmented-control-option { min-block-size: 44px; }
+.hp-tips-level .segmented-control-option[aria-disabled='true'] { opacity: .6; cursor: not-allowed; }
 .hp-you-switch { flex: none; position: relative; width: 36px; height: 22px; border-radius: var(--radius-pill); background: var(--surface-3); transition: background var(--duration-toggle) var(--ease-spring); }
 .hp-you-switch::after { content: ''; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-1); transition: inset-inline-start var(--duration-toggle) var(--ease-spring); }
 [role='switch'][aria-checked='true'] .hp-you-switch { background: var(--btn-primary-bg, var(--accent)); }
@@ -2251,6 +2256,12 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-operator-person { display: grid; gap: var(--space-3); }
 .hp-operator-person-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .hp-operator-moments [data-enabled='false'] .hp-you-row-label { color: var(--muted); }
+/* MUT-1233: Operator › Product news. The preview is the mail's words as text, one language at a time. */
+.hp-operator-news-preview { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-operator-news-preview p { margin: 0; }
+.hp-operator-news-subject { font-weight: var(--weight-medium); }
+.hp-operator-news-headline { font-size: var(--text-label); color: var(--text-secondary); }
+[data-product-news] [data-issue] { display: grid; gap: var(--space-2); }
 
 /* MUT-731 (ADR-284): the free Starter plan. Its meters are the shared .hp-meter-row (MUT-754); notices reuse the .hp-banner recipe. */
 .hp-starter-heading { margin: 0; font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--text-secondary); }

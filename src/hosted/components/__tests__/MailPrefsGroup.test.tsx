@@ -23,7 +23,7 @@ function wrap(language: 'en' | 'ar' = 'en') {
   );
 }
 
-const ALL_ON = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true } };
+const ALL_ON = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true }, productNews: { on: true } };
 
 beforeEach(() => {
   localStorage.clear();
@@ -40,6 +40,19 @@ describe('MailPrefsGroup', () => {
     expect(screen.getByRole('switch', { name: /^Periods/ })).toHaveAttribute('aria-checked', 'true');
     expect(await screen.findByRole('switch', { name: /Monthly summary email/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Email' })).toBeInTheDocument();
+  });
+
+  it('MUT-1233: Product news is the fourth row, once a month, and turns off like the others', async () => {
+    api.prefs.mockResolvedValue(ALL_ON);
+    api.set.mockResolvedValue({ category: 'productNews', on: false });
+    wrap();
+    const news = await screen.findByRole('switch', { name: /^Product news/ });
+    expect(news).toHaveAttribute('aria-checked', 'true');
+    expect(news).toHaveAccessibleName(/Once a month/);
+    await userEvent.click(news);
+    expect(api.set).toHaveBeenCalledWith('productNews', false);
+    await waitFor(() => expect(news).toHaveAttribute('aria-checked', 'false'));
+    expect(screen.getByText('Unsubscribed')).toBeInTheDocument();
   });
 
   it('turns a category off, and says Unsubscribed on a row already off', async () => {

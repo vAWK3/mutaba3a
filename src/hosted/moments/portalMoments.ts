@@ -71,14 +71,16 @@ export interface RenderFacts {
 
 /**
  * The moments this page could draw right now. `ignoreDrawer` is for the `after_save` request, made while the drawer that
- * saved is still open and about to close.
+ * saved is still open and about to close; `afterSave` lets the tip card draw on any page (it floats over the page).
  */
-export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: boolean } = {}): ReadonlySet<string> {
+export function renderableNow(facts: RenderFacts, options: { ignoreDrawer?: boolean; afterSave?: boolean } = {}): ReadonlySet<string> {
   const free = options.ignoreDrawer === true || !facts.drawerOpen;
   const out = new Set<string>();
   if (facts.usageAsk) out.add('consent.usage_analytics');
   if (facts.trialWelcomeDue && free) out.add('notice.trial');
   if (facts.pilotQueued && !facts.saving && free) out.add('celebration.pilot_milestone');
+  // MUT-1248: after a save the tip is a card over whichever page the save was on; idle it is Home's notice.
+  if (options.afterSave === true && free) out.add('tip.scan');
   if (facts.onHome && free) {
     out.add('tip.scan');
     if (facts.passkeyDue) out.add('ask.passkey');

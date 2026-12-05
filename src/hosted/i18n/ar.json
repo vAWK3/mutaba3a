@@ -2509,7 +2509,8 @@
         "usage": "الاستخدام",
         "partners": "الشركاء",
         "pilotEnding": "تجارب تنتهي",
-        "moments": "اللحظات"
+        "moments": "اللحظات",
+        "productNews": "أخبار المنتج"
       },
       "moments": {
         "listLabel": "اللحظات",
@@ -3094,6 +3095,61 @@
         "approved": "قُبل",
         "declined": "رُفض",
         "waiting": "بانتظار المراجعة"
+      },
+      "productNews": {
+        "listLabel": "الإصدارات",
+        "empty": "لا توجد إصدارات",
+        "new": "إصدار جديد",
+        "drawerTitle": "أخبار المنتج",
+        "month": "الشهر",
+        "subject": "العنوان",
+        "body": "النص",
+        "features": "الميزات المذكورة",
+        "feature": {
+          "scan": "مسح الإيصالات",
+          "bankTexts": "رسائل البنك",
+          "portal": "بوابة الويب"
+        },
+        "locale": {
+          "ar": "العربية",
+          "en": "الإنجليزية",
+          "he": "العبرية"
+        },
+        "status": {
+          "DRAFT": "مسودة",
+          "APPROVED": "معتمد",
+          "SENT": "مُرسل"
+        },
+        "problem": {
+          "month": "الشهر ناقص",
+          "ar": "العربية ناقصة",
+          "en": "الإنجليزية ناقصة",
+          "he": "العبرية غير مكتملة"
+        },
+        "previewLabel": "معاينة",
+        "noText": "لا يوجد نص",
+        "off": "الإرسال متوقف",
+        "approve": "اعتماد",
+        "approveConfirm": "اعتماد {month}؟",
+        "approvePasskey": "اعتماد بمفتاح المرور",
+        "send": "إرسال",
+        "sendConfirm": "إرسال {month} إلى الجميع؟",
+        "sendPasskey": "إرسال بمفتاح المرور",
+        "approvedLine": "{name} · {date}",
+        "sentLine": "{date} · {count}",
+        "incomplete": "العربية والإنجليزية مطلوبتان",
+        "alreadySent": "أُرسل من قبل",
+        "result": {
+          "sent": "أُرسل إلى {count}",
+          "incomplete": "توقف الإرسال، أعد الإرسال للمتابعة",
+          "flag-off": "الإرسال متوقف",
+          "no-issue": "لا يوجد إصدار",
+          "not-approved": "غير معتمد",
+          "already-sent": "أُرسل من قبل",
+          "mailer-off": "البريد متوقف",
+          "bad-month": "شهر غير صالح",
+          "none": "لم يُرسل شيء"
+        }
       }
     },
     "welcome": {
@@ -5587,7 +5643,13 @@
         "turnOn": "شغّلها",
         "offline": "غير متصل",
         "saveFailed": "تعذّر الحفظ. حاول مرة أخرى.",
-        "tips": "نصائح"
+        "tips": "نصائح",
+        "tipsLevel": {
+          "more": "أكثر",
+          "normal": "عادي",
+          "fewer": "أقل",
+          "off": "إيقاف"
+        }
       }
     },
     "rhythm": {
@@ -5751,8 +5813,10 @@
         "periodNotices": "الفترات",
         "monthlySummary": "الملخّص الشهري",
         "dailyCheckin": "سؤال آخر اليوم",
-        "pilotEnd": "نهاية التجربة"
+        "pilotEnd": "نهاية التجربة",
+        "productNews": "أخبار المنتج"
       },
+      "productNewsSub": "مرة في الشهر",
       "unsubscribed": "أُلغي من البريد",
       "turnBackOn": "أعِد تشغيله",
       "footer": "لا أريد هذه الرسائل",
@@ -5821,7 +5885,11 @@
       "invoicing": {
         "title": "أصدر أول فاتورة",
         "body": "الفوترة جاهزة لديك"
-      }
+      },
+      "fewerLikeThis": "أقل من هذا النوع",
+      "fewerDone": "أقل من هذا النوع من الآن",
+      "undo": "تراجع",
+      "close": "إغلاق"
     },
     "mailCategory": {
       "offAsk": "إيقاف «{kind}»؟",

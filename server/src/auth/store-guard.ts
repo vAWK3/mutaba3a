@@ -217,6 +217,9 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1230 (ADR-445): the arbiter reads the person's own learned profile; the nightly job picks people and writes profiles
   // across people (the job's, on the unguarded store).
   momentProfiles: { of: 'sessionOnly', dueForLearning: 'operator', save: 'operator' },
+  // MUT-1233: the product-news issues are the operator's and the send job's (unguarded store); the arbiter reads the sent ones
+  // for the discovery hold on a person's own request, so `sentSince` is open to a session (it names no one).
+  productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {

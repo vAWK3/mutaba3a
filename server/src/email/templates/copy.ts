@@ -1329,6 +1329,12 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
  */
 /** Communications Law s.30A: an advertisement's subject opens with this word (Hebrew, whatever the mail's language). */
 export const ADVERTISEMENT_LABEL = 'פרסומת';
+/** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message; the come-back offer and the product news share it. */
+export const ADVERTISER_SENDER: Record<UserLocale, string> = {
+  en: 'Sent by Narabnd Studio Ltd, Az-Zahra St. 18, Jerusalem, Israel. Contact: info@mtb3a.com.',
+  ar: 'أرسلتها Narabnd Studio Ltd (نارابند ستوديو م.ض.)، شارع الزهراء 18، القدس، إسرائيل. للتواصل: info@mtb3a.com.',
+  he: 'נשלח על ידי Narabnd Studio Ltd, רחוב א-זהרה 18, ירושלים, ישראל. ליצירת קשר: info@mtb3a.com.',
+};
 const comebackOffer: Copy<'comeback-offer'> = {
   en: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
     const money = (amount: number) => formatMinor(amount, currency);
@@ -1353,7 +1359,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['This offer is one time only.']],
       // ADR-279: a promotional mail always offers its way out
       optOut: { text: "Don't want offers from MTB3A?", label: 'Unsubscribe.', href: offLink, after: 'Emails about your account still reach you.' },
-      sender: 'Sent by Narabnd Studio Ltd, Az-Zahra St. 18, Jerusalem, Israel. Contact: info@mtb3a.com.',
+      sender: ADVERTISER_SENDER.en,
     };
   },
   ar: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1378,7 +1384,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       action: { label: 'عُد إلى متابعة', href: subscribeLink },
       outro: [['هذا العرض مرة واحدة فقط.']],
       optOut: { text: 'لا تريد عروضًا من متابعة؟', label: 'ألغِ الاشتراك.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
-      sender: 'أرسلتها Narabnd Studio Ltd (نارابند ستوديو م.ض.)، شارع الزهراء 18، القدس، إسرائيل. للتواصل: info@mtb3a.com.',
+      sender: ADVERTISER_SENDER.ar,
     };
   },
   he: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1402,7 +1408,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       action: { label: 'חזרה ל-MTB3A', href: subscribeLink },
       outro: [['ההצעה חד-פעמית בלבד.']],
       optOut: { text: 'להפסיק לקבל הצעות מ-MTB3A?', label: 'ביטול הרישום.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
-      sender: 'נשלח על ידי Narabnd Studio Ltd, רחוב א-זהרה 18, ירושלים, ישראל. ליצירת קשר: info@mtb3a.com.',
+      sender: ADVERTISER_SENDER.he,
     };
   },
 };
@@ -2029,6 +2035,31 @@ const moveNotice: Copy<'move-notice'> = {
   }),
 };
 
+/**
+ * MUT-1233 (epic MUT-1222): the monthly product news. The words are the operator's (approved per month in Operator › Product news);
+ * the frame's own are here: the default headline, the opt-out and the advertiser's details. An advertisement (s.30A): the subject
+ * opens with «פרסומת», the sender is named and the Unsubscribe link is the same as the come-back offer's. No tracking, no button.
+ */
+const PRODUCT_NEWS_WORDS: Record<UserLocale, { title: string; optOut: { text: string; label: string; after: string } }> = {
+  en: { title: 'What’s new in MTB3A', optOut: { text: "Don't want product news from MTB3A?", label: 'Unsubscribe.', after: 'Emails about your account still reach you.' } },
+  ar: { title: 'جديد متابعة', optOut: { text: 'لا تريد أخبار المنتج من متابعة؟', label: 'ألغِ الاشتراك.', after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' } },
+  he: { title: 'מה חדש ב-MTB3A', optOut: { text: 'להפסיק לקבל חדשות מוצר מ-MTB3A?', label: 'ביטול הרישום.', after: 'הודעות על החשבון ממשיכות להישלח.' } },
+};
+const NEWS_PREHEADER_MAX = 110;
+function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale): CustomerMailBody {
+  const words = PRODUCT_NEWS_WORDS[locale];
+  const first = vars.paragraphs[0]?.map((part) => (typeof part === 'string' ? part : part.ltr)).join('') ?? '';
+  return {
+    subject: `${ADVERTISEMENT_LABEL}: ${vars.subject} · ${monthName(vars.month, locale, true)}`,
+    preheader: first.length > NEWS_PREHEADER_MAX ? `${first.slice(0, NEWS_PREHEADER_MAX - 1).trimEnd()}…` : first || vars.subject,
+    headline: vars.headline ?? words.title,
+    intro: vars.paragraphs.length > 0 ? vars.paragraphs : [[vars.subject]],
+    optOut: { text: words.optOut.text, label: words.optOut.label, href: vars.offLink, after: words.optOut.after },
+    sender: ADVERTISER_SENDER[locale],
+  };
+}
+const productNews: Copy<'product-news'> = { en: (v) => productNewsBody(v, 'en'), ar: (v) => productNewsBody(v, 'ar'), he: (v) => productNewsBody(v, 'he') };
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -2083,4 +2114,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'pilot-end-end': { en: (v) => pilotEndBody('end', v, 'en'), ar: (v) => pilotEndBody('end', v, 'ar'), he: (v) => pilotEndBody('end', v, 'he') },
   'pilot-end-grace-over': { en: (v) => pilotEndBody('grace-over', v, 'en'), ar: (v) => pilotEndBody('grace-over', v, 'ar'), he: (v) => pilotEndBody('grace-over', v, 'he') },
   'move-notice': moveNotice,
+  'product-news': productNews,
 };

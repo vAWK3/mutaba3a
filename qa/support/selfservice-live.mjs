@@ -162,6 +162,9 @@ async function main() {
       MAILER: 'memory',
       // MUT-1104/MUT-1108 (ADR-388): the pilot's end (grace, stages, the mail series, Operator › Pilot ending). A revoke still ends a pilot at once, so the pilot flows' end scenario is unchanged.
       PILOT_END: 'true',
+      // MUT-1233: the monthly product-news mail and the job token its job route needs (qa/support/selfService.ts QA_JOB_TOKEN).
+      PRODUCT_NEWS_MAIL: 'true',
+      MUTABA3A_JOB_TOKEN: 'qa-selfservice-job-token-0123456789abcdef',
       SELF_SIGNUP_ENABLED: 'true',
       EMAIL_DOMAIN_CHECKER: 'fixture',
       SIGNUP_RESPONSE_FLOOR_MS: '100',

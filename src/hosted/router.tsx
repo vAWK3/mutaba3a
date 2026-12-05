@@ -86,6 +86,7 @@ import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
+import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -796,6 +797,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorMomentsPage />}</OperatorPage>,
   });
 
+  /** MUT-1233 (epic MUT-1222): the monthly product-news issues: draft, preview per language, Approve, Send. */
+  const operatorProductNewsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/product-news',
+    component: () => <OperatorPage>{() => <OperatorProductNews />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
@@ -830,6 +839,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorPartnersRoute,
       operatorPilotEndingRoute,
       operatorMomentsRoute,
+      operatorProductNewsRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,

@@ -303,6 +303,41 @@ test('You › Notifications: the Email group switches each mail category, and a 
   });
 });
 
+test('You › Notifications: the Email group ends with Product news, which switches off and on, and its mail-off link turns the category off', { tag: '@portal.you.notifications-product-news' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: {} });
+
+  await step('Open You › Notifications: the Email group has a Product news row, Once a month, on', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you`);
+    await openYou(page, 'notifications');
+    const row = page.getByRole('switch', { name: /^Product news/ });
+    await expect(row).toHaveAttribute('aria-checked', 'true');
+    await expect(row).toContainText('Once a month');
+  });
+
+  await step('Turn Product news off, then on again: each sends its own change and the state keeps after a reload', async () => {
+    await page.getByRole('switch', { name: /^Product news/ }).click();
+    await expect(page.getByRole('switch', { name: /^Product news/ })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('main').getByText('Unsubscribed')).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('switch', { name: /^Product news/ })).toHaveAttribute('aria-checked', 'false');
+    await page.getByRole('switch', { name: /^Product news/ }).click();
+    await expect(page.getByRole('switch', { name: /^Product news/ })).toHaveAttribute('aria-checked', 'true');
+    expect(api.calls('PUT', /^\/v1\/me\/mail-prefs$/).map((c) => c.body)).toEqual([
+      { category: 'productNews', on: false },
+      { category: 'productNews', on: true },
+    ]);
+  });
+
+  await step('Open /mail-off?mail=product-news: it asks first, then says Turned off: Product news', async () => {
+    await api.open(page, '/mail-off?mail=product-news#good.token');
+    await expect(page.getByRole('heading', { name: 'Turn off “Product news”?' })).toBeVisible();
+    expect(api.calls('POST', /^\/v1\/mail-preferences\/category$/)).toHaveLength(0);
+    await page.getByRole('button', { name: 'Turn it off' }).click();
+    await expect(page.getByRole('heading', { name: 'Turned off: Product news' })).toBeVisible();
+    expect(api.last('POST', /^\/v1\/mail-preferences\/category$/)?.body).toEqual({ token: 'good.token', category: 'productNews', on: false });
+  });
+});
+
 test('A reminder mail’s mail-off page asks first, turns that category off, and confirms it', { tag: '@portal.you.mail-off-category' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: {} });
 
@@ -365,3 +400,39 @@ test('You › Notifications: the Daily check-in group has the email switch, the 
   });
 });
 
+
+test('You › Notifications: Tips is a four-part level, a level set on the phone shows here, a press saves it, and it keeps after a reload', { tag: '@portal.you.tips-level' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], mailPrefs: {}, reminders: { rhythm: { kind: 'BIMONTHLY', recordsDueDay: 15, setBy: 'OWNER' }, tipsLevel: 'fewer' } });
+  const tips = () => page.getByRole('radiogroup', { name: 'Tips' });
+
+  await step('Open You › Notifications with the level already Fewer (set on the phone)', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you`);
+    await openYou(page, 'notifications');
+    await expect(tips().getByRole('radio')).toHaveText(['More', 'Normal', 'Fewer', 'Off']);
+    await expect(tips().getByRole('radio', { name: 'Fewer' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: 'Tips' })).toHaveCount(0);
+  });
+
+  await step('Choose Off: it applies at once and sends only the level', async () => {
+    await tips().getByRole('radio', { name: 'Off' }).click();
+    await expect(tips().getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
+    expect(api.calls('PUT', /^\/v1\/me\/reminders$/).map((c) => c.body)).toEqual([{ tipsLevel: 'off' }]);
+  });
+
+  await step('Reload: it is still Off; arrow keys move the choice from there', async () => {
+    await page.reload();
+    await expect(tips().getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
+    await tips().getByRole('radio', { name: 'Off' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tips().getByRole('radio', { name: 'Fewer' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('Open it at 375 px and in Arabic: the four labels stay readable, no horizontal scroll', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expectNoHorizontalOverflow(page);
+    await api.open(page, `/p/${OFFICE_A}/you`, 'ar');
+    await openYou(page, 'notifications');
+    await expect(page.getByRole('radiogroup', { name: 'نصائح' }).getByRole('radio')).toHaveText(['أكثر', 'عادي', 'أقل', 'إيقاف']);
+    await expectNoHorizontalOverflow(page);
+  });
+});

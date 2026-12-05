@@ -8722,3 +8722,33 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 8. **Operator.** `GET /v1/operator/moments/person?email=` returns the stored values and whether they apply; each read is logged with the operator and subject ids (the codebase keeps no audit table for operator reads of this kind).
 
 **Consequences:** `MOMENTS_LEARNING` must stay off until the privacy text (MUT-1234) is approved; the scheduler job may exist before that. Deleting the account deletes the profile (a column on the user). A new profile signal is one pure function and a fixture row.
+
+## ADR-446: The Monthly Product-News Email: Operator-Approved, Operator-Triggered, an Advertisement with Its Own Opt-Out (MUT-1233, epic MUT-1222; builds on ADR-441, ADR-445; ADR-279)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; dark behind `PRODUCT_NEWS_MAIL`). **Number:** 446 is free on every ref this branch can see; QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Who gets it.** Every ACTIVE account that has not turned "Product news" off and has no closure pending, never-opened accounts included. This is the one place the "mail only people who have used the product" posture of ADR-159 decision 5 is overridden, for this mail only (override log: why: a product-news mail to people who signed up and never came back is the point; what replaces it: an advertisement with an unsubscribe link and the operator's approval; date 2026-12-05).
+2. **An advertisement, like the come-back offer (ADR-279).** Subject starts «פרסומת: », sender line Narabnd Studio Ltd (`ADVERTISER_SENDER`, one record for both mails), an unsubscribe link, RFC 8058 headers. No open or click tracking.
+3. **Own opt-out.** Category `productNews`, mail `product-news`, off on the mail-off page, by one-click, and in You › Notifications. Account mail is unaffected.
+4. **Operator-approved, operator-triggered.** One issue per month (`product_news_issues`): DRAFT, APPROVED, SENT. Send needs APPROVED; a second Send for the month is a no-op; editing an approved issue returns it to DRAFT. There is no Cloud Scheduler job: Basel sends from Operator › Product news. `POST /jobs/v1/product-news/send` is the same code for a script.
+5. **Dark.** `PRODUCT_NEWS_MAIL` (default false) until Basel approves MUT-1234's privacy text. Off: Send answers `skipped` and mails nothing.
+6. **Language.** The person's own, Arabic when they have none; Hebrew only behind `PRODUCT_NEWS_HEBREW` (a server flag, because the portal's Hebrew flag is a client build flag) and only when the issue has a Hebrew text, else English. Arabic is formal MSA with Levantine month names.
+7. **Caps.** The mailer's per-recipient and daily caps apply (not exempt). A capped person leaves the run `incomplete`; Send again continues. The mailer's idempotency key `product-news:<month>:<userId>` means nobody gets a month twice.
+8. **Ledger, for the record.** One `sent` row per person, channel `email`, moment `news.product` (not a catalog entry), `news:<month>:<userId>`. The budget counts only in-app shown and push sent, so email spends nothing.
+9. **No double tell.** A feature tip waits `newsHoldDays` (5, catalog 1.4.0) after the issue covering that feature was sent. The phone's catalog copy needs the re-sync.
+
+**Consequences:** the release scribe pastes the month's draft into the console; no scheduler to pause. A Markdown subset is the only rich text; anything else is shown as text. The Flutter catalog copy must be re-synced with 1.4.0.
+
+
+## ADR-447: The Tip Rides a Pause: a Card after a Save, the Grown Notice on Idle Home, Tips as a Four-Part Level (MUT-1248, epic MUT-1222; builds on ADR-443, ADR-446 neighbours; Basel's pick "Inside the pause", 2026-12-04)
+
+**Status:** accepted (number provisional: renumber at merge if another branch took 447).
+
+1. **Two forms, one body.** With the arbiter on, a `tip.*` moment chosen for `after_save` is a card over the page (bottom inline-start); chosen for `idle` it is Home's notice (MUT-611's banner spot, grown). Flag off, the banner is unchanged.
+2. **MUT-628's confirmation is full-screen, not the strip ANIMATION-SPEC §9.6 grows from.** The card therefore opens from zero height at its bottom edge once the confirmation has closed (Done is never held; the tip waits for nothing and counts nothing until a second fully on screen). The `settle` curve and the fades are §9.6's; there is no strip row to collapse.
+3. **The card never takes focus, never times out, is hidden by a drawer and ended by a route change** (`ignored` after a second shown, `not_seen` before). Esc closes it only from inside, ✕ is a 44 px target.
+4. **After a save the tip may draw on any page** (it floats over the page); idle it stays Home's. `renderableNow(…, { afterSave })`.
+5. **Fewer like this** is an answer with a 5 s Undo toast (the server takes undo for 10 s), never a dialog; a failed save keeps the tip up.
+6. **Tips** is a `SegmentedControl` of `reminderPrefs.tipsLevel`; a server with only `tips` reads on as Normal. `tips_level_changed {from, to, source}` is counted only on a real change (contract 2.39.0).
+7. **Tips without their own Claude Design art keep the Tip icon** (the permanent fallback of the brief); only `scan` has D1 art today, `invite-accountant` (D2) is wired by MUT-609.
