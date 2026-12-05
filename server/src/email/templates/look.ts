@@ -145,6 +145,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'pilot-end-d1': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-end': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-grace-over': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  // MUT-1233: the monthly product news; the existing email art only (no new picture).
+  'product-news': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.

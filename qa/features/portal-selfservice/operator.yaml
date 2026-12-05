@@ -575,3 +575,33 @@ features:
       - The rhythm reads Month-end, the multiplier 0.8 and the best push hour 09:00
       - A Computed line shows when, and Not applied shows because learning is off
       - The page reads No account
+  # MUT-1233 (epic MUT-1222): Operator › Product news. The QA API runs with PRODUCT_NEWS_MAIL on; the month is a far-future one chosen per
+  # run, so the send is the only one for it. The Send reaches every account in the QA database (the memory outbox keeps the last 200 mails),
+  # so the flow reads the mail to the account it created.
+  - id: product-news-approve-send
+    title: Operator › Product news writes a draft, previews it per language, approves it, and sends it once to people who have not opted out
+    tickets: [MUT-1233]
+    paths:
+      - src/hosted/pages/operator/OperatorProductNews.tsx
+      - src/hosted/data/operatorProductNewsQueries.ts
+      - server/src/routes/operator-product-news.ts
+      - server/src/routes/product-news-send.ts
+      - server/src/product-news/run.ts
+      - server/src/product-news/view.ts
+      - server/src/email/product-news.ts
+      - server/src/repositories/prisma-product-news.ts
+    steps:
+      - As the operator, open Operator › Product news and press New issue
+      - Write an Arabic and an English subject and text, mark Receipt scan and Save
+      - Read the preview in Arabic, then English
+      - Press Approve and confirm
+      - Press Send and confirm
+      - Open the mail the other account received, and press its Unsubscribe link
+      - Press Send again
+    expect:
+      - The issue reads Draft, and its Arabic subject starts with פרסומת and ends with the Levantine month and year
+      - The English preview shows the subject, the headline and the text as the mail will
+      - Approve is available only once Arabic and English are written; the row then reads Approved with the operator's name
+      - The row reads Sent with the count, and a Sent to line says how many
+      - The mail carries the advertisement label, the sender line and an unsubscribe link, and the link asks first and turns Product news off
+      - A second Send is a no-op (the issue has no Send button)

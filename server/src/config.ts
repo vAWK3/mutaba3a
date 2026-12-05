@@ -458,6 +458,14 @@ const envSchema = z.object({
    */
   MOMENTS_LEARNING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1233 (epic MUT-1222): the monthly product-news email. Off (the default, until MUT-1234's privacy text is approved): Send
+   * (Operator › Product news, or POST /jobs/v1/product-news/send) sends nothing. The Product news mail row and its unsubscribe
+   * work either way. Nothing schedules it: an operator presses Send for a month Basel approved.
+   */
+  PRODUCT_NEWS_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
+  PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */

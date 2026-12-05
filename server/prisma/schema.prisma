@@ -3863,6 +3863,38 @@ model MomentSwitchChange {
   @@map("moment_switch_changes")
 }
 
+/// MUT-1233 (epic MUT-1222): one issue of the monthly product-news email, by month ("2026-12"). The operator pastes the draft
+/// (Markdown, per locale), Approves it, then Sends it; a month's row is never sent twice (status SENT). Names no person:
+/// `approvedBy` is the operator's label (byLabelOf), as `moment_switches.updatedBy`. `features` are the feature-ladder ids the
+/// issue covers (`scan`, `bankTexts`, `portal`): their discovery tips wait `newsHoldDays` after `sentAt`.
+model ProductNewsIssue {
+  id         String            @id @default(uuid()) @db.Uuid
+  month      String            @unique @db.VarChar(7)
+  status     ProductNewsStatus @default(DRAFT)
+  subjectAr  String            @default("") @db.VarChar(200)
+  subjectEn  String            @default("") @db.VarChar(200)
+  subjectHe  String            @default("") @db.VarChar(200)
+  bodyAr     String            @default("")
+  bodyEn     String            @default("")
+  bodyHe     String            @default("")
+  features   String[]          @default([])
+  approvedBy String?           @db.VarChar(120)
+  approvedAt DateTime?
+  sentAt     DateTime?
+  recipients Int?
+  createdAt  DateTime
+  updatedAt  DateTime
+
+  @@index([status, sentAt])
+  @@map("product_news_issues")
+}
+
+enum ProductNewsStatus {
+  DRAFT
+  APPROVED
+  SENT
+}
+
 enum ConsentChoice {
   YES
   NO

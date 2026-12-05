@@ -317,6 +317,13 @@ describe('STORE_ACCESS', () => {
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).
       // MUT-764: the operator's list of unclaimed accounts.
+      // MUT-1233: the monthly product-news issues are the operator console's, run by its job route.
+      'productNews.approve',
+      'productNews.get',
+      'productNews.list',
+      'productNews.markSent',
+      'productNews.recipientsPage',
+      'productNews.saveDraft',
       'provision.claimOf',
       'provision.expireUnclaimed',
       'provision.failClaimCode',

@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.303.0-mut1230
+  version: 1.304.0-mut1233
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1194,8 +1194,10 @@ components:
                 - SENDER_TAKEN
                 - TERMS_NOT_FINAL
                 - AI_AGREEMENT_REQUIRED
+                - PRODUCT_NEWS_SENT
                 - SETUP_LINK_UNUSABLE
                 - VALIDATION_FAILED
+                - PRODUCT_NEWS_INCOMPLETE
                 - AMOUNT_NOT_ALLOWED
                 - EMPTY_BODY
                 - UNKNOWN_VARIABLE
@@ -22246,6 +22248,276 @@ components:
       required:
         - enabled
       additionalProperties: false
+    ProductNewsList:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: "PRODUCT_NEWS_MAIL: false = Send sends nothing."
+        hebrew:
+          type: boolean
+          description: "PRODUCT_NEWS_HEBREW: Hebrew readers get the Hebrew text only while on."
+        stepUpUntil:
+          type: string
+          nullable: true
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductNewsIssue"
+      required:
+        - enabled
+        - hebrew
+        - stepUpUntil
+        - issues
+    ProductNewsIssue:
+      type: object
+      properties:
+        month:
+          type: string
+        status:
+          type: string
+          enum:
+            - DRAFT
+            - APPROVED
+            - SENT
+        subject:
+          type: object
+          properties:
+            ar:
+              type: string
+              maxLength: 200
+            en:
+              type: string
+              maxLength: 200
+            he:
+              type: string
+              maxLength: 200
+          required:
+            - ar
+            - en
+            - he
+          additionalProperties: false
+        body:
+          type: object
+          properties:
+            ar:
+              type: string
+              maxLength: 8000
+            en:
+              type: string
+              maxLength: 8000
+            he:
+              type: string
+              maxLength: 8000
+          required:
+            - ar
+            - en
+            - he
+          additionalProperties: false
+        features:
+          type: array
+          items:
+            type: string
+        approvedBy:
+          type: string
+          nullable: true
+        approvedAt:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          nullable: true
+        recipients:
+          type: integer
+          nullable: true
+        updatedAt:
+          type: string
+        preview:
+          type: object
+          properties:
+            ar:
+              type: object
+              nullable: true
+              properties:
+                subject:
+                  type: string
+                headline:
+                  type: string
+                paragraphs:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - subject
+                - headline
+                - paragraphs
+            en:
+              type: object
+              nullable: true
+              properties:
+                subject:
+                  type: string
+                headline:
+                  type: string
+                paragraphs:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - subject
+                - headline
+                - paragraphs
+            he:
+              type: object
+              nullable: true
+              properties:
+                subject:
+                  type: string
+                headline:
+                  type: string
+                paragraphs:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - subject
+                - headline
+                - paragraphs
+          required:
+            - ar
+            - en
+            - he
+          description: What each language’s mail says (subject as sent, headline, paragraphs as text); null when that language is empty.
+        problems:
+          type: array
+          items:
+            type: string
+            enum:
+              - month
+              - ar
+              - en
+              - he
+          description: "What stops Approve: the languages whose subject or body is missing (Hebrew only when half written)."
+      required:
+        - month
+        - status
+        - subject
+        - body
+        - features
+        - approvedBy
+        - approvedAt
+        - sentAt
+        - recipients
+        - updatedAt
+        - preview
+        - problems
+    ProductNewsDraftRequest:
+      type: object
+      properties:
+        subject:
+          type: object
+          properties:
+            ar:
+              type: string
+              maxLength: 200
+            en:
+              type: string
+              maxLength: 200
+            he:
+              type: string
+              maxLength: 200
+          required:
+            - ar
+            - en
+            - he
+          additionalProperties: false
+          description: One plain line per language; the mail adds «פרסומת:» and the month.
+        body:
+          type: object
+          properties:
+            ar:
+              type: string
+              maxLength: 8000
+            en:
+              type: string
+              maxLength: 8000
+            he:
+              type: string
+              maxLength: 8000
+          required:
+            - ar
+            - en
+            - he
+          additionalProperties: false
+          description: "Markdown per language: headings, paragraphs, bullets, bold, links. Nothing else is rendered."
+        features:
+          type: array
+          items:
+            type: string
+            enum:
+              - scan
+              - bankTexts
+              - portal
+          maxItems: 3
+          description: "Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent."
+      required:
+        - subject
+        - body
+        - features
+      additionalProperties: false
+    ProductNewsRun:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        month:
+          type: string
+        status:
+          type: string
+          enum:
+            - sent
+            - incomplete
+            - skipped
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - flag-off
+            - no-issue
+            - not-approved
+            - already-sent
+            - mailer-off
+            - bad-month
+            - null
+          description: Why nothing was sent, for `skipped`.
+        recipients:
+          type: integer
+          description: People reached for this month so far (sent now or on an earlier run).
+        sent:
+          type: integer
+        duplicate:
+          type: integer
+          description: Already sent on an earlier run.
+        optedOut:
+          type: integer
+        suppressed:
+          type: integer
+        capped:
+          type: integer
+        failed:
+          type: integer
+      required:
+        - enabled
+        - month
+        - status
+        - reason
+        - recipients
+        - sent
+        - duplicate
+        - optedOut
+        - suppressed
+        - capped
+        - failed
     OperatorProvisionedAccounts:
       type: object
       properties:
@@ -24723,11 +24995,14 @@ components:
           $ref: "#/components/schemas/OfferMail"
         pilotEnd:
           $ref: "#/components/schemas/OfferMail"
+        productNews:
+          $ref: "#/components/schemas/OfferMail"
       required:
         - accountantNotices
         - periodNotices
         - dailyCheckin
         - pilotEnd
+        - productNews
     MailCategoryState:
       type: object
       properties:
@@ -24738,6 +25013,7 @@ components:
             - periodNotices
             - dailyCheckin
             - pilotEnd
+            - productNews
         on:
           type: boolean
       required:
@@ -24753,6 +25029,7 @@ components:
             - periodNotices
             - dailyCheckin
             - pilotEnd
+            - productNews
         on:
           type: boolean
       required:
@@ -24773,6 +25050,7 @@ components:
             - periodNotices
             - dailyCheckin
             - pilotEnd
+            - productNews
         on:
           type: boolean
       required:
@@ -51435,6 +51713,186 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/product-news:
+    get:
+      tags:
+        - Operator
+      summary: The monthly product-news issues with their preview per language (MUT-1233)
+      description: "Newest month first. `enabled` is PRODUCT_NEWS_MAIL: while false a Send sends nothing. `preview` is what each language’s mail will say. Additive since MUT-1233."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The issues
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductNewsList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/product-news/{month}:
+    put:
+      tags:
+        - Operator
+      summary: "Save the month’s draft: a subject and a Markdown body per language (MUT-1233)"
+      description: Creates the month’s issue or replaces its text. An approved issue that is edited goes back to draft (what is sent is what was approved). A sent issue answers 409 PRODUCT_NEWS_SENT. Needs the operator step-up.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+            example: 2026-12
+            description: The issue’s month, YYYY-MM.
+          required: true
+          description: The issue’s month, YYYY-MM.
+          name: month
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductNewsDraftRequest"
+      responses:
+        "200":
+          description: The issue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductNewsIssue"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST or RECENT_SIGN_IN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PRODUCT_NEWS_SENT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/product-news/{month}/approve:
+    post:
+      tags:
+        - Operator
+      summary: Approve the month’s draft for sending (MUT-1233)
+      description: Needs a subject and a body in Arabic and in English (Hebrew optional, but not half written); otherwise 422 PRODUCT_NEWS_INCOMPLETE. Idempotent. Records who and when. Needs the operator step-up.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+            example: 2026-12
+            description: The issue’s month, YYYY-MM.
+          required: true
+          description: The issue’s month, YYYY-MM.
+          name: month
+          in: path
+      responses:
+        "200":
+          description: The issue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductNewsIssue"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST or RECENT_SIGN_IN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no draft for that month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: PRODUCT_NEWS_INCOMPLETE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/product-news/{month}/send:
+    post:
+      tags:
+        - Operator
+      summary: Send the month’s approved issue to everyone who has not turned Product news off (MUT-1233)
+      description: "The same run as POST /jobs/v1/product-news/send, for one month. Sends nothing (`status: skipped`, with a `reason`) unless PRODUCT_NEWS_MAIL is on, the month has a draft, that draft is approved and it was not already sent; a second Send is a no-op. Counts only. `incomplete`: the day’s mail cap, a failure or the time budget stopped it; Send again to continue (nobody gets it twice). Needs the operator step-up."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+            example: 2026-12
+            description: The issue’s month, YYYY-MM.
+          required: true
+          description: The issue’s month, YYYY-MM.
+          name: month
+          in: path
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductNewsRun"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST or RECENT_SIGN_IN_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/accounts/{userId}/accountant-provisioning:
     get:
       tags:
@@ -52123,6 +52581,39 @@ paths:
                 $ref: "#/components/schemas/MomentsLearnRun"
         "401":
           description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/product-news/send:
+    post:
+      tags:
+        - Operator
+      summary: Send the month’s approved product-news issue (job token, MUT-1233)
+      description: 'Body `{ month?: "YYYY-MM" }`, default the current month in Asia/Jerusalem. Mails every active account that has not turned Product news off, including accounts never opened, in their language (Arabic when they have none; Hebrew only behind PRODUCT_NEWS_HEBREW), through the mailer’s caps. Idempotent per month: a second call is a no-op. Does nothing while PRODUCT_NEWS_MAIL is off or when the month has no approved draft. Counts only.'
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductNewsRun"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
           content:
             application/json:
               schema:
@@ -53487,7 +53978,7 @@ paths:
       tags:
         - Sessions
       summary: Which reminder mail categories reach you (MUT-615)
-      description: "Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
+      description: "Since 1.248.0. Accountant notices, period notices, the daily check-in mail, the pilot-end series and (MUT-1233) the monthly product news; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile."
       security:
         - session: []
         - deviceSession: []
@@ -53610,6 +54101,7 @@ paths:
               - period-notices
               - daily-checkin
               - pilot-end
+              - product-news
           required: true
           name: mail
           in: query

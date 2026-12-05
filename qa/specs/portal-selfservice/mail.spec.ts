@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { address, chooseSignupPath, liveState, mailTo, passReceiptTour, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseSignupPath, liveState, mailTo, newsMonth, passReceiptTour, runNewsJob, seedApprovedNews, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -70,6 +70,21 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
     // MUT-788: a signup link opens on the choice, and the password screen follows it
     await chooseSignupPath(page, 'ar', 'private');
     await expect(page.getByRole('heading', { level: 1, name: 'أكمل إنشاء حسابك' })).toBeVisible();
+  });
+
+  await step('Open a product-news mail sample: the advertisement label, the sender line, an unsubscribe link, no action button', async () => {
+    // MUT-1233: the same frame carries the monthly product news. The signup above made this address; the job reaches it.
+    const month = newsMonth();
+    seedApprovedNews(month, { ar: 'قراءة الإيصالات تلقائيًا', en: 'Receipts read themselves' }, { ar: '## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.', en: '## This month\n\nPhotograph a receipt and the details fill in.' });
+    const run = await runNewsJob(month);
+    expect(run.status).toBe('sent');
+    const news = await mailTo(email, 'product-news');
+    expect(news.subject.startsWith('פרסומת')).toBe(true);
+    await page.setContent(news.html, { waitUntil: 'load' });
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByText('Narabnd Studio Ltd')).toBeVisible();
+    await expect(page.getByRole('link', { name: /ألغِ الاشتراك/ })).toHaveAttribute('href', /\/mail-off\?mail=product-news#/);
+    await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
   });
 });
 

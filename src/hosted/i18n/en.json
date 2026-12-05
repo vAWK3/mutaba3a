@@ -2353,7 +2353,8 @@
         "usage": "Usage",
         "partners": "Partners",
         "pilotEnding": "Pilot ending",
-        "moments": "Moments"
+        "moments": "Moments",
+        "productNews": "Product news"
       },
       "moments": {
         "listLabel": "Moments",
@@ -2918,6 +2919,61 @@
         "approved": "Approved",
         "declined": "Declined",
         "waiting": "Waiting"
+      },
+      "productNews": {
+        "listLabel": "Issues",
+        "empty": "No issues",
+        "new": "New issue",
+        "drawerTitle": "Product news",
+        "month": "Month",
+        "subject": "Subject",
+        "body": "Text",
+        "features": "Features covered",
+        "feature": {
+          "scan": "Receipt scan",
+          "bankTexts": "Bank texts",
+          "portal": "Web portal"
+        },
+        "locale": {
+          "ar": "Arabic",
+          "en": "English",
+          "he": "Hebrew"
+        },
+        "status": {
+          "DRAFT": "Draft",
+          "APPROVED": "Approved",
+          "SENT": "Sent"
+        },
+        "problem": {
+          "month": "Month missing",
+          "ar": "Arabic missing",
+          "en": "English missing",
+          "he": "Hebrew incomplete"
+        },
+        "previewLabel": "Preview",
+        "noText": "No text",
+        "off": "Sending is off",
+        "approve": "Approve",
+        "approveConfirm": "Approve {month}?",
+        "approvePasskey": "Approve with passkey",
+        "send": "Send",
+        "sendConfirm": "Send {month} to everyone?",
+        "sendPasskey": "Send with passkey",
+        "approvedLine": "{name} · {date}",
+        "sentLine": "{date} · {count}",
+        "incomplete": "Arabic and English are required",
+        "alreadySent": "Already sent",
+        "result": {
+          "sent": "Sent to {count}",
+          "incomplete": "Stopped, send again to continue",
+          "flag-off": "Sending is off",
+          "no-issue": "No issue",
+          "not-approved": "Not approved",
+          "already-sent": "Already sent",
+          "mailer-off": "Mail is off",
+          "bad-month": "Invalid month",
+          "none": "Nothing sent"
+        }
       }
     },
     "welcome": {
@@ -5303,8 +5359,10 @@
         "periodNotices": "Periods",
         "monthlySummary": "Monthly summary",
         "dailyCheckin": "Daily check-in",
-        "pilotEnd": "Pilot ending"
+        "pilotEnd": "Pilot ending",
+        "productNews": "Product news"
       },
+      "productNewsSub": "Once a month",
       "unsubscribed": "Unsubscribed",
       "turnBackOn": "Turn back on",
       "footer": "Stop these emails",

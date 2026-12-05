@@ -115,7 +115,14 @@ that waits for Home never blocks the passkey card behind it.
 - **Job.** `POST /jobs/v1/moments/learn` (job token; Cloud Scheduler `mutaba3a-moments-learn`, daily 04:40 Asia/Jerusalem): the stalest profiles first, 500 per batch, up to 40 batches a run; a profile is fresh for 20 hours. A profile older than 7 days reads as none. With `MOMENTS_LEARNING` off, or the engine off, it answers `enabled: false` and writes nothing.
 - **Operator.** `GET /v1/operator/moments/person?email=`: rhythm, multiplier, best push hour, last computed, and `learning` (whether they apply). Operator > Moments has the lookup under the list.
 
+## The product news (MUT-1233, ADR-446)
+
+- **Catalog 1.4.0.** `newsHoldDays` (1 to 30; only a feature tip may carry it) is 5 on `tip.scan`, `tip.bank_texts` and `tip.portal`: after an issue that lists the feature (`features` on the issue, set in Operator > Product news) was sent, that feature's tip waits that many days (`moments/news-hold.ts`, read in `eligibility.ts`). The phone's copy `assets/moments/catalog.json` must be re-synced with the same file in the same release (`scripts/__tests__/moments-catalog.test.ts` pins the sha).
+- **Ledger.** The send writes one `sent` row per person, channel `email`, class `commercial`, moment `news.product` (not in the catalog), `clientEventId` `news:<month>:<userId>`. The budget counts only in-app shown and push sent, so email spends nothing.
+
 ## Flags
+
+`PRODUCT_NEWS_MAIL` (default off): off = Send mails nothing. `PRODUCT_NEWS_HEBREW` (default off): Hebrew readers get English until on. Neither is in Terraform yet.
 
 `MOMENTS_LADDER_OVERRIDE` (optional JSON, see the ladder). `MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on
 `/v1/me` has no `moments`, the ledger is still written. On: the arbiter chooses, legacy `GET /v1/me/prompts/next` honours

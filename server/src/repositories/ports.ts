@@ -2036,9 +2036,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -3715,6 +3715,8 @@ export interface LedgerStore {
   goalFacts: GoalFactsRepository;
   /** MUT-1230 (ADR-445): what the nightly job learned about each person's rhythm (`users.momentProfile`). */
   momentProfiles: MomentProfileRepository;
+  /** MUT-1233: the monthly product-news issues (operator and the send job; never a person's request). */
+  productNews: ProductNewsRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -4919,6 +4921,55 @@ export interface MomentProfileRepository {
   dueForLearning(input: { staleBefore: Date; activeSince: Date; limit: number }): Promise<string[]>;
   /** Stores each profile with its `computedAt`. Unknown people are skipped. Returns how many were written. */
   save(entries: ReadonlyArray<{ userId: string; profile: Record<string, unknown>; computedAt: Date }>): Promise<number>;
+}
+
+/** MUT-1233 (epic MUT-1222): one issue of the monthly product-news email. */
+export type ProductNewsStatus = 'DRAFT' | 'APPROVED' | 'SENT';
+export interface ProductNewsIssueRecord {
+  id: string;
+  /** "YYYY-MM", unique. */
+  month: string;
+  status: ProductNewsStatus;
+  /** Plain text per locale; a locale left empty is not sent (Hebrew falls back to English). */
+  subject: Record<UserLocale, string>;
+  /** Markdown (the safe subset of `email/product-news.ts`) per locale. */
+  body: Record<UserLocale, string>;
+  /** Feature-ladder ids (`scan`, `bankTexts`, `portal`) the issue covers: their discovery tips wait `newsHoldDays` after `sentAt`. */
+  features: string[];
+  approvedBy: string | null;
+  approvedAt: Date | null;
+  sentAt: Date | null;
+  recipients: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One person the product-news run looks at: an ACTIVE account, with whether they turned the category off. */
+export interface ProductNewsRecipient {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  optedOut: boolean;
+}
+
+/** MUT-1233: the monthly product-news issues, and who they go to. */
+export interface ProductNewsRepository {
+  /** Every issue, newest month first. */
+  list(): Promise<ProductNewsIssueRecord[]>;
+  get(month: string): Promise<ProductNewsIssueRecord | null>;
+  /**
+   * Creates the month's DRAFT, or replaces the text of a DRAFT or APPROVED one (an edited APPROVED issue goes back to DRAFT and
+   * its approval is cleared: what is sent is what was approved). A SENT issue is never changed: `saved` false.
+   */
+  saveDraft(input: { month: string; subject: Record<UserLocale, string>; body: Record<UserLocale, string>; features: readonly string[]; at: Date }): Promise<{ issue: ProductNewsIssueRecord; saved: boolean }>;
+  /** DRAFT → APPROVED with who and when; `changed` false when it already was (or is SENT). Null for an unknown month. */
+  approve(month: string, by: string, at: Date): Promise<{ issue: ProductNewsIssueRecord; changed: boolean } | null>;
+  /** APPROVED → SENT, once: stamps `sentAt` and the recipient count; `changed` false when it was not APPROVED. Null for an unknown month. */
+  markSent(month: string, at: Date, recipients: number): Promise<{ issue: ProductNewsIssueRecord; changed: boolean } | null>;
+  /** SENT issues with `sentAt` after `since`, newest first (the discovery hold reads these). */
+  sentSince(since: Date): Promise<ProductNewsIssueRecord[]>;
+  /** ACTIVE accounts not closing, keyset by user id (after `after`), at most `limit`: every registered person, never-opened ones too. */
+  recipientsPage(input: { after: string | null; limit: number }): Promise<ProductNewsRecipient[]>;
 }
 
 export interface MomentAggregateRecord {

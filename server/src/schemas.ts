@@ -1,5 +1,7 @@
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
+import { NEWS_BODY_MAX, NEWS_SUBJECT_MAX } from './email/product-news.js';
+import { FEATURE_PROMPT_IDS } from './prompts/feature-catalog.js';
 import { readPhone } from './phone.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
@@ -1331,8 +1333,8 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd']);
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews']);
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
 export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
@@ -7144,6 +7146,61 @@ export const OperatorUsageExportQuerySchema = z.object({
   from: UsageDayQuery('from'),
   to: UsageDayQuery('to'),
 });
+
+// ---- MUT-1233: the monthly product-news email ------------------------------------
+
+const NewsMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).openapi({ example: '2026-12', description: 'The issue’s month, YYYY-MM.' });
+const NewsTextsSchema = (max: number) => z.object({ ar: z.string().max(max), en: z.string().max(max), he: z.string().max(max) }).strict();
+export const ProductNewsMonthParamSchema = z.object({ month: NewsMonthSchema.openapi({ param: { name: 'month', in: 'path' } }) });
+export const ProductNewsDraftRequestSchema = z
+  .object({
+    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds «פרסומת:» and the month.' }),
+    body: NewsTextsSchema(NEWS_BODY_MAX).openapi({ description: 'Markdown per language: headings, paragraphs, bullets, bold, links. Nothing else is rendered.' }),
+    features: z.array(z.enum(FEATURE_PROMPT_IDS)).max(FEATURE_PROMPT_IDS.length).openapi({ description: 'Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent.' }),
+  })
+  .strict()
+  .openapi('ProductNewsDraftRequest');
+const NewsPreviewSchema = z.object({ subject: z.string(), headline: z.string(), paragraphs: z.array(z.string()) });
+export const ProductNewsIssueSchema = z
+  .object({
+    month: z.string(),
+    status: z.enum(['DRAFT', 'APPROVED', 'SENT']),
+    subject: NewsTextsSchema(NEWS_SUBJECT_MAX),
+    body: NewsTextsSchema(NEWS_BODY_MAX),
+    features: z.array(z.string()),
+    approvedBy: z.string().nullable(),
+    approvedAt: z.string().nullable(),
+    sentAt: z.string().nullable(),
+    recipients: z.number().int().nullable(),
+    updatedAt: z.string(),
+    preview: z.object({ ar: NewsPreviewSchema.nullable(), en: NewsPreviewSchema.nullable(), he: NewsPreviewSchema.nullable() }).openapi({ description: 'What each language’s mail says (subject as sent, headline, paragraphs as text); null when that language is empty.' }),
+    problems: z.array(z.enum(['month', 'ar', 'en', 'he'])).openapi({ description: 'What stops Approve: the languages whose subject or body is missing (Hebrew only when half written).' }),
+  })
+  .openapi('ProductNewsIssue');
+export const ProductNewsListSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'PRODUCT_NEWS_MAIL: false = Send sends nothing.' }),
+    hebrew: z.boolean().openapi({ description: 'PRODUCT_NEWS_HEBREW: Hebrew readers get the Hebrew text only while on.' }),
+    stepUpUntil: z.string().nullable(),
+    issues: z.array(ProductNewsIssueSchema),
+  })
+  .openapi('ProductNewsList');
+export const ProductNewsRunSchema = z
+  .object({
+    enabled: z.boolean(),
+    month: z.string(),
+    status: z.enum(['sent', 'incomplete', 'skipped']),
+    reason: z.enum(['flag-off', 'no-issue', 'not-approved', 'already-sent', 'mailer-off', 'bad-month']).nullable().openapi({ description: 'Why nothing was sent, for `skipped`.' }),
+    recipients: z.number().int().openapi({ description: 'People reached for this month so far (sent now or on an earlier run).' }),
+    sent: z.number().int(),
+    duplicate: z.number().int().openapi({ description: 'Already sent on an earlier run.' }),
+    optedOut: z.number().int(),
+    suppressed: z.number().int(),
+    capped: z.number().int(),
+    failed: z.number().int(),
+  })
+  .openapi('ProductNewsRun');
+export const ProductNewsJobRequestSchema = z.object({ month: NewsMonthSchema.optional() }).strict().openapi('ProductNewsJobRequest');
 
 export const MomentsLearnRunSchema = z
   .object({

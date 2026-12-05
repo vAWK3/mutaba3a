@@ -18,6 +18,7 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryMoments } from './memory-moments.js';
+import { MemoryProductNews } from './memory-product-news.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
@@ -6142,6 +6143,8 @@ export class MemoryLedgerStore implements LedgerStore {
   };
   /** MUT-1230 (ADR-445): the learned profile per person and when it was computed, with the job's batch pick. */
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
+  /** MUT-1233: the monthly product-news issues. */
+  readonly productNews = new MemoryProductNews(() => this.people.values());
   readonly momentProfiles: MomentProfileRepository = {
     of: async (userId) => {
       const stored = this.momentProfileMap.get(userId);

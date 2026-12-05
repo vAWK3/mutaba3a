@@ -2417,7 +2417,8 @@
         "usage": "שימוש",
         "partners": "שותפים",
         "pilotEnding": "פיילוטים שמסתיימים",
-        "moments": "רגעים"
+        "moments": "רגעים",
+        "productNews": "חדשות המוצר"
       },
       "moments": {
         "listLabel": "רגעים",
@@ -2987,6 +2988,61 @@
         "approved": "אושר",
         "declined": "נדחה",
         "waiting": "ממתין לבדיקה"
+      },
+      "productNews": {
+        "listLabel": "גיליונות",
+        "empty": "אין גיליונות",
+        "new": "גיליון חדש",
+        "drawerTitle": "חדשות המוצר",
+        "month": "חודש",
+        "subject": "נושא",
+        "body": "טקסט",
+        "features": "תכונות שהוזכרו",
+        "feature": {
+          "scan": "סריקת קבלות",
+          "bankTexts": "הודעות בנק",
+          "portal": "פורטל אינטרנט"
+        },
+        "locale": {
+          "ar": "ערבית",
+          "en": "אנגלית",
+          "he": "עברית"
+        },
+        "status": {
+          "DRAFT": "טיוטה",
+          "APPROVED": "אושר",
+          "SENT": "נשלח"
+        },
+        "problem": {
+          "month": "חסר חודש",
+          "ar": "חסרה ערבית",
+          "en": "חסרה אנגלית",
+          "he": "עברית לא שלמה"
+        },
+        "previewLabel": "תצוגה מקדימה",
+        "noText": "אין טקסט",
+        "off": "השליחה כבויה",
+        "approve": "אישור",
+        "approveConfirm": "לאשר את {month}?",
+        "approvePasskey": "אישור עם מפתח גישה",
+        "send": "שליחה",
+        "sendConfirm": "לשלוח את {month} לכולם?",
+        "sendPasskey": "שליחה עם מפתח גישה",
+        "approvedLine": "{name} · {date}",
+        "sentLine": "{date} · {count}",
+        "incomplete": "נדרשות ערבית ואנגלית",
+        "alreadySent": "כבר נשלח",
+        "result": {
+          "sent": "נשלח אל {count}",
+          "incomplete": "נעצר, שלחו שוב כדי להמשיך",
+          "flag-off": "השליחה כבויה",
+          "no-issue": "אין גיליון",
+          "not-approved": "לא אושר",
+          "already-sent": "כבר נשלח",
+          "mailer-off": "הדואר כבוי",
+          "bad-month": "חודש לא תקין",
+          "none": "לא נשלח דבר"
+        }
       }
     },
     "welcome": {
@@ -5459,8 +5515,10 @@
         "periodNotices": "תקופות",
         "monthlySummary": "סיכום חודשי",
         "dailyCheckin": "שאלה יומית",
-        "pilotEnd": "סיום הפיילוט"
+        "pilotEnd": "סיום הפיילוט",
+        "productNews": "חדשות המוצר"
       },
+      "productNewsSub": "פעם בחודש",
       "unsubscribed": "הוסר מהרשימה",
       "turnBackOn": "הפעלה מחדש",
       "footer": "הפסקת הודעות הדוא״ל האלה",
