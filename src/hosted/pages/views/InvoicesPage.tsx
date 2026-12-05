@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
@@ -8,9 +8,11 @@ import { Scene } from '../../components/Scene';
 import { SectionTabs } from '../../components/SectionTabs';
 import { Button } from '../../../components/ui/Button';
 import { InvoiceDropStrip } from '../../components/invoices/InvoiceDropStrip';
+import { InvoiceReviewDrawer } from '../../components/invoices/InvoiceReviewDrawer';
 import { InvoiceSheet } from '../../components/invoices/InvoiceSheet';
 import { InvoiceUploadList } from '../../components/invoices/InvoiceUploadList';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
+import type { IncomeInvoice, IncomeInvoiceDailyGroup } from '../../api/client';
 import type { InvoicesPageSearch } from '../../data/filters';
 import { incomeInvoicesKey, isInboxOff, useIncomeInvoiceList, useInvoiceInboxAvailability, type InvoiceView } from '../../data/incomeInvoiceQueries';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
@@ -63,6 +65,7 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
   const files = useInvoiceFiles(profile.id);
   const canDrop = writable && view === 'to-review';
   const receiptsLibrary = useReceiptsAvailability(profile.id).availability === 'on';
+  const queue = useMemo(() => reviewQueue(list.list), [list.list]);
 
   useEffect(() => {
     // The switch turned off mid-session (or the profile lost the inbox): the counts say so, and the tab goes.
@@ -130,6 +133,22 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
           }
         />
       ) : null}
+      {search.invoice && (
+        <InvoiceReviewDrawer
+          id={search.invoice}
+          initial={list.list?.items.find((item) => item.id === search.invoice)}
+          queue={queue}
+          onNavigate={(id) => setSearch({ ...search, invoice: id })}
+          onClose={() => setSearch({ ...search, invoice: undefined })}
+        />
+      )}
     </div>
   );
+}
+
+/** The drawer's pager: the view's invoices in the sheet's order, a day's walk-ins left to their total row. */
+function reviewQueue(list: { items: IncomeInvoice[]; dailyGroups: IncomeInvoiceDailyGroup[] } | undefined): { id: string }[] {
+  if (!list) return [];
+  const days = new Set(list.dailyGroups.map((g) => g.key));
+  return list.items.filter((item) => !(item.dailyGroup && days.has(item.dailyGroup)));
 }

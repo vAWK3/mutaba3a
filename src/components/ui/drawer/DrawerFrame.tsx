@@ -10,6 +10,8 @@ export interface DrawerFrameProps {
   children: ReactNode;
   footer?: ReactNode;
   closeLabel: string;
+  /** MUT-509: an extra class on the panel, e.g. the portal's wide drawer, which sets `--drawer-width`. */
+  className?: string;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface DrawerFrameProps {
  * it at once, and callers unmount the drawer whenever they like. The exit
  * plays after the drawer has gone.
  */
-export function DrawerFrame({ title, icon, onClose, children, footer, closeLabel }: DrawerFrameProps) {
+export function DrawerFrame({ title, icon, onClose, children, footer, closeLabel, className }: DrawerFrameProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -43,7 +45,7 @@ export function DrawerFrame({ title, icon, onClose, children, footer, closeLabel
       <div ref={overlayRef} className="drawer-overlay" onClick={onClose} />
       <div
         ref={panelRef}
-        className="drawer"
+        className={className ? `drawer ${className}` : 'drawer'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

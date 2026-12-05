@@ -5,6 +5,7 @@ import type { HostedProfile, IncomeInvoice, IncomeInvoiceDailyGroup } from '../.
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { invoiceItem, uxSample } from '../../data/__tests__/invoiceInbox.fixtures';
 import { stubXhrViaFetch } from '../../__tests__/xhr';
+import { C1, CUSTOMERS, page, receivable } from './fixtures';
 
 /** MUT-509: Income › Invoices: the tab, the page, the sheet, the drawer and Approve checked. */
 
@@ -262,5 +263,102 @@ describe('the sheet (AC3, AC4)', () => {
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
     within(rowOf(table, '4000')).getByRole('button', { name: /4000/ }).focus();
     expect(await screen.findByText('The file is no longer available')).toBeInTheDocument();
+  });
+});
+
+const approved = (id: string, extra: object = {}) => ({ id, status: 'approved', reason: null, outcome: { action: 'add', receivableId: 'rcv-new' }, entry: { kind: 'OWED', id: 'rcv-new' }, differenceMinor: null, outstandingMinor: null, ...extra });
+const refused = (id: string, reason: string, details: object = {}) => ({ id, status: 'refused', reason, outcome: null, entry: null, differenceMinor: null, outstandingMinor: null, details });
+
+function reviewWorld(approve: Handler = ({ body }) => ok({ results: (body as { items: { id: string }[] }).items.map((i) => approved(i.id)), approved: 1 }), routes: Record<string, Handler> = {}): InboxWorld {
+  const { items } = uxSample();
+  return {
+    routes: {
+      'GET /v1/customers': () => ok(page(CUSTOMERS)),
+      ...Object.fromEntries(items.map((item) => [`GET /v1/income-invoices/${item.id}`, () => ok(item)])),
+      ...Object.fromEntries(items.map((item) => [`GET /v1/income-invoices/${item.id}/file`, () => ok({ url: `https://storage.googleapis.com/qa-bucket/${item.id}`, expiresAt: '2099-01-01T00:00:00Z' })])),
+      'GET /v1/receivables/rcv-1': () => ok(receivable('rcv-1', C1, 'p', '1180.00', 'OPEN')),
+      'POST /v1/income-invoices/approve': approve,
+      ...routes,
+    },
+  };
+}
+
+async function dialog(name = 'Invoice issued elsewhere') {
+  // The drawer opens at once and fills when the invoice is read: wait for the original, then take that drawer.
+  return waitFor(() => {
+    const drawer = screen.getByRole('dialog', { name });
+    within(drawer).getByRole('figure');
+    return drawer;
+  });
+}
+const approveBody = (api: ReturnType<typeof inboxPortal>['api']) => api.calls.filter((c) => c.url.pathname === '/v1/income-invoices/approve').map((c) => c.body);
+
+describe('the review drawer (AC5, AC6)', () => {
+  it('opens beside the original with the fields as read, and Approve and next adds it and moves on', async () => {
+    const { user, api, router } = inboxPortal(`${INVOICES}?invoice=c-3383`, reviewWorld());
+    const drawer = await dialog();
+    expect(drawer).toHaveClass('hp-drawer-wide');
+    expect(within(drawer).getByText('3 of 5')).toBeInTheDocument();
+    expect(await within(drawer).findByTitle('Preview of 3383.pdf')).toBeInTheDocument();
+    expect(within(drawer).getByRole('tab', { name: 'Owed' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(drawer).getByLabelText('Invoice number')).toHaveValue('3383');
+    expect(within(drawer).getByLabelText('Total')).toHaveValue('1180.00');
+    expect(within(drawer).getAllByText('From the invoice').length).toBeGreaterThan(0);
+    expect(within(drawer).getByLabelText('Client')).toHaveValue('Sahar Bakery');
+    expect(within(drawer).getByText('New')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Approve and next' }));
+    await waitFor(() => expect(approveBody(api)).toEqual([{ items: [{ id: 'c-3383', action: 'add' }] }]));
+    expect(await screen.findByText('Added as Owed')).toBeInTheDocument();
+    await waitFor(() => expect(locationOf(router)).toBe(`${INVOICES}?invoice=d-3375`));
+  });
+
+  it('attaches to the matched Owed, sending what was corrected', async () => {
+    const { user, api } = inboxPortal(`${INVOICES}?invoice=a-3381`, reviewWorld());
+    const drawer = await dialog();
+    const matches = within(drawer).getByRole('radiogroup', { name: 'Matches' });
+    expect(await within(matches).findByRole('radio', { name: /Owed · Al-Quds Bakery · ₪1,170\.00/ })).toBeChecked();
+    const number = within(drawer).getByLabelText('Invoice number');
+    await user.clear(number);
+    await user.type(number, '3390');
+    await user.click(within(drawer).getByRole('button', { name: 'Attach and next' }));
+    await waitFor(() => expect(approveBody(api)).toEqual([{ items: [{ id: 'a-3381', action: 'attach', entryKind: 'OWED', entryId: 'rcv-1', fields: { number: '3390' } }] }]));
+  });
+
+  it('keeps the drawer open on a refusal and says why under the field', async () => {
+    const { user } = inboxPortal(`${INVOICES}?invoice=c-3383`, reviewWorld(() => ok({ results: [refused('c-3383', 'FIELD_MISSING', { field: 'documentDate' })], approved: 0 })));
+    const drawer = await dialog();
+    await user.click(within(drawer).getByRole('button', { name: 'Approve and next' }));
+    expect(await within(drawer).findByText('Fill this in.')).toBeInTheDocument();
+    expect(within(drawer).getByLabelText('Date')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('offers Move to Receipts for a bill to you, and moves it', async () => {
+    const { user, api } = inboxPortal(`${INVOICES}?invoice=e-bill`, reviewWorld(undefined, { 'POST /v1/income-invoices/e-bill/move-to-receipts': () => ok({ invoice: invoiceItem({ id: 'e-bill', status: 'MOVED' }), receiptId: 'r-9' }) }));
+    const drawer = await dialog('Supplier bill');
+    expect(within(drawer).getByText('A bill to you from Bezeq')).toBeInTheDocument();
+    expect(within(drawer).queryByLabelText('Invoice number')).toBeNull();
+    await user.click(within(drawer).getByRole('button', { name: 'Move to Receipts' }));
+    await waitFor(() => expect(api.count('POST /v1/income-invoices/e-bill/move-to-receipts')).toBe(1));
+    expect(await screen.findByText('Moved to Receipts')).toBeInTheDocument();
+  });
+
+  it('discards after an in-place confirm', async () => {
+    const { user, api } = inboxPortal(`${INVOICES}?invoice=d-3375`, reviewWorld(undefined, { 'POST /v1/income-invoices/d-3375/discard': () => ok(invoiceItem({ id: 'd-3375', status: 'DISCARDED' })) }));
+    const drawer = await dialog();
+    expect(within(drawer).getByText('Invoice 3375 is already here')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Discard' }));
+    expect(within(drawer).getByText('This invoice leaves the list.')).toBeInTheDocument();
+    const confirm = within(drawer).getAllByRole('button', { name: 'Discard' });
+    await user.click(confirm[confirm.length - 1]!);
+    await waitFor(() => expect(api.count('POST /v1/income-invoices/d-3375/discard')).toBe(1));
+  });
+
+  it('opens a registered invoice read-only with what became of it', async () => {
+    const done = invoiceItem({ id: 'ok-1', status: 'APPROVED', suggestion: null, outcome: { action: 'add', receivableId: 'rcv-9' } as never });
+    inboxPortal(`${INVOICES}?view=registered&invoice=ok-1`, { items: [done], routes: { 'GET /v1/income-invoices/ok-1': () => ok(done), 'GET /v1/income-invoices/ok-1/file': () => ok({ url: 'https://storage.googleapis.com/qa-bucket/ok', expiresAt: '2099-01-01T00:00:00Z' }) } });
+    const drawer = await dialog();
+    expect(within(drawer).getByText('Added as Owed')).toBeInTheDocument();
+    expect(within(drawer).getByRole('link', { name: 'Open entry' })).toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: 'Approve and next' })).toBeNull();
   });
 });

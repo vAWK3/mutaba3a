@@ -43,3 +43,14 @@
 @media (prefers-reduced-motion: reduce) {
   .hp-invoice-chevron { transition: none; }
 }
+
+/* The review drawer (§5.4): wide, original | form; the original stacks under 760 px (the receipt review grid) */
+.drawer.hp-drawer-wide { --drawer-width: 1040px; }
+.hp-invoice-pager { display: flex; gap: var(--space-2); align-items: center; justify-content: flex-end; margin-block-end: var(--space-2); color: var(--muted); font-size: var(--text-label); }
+.hp-invoice-form { display: flex; flex-direction: column; gap: var(--space-1); }
+.hp-invoice-label { display: block; margin-block-end: var(--space-1); font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-invoice-read-mark { margin: var(--space-0-5) 0 0; color: var(--muted); font-size: var(--text-caption, var(--text-label)); }
+.hp-invoice-new { min-height: 0; margin-block-start: var(--space-1); padding-block: var(--space-0-5); cursor: default; }
+.hp-invoice-footer { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; inline-size: 100%; }
+.hp-invoice-footer-end { display: inline-flex; gap: var(--space-2); }
+.hp-invoice-outcome { display: flex; flex-direction: column; gap: var(--space-2); }
