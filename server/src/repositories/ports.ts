@@ -3713,6 +3713,8 @@ export interface LedgerStore {
   moments: MomentsRepository;
   /** MUT-1232 (ADR-444): when a person did a thing the goals count (the nightly goals job; never a request path). */
   goalFacts: GoalFactsRepository;
+  /** MUT-1230 (ADR-445): what the nightly job learned about each person's rhythm (`users.momentProfile`). */
+  momentProfiles: MomentProfileRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
@@ -4902,6 +4904,21 @@ export interface MomentsRepository {
    * last 30 and 90 days (`tag`: a `goal` row's group, a `suppressed` row's reason, else empty).
    */
   aggregatesSince(since30: Date, since90: Date): Promise<MomentAggregateRecord[]>;
+  /** MUT-1230: these people's rows with `at` after `since`, oldest first (the learning job reads one batch of people at a time). */
+  rowsOfUsers(userIds: readonly string[], since: Date): Promise<MomentEventRecord[]>;
+}
+
+/** MUT-1230 (ADR-445): the learned profile as stored, plus the batch cursor of the nightly job. */
+export interface MomentProfileRepository {
+  /** The person's stored profile JSON (`users.momentProfile`) and when it was computed; nulls when never computed or an unknown person. */
+  of(userId: string): Promise<{ profile: unknown; computedAt: Date | null }>;
+  /**
+   * The next people to learn about: active accounts signed in since `activeSince` (or already holding a profile) whose profile
+   * was never computed or was computed before `staleBefore`, never-computed first, then oldest, at most `limit`.
+   */
+  dueForLearning(input: { staleBefore: Date; activeSince: Date; limit: number }): Promise<string[]>;
+  /** Stores each profile with its `computedAt`. Unknown people are skipped. Returns how many were written. */
+  save(entries: ReadonlyArray<{ userId: string; profile: Record<string, unknown>; computedAt: Date }>): Promise<number>;
 }
 
 export interface MomentAggregateRecord {

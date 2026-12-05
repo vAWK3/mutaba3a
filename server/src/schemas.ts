@@ -7145,6 +7145,15 @@ export const OperatorUsageExportQuerySchema = z.object({
   to: UsageDayQuery('to'),
 });
 
+export const MomentsLearnRunSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'MOMENTS_LEARNING (with the engine): false = nothing was computed.' }),
+    users: z.number().int().openapi({ description: 'Profiles written now.' }),
+    batches: z.number().int().openapi({ description: 'Batches of up to 500 people taken.' }),
+    more: z.boolean().openapi({ description: 'People were still due when the run reached its ceiling; the next run carries on.' }),
+  })
+  .openapi('MomentsLearnRun');
+
 export const MomentsGoalsRunSchema = z
   .object({
     cohorts: z.number().int().openapi({ description: 'People followed: shown a moment, or held out of it, in the last 90 days (one per person, moment and group).' }),
@@ -8366,6 +8375,26 @@ export const OperatorMomentsResponseSchema = z
     changes: z.array(z.object({ momentId: z.string(), enabled: z.boolean(), changedBy: z.string(), at: z.string().datetime() })).openapi({ description: 'The newest 50 switch changes, newest first.' }),
   })
   .openapi('OperatorMomentsResponse');
+
+export const OperatorMomentPersonQuerySchema = z.object({
+  email: z.string().trim().min(1).max(320).openapi({ param: { name: 'email', in: 'query' }, description: 'An exact address (normalised before the lookup).', example: 'person@example.com' }),
+});
+
+export const OperatorMomentPersonResponseSchema = z
+  .object({
+    account: z.object({ id: z.string().uuid(), email: z.string(), displayName: z.string() }).nullable().openapi({ description: 'The account with that exact address; null when there is none.' }),
+    learning: z.boolean().openapi({ description: 'MOMENTS_LEARNING (with the engine): while false the values below are not applied (multiplier 1).' }),
+    learned: z
+      .object({
+        rhythm: z.enum(['daily', 'batcher', 'unclear']),
+        multiplier: z.number().openapi({ description: '0.5 to 1.5.' }),
+        pushHour: z.number().int().min(0).max(23).nullable().openapi({ description: 'The local hour (Asia/Jerusalem) the person most often opens pushes; null under 3 opens.' }),
+        computedAt: z.string().datetime(),
+      })
+      .nullable()
+      .openapi({ description: 'The stored profile (MUT-1230); null when never computed.' }),
+  })
+  .openapi('OperatorMomentPerson');
 
 export const OperatorMomentSwitchRequestSchema = z.object({ enabled: z.boolean() }).strict().openapi('OperatorMomentSwitchRequest');
 export const OperatorMomentSwitchResponseSchema = z

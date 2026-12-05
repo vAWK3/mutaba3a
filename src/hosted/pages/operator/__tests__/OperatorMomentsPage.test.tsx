@@ -158,6 +158,54 @@ describe('Operator › Moments (MUT-1232)', () => {
   });
 });
 
+describe('Operator › Moments, one person (MUT-1230)', () => {
+  const learned = { rhythm: 'batcher' as const, multiplier: 0.8, pushHour: 9, computedAt: '2026-12-19T08:00:00.000Z' };
+  const person = (over: Partial<{ learning: boolean; learned: typeof learned | null; account: { id: string; email: string; displayName: string } | null }> = {}) => ({
+    account: { id: '00000000-0000-4000-8000-000000000001', email: 'sami@example.test', displayName: 'Sami' },
+    learning: true,
+    learned,
+    ...over,
+  });
+  const lookup = async (user: ReturnType<typeof portal>['user'], email: string) => {
+    await user.type(await screen.findByLabelText('Email'), `${email}{Enter}`);
+  };
+
+  it('AC3: shows the learned rhythm, multiplier, best push hour and when it was computed for the address asked', async () => {
+    const { user, api } = portal(list([moment()]), { 'GET /v1/operator/moments/person': () => ok(person()) });
+    await lookup(user, 'sami@example.test');
+    expect(await screen.findByText('Month-end')).toBeInTheDocument();
+    expect(screen.getByText('0.8')).toBeInTheDocument();
+    expect(screen.getByText('09:00')).toBeInTheDocument();
+    expect(screen.getByText('sami@example.test')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.url.pathname === '/v1/operator/moments/person')?.url.searchParams.get('email')).toBe('sami@example.test');
+    expect(screen.queryByText('Not applied')).not.toBeInTheDocument();
+  });
+
+  it('says so when learning is off, and shows dashes for a person with no profile yet', async () => {
+    const { user } = portal(list([moment()]), { 'GET /v1/operator/moments/person': () => ok(person({ learning: false, learned: null })) });
+    await lookup(user, 'sami@example.test');
+    expect(await screen.findByText('Not applied')).toBeInTheDocument();
+    expect(screen.queryByText('Month-end')).not.toBeInTheDocument();
+  });
+
+  it('says No account for an address with none', async () => {
+    const { user } = portal(list([moment()]), { 'GET /v1/operator/moments/person': () => ok(person({ account: null, learned: null })) });
+    await lookup(user, 'nobody@example.test');
+    expect(await screen.findByRole('heading', { name: 'No account' })).toBeInTheDocument();
+  });
+
+  it('reads nothing until an address is submitted', async () => {
+    const { api } = portal(list([moment()]));
+    await screen.findByLabelText('Email');
+    expect(api.calls.some((c) => c.url.pathname === '/v1/operator/moments/person')).toBe(false);
+  });
+
+  it('has the same words in English and Arabic', () => {
+    const person_ = (dict: unknown) => JSON.stringify((dict as { hosted: { operator: { moments: { person: Record<string, unknown> } } } }).hosted.operator.moments.person, (_k, v) => (typeof v === 'string' ? '' : v));
+    expect(person_(ar)).toEqual(person_(en));
+  });
+});
+
 describe('Operator › Moments words (MUT-1232)', () => {
   const keys = (dict: unknown) => Object.keys((dict as { hosted: { operator: { moments: Record<string, unknown> } } }).hosted.operator.moments).sort();
   it('has the same keys in English and Arabic, and a word for every class, surface and answer the server sends', () => {

@@ -252,10 +252,14 @@ describe('STORE_ACCESS', () => {
       // MUT-834: the operator's immediate handover (/admin/v1/organizations/{id}/handover).
       'memberships.handOver',
       'memberships.revoke',
+      // MUT-1230: the nightly learning job picks people and writes their profiles, on the unguarded store.
+      'momentProfiles.dueForLearning',
+      'momentProfiles.save',
       // MUT-1224: the operator's moment switches and counts, and the daily prune of the ledger.
       'moments.aggregatesSince',
       'moments.countsSince',
       'moments.prune',
+      'moments.rowsOfUsers',
       'moments.rowsSince',
       'moments.setSwitch',
       'moments.switchChanges',

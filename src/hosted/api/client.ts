@@ -388,6 +388,7 @@ export interface PartnerReportQuery {
 }
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
 export type OperatorMoments = Schemas['OperatorMomentsResponse'];
+export type OperatorMomentPerson = Schemas['OperatorMomentPerson'];
 export type OperatorMoment = Schemas['OperatorMoment'];
 export type OperatorMomentStats = Schemas['OperatorMomentStats'];
 export type OperatorPilotEnding = Schemas['OperatorPilotEnding'];
@@ -892,6 +893,7 @@ export const api = {
   /** MUT-1108: pilot testers whose pilot ends within 30 days or is in its grace. */
   /** MUT-1232: every catalog moment with its switch and its 30 and 90 day numbers. */
   operatorMoments: (signal?: AbortSignal) => request<OperatorMoments>('GET', '/v1/operator/moments', { signal }),
+  operatorMomentPerson: (email: string, signal?: AbortSignal) => request<OperatorMomentPerson>('GET', `/v1/operator/moments/person?email=${encodeURIComponent(email)}`, { signal }),
   /** MUT-1224: one moment on or off on every surface (idempotent; needs the operator step-up). */
   setOperatorMoment: (momentId: string, enabled: boolean) => request<Schemas['OperatorMomentSwitchResponse']>('PUT', `/v1/operator/moments/${encodeURIComponent(momentId)}`, { body: { enabled } }),
   operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),

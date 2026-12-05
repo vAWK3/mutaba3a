@@ -36099,6 +36099,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/moments/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One person’s learned moments profile: rhythm, budget multiplier, best push hour, last computed (MUT-1230)
+         * @description The exact address, normalised. `account` is null when there is none; `learned` is null when the nightly job has not computed a profile for them. The values are applied only while `learning` is true (MOMENTS_LEARNING with the engine); off, the multiplier is 1. Read-only; each read is logged with the operator and the person’s id. Additive since MUT-1230.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description An exact address (normalised before the lookup). */
+                    email: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorMomentPerson"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/moments/{momentId}": {
         parameters: {
             query?: never;
@@ -37186,6 +37264,63 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["MomentsGoalsRun"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/moments/learn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nightly: learn each person’s rhythm and moments budget multiplier (Cloud Scheduler, MUT-1230)
+         * @description Stores a profile (rhythm, multiplier, best push hour) for the people whose profile is missing or older than 20 hours, 500 at a time. Does nothing while MOMENTS_LEARNING is off. Idempotent.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What was written (or that learning is off) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MomentsLearnRun"];
                     };
                 };
                 /** @description JOB_UNAUTHORIZED */
@@ -53882,6 +54017,28 @@ export interface components {
             /** @description null under minPeople people, or when the goal is not comparable (no holdout counterpart). */
             holdoutGoalRate: number | null;
         };
+        OperatorMomentPerson: {
+            /** @description The account with that exact address; null when there is none. */
+            account: {
+                /** Format: uuid */
+                id: string;
+                email: string;
+                displayName: string;
+            } | null;
+            /** @description MOMENTS_LEARNING (with the engine): while false the values below are not applied (multiplier 1). */
+            learning: boolean;
+            /** @description The stored profile (MUT-1230); null when never computed. */
+            learned: {
+                /** @enum {string} */
+                rhythm: "daily" | "batcher" | "unclear";
+                /** @description 0.5 to 1.5. */
+                multiplier: number;
+                /** @description The local hour (Asia/Jerusalem) the person most often opens pushes; null under 3 opens. */
+                pushHour: number | null;
+                /** Format: date-time */
+                computedAt: string;
+            } | null;
+        };
         OperatorMomentSwitchResponse: {
             id: string;
             enabled: boolean;
@@ -54117,6 +54274,16 @@ export interface components {
             reached: number;
             /** @description Goal rows taken in now (the rest were already there). */
             written: number;
+        };
+        MomentsLearnRun: {
+            /** @description MOMENTS_LEARNING (with the engine): false = nothing was computed. */
+            enabled: boolean;
+            /** @description Profiles written now. */
+            users: number;
+            /** @description Batches of up to 500 people taken. */
+            batches: number;
+            /** @description People were still due when the run reached its ceiling; the next run carries on. */
+            more: boolean;
         };
         UnclaimedSweepSummary: {
             looked: number;

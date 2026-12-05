@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.302.0-mut1232
+  version: 1.303.0-mut1230
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -22164,6 +22164,60 @@ components:
         - holdoutPeople
         - holdoutGoalPeople
         - holdoutGoalRate
+    OperatorMomentPerson:
+      type: object
+      properties:
+        account:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            email:
+              type: string
+            displayName:
+              type: string
+          required:
+            - id
+            - email
+            - displayName
+          description: The account with that exact address; null when there is none.
+        learning:
+          type: boolean
+          description: "MOMENTS_LEARNING (with the engine): while false the values below are not applied (multiplier 1)."
+        learned:
+          type: object
+          nullable: true
+          properties:
+            rhythm:
+              type: string
+              enum:
+                - daily
+                - batcher
+                - unclear
+            multiplier:
+              type: number
+              description: 0.5 to 1.5.
+            pushHour:
+              type: integer
+              nullable: true
+              minimum: 0
+              maximum: 23
+              description: The local hour (Asia/Jerusalem) the person most often opens pushes; null under 3 opens.
+            computedAt:
+              type: string
+              format: date-time
+          required:
+            - rhythm
+            - multiplier
+            - pushHour
+            - computedAt
+          description: The stored profile (MUT-1230); null when never computed.
+      required:
+        - account
+        - learning
+        - learned
     OperatorMomentSwitchResponse:
       type: object
       properties:
@@ -22822,6 +22876,26 @@ components:
         - cohorts
         - reached
         - written
+    MomentsLearnRun:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: "MOMENTS_LEARNING (with the engine): false = nothing was computed."
+        users:
+          type: integer
+          description: Profiles written now.
+        batches:
+          type: integer
+          description: Batches of up to 500 people taken.
+        more:
+          type: boolean
+          description: People were still due when the run reached its ceiling; the next run carries on.
+      required:
+        - enabled
+        - users
+        - batches
+        - more
     UnclaimedSweepSummary:
       type: object
       properties:
@@ -51257,6 +51331,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/moments/person:
+    get:
+      tags:
+        - Operator
+      summary: "One person’s learned moments profile: rhythm, budget multiplier, best push hour, last computed (MUT-1230)"
+      description: The exact address, normalised. `account` is null when there is none; `learned` is null when the nightly job has not computed a profile for them. The values are applied only while `learning` is true (MOMENTS_LEARNING with the engine); off, the multiplier is 1. Read-only; each read is logged with the operator and the person’s id. Additive since MUT-1230.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 320
+            description: An exact address (normalised before the lookup).
+            example: person@example.com
+          required: true
+          description: An exact address (normalised before the lookup).
+          name: email
+          in: query
+      responses:
+        "200":
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMomentPerson"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/moments/{momentId}:
     put:
       tags:
@@ -51970,6 +52094,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MomentsGoalsRun"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/moments/learn:
+    post:
+      tags:
+        - Operator
+      summary: "Nightly: learn each person’s rhythm and moments budget multiplier (Cloud Scheduler, MUT-1230)"
+      description: Stores a profile (rhythm, multiplier, best push hour) for the people whose profile is missing or older than 20 hours, 500 at a time. Does nothing while MOMENTS_LEARNING is off. Idempotent.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: What was written (or that learning is off)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MomentsLearnRun"
         "401":
           description: JOB_UNAUTHORIZED
           content:

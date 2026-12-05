@@ -34,6 +34,7 @@ import {
   partnerTermsAdmin,
   setPartnerTermsState,
   momentsNext,
+  seedMomentProfile,
   seedMomentRows,
   type SeededMomentRow,
 } from '../../support/selfService';
@@ -1239,5 +1240,37 @@ test('Switching a moment off in its row acts at once: the row reads off, and GET
     await momentRow(page, MOMENT).getByRole('switch').click();
     await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
     expect((await momentsNext(cookie)).off).not.toContain(MOMENT);
+  });
+});
+
+/**
+ * MUT-1230 (epic MUT-1222, ADR-445): the learned values for one person in Operator › Moments. The profile is stored as the
+ * nightly job writes it (the QA API runs with MOMENTS_LEARNING off, so the job itself does nothing there, and the console
+ * says the values are not applied). The budget and rhythm arithmetic is the server's unit and route tests.
+ */
+test('Operator › Moments shows one person’s learned rhythm, multiplier, best push hour and last computed, and says No account for an unknown address', { tag: '@portal-selfservice.operator.moments-person' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const email = address('moments-learned');
+  const account = await operatorAccount(email, 'en');
+  seedMomentProfile(account.id, { rhythm: 'batcher', multiplier: 0.8, pushHour: 9 });
+  await step('Open Operator › Moments and type the person’s address', async () => {
+    await page.goto('/operator/moments');
+    await expect(page.getByRole('link', { name: 'Moments' })).toHaveAttribute('aria-current', 'page');
+    await page.getByLabel('Email').fill(email);
+    await page.getByRole('button', { name: 'Find' }).click();
+  });
+  await step('The rhythm, multiplier, best push hour and last computed read as stored, and learning reads not applied', async () => {
+    const person = page.locator('[data-person-lookup]');
+    await expect(person).toContainText('Month-end');
+    await expect(person).toContainText('0.8');
+    await expect(person).toContainText('09:00');
+    await expect(person.getByText('Computed')).toBeVisible();
+    await expect(person.getByText('Not applied')).toBeVisible();
+  });
+  await step('An address with no account reads No account', async () => {
+    await page.getByLabel('Email').fill(address('moments-nobody'));
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.getByRole('heading', { name: 'No account' })).toBeVisible();
   });
 });

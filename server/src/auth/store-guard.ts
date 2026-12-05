@@ -210,9 +210,13 @@ export const STORE_ACCESS: StoreAccess = {
     prune: 'operator',
     rowsSince: 'operator',
     aggregatesSince: 'operator',
+    rowsOfUsers: 'operator',
   },
   // MUT-1232 (ADR-444): the goals job reads when people did things, across people: the job's, on the unguarded store.
   goalFacts: { times: 'operator' },
+  // MUT-1230 (ADR-445): the arbiter reads the person's own learned profile; the nightly job picks people and writes profiles
+  // across people (the job's, on the unguarded store).
+  momentProfiles: { of: 'sessionOnly', dueForLearning: 'operator', save: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {

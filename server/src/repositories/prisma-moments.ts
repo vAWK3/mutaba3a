@@ -121,6 +121,8 @@ export function prismaMoments(db: () => PrismaClient): MomentsRepository {
 
     rowsSince: async (since, kinds) => (await db().momentEvent.findMany({ where: { at: { gt: since }, kind: { in: [...kinds] } }, orderBy: { at: 'asc' } })).map(toRecord),
 
+    rowsOfUsers: async (userIds, since) => (userIds.length === 0 ? [] : (await db().momentEvent.findMany({ where: { userId: { in: [...userIds] }, at: { gt: since } }, orderBy: { at: 'asc' } })).map(toRecord)),
+
     // One GROUP BY over the ledger for both windows (the 30-day figures are FILTERs of the 90-day scan).
     aggregatesSince: async (since30, since90) =>
       (

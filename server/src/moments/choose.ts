@@ -1,5 +1,6 @@
 import { allowanceOf, budgetLeft, classRefusal, type BudgetEvent, type BudgetState, type ClassRefusal, type MomentsBudgetConfig, type TipsLevel } from './budget.js';
 import { CLASS_RANK, MOMENTS_CATALOG, type MomentEntry, type MomentsCatalog } from './catalog.js';
+import { rhythmAllows, type Rhythm } from './learn.js';
 
 /**
  * MUT-1224 (ADR-441, ADR-442): the arbiter, pure. Given the moments that are eligible now (`eligibility.ts` has dropped
@@ -41,6 +42,8 @@ export interface ChooseInput {
   holdout?: boolean;
   /** MUT-1230's learned multiplier; 1 until then. */
   multiplier?: number;
+  /** MUT-1230's learned rhythm: a month-end batcher is shown discovery moments in the last 5 days of the month only. Null = not shaped. */
+  rhythm?: Rhythm | null;
   catalog?: MomentsCatalog;
 }
 
@@ -51,7 +54,7 @@ export interface ChooseResult {
   budget: BudgetState;
   allowance: { inApp: number; push: number; validUntil: string };
   /** Why each skipped candidate was skipped, for the logs and the tests. */
-  skipped: Array<{ id: string; reason: ClassRefusal | 'switched_off' | 'surface' | 'entry' | 'slot' | 'holdout' | 'expired' | 'not_interrupting' | 'excluded' }>;
+  skipped: Array<{ id: string; reason: ClassRefusal | 'switched_off' | 'surface' | 'entry' | 'slot' | 'holdout' | 'expired' | 'not_interrupting' | 'excluded' | 'rhythm' }>;
 }
 
 const DAY_MS = 86_400_000;
@@ -82,6 +85,7 @@ export function chooseMoment(input: ChooseInput): ChooseResult {
     else if (input.entry !== 'app' && !required) reason = 'entry';
     else if (input.slot === 'launch' && !required) reason = 'slot';
     else if (input.holdout && entry.class === 'discovery') reason = 'holdout';
+    else if (!rhythmAllows(entry, input.rhythm ?? null, input.now)) reason = 'rhythm';
     else if (entry.expiryDays !== undefined && input.now.getTime() - firstEligibleAt.getTime() > entry.expiryDays * DAY_MS) {
       reason = 'expired';
       expired.push(entry);

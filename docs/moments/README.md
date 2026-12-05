@@ -107,8 +107,17 @@ that waits for Home never blocks the passkey card behind it.
 - **Goal job.** `POST /jobs/v1/moments/goals` (job token; Cloud Scheduler `mutaba3a-moments-goals`, daily 04:10 Asia/Jerusalem) writes an idempotent `goal` row per person who reached the goal inside the window (`meta.group` is `shown` or `holdout`). Domain goals compare with the holdout; ledger goals (`rhythm_set`, `checkin_on`, `app_lock_on`, `moment_accepted`, `moment_opened`) are flagged `comparable: false`.
 - **Operator > Moments** (`GET /v1/operator/moments`): per moment `goal` and `stats.days30` / `days90` (shown, people, answers, goal and holdout goal rate; rates null under 5 people), plus `holdoutPct`. The switch is the existing `PUT /v1/operator/moments/{id}`.
 
+## Learning (MUT-1230, ADR-445)
+
+- **What it learns.** Nightly, per person, from their own entries and ledger rows only (no PostHog, no consent lookup): `rhythm` (`daily`: entries on 12 or more of the last 28 days; `batcher`: 60% or more of 60 days' entries, at least 6, in the last 5 days of a month; else `unclear`), `multiplier` (0.5 to 1.5) and `pushHour` (the local hour push opens cluster in, 3 or more opens). Stored in `users.momentProfile` with `momentProfileAt`.
+- **Multiplier.** 1, minus 0.1 per fast dismissal in 28 days (`later` or `stop` within 3 s of `shown`, or `ignored`; at most -0.5), plus 0.15 per goal event and 0.05 per push open (at most +0.5), plus 0.1 for 4 or more active days a week, minus 0.1 for 1 or fewer, plus 0.1 when most rows with an entry point come from a widget, quick action, share or Siri. `scaledTotals` applies it to the week's totals: floors 1 in-app and 1 push, ceilings 3 and 4; per-day caps stay. Vectors: `server/src/moments/__tests__/fixtures/learn-cases.json` (the phone can run the same file).
+- **Rhythm shapes timing.** A batcher is shown discovery moments in the last 5 days of the month only; every other class, and every other rhythm, is untouched.
+- **Job.** `POST /jobs/v1/moments/learn` (job token; Cloud Scheduler `mutaba3a-moments-learn`, daily 04:40 Asia/Jerusalem): the stalest profiles first, 500 per batch, up to 40 batches a run; a profile is fresh for 20 hours. A profile older than 7 days reads as none. With `MOMENTS_LEARNING` off, or the engine off, it answers `enabled: false` and writes nothing.
+- **Operator.** `GET /v1/operator/moments/person?email=`: rhythm, multiplier, best push hour, last computed, and `learning` (whether they apply). Operator > Moments has the lookup under the list.
+
 ## Flags
 
 `MOMENTS_LADDER_OVERRIDE` (optional JSON, see the ladder). `MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on
 `/v1/me` has no `moments`, the ledger is still written. On: the arbiter chooses, legacy `GET /v1/me/prompts/next` honours
 the budget, and period-status `reminderDefaults.caps` reads `MOMENTS_PUSH_PER_*` instead of `REMINDER_CAP_PER_*`.
+`MOMENTS_LEARNING` (default off, acts only with the engine): off = no profile is read or written, multiplier 1. Turn on only after MUT-1234's privacy text is approved.

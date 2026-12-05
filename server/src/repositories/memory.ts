@@ -1,3 +1,4 @@
+import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, watermarkAfterReopen } from '../close/period.js';
 import { RECEIPT_AI_OFF, type ReceiptAiState } from '../receipts/ai/consent.js';
 import { documentCapOf, issueUsageEvents } from '../usage/issue-events.js';
@@ -303,6 +304,7 @@ import type {
   BillRepository,
   PilotEndNoticeRecord,
   GoalFactsRepository,
+  MomentProfileRepository,
   ScanRepository,
   ScanState,
   ScanTarget,
@@ -6138,6 +6140,36 @@ export class MemoryLedgerStore implements LedgerStore {
       }
     },
   };
+  /** MUT-1230 (ADR-445): the learned profile per person and when it was computed, with the job's batch pick. */
+  private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
+  readonly momentProfiles: MomentProfileRepository = {
+    of: async (userId) => {
+      const stored = this.momentProfileMap.get(userId);
+      return { profile: stored ? { ...stored.profile } : null, computedAt: stored ? new Date(stored.computedAt) : null };
+    },
+    dueForLearning: async ({ staleBefore, activeSince, limit }) => {
+      const withLedger = new Set((await this.moments.rowsSince(activeSince, MOMENT_EVENT_KINDS)).map((r) => r.userId));
+      return [...this.people.values()]
+        .filter((u) => u.status === 'ACTIVE' && u.closure === null)
+        .filter((u) => {
+          const at = this.momentProfileMap.get(u.id)?.computedAt;
+          if (at && at.getTime() >= staleBefore.getTime()) return false;
+          return Boolean(at) || withLedger.has(u.id) || (u.lastSignInAt !== null && u.lastSignInAt.getTime() >= activeSince.getTime());
+        })
+        .sort((a, b) => (this.momentProfileMap.get(a.id)?.computedAt.getTime() ?? 0) - (this.momentProfileMap.get(b.id)?.computedAt.getTime() ?? 0) || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map((u) => u.id);
+    },
+    save: async (entries) => {
+      let written = 0;
+      for (const { userId, profile, computedAt } of entries) {
+        if (!this.people.has(userId)) continue;
+        this.momentProfileMap.set(userId, { profile: { ...profile }, computedAt: new Date(computedAt) });
+        written += 1;
+      }
+      return written;
+    },
+  };
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = new MemorySecurity();
 
@@ -6784,6 +6816,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.passkeyPrompts.delete(id);
     this.userPrompts.delete(id);
     this.reminderPrefMap.delete(id);
+    this.momentProfileMap.delete(id);
     for (const [key, row] of this.checkinSends) if (row.userId === id) this.checkinSends.delete(key);
     this.pilotWelcomes.delete(id);
     this.pilotDroppedSeen.delete(id);

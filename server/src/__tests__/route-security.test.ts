@@ -412,6 +412,8 @@ const OPERATOR_OPERATIONS = [
   // MUT-1224: the moments catalog with its switches, and the switch.
   'GET /v1/operator/moments',
   'PUT /v1/operator/moments/{momentId}',
+  // MUT-1230: one person's learned moments profile, read-only.
+  'GET /v1/operator/moments/person',
 ];
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */

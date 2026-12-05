@@ -2431,6 +2431,21 @@
         "holdoutGoal": "קבוצת ביקורת",
         "fewPeople": "פחות מ-{count} אנשים",
         "offSince": "כבוי מאז {date}",
+        "person": {
+          "emailLabel": "אימייל",
+          "find": "חיפוש",
+          "none": "אין חשבון",
+          "rhythm": "קצב",
+          "rhythmValue": {
+            "daily": "יומי",
+            "batcher": "סוף חודש",
+            "unclear": "לא ברור"
+          },
+          "multiplier": "מקדם",
+          "pushHour": "שעת פוש מיטבית",
+          "computedAt": "חושב",
+          "notApplied": "לא מופעל"
+        },
         "class": {
           "required": "חובה",
           "consent": "הסכמה",

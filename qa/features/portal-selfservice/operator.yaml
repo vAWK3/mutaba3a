@@ -552,3 +552,26 @@ features:
       - The passkey sheet answers; the row reads Off and Off since with the date
       - The moment is listed in off and never returned
       - It is still off after the reload; after the second press it is on and no longer listed as off
+  # MUT-1230 (epic MUT-1222, ADR-445): one person's learned values. The QA API runs with MOMENTS_LEARNING off (the nightly job does
+  # nothing there), so a profile is stored directly (support/selfService.ts seedMomentProfile) and the console reads it as not applied.
+  - id: moments-person
+    title: Operator › Moments shows one person's learned rhythm, budget multiplier, best push hour and when it was last computed
+    tickets: [MUT-1230]
+    paths:
+      - src/hosted/pages/operator/OperatorMomentsPage.tsx
+      - src/hosted/data/operatorMomentsQueries.ts
+      - server/src/routes/operator-moments.ts
+      - server/src/moments/learn.ts
+      - server/src/moments/learn-run.ts
+      - server/src/moments/learned.ts
+      - server/src/routes/moments-learn-job.ts
+      - server/src/repositories/prisma-moment-profiles.ts
+    steps:
+      - As the operator, open Operator › Moments
+      - Type the address of a person whose profile was computed and press Find
+      - Read the rhythm, the multiplier, the best push hour and when it was computed
+      - Type an address that has no account and press Find
+    expect:
+      - The rhythm reads Month-end, the multiplier 0.8 and the best push hour 09:00
+      - A Computed line shows when, and Not applied shows because learning is off
+      - The page reads No account
