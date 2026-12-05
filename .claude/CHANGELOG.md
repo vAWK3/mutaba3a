@@ -5,6 +5,13 @@
 
 ---
 
+## 2026-12-05 — Terraform: production switches for Moments (MUT-1222, MUT-1224, MUT-1230, MUT-1233) — TESTED (terraform test 189 passed incl. 4 new, validate, fmt -check; nothing applied or planned)
+**Why:** production could not turn on MUT-1222: Terraform had no variable for `MOMENTS_ENGINE`, `MOMENTS_LEARNING`, `PRODUCT_NEWS_MAIL` or `MOMENTS_HOLDOUT_SALT`.
+- `variables.tf`: `moments_engine`, `moments_learning`, `product_news_mail` (bool, default false). `moments.tf` (new): `local.moments_env` and the holdout salt: `random_password.moments_holdout_salt` (32 chars) in Secret Manager `mutaba3a-api-moments-holdout-salt` (+ version and the API's accessor), `prevent_destroy`, always mounted, so it is set once and never changes. `main.tf`: the Cloud Run env (the three switches via `dynamic "env"`, the salt via `secret_key_ref`) and `depends_on`.
+- `tests/moments_switches.tftest.hcl`: off by default sets none; the salt is always generated and mounted; each switch sets its own env and they are independent.
+- `production.tfvars.example`: the three lines, false, "Basel decides at the release (MUT-1222)". `docs/operations/before-release.md`: the MUT-1224, 1230, 1233 and 1232 lines name the variables. `PRODUCT_NEWS_HEBREW` still has none.
+- Release step (Basel): `terraform apply` creates the secret, then set the three variables at the gate; the migrations come first.
+
 ## 2026-12-05 — Invite-your-accountant offer as a moment (MUT-609, epic MUT-1222, Basel's pick "Inside the pause") — TESTED (server + portal unit, tsc, eslint, release-qa lint; QA not run; stacked on MUT-1248, MUT-1226)
 **Why:** accountant access was offered by a static row only; it is now offered when the benefit is plain (a period end), at most 3 times, and then stops.
 - Catalog 1.5.0: `ask.invite_accountant` is a `discovery` moment (was `commercial`) of group `accountant`, decided by the server (no `needsCandidate`); goal `accountant_invited` in 14 days. `budget-cases.json` v2: the commercial-gap vector names `notice.trial`. **The phone's copies of both files must be re-synced (MUT-1249).**
