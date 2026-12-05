@@ -30,6 +30,23 @@
 
 ---
 
+## Moments arbiter, portal (MUT-1226, ADR-443)
+
+| Component | Path | Use |
+|---|---|---|
+| `MomentsProvider` | `src/hosted/moments/MomentsProvider.tsx` | Wraps the shell; runs the engine only when `features.moments` is on and the portal is signed in. |
+| `useMoment(slot, request)` | `src/hosted/moments/useMoment.ts` | TanStack query of `GET /v1/me/moments/next` for a slot. |
+| `useMomentGate(id)` / `useMomentRendered(id, drawn)` | `src/hosted/moments/momentGate.ts` | A moved ask draws only when chosen (always true with the arbiter off); reports it is on screen for the 1 s `shown` rule. |
+| `answerMoment(id, answer)` | `src/hosted/moments/momentLedger.ts` | The one way a moved ask answers (events outbox). |
+| `PORTAL_MOMENTS` | `src/hosted/moments/portalMoments.ts` | What the portal can draw, its slots and drawer rule; held to the catalog by a test. |
+
+## Save confirmation (MUT-628)
+
+| Component | Path | Use |
+|---|---|---|
+| `SaveMomentHost` / `presentSaveMoment` | `src/hosted/components/SaveMoment/` | The portal's full-screen save confirmation (art, "[amount] for [profile] as [type]", 6 s Undo, Confirm, Done). A drawer calls `useHeldCreate()(request)` instead of awaiting its create; resolves `saved` or `undone`. Expense and income only; `registerAfterSave` is the `after_save` slot (MUT-1226). |
+| `HeldCreate` | `.../SaveMoment/heldCreate.ts` | A request sent once on Confirm / timeout, never after Undo, by keepalive on `pagehide`. |
+
 ## Signup and Home (MUT-788)
 
 - `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.

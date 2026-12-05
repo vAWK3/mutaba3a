@@ -8236,6 +8236,7 @@ export const MomentsNextQuerySchema = z.object({
     .default('app')
     .openapi({ description: 'How this session began. Anything but app returns only required moments.' }),
   candidates: MomentIdsCsv.optional().openapi({ description: 'Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.' }),
+  exclude: MomentIdsCsv.optional().openapi({ description: 'Comma-separated catalog ids the client cannot render right now (MUT-1226). The arbiter skips them, with no ledger row, and chooses the next. Unknown ids are ignored; an older server ignores the key.' }),
   profileId: z.string().uuid().optional().openapi({ description: 'The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it.' }),
   periodReviewedOnPhone: z.enum(['true', 'false']).optional().openapi({ description: 'The phone says a period was reviewed on it (the portal tip).' }),
 });

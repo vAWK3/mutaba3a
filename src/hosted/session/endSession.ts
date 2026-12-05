@@ -5,6 +5,8 @@ import { useSavedFlashStore } from '../../lib/savedFlashStore';
 import { useMalafatPortalMoments } from './malafatMoments';
 import { resetTrialWelcomeOffer } from './trialWelcomeOffer';
 import { resetPilotWelcomeOffer } from './pilotWelcomeOffer';
+import { clearTabMoment } from '../moments/momentSession';
+import { useMomentStore } from '../moments/momentStore';
 import { endPortalUsage } from '../analytics/portalAnalytics';
 import { setReporterUser } from '../observability/errorReporting';
 
@@ -21,6 +23,9 @@ export function endSession(queryClient: QueryClient, router: AnyRouter, search: 
   useLostAccess.getState().reset();
   resetTrialWelcomeOffer();
   resetPilotWelcomeOffer();
+  // MUT-1226: the next person in this tab gets their own moment, and none of ours is pending
+  clearTabMoment();
+  useMomentStore.getState().reset();
   // MUT-155: sign-out (this tab or another) forgets the usage choice and its random ID, sending
   // nothing; an expired session is the same person, so the choice stays (rule 6, B4)
   if (search.reason === 'signed_out') endPortalUsage();

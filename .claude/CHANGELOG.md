@@ -5,6 +5,26 @@
 
 ---
 
+## 2026-12-05 — Portal: the moments arbiter and the asks moved onto it (MUT-1226, epic MUT-1222, ADR-443) — TESTED (unit, integration, light lane; QA not run; stacked on MUT-1229 and MUT-628)
+**Why:** the portal's asks each decided alone. With `features.moments` on, one engine asks `GET /v1/me/moments/next` and each ask draws only when chosen. Off: unchanged.
+- `src/hosted/moments/` (new): `useMoment` (TanStack), `MomentsProvider` (engine: idle and after_save slots, 1 s shown timer, not_seen), `momentGate` (`useMomentGate`, `useMomentRendered`), `momentStore`, `momentLedger` (events outbox, `answerMoment`), `momentLanding` (deep-link rule), `momentSession` (one per tab), `portalMoments` (what the portal can draw, `exclude`), `UsageAskMoment`.
+- Moved: usage consent, FeaturePromptBanner (tip.*), CheckinOfferCard, PasskeySuggestion, the trial first-run drawer, PilotMilestones (queue extracted to `data/pilotMilestoneQueue.ts`). Kept outside: SecurityAlertNotice, LapseGate, PlanLimitNotice, FirmOnBanner.
+- `SaveMoment`: `registerSaveConfirmed` / `runSaveConfirmed` (requests after_save at Confirm).
+- Server: `exclude` on `GET /v1/me/moments/next` (schema, route, `choose.ts`, openapi, `docs/moments/README.md`).
+- Contract 2.38.0: `moment_shown`, `moment_answered` (separate early commit dc413199b).
+- QA: feature `portal.moments.arbiter` (`qa/features/portal/moments.yaml`, `qa/specs/portal/moments.spec.ts`); FakeApi `moments: true` with a miniature arbiter. Re-record: `portal.usage-analytics.*`, `portal.home.checkin-offer`, `portal.guides.prompt-scan-banner`, the passkeys suggestion.
+
+## 2026-12-05 — Portal: the same save confirmation as the phone (MUT-628, epic MUT-1222, contract 2.37.0) — TESTED (unit)
+**Why:** the phone confirms a new entry with a full-screen moment and a 6 s Undo (MUT-627); the portal had MUT-338's small notice. One product, one feel; and the portal's `after_save` slot (MUT-1222) needs its home.
+- `src/hosted/components/SaveMoment/`: `SaveMoment.tsx` (`SaveMomentHost`, mounted once in `HostedShell`), `saveMomentStore.ts` (`presentSaveMoment`, the one-at-a-time moment, timers 6 s / Done 1 s + 0.2 s fade / Undo 0.24 s), `heldCreate.ts` (`HeldCreate`: sends once, never after Undo, keepalive on `pagehide`), `useHeldCreate.ts`, `afterSaveSlot.ts` (`registerAfterSave` / `runAfterSave`, no moment code), `SaveMoment.css` (MUT-626 ANIMATION-SPEC section 7, keyframes from its reference page).
+- Expense and income drawers hold the new entry's create behind the overlay (the drawer stays open underneath: Undo returns to it as it was; a server refusal shows inline as before). `api.createExpense/createIncome` and the create mutations take `keepalive`; `request` takes `keepalive`.
+- Art: `save-expense.svg` and `save-income.svg` from the MUT-626 export through the illustration generator (`Scene` names `save-expense`, `save-income`); the conversion scene (it mirrors) is not on the portal yet.
+- Keyboard: focus starts on Confirm and is trapped; Escape = Undo, Enter = Confirm (on Undo, Enter stays Undo). Reduced motion: static art, Undo reads "Undo · 6". Firm profile: restrained (no sparks, spring easing). ar/en/he copy under `hosted.saveMoment`.
+- `PilotMilestones` waits while a moment is on screen (`useSaveMomentActive`). `SavedNotice`: a save that went through the moment (`SavedFlash.confirmed`) adds no "Saved" strip for a row in sight; the out-of-sight "Show" stays.
+- Analytics: `save_moment_closed` (contract 2.37.0: emitters + portal, `entry_point` `drawer`); `trackSaveMoment` in `portalAnalytics.ts`. An undone or refused entry is never counted as recorded.
+- Tests: `SaveMoment/__tests__` (held request, store/timers, component, keyboard, reduced motion), `__tests__/SaveMomentDrawers.test.tsx`, gating test in `PilotMilestones.test.tsx`, taxonomy pin. QA: feature `save-moment` in `qa/features/portal/expenses.yaml`, `qa/specs/portal/save-moment.spec.ts`; the shared fixture confirms the moment for every other spec (`qa/support/qa.ts`); MUT-338's expense and income icon specs now check the moment's tone.
+- Files: see the list above; `docs/analytics/events.json`, `scripts/validate_illustrations.mjs`, `src/lib/savedFlashStore.ts`.
+
 ## 2026-12-05 — Feature ladder: the next tip is the first unlocked feature not yet used (MUT-1229, epic MUT-1222, ADR-441, catalog 1.2.0) — TESTED (unit, light lane; stacked on MUT-1247)
 **Why:** MUT-611 picked a feature tip in fixed catalog order with no prerequisites between features. Behind `MOMENTS_ENGINE` (off: the old order, unchanged).
 - `moments/ladder.ts` (new, pure): `nextOnLadder(facts, ladder, used, among?)`, the prerequisite vocabulary (`entries`, `phoneEntries`, `periodsClosed`, `vatPeriodDueInDays`, `>=`/`<=`), `usedWhen` (`scan`, `bankTexts`, `portal`, `accountantAccess`, `widgets`), `ladderFromCatalog`, `resolveLadder` (env override).
@@ -22,6 +42,18 @@
 - `GET /v1/me/moments/push-plan`: honours `days`; adds `serverSentThisWeek`; `serverPushesPlanned` lists held accountant push deliveries (new store method `accountantMessages.pendingPushTimes`, `store-guard` sessionOnly); empty while `MOMENTS_ACCOUNTANT_SPENDS` is off.
 - Never refused: nothing in the send path consults the budget. `opened` on `push_server` already passed event validation; now tested.
 - Files: `server/src/push/{ports,service}.ts`, `reminders/daily-checkin-run.ts`, `accountant-messages/dispatch.ts`, `moments/{catalog.json,catalog.ts}`, `routes/moments.ts`, `schemas.ts`, `repositories/{ports,memory-accountant-messages,prisma-accountant-messages}.ts`, `auth/store-guard.ts`, `openapi/openapi.yaml`, `docs/moments/README.md`. No migration, no UI.
+
+## 2026-12-05 — Portal: the same save confirmation as the phone (MUT-628, epic MUT-1222, contract 2.37.0) — TESTED (unit)
+**Why:** the phone confirms a new entry with a full-screen moment and a 6 s Undo (MUT-627); the portal had MUT-338's small notice. One product, one feel; and the portal's `after_save` slot (MUT-1222) needs its home.
+- `src/hosted/components/SaveMoment/`: `SaveMoment.tsx` (`SaveMomentHost`, mounted once in `HostedShell`), `saveMomentStore.ts` (`presentSaveMoment`, the one-at-a-time moment, timers 6 s / Done 1 s + 0.2 s fade / Undo 0.24 s), `heldCreate.ts` (`HeldCreate`: sends once, never after Undo, keepalive on `pagehide`), `useHeldCreate.ts`, `afterSaveSlot.ts` (`registerAfterSave` / `runAfterSave`, no moment code), `SaveMoment.css` (MUT-626 ANIMATION-SPEC section 7, keyframes from its reference page).
+- Expense and income drawers hold the new entry's create behind the overlay (the drawer stays open underneath: Undo returns to it as it was; a server refusal shows inline as before). `api.createExpense/createIncome` and the create mutations take `keepalive`; `request` takes `keepalive`.
+- Art: `save-expense.svg` and `save-income.svg` from the MUT-626 export through the illustration generator (`Scene` names `save-expense`, `save-income`); the conversion scene (it mirrors) is not on the portal yet.
+- Keyboard: focus starts on Confirm and is trapped; Escape = Undo, Enter = Confirm (on Undo, Enter stays Undo). Reduced motion: static art, Undo reads "Undo · 6". Firm profile: restrained (no sparks, spring easing). ar/en/he copy under `hosted.saveMoment`.
+- `PilotMilestones` waits while a moment is on screen (`useSaveMomentActive`). `SavedNotice`: a save that went through the moment (`SavedFlash.confirmed`) adds no "Saved" strip for a row in sight; the out-of-sight "Show" stays.
+- Analytics: `save_moment_closed` (contract 2.37.0: emitters + portal, `entry_point` `drawer`); `trackSaveMoment` in `portalAnalytics.ts`. An undone or refused entry is never counted as recorded.
+- Tests: `SaveMoment/__tests__` (held request, store/timers, component, keyboard, reduced motion), `__tests__/SaveMomentDrawers.test.tsx`, gating test in `PilotMilestones.test.tsx`, taxonomy pin. QA: feature `save-moment` in `qa/features/portal/expenses.yaml`, `qa/specs/portal/save-moment.spec.ts`; the shared fixture confirms the moment for every other spec (`qa/support/qa.ts`); MUT-338's expense and income icon specs now check the moment's tone.
+- Files: see the list above; `docs/analytics/events.json`, `scripts/validate_illustrations.mjs`, `src/lib/savedFlashStore.ts`.
+
 
 ## 2026-12-04 — Pilot-end follow-ups: co-owner recap, pilot_end push, drop-to-Starter flag, `grace` stage (MUT-1215, epic MUT-1101, API 1.301.0-mut1215, contract 2.36.0, ADR-440) — TESTED (unit)
 **Why:** MUT-1106/1107 found four server gaps: no recap for a co-owner, no `pilot_end` push, no first-seen signal for `pilot_dropped_to_starter`, and no `grace` value in the analytics `stage`. All behind `PILOT_END`.

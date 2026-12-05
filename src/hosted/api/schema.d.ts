@@ -7940,7 +7940,7 @@ export interface paths {
         };
         /**
          * The one feature prompt to offer now (MUT-611)
-         * @description At most one prompt, or `{ prompt: null }`. Offered only while the Tips switch (GET /v1/me/reminders `tips`) is on, no feature prompt was answered in the last 14 days, the prompt’s own key is still due (Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins: `scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), `portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. `inAppCaptures` is accepted and ignored. Additive since 1.259.0-mut611.
+         * @description At most one prompt, or `{ prompt: null }`. Offered only while the Tips switch (GET /v1/me/reminders `tips`) is on, no feature prompt was answered in the last 14 days, the prompt’s own key is still due (Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins (with MOMENTS_ENGINE on, the feature ladder picks instead: the first unlocked feature not yet used, MUT-1229): `scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), `portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. `inAppCaptures` is accepted and ignored. Additive since 1.259.0-mut611.
          */
         get: {
             parameters: {
@@ -8149,7 +8149,7 @@ export interface paths {
         };
         /**
          * The one moment to show now, and what the budget still allows (MUT-1224)
-         * @description At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. `entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. `allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224.
+         * @description At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. `entry` other than app, or `slot` launch, returns only required moments. `exclude` lists ids the client cannot render now: they are skipped (no ledger row) and the next is chosen. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. `allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224; `exclude` since MUT-1226.
          */
         get: {
             parameters: {
@@ -8162,6 +8162,8 @@ export interface paths {
                     entry?: "app" | "widget" | "quick_action" | "share" | "siri" | "deeplink" | "notification" | "mcp";
                     /** @description Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored. */
                     candidates?: string;
+                    /** @description Comma-separated catalog ids the client cannot render right now (MUT-1226). The arbiter skips them, with no ledger row, and chooses the next. Unknown ids are ignored; an older server ignores the key. */
+                    exclude?: string;
                     /** @description The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it. */
                     profileId?: string;
                     /** @description The phone says a period was reviewed on it (the portal tip). */
@@ -8307,7 +8309,7 @@ export interface paths {
         };
         /**
          * What the phone’s push planner may spend (MUT-1224, for MUT-1228)
-         * @description Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). Additive since 1.300.0-mut1224.
+         * @description Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server; `serverSentThisWeek` is the server’s share), and the pushes the server will send in the next `days` (default 7): the accountant message deliveries held for their `notBefore`, one entry each with the moment id and when (an overdue one counts as now). Only pushes that spend count: an accountant push is recorded but not counted while MOMENTS_ACCOUNTANT_SPENDS is off. Additive since 1.300.0-mut1224; `serverSentThisWeek` and the planned list since MUT-1247.
          */
         get: {
             parameters: {
@@ -47139,7 +47141,9 @@ export interface components {
             perDay: number;
             perWeek: number;
             sentThisWeek: number;
-            /** @description Pushes the server will send in the window (MUT-1247 fills it; empty until then). */
+            /** @description Of sentThisWeek, the pushes the server sent (MUT-1247). */
+            serverSentThisWeek: number;
+            /** @description Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off. */
             serverPushesPlanned: {
                 /** Format: date-time */
                 at: string;

@@ -904,6 +904,15 @@
       "anchored": "عرض ابتداءً من القيد المحفوظ",
       "showLatest": "عرض الأحدث"
     },
+    "saveMoment": {
+      "lineExpense": "{amount} لـ«{profile}» كمصروف",
+      "lineIncome": "{amount} لـ«{profile}» كدخل",
+      "undo": "تراجع",
+      "undoCountdown": "تراجع · {seconds}",
+      "confirm": "تأكيد",
+      "done": "تم",
+      "announcement": "حُفظ {line}. يمكنك التراجع أو التأكيد."
+    },
     "profiles": {
       "newTitle": "ملف جديد",
       "manageTitle": "الملفات",

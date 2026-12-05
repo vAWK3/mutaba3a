@@ -41,3 +41,20 @@ describe('moments catalog contract', () => {
     expect(sha256(CASES_PATH), 'budget-cases.json changed without a new version').toBe(PINNED_CASES[table.version]);
   });
 });
+
+describe('moments telemetry contract (MUT-1226)', () => {
+  const contract = JSON.parse(readFileSync('docs/analytics/events.json', 'utf8')) as { events: Record<string, { emitters: string[]; properties: Record<string, { values?: string[] }> }> };
+  const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { moments: Array<{ id: string }> };
+
+  it('lists every catalog id (dots as underscores) in moment_shown and moment_answered, so a new moment bumps the contract', () => {
+    const ids = catalog.moments.map((m) => m.id.replace(/\./g, '_'));
+    expect(contract.events.moment_shown.properties.moment.values).toEqual(ids);
+    expect(contract.events.moment_answered.properties.moment.values).toEqual(ids);
+  });
+
+  it('is emitted by the portal and both apps, with the ledger answers', () => {
+    expect(contract.events.moment_shown.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(contract.events.moment_answered.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(contract.events.moment_answered.properties.answer.values).toEqual(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'fewer_like_this', 'undo']);
+  });
+});

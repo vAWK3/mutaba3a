@@ -95,6 +95,24 @@ describe('GET /v1/me/moments/next (MUT-1224)', () => {
     expect((await nextOn(h, p, 'portal', '&candidates=notice.plan_limit,notice.trial')).moment?.id).toBe('notice.plan_limit');
   });
 
+  it('MUT-1226: `exclude` skips ids the client cannot render, writes no ledger row for them, and ignores unknown ids', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    const first = await nextOn(h, p, 'portal', '&candidates=ask.passkey');
+    expect(first.moment?.id).toBe('consent.usage_analytics');
+    const skipped = await nextOn(h, p, 'portal', '&candidates=ask.passkey&exclude=consent.usage_analytics,not.a.moment');
+    expect(skipped.moment?.id).toBe('ask.passkey');
+    expect((await ledger(h, p.id)).filter((r) => r.momentId === 'consent.usage_analytics')).toEqual([]);
+    expect((await nextOn(h, p, 'portal', '&candidates=ask.passkey&exclude=consent.usage_analytics,ask.passkey')).moment).toBeNull();
+  });
+
+  it('MUT-1226: `exclude` also holds with the engine off, and a bad id is a 422', async () => {
+    const h = harness();
+    const p = await signedIn(h);
+    expect((await nextOn(h, p, 'portal', '&exclude=tip.scan')).moment).toBeNull();
+    expect((await get(h, '/v1/me/moments/next?surface=portal&exclude=Bad%20Id', p.token)).status).toBe(422);
+  });
+
   it('AC4: entry other than app, and slot launch, give only required moments', async () => {
     const h = harness({ moments: ENGINE });
     const p = await signedIn(h);
@@ -167,6 +185,16 @@ describe('POST /v1/me/moments/events (MUT-1224)', () => {
     expect((await events(h, p, [ev(h, { momentId: 'ask.app_lock' }), ev(h, { momentId: 'tip.nothing' })])).status).toBe(422);
     expect((await events(h, p, [ev(h, { momentId: 'ask.notifications', kind: 'answered', answer: 'keep' })])).status).toBe(422);
     expect(await ledger(h, p.id)).toEqual([]);
+  });
+
+  it('MUT-1226: an answer the portal writes is none on the phone, and what the portal names is what the server weighs', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    await h.store.consents.recordAnswer({ userId: p.id, consentId: 'usage_analytics', version: 2, choice: 'yes', source: 'prompt', surface: 'portal', answeredAt: h.clock.now });
+    expect((await nextOn(h, p, 'phone', '&candidates=ask.daily_checkin')).moment?.id).toBe('ask.daily_checkin');
+    await events(h, p, [ev(h, { momentId: 'ask.daily_checkin', kind: 'answered', answer: 'later', channel: 'portal' })], false);
+    expect((await nextOn(h, p, 'phone', '&candidates=ask.daily_checkin')).moment).toBeNull();
+    expect((await nextOn(h, p, 'portal', '&candidates=ask.daily_checkin&exclude=ask.passkey')).moment).toBeNull();
   });
 
   it('Fewer like this skips the group; Undo within 10 seconds takes it back', async () => {

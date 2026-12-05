@@ -81,4 +81,16 @@ describe('chooseMoment', () => {
   it('a holdout person gets no discovery moment (MUT-1232 hook)', () => {
     expect(choose([cand('tip.scan')], { holdout: true }).moment).toBeNull();
   });
+
+  it('MUT-1226: an excluded id is skipped with no expiry or switch bookkeeping, and the next is chosen', () => {
+    const result = choose([cand('tip.scan', 60), cand('consent.usage_analytics'), cand('ask.rhythm')], { excluded: new Set(['consent.usage_analytics', 'tip.scan']), switchedOff: new Set(['consent.usage_analytics']) });
+    expect(result.moment?.id).toBe('ask.rhythm');
+    expect(result.skipped).toContainEqual({ id: 'consent.usage_analytics', reason: 'excluded' });
+    expect(result.skipped).toContainEqual({ id: 'tip.scan', reason: 'excluded' });
+    expect(result.expired).toEqual([]);
+  });
+
+  it('MUT-1226: excluding a required moment skips it too (the client cannot render it)', () => {
+    expect(choose([cand('gate.update_forced')], { excluded: new Set(['gate.update_forced']) }).moment).toBeNull();
+  });
 });

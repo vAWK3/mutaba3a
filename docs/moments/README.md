@@ -90,6 +90,15 @@ the catalog's ladder stays):
 2. A `prompt` source needs an ADR-383 policy (`prompts/policy.ts`), a `consent` source an entry in `consent/catalog.json`,
    a `client` detector a name in `CLIENT_DETECTORS` and an implementation in each client listing its surface.
 3. Copy the catalog to the phone (`assets/moments/catalog.json`) in the same release.
+4. Add its id (dots as underscores) to the `moment` enums of `moment_shown` and `moment_answered` in `docs/analytics/events.json` and bump the contract (a test holds the two lists equal), and, for a portal moment, to `PORTAL_MOMENTS` in `src/hosted/moments/portalMoments.ts` (a test holds that list to the catalog's portal ids).
+
+## Clients: when and what they can render (MUT-1226, ADR-443)
+
+The clients choose when to ask (`slot`, `entry`); the server chooses which. A client that cannot render a moment right now
+(its screen, a drawer open, a feature it has not built) names it in `exclude=<csv of catalog ids>` (same id format as
+`candidates`): the arbiter skips it, writes no ledger row for it, and picks the next. An older server ignores the key.
+The portal (`src/hosted/moments/`) sends every portal-surface moment it cannot render at that moment, so a consent ask
+that waits for Home never blocks the passkey card behind it.
 
 ## Flags
 
