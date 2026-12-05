@@ -7,13 +7,22 @@
  */
 
 /**
- * The one public address people forward to (ADR-390 and its MUT-1257 amendment). It lives on the `inbox` subdomain,
- * where Cloudflare Email Routing runs: the apex mtb3a.com's mail is Microsoft 365's and must never be routed.
+ * The one public address people forward to (ADR-390 and its MUT-1257 amendment). It is on its own domain,
+ * mtb3a.cloud, where Cloudflare Email Routing runs: the apex's mail is Microsoft 365's and must never be routed, and
+ * Cloudflare cannot route a subdomain of it without enabling the apex.
  */
-export const RECEIPTS_ADDRESS = 'receipts@inbox.mtb3a.com';
+export const RECEIPTS_ADDRESS = 'receipts@mtb3a.cloud';
 
-/** Our own domain: the apex and every subdomain of it (the inbox, notify. and Microsoft 365's mailboxes). */
-const OWN_DOMAIN = 'mtb3a.com';
+/**
+ * The company's own mailbox (Microsoft 365, on the apex). A mailbox, not a served host: it doesn't move with a domain
+ * change (no-hardcoded-hosts, MUT-326), so the apex is read from it rather than spelled.
+ */
+const COMPANY_MAILBOX = 'info@mtb3a.com';
+
+const domainOf = (address: string) => address.slice(address.indexOf('@') + 1);
+
+/** Our own mail domains: each one and every subdomain of it (the apex's mailboxes and notify., and the receipts domain). */
+const OWN_DOMAINS = [domainOf(COMPANY_MAILBOX), domainOf(RECEIPTS_ADDRESS)] as const;
 
 /** A verification link works for 72 hours (plan MUT-1072 AC9). */
 export const SENDER_VERIFY_TTL_MS = 72 * 3_600_000;
@@ -67,7 +76,7 @@ export function senderEmailKey(raw: string): string {
 /** Never add the receipts address itself (a loop), nor any address on our own domain or its subdomains. */
 export function isOwnAddress(raw: string): boolean {
   const email = displaySenderEmail(raw);
-  return email.endsWith(`@${OWN_DOMAIN}`) || email.endsWith(`.${OWN_DOMAIN}`);
+  return OWN_DOMAINS.some((domain) => email.endsWith(`@${domain}`) || email.endsWith(`.${domain}`));
 }
 
 export interface SenderStateInput {
