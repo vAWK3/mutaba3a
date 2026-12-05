@@ -54956,6 +54956,12 @@ export interface components {
                 INFECTED: number;
                 FAILED: number;
             };
+            incomeInvoices: {
+                PENDING: number;
+                CLEAN: number;
+                INFECTED: number;
+                FAILED: number;
+            };
         };
         AdminAttachmentRescan: {
             /** @enum {boolean} */
@@ -54964,7 +54970,7 @@ export interface components {
         };
         AdminAttachmentRescanRequest: {
             /** @enum {string} */
-            kind: "attachment" | "expense_receipt";
+            kind: "attachment" | "expense_receipt" | "income_invoice";
             /** Format: uuid */
             id: string;
         };

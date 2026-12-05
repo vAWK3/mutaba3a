@@ -128,7 +128,7 @@ const USAGE = [
   '  accountant-create --email <email> --name <display name> --currency ILS|USD|EUR --timezone <IANA> [--locale en|ar] [--valid-hours <1-720>] [--create-limit <1-1000>] [--lookup-limit <1-1000>]',
   '          (MUT-762: a new person, approved at once to create customers; prints the one-time setup link. Limits per UTC day, default 50 and 100)',
   '  attachments-scan-report   (MUT-56: npm run attachments:scan-report; stored files per malware-scan state: the proof every pilot file was scanned)',
-  '  attachments-rescan --kind attachment|expense_receipt --id <uuid>   (a FAILED file goes back to PENDING; the sweep scans it within a minute)',
+  '  attachments-rescan --kind attachment|expense_receipt|income_invoice --id <uuid>   (a FAILED file goes back to PENDING; the sweep scans it within a minute)',
   '  push-test <email>   (MUT-1251: one test push to every phone of theirs; prints one line per phone, never a token)',
   'MUTABA3A_ADMIN_TOKEN is read from the environment.',
 ].join('\n');
@@ -381,14 +381,14 @@ const OPERATOR_HANDLERS: Record<Extract<Command, `operator-${string}`>, (ctx: Ha
 /** MUT-433 (ADR-196): per-user feature flags; the server checks the name (422 for an unknown one). */
 const ATTACHMENT_HANDLERS: Record<Extract<Command, `attachments-${string}`>, (ctx: HandlerContext) => Promise<void>> = {
   'attachments-scan-report': async ({ client, out }) => {
-    const report = await client.call<{ attachments: Record<string, number>; expenseReceipts: Record<string, number> }>('GET', '/admin/v1/attachments/scan-report');
+    const report = await client.call<{ attachments: Record<string, number>; expenseReceipts: Record<string, number>; incomeInvoices?: Record<string, number> }>('GET', '/admin/v1/attachments/scan-report');
     for (const [table, counts] of Object.entries(report)) out(`${table}  PENDING ${counts.PENDING}  CLEAN ${counts.CLEAN}  INFECTED ${counts.INFECTED}  FAILED ${counts.FAILED}`);
-    const pending = report.attachments.PENDING! + report.expenseReceipts.PENDING!;
+    const pending = report.attachments.PENDING! + report.expenseReceipts.PENDING! + (report.incomeInvoices?.PENDING ?? 0);
     out(pending === 0 ? 'every stored file has been scanned' : `${pending} still waiting to be scanned`);
   },
   'attachments-rescan': async ({ client, need, out }) => {
     const kind = need('kind');
-    if (kind !== 'attachment' && kind !== 'expense_receipt') throw new CliError('--kind is attachment or expense_receipt');
+    if (kind !== 'attachment' && kind !== 'expense_receipt' && kind !== 'income_invoice') throw new CliError('--kind is attachment, expense_receipt or income_invoice');
     await client.call('POST', '/admin/v1/attachments/rescan', { kind, id: need('id') });
     out(`${kind} ${need('id')}: back to PENDING`);
   },

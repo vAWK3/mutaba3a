@@ -12,6 +12,7 @@ import { MemoryPartners } from './memory-partners.js';
 import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
 import { MemoryAccountantMessageTemplates } from './memory-accountant-message-templates.js';
 import { MemoryAccountantMessages } from './memory-accountant-messages.js';
+import { INCOME_INVOICE_LIVE_STATUSES, MemoryIncomeInvoices } from './memory-income-invoices.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
@@ -264,6 +265,7 @@ import type {
   IdempotencyClaim,
   IdempotencyRecord,
   IdempotencyRepository,
+  IncomeInvoiceRecord,
   UserIdempotencyClaim,
   UserIdempotencyRecord,
   UserIdempotencyRepository,
@@ -308,6 +310,7 @@ import type {
   MomentProfileRepository,
   ScanRepository,
   ScanState,
+  ScanKind,
   ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
@@ -2213,10 +2216,18 @@ export class MemoryLedgerStore implements LedgerStore {
       return { copyIndex: copies.length - 1 };
     },
     attachExternal: async (input, file) => {
-      const live = [...this.externalInvoiceMap.values()].find((x) => x.organizationId === input.organizationId && x.entryKind === input.entryKind && x.entryId === input.entryId && !x.removedAt);
+      const part = input.part ?? false;
+      // MUT-507: a part is refused only by a live whole row; a whole row by any live row.
+      const live = [...this.externalInvoiceMap.values()].find((x) => x.organizationId === input.organizationId && x.entryKind === input.entryKind && x.entryId === input.entryId && !x.removedAt && (!part || !x.part));
       if (live) return { kind: 'exists', record: { ...live } };
-      this.files.set(input.attachmentId, { id: input.attachmentId, organizationId: input.organizationId, kind: 'INVOICE', ...file, projectId: null, invoiceNumber: input.number, invoiceDate: input.documentDate, uploadedByKeyId: null, status: 'READY', createdAt: input.createdAt, completedAt: input.createdAt, deletedAt: null });
-      const record: ExternalInvoiceRecord = { ...input, id: randomUUID(), removedAt: null };
+      if (file) {
+        this.files.set(input.attachmentId, { id: input.attachmentId, organizationId: input.organizationId, kind: 'INVOICE', ...file, projectId: null, invoiceNumber: input.number, invoiceDate: input.documentDate, uploadedByKeyId: null, status: 'READY', createdAt: input.createdAt, completedAt: input.createdAt, deletedAt: null });
+      } else {
+        // MUT-507: a second link on a file already stored (a paid Owed's OWED and RECEIVED).
+        const stored = this.files.get(input.attachmentId);
+        if (!stored || stored.organizationId !== input.organizationId || stored.deletedAt || stored.kind !== 'INVOICE') throw new ForeignKeyViolation('external_invoices.attachmentId');
+      }
+      const record: ExternalInvoiceRecord = { ...input, part, docType: input.docType ?? null, id: randomUUID(), removedAt: null };
       this.externalInvoiceMap.set(record.id, record);
       return { kind: 'attached', record: { ...record } };
     },
@@ -2230,8 +2241,10 @@ export class MemoryLedgerStore implements LedgerStore {
       const x = this.externalInvoiceMap.get(id);
       if (!x || x.organizationId !== organizationId || x.removedAt) return null;
       x.removedAt = at;
+      // MUT-507: the file stays while another live link points at it.
+      const shared = [...this.externalInvoiceMap.values()].some((o) => o.organizationId === organizationId && o.attachmentId === x.attachmentId && !o.removedAt);
       const file = this.files.get(x.attachmentId);
-      if (file && !file.deletedAt) file.deletedAt = at;
+      if (file && !file.deletedAt && !shared) file.deletedAt = at;
       return { ...x };
     },
     dueInputs: async (organizationId) => {
@@ -4007,13 +4020,15 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
-  /** MUT-56: the scan state machine over both file maps. A record with no scan fields (made before any scan) reads as PENDING. */
+  /**
+   * MUT-56: the scan state machine over the file maps. A record with no scan fields (made before any scan) reads as
+   * PENDING. MUT-507: invoice-inbox items are the third kind, live while TO_REVIEW or APPROVED.
+   */
   readonly scans: ScanRepository = {
     claimNext: async (now, leaseMs) => {
-      for (const kind of ['attachment', 'expense_receipt'] as const) {
-        const rows: Array<AttachmentRecord | ExpenseReceiptRecord> = kind === 'attachment' ? [...this.files.values()] : [...this.expReceipts.values()];
-        const due = rows
-          .filter((r) => (r.scanStatus ?? 'PENDING') === 'PENDING' && r.status === 'READY' && !r.deletedAt && r.storageKey !== '' && (!r.scanLeaseUntil || r.scanLeaseUntil < now))
+      for (const kind of SCAN_KINDS) {
+        const due = this.scanRowsOf(kind)
+          .filter((r) => (r.scanStatus ?? 'PENDING') === 'PENDING' && this.scanLive(kind, r) && r.storageKey !== '' && (!r.scanLeaseUntil || r.scanLeaseUntil < now))
           .sort((a, b) => (a.scanQueuedAt?.getTime() ?? 0) - (b.scanQueuedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1));
         const r = due[0];
         if (!r) continue;
@@ -4024,10 +4039,9 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     failExhausted: async (now, maxAttempts, maxAgeMs) => {
       const failed: ScanTarget[] = [];
-      for (const kind of ['attachment', 'expense_receipt'] as const) {
-        const rows: Array<AttachmentRecord | ExpenseReceiptRecord> = kind === 'attachment' ? [...this.files.values()] : [...this.expReceipts.values()];
-        for (const r of rows) {
-          if ((r.scanStatus ?? 'PENDING') !== 'PENDING' || r.status !== 'READY' || r.deletedAt) continue;
+      for (const kind of SCAN_KINDS) {
+        for (const r of this.scanRowsOf(kind)) {
+          if ((r.scanStatus ?? 'PENDING') !== 'PENDING' || !this.scanLive(kind, r)) continue;
           if (r.scanLeaseUntil && r.scanLeaseUntil >= now) continue;
           const old = r.scanQueuedAt ? now.getTime() - r.scanQueuedAt.getTime() > maxAgeMs : false;
           if ((r.scanAttempts ?? 0) >= maxAttempts || old) {
@@ -4039,40 +4053,56 @@ export class MemoryLedgerStore implements LedgerStore {
       return failed;
     },
     pinGeneration: async (t, generation) => {
-      const r = this.scanRow(t);
-      if (r && (r.scanStatus ?? 'PENDING') === 'PENDING' && !r.deletedAt && !r.objectGeneration) r.objectGeneration = generation;
+      const r = this.scanRow(t.kind, t.id);
+      if (r && (r.scanStatus ?? 'PENDING') === 'PENDING' && this.scanLive(t.kind, r) && !r.objectGeneration) r.objectGeneration = generation;
     },
     applyVerdict: async (t, generation, v, at) => {
-      const r = this.scanRow(t);
-      if (!r || (r.scanStatus ?? 'PENDING') !== 'PENDING' || r.deletedAt) return false;
+      const r = this.scanRow(t.kind, t.id);
+      if (!r || (r.scanStatus ?? 'PENDING') !== 'PENDING' || !this.scanLive(t.kind, r)) return false;
       if (r.objectGeneration && r.objectGeneration !== generation) return false;
       Object.assign(r, { scanStatus: v.verdict, objectGeneration: generation, scanLeaseUntil: null, scannedAt: at, scanEngine: v.engine.slice(0, 80) });
       return true;
     },
     markFailed: async (t) => {
-      const r = this.scanRow(t);
+      const r = this.scanRow(t.kind, t.id);
       if (!r || (r.scanStatus ?? 'PENDING') !== 'PENDING') return false;
       Object.assign(r, { scanStatus: 'FAILED', scanLeaseUntil: null });
       return true;
     },
     rescan: async (kind, id, at) => {
-      const r = kind === 'attachment' ? this.files.get(id) : this.expReceipts.get(id);
-      if (!r || r.scanStatus !== 'FAILED' || r.deletedAt) return false;
+      const r = this.scanRow(kind, id);
+      if (!r || r.scanStatus !== 'FAILED' || !this.scanLive(kind, r)) return false;
       Object.assign(r, { scanStatus: 'PENDING', scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: at });
       return true;
     },
     report: async () => {
-      const count = (rows: Array<AttachmentRecord | ExpenseReceiptRecord>) => {
+      const count = (kind: ScanKind) => {
         const out = { PENDING: 0, CLEAN: 0, INFECTED: 0, FAILED: 0 };
-        for (const r of rows) if (r.status === 'READY' && !r.deletedAt) out[r.scanStatus ?? 'PENDING'] += 1;
+        for (const r of this.scanRowsOf(kind)) if (this.scanLive(kind, r)) out[r.scanStatus ?? 'PENDING'] += 1;
         return out;
       };
-      return { attachments: count([...this.files.values()]), expenseReceipts: count([...this.expReceipts.values()]) };
+      return { attachments: count('attachment'), expenseReceipts: count('expense_receipt'), incomeInvoices: count('income_invoice') };
     },
   };
 
-  private scanRow(t: ScanTarget): AttachmentRecord | ExpenseReceiptRecord | undefined {
-    return t.kind === 'attachment' ? this.files.get(t.id) : this.expReceipts.get(t.id);
+  /** The live rows of one scan kind (never copies). */
+  private scanRowsOf(kind: ScanKind): ScanRow[] {
+    if (kind === 'attachment') return [...this.files.values()];
+    if (kind === 'expense_receipt') return [...this.expReceipts.values()];
+    return this.incomeInvoices.allRows();
+  }
+
+  private scanRow(kind: ScanKind, id: string): ScanRow | undefined {
+    if (kind === 'attachment') return this.files.get(id);
+    if (kind === 'expense_receipt') return this.expReceipts.get(id);
+    return this.incomeInvoices.row(id);
+  }
+
+  /** A file row's bytes are live: READY and not deleted; MUT-507: an inbox item while TO_REVIEW or APPROVED. */
+  private scanLive(kind: ScanKind, r: ScanRow): boolean {
+    if (kind === 'income_invoice') return INCOME_INVOICE_LIVE_STATUSES.includes((r as IncomeInvoiceRecord).status);
+    const f = r as AttachmentRecord | ExpenseReceiptRecord;
+    return f.status === 'READY' && !f.deletedAt;
   }
 
   readonly idempotency: IdempotencyRepository = {
@@ -4172,6 +4202,12 @@ export class MemoryLedgerStore implements LedgerStore {
     getById: async (organizationId, id) => {
       const c = this.custs.get(id);
       return c && c.organizationId === organizationId ? { ...c } : null;
+    },
+    findByTaxId: async (organizationId, taxId) => {
+      const found = [...this.custs.values()]
+        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.taxId === taxId)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))[0];
+      return found ? { ...found } : null;
     },
     list: async (organizationId, filter: CustomerFilter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
@@ -4800,7 +4836,8 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.dueBefore || r.dueDate <= filter.dueBefore) &&
             (!filter.dueAfter || r.dueDate >= filter.dueAfter) &&
             (!filter.postedFrom || r.postingDate >= filter.postedFrom) &&
-            (!filter.postedTo || r.postingDate <= filter.postedTo),
+            (!filter.postedTo || r.postingDate <= filter.postedTo) &&
+            (filter.amountMinor === undefined || r.grossMinor === filter.amountMinor),
         ),
         page,
       ),
@@ -4871,6 +4908,8 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.projectId || (p.projectId === filter.projectId && !this.hasAllocations(p.id)) || (onProject?.has(p.id) ?? false)) &&
             (!filter.origin || p.origin === filter.origin) &&
             (!filter.receiptNumber || p.receiptNumber === filter.receiptNumber) &&
+            (filter.amountMinor === undefined || p.amountMinor === filter.amountMinor) &&
+            (!filter.currency || p.currency === filter.currency) &&
             (!filter.allocationState || (p.status === 'POSTED' && allocationStateOf(p) === filter.allocationState)),
         ),
         page,
@@ -6093,6 +6132,9 @@ export class MemoryLedgerStore implements LedgerStore {
     () => this.events,
   );
 
+  // ---- MUT-507 (epic MUT-1294): the invoice inbox (hosted only: never in `snapshot()`) ----
+  readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage);
+
   // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({
     personExists: (userId) => this.people.has(userId),
@@ -6587,6 +6629,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.accountantMessages.forget(userId, deleted);
       // MUT-992: who added an employee or set an item, on profiles that survive (plain ids, R14).
       this.payroll.forgetUser(userId);
+      // MUT-507: who uploaded or approved an inbox item, on profiles that survive (SET NULL).
+      this.incomeInvoices.forgetUser(userId);
       // MUT-1073: their forwarded emails, and every one in a deleted profile.
       this.inboundEmails.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
@@ -6763,6 +6807,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
     this.payroll.dropProfiles(deleted);
+    // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).
+    this.incomeInvoices.dropProfiles(deleted);
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);
     // MUT-559: ON DELETE CASCADE, as in Postgres.
     for (const [key, grant] of this.accountantGrantMap) if (deleted.has(grant.organizationId)) this.accountantGrantMap.delete(key);
@@ -8027,7 +8073,11 @@ function assertBillColumns(b: BillRecord): void {
   assertExpenseVatColumns({ vatTreatment: b.vatTreatment, vatRateBasisPoints: b.vatRateBasisPoints, netMinor: b.netMinor, vatMinor: b.vatMinor, amountMinor: b.grossMinor });
 }
 
-function scanTargetOf(kind: ScanTarget['kind'], r: AttachmentRecord | ExpenseReceiptRecord, now: Date): ScanTarget {
+/** MUT-507: the scan's three kinds, in claim order. */
+const SCAN_KINDS: readonly ScanKind[] = ['attachment', 'expense_receipt', 'income_invoice'];
+type ScanRow = AttachmentRecord | ExpenseReceiptRecord | IncomeInvoiceRecord;
+
+function scanTargetOf(kind: ScanTarget['kind'], r: ScanRow, now: Date): ScanTarget {
   return { kind, id: r.id, organizationId: r.organizationId, storageKey: r.storageKey, objectGeneration: r.objectGeneration ?? null, scanAttempts: r.scanAttempts ?? 0, scanQueuedAt: r.scanQueuedAt ?? now, filename: r.filename };
 }
 

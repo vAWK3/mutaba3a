@@ -28,6 +28,11 @@ describe('MUT-333 catalog: tables and user columns added since', () => {
     expect(tables.indexOf('statement_links')).toBeLessThan(tables.indexOf('customers'));
   });
 
+  it('MUT-507: invoice-inbox items go with their profile and lose their people on profiles that survive', () => {
+    expect(PURGE_PROFILE_TABLES as readonly string[]).toContain('income_invoices');
+    expect(PURGE_USER_COLUMNS).toMatchObject({ 'income_invoices.uploadedByUserId': 'anonymize', 'income_invoices.approvedByUserId': 'anonymize' });
+  });
+
   it('knows what each user reference does', () => {
     expect(PURGE_USER_COLUMNS).toMatchObject({
       'statement_links.createdByUserId': 'anonymize',

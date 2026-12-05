@@ -304,7 +304,8 @@ export const STORE_ACCESS: StoreAccess = {
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' } },
+  // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read' },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -1042,6 +1043,26 @@ export const STORE_ACCESS: StoreAccess = {
     release: 'operator',
     listPendingForSweep: 'operator',
     listExpired: 'operator',
+  },
+  // MUT-507 (epic MUT-1294, ADR-446): the invoice inbox is income, so the payments domain. Only the owner's door reaches
+  // it (the routes check it); the read job, its stored suggestion and the cleanup sweep act for no principal.
+  incomeInvoices: {
+    startUploads: { write: 'payments' },
+    complete: { write: 'payments' },
+    getById: { read: 'payments' },
+    list: { read: 'payments' },
+    counts: { read: 'payments' },
+    saveEdited: { write: 'payments' },
+    discard: { write: 'payments' },
+    markMoved: { write: 'payments' },
+    claimForApproval: { write: 'payments' },
+    claimRead: 'operator',
+    releaseRead: 'operator',
+    finishRead: 'operator',
+    listPendingForSweep: 'operator',
+    saveSuggestion: 'operator',
+    listForCleanup: 'operator',
+    removeForCleanup: 'operator',
   },
 };
 

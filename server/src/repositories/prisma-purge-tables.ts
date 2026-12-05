@@ -96,6 +96,8 @@ export const PURGE_PROFILE_TABLES = [
   'books_check_dismissals',
   // MUT-981: the accountant messages the deleted profile's owners received (their deliveries go with them; also ON DELETE CASCADE).
   'accountant_messages',
+  // MUT-507: invoice-inbox items; nothing points at them (their file goes with the profile's prefix).
+  'income_invoices',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -239,6 +241,9 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'expense_groups.createdByUserId': 'anonymize',
   'expense_receipts.approvedByUserId': 'anonymize',
   'expense_receipts.uploadedByUserId': 'anonymize',
+  // MUT-507: an inbox item on a profile that survives keeps its money and outcome, without the person (SET NULL).
+  'income_invoices.uploadedByUserId': 'anonymize',
+  'income_invoices.approvedByUserId': 'anonymize',
   'expenses.createdByUserId': 'anonymize',
   'organizations.firmRequestedByUserId': 'anonymize',
   'payments.createdByUserId': 'anonymize',

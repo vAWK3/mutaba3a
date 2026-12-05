@@ -15,6 +15,7 @@ import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
+import { prismaIncomeInvoices } from './prisma-income-invoices.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
@@ -91,7 +92,12 @@ import type {
   PaymentMethod,
   RefundRepository,
   IssuerLogoRecord,
+  AttachExternalInvoiceInput,
+  CreateCustomerInput,
+  ExternalInvoiceDocType,
+  ExternalInvoiceFileInput,
   ExternalInvoiceRecord,
+  ExternalReferenceInput,
   MonthlySummaryChoice,
   OperatorAccountCursor,
   VendorRecord,
@@ -310,7 +316,7 @@ import type {
   PilotEndNoticeStage,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -330,7 +336,11 @@ import { createdAtCursorOf, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorO
 const TAX_CONNECTION_SELECT = { organizationId: true, environment: true, accessTokenSealed: true, accessExpiresAt: true, refreshTokenSealed: true, refreshExpiresAt: true, connectedByUserId: true, connectedAt: true, version: true } as const;
 
 /** MUT-647 */
-const toExternal = (row: { entryKind: string } & Omit<ExternalInvoiceRecord, 'entryKind'>): ExternalInvoiceRecord => ({ ...row, entryKind: row.entryKind === 'RECEIVED' ? 'RECEIVED' : 'OWED' });
+const toExternal = (row: { entryKind: string; docType: string | null } & Omit<ExternalInvoiceRecord, 'entryKind' | 'docType'>): ExternalInvoiceRecord => ({
+  ...row,
+  entryKind: row.entryKind === 'RECEIVED' ? 'RECEIVED' : 'OWED',
+  docType: (EXTERNAL_INVOICE_DOC_TYPES as readonly string[]).includes(row.docType ?? '') ? (row.docType as ExternalInvoiceDocType) : null,
+});
 
 /** MUT-646 */
 /** MUT-569: documents per lines query (Postgres takes at most 32,767 bind parameters). */
@@ -2161,18 +2171,13 @@ export class PrismaLedgerStore implements LedgerStore {
         return { copyIndex };
       }),
     attachExternal: async (input, file) => {
-      const live = await this.prisma.externalInvoice.findFirst({ where: { organizationId: input.organizationId, entryKind: input.entryKind, entryId: input.entryId, removedAt: null } });
-      if (live) return { kind: 'exists', record: toExternal(live) };
       try {
-        const created = await this.prisma.$transaction(async (tx) => {
-          await tx.attachment.create({ data: { id: input.attachmentId, organizationId: input.organizationId, kind: 'INVOICE', ...file, invoiceNumber: input.number, invoiceDate: input.documentDate, status: 'READY', createdAt: input.createdAt, completedAt: input.createdAt } });
-          return tx.externalInvoice.create({ data: { ...input } });
-        });
-        return { kind: 'attached', record: toExternal(created) };
+        return await this.prisma.$transaction((tx) => attachExternalTx(tx, input, file));
       } catch (err) {
-        // Two attaches raced past the read: the partial unique index lets one through.
+        // Two attaches raced past the read: the partial unique index (whole rows) lets one through.
         if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
-        const winner = await this.prisma.externalInvoice.findFirstOrThrow({ where: { organizationId: input.organizationId, entryKind: input.entryKind, entryId: input.entryId, removedAt: null } });
+        const winner = await this.prisma.externalInvoice.findFirst({ where: { organizationId: input.organizationId, entryKind: input.entryKind, entryId: input.entryId, removedAt: null, part: false } });
+        if (!winner) throw err;
         return { kind: 'exists', record: toExternal(winner) };
       }
     },
@@ -2187,7 +2192,9 @@ export class PrismaLedgerStore implements LedgerStore {
         const { count } = await tx.externalInvoice.updateMany({ where: { id, organizationId, removedAt: null }, data: { removedAt: at } });
         if (count === 0) return null;
         const removed = await tx.externalInvoice.findUniqueOrThrow({ where: { id } });
-        await tx.attachment.updateMany({ where: { id: removed.attachmentId, organizationId, deletedAt: null }, data: { deletedAt: at } });
+        // MUT-507: the file stays while another live link points at it (a paid Owed's OWED and RECEIVED share one).
+        const shared = await tx.externalInvoice.count({ where: { organizationId, attachmentId: removed.attachmentId, removedAt: null } });
+        if (shared === 0) await tx.attachment.updateMany({ where: { id: removed.attachmentId, organizationId, deletedAt: null }, data: { deletedAt: at } });
         return toExternal(removed);
       });
     },
@@ -3693,19 +3700,9 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   readonly customers: CustomerRepository = {
-    create: (input, at, reference) =>
-      translate(() =>
-        this.prisma.$transaction(async (tx) => {
-          const row = await tx.customer.create({ data: { ...input, createdAt: at, updatedAt: at } });
-          if (reference) {
-            await tx.externalReference.create({
-              data: { organizationId: input.organizationId, entityType: 'CUSTOMER', entityId: row.id, ...reference, createdAt: at },
-            });
-          }
-          return row;
-        }),
-      ),
+    create: (input, at, reference) => translate(() => this.prisma.$transaction((tx) => createCustomerTx(tx, input, at, reference))),
     getById: (organizationId, id) => this.prisma.customer.findFirst({ where: { id, organizationId } }),
+    findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     list: async (organizationId, filter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       if (ids !== null && ids.length === 0) return { items: [], nextCursor: null };
@@ -4184,13 +4181,7 @@ export class PrismaLedgerStore implements LedgerStore {
       // MUT-568 (review fix 2): a document's Owed is corrected only by a credit note, never credited here.
       const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null, origin: { not: 'ISSUED_DOCUMENT' } }, select: { id: true } });
       if (!exists) return null;
-      return this.prisma.$transaction(async (tx) => {
-        const r = await lockReceivable(tx, receivableId);
-        if (r.status !== 'OPEN' || input.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new InsufficientCapacity(receivableId);
-        const credit = await tx.receivableCredit.create({ data: { organizationId, receivableId, ...input, createdAt: at } });
-        const receivable = await settleReceivable(tx, receivableId, { creditedMinor: { increment: input.amountMinor } });
-        return { receivable, credit };
-      });
+      return this.prisma.$transaction((tx) => creditTx(tx, organizationId, receivableId, input, at));
     },
     // MUT-1199: one query; credits that take VAT off a live receivable, by their own effective date.
     creditsIn: async (organizationId, from, to) => {
@@ -4246,6 +4237,7 @@ export class PrismaLedgerStore implements LedgerStore {
           ...(filter.customerId ? { customerId: filter.customerId } : {}),
           ...(filter.projectId ? { projectId: filter.projectId } : {}),
           ...(filter.currency ? { currency: filter.currency } : {}),
+          ...(filter.amountMinor !== undefined ? { grossMinor: filter.amountMinor } : {}),
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.origin ? { origin: filter.origin } : {}),
           ...(filter.dueBefore || filter.dueAfter ? { dueDate: { ...(filter.dueBefore ? { lte: filter.dueBefore } : {}), ...(filter.dueAfter ? { gte: filter.dueAfter } : {}) } } : {}),
@@ -4305,6 +4297,8 @@ export class PrismaLedgerStore implements LedgerStore {
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.origin ? { origin: filter.origin } : {}),
           ...(filter.receiptNumber ? { receiptNumber: filter.receiptNumber } : {}),
+          ...(filter.amountMinor !== undefined ? { amountMinor: filter.amountMinor } : {}),
+          ...(filter.currency ? { currency: filter.currency } : {}),
           ...(filter.receivedBefore || filter.receivedAfter ? { receivedOn: { ...(filter.receivedBefore ? { lte: filter.receivedBefore } : {}), ...(filter.receivedAfter ? { gte: filter.receivedAfter } : {}) } } : {}),
           // Every OR-shaped condition goes in AND: spread side by side, the cursor's OR used to replace the project's (MUT-61).
           AND: [
@@ -5461,6 +5455,8 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-992 (epic MUT-989): employees, their checklist and their files (rows of `attachments` of the payroll kinds). */
   readonly payroll = prismaPayroll(() => this.prisma);
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
+  /** MUT-507 (epic MUT-1294): the invoice inbox. */
+  readonly incomeInvoices = prismaIncomeInvoices(() => this.prisma);
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
@@ -7374,6 +7370,44 @@ function outcomeData(input: OutcomeWriteInput, at: Date): Prisma.AgreementUpdate
 }
 
 /** Row lock so capacity checks and sum updates serialise per receivable. */
+/** MUT-507: `customers.create` inside a caller's transaction (approval creates an unknown client with its Owed). */
+async function createCustomerTx(tx: Tx, input: CreateCustomerInput, at: Date, reference?: ExternalReferenceInput): Promise<CustomerRecord> {
+  const row = await tx.customer.create({ data: { ...input, createdAt: at, updatedAt: at } });
+  if (reference) await tx.externalReference.create({ data: { organizationId: input.organizationId, entityType: 'CUSTOMER', entityId: row.id, ...reference, createdAt: at } });
+  return row;
+}
+
+/**
+ * `receivables.credit`'s write inside a caller's transaction (MUT-507: an approved credit note). The caller has checked
+ * the receivable is a live one of the profile and not an issued document's (MUT-568).
+ */
+async function creditTx(tx: Tx, organizationId: string, receivableId: string, input: CreditInput, at: Date): Promise<{ receivable: ReceivableRecord; credit: CreditRecord }> {
+  const r = await lockReceivable(tx, receivableId);
+  if (r.status !== 'OPEN' || input.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new InsufficientCapacity(receivableId);
+  const credit = await tx.receivableCredit.create({ data: { organizationId, receivableId, ...input, createdAt: at } });
+  const receivable = await settleReceivable(tx, receivableId, { creditedMinor: { increment: input.amountMinor } });
+  return { receivable, credit };
+}
+
+/**
+ * MUT-647's attach inside a caller's transaction. MUT-507: a part is refused only by a live whole row; a whole row by
+ * any live row. With `file` the INVOICE attachment is written with the link; with null the link points at the profile's
+ * live INVOICE attachment already stored (ForeignKeyViolation when there is none). A race on a whole row throws P2002.
+ */
+async function attachExternalTx(tx: Tx, input: AttachExternalInvoiceInput, file: ExternalInvoiceFileInput | null): Promise<{ kind: 'attached'; record: ExternalInvoiceRecord } | { kind: 'exists'; record: ExternalInvoiceRecord }> {
+  const part = input.part ?? false;
+  const live = await tx.externalInvoice.findFirst({ where: { organizationId: input.organizationId, entryKind: input.entryKind, entryId: input.entryId, removedAt: null, ...(part ? { part: false } : {}) } });
+  if (live) return { kind: 'exists', record: toExternal(live) };
+  if (file) {
+    await tx.attachment.create({ data: { id: input.attachmentId, organizationId: input.organizationId, kind: 'INVOICE', ...file, invoiceNumber: input.number, invoiceDate: input.documentDate, status: 'READY', createdAt: input.createdAt, completedAt: input.createdAt } });
+  } else {
+    const stored = await tx.attachment.findFirst({ where: { id: input.attachmentId, organizationId: input.organizationId, kind: 'INVOICE', deletedAt: null }, select: { id: true } });
+    if (!stored) throw new ForeignKeyViolation('external_invoices.attachmentId');
+  }
+  const created = await tx.externalInvoice.create({ data: { ...input, part, docType: input.docType ?? null } });
+  return { kind: 'attached', record: toExternal(created) };
+}
+
 async function lockReceivable(tx: Tx, receivableId: string): Promise<{ id: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }> {
   const rows = await tx.$queryRaw<Array<{ id: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }>>`SELECT "id", "status", "grossMinor", "paidMinor", "creditedMinor" FROM "receivables" WHERE "id" = ${receivableId}::uuid FOR UPDATE`;
   const row = rows[0];

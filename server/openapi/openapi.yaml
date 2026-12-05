@@ -23744,9 +23744,26 @@ components:
             - CLEAN
             - INFECTED
             - FAILED
+        incomeInvoices:
+          type: object
+          properties:
+            PENDING:
+              type: integer
+            CLEAN:
+              type: integer
+            INFECTED:
+              type: integer
+            FAILED:
+              type: integer
+          required:
+            - PENDING
+            - CLEAN
+            - INFECTED
+            - FAILED
       required:
         - attachments
         - expenseReceipts
+        - incomeInvoices
     AdminAttachmentRescan:
       type: object
       properties:
@@ -23767,6 +23784,7 @@ components:
           enum:
             - attachment
             - expense_receipt
+            - income_invoice
         id:
           type: string
           format: uuid

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PrismaLedgerStore } from '../prisma.js';
 import type { LedgerStore } from '../ports.js';
@@ -38,7 +39,16 @@ if (!url) {
       await s.expenseReceipts.setKey(org.id, r.id, `org/${org.id}/expense-receipts/${r.id}`);
       return (await s.expenseReceipts.complete(org.id, r.id, T0, undefined, undefined, generation))!;
     };
-    return { org, attachment, receipt };
+    /** MUT-507: an invoice-inbox item completed onto To review. */
+    const incomeInvoice = async (generation = 'ig1') => {
+      const id = randomUUID();
+      const attachmentId = randomUUID();
+      await s.incomeInvoices.startUploads({ organizationId: org.id, uploadedByUserId: user.id, uploadBatchId: null, at: T0, files: [{ id, attachmentId, storageKey: `org/${org.id}/${attachmentId}`, filename: 'inv.pdf', mimeType: 'application/pdf', sizeBytes: 10, contentSha256: 'c'.repeat(64) }] });
+      const done = await s.incomeInvoices.complete({ organizationId: org.id, id, at: T0, generation, usage: null });
+      if (done.kind !== 'ready') throw new Error(done.kind);
+      return done.record;
+    };
+    return { org, user, attachment, receipt, incomeInvoice };
   }
 
   describe('Prisma scans (MUT-56)', () => {
@@ -110,6 +120,33 @@ if (!url) {
       expect((await store.expenseReceipts.getById(org.id, r.id))?.scanStatus).toBe('INFECTED');
       const report = await store.scans.report();
       expect(report.expenseReceipts.INFECTED).toBeGreaterThanOrEqual(1);
+    });
+
+    it('MUT-507: invoice-inbox items are the third kind, claimed while To review or approved, written only to their own table', async () => {
+      const { org, user, incomeInvoice } = await seed(store);
+      const item = await incomeInvoice();
+      expect(item).toMatchObject({ scanStatus: 'PENDING', objectGeneration: 'ig1' });
+      const target = (await drain(store, item.id))!;
+      expect(target).toMatchObject({ kind: 'income_invoice', organizationId: org.id, scanAttempts: 1, filename: 'inv.pdf' });
+      expect(await store.scans.applyVerdict(target, 'ig1', { verdict: 'CLEAN', engine: 'ClamAV 1.4', signatures: [] }, T0)).toBe(true);
+      expect(await store.incomeInvoices.getById(org.id, item.id)).toMatchObject({ scanStatus: 'CLEAN', scanEngine: 'ClamAV 1.4', scannedAt: T0, scanLeaseUntil: null });
+      expect(await store.expenseReceipts.getById(org.id, item.id)).toBeNull();
+      // Discarded: never claimed, never settled.
+      const discarded = await incomeInvoice('ig2');
+      const late = (await drain(store, discarded.id))!;
+      await store.incomeInvoices.discard(org.id, discarded.id, T0, new Date(T0.getTime() + 86_400_000));
+      expect(await store.scans.applyVerdict(late, 'ig2', { verdict: 'CLEAN', engine: 'x', signatures: [] }, T0)).toBe(false);
+      // Approved and still pending (a rescan): claimed and settled.
+      const approved = await incomeInvoice('ig3');
+      await store.incomeInvoices.claimForApproval({ organizationId: org.id, id: approved.id, userId: user.id, at: T0, outcome: { action: 'attach', paymentId: randomUUID() } });
+      const t3 = (await drain(store, approved.id))!;
+      expect(await store.scans.markFailed(t3, T0)).toBe(true);
+      expect(await store.scans.rescan('income_invoice', approved.id, T0)).toBe(true);
+      const t4 = (await drain(store, approved.id))!;
+      await store.scans.pinGeneration({ ...t4, objectGeneration: null }, 'other');
+      expect(await store.scans.applyVerdict(t4, 'ig3', { verdict: 'INFECTED', engine: 'x', signatures: ['Eicar'] }, T0)).toBe(true);
+      expect((await store.incomeInvoices.getById(org.id, approved.id))?.scanStatus).toBe('INFECTED');
+      expect((await store.scans.report()).incomeInvoices.CLEAN).toBeGreaterThanOrEqual(1);
     });
 
     it('a moved receipt is scanned again, from the start', async () => {
