@@ -1,7 +1,7 @@
 # MUT-507 — Server: the invoice inbox (invoices issued elsewhere become income)
 
 Epic MUT-1294. Design B picked on MUT-1295 (`.claude/designs/mut-1294/`). Builds on MUT-647 (ADR-267), MUT-441 (ADR-199/220), ADR-371 (AI fallback), MUT-790/1135 (bank statements), MUT-949/733 (limits, gift).
-Status: **plan, waiting for Basel's approval.** Revised after an adversarial review (2026-12-05); the review's 12 findings are folded in below. Server only; the portal is MUT-509, the phone MUT-510, the switch MUT-1296, email copies MUT-1297.
+Status: **approved by Basel 2026-12-05** (build it all; hosted only; walk-in daily totals as a paid Owed). Revised after an adversarial review (2026-12-05); the review's 12 findings are folded in below. Server only; the portal is MUT-509, the phone MUT-510, the switch MUT-1296, email copies MUT-1297.
 
 ## Problem and acceptance criteria
 
@@ -31,7 +31,7 @@ A business that issues invoices in its own POS/ERP keeps a copy of each in MTB3A
    - **`external_invoices.docType`** (nullable) is added. Customer-statement tags (`statements/tags.ts`) use it, falling back to today's mapping (OWED → tax invoice, RECEIVED → invoice-receipt) when it is null. A plain receipt is then labelled a receipt, and a paid Owed shows its number once.
    - **A receipt for an earlier tax invoice settles that Owed; it doesn't add a second one.** Receipts are matched to open Owed entries of the client as well as to payments. A new action, `settle`, writes `createPaymentTx` with an allocation to that Owed, plus a RECEIVED link.
 7. **A daily total keeps every original.** `external_invoices` gets a column `part boolean default false`. The one-live-per-entry partial index covers `part = false` only. Existing rows default to false; `attachExternal` already refuses an entry with any live row. A daily total writes one `part = true` row per original. A Z report is a single document, so it is one ordinary link. This amends ADR-267 decision 1 ("one live per entry").
-   - **Open question for Basel: walk-in VAT.** A bare Received payment never reaches the VAT summary, which reads only receivables and credits. For a shop, walk-in sales are likely most of its output VAT. **Recommendation:** a daily total becomes a paid Owed with the day's net/VAT/gross, under one per-profile client «زبائن نقديون» / "Walk-in customers", created on first use, so the VAT summary counts it. The ticket says "one Received entry"; this is still received money, recorded with the Owed that carries its VAT.
+   - **Walk-in VAT, decided by Basel on 2026-12-05: a paid Owed.** (Was an open question.) A bare Received payment never reaches the VAT summary, which reads only receivables and credits. For a shop, walk-in sales are likely most of its output VAT. A daily total becomes a paid Owed with the day's net/VAT/gross, under one per-profile client «زبائن نقديون» / "Walk-in customers", created on first use, so the VAT summary counts it. The ticket says "one Received entry"; this is still received money, recorded with the Owed that carries its VAT.
 8. **Matching is computed once and checked again.** When a read finishes, the job stores `suggestion` (the action plus up to 5 candidate ids) on the row. The bulk table then needs no query per row. `GET /{id}` recomputes it, and approval re-validates the chosen match inside the transaction.
    - **Locking.** Attach and settle take the payment or receivable row lock (`FOR UPDATE`, as statement Undo does) and re-check that it is POSTED/OPEN. Without the lock, a race with Undo could link to a reversed payment.
    - **An entry MTB3A already documented is refused** (`invoiceDocumentOn` / `moneyDocumentOn`, 409 `HAS_DOCUMENT`), not only ISSUED_DOCUMENT entries.
@@ -203,7 +203,7 @@ Audit:
 - **Signed-out local mode: not offered.** No files or OCR signed out (as MUT-647). Hosted only, pinned by a test.
 - **Not behind invoicing.** A Business profile needs no invoicing setup to use the inbox.
 - **"The profile's default" due date.** The server has none today. It uses `IssuerDetails.paymentTermsDays` when set, otherwise EOM_15.
-- **Daily totals** need `external_invoices` to hold several originals per entry (`part`). **Open: walk-in VAT** (decision 7). The recommendation is a paid Owed under a "Walk-in customers" client, so the sales reach the VAT summary.
+- **Daily totals** need `external_invoices` to hold several originals per entry (`part`). **Walk-in VAT (decided):** a daily total is a paid Owed under a "Walk-in customers" client, so the sales reach the VAT summary.
 - **Receipts settle an earlier Owed** (`settle`). Without it, a receipt for an invoice already recorded would count the income twice.
 - **MUT-647's list, file and remove routes** open to Business profiles with the inbox, even with invoicing off.
 - **Accountants** aren't offered the inbox in v1.
