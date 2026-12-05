@@ -10,7 +10,7 @@
 - `rules/r5-receipt-expense.ts`: `isExact` (ADR-432 Amendment 2): with no vendor to compare, one `exact` candidate at most 1 day apart and no filed twin is EXACT; everything else as before.
 - `match.ts`: `UNKNOWN_VENDOR_MAX_DAYS`, `ExpenseIndex.hasFiledTwin` (expenses that already have a receipt, passed by `engine.ts`).
 - `rules/r1-copies.ts`: FILED receipts of one hash on different expenses or bills are all kept; only To-review ones are copies; none → no finding.
-- `ENGINE_VERSION` 2; API 1.310.0-mut1306 (candidate description only); OpenAPI and `src/hosted/api/schema.d.ts` regenerated (this also restores MUT-509's OpenAPI and `invoiceInbox` wiring lost in the branch's mac-main merge).
+- `ENGINE_VERSION` 2; API 1.311.0-mut1306 (candidate description only); OpenAPI and `src/hosted/api/schema.d.ts` regenerated (this also restores MUT-509's OpenAPI and `invoiceInbox` wiring lost in the branch's mac-main merge).
 - Fixtures: `__fixtures__/exact-unknown-vendor.ts` (new); `hostile.ts` gains six unknown-vendor cases; tests in `__tests__/engine.test.ts`.
 - Real data (read-only rows, never committed): profile A 0 → 3 EXACT R5, each checked by hand; R1 1 → 0. Other profiles: no R5 candidates, 0 EXACT.
 
