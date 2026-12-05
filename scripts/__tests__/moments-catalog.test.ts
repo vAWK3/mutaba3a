@@ -62,3 +62,15 @@ describe('moments telemetry contract (MUT-1226)', () => {
     expect(contract.events.moment_answered.properties.answer.values).toEqual(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'fewer_like_this', 'undo']);
   });
 });
+
+describe('tips level telemetry contract (MUT-1248)', () => {
+  const contract = JSON.parse(readFileSync('docs/analytics/events.json', 'utf8')) as { events: Record<string, { emitters: string[]; properties: Record<string, { values?: string[] }> }> };
+
+  it('tips_level_changed carries from, to and source, from the portal and both apps', () => {
+    const event = contract.events.tips_level_changed;
+    expect(event.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(Object.keys(event.properties)).toEqual(['from', 'to', 'source']);
+    expect(event.properties.from.values).toEqual(['more', 'normal', 'fewer', 'off']);
+    expect(event.properties.to.values).toEqual(['more', 'normal', 'fewer', 'off']);
+  });
+});
