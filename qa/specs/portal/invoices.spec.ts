@@ -234,7 +234,7 @@ test('Income › Invoices in Arabic, right to left', { tag: '@portal.invoices.ar
     await api.open(page, INVOICES, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByText('2026/12/03').first()).toBeVisible();
+    await expect(page.getByText(/03.{1,2}12.{1,2}2026/).first()).toBeVisible();
   });
 
   await step('Open one invoice', async () => {

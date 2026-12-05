@@ -415,6 +415,12 @@ variable "invoice_inbox_enabled" {
   default     = false
 }
 
+variable "invoice_inbox_for_all" {
+  description = "MUT-1294: sets INVOICE_INBOX_FOR_ALL=true, so every owner of a business profile gets the invoice inbox with no operator grant. false (default) = only people the operator granted `invoice_inbox` get it. Applies only while invoice_inbox_enabled."
+  type        = bool
+  default     = false
+}
+
 # MUT-1014: the receipt AI fallback (receipt_ai.tf).
 variable "receipt_ai_enabled" {
   description = "MUT-1014: the API may call Claude on Vertex AI (eu) to fill a receipt's date, total and vendor: enables aiplatform.googleapis.com, grants the API's service account roles/aiplatform.user, and sets RECEIPT_AI=true, VERTEX_PROJECT, VERTEX_LOCATION=eu, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API. Needs server_ocr_enabled; false (default) = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy lists the sub-processor (MUT-1008) and the models are enabled in Model Garden (docs/operations/before-release.md)."

@@ -333,6 +333,11 @@ const envSchema = z.object({
    */
   INVOICE_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1294 (ADR-448 decision 29): with INVOICE_INBOX on, the inbox opens for everyone (no `invoice_inbox` grant
+   * needed). Off (the default): only for people the operator granted it to.
+   */
+  INVOICE_INBOX_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1014 (epic MUT-1006): the deploy-level switch for the receipt AI fallback, Claude on Vertex AI filling a
    * receipt's date, total and vendor when OCR can't. It runs inside the receipt reads, so it needs SERVER_OCR, and
    * VERTEX_PROJECT to call Vertex (the QA fake model needs neither). Ships dark: only "true" turns it on. Whose receipts

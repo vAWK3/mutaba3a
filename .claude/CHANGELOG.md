@@ -56,6 +56,14 @@
 
 ---
 
+## 2026-12-06 — The invoice inbox opens per person from the operator console (epic MUT-1294, ADR-448 decision 29, API 1.309.0-mut1294) — TESTED (income-invoice route tests incl. 5 grant tests, user-features and operator account tests, server tsc, eslint, openapi:check, terraform test invoice_inbox_for_all)
+**Why:** Basel asked to turn the inbox on per person as operator instead of only for everyone by env.
+- New operator feature `invoice_inbox` (`server/src/features.ts`): Operator › account › Features lists it (labels en, ar, he).
+- With `INVOICE_INBOX` on, `/v1/me` names `invoice_inbox` only for a granted owner of a Business profile, and `/v1/income-invoices/**` answers 404 to anyone not granted. `INVOICE_INBOX_FOR_ALL=true` skips the grant (config, `AppEnv.invoiceInbox`: `off` | `granted` | `all`).
+- Terraform: variable `invoice_inbox_for_all` (default false) sets `INVOICE_INBOX_FOR_ALL=true` only while the inbox is on; `tests/invoice_inbox_for_all.tftest.hcl`.
+- Phone QA's `qa/scripts/local-api.sh` (Flutter) sets `INVOICE_INBOX_FOR_ALL=true`.
+- Files: `server/src/{features,config,index,app,app-shell}.ts`, `server/src/auth/middleware.ts`, `server/src/routes/{me,income-invoices}.ts`, route tests, `server/infrastructure/terraform/{income_invoices,variables}.tf`, `src/hosted/i18n/{en,ar,he}.json`.
+
 ## 2026-12-06 — Income › Invoices in the portal (MUT-509, epic MUT-1294) — TESTED (vitest: inbox rules, queries, uploads, the page, sheet, drawer, approve checked, MUT-647 column; tsc, eslint; release-QA specs written, not recorded)
 **Why:** a business that issues invoices in its POS or ERP drops the copies on Income › Invoices, reviews them in a sheet or one at a time beside the original, and approves them into Owed or Received. Plan `.claude/designs/mut-509-invoices-portal.md` (approved 2026-12-05).
 - Tabs: Income shows Owed · Invoices · N where the inbox serves the profile (owner or co-owner, Business, `invoice_inbox` in `/v1/me`, signed in); a direct link elsewhere goes back to Owed.

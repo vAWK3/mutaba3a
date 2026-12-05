@@ -82,7 +82,7 @@ function harness(options: { receiptsLibrary?: boolean } = {}) {
     receiptReading: { ocr: new FakeOcr(), dispatcher: { enqueue: async () => undefined } },
     receiptReadVerifier: { verify: async () => false },
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
-    invoiceInbox: { dispatcher },
+    invoiceInbox: { dispatcher, forAll: true },
     // MUT-1135's Needs receipt (and its needs-invoice list) is mounted with bank statements.
     bankStatements: { dispatcher: new InlineDispatcher() },
     ...(options.receiptsLibrary ? { receiptsLibrary: true } : {}),

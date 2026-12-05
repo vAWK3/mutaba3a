@@ -8793,6 +8793,9 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 27. **`duplicateOf`** is stored on the item when `uploads/complete` finds the same file (new nullable column, migration `20261206190000`), so a reload still shows it; older items stay null.
 28. **`invoice_inbox` in `/v1/me` features** while `INVOICE_INBOX` is on and the person owns or co-owns a profile the gate opens (decision 2). Accountants' client books never count, and a delegated token never sees it. The per-profile answer is still the gate's 403; the feature only says whether to show the inbox at all.
 
+**Amendment (MUT-1294, 2026-12-06, Basel: "Yes, add the grant"; API 1.309.0-mut1294):**
+29. **The operator opens the inbox per person.** `invoice_inbox` is an operator feature grant (`FEATURES`, Operator › account › Features). While `INVOICE_INBOX` is on, the inbox opens only for people granted it: `/v1/me` names `invoice_inbox` only for them (decision 28's owner and Business rules still apply), and every `/v1/income-invoices` route answers 404 to anyone else (the job route is untouched). `INVOICE_INBOX_FOR_ALL=true` (Terraform `invoice_inbox_for_all`, default false) opens it to every owner without the grant. With `INVOICE_INBOX` off, neither does anything. Revoking closes it on the next request; items already in the inbox stay and come back with a new grant.
+
 **Consequences:** before the AI fallback runs on invoices, Basel decides whether a new consent version is needed: the opt-in and privacy wording cover receipts only, and an invoice names the business's clients (`docs/operations/before-release.md`). Release QA for these flows is recorded with MUT-509 (portal) and MUT-510 (phone).
 
 ## MUT-609: the invite offer is a discovery moment the server decides (2026-12-05)
