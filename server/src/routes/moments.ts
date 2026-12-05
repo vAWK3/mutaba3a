@@ -1,12 +1,12 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { personSession, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { budgetLeft, LEDGER_LOOKBACK_DAYS, type BudgetEvent, type TipsLevel } from '../moments/budget.js';
+import { budgetLeft, BUDGET_WINDOW_DAYS, LEDGER_LOOKBACK_DAYS, spendsPush, type BudgetEvent, type TipsLevel } from '../moments/budget.js';
 import { momentEntry, MOMENTS_CATALOG, type MomentEntry } from '../moments/catalog.js';
 import { chooseMoment, type MomentSlot, type SessionEntry } from '../moments/choose.js';
 import { eligibleMoments } from '../moments/eligibility.js';
 import { clampEventTime, ledgerRow, serverEventId } from '../moments/ledger.js';
-import { MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { ladderOf, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
 import { MomentSwitchCache } from '../moments/switches.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { featurePromptsOpen, nextFeaturePrompt, featureKey, type FeaturePrompt } from '../prompts/feature-catalog.js';
@@ -42,6 +42,8 @@ export const MOMENT_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const DAY_MS = 86_400_000;
 const META_MAX_KEYS = 8;
+/** MUT-1247: the catalog moment of an accountant message push (`push/service.ts`, `accountant-messages/dispatch.ts`). */
+const ACCOUNTANT_PUSH = 'push.accountant_message';
 
 export interface MomentRouteOptions {
   store: LedgerStore;
@@ -161,6 +163,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         profileId,
         userPrompts,
         discoveryPossible: tipsLevel !== 'off' && budget.inApp.left > 0,
+        ladder: ladderOf(settings),
         periodReviewedOnPhone,
         invoicingForAll,
         taxEnvironment,
@@ -285,8 +288,8 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       tags: ['Reminders'],
       summary: 'What the phone’s push planner may spend (MUT-1224, for MUT-1228)',
       description:
-        'Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). ' +
-        'Additive since 1.300.0-mut1224.',
+        'Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server; `serverSentThisWeek` is the server’s share), and the pushes the server will send in the next `days` (default 7): the accountant message deliveries held for their `notBefore`, one entry each with the moment id and when (an overdue one counts as now). ' +
+        'Only pushes that spend count: an accountant push is recorded but not counted while MOMENTS_ACCOUNTANT_SPENDS is off. Additive since 1.300.0-mut1224; `serverSentThisWeek` and the planned list since MUT-1247.',
       security: PERSON,
       request: { query: PushPlanQuerySchema },
       responses: {
@@ -298,16 +301,24 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
     async (c) => {
       const { user } = personSession(c);
       const now = c.get('now')();
-      c.req.valid('query');
-      const rows = await store.moments.eventsOf(user.id, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS));
-      const budget = budgetLeft(toBudgetEvents(rows), settings.budget, now);
+      const { days } = c.req.valid('query');
+      const [rows, due] = await Promise.all([
+        store.moments.eventsOf(user.id, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS)),
+        store.accountantMessages.pendingPushTimes(user.id, { from: now, to: new Date(now.getTime() + days * DAY_MS) }),
+      ]);
+      const events = toBudgetEvents(rows);
+      const budget = budgetLeft(events, settings.budget, now);
+      const weekAgo = now.getTime() - BUDGET_WINDOW_DAYS * DAY_MS;
+      const serverSentThisWeek = events.filter((e) => e.channel === 'push_server' && e.at.getTime() > weekAgo && spendsPush(e, settings.budget)).length;
       return c.json(
         {
           pushLeft: budget.push.left,
           perDay: budget.push.perDay,
           perWeek: budget.push.perWeek,
           sentThisWeek: budget.push.week,
-          serverPushesPlanned: [],
+          serverSentThisWeek,
+          // MUT-1247: a held accountant push spends once it goes; with the switch off it is recorded only, so it plans nothing.
+          serverPushesPlanned: settings.budget.accountantSpends ? due.map((at) => ({ at: at.toISOString(), momentId: ACCOUNTANT_PUSH })) : [],
           validUntil: new Date(now.getTime() + DAY_MS).toISOString(),
         },
         200,

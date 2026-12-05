@@ -1807,6 +1807,25 @@ export class MemoryLedgerStore implements LedgerStore {
         shared: mine.filter((e) => e.captureSource === 'share').length,
       };
     },
+    ladderUsage: async (userId, organizationIds) => {
+      const orgs = new Set(organizationIds);
+      const PHONE = ['app', 'share', 'widget', 'quick_action', 'siri'];
+      const WIDGET = ['widget', 'quick_action', 'siri'];
+      const surfaces = [
+        ...[...this.exps.values()].filter((e) => orgs.has(e.organizationId) && !e.deletedAt && e.createdByUserId === userId).map((e) => e.captureSource ?? null),
+        ...[...this.pays.values()].filter((p) => orgs.has(p.organizationId) && p.origin === 'CAPTURE' && p.createdByUserId === userId).map((p) => p.captureSource),
+      ];
+      return {
+        phoneEntries: surfaces.filter((s) => s !== null && PHONE.includes(s)).length,
+        widgetEntries: surfaces.filter((s) => s !== null && WIDGET.includes(s)).length,
+        scanReceipts: [...this.expReceipts.values()].filter((r) => orgs.has(r.organizationId) && r.status === 'READY' && !r.deletedAt && r.uploadedByUserId === userId).length,
+        portalSessions: [...this.sessionsById.values()].filter((s) => s.userId === userId && s.kind === 'cookie').length,
+        accountantGrants: [...this.accountantGrantMap.values()].filter((g) => orgs.has(g.organizationId)).length,
+        periodsClosed:
+          [...orgs].filter((id) => this.orgs.get(id)?.closedThroughMonth).length +
+          [...this.vatRecords.values()].filter((r) => orgs.has(r.organizationId) && (r.state === 'CLIENT_DONE' || r.state === 'CONFIRMED')).length,
+      };
+    },
     unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
     overdueCustomerCount: async (organizationId, today) =>
       new Set([...this.recs.values()].filter((r) => r.organizationId === organizationId && !r.deletedAt && r.status === 'OPEN' && r.dueDate < today).map((r) => r.customerId)).size,

@@ -48,13 +48,18 @@ describe('moments catalog', () => {
 
   it('maps every MUT-611 feature prompt and the ADR-383 asks to a moment', () => {
     for (const entry of FEATURE_CATALOG) expect(momentForPromptKey(featureKey(entry.id)), entry.id).not.toBeNull();
+    // MUT-1229: the feature catalog names the moment it is, and that moment sits on the ladder.
+    for (const entry of FEATURE_CATALOG) {
+      expect(momentForPromptKey(featureKey(entry.id))?.id, entry.id).toBe(entry.momentId);
+      expect(momentForPromptKey(featureKey(entry.id))?.ladder, entry.id).toBeDefined();
+    }
     for (const key of ['rhythm', 'inviteAccountant', 'notifications', 'dailyCheckin']) expect(momentForPromptKey(key), key).not.toBeNull();
     expect(momentForConsent('usage_analytics')?.id).toBe('consent.usage_analytics');
   });
 
   it('only feature tips, person consents and server detectors are decided by the server alone', () => {
     const alone = MOMENTS_CATALOG.moments.filter(serverDecides).map((m) => m.id).sort();
-    expect(alone).toEqual(['accountant.message', 'consent.usage_analytics', 'push.daily_checkin', 'tip.bank_texts', 'tip.portal', 'tip.scan']);
+    expect(alone).toEqual(['accountant.message', 'consent.usage_analytics', 'push.accountant_message', 'push.daily_checkin', 'tip.bank_texts', 'tip.portal', 'tip.scan']);
   });
 
   it('uses every client detector it lists (no dead detector for the clients to implement)', () => {

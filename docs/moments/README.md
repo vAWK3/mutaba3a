@@ -49,6 +49,41 @@ What spends: a `shown` row of an interrupting moment on `phone` or `portal`; a `
 `push_server`. `answered` (including `ignored`), `opened`, `goal` and `suppressed` (`not_seen`, `holdout`, `expired`,
 `switched_off`) spend nothing themselves.
 
+## Server pushes (MUT-1247)
+
+`notifyUser` (`server/src/push/service.ts`) takes `momentId` and `eventKey` on the request. A send that reached at least
+one phone writes one `sent` row on `push_server` (not one per phone), id = hash of moment, person and key (the local day
+for `push.daily_checkin`, the message id for `push.accountant_message`), so a re-run lands once. Kinds with no moment
+(`pilot_end`, `unclaimed_digest`, `test`) name none and write no row. The budget never refuses a server push; it counts:
+service and accountant pushes spend, and `MOMENTS_ACCOUNTANT_SPENDS=false` records the accountant push without counting it.
+`GET /v1/me/moments/push-plan?days=7` returns `serverSentThisWeek` and `serverPushesPlanned` (accountant deliveries held
+for their `notBefore`). The phone reports an open as `opened` on `push_server` through `POST /v1/me/moments/events`.
+
+## The feature ladder (MUT-1229)
+
+Discovery feature tips are not offered in a fixed order: `server/src/moments/ladder.ts` offers the **first unlocked
+feature the person has not used**. A discovery moment with a `ladder` in the catalog is a rung:
+
+| Field | Meaning |
+|---|---|
+| `after` | prerequisites, all must hold: `<fact>>=<n>` or `<fact><=<n>` over `entries` (manual expenses, ever), `phoneEntries` (money entries from the phone's capture surfaces, ever), `periodsClosed` (closed months and done VAT periods; the phone's `periodReviewedOnPhone` counts as one), `vatPeriodDueInDays` (days to the nearest records-due date; no VAT period = never holds) |
+| `usedWhen` | the feature that means they already use it, so it is never tipped: `scan` (a receipt is filed), `bankTexts` (an expense was shared in), `portal` (a browser session exists), `accountantAccess` (an invite or grant exists), `widgets` (a widget, quick action or Siri entry exists) |
+
+Rungs are in catalog order. The ladder only picks which feature tip is next (at most one is eligible); the budget, the
+Tips level and the discovery spacing still decide whether any shows. Under `MOMENTS_ENGINE` both `GET /v1/me/moments/next`
+and the legacy `GET /v1/me/prompts/next` return the ladder's choice; off, the old catalog order applies.
+
+`MOMENTS_LADDER_OVERRIDE` changes order and prerequisites without a release (JSON, validated; a bad value is logged and
+the catalog's ladder stays):
+
+```json
+{ "order": ["tip.portal"], "rungs": { "tip.scan": { "after": ["entries>=8"], "usedWhen": "scan" } } }
+```
+
+`order` lists rungs to put first (the others follow in catalog order); `rungs` replaces one rung's `after` and/or `usedWhen`
+(`null` clears it). Only moments that already carry a `ladder` may be named. A new feature tip is a catalog entry with its
+`ladder`, a `FEATURE_CATALOG` row naming its `momentId`, and its trigger in `prompts/feature-catalog.ts`.
+
 ## Adding a moment
 
 1. Add the entry to `catalog.json`, bump `version`, and append its sha256 to `scripts/__tests__/moments-catalog.test.ts`.
@@ -58,6 +93,6 @@ What spends: a `shown` row of an interrupting moment on `phone` or `portal`; a `
 
 ## Flags
 
-`MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on
+`MOMENTS_LADDER_OVERRIDE` (optional JSON, see the ladder). `MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on
 `/v1/me` has no `moments`, the ledger is still written. On: the arbiter chooses, legacy `GET /v1/me/prompts/next` honours
 the budget, and period-status `reminderDefaults.caps` reads `MOMENTS_PUSH_PER_*` instead of `REMINDER_CAP_PER_*`.

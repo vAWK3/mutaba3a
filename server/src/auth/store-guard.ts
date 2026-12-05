@@ -803,6 +803,7 @@ export const STORE_ACCESS: StoreAccess = {
     listMutes: 'sessionOnly',
     setMute: 'sessionOnly',
     mutedAmong: 'sessionOnly',
+    pendingPushTimes: 'sessionOnly',
     prune: 'operator',
   },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
@@ -998,6 +999,7 @@ export const STORE_ACCESS: StoreAccess = {
     updatePrefsRaw: 'sessionOnly',
     periodCounts: 'sessionOnly',
     expenseEntryCounts: 'sessionOnly',
+    ladderUsage: 'sessionOnly',
     unsortedCount: 'sessionOnly',
     overdueCustomerCount: 'sessionOnly',
     latestDeviceSessionId: 'sessionOnly',

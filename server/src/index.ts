@@ -324,7 +324,7 @@ const app = createApp({
     dailyCheckin: config.DAILY_CHECKIN_ENABLED,
   },
   // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
-  moments: momentsSettingsFrom(config),
+  moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
   // MUT-1073: receipts@inbox.mtb3a.com's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import catalogFile from './catalog.json' with { type: 'json' };
 import { CONSENT_CATALOG, consentEntry, type ConsentCatalog } from '../consent/catalog.js';
 import { promptPolicy } from '../prompts/policy.js';
+import { LadderRuleSchema } from './ladder.js';
 
 /**
  * MUT-1224 (epic MUT-1222, ADR-441): the one moments catalog. Every interrupting ask, tip, celebration, gate and push the
@@ -49,7 +50,7 @@ export const CLIENT_DETECTORS = [
   'trial',
 ] as const;
 /** Detectors the server implements (`eligibility.ts` for in-app ones; the sweep itself for pushes). */
-export const SERVER_DETECTORS = ['accountant_message', 'daily_checkin_sweep'] as const;
+export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep'] as const;
 
 const ID = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 
@@ -77,6 +78,8 @@ const EntrySchema = z
     expiryDays: z.number().int().min(1).max(365).optional(),
     /** Basel 2026-12-04: shown inside the save confirmation it spends nothing; in its own sheet it spends like the rest. */
     freeInSaveConfirmation: z.boolean().optional(),
+    /** MUT-1229: where the discovery moment sits on the feature ladder (`ladder.ts`): prerequisites and the feature that means it is used. */
+    ladder: LadderRuleSchema.optional(),
   })
   .strict();
 
@@ -125,6 +128,7 @@ export function momentsCatalogProblems(raw: unknown, consents: ConsentCatalog = 
     }
     if (entry.surfaces.includes('push') && (entry.interrupting || entry.surfaces.length > 1)) problems.push(`${at}: a push moment is push only and not interrupting`);
     if (entry.freeInSaveConfirmation && entry.class !== 'celebration') problems.push(`${at}: only a celebration is free inside the save confirmation`);
+    if (entry.ladder && entry.class !== 'discovery') problems.push(`${at}: only a discovery moment sits on the feature ladder`);
     if (entry.class === 'required' && entry.source.kind !== 'client') problems.push(`${at}: a required moment is a client gate`);
   }
   return problems;

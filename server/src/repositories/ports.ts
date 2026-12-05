@@ -7375,6 +7375,24 @@ export interface ReminderPeriodCounts {
   withReceipt: number;
 }
 
+/**
+ * MUT-1229: what a person has already done, as counts, for the feature ladder (`moments/ladder.ts`). Never an amount, a
+ * name or a vendor. `phoneEntries`: their own money entries (expenses and captured income) from a phone capture surface
+ * (app, share, widget, quick action, Siri); `widgetEntries`: the widget, quick action and Siri part of them.
+ */
+export interface LadderUsage {
+  phoneEntries: number;
+  widgetEntries: number;
+  /** Receipts filed (READY) on their profiles by them: they have scanned or uploaded one. */
+  scanReceipts: number;
+  /** Browser (cookie) sessions ever opened by them: they have used the portal. */
+  portalSessions: number;
+  /** Accountant invites or grants on their profiles, any status. */
+  accountantGrants: number;
+  /** Profiles with a closed month, plus VAT periods the client marked done or the accountant confirmed. */
+  periodsClosed: number;
+}
+
 export interface ReminderRepository {
   /** The person's stored prompts JSON (`users.prompts`); null for an unknown person. */
   userPromptsOf(userId: string): Promise<unknown>;
@@ -7398,6 +7416,8 @@ export interface ReminderRepository {
    * The store has no payment method, so a card payment cannot be told from cash: this is the closest honest signal for the bank-texts tip.
    */
   expenseEntryCounts(userId: string, organizationIds: readonly string[], since: Date): Promise<{ byHand: number; shared: number }>;
+  /** MUT-1229: what the person has already used, over the profiles they own, for the feature ladder. */
+  ladderUsage(userId: string, organizationIds: readonly string[]): Promise<LadderUsage>;
   /** The person's own unsorted captures (MUT-66 inbox). */
   unsortedCount(userId: string): Promise<number>;
   /** Customers with an open receivable past its due date (`today` in the profile's zone), not deleted. */
@@ -8583,6 +8603,11 @@ export interface AccountantMessageRepository {
   unreadCount(recipientUserId: string): Promise<number>;
   listMutes(recipientUserId: string): Promise<AccountantMessageMuteRecord[]>;
   setMute(input: { recipientUserId: string; accountantUserId: string; muted: boolean; source: AccountantMessageMuteSource; at: Date }): Promise<void>;
+  /**
+   * MUT-1247: when this reader's PENDING push deliveries are due, up to `to` (an overdue one counts as `from`), oldest
+   * first. Only deliveries with a `notBefore` (held for quiet hours or scheduled); never the body or the sender.
+   */
+  pendingPushTimes(recipientUserId: string, window: { from: Date; to: Date }): Promise<Date[]>;
   /** Of these readers, the ones who muted this accountant. */
   mutedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Sends created before `before`, and deliveries last changed before it (13 months, the daily usage prune). */
