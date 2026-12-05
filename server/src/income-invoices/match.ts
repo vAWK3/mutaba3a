@@ -202,6 +202,20 @@ export function foldName(name: string): string {
     .trim();
 }
 
+/** How many active clients approval's name match reads (a profile's clients are few; bounded all the same). */
+export const CLIENT_NAME_SCAN_MAX = 2_000;
+
+/**
+ * Plan (Approve, client resolution), the name step: the one client whose folded name is `name` and whose registration
+ * number, when both have one, is `taxId`. None, or more than one: null (a new client is made). Both stores call it inside
+ * the approval's transaction (MUT-507 review).
+ */
+export function clientByName(clients: ReadonlyArray<{ id: string; name: string; taxId: string | null }>, name: string, taxId: string | null): string | null {
+  const folded = foldName(name);
+  const hits = clients.filter((c) => foldName(c.name) === folded && !(taxId && c.taxId && c.taxId !== taxId));
+  return hits.length === 1 ? hits[0]!.id : null;
+}
+
 // ---- The effective fields: edited ?? read ------------------------------------------------------------------------
 
 /**

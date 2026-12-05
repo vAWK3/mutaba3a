@@ -12,7 +12,8 @@ import { MemoryPartners } from './memory-partners.js';
 import { MemoryReceiptEmailSenders } from './memory-receipt-email-senders.js';
 import { MemoryAccountantMessageTemplates } from './memory-accountant-message-templates.js';
 import { MemoryAccountantMessages } from './memory-accountant-messages.js';
-import { INCOME_INVOICE_LIVE_STATUSES, MemoryIncomeInvoices } from './memory-income-invoices.js';
+import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } from './memory-income-invoices.js';
+import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
@@ -6164,6 +6165,20 @@ export class MemoryLedgerStore implements LedgerStore {
     const before = rows.filter((r) => r.status === 'APPROVED');
     if (before.length === rows.length) return { kind: 'already_approved', outcome: before[0]?.outcome ? structuredClone(before[0].outcome) : null };
     if (before.length > 0) return refused('NOT_REVIEWABLE', { status: 'APPROVED' });
+    // MUT-507 review: each item as the approval read it (the claim's pin in Postgres).
+    for (const [i, row] of rows.entries()) {
+      const expected = input.items[i]!.expected;
+      if (expected && !matchesExpected(row, expected)) return refused('STALE', { invoiceId: row.id, version: row.version });
+    }
+    // MUT-507 review: the number again (`assertInboxNumberNewTx`): a live link with it, or an approved credit note.
+    if (!input.allowDuplicate) {
+      for (const item of input.items) {
+        const same = this.incomeInvoiceMatchFacts(organizationId, { number: item.number, receivableIds: [], paymentIds: [], customerIds: [] }).sameNumber;
+        if (same) return { kind: 'refused', reason: 'DOCUMENT_NUMBER_EXISTS', details: { number: item.number }, entry: { kind: same.entryKind, id: same.entryId } };
+        const credited = write.action === 'credit' ? this.incomeInvoices.approvedCreditNote(organizationId, item.number, input.items.map((x) => x.invoiceId)) : null;
+        if (credited) return { kind: 'refused', reason: 'DOCUMENT_NUMBER_EXISTS', details: { number: item.number }, ...(credited.receivableId ? { entry: { kind: 'OWED' as const, id: credited.receivableId } } : {}) };
+      }
+    }
     for (const row of rows) {
       if (row.storageKey === '') return refused('NOT_FOUND', { invoiceId: row.id });
       if (input.requireClean && row.scanStatus !== 'CLEAN') return refused('NOT_SCANNED', { invoiceId: row.id, scanStatus: row.scanStatus });
@@ -6220,6 +6235,14 @@ export class MemoryLedgerStore implements LedgerStore {
           if (!c || c.organizationId !== organizationId) return refused('CUSTOMER_NOT_FOUND');
           customerId = c.id;
         }
+        if (write.customer.kind === 'find_or_create') {
+          // MUT-507 review: `inboxCustomerTx`'s lookup; a client it doesn't find is created with the writes below.
+          const { taxId, name } = write.customer;
+          const active = [...this.custs.values()].filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE').sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+          customerId = (taxId ? active.find((c) => c.taxId === taxId)?.id : undefined) ?? null;
+          if (!customerId && !name) return refused('CUSTOMER_REQUIRED_FOR_OWED');
+          customerId ??= clientByName(active.slice(0, CLIENT_NAME_SCAN_MAX).map((c) => ({ id: c.id, name: c.name, taxId: c.taxId ?? null })), name, taxId);
+        }
         if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('customers.organizationId');
         break;
       }
@@ -6230,7 +6253,7 @@ export class MemoryLedgerStore implements LedgerStore {
     // Every check passed: the writes, none of which can fail now.
     for (const [i, row] of rows.entries()) {
       const edited = input.items[i]!.edited;
-      Object.assign(row, { status: 'APPROVED', approvedAt: at, approvedByUserId: input.userId, version: row.version + 1, ...(edited !== undefined ? { edited: structuredClone(edited) } : {}) });
+      Object.assign(row, { status: 'APPROVED', approvedAt: at, approvedByUserId: input.userId, approvedNumber: input.items[i]!.number, version: row.version + 1, ...(edited !== undefined ? { edited: structuredClone(edited) } : {}) });
     }
     let createdCustomerId: string | null = null;
     const newCustomer = (fields: Omit<CreateCustomerInput, 'organizationId'>): string => {
@@ -6241,6 +6264,7 @@ export class MemoryLedgerStore implements LedgerStore {
     };
     if (write.action === 'add' || write.action === 'daily') {
       if (write.customer.kind === 'new') customerId = newCustomer(write.customer.customer);
+      else if (write.customer.kind === 'find_or_create' && !customerId) customerId = newCustomer({ name: write.customer.name, email: null, phone: null, notes: null, taxId: write.customer.taxId });
       else if (write.customer.kind === 'walk_in') {
         const marked = this.walkInCustomers.get(organizationId);
         customerId = marked ?? newCustomer({ name: write.customer.name, email: null, phone: null, notes: null });

@@ -166,16 +166,17 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
         false,
       ),
 
+    // MUT-507 review: only a To-review item is read; a discarded, moved or approved one never is (its read stays PENDING, unswept).
     claimRead: async (id, now, leaseMs) => {
       const { count } = await db().incomeInvoice.updateMany({
-        where: { id, readStatus: 'PENDING', OR: [{ readLeaseUntil: null }, { readLeaseUntil: { lt: now } }] },
+        where: { id, status: 'TO_REVIEW', readStatus: 'PENDING', OR: [{ readLeaseUntil: null }, { readLeaseUntil: { lt: now } }] },
         data: { readLeaseUntil: new Date(now.getTime() + leaseMs), readAttempts: { increment: 1 } },
       });
       // The give-up clock starts at the first claim; only the claimer (it holds the lease) stamps it.
       if (count === 1) await db().incomeInvoice.updateMany({ where: { id, readFirstClaimedAt: null }, data: { readFirstClaimedAt: now } });
       const row = await byId(id);
       if (count === 1 && row) return { kind: 'claimed', record: toIncomeInvoice(row) };
-      return row?.readStatus === 'PENDING' ? { kind: 'busy' } : { kind: 'none' };
+      return row?.status === 'TO_REVIEW' && row.readStatus === 'PENDING' ? { kind: 'busy' } : { kind: 'none' };
     },
 
     releaseRead: async (id) => {
@@ -201,13 +202,14 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
     listPendingForSweep: async (now, limit) =>
       (
         await db().incomeInvoice.findMany({
-          where: { readStatus: 'PENDING', OR: [{ readLeaseUntil: null }, { readLeaseUntil: { lt: now } }] },
+          where: { readStatus: 'PENDING', status: 'TO_REVIEW', OR: [{ readLeaseUntil: null }, { readLeaseUntil: { lt: now } }] },
           orderBy: [{ readRequestedAt: 'asc' }, { id: 'asc' }],
           take: limit,
         })
       ).map(toIncomeInvoice),
 
     // Slice 6 (ADR-371): the AI fallback's read. Each step one conditional UPDATE; `edited` and `version` are never written.
+    // An item that left To review is still claimed (unlike the OCR read): the phase ends it SKIPPED before sending anything.
     markAiPending: async (id, at) => {
       const { count } = await db().incomeInvoice.updateMany({ where: { id, status: 'TO_REVIEW', readStatus: 'DONE', aiReadStatus: 'NONE' }, data: { aiReadStatus: 'PENDING', aiReadRequestedAt: at, aiReadFailReason: null } });
       const row = count === 1 ? await byId(id) : null;
@@ -317,16 +319,32 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
  * claim back with the rest.
  */
 export async function claimIncomeInvoiceForApprovalTx(tx: Tx, input: ClaimIncomeInvoiceForApprovalInput): Promise<ClaimIncomeInvoiceForApprovalResult> {
+  const pinned = input.expected ? { version: input.expected.version, readStatus: input.expected.readStatus, aiReadStatus: input.expected.aiReadStatus } : {};
   const { count } = await tx.incomeInvoice.updateMany({
-    where: { id: input.id, organizationId: input.organizationId, status: 'TO_REVIEW' },
-    data: { status: 'APPROVED', outcome: input.outcome as unknown as Prisma.InputJsonValue, approvedAt: input.at, approvedByUserId: input.userId, version: { increment: 1 } },
+    where: { id: input.id, organizationId: input.organizationId, status: 'TO_REVIEW', ...pinned },
+    data: { status: 'APPROVED', outcome: input.outcome as unknown as Prisma.InputJsonValue, approvedAt: input.at, approvedByUserId: input.userId, approvedNumber: input.number ?? null, version: { increment: 1 } },
   });
   const row = await tx.incomeInvoice.findFirst({ where: { id: input.id, organizationId: input.organizationId } });
   if (!row) return { kind: 'not_found' };
   const record = toIncomeInvoice(row);
   if (count === 1) return { kind: 'claimed', record };
   if (record.status === 'APPROVED') return { kind: 'already_approved', record, outcome: record.outcome };
+  if (record.status === 'TO_REVIEW') return { kind: 'stale', record };
   return { kind: 'not_reviewable', record };
+}
+
+/**
+ * MUT-507 review: the oldest approved credit note of the profile with this number, and the Owed it credited. A credit
+ * writes no link, so this is how a second approval of the same credit note is found (index organizationId, approvedNumber).
+ * `excludeIds`: the items this approval just claimed (their claim stamped the number).
+ */
+export async function approvedCreditNoteTx(tx: Tx, organizationId: string, number: string, excludeIds: readonly string[]): Promise<{ receivableId: string | null } | null> {
+  const row = await tx.incomeInvoice.findFirst({
+    where: { organizationId, approvedNumber: number, status: 'APPROVED', id: { notIn: [...excludeIds] }, outcome: { path: ['action'], equals: 'credit' } },
+    orderBy: [{ approvedAt: 'asc' }, { id: 'asc' }],
+    select: { outcome: true },
+  });
+  return row ? { receivableId: (row.outcome as unknown as IncomeInvoiceOutcome | null)?.receivableId ?? null } : null;
 }
 
 /** The outcome of an item this transaction claimed (the entries it made are known only after its writes). */

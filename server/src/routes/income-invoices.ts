@@ -10,7 +10,7 @@ import { ApiError } from '../errors.js';
 import { assertScanRoomFor, scanLimitError } from '../expenses/receipts-compose.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { approveDaily, approveItem, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
+import { approveDaily, approveItem, refusedResult, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
 import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
 import { dailyGroupOf, dailyGroupTotals, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
 import { invoiceInboxProfileOf } from '../income-invoices/gate.js';
@@ -20,6 +20,7 @@ import { suggestionFor } from '../income-invoices/suggest.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
+import { LockConflict } from '../repositories/memory.js';
 import type { IncomeInvoiceCursor, IncomeInvoiceRecord, JsonObject, LedgerStore, Organization, ReceiptSuggestion, SuggestedField, UsageStamp } from '../repositories/ports.js';
 import {
   ApproveIncomeInvoicesRequestSchema,
@@ -128,6 +129,22 @@ export function serializeIncomeInvoice(r: IncomeInvoiceRecord) {
     approvedAt: r.approvedAt?.toISOString() ?? null,
     discardedAt: r.discardedAt?.toISOString() ?? null,
   };
+}
+
+/**
+ * MUT-507 review: an item (or a daily total) whose transaction lost a lock race or ran past its limit (LockConflict) was
+ * rolled back whole: it is tried once more, then answered refused BUSY, and the items after it still run. Any other
+ * error still fails the request (5xx).
+ */
+async function busyRetried(ids: readonly string[], work: () => Promise<ApproveItemResult[]>): Promise<ApproveItemResult[]> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await work();
+    } catch (err) {
+      if (!(err instanceof LockConflict)) throw err;
+      if (attempt === 2) return ids.map((id) => refusedResult(id, 'BUSY'));
+    }
+  }
 }
 
 function oidcAuth(verifier: ReadJobVerifier | null): MiddlewareHandler<AppEnv> {
@@ -531,8 +548,8 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
         numbersSeen: new Map(),
       };
       const results: ApproveItemResult[] = [];
-      for (const item of items) results.push(await approveItem(ctx, item));
-      for (const group of dailyTotals) results.push(...(await approveDaily(ctx, group)));
+      for (const item of items) results.push(...(await busyRetried([item.id], async () => [await approveItem(ctx, item)])));
+      for (const group of dailyTotals) results.push(...(await busyRetried([...new Set(group.ids)], () => approveDaily(ctx, group))));
       return c.json({ results: results as z.infer<typeof ApproveIncomeInvoicesResponseSchema>['results'], approved: results.filter((r) => r.status === 'approved').length }, 200);
     },
   );

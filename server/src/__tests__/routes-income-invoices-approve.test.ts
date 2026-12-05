@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { markAllClean } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { WALK_IN_CUSTOMER_NAMES } from '../income-invoices/approve.js';
+import { effectiveFieldsOf } from '../income-invoices/fields.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { receipt } from '../receipts/extract/__tests__/fixtures.js';
 import type { OcrClient, OcrReadInput, OcrResult } from '../receipts/ocr-client.js';
 import { InlineDispatcher } from '../receipts/reading/dispatcher.js';
 import type { AppDependencies } from '../app.js';
-import type { ExternalEntryKind, LedgerStore } from '../repositories/ports.js';
+import { LockConflict } from '../repositories/memory.js';
+import type { ExternalEntryKind, IncomeInvoiceRecord, LedgerStore } from '../repositories/ports.js';
 import { usageMonthOf } from '../usage/month.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Loose, type Person } from './helpers/accountants.js';
 
@@ -38,7 +40,12 @@ function pageOf(tag: string): string[] {
     case 'rc':
       return [...SELLER, 'קבלה 8001', 'תאריך: 05/11/2026', ...BILLED, 'סה"כ 1,180.00 ש"ח'];
     case 'cn':
+    case 'cnb':
       return [...SELLER, 'חשבונית מס זיכוי 12', 'תאריך: 04/11/2026', ...BILLED, 'סה"כ 236.00 ש"ח'];
+    case 'novat':
+      return [...SELLER, 'חשבונית מס 3390', 'תאריך: 01/11/2026', ...BILLED, 'סה"כ לתשלום 1,180.00 ש"ח'];
+    case 'z':
+      return [...SELLER, 'דוח Z 1006', 'תאריך: 06/11/2026', ...VAT_LINES];
     case 'w1':
       return walkIn(5001, '117.00');
     case 'w2':
@@ -121,6 +128,7 @@ async function approved(w: World, body: unknown) {
   expect(res.status, await res.clone().text()).toBe(200);
   return (await read(res)) as { results: Array<Record<string, Loose>>; approved: number };
 }
+const effectiveNumber = (record: IncomeInvoiceRecord) => effectiveFieldsOf(record).number;
 const item = async (w: World, id: string) => (await w.store.incomeInvoices.getById(w.profileId, id))!;
 const owedList = async (w: World) => (await w.store.receivables.list(w.profileId, {}, { limit: 100, cursor: null })).items;
 const links = (w: World, kind: ExternalEntryKind, id: string) => w.store.issuing.liveExternal(w.profileId, kind, [id]);
@@ -203,16 +211,17 @@ describe('QA scenarios (MUT-507 approve)', () => {
   it('5 three walk-in sales are one paid Owed of the day under the walk-in client, VAT summed, each original kept', async () => {
     const w = await world({ locale: 'ar' });
     const [w1, w2, w3, w4] = await uploaded(w, ['w1', 'w2', 'w3', 'w4']);
-    // Two of them carry VAT (as corrected); the third none.
+    // Their VAT as corrected (a day mixing VAT and zero-VAT sales is refused: see MIXED_VAT_RATES below).
     const patch = (id: string, fields: object) => w.t.h.app.request(`/v1/income-invoices/${id}`, json(fields, { ...w.on, 'if-match': '1' }, 'PATCH'));
     expect((await patch(w1!, { grossMinor: '11800', netMinor: '10000', vatMinor: '1800' })).status).toBe(200);
     expect((await patch(w2!, { grossMinor: '2360', netMinor: '2000', vatMinor: '360' })).status).toBe(200);
+    expect((await patch(w3!, { grossMinor: '1180', netMinor: '1000', vatMinor: '180' })).status).toBe(200);
     const body = await approved(w, { dailyTotals: [{ ids: [w1, w2, w3], day: '2026-11-03', currency: 'ILS' }] });
     expect(body.approved).toBe(3);
     const outcome = body.results[0]!.outcome;
     for (const r of body.results) expect(r).toMatchObject({ status: 'approved', outcome });
     const owed = (await w.store.receivables.getById(w.profileId, outcome.receivableId))!;
-    expect(owed).toMatchObject({ status: 'SETTLED', grossMinor: 15160n, netMinor: 13000n, vatMinor: 2160n, vatRateBasisPoints: 1800, vatTreatment: 'STANDARD_RATED', postingDate: '2026-11-03' });
+    expect(owed).toMatchObject({ status: 'SETTLED', grossMinor: 15340n, netMinor: 13000n, vatMinor: 2340n, vatRateBasisPoints: 1800, vatTreatment: 'STANDARD_RATED', postingDate: '2026-11-03' });
     const walkInId = await w.store.incomeInvoiceApprovals.walkInCustomerOf(w.profileId);
     expect(owed.customerId).toBe(walkInId);
     expect((await w.store.customers.getById(w.profileId, walkInId!))!.name).toBe(WALK_IN_CUSTOMER_NAMES.ar);
@@ -432,6 +441,115 @@ describe('the money rules of an approval', () => {
     expect((await approve(w, { items: [{ id, action: 'add' }, { id, action: 'skip' }] })).status).toBe(422);
     expect((await approve(w, { items: [{ id, action: 'attach' }] })).status).toBe(422);
     expect((await approve(w, { items: Array.from({ length: 51 }, () => ({ id: randomUUID(), action: 'skip' })) })).status).toBe(422);
+  });
+});
+
+describe('MUT-507 review fixes', () => {
+  const patch = (w: World, id: string, fields: object, version = 1) => w.t.h.app.request(`/v1/income-invoices/${id}`, json(fields, { ...w.on, 'if-match': String(version) }, 'PATCH'));
+
+  it('a credit note number approved before is refused in a later request (DOCUMENT_NUMBER_EXISTS), unless allowed', async () => {
+    const w = await world();
+    await client(w, 'בית קפה גמא', REG);
+    const [tax, cn, again] = await uploaded(w, ['tax', 'cn', 'cnb']);
+    const owedId = (await approved(w, { items: [{ id: tax, action: 'add' }] })).results[0]!.entry.id as string;
+    const credit = (id: string, extra: object = {}) => approved(w, { items: [{ id, action: 'credit', receivableId: owedId, fields: { number: 'CN-12' }, ...extra }] });
+    expect((await credit(cn!)).results[0]!.status).toBe('approved');
+    expect((await credit(again!)).results[0]).toMatchObject({ status: 'refused', reason: 'DOCUMENT_NUMBER_EXISTS', entry: { kind: 'OWED', id: owedId } });
+    expect(await w.store.receivables.getById(w.profileId, owedId)).toMatchObject({ creditedMinor: 23600n });
+    expect((await credit(again!, { allowDuplicate: true })).results[0]!.status).toBe('approved');
+    expect(await w.store.receivables.getById(w.profileId, owedId)).toMatchObject({ creditedMinor: 47200n });
+  });
+
+  it('a tax invoice whose VAT was not read is refused until the person sets it; a 0 they set is zero-rated; a receipt keeps its rule', async () => {
+    const w = await world();
+    await client(w, 'בית קפה גמא', REG);
+    const [id, rc] = await uploaded(w, ['novat', 'rc']);
+    expect(await item(w, id!)).toMatchObject({ docType: 'TAX_INVOICE' });
+    expect((await approved(w, { items: [{ id, action: 'add' }] })).results[0]).toMatchObject({ status: 'refused', reason: 'FIELD_MISSING', details: { field: 'vatMinor' } });
+    expect(await owedList(w)).toEqual([]);
+    const body = await approved(w, { items: [{ id, action: 'add', fields: { vatMinor: '0' } }] });
+    expect(await w.store.receivables.getById(w.profileId, body.results[0]!.entry.id)).toMatchObject({ grossMinor: 118000n, netMinor: 118000n, vatMinor: 0n, vatRateBasisPoints: 0, vatTreatment: 'ZERO_RATED' });
+    const paid = await approved(w, { items: [{ id: rc, action: 'add' }] });
+    expect(await w.store.receivables.getById(w.profileId, paid.results[0]!.entry.id)).toMatchObject({ vatMinor: 0n, vatTreatment: 'OUT_OF_SCOPE' });
+  });
+
+  it('an exempt dealer’s tax invoice with VAT 0 is EXEMPT', async () => {
+    const w = await world();
+    expect((await w.t.h.app.request(`/admin/v1/users/${w.who.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const issuer = await w.t.h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat', vatId: '123456782', dealerType: 'EXEMPT', city: 'Nazareth' }, w.on, 'PUT'));
+    expect(issuer.status, await issuer.clone().text()).toBe(200);
+    await client(w, 'בית קפה גמא', REG);
+    const [id] = await uploaded(w, ['novat']);
+    const body = await approved(w, { items: [{ id, action: 'add', fields: { vatMinor: '0' } }] });
+    expect(await w.store.receivables.getById(w.profileId, body.results[0]!.entry.id)).toMatchObject({ vatMinor: 0n, vatTreatment: 'EXEMPT' });
+  });
+
+  it('a lock conflict is tried once more; still busy, that item is refused BUSY and the rest go on', async () => {
+    const w = await world();
+    await client(w, 'בית קפה גמא', REG);
+    const [a, b, c] = await uploaded(w, ['n1', 'n2', 'n3']);
+    const approvals = w.store.incomeInvoiceApprovals;
+    const real = approvals.approve.bind(approvals);
+    const tries = new Map<string, number>();
+    approvals.approve = async (input) => {
+      const id = input.items[0]!.invoiceId;
+      tries.set(id, (tries.get(id) ?? 0) + 1);
+      if (id === b || (id === a && tries.get(id) === 1)) throw new LockConflict();
+      return real(input);
+    };
+    const body = await approved(w, { items: [a, b, c].map((id) => ({ id, action: 'add' })) });
+    expect(body.results.map((r) => [r.status, r.reason])).toEqual([['approved', null], ['refused', 'BUSY'], ['approved', null]]);
+    expect([tries.get(a!), tries.get(b!), tries.get(c!)]).toEqual([2, 2, 1]);
+    expect((await item(w, b!)).status).toBe('TO_REVIEW');
+    expect(await owedList(w)).toHaveLength(2);
+  });
+
+  it('an item changed after the approval read it is refused STALE, and nothing is written', async () => {
+    const w = await world();
+    await client(w, 'בית קפה גמא', REG);
+    const [id] = await uploaded(w, ['tax']);
+    const approvals = w.store.incomeInvoiceApprovals;
+    const real = approvals.approve.bind(approvals);
+    approvals.approve = async (input) => {
+      // Another tab corrects it between the approval's read and its claim.
+      expect((await patch(w, id!, { number: 'X-1' })).status).toBe(200);
+      return real(input);
+    };
+    expect((await approved(w, { items: [{ id, action: 'add' }] })).results[0]).toMatchObject({ status: 'refused', reason: 'STALE' });
+    expect(await owedList(w)).toEqual([]);
+    expect(await item(w, id!)).toMatchObject({ status: 'TO_REVIEW', edited: { number: 'X-1' } });
+  });
+
+  it('a day mixing VAT and zero-VAT sales is refused (MIXED_VAT_RATES); each rate approves as its own daily total', async () => {
+    const w = await world();
+    const [w1, w2, w3] = await uploaded(w, ['w1', 'w2', 'w3']);
+    expect((await patch(w, w1!, { grossMinor: '11800', netMinor: '10000', vatMinor: '1800' })).status).toBe(200);
+    expect((await patch(w, w2!, { grossMinor: '2360', netMinor: '2000', vatMinor: '360' })).status).toBe(200);
+    const day = { day: '2026-11-03', currency: 'ILS' };
+    const mixed = await approved(w, { dailyTotals: [{ ids: [w1, w2, w3], ...day }] });
+    expect(mixed.results.map((r) => r.reason)).toEqual(['MIXED_VAT_RATES', 'MIXED_VAT_RATES', 'MIXED_VAT_RATES']);
+    expect(await owedList(w)).toEqual([]);
+    const split = await approved(w, { dailyTotals: [{ ids: [w1, w2], ...day }, { ids: [w3], ...day }] });
+    expect(split.approved).toBe(3);
+    const owedOf = async (i: number) => (await w.store.receivables.getById(w.profileId, split.results[i]!.outcome.receivableId))!;
+    expect(await owedOf(0)).toMatchObject({ grossMinor: 14160n, netMinor: 12000n, vatMinor: 2160n, vatRateBasisPoints: 1800, vatTreatment: 'STANDARD_RATED' });
+    expect(await owedOf(2)).toMatchObject({ grossMinor: 1000n, netMinor: 1000n, vatMinor: 0n, vatRateBasisPoints: 0, vatTreatment: 'OUT_OF_SCOPE' });
+  });
+
+  it('a Z report approved as a daily total is one paid Owed under the walk-in client, with its VAT and one link on each entry', async () => {
+    const w = await world({ locale: 'en' });
+    const [z] = await uploaded(w, ['z']);
+    expect(await item(w, z!)).toMatchObject({ docType: 'DAILY_SUMMARY' });
+    if (!effectiveNumber(await item(w, z!))) expect((await patch(w, z!, { number: 'Z-1006' })).status).toBe(200);
+    const body = await approved(w, { dailyTotals: [{ ids: [z], day: '2026-11-06', currency: 'ILS' }] });
+    expect(body.results[0]).toMatchObject({ status: 'approved', outcome: { action: 'daily' } });
+    const outcome = body.results[0]!.outcome;
+    const walkIn = await w.store.incomeInvoiceApprovals.walkInCustomerOf(w.profileId);
+    expect(await w.store.receivables.getById(w.profileId, outcome.receivableId)).toMatchObject({ customerId: walkIn, status: 'SETTLED', grossMinor: 118000n, netMinor: 100000n, vatMinor: 18000n, vatRateBasisPoints: 1800, vatTreatment: 'STANDARD_RATED', postingDate: '2026-11-06' });
+    expect(await w.store.payments.getById(w.profileId, outcome.paymentId)).toMatchObject({ amountMinor: 118000n, allocatedMinor: 118000n, receivedOn: '2026-11-06', customerId: walkIn });
+    expect((await links(w, 'OWED', outcome.receivableId)).map((x) => [x.part, x.docType])).toEqual([[true, 'DAILY_SUMMARY']]);
+    expect(await links(w, 'RECEIVED', outcome.paymentId)).toHaveLength(1);
+    expect((await w.store.customers.getById(w.profileId, walkIn!))!.name).toBe(WALK_IN_CUSTOMER_NAMES.en);
   });
 });
 

@@ -313,6 +313,33 @@ export function describeLedgerStoreIncomeInvoicesContract(name: string, makeStor
       expect(await store.attachments.getById(w.org.id, attachmentId)).toBeNull();
     });
 
+    it('removing both links of a shared file at once still deletes the file (MUT-507 review)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      for (let round = 0; round < 5; round += 1) {
+        const attachmentId = randomUUID();
+        const base = { organizationId: w.org.id, attachmentId, number: `INV-${unique()}`, documentDate: '2026-12-05', createdByUserId: w.user.id, createdAt: T0, docType: 'INVOICE_RECEIPT' as const };
+        const owed = await store.issuing.attachExternal({ ...base, entryKind: 'OWED', entryId: randomUUID() }, { filename: 'ir.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${w.org.id}/${attachmentId}`, customerId: null, paymentId: null, requestId: null });
+        const received = await store.issuing.attachExternal({ ...base, entryKind: 'RECEIVED', entryId: randomUUID() }, null);
+        await Promise.all([store.issuing.removeExternal(w.org.id, owed.record.id, plus(1)), store.issuing.removeExternal(w.org.id, received.record.id, plus(1))]);
+        expect(await store.attachments.getById(w.org.id, attachmentId), `round ${round}`).toBeNull();
+      }
+    });
+
+    it('a discarded, moved or approved item is never claimed or swept for its OCR read (MUT-507 review)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const [discarded, moved, approved] = [await w.ready(), await w.ready(), await w.ready()];
+      await store.incomeInvoices.discard(w.org.id, discarded.id, T0, plus(30 * DAY));
+      await store.incomeInvoices.markMoved(w.org.id, moved.id, randomUUID(), T0, plus(30 * DAY));
+      expect(await store.incomeInvoices.claimForApproval({ organizationId: w.org.id, id: approved.id, userId: w.user.id, at: T0, outcome: { action: 'add' } })).toMatchObject({ kind: 'claimed' });
+      const swept = (await store.incomeInvoices.listPendingForSweep(plus(MINUTE), 500)).map((i) => i.id);
+      for (const item of [discarded, moved, approved]) {
+        expect(await store.incomeInvoices.claimRead(item.id, plus(MINUTE), 90_000)).toEqual({ kind: 'none' });
+        expect(swept).not.toContain(item.id);
+      }
+    });
+
     it('matchFacts (slice 4): the live link with the same number, which entries MTB3A documented, and the clients asked for', async () => {
       const store = await makeStore();
       const w = await world(store);

@@ -9045,6 +9045,11 @@ export interface IncomeInvoiceRecord {
   outcome: IncomeInvoiceOutcome | null;
   approvedAt: Date | null;
   approvedByUserId: string | null;
+  /**
+   * MUT-507 review: the document number the item was approved with. A credit note writes no link, so a second approval
+   * of the same credit note number is found by this (with the outcome's action).
+   */
+  approvedNumber: string | null;
   discardedAt: Date | null;
   purgeAfter: Date | null;
   /** Moves with a person's write (`edited`, discard, approval); a read never moves it. */
@@ -9140,10 +9145,16 @@ export interface ClaimIncomeInvoiceForApprovalInput {
   userId: string;
   at: Date;
   outcome: IncomeInvoiceOutcome;
+  /** The number it is approved with (`approvedNumber`). */
+  number?: string;
+  /** MUT-507 review: what the approval was worked out from; a To-review item that no longer matches answers `stale`. */
+  expected?: InboxApprovalExpected;
 }
 
 export type ClaimIncomeInvoiceForApprovalResult =
   | { kind: 'claimed'; record: IncomeInvoiceRecord }
+  /** Still To review, but changed since the approval read it (a person's edit, or a read that ended). */
+  | { kind: 'stale'; record: IncomeInvoiceRecord }
   /** Approved before (another tab, or a retry after a 5xx): the stored outcome, answered as approved. */
   | { kind: 'already_approved'; record: IncomeInvoiceRecord; outcome: IncomeInvoiceOutcome | null }
   /** Not To review (pending upload, discarded, moved). */
@@ -9257,12 +9268,30 @@ export type InboxApprovalCustomer =
   | { kind: 'existing'; customerId: string }
   | { kind: 'new'; customer: Omit<CreateCustomerInput, 'organizationId'> }
   /** The profile's walk-in client (`walk_in_customers`), found or created under the organization's lock; `name` only when created. */
-  | { kind: 'walk_in'; name: string };
+  | { kind: 'walk_in'; name: string }
+  /**
+   * MUT-507 review: resolved in the approval's transaction, under the organization's lock: the oldest active client with
+   * `taxId`; else the one active client whose folded name is `name` (`clientByName`); else a new client with both. No
+   * name and no client with the number: CUSTOMER_REQUIRED_FOR_OWED.
+   */
+  | { kind: 'find_or_create'; taxId: string | null; name: string };
 
 /** The Owed an approval records, its client aside (resolved by `InboxApprovalCustomer`). */
 export type InboxReceivableFields = Omit<CreateAdjustmentReceivableInput, 'organizationId' | 'customerId'>;
 /** The Received an approval records; its client is the Owed's (or the settled Owed's), and it pays that Owed in full. */
 export type InboxPaymentFields = Pick<CreatePaymentInput, 'currency' | 'amountMinor' | 'receivedOn' | 'method' | 'notes' | 'requestId' | 'createdByUserId' | 'captureSource' | 'clientRequestKey'>;
+
+/**
+ * MUT-507 review (ADR-448 decision 18): what an approval was worked out from. The claim matches all three, so a person's
+ * edit (the version moves) or a read that ended (its status moves; a read never moves the version) between the
+ * approval's read and its claim refuses it STALE instead of being ignored. Read statuses only move forward
+ * (NONE → PENDING → DONE | FAILED | SKIPPED), so a match means nothing landed.
+ */
+export interface InboxApprovalExpected {
+  version: number;
+  readStatus: IncomeInvoiceReadStatus;
+  aiReadStatus: IncomeInvoiceAiReadStatus;
+}
 
 /** One inbox item an approval takes: the number, date and type its link and its attachment carry. */
 export interface InboxApprovalItem {
@@ -9272,6 +9301,8 @@ export interface InboxApprovalItem {
   docType: ExternalInvoiceDocType | null;
   /** The person's corrections the approval was made with, stored as the item's `edited`; absent: `edited` stays. */
   edited?: JsonObject;
+  /** The item as the approval read it (the API always sends it); absent: not pinned. */
+  expected?: InboxApprovalExpected;
 }
 
 /**
@@ -9305,6 +9336,11 @@ export interface ApproveIncomeInvoicesInput {
   write: InboxApprovalWrite;
   /** The file must have been scanned CLEAN (where files are scanned); otherwise `NOT_SCANNED`. */
   requireClean: boolean;
+  /**
+   * MUT-507 review: unless set, each item's number is checked again under the organization's lock: a live link with it,
+   * or (for a credit note) an approved credit note with it, refuses DOCUMENT_NUMBER_EXISTS with that entry.
+   */
+  allowDuplicate?: boolean;
   audit: (made: InboxApprovalMade) => AuditEventInput[];
 }
 
@@ -9320,13 +9356,18 @@ export type InboxApprovalRefusal =
   | 'ISSUED_HERE'
   | 'HAS_DOCUMENT'
   | 'EXCEEDS_OUTSTANDING'
-  | 'CUSTOMER_NOT_FOUND';
+  | 'CUSTOMER_NOT_FOUND'
+  // MUT-507 review: re-checked under the organization's lock and the item's own.
+  | 'STALE'
+  | 'DOCUMENT_NUMBER_EXISTS'
+  | 'CUSTOMER_REQUIRED_FOR_OWED';
 
 export type ApproveIncomeInvoicesResult =
   | { kind: 'approved'; made: InboxApprovalMade; records: IncomeInvoiceRecord[] }
   /** Approved before (another tab, or a retry after a 5xx): its stored outcome, answered as approved. */
   | { kind: 'already_approved'; outcome: IncomeInvoiceOutcome | null }
-  | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject };
+  /** `entry`: for DOCUMENT_NUMBER_EXISTS, the entry the number is on. */
+  | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject; entry?: { kind: ExternalEntryKind; id: string } };
 
 /**
  * MUT-507 slice 5: approval, one transaction per item (or per daily total). It starts with the conditional

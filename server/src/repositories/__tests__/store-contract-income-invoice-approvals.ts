@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { ApproveIncomeInvoicesInput, InboxApprovalItem, InboxPaymentFields, InboxReceivableFields, LedgerStore } from '../ports.js';
+import type { ApproveIncomeInvoicesInput, InboxApprovalCustomer, InboxApprovalExpected, InboxApprovalItem, InboxPaymentFields, InboxReceivableFields, LedgerStore } from '../ports.js';
 
 /**
  * MUT-507 slice 5 storage contract: `incomeInvoiceApprovals.approve`, one transaction per item or daily total. The claim
@@ -183,6 +183,75 @@ export function describeLedgerStoreIncomeInvoiceApprovalsContract(name: string, 
       const clients = new Set(results.map((r) => (r.kind === 'approved' ? r.made.outcome.customerId : null)));
       expect(clients.size).toBe(1);
       expect([...clients][0]).toBe(await store.incomeInvoiceApprovals.walkInCustomerOf(w.org.id));
+    });
+
+    // ---- MUT-507 review fixes ----
+
+    it('the number is checked again in the transaction: a live link or an approved credit note with it is DOCUMENT_NUMBER_EXISTS, unless allowed', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const [first, second, cn1, cn2] = [await w.ready(), await w.ready(), await w.ready(), await w.ready()];
+      const add = (item: { id: string }, over: Partial<ApproveIncomeInvoicesInput> = {}) =>
+        store.incomeInvoiceApprovals.approve(w.input([w.itemOf(item.id, 'D-1')], { action: 'add', customer: { kind: 'existing', customerId: w.customer.id }, receivable: w.owedFields(1000n), payment: null }, over));
+      const made = await add(first);
+      if (made.kind !== 'approved') throw new Error(`expected approved, got ${JSON.stringify(made)}`);
+      expect(await add(second)).toMatchObject({ kind: 'refused', reason: 'DOCUMENT_NUMBER_EXISTS', entry: { kind: 'OWED', id: made.made.outcome.receivableId } });
+      expect(await store.incomeInvoices.getById(w.org.id, second.id)).toMatchObject({ status: 'TO_REVIEW', version: second.version });
+      expect(await add(second, { allowDuplicate: true })).toMatchObject({ kind: 'approved' });
+
+      // A credit note leaves no link: its approved number is found all the same.
+      const target = await w.owed(10000n);
+      const credit = (item: { id: string }, over: Partial<ApproveIncomeInvoicesInput> = {}) =>
+        store.incomeInvoiceApprovals.approve(
+          w.input(
+            [w.itemOf(item.id, 'CN-7', 'CREDIT_NOTE')],
+            { action: 'credit', receivableId: target.id, currency: 'ILS', credit: { amountMinor: 1000n, netMinor: 1000n, vatMinor: 0n, reason: 'Credit note CN-7', reasonCode: 'OTHER', effectiveDate: '2026-11-04', requestId: null } },
+            over,
+          ),
+        );
+      expect(await credit(cn1)).toMatchObject({ kind: 'approved' });
+      expect(await credit(cn2)).toMatchObject({ kind: 'refused', reason: 'DOCUMENT_NUMBER_EXISTS', entry: { kind: 'OWED', id: target.id } });
+      expect(await store.receivables.getById(w.org.id, target.id)).toMatchObject({ creditedMinor: 1000n });
+      expect(await credit(cn2, { allowDuplicate: true })).toMatchObject({ kind: 'approved' });
+      expect(await store.receivables.getById(w.org.id, target.id)).toMatchObject({ creditedMinor: 2000n });
+    });
+
+    it('the claim pins the version and the read the approval was prepared from: anything since is STALE, nothing written', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const item = await w.ready();
+      const seen = (r: { version: number; readStatus: InboxApprovalExpected['readStatus']; aiReadStatus: InboxApprovalExpected['aiReadStatus'] }): InboxApprovalExpected => ({ version: r.version, readStatus: r.readStatus, aiReadStatus: r.aiReadStatus });
+      const add = (expected: InboxApprovalExpected) =>
+        store.incomeInvoiceApprovals.approve(w.input([{ ...w.itemOf(item.id, 'S-1'), expected }], { action: 'add', customer: { kind: 'existing', customerId: w.customer.id }, receivable: w.owedFields(1000n), payment: null }));
+      const prepared = seen(item);
+      // The OCR read lands after the approval read the item (reading never moves the version).
+      await store.incomeInvoices.claimRead(item.id, T0, 60_000);
+      await store.incomeInvoices.finishRead(item.id, { status: 'DONE', read: { number: { value: 'S-1', source: 'ocr', confidence: 0.9 } }, docType: 'TAX_INVOICE', billToYou: false, readerVersion: 'invoice-1' }, T0);
+      expect(await add(prepared)).toMatchObject({ kind: 'refused', reason: 'STALE' });
+      // A person's correction since.
+      const read = (await store.incomeInvoices.getById(w.org.id, item.id))!;
+      await store.incomeInvoices.saveEdited(w.org.id, item.id, read.version, { number: 'S-2' }, T0);
+      expect(await add(seen(read))).toMatchObject({ kind: 'refused', reason: 'STALE' });
+      expect(await store.incomeInvoices.getById(w.org.id, item.id)).toMatchObject({ status: 'TO_REVIEW', edited: { number: 'S-2' }, outcome: null });
+      expect(await store.attachments.getById(w.org.id, item.attachmentId)).toBeNull();
+      expect(await add(seen((await store.incomeInvoices.getById(w.org.id, item.id))!))).toMatchObject({ kind: 'approved' });
+    });
+
+    it('find_or_create, in the transaction: the client with that registration number, else the one client with that name, else a new one; two at once make one', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const [a, b, c, d, e] = [await w.ready(), await w.ready(), await w.ready(), await w.ready(), await w.ready()];
+      const add = (item: { id: string }, number: string, customer: InboxApprovalCustomer) =>
+        store.incomeInvoiceApprovals.approve(w.input([w.itemOf(item.id, number)], { action: 'add', customer, receivable: w.owedFields(1000n), payment: null }));
+      const registered = await store.customers.create({ organizationId: w.org.id, name: 'Delta Ltd', email: null, phone: null, notes: null, taxId: '512345679' }, T0);
+      expect(await add(a, 'F-1', { kind: 'find_or_create', taxId: '512345679', name: 'Another name' })).toMatchObject({ kind: 'approved', made: { outcome: { customerId: registered.id }, createdCustomerId: null } });
+      expect(await add(b, 'F-2', { kind: 'find_or_create', taxId: null, name: '  café   GAMMA ' })).toMatchObject({ kind: 'approved', made: { outcome: { customerId: w.customer.id }, createdCustomerId: null } });
+      const [one, two] = await Promise.all([add(c, 'F-3', { kind: 'find_or_create', taxId: '513000002', name: 'Epsilon' }), add(d, 'F-4', { kind: 'find_or_create', taxId: '513000002', name: 'Epsilon' })]);
+      if (one.kind !== 'approved' || two.kind !== 'approved') throw new Error(`expected both approved, got ${JSON.stringify([one, two])}`);
+      expect(one.made.outcome.customerId).toBe(two.made.outcome.customerId);
+      expect([one.made.createdCustomerId, two.made.createdCustomerId].filter(Boolean)).toHaveLength(1);
+      expect(await store.customers.getById(w.org.id, one.made.outcome.customerId!)).toMatchObject({ name: 'Epsilon', taxId: '513000002' });
+      expect(await add(e, 'F-5', { kind: 'find_or_create', taxId: '519999999', name: '' })).toMatchObject({ kind: 'refused', reason: 'CUSTOMER_REQUIRED_FOR_OWED' });
     });
   });
 }

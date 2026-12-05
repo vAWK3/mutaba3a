@@ -242,5 +242,12 @@ Deviations from the plan:
 - **A second index and a second migration** (`20261206170000`) serve the AI sweep.
 - **The sweep** has its own Terraform scheduler job `invoice-read-sweep`, variable `invoice_inbox_enabled`.
 - **HAS_DOCUMENT** is the second line behind `ISSUED_HERE`: issuing from an entry marks it ISSUED_DOCUMENT, so the first answers for an entry MTB3A issued for.
+- **Review fixes (2026-12-05, ADR-448 decisions 18–24):**
+  - Usage: each file read is one scan, so a Z report costs one scan and combining walk-ins adds none.
+  - `RATE_UNCONFIRMED`: an unusual rate must be set by the person; VAT 0 is always accepted.
+  - Fix 2: a tax invoice or invoice-receipt with no VAT read or set is refused `FIELD_MISSING` (`vatMinor`); a stated 0 is `ZERO_RATED`, `EXEMPT` for an exempt dealer.
+  - Fix 4: the claim pins `version`, `readStatus` and `aiReadStatus` (`STALE`); reading still never moves the version.
+  - Fix 8: a daily total mixing VAT rates is refused `MIXED_VAT_RATES` (credits derive VAT from the Owed's one rate).
+  - Also: credit-note numbers are found again by `income_invoices.approvedNumber`; the number and the client are rechecked under the organization's lock; settle takes the payment number before the Owed's lock; a lock conflict is retried once, then `BUSY`; `removeExternal` locks the file row before counting; only To-review items are OCR-read.
 - **Open for Basel:** whether the AI opt-in consent needs a new version before the fallback runs on invoices.
 

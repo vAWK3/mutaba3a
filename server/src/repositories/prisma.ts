@@ -15,7 +15,8 @@ import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
-import { claimIncomeInvoiceForApprovalTx, incomeInvoiceScanStateTx, prismaIncomeInvoices, setIncomeInvoiceOutcomeTx, toIncomeInvoice } from './prisma-income-invoices.js';
+import { approvedCreditNoteTx, claimIncomeInvoiceForApprovalTx, incomeInvoiceScanStateTx, prismaIncomeInvoices, setIncomeInvoiceOutcomeTx, toIncomeInvoice } from './prisma-income-invoices.js';
+import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalCustomer, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
@@ -2193,6 +2194,9 @@ export class PrismaLedgerStore implements LedgerStore {
         const { count } = await tx.externalInvoice.updateMany({ where: { id, organizationId, removedAt: null }, data: { removedAt: at } });
         if (count === 0) return null;
         const removed = await tx.externalInvoice.findUniqueOrThrow({ where: { id } });
+        // MUT-507 review: the file's row lock before counting, so two removals of its two links at once queue and the
+        // second sees the first's (READ COMMITTED reads again after the wait): the last one out deletes the file.
+        await tx.$queryRaw`SELECT "id" FROM "attachments" WHERE "id" = ${removed.attachmentId}::uuid FOR UPDATE`;
         // MUT-507: the file stays while another live link points at it (a paid Owed's OWED and RECEIVED share one).
         const shared = await tx.externalInvoice.count({ where: { organizationId, attachmentId: removed.attachmentId, removedAt: null } });
         if (shared === 0) await tx.attachment.updateMany({ where: { id: removed.attachmentId, organizationId, deletedAt: null }, data: { deletedAt: at } });
@@ -5471,6 +5475,9 @@ export class PrismaLedgerStore implements LedgerStore {
         if (err instanceof InboxApprovalStop) return err.result;
         if (err instanceof InsufficientCapacity) return { kind: 'refused', reason: 'EXCEEDS_OUTSTANDING' };
         if (isUniqueViolation(err) && String((err as Prisma.PrismaClientKnownRequestError).meta?.target ?? '').includes('external_invoices')) return { kind: 'refused', reason: 'EXTERNAL_INVOICE_EXISTS' };
+        // MUT-507 review: a transaction past its limit rolled back whole, as a lost lock race does (paymentWrite maps
+        // 40P01 / 40001): the route tries the item once more, then answers it BUSY.
+        if (isTransactionTimeout(err)) throw new LockConflict();
         throw err;
       }
     },
@@ -8894,24 +8901,29 @@ interface LockedOwed {
 }
 
 /**
- * MUT-507 slice 5: one approval (ports.ts `approve`). The claims first, in id order (two daily totals sharing an item
- * queue on it rather than deadlock); every entry it touches under its row lock (as statement Undo takes them), re-checked
- * there; nothing written survives a refusal.
+ * MUT-507 slice 5: one approval (ports.ts `approve`). The organization's lock first (MUT-507 review): approvals of one
+ * profile queue, so the number check and the client lookup below see every approval committed before, and the walk-in
+ * client is made once. Then the claims, in id order (two daily totals sharing an item queue on it rather than
+ * deadlock), each pinned to the item as the approval read it (STALE); every entry it touches under its row lock (as
+ * statement Undo takes them), re-checked there; nothing written survives a refusal.
  */
 async function approveIncomeInvoicesTx(tx: Tx, input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult> {
   const { organizationId, at } = input;
+  await lockOrganization(tx, organizationId);
   const items = [...input.items].sort((a, b) => (a.invoiceId < b.invoiceId ? -1 : a.invoiceId > b.invoiceId ? 1 : 0));
   let before: { outcome: IncomeInvoiceOutcome | null } | null = null;
   let claimed = 0;
   for (const item of items) {
-    const claim = await claimIncomeInvoiceForApprovalTx(tx, { organizationId, id: item.invoiceId, userId: input.userId, at, outcome: { action: input.write.action } });
+    const claim = await claimIncomeInvoiceForApprovalTx(tx, { organizationId, id: item.invoiceId, userId: input.userId, at, outcome: { action: input.write.action }, number: item.number, ...(item.expected ? { expected: item.expected } : {}) });
     if (claim.kind === 'not_found') throw inboxRefusal('NOT_FOUND', { invoiceId: item.invoiceId });
     if (claim.kind === 'not_reviewable') throw inboxRefusal('NOT_REVIEWABLE', { invoiceId: item.invoiceId, status: claim.record.status });
+    if (claim.kind === 'stale') throw inboxRefusal('STALE', { invoiceId: item.invoiceId, version: claim.record.version });
     if (claim.kind === 'already_approved') before ??= { outcome: claim.outcome };
     else claimed += 1;
   }
   // Approved before as a whole: its stored outcome. Partly (a daily total overlapping an approved item): refused.
   if (before) throw claimed === 0 ? new InboxApprovalStop({ kind: 'already_approved', outcome: before.outcome }) : inboxRefusal('NOT_REVIEWABLE', { status: 'APPROVED' });
+  if (!input.allowDuplicate) for (const item of items) await assertInboxNumberNewTx(tx, input, item.number);
 
   const files = new Map<string, InboxFile>();
   for (const item of items) {
@@ -8951,10 +8963,15 @@ async function writeInboxApprovalTx(tx: Tx, input: ApproveIncomeInvoicesInput, i
       return { outcome, createdCustomerId: null, externalInvoiceIds: links };
     }
     case 'settle': {
+      // MUT-507 review: MUT-443's order, as payments.create takes them: the payment number (its year counter) before
+      // the Owed's row lock, so a settle and a plain payment on the same Owed never deadlock.
+      const number = await nextPaymentNumberTx(tx, organizationId, write.payment.receivedOn);
       const owed = await lockInboxOwedTx(tx, organizationId, write.receivableId, write.payment.currency);
       if (owed.origin !== 'ADJUSTMENT' || owed.status !== 'OPEN') throw inboxRefusal('ENTRY_NOT_OPEN');
       if (owed.grossMinor - owed.paidMinor - owed.creditedMinor < write.payment.amountMinor) throw inboxRefusal('EXCEEDS_OUTSTANDING', { outstandingMinor: (owed.grossMinor - owed.paidMinor - owed.creditedMinor).toString() });
-      const { payment } = await createPaymentTx(tx, inboxPaymentInput(input, write.payment, owed.customerId, [{ receivableId: owed.id, amountMinor: write.payment.amountMinor }]), input.at);
+      const paying = inboxPaymentInput(input, write.payment, owed.customerId, [{ receivableId: owed.id, amountMinor: write.payment.amountMinor }]);
+      await assertPaymentRefsTx(tx, paying);
+      const { payment } = await insertPaymentTx(tx, paying, number, input.at);
       await inboxAttachmentTx(tx, input, single, fileOf(single), { customerId: null, paymentId: payment.id });
       await link(single, 'RECEIVED', payment.id);
       return { outcome: { action: 'settle', receivableId: owed.id, paymentId: payment.id, customerId: owed.customerId }, createdCustomerId: null, externalInvoiceIds: links };
@@ -8990,6 +9007,8 @@ async function writeInboxApprovalTx(tx: Tx, input: ApproveIncomeInvoicesInput, i
 /**
  * MUT-507 (ADR-448 decision 6): an Owed and the Received that pays it in full, in the caller's transaction (an
  * invoice-receipt, a receipt, a day's walk-in sales). The payment's allocations are replaced by the one to this Owed.
+ * Lock order (MUT-507 review): the receivable counter, then the payment counter (as issueTx takes them), and only then
+ * the one receivable row it locks, the Owed it just made, which no other writer can hold.
  */
 async function createPaidOwedTx(tx: Tx, owed: CreateAdjustmentReceivableInput, payment: CreatePaymentInput, at: Date): Promise<{ receivable: ReceivableRecord; payment: PaymentRecord }> {
   const receivable = await createAdjustmentTx(tx, owed, at);
@@ -9068,8 +9087,24 @@ async function inboxLinkTx(tx: Tx, input: ApproveIncomeInvoicesInput, item: Inbo
 }
 
 /**
- * The approved Owed's client. The walk-in client is found by its marker row (never by name: the person may rename it)
- * and created under the organization's row lock, so two daily totals at once make one.
+ * MUT-507 review (duplicate guard, in the transaction): a live link with the number on the profile, or, for a credit
+ * note (it writes no link), an earlier approved credit note with it, refuses DOCUMENT_NUMBER_EXISTS with that entry. The
+ * caller holds the organization's lock, so an approval committed a moment ago is seen. This approval's own claims are
+ * left out (each claim stamps its number).
+ */
+async function assertInboxNumberNewTx(tx: Tx, input: ApproveIncomeInvoicesInput, number: string): Promise<void> {
+  const { organizationId } = input;
+  const same = await tx.externalInvoice.findFirst({ where: { organizationId, number, removedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { entryKind: true, entryId: true } });
+  if (same) throw new InboxApprovalStop({ kind: 'refused', reason: 'DOCUMENT_NUMBER_EXISTS', details: { number }, entry: { kind: same.entryKind === 'RECEIVED' ? 'RECEIVED' : 'OWED', id: same.entryId } });
+  if (input.write.action !== 'credit') return;
+  const credited = await approvedCreditNoteTx(tx, organizationId, number, input.items.map((i) => i.invoiceId));
+  if (credited) throw new InboxApprovalStop({ kind: 'refused', reason: 'DOCUMENT_NUMBER_EXISTS', details: { number }, ...(credited.receivableId ? { entry: { kind: 'OWED' as const, id: credited.receivableId } } : {}) });
+}
+
+/**
+ * The approved Owed's client, under the organization's row lock the approval took first, so two approvals at once make
+ * one client. The walk-in client is found by its marker row (never by name: the person may rename it). A client found
+ * from what was read (MUT-507 review): the registration number, else the one client with that name, else a new one.
  */
 async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxApprovalCustomer, at: Date): Promise<{ customerId: string; created: boolean }> {
   if (customer.kind === 'existing') {
@@ -9078,7 +9113,17 @@ async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxAp
     return { customerId: found.id, created: false };
   }
   if (customer.kind === 'new') return { customerId: (await createCustomerTx(tx, { ...customer.customer, organizationId }, at)).id, created: true };
-  await lockOrganization(tx, organizationId);
+  if (customer.kind === 'find_or_create') {
+    if (customer.taxId) {
+      const byTaxId = await tx.customer.findFirst({ where: { organizationId, taxId: customer.taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
+      if (byTaxId) return { customerId: byTaxId.id, created: false };
+    }
+    if (!customer.name) throw inboxRefusal('CUSTOMER_REQUIRED_FOR_OWED');
+    const active = await tx.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: CLIENT_NAME_SCAN_MAX, select: { id: true, name: true, taxId: true } });
+    const named = clientByName(active, customer.name, customer.taxId);
+    if (named) return { customerId: named, created: false };
+    return { customerId: (await createCustomerTx(tx, { organizationId, name: customer.name, email: null, phone: null, notes: null, taxId: customer.taxId }, at)).id, created: true };
+  }
   const marker = await tx.walkInCustomer.findUnique({ where: { organizationId } });
   if (marker) return { customerId: marker.customerId, created: false };
   const created = await createCustomerTx(tx, { organizationId, name: customer.name, email: null, phone: null, notes: null }, at);

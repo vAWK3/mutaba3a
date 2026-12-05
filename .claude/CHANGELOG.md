@@ -5,6 +5,19 @@
 
 ---
 
+## 2026-12-05 — Invoice inbox review fixes (MUT-507, epic MUT-1294, ADR-448 decisions 18–24) — TESTED (approve and inbox route tests, income-invoice store contracts on memory and Postgres, reader tests, server and root tsc, eslint on touched files, openapi:check)
+**Why:** the review of the approve path found money and concurrency gaps.
+- A credit note number approved before is refused `DOCUMENT_NUMBER_EXISTS` in a later request (new column `income_invoices.approvedNumber`, migration `20261206180000_mut507_approved_number`).
+- A tax invoice or invoice-receipt with no VAT read or set is refused `FIELD_MISSING` (`vatMinor`), never booked as 0; a stated 0 is `ZERO_RATED` (`EXEMPT` for an exempt dealer).
+- Lock order: settle takes the payment number before the Owed's lock (MUT-443); a lock conflict or transaction timeout is retried once, then that item answers `BUSY` and the batch goes on.
+- The claim pins the version and read statuses the approval read (`STALE`).
+- The document number and the client lookup are checked again inside the item's transaction, under the organization's lock.
+- `removeExternal` locks the file row before counting the other live links, so removing both at once deletes the file.
+- Only To-review items are OCR-claimed or swept.
+- A daily total mixing VAT rates is refused `MIXED_VAT_RATES`.
+- New route tests: a Z report as a daily total; each fix above.
+- Files: `server/src/income-invoices/{approve,match}.ts`, `server/src/routes/income-invoices.ts`, `server/src/schemas.ts`, `server/src/repositories/{ports,prisma,memory,prisma-income-invoices,memory-income-invoices}.ts`, `server/prisma/**`, tests, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `.claude/DECISIONS.md`, `.claude/designs/mut-507-invoice-inbox.md`.
+
 ## 2026-12-05 — The invoice inbox, server half (MUT-507, epic MUT-1294, ADR-448, API 1.304.0-mut507) — TESTED (route, unit, store contract on memory and Postgres, tsc, eslint, openapi:check; full suites run by the caller; QA with MUT-509/510; behind `INVOICE_INBOX`, off)
 **Why:** a business that issues invoices in its own POS or ERP keeps a copy of each in MTB3A. Each copy waits as To review, is read in the background, is matched to income already recorded, and becomes income only when a person approves it. Hosted only; the portal is MUT-509, the phone MUT-510. Plan: `.claude/designs/mut-507-invoice-inbox.md`.
 - Data (slice 1, `12c260235`): table `income_invoices` and its repository (memory and Prisma); `external_invoices.part` and `docType`, the one-live-per-entry index narrowed to `part = false`; `customers.findByTaxId`; the malware scan knows a third kind; store guard and purge catalog entries.

@@ -4408,6 +4408,8 @@ model IncomeInvoice {
   approvedAt         DateTime?
   approvedByUserId   String?      @db.Uuid
   approvedBy         User?        @relation("IncomeInvoiceApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-507 review: the number it was approved with; a credit note writes no link, so its number is found here.
+  approvedNumber     String?      @db.VarChar(64)
   discardedAt        DateTime?
   /// DISCARDED and MOVED items: the file is removed after this (30 days), then this is cleared.
   purgeAfter         DateTime?
@@ -4421,6 +4423,8 @@ model IncomeInvoice {
   @@index([scanStatus, scanQueuedAt])
   /// The cleanup sweep: PENDING_UPLOAD rows past 24 hours, DISCARDED and MOVED past purgeAfter.
   @@index([status, createdAt])
+  /// MUT-507 review: an approved credit note's number, checked again by a later approval.
+  @@index([organizationId, approvedNumber])
   @@map("income_invoices")
 }
 

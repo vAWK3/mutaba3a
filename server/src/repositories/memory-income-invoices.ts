@@ -11,6 +11,7 @@ import type {
   FinishIncomeInvoiceReadOutcome,
   FinishIncomeInvoiceAiReadOutcome,
   FinishIncomeInvoiceReadResult,
+  InboxApprovalExpected,
   IncomeInvoiceCleanupBounds,
   IncomeInvoiceCounts,
   IncomeInvoiceCursor,
@@ -61,6 +62,11 @@ export const INCOME_INVOICE_LIVE_STATUSES: readonly IncomeInvoiceStatus[] = ['TO
 const copy = (r: IncomeInvoiceRecord): IncomeInvoiceRecord => structuredClone(r);
 const newestFirst = (a: IncomeInvoiceRecord, b: IncomeInvoiceRecord) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1);
 const before = (r: IncomeInvoiceRecord, cursor: IncomeInvoiceCursor) => r.createdAt.getTime() < cursor.createdAt.getTime() || (r.createdAt.getTime() === cursor.createdAt.getTime() && r.id < cursor.id);
+
+/** MUT-507 review: the item is as the approval read it (version, OCR read and AI read status). */
+export function matchesExpected(r: Pick<IncomeInvoiceRecord, 'version' | 'readStatus' | 'aiReadStatus'>, expected: InboxApprovalExpected): boolean {
+  return r.version === expected.version && r.readStatus === expected.readStatus && r.aiReadStatus === expected.aiReadStatus;
+}
 
 /** Whether the cleanup sweep takes the item now: a stale upload, or a discarded or moved item's file past `purgeAfter`. */
 export function dueForCleanup(r: Pick<IncomeInvoiceRecord, 'status' | 'createdAt' | 'purgeAfter' | 'storageKey'>, bounds: IncomeInvoiceCleanupBounds): boolean {
@@ -147,6 +153,7 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
       outcome: null,
       approvedAt: null,
       approvedByUserId: null,
+      approvedNumber: null,
       discardedAt: null,
       purgeAfter: null,
       version: 1,
@@ -218,7 +225,8 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
 
   async claimRead(id: string, now: Date, leaseMs: number): Promise<ClaimIncomeInvoiceReadResult> {
     const r = this.rows.get(id);
-    if (!r || r.readStatus !== 'PENDING') return { kind: 'none' };
+    // MUT-507 review: only a To-review item is read.
+    if (!r || r.status !== 'TO_REVIEW' || r.readStatus !== 'PENDING') return { kind: 'none' };
     if (r.readLeaseUntil && r.readLeaseUntil >= now) return { kind: 'busy' };
     Object.assign(r, { readLeaseUntil: new Date(now.getTime() + leaseMs), readAttempts: r.readAttempts + 1, readFirstClaimedAt: r.readFirstClaimedAt ?? now });
     return { kind: 'claimed', record: copy(r) };
@@ -245,7 +253,7 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
 
   async listPendingForSweep(now: Date, limit: number): Promise<IncomeInvoiceRecord[]> {
     return [...this.rows.values()]
-      .filter((r) => r.readStatus === 'PENDING' && (!r.readLeaseUntil || r.readLeaseUntil < now))
+      .filter((r) => r.readStatus === 'PENDING' && r.status === 'TO_REVIEW' && (!r.readLeaseUntil || r.readLeaseUntil < now))
       .sort((a, b) => (a.readRequestedAt?.getTime() ?? 0) - (b.readRequestedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
       .slice(0, limit)
       .map(copy);
@@ -324,8 +332,17 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
     if (!r || r.organizationId !== input.organizationId) return { kind: 'not_found' };
     if (r.status === 'APPROVED') return { kind: 'already_approved', record: copy(r), outcome: r.outcome ? structuredClone(r.outcome) : null };
     if (r.status !== 'TO_REVIEW') return { kind: 'not_reviewable', record: copy(r) };
-    Object.assign(r, { status: 'APPROVED', outcome: structuredClone(input.outcome), approvedAt: input.at, approvedByUserId: input.userId, version: r.version + 1 });
+    if (input.expected && !matchesExpected(r, input.expected)) return { kind: 'stale', record: copy(r) };
+    Object.assign(r, { status: 'APPROVED', outcome: structuredClone(input.outcome), approvedAt: input.at, approvedByUserId: input.userId, approvedNumber: input.number ?? null, version: r.version + 1 });
     return { kind: 'claimed', record: copy(r) };
+  }
+
+  /** MUT-507 review: `approvedCreditNoteTx`'s answer: the oldest approved credit note of the profile with this number. */
+  approvedCreditNote(organizationId: string, number: string, excludeIds: readonly string[]): { receivableId: string | null } | null {
+    const found = [...this.rows.values()]
+      .filter((r) => r.organizationId === organizationId && r.status === 'APPROVED' && r.approvedNumber === number && r.outcome?.action === 'credit' && !excludeIds.includes(r.id))
+      .sort((a, b) => (a.approvedAt?.getTime() ?? 0) - (b.approvedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))[0];
+    return found ? { receivableId: found.outcome?.receivableId ?? null } : null;
   }
 
   async matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts> {
