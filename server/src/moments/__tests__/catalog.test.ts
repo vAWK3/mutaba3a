@@ -48,6 +48,11 @@ describe('moments catalog', () => {
 
   it('maps every MUT-611 feature prompt and the ADR-383 asks to a moment', () => {
     for (const entry of FEATURE_CATALOG) expect(momentForPromptKey(featureKey(entry.id)), entry.id).not.toBeNull();
+    // MUT-1229: the feature catalog names the moment it is, and that moment sits on the ladder.
+    for (const entry of FEATURE_CATALOG) {
+      expect(momentForPromptKey(featureKey(entry.id))?.id, entry.id).toBe(entry.momentId);
+      expect(momentForPromptKey(featureKey(entry.id))?.ladder, entry.id).toBeDefined();
+    }
     for (const key of ['rhythm', 'inviteAccountant', 'notifications', 'dailyCheckin']) expect(momentForPromptKey(key), key).not.toBeNull();
     expect(momentForConsent('usage_analytics')?.id).toBe('consent.usage_analytics');
   });

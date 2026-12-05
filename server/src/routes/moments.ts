@@ -6,7 +6,7 @@ import { momentEntry, MOMENTS_CATALOG, type MomentEntry } from '../moments/catal
 import { chooseMoment, type MomentSlot, type SessionEntry } from '../moments/choose.js';
 import { eligibleMoments } from '../moments/eligibility.js';
 import { clampEventTime, ledgerRow, serverEventId } from '../moments/ledger.js';
-import { MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { ladderOf, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
 import { MomentSwitchCache } from '../moments/switches.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { featurePromptsOpen, nextFeaturePrompt, featureKey, type FeaturePrompt } from '../prompts/feature-catalog.js';
@@ -163,6 +163,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         profileId,
         userPrompts,
         discoveryPossible: tipsLevel !== 'off' && budget.inApp.left > 0,
+        ladder: ladderOf(settings),
         periodReviewedOnPhone,
         invoicingForAll,
         taxEnvironment,

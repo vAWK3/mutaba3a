@@ -1723,6 +1723,25 @@ export class PrismaLedgerStore implements LedgerStore {
       ]);
       return { byHand, shared };
     },
+    ladderUsage: async (userId, organizationIds) => {
+      const organizationId = { in: [...organizationIds] };
+      const phone = { in: ['app', 'share', 'widget', 'quick_action', 'siri'] };
+      const widget = { in: ['widget', 'quick_action', 'siri'] };
+      const expense = { organizationId, createdByUserId: userId, deletedAt: null };
+      const income = { organizationId, createdByUserId: userId, origin: 'CAPTURE' as const };
+      const [expPhone, payPhone, expWidget, payWidget, scanReceipts, portalSessions, accountantGrants, closedMonths, donePeriods] = await Promise.all([
+        this.prisma.expense.count({ where: { ...expense, captureSource: phone } }),
+        this.prisma.payment.count({ where: { ...income, captureSource: phone } }),
+        this.prisma.expense.count({ where: { ...expense, captureSource: widget } }),
+        this.prisma.payment.count({ where: { ...income, captureSource: widget } }),
+        this.prisma.expenseReceipt.count({ where: { organizationId, uploadedByUserId: userId, status: 'READY', deletedAt: null } }),
+        this.prisma.session.count({ where: { userId, kind: 'cookie' } }),
+        this.prisma.accountantGrant.count({ where: { organizationId } }),
+        this.prisma.organization.count({ where: { id: organizationId, closedThroughMonth: { not: null } } }),
+        this.prisma.vatPeriodRecord.count({ where: { organizationId, state: { in: ['CLIENT_DONE', 'CONFIRMED'] } } }),
+      ]);
+      return { phoneEntries: expPhone + payPhone, widgetEntries: expWidget + payWidget, scanReceipts, portalSessions, accountantGrants, periodsClosed: closedMonths + donePeriods };
+    },
     unsortedCount: (userId) => this.prisma.inboxEntry.count({ where: { userId } }),
     overdueCustomerCount: async (organizationId, today) =>
       (await this.prisma.receivable.groupBy({ by: ['customerId'], where: { organizationId, status: 'OPEN', deletedAt: null, dueDate: { lt: today } } })).length,

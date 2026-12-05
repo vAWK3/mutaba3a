@@ -7375,6 +7375,24 @@ export interface ReminderPeriodCounts {
   withReceipt: number;
 }
 
+/**
+ * MUT-1229: what a person has already done, as counts, for the feature ladder (`moments/ladder.ts`). Never an amount, a
+ * name or a vendor. `phoneEntries`: their own money entries (expenses and captured income) from a phone capture surface
+ * (app, share, widget, quick action, Siri); `widgetEntries`: the widget, quick action and Siri part of them.
+ */
+export interface LadderUsage {
+  phoneEntries: number;
+  widgetEntries: number;
+  /** Receipts filed (READY) on their profiles by them: they have scanned or uploaded one. */
+  scanReceipts: number;
+  /** Browser (cookie) sessions ever opened by them: they have used the portal. */
+  portalSessions: number;
+  /** Accountant invites or grants on their profiles, any status. */
+  accountantGrants: number;
+  /** Profiles with a closed month, plus VAT periods the client marked done or the accountant confirmed. */
+  periodsClosed: number;
+}
+
 export interface ReminderRepository {
   /** The person's stored prompts JSON (`users.prompts`); null for an unknown person. */
   userPromptsOf(userId: string): Promise<unknown>;
@@ -7398,6 +7416,8 @@ export interface ReminderRepository {
    * The store has no payment method, so a card payment cannot be told from cash: this is the closest honest signal for the bank-texts tip.
    */
   expenseEntryCounts(userId: string, organizationIds: readonly string[], since: Date): Promise<{ byHand: number; shared: number }>;
+  /** MUT-1229: what the person has already used, over the profiles they own, for the feature ladder. */
+  ladderUsage(userId: string, organizationIds: readonly string[]): Promise<LadderUsage>;
   /** The person's own unsorted captures (MUT-66 inbox). */
   unsortedCount(userId: string): Promise<number>;
   /** Customers with an open receivable past its due date (`today` in the profile's zone), not deleted. */
