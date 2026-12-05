@@ -5,6 +5,7 @@ import { hasFeature } from '../../features.js';
 import type { Logger } from '../../logger.js';
 import { profileOwnerOf } from '../../personal-profile.js';
 import { liveSenderFor } from '../../receipt-email/access.js';
+import { accountEmailSenderFor } from '../../receipt-email/account-sender.js';
 import { GMAIL_CONFIRMATION_TTL_MS, type GmailConfirmationBox } from '../../receipt-email/gmail-confirmations.js';
 import { senderEmailKey } from '../../receipt-email/senders.js';
 import { layoutHashOfHtml, senderDomainOf } from '../../receipts/fingerprint.js';
@@ -217,7 +218,10 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   const msg = splitMessage(toBinary(task.raw));
   // MUT-1140: a header block past the caps is refused before anything is read from it (counted, never stored).
   if (msg.refused) return log(deps, 'REFUSED', { reason: msg.refused.toLowerCase() });
-  const liveSender = (key: string) => liveSenderFor(deps.store, key, now, { accountantAccess: deps.accountantAccess });
+  const access = { accountantAccess: deps.accountantAccess };
+  // MUT-1304: no sender row holds the address: it may be an account's own verified sign-in email (made on the spot).
+  const liveSender = async (key: string, address?: string) =>
+    (await liveSenderFor(deps.store, key, now, access)) ?? (address ? accountEmailSenderFor(deps.store, address, now, access, (userId) => doorOpen(deps, userId)) : null);
 
   let sender: ReceiptEmailSenderRecord;
   let mode: InboundEmailMode;

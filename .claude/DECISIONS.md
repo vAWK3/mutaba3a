@@ -8801,3 +8801,6 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 - **Date / who:** 2026-12-06, Basel.
 
 **Also (split rule):** an inline image the HTML body shows by cid is never the receipt when the email has a real attachment or the body has 300+ characters of text; a big inline image under a short note still is (`email/inbound/split.ts`).
+
+## ADR-389 Amendment 2: The Account Email Is Made a Sender at Intake, Not Only on the Screen's First Read (MUT-1304, 2026-12-06)
+ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made on the first read". The intake never made it, so a person who switched the feature on and forwarded before opening Receipts by email was `unknown_sender`. Now the intake makes it too (`receipt-email/account-sender.ts accountEmailSenderFor`), only for an active person with a verified sign-in email and the door, on their personal profile, after the rows lookup finds nothing. No override: this is D1 as written.
