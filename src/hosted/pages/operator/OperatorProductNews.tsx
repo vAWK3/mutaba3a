@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
@@ -64,6 +64,11 @@ function setIssue(old: ProductNewsList | undefined, next: ProductNewsIssue): Pro
 
 type Action = 'approve' | 'send';
 
+/** A language's own text in its own direction. `dir` stays a constant per element (direction.test): English reads left to right, Arabic and Hebrew right to left. */
+function InLocale({ locale, children }: { locale: Locale; children: ReactNode }) {
+  return locale === 'en' ? <div dir="ltr">{children}</div> : <div dir="rtl">{children}</div>;
+}
+
 function IssueBlock({ issue, list, onEdit }: { issue: ProductNewsIssue; list: ProductNewsList; onEdit: () => void }) {
   const t = useT();
   const { language } = useLanguage();
@@ -118,19 +123,21 @@ function IssueBlock({ issue, list, onEdit }: { issue: ProductNewsIssue; list: Pr
         ariaLabel={t('hosted.operator.productNews.previewLabel')}
         options={LOCALES.map((l) => ({ value: l, label: t(`hosted.operator.productNews.locale.${l}`) }))}
       />
-      <section className="hp-operator-news-preview" aria-label={t('hosted.operator.productNews.previewLabel')} dir={locale === 'en' ? 'ltr' : 'rtl'} data-preview={locale}>
-        {preview ? (
-          <>
-            <p className="hp-operator-news-subject">{preview.subject}</p>
-            {preview.headline && <p className="hp-operator-news-headline">{preview.headline}</p>}
-            {preview.paragraphs.map((text, i) => (
-              <p key={i}>{text}</p>
-            ))}
-          </>
-        ) : (
-          <p className="hp-operator-moments-holdout">{t('hosted.operator.productNews.noText')}</p>
-        )}
-      </section>
+      <InLocale locale={locale}>
+        <section className="hp-operator-news-preview" aria-label={t('hosted.operator.productNews.previewLabel')} data-preview={locale}>
+          {preview ? (
+            <>
+              <p className="hp-operator-news-subject">{preview.subject}</p>
+              {preview.headline && <p className="hp-operator-news-headline">{preview.headline}</p>}
+              {preview.paragraphs.map((text, i) => (
+                <p key={i}>{text}</p>
+              ))}
+            </>
+          ) : (
+            <p className="hp-operator-moments-holdout">{t('hosted.operator.productNews.noText')}</p>
+          )}
+        </section>
+      </InLocale>
       {issue.status !== 'SENT' && confirming === null && (
         <Button type="button" variant="primary" disabled={issue.status === 'DRAFT' && blocked} onClick={() => setConfirming(issue.status === 'DRAFT' ? 'approve' : 'send')}>
           {t(issue.status === 'DRAFT' ? 'hosted.operator.productNews.approve' : 'hosted.operator.productNews.send')}
@@ -211,11 +218,15 @@ function IssueDrawer({ month: initialMonth, issue, stepUpUntil, onClose }: { mon
           <label className="form-label" htmlFor={`${ids}-${locale}-subject`}>
             {t('hosted.operator.productNews.subject')}
           </label>
-          <input id={`${ids}-${locale}-subject`} className="input" dir={locale === 'en' ? 'ltr' : 'rtl'} value={draft.subject[locale]} disabled={sent} onChange={(event) => text('subject', locale, event.target.value)} />
+          <InLocale locale={locale}>
+            <input id={`${ids}-${locale}-subject`} className="input" value={draft.subject[locale]} disabled={sent} onChange={(event) => text('subject', locale, event.target.value)} />
+          </InLocale>
           <label className="form-label" htmlFor={`${ids}-${locale}-body`}>
             {t('hosted.operator.productNews.body')}
           </label>
-          <textarea id={`${ids}-${locale}-body`} className="input" rows={BODY_ROWS} dir={locale === 'en' ? 'ltr' : 'rtl'} value={draft.body[locale]} disabled={sent} onChange={(event) => text('body', locale, event.target.value)} />
+          <InLocale locale={locale}>
+            <textarea id={`${ids}-${locale}-body`} className="input" rows={BODY_ROWS} value={draft.body[locale]} disabled={sent} onChange={(event) => text('body', locale, event.target.value)} />
+          </InLocale>
         </fieldset>
       ))}
       <RowGroup label={t('hosted.operator.productNews.features')}>

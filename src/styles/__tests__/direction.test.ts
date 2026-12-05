@@ -84,6 +84,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/PartnerLinkBar.tsx': { ltr: 1 }, // MUT-583: the partner link reads left to right in any language
   'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
   'src/hosted/pages/operator/OperatorMomentsPage.tsx': { auto: 1 }, // MUT-1230: the search field takes an email or a name, in any script (D)
+  'src/hosted/pages/operator/OperatorProductNews.tsx': { ltr: 1, rtl: 1 }, // MUT-1233: InLocale, a language's own text (preview, subject and body fields): English left to right, Arabic and Hebrew right to left
   'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 4 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/owner-invite/OwnerInvitePage.tsx': { auto: 1, ltr: 2 }, // MUT-1099: the inviter's name; the email and code
