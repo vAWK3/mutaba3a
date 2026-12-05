@@ -451,6 +451,13 @@ const envSchema = z.object({
   MOMENTS_HOLDOUT_PCT: z.coerce.number().int().min(0).max(50).default(DEFAULT_HOLDOUT_PCT),
   MOMENTS_HOLDOUT_SALT: z.string().min(8).max(128).default(DEFAULT_HOLDOUT_SALT),
   /**
+   * MUT-1230 (epic MUT-1222, ADR-445): learn each person's rhythm and adapt their moments budget. Off (the default, until MUT-1234's
+   * privacy text is approved): the nightly job does nothing, no profile is read, the multiplier is 1. On, and only with
+   * MOMENTS_ENGINE: the budget multiplier (0.5..1.5) and the month-end rhythm apply. Signals are account activity and the ledger,
+   * never analytics.
+   */
+  MOMENTS_LEARNING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */

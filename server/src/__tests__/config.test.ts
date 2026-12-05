@@ -964,3 +964,11 @@ describe('loadConfig — moments holdout (MUT-1232, ADR-444)', () => {
     expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_SALT: 'short' })).toThrow(ConfigError);
   });
 });
+
+describe('loadConfig — moments learning (MUT-1230, ADR-445)', () => {
+  it('is off by default and takes true or false only', () => {
+    expect(loadConfig(base).MOMENTS_LEARNING).toBe(false);
+    expect(loadConfig({ ...base, MOMENTS_LEARNING: 'true' }).MOMENTS_LEARNING).toBe(true);
+    expect(() => loadConfig({ ...base, MOMENTS_LEARNING: 'yes' })).toThrow(ConfigError);
+  });
+});

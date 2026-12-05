@@ -30,6 +30,16 @@
 
 ---
 
+## Moments learning (MUT-1230, ADR-445)
+
+| Component | Path | Use |
+|---|---|---|
+| `learnProfile`, `rhythmAllows`, `usableProfile`, `multiplierOf`, `parseProfile` | `server/src/moments/learn.ts` | Pure: a person's rhythm, budget multiplier and push hour from entries and ledger rows; the batcher's discovery window; the stored profile as the arbiter may use it. |
+| `runLearning` | `server/src/moments/learn-run.ts` | The nightly run over `MomentProfileRepository`, 500 per batch, idempotent. |
+| `learnedOf` | `server/src/moments/learned.ts` | The multiplier and rhythm the arbiter applies (1 and null while off). |
+| `MomentProfileRepository`, `MomentsRepository.rowsOfUsers` | `server/src/repositories/ports.ts` | The stored profile and the job's batch pick. |
+| `PersonLookup` | `src/hosted/pages/operator/OperatorMomentsPage.tsx` | Read-only learned values for one address in Operator > Moments. |
+
 ## Moments holdout, goals and operator view (MUT-1232, ADR-444)
 
 | Component | Path | Use |

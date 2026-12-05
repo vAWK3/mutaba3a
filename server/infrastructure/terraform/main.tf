@@ -61,6 +61,7 @@ locals {
   accountant_message_dispatch_job = "mutaba3a-accountant-message-dispatch${local.suffix}"
   # MUT-1232 (ADR-444): the nightly moment goals: a goal row for everyone who reached a moment's goal inside its window.
   moments_goals_job = "mutaba3a-moments-goals${local.suffix}"
+  moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -1661,6 +1662,35 @@ resource "google_cloud_scheduler_job" "moments_goals" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/goals"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1230 (ADR-445): the nightly moments learning, 04:40 Jerusalem (after the goals job): each person's rhythm and moments
+# budget multiplier from their own entries and ledger, 500 people a batch. The route does nothing while MOMENTS_LEARNING is
+# off, so a scheduler that runs before MUT-1234's privacy text is approved changes nothing. A retry or a second run writes nothing new.
+resource "google_cloud_scheduler_job" "moments_learn" {
+  project          = var.project_id
+  name             = local.moments_learn_job
+  region           = var.region
+  description      = "Nightly moments learning (MUT-1230)."
+  schedule         = "40 4 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "900s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/learn"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

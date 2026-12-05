@@ -459,6 +459,12 @@ model User {
   /// MUT-1215 (ADR-440): when a client first saw the end of the pilot's grace (the first open after it); NULL = not yet. Read
   /// against the grace's end, so a later pilot's drop is still first. One instant for every device.
   pilotDroppedSeenAt              DateTime?
+  /// MUT-1230 (ADR-445): what the nightly job learned about the person's rhythm, `{ rhythm, multiplier, pushHour, computedAt }`
+  /// (server/src/moments/learn.ts), from account activity and the moments ledger only; NULL = never computed. Read only
+  /// while MOMENTS_LEARNING is on. Deleted with the person.
+  momentProfile                   Json?
+  /// MUT-1230: when `momentProfile` was computed (the job's batch cursor: oldest first, NULL first).
+  momentProfileAt                 DateTime?
   /// MUT-1013 (epic MUT-1006): AI receipt reading, per person, default off. On = a consent time and the consent version
   /// it was given under (receipts/ai/consent.ts); off clears both. A consent under an older version reads as off.
   receiptAiConsentAt              DateTime?
@@ -596,6 +602,8 @@ model User {
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
+  /// MUT-1230: the learning job picks the stalest profiles first.
+  @@index([momentProfileAt])
   @@map("users")
 }
 

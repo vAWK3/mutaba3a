@@ -2523,6 +2523,21 @@
         "holdoutGoal": "المرجعية",
         "fewPeople": "أقل من {count} أشخاص",
         "offSince": "متوقفة منذ {date}",
+        "person": {
+          "emailLabel": "البريد الإلكتروني",
+          "find": "بحث",
+          "none": "لا يوجد حساب",
+          "rhythm": "الإيقاع",
+          "rhythmValue": {
+            "daily": "يومي",
+            "batcher": "نهاية الشهر",
+            "unclear": "غير واضح"
+          },
+          "multiplier": "المعامل",
+          "pushHour": "أفضل ساعة للإشعار",
+          "computedAt": "آخر حساب",
+          "notApplied": "غير مطبّق"
+        },
         "class": {
           "required": "إلزامية",
           "consent": "موافقة",

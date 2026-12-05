@@ -2367,6 +2367,21 @@
         "holdoutGoal": "Holdout",
         "fewPeople": "Under {count} people",
         "offSince": "Off since {date}",
+        "person": {
+          "emailLabel": "Email",
+          "find": "Find",
+          "none": "No account",
+          "rhythm": "Rhythm",
+          "rhythmValue": {
+            "daily": "Daily",
+            "batcher": "Month-end",
+            "unclear": "Unclear"
+          },
+          "multiplier": "Multiplier",
+          "pushHour": "Best push hour",
+          "computedAt": "Computed",
+          "notApplied": "Not applied"
+        },
         "class": {
           "required": "Required",
           "consent": "Consent",

@@ -8704,3 +8704,19 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 6. **Operator numbers.** Counts and rates over 30 and 90 days per moment; a rate under 5 people is hidden (`minPeople`). One GROUP BY, not a scan per moment.
 
 **Consequences:** the salt is set once per environment; changing it moves people between groups. A new moment needs a goal (a catalog test fails without one). The phone's copy of the catalog must be re-synced to catalog 1.3.0.
+
+## ADR-445: Learned Rhythm and a Bounded Budget Multiplier, from Account Activity Only (MUT-1230, epic MUT-1222; builds on ADR-441, ADR-442, ADR-444)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; dark behind `MOMENTS_LEARNING`, off until MUT-1234's privacy text is approved). **Number:** 445 is free on every ref this branch can see; QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Signals.** Only the person's own entries (`goalFacts` entry times) and their moments ledger rows. No PostHog, no consent lookup: a person who declined analytics is adapted to exactly like one who accepted (a route test holds it).
+2. **Profile.** `{rhythm: daily|batcher|unclear, multiplier 0.5..1.5, pushHour|null, computedAt}` in `users.momentProfile`, with `users.momentProfileAt` beside it as the job's batch cursor (indexed; a JSON path comparison would not be). Deviation from the plan's single column.
+3. **Multiplier.** 1, minus 0.1 per fast dismissal in 28 days (answered later/stop within 3 s of `shown`, or ignored; capped -0.5; the legacy routes write `shown` and `answered` at one instant, so their rows carry no timing and are not counted), plus 0.15 per goal event (not a holdout one) and 0.05 per push open (capped +0.5), plus or minus 0.1 for 4+ or at most 1 active days a week, plus 0.1 when most ledger rows with an entry point come from widget, quick action, share or Siri. The entry-mix and activity steps are the builder's reading of the ticket's signal list; the numbers are constants in `learn.ts`, easy to tune.
+4. **Budget.** `scaledTotals` multiplies the week's totals, rounds, floors at 1 in-app and 1 push, ceils at 3 and 4; per-day caps stay; a total configured 0 stays 0.
+5. **Rhythm shapes timing.** A month-end batcher is shown discovery moments in the last 5 days of the (Asia/Jerusalem) month only. The catalog names no month-end or period moment yet, so the gate is class-based (discovery); service moments are never held back. A future period moment rides the same `rhythmAllows`.
+6. **Staleness.** A stored profile older than 7 days reads as none (multiplier 1), so a stopped job cannot leave a person on an old multiplier.
+7. **Job.** `POST /jobs/v1/moments/learn`: stalest first, 500 per batch, up to 40 batches a run, idempotent for 20 hours. While the flag (or the engine) is off it answers `enabled: false` and writes nothing, so a scheduler that runs early changes nothing.
+8. **Operator.** `GET /v1/operator/moments/person?email=` returns the stored values and whether they apply; each read is logged with the operator and subject ids (the codebase keeps no audit table for operator reads of this kind).
+
+**Consequences:** `MOMENTS_LEARNING` must stay off until the privacy text (MUT-1234) is approved; the scheduler job may exist before that. Deleting the account deletes the profile (a column on the user). A new profile signal is one pure function and a fixture row.

@@ -6,6 +6,7 @@ import { momentEntry, MOMENTS_CATALOG, type MomentEntry } from '../moments/catal
 import { chooseMoment, type MomentSlot, type SessionEntry } from '../moments/choose.js';
 import { eligibleMoments } from '../moments/eligibility.js';
 import { holdoutRow, inHoldout } from '../moments/holdout.js';
+import { learnedOf } from '../moments/learned.js';
 import { clampEventTime, ledgerRow, serverEventId } from '../moments/ledger.js';
 import { holdoutOf, ladderOf, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
 import { MomentSwitchCache } from '../moments/switches.js';
@@ -122,11 +123,12 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       const { user } = personSession(c);
       const query = c.req.valid('query');
       const now = c.get('now')();
-      const [rows, prefsStored, userPrompts, off] = await Promise.all([
+      const [rows, prefsStored, userPrompts, off, learned] = await Promise.all([
         store.moments.eventsOf(user.id, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS)),
         store.reminders.prefsOf(user.id),
         store.reminders.userPromptsOf(user.id),
         switches.off(store, now),
+        learnedOf(store, settings, user.id, now),
       ]);
       const prefs = resolveReminderPrefs(prefsStored);
       const tipsLevel: TipsLevel = prefs.tipsLevel;
@@ -157,7 +159,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         );
       }
 
-      const budget = budgetLeft(events, settings.budget, now);
+      const budget = budgetLeft(events, settings.budget, now, learned.multiplier);
       const candidateIds = new Set((query.candidates ?? '').split(',').filter((id) => id.length > 0 && momentEntry(id) !== null));
       const { candidates, featurePrompts } = await eligibleMoments({
         store,
@@ -173,7 +175,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         taxEnvironment,
         now,
       });
-      const pick = { candidates, switchedOff: off, excluded, events, config: settings.budget, tipsLevel, surface: query.surface, slot: query.slot as MomentSlot, entry: query.entry as SessionEntry, now };
+      const pick = { candidates, switchedOff: off, excluded, events, config: settings.budget, multiplier: learned.multiplier, rhythm: learned.rhythm, tipsLevel, surface: query.surface, slot: query.slot as MomentSlot, entry: query.entry as SessionEntry, now };
       const result = chooseMoment({ ...pick, holdout });
       // ADR-444: a held-out person is shown no discovery moment; the one they would have been shown (what the same call
       // chooses without the holdout) leaves a `suppressed` row, once per person and moment, so goal rates compare like with like.
@@ -301,12 +303,13 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       const { user } = personSession(c);
       const now = c.get('now')();
       const { days } = c.req.valid('query');
-      const [rows, due] = await Promise.all([
+      const [rows, due, learned] = await Promise.all([
         store.moments.eventsOf(user.id, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS)),
         store.accountantMessages.pendingPushTimes(user.id, { from: now, to: new Date(now.getTime() + days * DAY_MS) }),
+        learnedOf(store, settings, user.id, now),
       ]);
       const events = toBudgetEvents(rows);
-      const budget = budgetLeft(events, settings.budget, now);
+      const budget = budgetLeft(events, settings.budget, now, learned.multiplier);
       const weekAgo = now.getTime() - BUDGET_WINDOW_DAYS * DAY_MS;
       const serverSentThisWeek = events.filter((e) => e.channel === 'push_server' && e.at.getTime() > weekAgo && spendsPush(e, settings.budget)).length;
       return c.json(

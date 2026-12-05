@@ -584,6 +584,18 @@ export function seedMomentRows(rows: SeededMomentRow[]): void {
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
 }
 
+/**
+ * MUT-1230: stores a learned moments profile on the person (what the nightly job writes). The QA API runs with MOMENTS_LEARNING
+ * off, so the job does nothing there; the console's reading of a stored profile is what the flow records.
+ */
+export function seedMomentProfile(userId: string, profile: { rhythm: 'daily' | 'batcher' | 'unclear'; multiplier: number; pushHour: number | null }): void {
+  const { container, database } = liveState();
+  const computedAt = new Date().toISOString();
+  const json = JSON.stringify({ ...profile, computedAt });
+  const sql = `UPDATE users SET "momentProfile" = '${json}'::jsonb, "momentProfileAt" = '${computedAt}' WHERE id = '${userId}';`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
 /** MUT-1232: what GET /v1/me/moments/next answers a signed-in person (the switches the operator set reach it). */
 export async function momentsNext(cookie: string, surface: 'portal' | 'phone' = 'portal'): Promise<{ moment: { id: string } | null; off: string[] }> {
   const { origin } = liveState();

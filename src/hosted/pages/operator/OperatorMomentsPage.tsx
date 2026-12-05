@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { getLocale, useLanguage, useT } from '../../../lib/i18n/core';
-import { api, type OperatorMoment, type OperatorMomentStats, type OperatorMoments } from '../../api/client';
+import { api, type OperatorMoment, type OperatorMomentPerson, type OperatorMomentStats, type OperatorMoments } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
-import { RowGroup, RowSwitch } from '../../components/YouRows';
-import { OPERATOR_MOMENTS_KEY, useOperatorMoments } from '../../data/operatorMomentsQueries';
+import { RowButton, RowGroup, RowSwitch } from '../../components/YouRows';
+import { OPERATOR_MOMENTS_KEY, useOperatorMomentPerson, useOperatorMoments } from '../../data/operatorMomentsQueries';
 import { formatInstant } from '../../format/dates';
 import { StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStepUp';
 
@@ -47,8 +49,56 @@ export function OperatorMomentsPage() {
           </RowGroup>
         )}
       </QueryView>
+      <PersonLookup />
     </div>
   );
+}
+
+/**
+ * MUT-1230: one person's learned values, read-only: the exact address, then rhythm, multiplier, best push hour and when it
+ * was last computed. Nothing else about the person.
+ */
+function PersonLookup() {
+  const t = useT();
+  const { language } = useLanguage();
+  const [draft, setDraft] = useState('');
+  const [email, setEmail] = useState<string | null>(null);
+  const query = useOperatorMomentPerson(email);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const next = draft.trim();
+    setEmail(next === '' ? null : next);
+  }
+  const number = new Intl.NumberFormat(getLocale(language), { maximumFractionDigits: 2 });
+  const learned: OperatorMomentPerson['learned'] | undefined = query.data?.learned;
+  return (
+    <div className="hp-operator-person" data-person-lookup>
+      <form className="hp-operator-search" role="search" onSubmit={submit}>
+        <Input label={t('hosted.operator.moments.person.emailLabel')} type="search" dir="auto" autoCapitalize="none" autoComplete="off" spellCheck={false} value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <Button type="submit" variant="secondary">
+          {t('hosted.operator.moments.person.find')}
+        </Button>
+      </form>
+      {email !== null && (
+        <QueryView queries={[query]} data={query.data} isEmpty={(d) => d.account === null} loading={<Skeleton rows={4} />} empty={<Empty title={t('hosted.operator.moments.person.none')} />}>
+          {(data) => (
+            <RowGroup label={data.account?.email}>
+              <PersonRow label={t('hosted.operator.moments.person.rhythm')} value={learned ? t(`hosted.operator.moments.person.rhythmValue.${learned.rhythm}`) : null} />
+              <PersonRow label={t('hosted.operator.moments.person.multiplier')} value={learned ? number.format(learned.multiplier) : null} />
+              <PersonRow label={t('hosted.operator.moments.person.pushHour')} value={learned?.pushHour != null ? `${String(learned.pushHour).padStart(2, '0')}:00` : null} />
+              <PersonRow label={t('hosted.operator.moments.person.computedAt')} value={learned ? formatInstant(learned.computedAt, language) : null} />
+              {!data.learning && <PersonRow label={t('hosted.operator.moments.person.notApplied')} value={null} />}
+            </RowGroup>
+          )}
+        </QueryView>
+      )}
+    </div>
+  );
+}
+
+/** A read-only line: the name, and its value (a dash when there is none). */
+function PersonRow({ label, value }: { label: string; value: string | null }) {
+  return <RowButton label={label} tail={value === null ? undefined : <bdi className="hp-operator-person-value">{value}</bdi>} onClick={() => undefined} inert />;
 }
 
 function MomentRow({ moment, stats, minPeople, stepUpUntil }: { moment: OperatorMoment; stats: OperatorMomentStats; minPeople: number; stepUpUntil: string | null }) {

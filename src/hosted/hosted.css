@@ -2248,6 +2248,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-operator-moments { display: grid; gap: var(--space-4); }
 .hp-operator-moments-holdout { margin: 0; font-size: var(--text-label); color: var(--muted); }
 .hp-operator-moment-line { display: block; }
+.hp-operator-person { display: grid; gap: var(--space-3); }
+.hp-operator-person-value { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .hp-operator-moments [data-enabled='false'] .hp-you-row-label { color: var(--muted); }
 
 /* MUT-731 (ADR-284): the free Starter plan. Its meters are the shared .hp-meter-row (MUT-754); notices reuse the .hp-banner recipe. */

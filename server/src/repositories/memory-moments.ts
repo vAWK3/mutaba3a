@@ -74,6 +74,14 @@ export class MemoryMoments implements MomentsRepository {
       .sort((a, b) => a.at.getTime() - b.at.getTime())
       .map(copy);
 
+  rowsOfUsers: MomentsRepository['rowsOfUsers'] = async (userIds, since) => {
+    const wanted = new Set(userIds);
+    return this.#events
+      .filter((e) => wanted.has(e.userId) && e.at.getTime() > since.getTime())
+      .sort((x, y) => x.at.getTime() - y.at.getTime())
+      .map(copy);
+  };
+
   aggregatesSince: MomentsRepository['aggregatesSince'] = async (since30, since90) => {
     const groups = new Map<string, { row: MomentAggregateRecord; people30: Set<string>; people90: Set<string> }>();
     for (const e of this.#events) {

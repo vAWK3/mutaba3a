@@ -5728,3 +5728,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Portal: `OperatorMomentsPage.test.tsx` (data, 90 days, under 5, dash, switch PUT and error, locked rows, Arabic RTL, empty, server error, keyboard, words parity).
 - Terraform: `tests/moments_goals.tftest.hcl`, `region_me_west1.tftest.hcl` (`terraform test`).
 - QA: `portal-selfservice.operator.moments-list`, `moments-switch` (not run). Prisma `aggregatesSince` and `prisma-goal-facts` run only against a database (store contract, not run in the light lane).
+
+## MUT-1230: learned moments rhythm and budget multiplier (2026-12-05)
+- Unit: `server/src/moments/__tests__/learn.test.ts` with the 18 vectors in `fixtures/learn-cases.json` (rhythm daily, batcher, unclear; fast, ignored, slow and legacy dismissals; goals, holdout goals, opens; push hour and its tie; entry mix; bounds 0.5..1.5; totals inside floors 1/1 and ceilings 3/4; no analytics input; `rhythmAllows` incl. February and the Jerusalem day; stored profile off/stale/malformed/clamped), `learn-run.test.ts` (batches, idempotent, next night, ceiling, per-person signals, no infinite loop).
+- Route: `server/src/__tests__/routes-moments-mut1230.test.ts` (low multiplier holds a tip, high shows one, ceiling holds the fourth, flag off ignores the profile, stale profile ignored, push-plan total, batcher month-end only, service unshaped; the job: token, off, engine off, declined analytics gets the same profile and a second run writes nothing, nobody active; operator person: values, none yet, unknown address, 404/401/422). Store guard list and config default.
+- Portal: `OperatorMomentsPage.test.tsx` (person lookup: values, not applied, no account, no read before submit, ar/en words).
+- Terraform: `tests/moments_learn.tftest.hcl`, `region_me_west1.tftest.hcl` (`terraform test`, passed).
+- QA: `portal-selfservice.operator.moments-person` (not run). Prisma `prisma-moment-profiles` and `rowsOfUsers` run only against a database (store contract, not run in the light lane); typechecked against a client generated from the new schema.
+

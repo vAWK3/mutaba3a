@@ -13,6 +13,13 @@ export interface MomentsServerSettings {
   ladder?: Ladder;
   /** MUT-1232 (ADR-444): the holdout (MOMENTS_HOLDOUT_PCT / _SALT). Absent = nobody is held out (tests and the local portal). */
   holdout?: HoldoutConfig;
+  /** MUT-1230 (MOMENTS_LEARNING): learn each person's rhythm and adapt their budget. Absent = off (multiplier 1). Acts only with the engine. */
+  learning?: boolean;
+}
+
+/** Whether the learned profile is read and written: the flag, and the engine it adapts. */
+export function learningOn(settings: Pick<MomentsServerSettings, 'engine' | 'learning'>): boolean {
+  return settings.engine && settings.learning === true;
 }
 
 /** The holdout these settings use. */
@@ -42,6 +49,7 @@ export function momentsSettingsFrom(config: {
   MOMENTS_LADDER_OVERRIDE?: string | undefined;
   MOMENTS_HOLDOUT_PCT?: number | undefined;
   MOMENTS_HOLDOUT_SALT?: string | undefined;
+  MOMENTS_LEARNING?: boolean | undefined;
 }, warn: (message: string) => void = () => undefined): MomentsServerSettings {
   const { ladder, problem } = resolveLadder(MOMENTS_CATALOG, config.MOMENTS_LADDER_OVERRIDE);
   if (problem) warn(`${problem}; using the catalog's ladder`);
@@ -49,6 +57,7 @@ export function momentsSettingsFrom(config: {
     ladder,
     holdout: config.MOMENTS_HOLDOUT_PCT === undefined ? NO_HOLDOUT : { pct: config.MOMENTS_HOLDOUT_PCT, salt: config.MOMENTS_HOLDOUT_SALT ?? DEFAULT_HOLDOUT_SALT },
     engine: config.MOMENTS_ENGINE,
+    learning: config.MOMENTS_LEARNING ?? false,
     budget: {
       ...DEFAULT_MOMENTS_BUDGET,
       inAppPerWeek: config.MOMENTS_INAPP_PER_WEEK,
