@@ -2660,6 +2660,11 @@
           "label": "Accountant access",
           "sub": "They can invite an accountant and make share links.",
           "confirmOff": "{email} can't invite accountants or make new links."
+        },
+        "invoice_inbox": {
+          "label": "Invoice inbox",
+          "sub": "They can record invoices issued in another system as income.",
+          "confirmOff": "{email} can't add invoices from another system."
         }
       },
       "firms": {

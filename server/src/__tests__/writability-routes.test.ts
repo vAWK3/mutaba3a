@@ -83,7 +83,7 @@ function harness() {
     booksCheck: { fx: null },
     // MUT-507: the invoice inbox (INVOICE_INBOX, mounted on the OCR reader): a Business profile's, so refused on these firms.
     receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
-    invoiceInbox: { dispatcher: { enqueue: async () => undefined } },
+    invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true },
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, base, calls, clock };
