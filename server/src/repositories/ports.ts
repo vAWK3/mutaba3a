@@ -6177,6 +6177,25 @@ export type FileReceiptResult =
   | { kind: 'not_ready' }
   | { kind: 'already_filed' };
 
+/**
+ * MUT-1219 (AC10): approve a receipt and file the other documents of its payment (an open R2 finding) onto the new
+ * expense, in the same transaction, and mark that finding APPLIED with the steps that unfile them again.
+ */
+export interface FileWithPair {
+  /** The other To-review receipts of the pair, filed onto the new expense after the approved one. */
+  receiptIds: readonly string[];
+  /** The OPEN R2 finding that names them; APPLIED in the same transaction. */
+  findingId: string;
+  maxReceipts: number;
+}
+
+/** `fileAsExpense` with `fileWith`: the pair's own refusals. Nothing was written. */
+export type FileWithPairResult =
+  | (Extract<FileReceiptResult, { kind: 'filed' }> & { others: ExpenseReceiptRecord[] })
+  | Exclude<FileReceiptResult, { kind: 'filed' }>
+  | { kind: 'pair_refused'; receiptId: string; reason: 'not_found' | 'not_ready' | 'already_filed' | 'too_many_receipts' }
+  | { kind: 'finding_stale' };
+
 /** MUT-503: moving a To-review receipt to another profile; the same refusals as filing it. */
 export type MoveReceiptResult =
   | { kind: 'moved'; receipt: ExpenseReceiptRecord; previousStorageKey: string }
@@ -6328,6 +6347,12 @@ export interface ExpenseReceiptRepository {
    * approval and MUT-312's closed-month check plug in between the lock and the insert.
    */
   fileAsExpense(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion }, at: Date): Promise<FileReceiptResult>;
+  /**
+   * MUT-1219 (AC10): the same, plus `fileWith`'s receipts filed onto the new expense and its finding APPLIED (inverse:
+   * unfile each of them), all in one transaction. Every receipt is locked in id order before anything is written; any
+   * refusal, or a finding no longer OPEN, writes nothing.
+   */
+  fileAsExpenseWithPair(params: { organizationId: string; receiptId: string; userId: string; expense: CreateExpenseInput; approved: ApprovedReceiptFields; suggested?: ReceiptSuggestion; fileWith: FileWithPair }, at: Date): Promise<FileWithPairResult>;
   /**
    * MUT-389, one transaction: the same receipt lock and refusals as `fileAsExpense`; then lock the expense (live, on
    * this profile) and refuse it once it holds `maxReceipts` READY receipts; then move the receipt to FILED on it. No
@@ -8229,6 +8254,20 @@ export interface BooksCheckFixAllRecord {
   findingIds: string[];
 }
 
+/**
+ * MUT-1219: what the books-check views draw of a receipt a finding names (`books-check/subjects.ts` makes the wire shape).
+ * Only these columns are read: no notes, no hashes, no storage key.
+ */
+export type BooksCheckReceiptSubjectRow = Pick<ExpenseReceiptRecord, 'id' | 'filename' | 'mimeType' | 'status' | 'scanStatus' | 'filingStatus' | 'expenseId' | 'suggested' | 'approved'>;
+
+/** MUT-1219: what the views draw of an expense a finding names; `readyReceipts` = its live READY receipts. */
+export type BooksCheckExpenseSubjectRow = Pick<ExpenseRecord, 'id' | 'vendor' | 'amountMinor' | 'currency' | 'occurredOn' | 'categoryId'> & {
+  occurredTime: string | null;
+  billId: string | null;
+  billPaymentId: string | null;
+  readyReceipts: number;
+};
+
 /** MUT-1094: a guarded write's outcome: done, the version moved (`stale`), or the row is gone or not in that state. */
 export type CheckWrite<T = { version: number }> = ({ kind: 'done' } & T) | { kind: 'stale' } | { kind: 'not_found' };
 
@@ -8312,6 +8351,12 @@ export interface BooksCheckRepository {
   deleteExpense(organizationId: string, expenseId: string, expectedVersion: number, at: Date): Promise<CheckWrite<{ version: number; receipts: Array<{ id: string; version: number }> }> | { kind: 'posted' }>;
   /** Undo of that: the expense comes back (version + 1) and the receipts it lost file onto it again while unchanged. */
   restoreExpense(organizationId: string, expenseId: string, expectedVersion: number, receipts: ReadonlyArray<{ id: string; version: number }>, at: Date): Promise<CheckWrite>;
+  /**
+   * MUT-1219: the live receipts and expenses of this profile among these ids, for the report's `subjects`; deleted or
+   * another profile's are absent. One read per table. `expensesWithReceipt` (an accountant's view, store-guard.ts) keeps
+   * only expenses with a READY receipt.
+   */
+  subjects(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[], options?: { expensesWithReceipt?: boolean }): Promise<{ receipts: BooksCheckReceiptSubjectRow[]; expenses: BooksCheckExpenseSubjectRow[] }>;
   /** The daily prune: receipts whose kept file may go now. */
   receiptsDuePurge(now: Date, limit: number): Promise<Array<{ id: string; storageKey: string }>>;
   /** After the file went: `purgeAfter` cleared, so the receipt can no longer be restored. */

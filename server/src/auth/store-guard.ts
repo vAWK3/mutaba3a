@@ -457,6 +457,8 @@ export const STORE_ACCESS: StoreAccess = {
     countPendingSince: { read: 'expenses' },
     setSuggested: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
+    // MUT-1219: approve with the other documents of its payment (an open R2 finding) filed onto the new expense.
+    fileAsExpenseWithPair: { write: 'expenses' },
     // MUT-389: onto an expense that already exists.
     fileOntoExpense: { write: 'expenses' },
     // MUT-397: the MUT-44 completion under the expense lock.
@@ -914,6 +916,8 @@ export const STORE_ACCESS: StoreAccess = {
     unfileReceipt: { write: 'expenses' },
     deleteExpense: { write: 'expenses' },
     restoreExpense: { write: 'expenses' },
+    // MUT-1219: what the views draw of the records a finding names (an accountant's narrowed by accountantExpenseView).
+    subjects: { read: 'expenses' },
     receiptsDuePurge: 'operator',
     markReceiptPurged: 'operator',
   },
@@ -1106,6 +1110,8 @@ export function accountantExpenseView(repo: string, method: string, args: readon
       return withArg(1, { expensesWithReceipt: true });
     case 'periodPack.estimate':
       return withArg(1, { expensesWithReceipt: true });
+    case 'booksCheck.subjects':
+      return [args[0], args[1], args[2], { ...(args[3] as object | undefined), expensesWithReceipt: true }];
     default:
       return [...args];
   }

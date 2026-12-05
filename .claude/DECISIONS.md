@@ -8804,3 +8804,11 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ## ADR-389 Amendment 2: The Account Email Is Made a Sender at Intake, Not Only on the Screen's First Read (MUT-1304, 2026-12-06)
 ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made on the first read". The intake never made it, so a person who switched the feature on and forwarded before opening Receipts by email was `unknown_sender`. Now the intake makes it too (`receipt-email/account-sender.ts accountEmailSenderFor`), only for an active person with a verified sign-in email and the door, on their personal profile, after the rows lookup finds nothing. No override: this is D1 as written.
+
+## ADR-432 Amendment 1: What the Views Draw, a Chosen Candidate, and Approve Filing a Pair (MUT-1219, 2026-12-06)
+
+**Status:** Accepted (builder's technical choices within the ticket's ACs).
+1. **Subjects, not N calls.** The report (`subjects`) and each receipt check (`subjects`, the other side only) carry small summaries of every record the findings name, read in one query per table. Receipt fields are `approved ?? suggested` through the engine's own reader (`receiptFieldsOf`), so the view and the engine never disagree. A deleted record is simply absent; its finding stays. An accountant's subjects follow `accountantExpenseView` (only expenses with a receipt).
+2. **Document kind is read, not stored.** `kind`/R2 `role` come from the file name and the printed document number (receipt words win: an invoice-receipt is the payment's proof); unknown is null / `document`. No column, no reader change.
+3. **A chosen candidate stays inside books check.** `apply {expenseId}` accepts a SUGGESTED R5's stored candidate only, so Undo (the `unfile` step names the expense) and the audit row are unchanged; EXACT accepts only its own expense.
+4. **Approve files a pair in one transaction.** `fileWith` must name exactly the other documents of an open R2 with no target (no partial pair is ever APPLIED). A separate store method (`fileAsExpenseWithPair`) does approve, the filings and the finding's APPLIED mark in one transaction, locking the receipts in id order; the finding's inverse unfiles only the others, so the approve stays the person's own, undone as any approve (plan D7: the books check never approves).

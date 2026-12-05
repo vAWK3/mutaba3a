@@ -127,6 +127,8 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenses.moveToProfile',
   // MUT-1094: the books check's fixes act on the firm's whole books (the routes refuse a submitter first).
   'booksCheck.markApplied',
+  // MUT-1219: approving with the pair filed is the books check's fix, as above.
+  'expenseReceipts.fileAsExpenseWithPair',
   'booksCheck.setFindingStatus',
   'booksCheck.dismiss',
   'booksCheck.createFixAll',

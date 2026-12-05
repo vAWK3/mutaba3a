@@ -5,6 +5,16 @@
 
 ---
 
+## 2026-12-06 — Books check: the report and receipt checks carry what the views draw; pick a candidate; approve files a pair (MUT-1219, epic MUT-1055) — TESTED (memory + Postgres contract, route, unit)
+**Why:** findings carried ids only, so the portal and phone views (MUT-1062/1063) would need a call per record; apply could only use the top candidate; a pair with nothing filed had no way to be filed together.
+- `books-check/subjects.ts` (new): `ReceiptSubject` (`approved ?? suggested` via `snapshot.ts receiptFieldsOf`, extracted from `snapReceipt`), `ExpenseSubject`, `documentKindOf` (invoice/receipt from the file name or printed number), `checkRole` (R1 copy/original, R2 invoice/receipt/document), `loadSubjects` (one store read for every finding).
+- Store: `booksCheck.subjects(org, receiptIds, expenseIds, {expensesWithReceipt})` (memory + Prisma, one query per table, only the listed columns; the accountant guard narrows to expenses with a receipt); `expenseReceipts.fileAsExpenseWithPair` (approve + the pair's other documents filed + the R2 finding APPLIED with `unfile` inverse, one transaction; receipts locked in id order; any refusal or a finding no longer OPEN writes nothing).
+- `GET /v1/books-check/latest`: `subjects` with full access once a run is done. Receipt `checks` (detail and library page): `receiptIds`, `role`, `subjects` (the other side), one batched lookup per page.
+- `POST /v1/books-check/findings/{id}/apply`: optional `{expenseId}` (a SUGGESTED R5's stored candidate; EXACT only its own; 422 NOT_A_CANDIDATE otherwise).
+- `POST /v1/receipts/{id}/approve`: optional `fileWith` (exactly the other documents of an open R2 with `expenseId: null`); 422 NOT_IN_PAIR, 409 BOOKS_CHECK_STALE (finding STALE), 403 PLAN_REQUIRED on counts; response `filedWith`. Undo of the finding unfiles the others and keeps the approve.
+- API 1.307.0-mut1219 (1.306.0 is MUT-509's on its branch); OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
+
 ## 2026-12-06 — Receipts by email: the account's own sign-in email is a sender at intake (MUT-1304) — TESTED (inbound and sender suites on the memory store)
 **Why:** production test 2026-12-05: forwards from the account owner's address were `unknown_sender` because the implicit account-email sender (ADR-389 D1, AC10) was only made when the person opened Receipts by email (`GET /v1/receipt-email`).
 - `receipt-email/account-sender.ts` (new): `ensureAccountEmailSender` (the creation the route used to hold) and `accountEmailSenderFor`, the intake's fallback: no VERIFIED row for the address, so the active person whose verified sign-in email it is, and who has the door (feature or ALL_PAID), gets the sender made on their personal profile, then the usual live check. Unverified or disabled accounts, people without the door and any other address stay unknown (nothing is created).

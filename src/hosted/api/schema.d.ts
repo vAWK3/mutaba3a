@@ -13416,7 +13416,7 @@ export interface paths {
         put?: never;
         /**
          * Apply one finding’s fix (MUT-1094)
-         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). Since 1.288.0-mut1094.
+         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.307.0-mut1219. Since 1.288.0-mut1094.
          */
         post: {
             parameters: {
@@ -13430,7 +13430,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["BooksCheckApplyRequest"];
+                };
+            };
             responses: {
                 /** @description Done */
                 200: {
@@ -50313,6 +50317,7 @@ export interface components {
             running: boolean;
             /** @description Open findings, by rule; only with full access. */
             findings?: components["schemas"]["BooksCheckFinding"][];
+            subjects?: components["schemas"]["BooksCheckSubjects"];
         };
         BooksCheckFinding: {
             /** Format: uuid */
@@ -50357,6 +50362,63 @@ export interface components {
             /** @enum {string} */
             amountMatch: "exact" | "conversion" | "notes" | "slip" | "fx";
         };
+        /** @description MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.307.0-mut1219. */
+        BooksCheckSubjects: {
+            receipts: {
+                [key: string]: components["schemas"]["BooksCheckReceiptSubject"];
+            };
+            expenses: {
+                [key: string]: components["schemas"]["BooksCheckExpenseSubject"];
+            };
+        };
+        BooksCheckReceiptSubject: {
+            /** Format: uuid */
+            id: string;
+            vendorName: string | null;
+            /** @description Minor units, digits only. */
+            totalMinor: string | null;
+            currency: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string | null;
+            /** @example 14:32 */
+            time: string | null;
+            documentNumber: string | null;
+            filingStatus: components["schemas"]["ReceiptFilingStatus"];
+            /** Format: uuid */
+            expenseId: string | null;
+            /**
+             * @description What its file name or printed number calls it; null when neither says.
+             * @enum {string|null}
+             */
+            kind: "invoice" | "receipt" | null;
+            mimeType: components["schemas"]["AttachmentMimeType"];
+            /** @description The file can be shown now (uploaded, scanned clean). */
+            hasPreview: boolean;
+        };
+        /**
+         * @description MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense.
+         * @enum {string}
+         */
+        ReceiptFilingStatus: "TO_REVIEW" | "FILED";
+        /** @enum {string} */
+        AttachmentMimeType: "application/pdf" | "image/jpeg" | "image/png";
+        BooksCheckExpenseSubject: {
+            /** Format: uuid */
+            id: string;
+            vendorName: string | null;
+            /** @description Minor units, digits only. */
+            amountMinor: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn: string;
+            /** @example 14:32 */
+            occurredTime: string | null;
+            /** Format: uuid */
+            categoryId: string | null;
+            hasReceipt: boolean;
+            /** @description MUT-308: a bill payment posted it; nothing files onto or changes it here. */
+            postedByBill: boolean;
+        };
         /** @description Open findings of the latest run about that month, per rule. Zero everywhere before the first run. */
         BooksCheckMonthCounts: {
             /** @enum {string} */
@@ -50385,6 +50447,13 @@ export interface components {
         BooksCheckAffected: {
             receipts: string[];
             expenses: string[];
+        };
+        BooksCheckApplyRequest: {
+            /**
+             * Format: uuid
+             * @description MUT-1219: one of the finding’s candidates (SUGGESTED R5).
+             */
+            expenseId?: string;
         };
         BooksCheckDismissed: {
             finding: components["schemas"]["BooksCheckFinding"];
@@ -51445,8 +51514,6 @@ export interface components {
         /** @enum {string} */
         AttachmentKind: "INVOICE" | "RECEIPT" | "OTHER";
         /** @enum {string} */
-        AttachmentMimeType: "application/pdf" | "image/jpeg" | "image/png";
-        /** @enum {string} */
         AttachmentStatus: "PENDING_UPLOAD" | "READY";
         /**
          * @description MUT-56: PENDING = waiting to be checked (up to about 2 minutes after upload); CLEAN = checked, downloadable; INFECTED = blocked, the file is held in quarantine; FAILED = could not be checked, blocked until an operator rescans. Additive since 1.242.0-mut56; a client that does not know the field treats a file as not downloadable until it reads CLEAN. Absent only in the signed-out portal, which scans nothing.
@@ -51551,11 +51618,6 @@ export interface components {
             source: "upload" | "email";
             reading: components["schemas"]["ReceiptReading"];
         };
-        /**
-         * @description MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense.
-         * @enum {string}
-         */
-        ReceiptFilingStatus: "TO_REVIEW" | "FILED";
         ReceiptSuggestion: {
             readerVersion: string;
             date?: {
@@ -54547,6 +54609,14 @@ export interface components {
             confidence?: "EXACT" | "SUGGESTED";
             action?: components["schemas"]["BooksCheckAction"];
             candidates?: components["schemas"]["BooksCheckCandidate"][];
+            /** @description MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.307.0-mut1219. */
+            receiptIds?: string[];
+            /**
+             * @description MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.307.0-mut1219.
+             * @enum {string|null}
+             */
+            role?: "copy" | "original" | "invoice" | "receipt" | "document" | null;
+            subjects?: components["schemas"]["BooksCheckSubjects"] & unknown;
         };
         /** @description MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted */
         LinkedExpenseSummary: {
@@ -54585,6 +54655,8 @@ export interface components {
             receipt: components["schemas"]["ExpenseReceipt"];
             /** @description MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141. */
             firstEmailApproval: boolean;
+            /** @description MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.307.0-mut1219. */
+            filedWith?: components["schemas"]["ExpenseReceipt"][];
         };
         ApproveReceiptRequest: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today nor ten years (3660 days) after it: 422 DATE_INVALID with details.bound past or future. */
@@ -54625,6 +54697,8 @@ export interface components {
              */
             occurredTime?: string | null;
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
+            /** @description MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). 422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.307.0-mut1219. */
+            fileWith?: string[];
         };
         /** @description The expense with its READY receipts (the filed one among them), and the filed receipt */
         FileReceiptResponse: {
