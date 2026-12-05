@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.307.0-mut1219
+  version: 1.308.0-mut1062
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9050,6 +9050,11 @@ components:
           items:
             $ref: "#/components/schemas/BooksCheckFinding"
           description: Open findings, by rule; only with full access.
+        dismissed:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksCheckFinding"
+          description: "MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.308.0-mut1062."
         subjects:
           $ref: "#/components/schemas/BooksCheckSubjects"
       required:
@@ -36924,6 +36929,74 @@ paths:
         - Books check
       summary: Dismiss a finding (MUT-1094)
       description: Hidden from the next checks until its records change. Since 1.288.0-mut1094.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: findingId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckDismissed"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books-check/findings/{findingId}/restore:
+    post:
+      tags:
+        - Books check
+      summary: Take a dismissal back (MUT-1062)
+      description: "The finding is listed again: at once when it belongs to the latest report, through a new check otherwise. 409 BOOKS_CHECK_STALE when it is not dismissed any more (the records changed, or it was restored). Since 1.288.0-mut1094."
       security:
         - session: []
         - deviceSession: []

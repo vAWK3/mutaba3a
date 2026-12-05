@@ -239,6 +239,24 @@ export async function dismissFinding(ctx: ApplyContext, findingId: string): Prom
   return { ...finding, status: 'DISMISSED' };
 }
 
+/**
+ * MUT-1062, `POST /v1/books-check/findings/{id}/restore`: the person takes a dismissal back. The dismissal goes; a
+ * finding of the latest report is OPEN again at once, one of an older run (`rerun: true`) comes back through a new check
+ * (the caller runs it), since the engine no longer emits what a dismissal held.
+ */
+export async function restoreFinding(ctx: ApplyContext, findingId: string): Promise<{ finding: BooksCheckFindingRecord; rerun: boolean }> {
+  const finding = await mustFinding(ctx, findingId);
+  if (finding.status !== 'DISMISSED') throw stale();
+  const held = (await ctx.store.booksCheck.dismissals(ctx.organizationId)).some((d) => d.subjectKey === finding.subjectKey && d.dataFingerprint === finding.dataFingerprint);
+  if (!held) throw stale();
+  await ctx.store.booksCheck.undismiss(ctx.organizationId, finding.subjectKey);
+  const latest = await ctx.store.booksCheck.latest(ctx.organizationId);
+  const inLatest = latest?.run.id === finding.runId;
+  if (inLatest) await ctx.store.booksCheck.setFindingStatus(finding.id, 'DISMISSED', 'OPEN');
+  await audit(ctx, 'books_check.restored', finding.id, { rule: finding.rule });
+  return { finding: { ...finding, status: inLatest ? 'OPEN' : 'DISMISSED' }, rerun: !inLatest };
+}
+
 export interface FixAllResult {
   fixAll: BooksCheckFixAllRecord;
   applied: Applied[];

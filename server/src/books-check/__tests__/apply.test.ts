@@ -5,7 +5,7 @@ import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { ReceiptSuggestion } from '../../repositories/ports.js';
 import { purgeBooksCheckReceiptFiles } from '../../routes/usage-prune.js';
 import { batchSnapshot } from '../__fixtures__/batch-2026-12-02.js';
-import { applyFinding, dismissFinding, fixAll, undoFinding, undoFixAll, UNDO_WINDOW_MS, type ApplyContext } from '../apply.js';
+import { applyFinding, dismissFinding, fixAll, restoreFinding, undoFinding, undoFixAll, UNDO_WINDOW_MS, type ApplyContext } from '../apply.js';
 import { startRun } from '../run.js';
 
 /**
@@ -150,6 +150,28 @@ describe('MUT-1094 one finding at a time', () => {
     await dismissFinding(h.ctx(), again.id);
     const third = await h.run();
     expect((await h.store.booksCheck.findingsOfRun(h.org, third.id)).some((f) => f.subjectKey === slip.subjectKey)).toBe(false);
+  });
+
+  it('MUT-1062: Restore lists a dismissal again: at once in the latest report, through a new check from an older one', async () => {
+    const h = await seeded();
+    await h.run();
+    const first = (await h.store.booksCheck.latest(h.org))!.findings.find((f) => f.rule === 'R5' && f.confidence === 'SUGGESTED')!;
+    await dismissFinding(h.ctx(), first.id);
+    expect((await h.store.booksCheck.dismissedFindings(h.org)).map((f) => f.id)).toEqual([first.id]);
+    expect((await h.store.booksCheck.latest(h.org))!.findings.some((f) => f.id === first.id)).toBe(false);
+    expect(await restoreFinding(h.ctx(), first.id)).toMatchObject({ rerun: false, finding: { status: 'OPEN' } });
+    expect((await h.store.booksCheck.latest(h.org))!.findings.some((f) => f.id === first.id)).toBe(true);
+    expect(await h.store.booksCheck.dismissedFindings(h.org)).toEqual([]);
+    await expect(restoreFinding(h.ctx(), first.id)).rejects.toMatchObject({ code: 'BOOKS_CHECK_STALE' });
+
+    // dismissed, then a new check hides it (the old run's finding is what the list shows); Restore asks for a new check
+    await dismissFinding(h.ctx(), first.id);
+    await h.run();
+    expect((await h.store.booksCheck.latest(h.org))!.findings.some((f) => f.subjectKey === first.subjectKey)).toBe(false);
+    expect((await h.store.booksCheck.dismissedFindings(h.org)).map((f) => f.id)).toEqual([first.id]);
+    expect(await restoreFinding(h.ctx(), first.id)).toMatchObject({ rerun: true });
+    await h.run();
+    expect((await h.store.booksCheck.latest(h.org))!.findings.some((f) => f.subjectKey === first.subjectKey)).toBe(true);
   });
 
   it('R6 delete-extra and R7 set-field apply and undo through versions', async () => {

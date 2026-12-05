@@ -907,6 +907,9 @@ export const STORE_ACCESS: StoreAccess = {
     markApplied: { write: 'expenses' },
     setFindingStatus: { write: 'expenses' },
     dismiss: { write: 'expenses' },
+    // MUT-1062: Restore drops a dismissal; the dismissed list reads.
+    undismiss: { write: 'expenses' },
+    dismissedFindings: { read: 'expenses' },
     inverseOf: { read: 'expenses' },
     createFixAll: { write: 'expenses' },
     getFixAll: { read: 'expenses' },
