@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-05 — Invoice inbox: what the portal and phone screens read (MUT-509, epic MUT-1294, ADR-448 decisions 25–28, API 1.306.0-mut509) — TESTED (income-invoice route tests, /v1/me and version-pin route tests, store guard, income-invoice store contracts on memory and Postgres, server tsc and eslint, openapi:check, hosted:types:check)
+**Why:** the portal (MUT-509) and the phone (MUT-510) need an All list, an honest «new client» label, and the duplicate flag after a reload; and a way to know whether to show the inbox at all. Approved by Basel 2026-12-05 (the brief's gaps G1, G2, G8).
+- `GET /v1/income-invoices?status=ALL`: To review, Approved and Moved together; never Discarded or unfinished uploads.
+- Every served item gains `matchedCustomer: {id, name} | null` (the client approve would use with no client sent; one `incomeInvoices.approvalClients` read per page) and `duplicateOf: uuid | null` (stored at completion; column `income_invoices.duplicateOf`, migration `20261206190000_mut509_income_invoice_duplicate_of`).
+- `/v1/me` `user.features` gains `invoice_inbox` while `INVOICE_INBOX` is on for an owner or co-owner of a Business profile the gate opens; never for client books or under a delegated token.
+- `uploads/complete` answers a retried id with its stored `duplicateOf` (was null).
+- Files: `server/src/income-invoices/{gate,matched-customer}.ts`, `server/src/routes/{income-invoices,me,sessions,device-sessions}.ts`, `server/src/{app,app-shell,schemas}.ts`, `server/src/auth/{middleware,store-guard}.ts`, `server/src/repositories/{ports,memory,memory-income-invoices,prisma-income-invoices}.ts`, `server/prisma/**`, tests, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/operations/before-release.md`, `.claude/DECISIONS.md`, `.claude/TEST_PLAN.md`, `.claude/designs/mut-509-invoices-portal.md`.
+
 ## 2026-12-05 — Invoice inbox review fixes (MUT-507, epic MUT-1294, ADR-448 decisions 18–24) — TESTED (approve and inbox route tests, income-invoice store contracts on memory and Postgres, reader tests, server and root tsc, eslint on touched files, openapi:check)
 **Why:** the review of the approve path found money and concurrency gaps.
 - A credit note number approved before is refused `DOCUMENT_NUMBER_EXISTS` in a later request (new column `income_invoices.approvedNumber`, migration `20261206180000_mut507_approved_number`).

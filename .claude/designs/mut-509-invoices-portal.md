@@ -471,6 +471,8 @@ The specs drive the portal over an in-memory API, `qa/support/incomeInvoicesApi.
 | G7 | Undo after approve (wireframe) | An un-approve per batch within a window | Only if Basel wants it (Q1) |
 | G5 | Not needed | The counts call's 404 / 403 says whether the inbox is here; `/v1/me` `features` is per person, not per profile | — |
 
+**Built (API 1.306.0-mut509, 2026-12-05, ADR-448 decisions 25–28).** G1: `status=ALL` is To review, Approved and Moved; Discarded is left out (Basel's contract), so the All view lists discarded items only through `status=DISCARDED`. G2: `matchedCustomer: {id, name} | null` on every item, worked out per page with approve's rule, not stored. G8: `duplicateOf: uuid | null` stored on the item. Also `/v1/me` `user.features` names `invoice_inbox` for an owner or co-owner of a Business profile while the switch is on; the counts call stays the per-profile answer.
+
 ## 13. Risks
 
 1. **The client choice made in a table cell isn't stored** (it travels with the approval). A reload loses it. Mitigation: the drawer is the main place to set a client; the table cell shows the choice and the row stays unchecked until the client is resolved. Alternative: G2 plus a server field for a chosen customer (not planned).
