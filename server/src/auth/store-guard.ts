@@ -999,6 +999,7 @@ export const STORE_ACCESS: StoreAccess = {
     updatePrefsRaw: 'sessionOnly',
     periodCounts: 'sessionOnly',
     expenseEntryCounts: 'sessionOnly',
+    ladderUsage: 'sessionOnly',
     unsortedCount: 'sessionOnly',
     overdueCustomerCount: 'sessionOnly',
     latestDeviceSessionId: 'sessionOnly',
