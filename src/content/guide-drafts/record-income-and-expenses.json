@@ -24,7 +24,7 @@
   ],
   "note": { "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل».", "en": "On the web: Spent, then Record expense, or Received, then + Add income." },
   "ifStuck": {
-    "ar": "الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. استخدم «مستحق» لدفعة قادمة. وإن ظهرت «تراجع» فاضغطها خلال ثوانٍ لإلغاء الحفظ.",
+    "ar": "الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. استخدم «مستحق» لدفعة قادمة. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
     "en": "Received income takes today's date or an earlier one. Use Owed for a payment still to come. Press Undo within a few seconds to take back a save."
   }
 }
