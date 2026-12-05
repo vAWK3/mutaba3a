@@ -5646,6 +5646,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `store-contract-books-check.ts`: batch receipts and pending reads, a batch run beside a running one, settled batches without a run, findings of a run after a later run staled them.
 - `routes-books-check.test.ts`: `GET /v1/books-check/batches/{id}` (reading → done, 404), the job's OIDC, redelivery, 404 while off.
 
+## MUT-1306 — books check: sure without a vendor; one document on several payments (2026-12-06, run: unit + routes)
+- `server/src/books-check/__tests__/engine.test.ts`: four positive unknown-vendor cases (blank read vendor, expense without vendor, next day, day before) EXACT alone and together; a second receipt wanting the expense → nothing EXACT; six hostile unknown-vendor cases stay SUGGESTED (two same-amount candidates, a filed twin, a notes match, an exact + slip pair, no printed date, a differing vendor); the whole hostile set has no EXACT. R1: one file on three expenses → none; twice on one expense → SUGGESTED; plus a To-review copy → EXACT deleting only it; a bill and an expense → none.
+- Real-data check: `books-check-bench.ts run` on the 2026-12-06b pulls (outside the repo).
+
 ## MUT-1060 — books check: engine, rules, stored report (2026-12-03, run: memory + Postgres)
 - `server/src/books-check/__tests__/engine.test.ts`: the synthetic نال batch (19/19 expenses found: 17 EXACT R5 via notes and a recorded conversion, the 153.03 slip SUGGESTED, the invoice + receipt pair as one EXACT R2; 2 R1 copies; 1 R3; nothing else), determinism under shuffled input, the hostile set (two same-day receipts, a 1% slip, FX-only, blank vendor, bill-posted, two candidates, dismissed then edited: no EXACT), rule cases R1/R2/R4/R6/R7, 5,000 expenses + 500 receipts under 3 s.
 - `server/src/books-check/__tests__/match.test.ts`: notes amounts, typing slips, document numbers, fingerprints.

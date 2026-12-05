@@ -50355,7 +50355,7 @@ export interface components {
         BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
         /** @enum {string} */
         BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE";
-        /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. */
+        /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.310.0-mut1306). */
         BooksCheckCandidate: {
             /** Format: uuid */
             expenseId: string;
