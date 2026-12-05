@@ -4,6 +4,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DEFAULT_HOLDOUT_PCT, DEFAULT_HOLDOUT_SALT } from './moments/holdout-defaults.js';
 import { ARGON2_MINIMUMS } from './auth/users.js';
 import { isUnownedDomain } from './email/ports.js';
 import { isTurnstileTestSecret, TURNSTILE_TEST_SECRETS } from './auth/turnstile.js';
@@ -442,6 +443,13 @@ const envSchema = z.object({
    * Bad JSON, an unknown rung or a bad prerequisite is logged and ignored: the catalog's ladder stays.
    */
   MOMENTS_LADDER_OVERRIDE: z.string().optional(),
+  /**
+   * MUT-1232 (ADR-444): the holdout. This share of people (0..50, default 10) is never shown a discovery moment, so the
+   * operator can compare goal rates; the bucket is a hash of the person and the salt, nothing is stored. Changing the
+   * salt re-draws everyone: set it once and leave it. 0 turns the holdout off.
+   */
+  MOMENTS_HOLDOUT_PCT: z.coerce.number().int().min(0).max(50).default(DEFAULT_HOLDOUT_PCT),
+  MOMENTS_HOLDOUT_SALT: z.string().min(8).max(128).default(DEFAULT_HOLDOUT_SALT),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.

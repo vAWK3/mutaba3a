@@ -1,7 +1,7 @@
 import { Prisma, type MomentEvent, type PrismaClient } from '@prisma/client';
 import type { MomentClass } from '../moments/catalog.js';
 import type { MomentChannel, MomentEventKind } from '../moments/budget.js';
-import type { MomentEventRecord, MomentsRepository, MomentSwitchRecord } from './ports.js';
+import type { MomentAggregateRecord, MomentEventRecord, MomentsRepository, MomentSwitchRecord } from './ports.js';
 
 /**
  * MUT-1224 (ADR-441): the moments ledger and the operator's switches on Postgres. Rows go in with createMany
@@ -118,5 +118,23 @@ export function prismaMoments(db: () => PrismaClient): MomentsRepository {
         .sort((a, b) => a.momentId.localeCompare(b.momentId) || a.kind.localeCompare(b.kind)),
 
     prune: async (before) => (await db().momentEvent.deleteMany({ where: { at: { lt: before } } })).count,
+
+    rowsSince: async (since, kinds) => (await db().momentEvent.findMany({ where: { at: { gt: since }, kind: { in: [...kinds] } }, orderBy: { at: 'asc' } })).map(toRecord),
+
+    // One GROUP BY over the ledger for both windows (the 30-day figures are FILTERs of the 90-day scan).
+    aggregatesSince: async (since30, since90) =>
+      (
+        await db().$queryRaw<Array<{ momentId: string; kind: string; answer: string | null; tag: string; events30: number; people30: number; events90: number; people90: number }>>`
+          SELECT "momentId", "kind", "answer",
+                 COALESCE(CASE WHEN "kind" = 'goal' THEN "meta"->>'group' WHEN "kind" = 'suppressed' THEN "meta"->>'reason' END, '') AS "tag",
+                 (COUNT(*) FILTER (WHERE "at" > ${since30}::timestamptz))::int AS "events30",
+                 (COUNT(DISTINCT "userId") FILTER (WHERE "at" > ${since30}::timestamptz))::int AS "people30",
+                 COUNT(*)::int AS "events90",
+                 COUNT(DISTINCT "userId")::int AS "people90"
+          FROM "moment_events"
+          WHERE "at" > ${since90}::timestamptz
+          GROUP BY 1, 2, 3, 4
+          ORDER BY 1, 2, 3, 4`
+      ).map((r): MomentAggregateRecord => ({ ...r, kind: r.kind as MomentEventKind })),
   };
 }

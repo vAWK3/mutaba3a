@@ -557,3 +557,37 @@ export async function signUpReferred(code: string, label = 'referred'): Promise<
   const found = await fetch(`${origin}/admin/v1/users?email=${encodeURIComponent(email)}`, { headers: { 'x-admin-token': adminToken } });
   return ((await found.json()) as { users: Array<{ id: string }> }).users[0]!.id;
 }
+
+export interface SeededMomentRow {
+  userId: string;
+  momentId: string;
+  class: string;
+  kind: 'shown' | 'answered' | 'goal' | 'suppressed' | 'sent';
+  answer?: string;
+  /** `{"group":"shown"|"holdout"}` on a goal row, `{"reason":"holdout"}` on a suppressed one. */
+  meta?: Record<string, string>;
+}
+
+/**
+ * MUT-1232: moments ledger rows written into the QA database as the arbiter, the events route and the nightly goals job
+ * write them (`moment_events`, now), so Operator › Moments has numbers to show. The rows' arithmetic is the server's
+ * (a unit test); the page's reading of them is what the QA flow records. People must exist (a foreign key).
+ */
+export function seedMomentRows(rows: SeededMomentRow[]): void {
+  const { container, database } = liveState();
+  const sql = rows
+    .map(
+      (r, i) => `INSERT INTO moment_events (id, "userId", "momentId", class, kind, channel, answer, interrupting, at, "clientEventId", meta)
+         VALUES (gen_random_uuid(), '${r.userId}', '${r.momentId}', '${r.class}', '${r.kind}', 'portal', ${r.answer ? `'${r.answer}'` : 'NULL'}, true, now() AT TIME ZONE 'UTC', 'qa-${Date.now().toString(36)}-${i}-${r.kind}', ${r.meta ? `'${JSON.stringify(r.meta)}'::jsonb` : 'NULL'});`,
+    )
+    .join('\n');
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1232: what GET /v1/me/moments/next answers a signed-in person (the switches the operator set reach it). */
+export async function momentsNext(cookie: string, surface: 'portal' | 'phone' = 'portal'): Promise<{ moment: { id: string } | null; off: string[] }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/v1/me/moments/next?surface=${surface}`, { headers: { cookie, origin, 'x-forwarded-for': randomIp() } });
+  expect(res.status, 'moments next').toBe(200);
+  return (await res.json()) as { moment: { id: string } | null; off: string[] };
+}

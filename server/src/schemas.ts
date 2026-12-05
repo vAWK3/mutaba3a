@@ -7145,6 +7145,14 @@ export const OperatorUsageExportQuerySchema = z.object({
   to: UsageDayQuery('to'),
 });
 
+export const MomentsGoalsRunSchema = z
+  .object({
+    cohorts: z.number().int().openapi({ description: 'People followed: shown a moment, or held out of it, in the last 90 days (one per person, moment and group).' }),
+    reached: z.number().int().openapi({ description: 'Of those, the ones who reached the goal inside its window.' }),
+    written: z.number().int().openapi({ description: 'Goal rows taken in now (the rest were already there).' }),
+  })
+  .openapi('MomentsGoalsRun');
+
 export const UsagePruneSummarySchema = z
   .object({
     deleted: z.object({ events: z.number().int(), counters: z.number().int(), routes: z.number().int() }),
@@ -8316,6 +8324,20 @@ export const PushPlanResponseSchema = z
   })
   .openapi('PushPlanResponse');
 
+/** MUT-1232 (ADR-444): one window of one moment's numbers (30 or 90 days of exposure). Rates are null under `minPeople` people. */
+export const OperatorMomentStatsSchema = z
+  .object({
+    shown: z.number().int().openapi({ description: 'Times shown (a push: sent).' }),
+    people: z.number().int().openapi({ description: 'People shown it (a push: sent it): the goal rate’s denominator.' }),
+    answered: z.record(z.string(), z.number().int()).openapi({ description: 'Answers by answer (accept, stop, later, ignored, fewer_like_this, undo…); times, not people.' }),
+    goalPeople: z.number().int(),
+    goalRate: z.number().min(0).max(1).nullable().openapi({ description: 'goalPeople / people; null under minPeople people.' }),
+    holdoutPeople: z.number().int().openapi({ description: 'Held-out people who would have been shown it (discovery moments only).' }),
+    holdoutGoalPeople: z.number().int(),
+    holdoutGoalRate: z.number().min(0).max(1).nullable().openapi({ description: 'null under minPeople people, or when the goal is not comparable (no holdout counterpart).' }),
+  })
+  .openapi('OperatorMomentStats');
+
 export const OperatorMomentSchema = z
   .object({
     id: z.string(),
@@ -8328,6 +8350,8 @@ export const OperatorMomentSchema = z
     updatedBy: z.string().nullable(),
     updatedAt: z.string().datetime().nullable(),
     counts: z.object({ shown: z.number().int(), answered: z.number().int(), sent: z.number().int(), opened: z.number().int(), goal: z.number().int(), suppressed: z.number().int() }).openapi({ description: 'Rows in the last 30 days.' }),
+    goal: z.object({ id: z.string(), windowDays: z.number().int(), comparable: z.boolean() }).nullable().openapi({ description: 'The catalog goal and its window; `comparable` false = measured from the person’s own answer, so there is no holdout rate (MUT-1232).' }),
+    stats: z.object({ days30: OperatorMomentStatsSchema, days90: OperatorMomentStatsSchema }).openapi({ description: 'MUT-1232: shown, answers, goal rate and holdout goal rate over the last 30 and 90 days.' }),
   })
   .openapi('OperatorMoment');
 
@@ -8335,6 +8359,9 @@ export const OperatorMomentsResponseSchema = z
   .object({
     catalogVersion: z.string(),
     engine: z.boolean(),
+    holdoutPct: z.number().int().openapi({ description: 'MOMENTS_HOLDOUT_PCT: the share of people held out of discovery moments (MUT-1232).' }),
+    minPeople: z.number().int().openapi({ description: 'A rate over fewer people than this is null (MUT-1232).' }),
+    stepUpUntil: z.string().datetime().nullable().openapi({ description: 'When the operator’s passkey step-up window ends (null = closed): the switch needs it (MUT-1232).' }),
     moments: z.array(OperatorMomentSchema),
     changes: z.array(z.object({ momentId: z.string(), enabled: z.boolean(), changedBy: z.string(), at: z.string().datetime() })).openapi({ description: 'The newest 50 switch changes, newest first.' }),
   })

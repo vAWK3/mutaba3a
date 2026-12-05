@@ -36042,7 +36042,7 @@ export interface paths {
         };
         /**
          * Every moment in the catalog with its switch and its last 30 days (MUT-1224)
-         * @description Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.300.0-mut1224.
+         * @description Catalog order. `counts` are ledger rows of the last 30 days per kind. `stats` are shown, answers by answer, goal rate and holdout goal rate over 30 and 90 days (rates null under `minPeople` people). A moment with no switch row is on. Additive since 1.300.0-mut1224; `stats`, `goal`, `holdoutPct`, `minPeople` and `stepUpUntil` since MUT-1232.
          */
         get: {
             parameters: {
@@ -37129,6 +37129,63 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["UsagePruneSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/moments/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nightly: write a goal row for everyone who reached a moment’s goal in its window (Cloud Scheduler, MUT-1232)
+         * @description Counts people followed (shown or held out, last 90 days), those who reached the goal, and the goal rows taken in now. Idempotent per person, moment and group.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What was counted and written */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MomentsGoalsRun"];
                     };
                 };
                 /** @description JOB_UNAUTHORIZED */
@@ -53754,6 +53811,15 @@ export interface components {
         OperatorMomentsResponse: {
             catalogVersion: string;
             engine: boolean;
+            /** @description MOMENTS_HOLDOUT_PCT: the share of people held out of discovery moments (MUT-1232). */
+            holdoutPct: number;
+            /** @description A rate over fewer people than this is null (MUT-1232). */
+            minPeople: number;
+            /**
+             * Format: date-time
+             * @description When the operator’s passkey step-up window ends (null = closed): the switch needs it (MUT-1232).
+             */
+            stepUpUntil: string | null;
             moments: components["schemas"]["OperatorMoment"][];
             /** @description The newest 50 switch changes, newest first. */
             changes: {
@@ -53786,6 +53852,35 @@ export interface components {
                 goal: number;
                 suppressed: number;
             };
+            /** @description The catalog goal and its window; `comparable` false = measured from the person’s own answer, so there is no holdout rate (MUT-1232). */
+            goal: {
+                id: string;
+                windowDays: number;
+                comparable: boolean;
+            } | null;
+            /** @description MUT-1232: shown, answers, goal rate and holdout goal rate over the last 30 and 90 days. */
+            stats: {
+                days30: components["schemas"]["OperatorMomentStats"];
+                days90: components["schemas"]["OperatorMomentStats"];
+            };
+        };
+        OperatorMomentStats: {
+            /** @description Times shown (a push: sent). */
+            shown: number;
+            /** @description People shown it (a push: sent it): the goal rate’s denominator. */
+            people: number;
+            /** @description Answers by answer (accept, stop, later, ignored, fewer_like_this, undo…); times, not people. */
+            answered: {
+                [key: string]: number;
+            };
+            goalPeople: number;
+            /** @description goalPeople / people; null under minPeople people. */
+            goalRate: number | null;
+            /** @description Held-out people who would have been shown it (discovery moments only). */
+            holdoutPeople: number;
+            holdoutGoalPeople: number;
+            /** @description null under minPeople people, or when the goal is not comparable (no holdout counterpart). */
+            holdoutGoalRate: number | null;
         };
         OperatorMomentSwitchResponse: {
             id: string;
@@ -54014,6 +54109,14 @@ export interface components {
             };
             booksCheckReceiptFiles?: number;
             momentEvents?: number;
+        };
+        MomentsGoalsRun: {
+            /** @description People followed: shown a moment, or held out of it, in the last 90 days (one per person, moment and group). */
+            cohorts: number;
+            /** @description Of those, the ones who reached the goal inside its window. */
+            reached: number;
+            /** @description Goal rows taken in now (the rest were already there). */
+            written: number;
         };
         UnclaimedSweepSummary: {
             looked: number;

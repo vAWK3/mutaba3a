@@ -2508,7 +2508,44 @@
         "you": "إعداداتك",
         "usage": "الاستخدام",
         "partners": "الشركاء",
-        "pilotEnding": "تجارب تنتهي"
+        "pilotEnding": "تجارب تنتهي",
+        "moments": "اللحظات"
+      },
+      "moments": {
+        "listLabel": "اللحظات",
+        "empty": "لا لحظات",
+        "windowLabel": "الفترة",
+        "days30": "30 يومًا",
+        "days90": "90 يومًا",
+        "holdout": "المجموعة المرجعية {pct}%",
+        "shown": "عُرضت",
+        "goal": "الهدف",
+        "holdoutGoal": "المرجعية",
+        "fewPeople": "أقل من {count} أشخاص",
+        "offSince": "متوقفة منذ {date}",
+        "class": {
+          "required": "إلزامية",
+          "consent": "موافقة",
+          "service": "خدمة",
+          "accountant": "محاسب",
+          "celebration": "احتفال",
+          "discovery": "اكتشاف",
+          "commercial": "تجارية"
+        },
+        "surface": {
+          "phone": "الهاتف",
+          "portal": "البوابة",
+          "push": "إشعار"
+        },
+        "answer": {
+          "accept": "قبول",
+          "stop": "إيقاف",
+          "later": "لاحقًا",
+          "ignored": "تجاهل",
+          "fewer_like_this": "أقل",
+          "undo": "تراجع",
+          "none": "أجاب"
+        }
       },
       "pilotEnding": {
         "listLabel": "تجارب تنتهي",

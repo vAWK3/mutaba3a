@@ -156,6 +156,7 @@ run "every_location_is_me_west1" {
         [
           google_cloud_scheduler_job.account_purge,
           google_cloud_scheduler_job.usage_prune,
+          google_cloud_scheduler_job.moments_goals,
           google_cloud_scheduler_job.attachment_scan_sweep,
           google_cloud_scheduler_job.clamav_mirror_update,
         ],

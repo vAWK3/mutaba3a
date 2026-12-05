@@ -208,7 +208,11 @@ export const STORE_ACCESS: StoreAccess = {
     switchChanges: 'operator',
     countsSince: 'operator',
     prune: 'operator',
+    rowsSince: 'operator',
+    aggregatesSince: 'operator',
   },
+  // MUT-1232 (ADR-444): the goals job reads when people did things, across people: the job's, on the unguarded store.
+  goalFacts: { times: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {

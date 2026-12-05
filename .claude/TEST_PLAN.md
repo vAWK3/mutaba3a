@@ -5721,3 +5721,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Integration: `moments.test.tsx` through the portal harness (consent first, one per tab, 1 s shown, deep link, arbiter off = as today). Existing shell, CheckinOfferCard, FeaturePromptBanner, PasskeySuggestion suites unchanged and green.
 - Server: `choose.test.ts` and `routes-moments-mut1224.test.ts` (`exclude` writes nothing; a portal answer is none on the phone). Contract: `moments-catalog.test.ts` telemetry block, `analytics-taxonomy.test.ts` 2.38.0.
 - QA: `portal.moments.arbiter` (two due asks, phone API none after a portal answer, deep link). Not yet run (QA runs it). Re-record `portal.usage-analytics.*`, `portal.home.checkin-offer`, `portal.guides.prompt-scan-banner`, the passkeys suggestion.
+
+## MUT-1232: moments holdout, goals, operator view (2026-12-05)
+- Unit: `server/src/moments/__tests__/holdout.test.ts` (share within one point, stable, salt changes people, row idempotent), `goals.test.ts` (cohorts, window, comparable vs ledger rules, idempotent rerun). Catalog: every moment names a goal and window; sha pinned (1.3.0) in `scripts/__tests__/moments-catalog.test.ts`. Config: `config.test.ts` holdout keys.
+- Route: `server/src/__tests__/routes-moments-mut1232.test.ts` (holdout in `next`, one row however often, phone and portal agree, only discovery, no row when budget spent, job token and a goal row from domain data, operator numbers 30/90 and null under 5, push exposure, switch off returns another moment). Store guard list updated.
+- Portal: `OperatorMomentsPage.test.tsx` (data, 90 days, under 5, dash, switch PUT and error, locked rows, Arabic RTL, empty, server error, keyboard, words parity).
+- Terraform: `tests/moments_goals.tftest.hcl`, `region_me_west1.tftest.hcl` (`terraform test`).
+- QA: `portal-selfservice.operator.moments-list`, `moments-switch` (not run). Prisma `aggregatesSince` and `prisma-goal-facts` run only against a database (store contract, not run in the light lane).

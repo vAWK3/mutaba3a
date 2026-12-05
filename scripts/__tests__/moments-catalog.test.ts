@@ -19,6 +19,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.1.0': 'ddaa9cc9d085cb29bbb019d18e6768651f4e4b5aa61c8c77ccfe6fb8d2774463',
   // MUT-1229: the feature ladder: a `ladder` (after, usedWhen) on tip.scan, tip.bank_texts and tip.portal. The phone's copy must be re-synced.
   '1.2.0': 'aa786ea9397c0b3bb8ad74018e12536fe755f17bf56a053cf33be9a692c02546',
+  // MUT-1232: every moment names a goal (+ moment_accepted, moment_opened, entry_logged, checkin_on, passkey_added) and a goalWindowDays. The phone's copy must be re-synced.
+  '1.3.0': 'f26856f076660398db6174a44675f59d6bffafd7196ca38d6f539b5d7903448d',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */

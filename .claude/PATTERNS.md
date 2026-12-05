@@ -5,6 +5,7 @@
 
 ---
 
+> **2026-12-05 (MUT-1232), Holdout as a hash:** a control group is a pure function of the person and a salt (`inHoldout`), never a stored flag, so every surface and every run agrees. Hash four bytes, not one, when the share must be exact. The control group's marker row is written only when the treatment would have happened, once per person and moment, so the two cohorts are like for like. A goal the control group could not reach without the treatment is `comparable: false` and gets no control rate.
 > **2026-12-05 (MUT-1226), Moment gate:** an ask that competes for attention never decides alone: it renders `null` unless `useMomentGate(id)` says it is the chosen moment (always true with `features.moments` off), reports `useMomentRendered`, and answers through `answerMoment`. A client names what it cannot draw with `exclude` on `next`; it never filters the server's choice after the fact.
 > **2026-12-05 (MUT-628), Held create:** a create that must be undoable is not sent until the person confirms. A module-level store (`SaveMoment/saveMomentStore.ts`) owns the one open moment so it outlives the drawer; the drawer stays open underneath (Undo = nothing sent, form intact; refusal = inline error). `pagehide` sends it by `fetch` keepalive with the same Idempotency-Key.
 

@@ -1,5 +1,7 @@
 import { DEFAULT_MOMENTS_BUDGET, type MomentsBudgetConfig } from './budget.js';
 import { MOMENTS_CATALOG } from './catalog.js';
+import { DEFAULT_HOLDOUT_SALT } from './holdout-defaults.js';
+import { NO_HOLDOUT, type HoldoutConfig } from './holdout.js';
 import { ladderFromCatalog, resolveLadder, type Ladder } from './ladder.js';
 
 /** MUT-1224 (ADR-442): the server's moments settings, from MOMENTS_* (config.ts). */
@@ -9,6 +11,13 @@ export interface MomentsServerSettings {
   budget: MomentsBudgetConfig;
   /** MUT-1229: the feature ladder (catalog + MOMENTS_LADDER_OVERRIDE). Absent = the catalog's own. */
   ladder?: Ladder;
+  /** MUT-1232 (ADR-444): the holdout (MOMENTS_HOLDOUT_PCT / _SALT). Absent = nobody is held out (tests and the local portal). */
+  holdout?: HoldoutConfig;
+}
+
+/** The holdout these settings use. */
+export function holdoutOf(settings: Pick<MomentsServerSettings, 'holdout'>): HoldoutConfig {
+  return settings.holdout ?? NO_HOLDOUT;
 }
 
 /** The feature ladder these settings use. */
@@ -31,11 +40,14 @@ export function momentsSettingsFrom(config: {
   MOMENTS_TIPS_NORMAL_PER_WEEK: number;
   MOMENTS_TIPS_FEWER_EVERY_DAYS: number;
   MOMENTS_LADDER_OVERRIDE?: string | undefined;
+  MOMENTS_HOLDOUT_PCT?: number | undefined;
+  MOMENTS_HOLDOUT_SALT?: string | undefined;
 }, warn: (message: string) => void = () => undefined): MomentsServerSettings {
   const { ladder, problem } = resolveLadder(MOMENTS_CATALOG, config.MOMENTS_LADDER_OVERRIDE);
   if (problem) warn(`${problem}; using the catalog's ladder`);
   return {
     ladder,
+    holdout: config.MOMENTS_HOLDOUT_PCT === undefined ? NO_HOLDOUT : { pct: config.MOMENTS_HOLDOUT_PCT, salt: config.MOMENTS_HOLDOUT_SALT ?? DEFAULT_HOLDOUT_SALT },
     engine: config.MOMENTS_ENGINE,
     budget: {
       ...DEFAULT_MOMENTS_BUDGET,

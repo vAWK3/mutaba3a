@@ -8690,3 +8690,17 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 7. **Telemetry (contract 2.38.0):** `moment_shown {moment, moment_class, channel, slot}` and `moment_answered {moment, answer}`; property names follow the taxonomy rules (no `id`, no repeat of the shared `surface`).
 
 **Consequences:** a new portal moment is a catalog entry, an events.json enum value and a `PORTAL_MOMENTS` row (a test holds the three to the catalog). The idle slot waits 1.5 s, so the consent drawer no longer opens instantly with the arbiter on. A tip card region of its own is MUT-1248.
+
+## ADR-444: A Hash-Based 10% Holdout and Server-Counted Goals (MUT-1232, epic MUT-1222; builds on ADR-441, ADR-442, ADR-443)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; dark behind `MOMENTS_ENGINE`). **Number:** 444 is free on every ref this branch can see; QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Holdout.** `bucket = uint32(first 4 bytes of sha256(userId + salt)) mod 100`; a person is held out when `bucket < MOMENTS_HOLDOUT_PCT` (default 10, max 50). Stable, unstored, the same on every surface. The plan said "first byte mod 100"; 256 is not a multiple of 100, which gives 11.7% instead of 10%, so four bytes are used (deviation; a test holds the share to within one point).
+2. **What is held out.** Only discovery moments, and only with the engine on. Required, consent, service, accountant, celebration and commercial are untouched.
+3. **The marker.** When the budget would have shown a discovery moment to a held-out person, one `suppressed` row with `meta.reason = 'holdout'` is written, once per person and moment (id `serverEventId('holdout', user, moment)`). The holdout cohort is people who would have been exposed, like for like with the shown cohort.
+4. **Goals.** Each moment names a `goal` and `goalWindowDays` in the catalog. A nightly job (`POST /jobs/v1/moments/goals`) takes, per moment, the exposed cohort (`shown`, or `sent` for pushes) and the holdout cohort, and writes an idempotent `goal` row for each person who did the goal within the window. Computed from domain data; no PostHog dependency.
+5. **Comparable goals only.** A goal the server cannot see without the person answering the moment (`rhythm_set`, `checkin_on`, `app_lock_on`, `moment_accepted`, `moment_opened`) is flagged `comparable: false`: its goal rate is shown, its holdout rate is not (the holdout never sees the moment).
+6. **Operator numbers.** Counts and rates over 30 and 90 days per moment; a rate under 5 people is hidden (`minPeople`). One GROUP BY, not a scan per moment.
+
+**Consequences:** the salt is set once per environment; changing it moves people between groups. A new moment needs a goal (a catalog test fails without one). The phone's copy of the catalog must be re-synced to catalog 1.3.0.

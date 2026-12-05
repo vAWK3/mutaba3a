@@ -59,6 +59,8 @@ locals {
   vat_period_sweep_job = "mutaba3a-vat-period-sweep${local.suffix}"
   # MUT-981 (epic MUT-977): accountant messages: due sends and waiting push/email, every minute.
   accountant_message_dispatch_job = "mutaba3a-accountant-message-dispatch${local.suffix}"
+  # MUT-1232 (ADR-444): the nightly moment goals: a goal row for everyone who reached a moment's goal inside its window.
+  moments_goals_job = "mutaba3a-moments-goals${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -1630,6 +1632,35 @@ resource "google_cloud_scheduler_job" "usage_prune" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/usage/prune"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1232 (ADR-444): the nightly moment goals, 04:10 Jerusalem (after the usage prune): for everyone shown a moment, or held
+# out of it, in the last 90 days, one goal row when they reached its goal inside its window. Counts only; a retry or a
+# second run writes nothing new. Needs no switch: the ledger fills from the legacy routes even with MOMENTS_ENGINE off.
+resource "google_cloud_scheduler_job" "moments_goals" {
+  project          = var.project_id
+  name             = local.moments_goals_job
+  region           = var.region
+  description      = "Nightly moment goals (MUT-1232)."
+  schedule         = "10 4 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "300s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/goals"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"
