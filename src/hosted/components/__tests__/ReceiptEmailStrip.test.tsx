@@ -14,7 +14,7 @@ vi.mock('../../api/client', async (importOriginal) => {
 vi.mock('../../shell/AccountDrawers', () => ({ useAccountDrawers: () => ({ openEmailReceipts: mocks.open, openBilling: vi.fn() }) }));
 
 const state = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
-  address: 'receipts@inbox.mtb3a.com',
+  address: 'receipts@mtb3a.cloud',
   senders: [],
   maxSenders: 10,
   available: true,

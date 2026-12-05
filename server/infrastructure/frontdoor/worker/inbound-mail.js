@@ -1,7 +1,7 @@
 /**
  * MTB3A inbound mail (MUT-1073, ADR-390; spike MUT-1068 §4.4): the Cloudflare Email Worker behind the Email Routing
- * rule `receipts@inbox.mtb3a.com` on the `inbox` subdomain (catch-all there: drop; MUT-1257: the apex mtb3a.com's mail
- * is Microsoft 365's and is never routed here). It checks no address itself: the API refuses an RCPT TO other than
+ * rule `receipts@mtb3a.cloud` on the receipts domain mtb3a.cloud (catch-all there: drop; MUT-1257: the apex domain's
+ * mail is Microsoft 365's and is never routed here). It checks no address itself: the API refuses an RCPT TO other than
  * RECEIPTS_ADDRESS (server/src/receipt-email/senders.ts). It never parses or stores mail: it streams the raw message to the API
  * and signs the envelope, not the body (hashing 25 MiB busts the Free plan's CPU budget; TLS carries the body's
  * integrity, and the API checks the size it read against the signed size).
