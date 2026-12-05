@@ -230,6 +230,37 @@ export function actionOptionsOf(row: InboxRow, { receiptsLibrary }: { receiptsLi
   }
 }
 
+export type InboxAs = 'owed' | 'received' | 'expense' | 'daily';
+
+/** The As column: what the chosen action registers the invoice as; null when it registers nothing. */
+export function asOf(row: InboxRow, choice: InboxChoice | null): InboxAs | null {
+  const kindOf = (): InboxAs | null => {
+    if (row.kind !== 'item') return null;
+    const kind = row.item.suggestion?.candidates[0]?.entryKind;
+    return kind === 'RECEIVED' ? 'received' : kind === 'OWED' ? 'owed' : null;
+  };
+  switch (choice) {
+    case 'addOwed':
+    case 'credit':
+      return 'owed';
+    case 'addReceived':
+    case 'settle':
+      return 'received';
+    case 'attach':
+    case 'attachExisting':
+      return kindOf();
+    case 'registerAnyway':
+      return row.kind === 'item' && naturalAdd(row.item) === 'addReceived' ? 'received' : 'owed';
+    case 'daily':
+    case 'include':
+      return 'daily';
+    case 'move':
+      return 'expense';
+    default:
+      return null;
+  }
+}
+
 function itemConfident(item: IncomeInvoice): boolean {
   return item.reading === 'done' && item.scanStatus === 'CLEAN' && !item.rateUnusual && !item.billToYou && !item.duplicateOf && missingFields(item).length === 0;
 }

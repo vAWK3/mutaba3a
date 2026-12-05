@@ -176,3 +176,91 @@ describe('uploading on the Invoices page (AC2)', () => {
     expect(await screen.findByTestId('plan-limit-notice')).toBeInTheDocument();
   });
 });
+
+const sheet = () => screen.findByRole('table', { name: 'To review' });
+const rowOf = (table: HTMLElement, text: string | RegExp) => within(table).getByText(text).closest('tr')!;
+
+describe('the sheet (AC3, AC4)', () => {
+  it('lists the inbox with its type, number, client, total, As and action, and a day of walk-ins as one total', async () => {
+    inboxPortal(INVOICES);
+    const table = await sheet();
+    const first = rowOf(table, '3381');
+    expect(within(first).getByText('Tax invoice')).toBeInTheDocument();
+    expect(within(first).getByText('Nujoum Trading')).toBeInTheDocument();
+    expect(within(first).getByText('₪1,180.00')).toBeInTheDocument();
+    expect(within(first).getByText('Owed')).toBeInTheDocument();
+    expect(within(first).getByText('Attach to entry')).toBeInTheDocument();
+    expect(within(rowOf(table, '3382')).getByText('Received')).toBeInTheDocument();
+    expect(within(rowOf(table, '3383')).getByText('Add as Owed')).toBeInTheDocument();
+    expect(within(rowOf(table, 'B-77')).getByText('Move to Receipts')).toBeInTheDocument();
+
+    const day = within(table).getAllByRole('button', { name: /^Receipts of / })[0]!;
+    const group = day.closest('tr')!;
+    expect(within(group).getByText('3 receipts')).toBeInTheDocument();
+    expect(within(group).getByText('₪445.50')).toBeInTheDocument();
+    expect(within(group).getByText('Daily total')).toBeInTheDocument();
+    expect(within(table).getByText('Z report')).toBeInTheDocument();
+    expect(within(table).queryByText('w-1')).toBeNull();
+  });
+
+  it('opens a day to show its receipts, and closes it again', async () => {
+    const { user } = inboxPortal(INVOICES);
+    const table = await sheet();
+    const day = within(table).getAllByRole('button', { name: /^Receipts of / })[0]!;
+    expect(day).toHaveAttribute('aria-expanded', 'false');
+    await user.click(day);
+    expect(day).toHaveAttribute('aria-expanded', 'true');
+    for (const id of ['w-1', 'w-2', 'w-3']) expect(within(table).getByText(id)).toBeInTheDocument();
+    expect(within(rowOf(table, 'w-1')).getByText('In the total')).toBeInTheDocument();
+    await user.click(day);
+    expect(within(table).queryByText('w-1')).toBeNull();
+  });
+
+  it('filters by chip with counts, keeping the filter in the URL', async () => {
+    const { user, router } = inboxPortal(INVOICES);
+    const chips = await screen.findByRole('group', { name: 'Filter' });
+    expect(within(chips).getByRole('button', { name: 'All 7' })).toHaveAttribute('aria-pressed', 'true');
+    for (const name of ['Needs attention 1', 'Matched 2', 'New 3', 'Duplicates 1']) expect(within(chips).getByRole('button', { name })).toBeInTheDocument();
+    await user.click(within(chips).getByRole('button', { name: 'Duplicates 1' }));
+    await waitFor(() => expect(locationOf(router)).toBe(`${INVOICES}?filter=duplicates`));
+    const table = await sheet();
+    expect(within(table).getByText('3375')).toBeInTheDocument();
+    expect(within(table).queryByText('3381')).toBeNull();
+  });
+
+  it('says Reading… or Couldn’t read where the reading has not finished', async () => {
+    inboxPortal(INVOICES, {
+      items: [invoiceItem({ id: 'r-1', reading: 'pending', suggestion: null, fields: { number: null } }), invoiceItem({ id: 'r-2', filename: 'blurry.jpg', reading: 'failed', suggestion: null, fields: { number: null } })],
+    });
+    const table = await sheet();
+    expect(within(table).getAllByText('Reading…').length).toBeGreaterThan(0);
+    expect(within(rowOf(table, 'blurry.jpg')).getByText("Couldn't read")).toBeInTheDocument();
+  });
+
+  it('shows what became of each invoice in Registered', async () => {
+    inboxPortal(`${INVOICES}?view=registered`, {
+      items: [invoiceItem({ id: 'ok-1', status: 'APPROVED', suggestion: null, outcome: { action: 'add', receivableId: 'rcv-9' } as never, approvedAt: '2026-12-04T10:00:00Z' })],
+    });
+    const table = await screen.findByRole('table', { name: 'Registered' });
+    expect(within(rowOf(table, '3381')).getByText('Added as Owed')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Filter' })).toBeNull();
+  });
+
+  it('previews the original on focus, and says when the file is gone', async () => {
+    const { user } = inboxPortal(INVOICES, {
+      items: [invoiceItem({ id: 'p-1' }), invoiceItem({ id: 'p-2', filename: 'gone.pdf', fields: { number: '4000' } })],
+      routes: {
+        'GET /v1/income-invoices/p-1/file': () => ok({ url: 'https://storage.googleapis.com/qa-bucket/p-1', expiresAt: '2099-01-01T00:00:00Z' }),
+        'GET /v1/income-invoices/p-2/file': () => fail(404, 'NOT_FOUND'),
+      },
+    });
+    const table = await sheet();
+    within(rowOf(table, '3381')).getByRole('button', { name: /3381/ }).focus();
+    const preview = await screen.findByRole('tooltip');
+    expect(await within(preview).findByTitle('Preview of 3381.pdf')).toHaveAttribute('src', 'https://storage.googleapis.com/qa-bucket/p-1');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    within(rowOf(table, '4000')).getByRole('button', { name: /4000/ }).focus();
+    expect(await screen.findByText('The file is no longer available')).toBeInTheDocument();
+  });
+});

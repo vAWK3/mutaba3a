@@ -15,3 +15,31 @@
 .hp-invoice-upload-failed .hp-invoice-upload-state { color: var(--error); }
 .hp-invoice-upload .hp-progress { grid-column: 1 / -1; block-size: 4px; }
 .hp-invoice-upload-done { color: var(--text); }
+
+/* The sheet (§5.3): the desk's chips; a day's total row and its receipts; the original on hover or focus */
+.hp-invoice-filters { margin-block-start: var(--space-1); }
+.hp-invoice-group { display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; }
+.hp-invoice-expand { display: inline-flex; gap: var(--space-1); align-items: center; min-block-size: 44px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.hp-invoice-chevron { inline-size: 0.5em; block-size: 0.5em; border-block-end: 1.5px solid currentColor; border-inline-end: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 150ms ease-out; }
+[dir='rtl'] .hp-invoice-chevron { transform: rotate(135deg); }
+.hp-invoice-expand[aria-expanded='true'] .hp-invoice-chevron { transform: rotate(45deg); }
+.hp-invoice-group-row td { background: var(--surface-2); }
+.hp-invoice-kid { display: inline-block; padding-inline-start: var(--space-5); }
+.hp-invoice-total { display: inline-flex; gap: var(--space-2); align-items: center; }
+.hp-invoice-doc-type { color: var(--muted); }
+.hp-invoice-preview-anchor { position: relative; display: inline-block; }
+.hp-invoice-preview { position: absolute; inset-block-start: 100%; inset-inline-start: 0; z-index: 20; display: grid; place-items: center; inline-size: 280px; block-size: 360px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-2); }
+.hp-invoice-preview img, .hp-invoice-preview iframe { inline-size: 100%; block-size: 100%; object-fit: contain; border: 0; }
+.hp-invoice-more { margin-block-start: var(--space-3); }
+
+/* 760–1100 px: VAT and As give way; under 760 px the date too (editing then happens in the drawer). Never sideways. */
+@media (max-width: 1100px) {
+  .hp-invoice-col-vat, .hp-invoice-col-as { display: none; }
+}
+@media (max-width: 760px) {
+  .hp-invoice-col-date { display: none; }
+  .hp-invoice-preview { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-invoice-chevron { transition: none; }
+}

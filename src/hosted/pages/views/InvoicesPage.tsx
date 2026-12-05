@@ -6,11 +6,14 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { Empty, Skeleton, Unreachable } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
 import { SectionTabs } from '../../components/SectionTabs';
+import { Button } from '../../../components/ui/Button';
 import { InvoiceDropStrip } from '../../components/invoices/InvoiceDropStrip';
+import { InvoiceSheet } from '../../components/invoices/InvoiceSheet';
 import { InvoiceUploadList } from '../../components/invoices/InvoiceUploadList';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import type { InvoicesPageSearch } from '../../data/filters';
 import { incomeInvoicesKey, isInboxOff, useIncomeInvoiceList, useInvoiceInboxAvailability, type InvoiceView } from '../../data/incomeInvoiceQueries';
+import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { useInvoiceFiles } from '../../data/useInvoiceFiles';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
@@ -59,6 +62,7 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
   const gone = list.isError && isInboxOff(list.error);
   const files = useInvoiceFiles(profile.id);
   const canDrop = writable && view === 'to-review';
+  const receiptsLibrary = useReceiptsAvailability(profile.id).availability === 'on';
 
   useEffect(() => {
     // The switch turned off mid-session (or the profile lost the inbox): the counts say so, and the tab goes.
@@ -107,6 +111,24 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
         <Unreachable onRetry={() => void list.refetch()} />
       ) : list.list && list.list.items.length === 0 ? (
         <Empty title={t(`hosted.invoices.empty.${view === 'to-review' ? 'toReview' : view}`)} art={<Scene name="empty-state" />} />
+      ) : list.list ? (
+        <InvoiceSheet
+          profileId={profile.id}
+          view={view}
+          items={list.list.items}
+          dailyGroups={list.list.dailyGroups}
+          filter={search.filter ?? 'all'}
+          onFilter={(filter) => setSearch({ ...search, filter: filter === 'all' ? undefined : filter })}
+          onOpen={(id) => setSearch({ ...search, invoice: id })}
+          receiptsLibrary={receiptsLibrary}
+          footer={
+            list.hasNextPage && (
+              <Button variant="secondary" size="sm" className="hp-invoice-more" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
+                {t('hosted.invoices.more')}
+              </Button>
+            )
+          }
+        />
       ) : null}
     </div>
   );

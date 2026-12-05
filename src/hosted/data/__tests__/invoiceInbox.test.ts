@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionOptionsOf,
+  asOf,
   approveItemOf,
   approveSummary,
   buildApproveBatches,
@@ -332,5 +333,28 @@ describe('outcomeKeyOf / entryLinkOf', () => {
     expect(entryLinkOf('p1', { action: 'settle', receivableId: 'r', paymentId: 'p' }, 'RECEIPT')).toEqual({ to: '/p/p1/payments', search: { payment: 'p' } });
     expect(entryLinkOf('p1', { action: 'moved', receiptId: 'x' }, null)).toEqual({ to: '/p/p1/expenses/receipts/x', search: {} });
     expect(entryLinkOf('p1', null, null)).toBeNull();
+  });
+});
+
+describe('asOf (the As column)', () => {
+  const { items, dailyGroups } = uxSample();
+  const rows = rowsOf(items, dailyGroups, new Set(['daily:2026-12-03:ILS']));
+  const row = (key: string) => rows.find((r) => r.key === key)!;
+
+  it('says what the chosen action registers the invoice as', () => {
+    expect(asOf(row('a-3381'), 'attach')).toBe('owed');
+    expect(asOf(row('b-3382'), 'attach')).toBe('received');
+    expect(asOf(row('c-3383'), 'addOwed')).toBe('owed');
+    expect(asOf(row('c-3383'), 'addReceived')).toBe('received');
+    expect(asOf(row('a-3381'), 'settle')).toBe('received');
+    expect(asOf(row('a-3381'), 'credit')).toBe('owed');
+    expect(asOf(row('daily:2026-12-03:ILS'), 'daily')).toBe('daily');
+    expect(asOf(row('w-1'), 'include')).toBe('daily');
+    expect(asOf(row('e-bill'), 'move')).toBe('expense');
+    expect(asOf(row('d-3375'), 'registerAnyway')).toBe('owed');
+    expect(asOf(row('d-3375'), 'attachExisting')).toBe('owed');
+    expect(asOf(row('d-3375'), 'skip')).toBeNull();
+    expect(asOf(row('w-1'), 'leaveOut')).toBeNull();
+    expect(asOf(row('a-3381'), null)).toBeNull();
   });
 });
