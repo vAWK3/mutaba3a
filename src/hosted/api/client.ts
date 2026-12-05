@@ -391,6 +391,10 @@ export type OperatorMoments = Schemas['OperatorMomentsResponse'];
 export type OperatorMomentPerson = Schemas['OperatorMomentPerson'];
 export type OperatorMoment = Schemas['OperatorMoment'];
 export type OperatorMomentStats = Schemas['OperatorMomentStats'];
+export type ProductNewsList = Schemas['ProductNewsList'];
+export type ProductNewsIssue = Schemas['ProductNewsIssue'];
+export type ProductNewsRun = Schemas['ProductNewsRun'];
+export type ProductNewsDraft = Schemas['ProductNewsDraftRequest'];
 export type OperatorPilotEnding = Schemas['OperatorPilotEnding'];
 export type OperatorPilotEndingRow = Schemas['OperatorPilotEndingRow'];
 export type UsageMeterView = Schemas['UsageMeterView'];
@@ -794,7 +798,7 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
@@ -896,6 +900,11 @@ export const api = {
   operatorMomentPerson: (email: string, signal?: AbortSignal) => request<OperatorMomentPerson>('GET', `/v1/operator/moments/person?email=${encodeURIComponent(email)}`, { signal }),
   /** MUT-1224: one moment on or off on every surface (idempotent; needs the operator step-up). */
   setOperatorMoment: (momentId: string, enabled: boolean) => request<Schemas['OperatorMomentSwitchResponse']>('PUT', `/v1/operator/moments/${encodeURIComponent(momentId)}`, { body: { enabled } }),
+  /** MUT-1233: the monthly product-news issues; saving, approving and sending need the operator step-up. */
+  operatorProductNews: (signal?: AbortSignal) => request<ProductNewsList>('GET', '/v1/operator/product-news', { signal }),
+  saveOperatorProductNews: (month: string, draft: ProductNewsDraft) => request<ProductNewsIssue>('PUT', `/v1/operator/product-news/${month}`, { body: draft }),
+  approveOperatorProductNews: (month: string) => request<ProductNewsIssue>('POST', `/v1/operator/product-news/${month}/approve`),
+  sendOperatorProductNews: (month: string) => request<ProductNewsRun>('POST', `/v1/operator/product-news/${month}/send`),
   operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */

@@ -78,6 +78,11 @@ const EntrySchema = z
     expiryDays: z.number().int().min(1).max(365).optional(),
     /** Basel 2026-12-04: shown inside the save confirmation it spends nothing; in its own sheet it spends like the rest. */
     freeInSaveConfirmation: z.boolean().optional(),
+    /**
+     * MUT-1233: a discovery tip for a feature the month's product-news issue covers waits this many days after the issue was sent
+     * (`sentAt`): the email introduces the feature first. Feature tips only.
+     */
+    newsHoldDays: z.number().int().min(1).max(30).optional(),
     /** MUT-1229: where the discovery moment sits on the feature ladder (`ladder.ts`): prerequisites and the feature that means it is used. */
     ladder: LadderRuleSchema.optional(),
   })
@@ -128,6 +133,7 @@ export function momentsCatalogProblems(raw: unknown, consents: ConsentCatalog = 
     }
     if (entry.surfaces.includes('push') && (entry.interrupting || entry.surfaces.length > 1)) problems.push(`${at}: a push moment is push only and not interrupting`);
     if (entry.freeInSaveConfirmation && entry.class !== 'celebration') problems.push(`${at}: only a celebration is free inside the save confirmation`);
+    if (entry.newsHoldDays !== undefined && !(entry.source.kind === 'prompt' && entry.source.key.startsWith('feature.'))) problems.push(`${at}: only a feature tip can wait for the product news`);
     if (entry.ladder && entry.class !== 'discovery') problems.push(`${at}: only a discovery moment sits on the feature ladder`);
     if (entry.class === 'required' && entry.source.kind !== 'client') problems.push(`${at}: a required moment is a client gate`);
   }

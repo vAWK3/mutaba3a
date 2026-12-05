@@ -31,6 +31,8 @@ if (!url) {
     'oauth_clients', 'oauth_authorization_requests', 'oauth_grants', 'oauth_codes', 'oauth_tokens',
     // MUT-593: a confidential client's used assertion ids name only the client; they cascade with it.
     'oauth_client_assertions',
+    // MUT-1233: a month's product-news issue is the operator's own text for everyone; it names no one (the approver is a display label).
+    'product_news_issues',
     // MUT-792: a statement read's choices carry no profile column; they cascade with their read (which cascades with the profile).
     'bank_statement_choices',
     // MUT-595: a Sign in with Malafat attempt; the person's own go with them (PURGE_USER_COLUMNS), the rest name no one.

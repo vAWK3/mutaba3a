@@ -33,7 +33,9 @@ import {
   makePartnerTermsFinal,
   partnerTermsAdmin,
   setPartnerTermsState,
+  mailTo,
   momentsNext,
+  newsMonth,
   seedMomentProfile,
   seedMomentRows,
   type SeededMomentRow,
@@ -1272,5 +1274,81 @@ test('Operator › Moments shows one person’s learned rhythm, multiplier, best
     await page.getByLabel('Email').fill(address('moments-nobody'));
     await page.getByRole('button', { name: 'Find' }).click();
     await expect(page.getByRole('heading', { name: 'No account' })).toBeVisible();
+  });
+});
+
+/**
+ * MUT-1233 (epic MUT-1222): Operator › Product news. The QA API runs with PRODUCT_NEWS_MAIL on. The month is a far-future one chosen
+ * for this run. The Send reaches every account in the QA database; the flow reads the mail to the one it created and opts that one out.
+ */
+test('Operator › Product news: write a draft, preview it per language, approve it, send it once, and an unsubscribe link turns the category off', { tag: '@portal-selfservice.operator.product-news-approve-send' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const reader = address('news-reader');
+  await operatorAccount(reader, 'ar', PASSWORD);
+  const month = newsMonth();
+  const issue = page.locator(`[data-issue="${month}"]`);
+
+  await step('Open Operator › Product news and press New issue', async () => {
+    await page.goto('/operator/product-news');
+    await expect(page.getByRole('link', { name: 'Product news' })).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('button', { name: 'New issue' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  await step('Write an Arabic and an English subject and text, mark Receipt scan and Save', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel('Month').fill(month);
+    const arabic = drawer.locator('fieldset[data-locale="ar"]');
+    await arabic.getByLabel('Subject').fill('قراءة الإيصالات تلقائيًا');
+    await arabic.getByLabel('Text').fill('## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.');
+    const english = drawer.locator('fieldset[data-locale="en"]');
+    await english.getByLabel('Subject').fill('Receipts read themselves');
+    await english.getByLabel('Text').fill('## This month\n\nPhotograph a receipt and the details fill in.');
+    await drawer.getByRole('switch', { name: 'Receipt scan' }).click();
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(issue).toBeVisible();
+    await expect(issue).toContainText('Draft');
+  });
+
+  await step('Read the preview in Arabic, then English', async () => {
+    await issue.getByRole('radio', { name: 'Arabic' }).click();
+    await expect(issue.locator('[data-preview="ar"]')).toContainText('פרסומת: قراءة الإيصالات تلقائيًا');
+    await expect(issue.locator('[data-preview="ar"]')).toContainText('كانون الأول');
+    await issue.getByRole('radio', { name: 'English' }).click();
+    await expect(issue.locator('[data-preview="en"]')).toContainText('פרסומת: Receipts read themselves');
+    await expect(issue.locator('[data-preview="en"]')).toContainText('Photograph a receipt');
+  });
+
+  await step('Press Approve and confirm: the row reads Approved', async () => {
+    await issue.getByRole('button', { name: 'Approve' }).click();
+    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(issue).toContainText('Approved');
+  });
+
+  await step('Press Send and confirm: the row reads Sent and says how many', async () => {
+    await issue.getByRole('button', { name: 'Send' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(issue.locator('[data-send-result="sent"]')).toContainText('Sent to');
+    await expect(issue).toContainText('Sent');
+  });
+
+  await step('Open the mail the other account received: the advertisement label, the sender, an unsubscribe link; the link asks first and turns the category off', async () => {
+    const mail = await mailTo(reader, 'product-news');
+    expect(mail.subject.startsWith('פרסומת')).toBe(true);
+    expect(mail.subject).toContain('قراءة الإيصالات');
+    expect(mail.html).toContain('Narabnd Studio Ltd');
+    const link = mail.text.match(/https?:\/\/[^\s]+\/mail-off\?mail=product-news#[^\s]+/)?.[0];
+    expect(link, 'the unsubscribe link').toBeTruthy();
+    await page.goto(link!);
+    await expect(page.getByRole('heading', { name: 'Turn off “Product news”?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Turn it off' }).click();
+    await expect(page.getByRole('heading', { name: 'Turned off: Product news' })).toBeVisible();
+  });
+
+  await step('The issue has no Send button any more: a second Send cannot happen', async () => {
+    await page.goto('/operator/product-news');
+    await expect(issue).toContainText('Sent');
+    await expect(issue.getByRole('button', { name: 'Send' })).toHaveCount(0);
   });
 });

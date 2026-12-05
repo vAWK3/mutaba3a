@@ -36258,6 +36258,301 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/product-news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The monthly product-news issues with their preview per language (MUT-1233)
+         * @description Newest month first. `enabled` is PRODUCT_NEWS_MAIL: while false a Send sends nothing. `preview` is what each language’s mail will say. Additive since MUT-1233.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The issues */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductNewsList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/product-news/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the month’s draft: a subject and a Markdown body per language (MUT-1233)
+         * @description Creates the month’s issue or replaces its text. An approved issue that is edited goes back to draft (what is sent is what was approved). A sent issue answers 409 PRODUCT_NEWS_SENT. Needs the operator step-up.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The issue’s month, YYYY-MM. */
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProductNewsDraftRequest"];
+                };
+            };
+            responses: {
+                /** @description The issue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductNewsIssue"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST or RECENT_SIGN_IN_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRODUCT_NEWS_SENT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/product-news/{month}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the month’s draft for sending (MUT-1233)
+         * @description Needs a subject and a body in Arabic and in English (Hebrew optional, but not half written); otherwise 422 PRODUCT_NEWS_INCOMPLETE. Idempotent. Records who and when. Needs the operator step-up.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The issue’s month, YYYY-MM. */
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The issue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductNewsIssue"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST or RECENT_SIGN_IN_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no draft for that month */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRODUCT_NEWS_INCOMPLETE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/product-news/{month}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the month’s approved issue to everyone who has not turned Product news off (MUT-1233)
+         * @description The same run as POST /jobs/v1/product-news/send, for one month. Sends nothing (`status: skipped`, with a `reason`) unless PRODUCT_NEWS_MAIL is on, the month has a draft, that draft is approved and it was not already sent; a second Send is a no-op. Counts only. `incomplete`: the day’s mail cap, a failure or the time budget stopped it; Send again to continue (nobody gets it twice). Needs the operator step-up.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The issue’s month, YYYY-MM. */
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductNewsRun"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST or RECENT_SIGN_IN_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/accounts/{userId}/accountant-provisioning": {
         parameters: {
             query?: never;
@@ -37325,6 +37620,72 @@ export interface paths {
                 };
                 /** @description JOB_UNAUTHORIZED */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/product-news/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the month’s approved product-news issue (job token, MUT-1233)
+         * @description Body `{ month?: "YYYY-MM" }`, default the current month in Asia/Jerusalem. Mails every active account that has not turned Product news off, including accounts never opened, in their language (Arabic when they have none; Hebrew only behind PRODUCT_NEWS_HEBREW), through the mailer’s caps. Idempotent per month: a second call is a no-op. Does nothing while PRODUCT_NEWS_MAIL is off or when the month has no approved draft. Counts only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductNewsRun"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -39839,7 +40200,7 @@ export interface paths {
         };
         /**
          * Which reminder mail categories reach you (MUT-615)
-         * @description Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.
+         * @description Since 1.248.0. Accountant notices, period notices, the daily check-in mail, the pilot-end series and (MUT-1233) the monthly product news; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.
          */
         get: {
             parameters: {
@@ -40036,7 +40397,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end" | "product-news";
                     token: string;
                 };
                 header?: never;
@@ -54050,6 +54411,91 @@ export interface components {
         OperatorMomentSwitchRequest: {
             enabled: boolean;
         };
+        ProductNewsList: {
+            /** @description PRODUCT_NEWS_MAIL: false = Send sends nothing. */
+            enabled: boolean;
+            /** @description PRODUCT_NEWS_HEBREW: Hebrew readers get the Hebrew text only while on. */
+            hebrew: boolean;
+            stepUpUntil: string | null;
+            issues: components["schemas"]["ProductNewsIssue"][];
+        };
+        ProductNewsIssue: {
+            month: string;
+            /** @enum {string} */
+            status: "DRAFT" | "APPROVED" | "SENT";
+            subject: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+            body: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+            features: string[];
+            approvedBy: string | null;
+            approvedAt: string | null;
+            sentAt: string | null;
+            recipients: number | null;
+            updatedAt: string;
+            /** @description What each language’s mail says (subject as sent, headline, paragraphs as text); null when that language is empty. */
+            preview: {
+                ar: {
+                    subject: string;
+                    headline: string;
+                    paragraphs: string[];
+                } | null;
+                en: {
+                    subject: string;
+                    headline: string;
+                    paragraphs: string[];
+                } | null;
+                he: {
+                    subject: string;
+                    headline: string;
+                    paragraphs: string[];
+                } | null;
+            };
+            /** @description What stops Approve: the languages whose subject or body is missing (Hebrew only when half written). */
+            problems: ("month" | "ar" | "en" | "he")[];
+        };
+        ProductNewsDraftRequest: {
+            /** @description One plain line per language; the mail adds «פרסומת:» and the month. */
+            subject: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+            /** @description Markdown per language: headings, paragraphs, bullets, bold, links. Nothing else is rendered. */
+            body: {
+                ar: string;
+                en: string;
+                he: string;
+            };
+            /** @description Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent. */
+            features: ("scan" | "bankTexts" | "portal")[];
+        };
+        ProductNewsRun: {
+            enabled: boolean;
+            month: string;
+            /** @enum {string} */
+            status: "sent" | "incomplete" | "skipped";
+            /**
+             * @description Why nothing was sent, for `skipped`.
+             * @enum {string|null}
+             */
+            reason: "flag-off" | "no-issue" | "not-approved" | "already-sent" | "mailer-off" | "bad-month" | null;
+            /** @description People reached for this month so far (sent now or on an earlier run). */
+            recipients: number;
+            sent: number;
+            /** @description Already sent on an earlier run. */
+            duplicate: number;
+            optedOut: number;
+            suppressed: number;
+            capped: number;
+            failed: number;
+        };
         OperatorProvisionedAccounts: {
             items: {
                 /** Format: uuid */
@@ -54967,21 +55413,22 @@ export interface components {
             periodNotices: components["schemas"]["OfferMail"];
             dailyCheckin: components["schemas"]["OfferMail"];
             pilotEnd: components["schemas"]["OfferMail"];
+            productNews: components["schemas"]["OfferMail"];
         };
         MailCategoryState: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews";
             on: boolean;
         };
         MailPrefChange: {
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews";
             on: boolean;
         };
         MailCategoryOffRequest: {
             token: string;
             /** @enum {string} */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews";
             on: boolean;
         };
         Unsubscribed: {

@@ -603,3 +603,29 @@ export async function momentsNext(cookie: string, surface: 'portal' | 'phone' = 
   expect(res.status, 'moments next').toBe(200);
   return (await res.json()) as { moment: { id: string } | null; off: string[] };
 }
+
+/** MUT-1233: the QA API's job token (qa/support/selfservice-live.mjs), for the product-news job route. */
+export const QA_JOB_TOKEN = 'qa-selfservice-job-token-0123456789abcdef';
+
+/** MUT-1233: a month no other run has used, far enough ahead that the issue's month never clashes (the unique column). */
+export function newsMonth(): string {
+  const year = 3000 + Math.floor(Math.random() * 6000);
+  return `${year}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
+}
+
+/** MUT-1233: an approved product-news issue, stored as Approve leaves it (the console's own flow is the operator spec). */
+export function seedApprovedNews(month: string, subject: { ar: string; en: string }, body: { ar: string; en: string }): void {
+  const { container, database } = liveState();
+  const q = (text: string) => `'${text.replace(/'/g, "''")}'`;
+  const sql = `INSERT INTO product_news_issues (id, month, status, "subjectAr", "subjectEn", "bodyAr", "bodyEn", features, "approvedBy", "approvedAt", "createdAt", "updatedAt")
+    VALUES (gen_random_uuid(), '${month}', 'APPROVED', ${q(subject.ar)}, ${q(subject.en)}, ${q(body.ar)}, ${q(body.en)}, ARRAY[]::text[], 'QA', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC');`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1233: POST /jobs/v1/product-news/send for a month, as a script or a later scheduler would. */
+export async function runNewsJob(month: string): Promise<{ status: string; reason: string | null; sent: number }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/jobs/v1/product-news/send`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() }, body: JSON.stringify({ month }) });
+  expect(res.status, 'product-news job').toBe(200);
+  return (await res.json()) as { status: string; reason: string | null; sent: number };
+}

@@ -132,6 +132,11 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/operator/usage/overview': 'open',
   // MUT-1108: Operator › Pilot ending, a read behind the operator gate.
   'GET /v1/operator/pilot-ending': 'open',
+  // MUT-1233: Operator › Product news (draft, approve, send): the operator is never gated by a plan.
+  'GET /v1/operator/product-news': 'open',
+  'PUT /v1/operator/product-news/:month': 'open',
+  'POST /v1/operator/product-news/:month/approve': 'open',
+  'POST /v1/operator/product-news/:month/send': 'open',
   'GET /v1/operator/usage/people': 'open',
   'GET /v1/operator/accounts/:userId/usage': 'open',
   'GET /v1/operator/usage/routes': 'open',

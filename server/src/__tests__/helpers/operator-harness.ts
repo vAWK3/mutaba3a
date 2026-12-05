@@ -26,6 +26,7 @@ import { SoftAuthenticator } from './soft-authenticator.js';
 export type Loose = any;
 export const ADMIN = { 'x-admin-token': 'test-admin-token-with-at-least-32-characters' };
 export const PORTAL = 'http://localhost';
+export const NEWS_JOB_TOKEN = 'test-job-token-with-at-least-32-characters-long';
 export const SAME_ORIGIN = { origin: PORTAL };
 export const PASSWORD = 'a brand new long passphrase';
 export const COOKIE = 'mut_session';
@@ -36,7 +37,7 @@ export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loo
 let seq = 0;
 
 export function harness(
-  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments'] } = {},
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews'] } = {},
 ) {
   const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
@@ -73,6 +74,8 @@ export function harness(
     ...(options.inboundEmail ? { inboundEmail: options.inboundEmail } : {}),
     // MUT-1224: the moments engine and its budget.
     ...(options.moments ? { moments: options.moments } : {}),
+    // MUT-1233: the monthly product-news mail, its flag, and the job token its job route needs.
+    ...(options.productNews ? { productNews: options.productNews, jobToken: NEWS_JOB_TOKEN } : {}),
   });
   return { app, store, clock, outbox };
 }

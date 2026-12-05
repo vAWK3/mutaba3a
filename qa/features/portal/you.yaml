@@ -157,6 +157,24 @@ features:
       - The Email group lists Accountant notices, Periods and the Monthly summary email; Periods reads Unsubscribed
       - Each switch sends its own change and the state survives the reload
       - No horizontal scroll
+  # MUT-1233 (epic MUT-1222): the monthly product-news email's own category, the fourth row of the Email group.
+  - id: notifications-product-news
+    title: You › Notifications' Email group has a Product news row; it switches off and on, and its mail-off link turns the category off
+    tier: secondary
+    tickets: [MUT-1233]
+    paths:
+      - src/hosted/components/MailPrefsGroup.tsx
+      - src/hosted/pages/mail-off/MailOffPage.tsx
+      - server/src/email/unsubscribe.ts
+      - server/src/routes/monthly-summary-mail.ts
+    steps:
+      - Open You › Notifications
+      - Turn Product news off, then on again, then reload
+      - Open /mail-off?mail=product-news with a signed token and press Turn it off
+    expect:
+      - The Email group's fourth row reads Product news, Once a month, on
+      - Each switch sends its own change ({ category productNews }) and the state survives the reload; an off row reads Unsubscribed
+      - The page asks first, then says Turned off: Product news
   - id: mail-off-category
     title: A reminder mail's mail-off page asks first, turns that category off, confirms what was turned off and offers to turn it back on
     tier: secondary

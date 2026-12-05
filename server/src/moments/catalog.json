@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" }, "goal": "moment_accepted", "goalWindowDays": 7 },
@@ -27,9 +27,9 @@
     { "id": "celebration.streak", "class": "celebration", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "streak" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },
     { "id": "celebration.pilot_milestone", "class": "celebration", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "pilot_milestone" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },
 
-    { "id": "tip.scan", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.scan", "scope": "user" }, "group": "scan", "goal": "receipt_scanned", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["entries>=5"], "usedWhen": "scan" } },
-    { "id": "tip.bank_texts", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.bank-texts", "scope": "user" }, "group": "bankTexts", "goal": "expense_shared_in", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": [], "usedWhen": "bankTexts" } },
-    { "id": "tip.portal", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.portal", "scope": "user" }, "group": "portal", "goal": "portal_signed_in", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["periodsClosed>=1"], "usedWhen": "portal" } },
+    { "id": "tip.scan", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.scan", "scope": "user" }, "group": "scan", "goal": "receipt_scanned", "goalWindowDays": 14, "expiryDays": 45, "newsHoldDays": 5, "ladder": { "after": ["entries>=5"], "usedWhen": "scan" } },
+    { "id": "tip.bank_texts", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.bank-texts", "scope": "user" }, "group": "bankTexts", "goal": "expense_shared_in", "goalWindowDays": 14, "expiryDays": 45, "newsHoldDays": 5, "ladder": { "after": [], "usedWhen": "bankTexts" } },
+    { "id": "tip.portal", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.portal", "scope": "user" }, "group": "portal", "goal": "portal_signed_in", "goalWindowDays": 14, "expiryDays": 45, "newsHoldDays": 5, "ladder": { "after": ["periodsClosed>=1"], "usedWhen": "portal" } },
     { "id": "ask.app_lock", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "app_lock_offer" }, "group": "security", "goal": "app_lock_on", "goalWindowDays": 14 },
     { "id": "ask.passkey", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "passkey_suggestion" }, "group": "security", "goal": "passkey_added", "goalWindowDays": 14 },
     { "id": "ask.second_way_in", "class": "discovery", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "second_way_in" }, "group": "security", "goal": "passkey_added", "goalWindowDays": 14 },

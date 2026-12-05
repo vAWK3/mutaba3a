@@ -8,9 +8,9 @@ import { AuthLayout } from '../auth/AuthLayout';
 import { tokenFromHash } from '../auth/setupLink';
 
 type Stage = 'ask' | 'off' | 'on' | 'broken';
-type Mail = 'monthlySummary' | 'offerMail' | 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
+type Mail = 'monthlySummary' | 'offerMail' | 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
 /** MUT-615: the `?mail=` of a reminder mail's link, by category. */
-const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 'accountantNotices', 'period-notices': 'periodNotices', 'daily-checkin': 'dailyCheckin', 'pilot-end': 'pilotEnd' };
+const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 'accountantNotices', 'period-notices': 'periodNotices', 'daily-checkin': 'dailyCheckin', 'pilot-end': 'pilotEnd', 'product-news': 'productNews' };
 
 /**
  * `/mail-off#<token>` (MUT-535, D8): where the monthly summary's "Turn it off" link lands. Public, signed in or not:
@@ -29,7 +29,7 @@ function MailOffGeneric() {
     if (asked === 'offers') return 'offerMail';
     return typeof asked === 'string' && asked in CATEGORY_OF_QUERY ? CATEGORY_OF_QUERY[asked]! : 'monthlySummary';
   });
-  const category = mail in { accountantNotices: 1, periodNotices: 1, dailyCheckin: 1, pilotEnd: 1 } ? (mail as MailCategory) : null;
+  const category = mail in { accountantNotices: 1, periodNotices: 1, dailyCheckin: 1, pilotEnd: 1, productNews: 1 } ? (mail as MailCategory) : null;
   const copy = (key: string) => (category ? t(`hosted.mailCategory.${key}`, { kind: t(`hosted.mailPrefs.kind.${category}`) }) : t(`hosted.${mail}.${key}`));
   const [stage, setStage] = useState<Stage>(token ? 'ask' : 'broken');
   const [busy, setBusy] = useState(false);

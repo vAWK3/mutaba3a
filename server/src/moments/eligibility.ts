@@ -8,6 +8,7 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { MOMENTS_CATALOG, serverDecides, type MomentEntry, type MomentsCatalog } from './catalog.js';
 import type { MomentCandidate } from './choose.js';
 import { ladderFromCatalog, type Ladder } from './ladder.js';
+import { heldByNewsOf } from './news-hold.js';
 
 /**
  * MUT-1224 (ADR-441): which catalog moments are eligible for one person now, from the state each one already keeps.
@@ -20,6 +21,8 @@ import { ladderFromCatalog, type Ladder } from './ladder.js';
  *   consent  person scope → shouldAsk; device scope → the client named it (only the device knows)
  *   client   the client named it
  *   server   accountant_message → an unread accountant message
+ *
+ * MUT-1233: a feature tip whose feature the last sent product-news issue covers is not eligible for its `newsHoldDays` (catalog) after `sentAt`.
  */
 export interface EligibilityInput {
   store: LedgerStore;
@@ -82,6 +85,8 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
     needs((m) => m.source.kind === 'server' && m.source.detector === 'accountant_message') ? store.accountantMessages.unreadCount(userId) : 0,
     input.discoveryPossible && needs((m) => m.source.kind === 'prompt' && m.source.key.startsWith('feature.')) ? featurePromptsFor(input) : [],
   ]);
+  // MUT-1233: only read when a feature tip could be offered at all.
+  const heldByNews = features.length > 0 ? await heldByNewsOf(store, now, catalog) : new Set<string>();
   const consentAsk = new Map(consentStatesOf(answers).map((s) => [s.id, s.ask]));
   const featureByKey = new Map(features.map((f) => [f.key, f]));
 
@@ -107,7 +112,7 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
         if (!promptView(resolvePrompt(stored, source.key), policy, now).due) break;
         if (source.key.startsWith('feature.')) {
           const prompt = featureByKey.get(source.key);
-          if (!prompt) break;
+          if (!prompt || heldByNews.has(entry.id)) break;
           featurePrompts.set(entry.id, prompt);
         }
         eligible.push(entry);
