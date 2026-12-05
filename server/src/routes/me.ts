@@ -20,6 +20,7 @@ import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
 import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
+import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
@@ -68,7 +69,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -183,6 +184,8 @@ export async function buildMe(
   booksCheckOn = false,
   /** MUT-1224 (MOMENTS_ENGINE): `moments` in features, so clients use GET /v1/me/moments/next. */
   momentsOn = false,
+  /** MUT-509 (INVOICE_INBOX): `invoice_inbox` in features for an owner or co-owner of a profile the inbox opens on. */
+  invoiceInboxOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -247,6 +250,11 @@ export async function buildMe(
   }
   // MUT-1224 (ADR-441): the moments engine is on: clients ask the arbiter instead of their own gates.
   if (momentsOn && !features.includes('moments')) features.push('moments');
+  // MUT-509 (ADR-448): the invoice inbox, where the person owns or co-owns a profile its gate opens (a Business profile,
+  // not a firm or one Malafat syncs). An accountant's client books are not member profiles, so they never count.
+  if (invoiceInboxOn && !features.includes('invoice_inbox') && loaded.some(({ organization, membership }) => invoiceInboxKindAllowed(organization) && ownsProfile(organization, user.id, membership.role))) {
+    features.push('invoice_inbox');
+  }
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
@@ -379,8 +387,10 @@ export function withInvoicingForAll(granted: readonly string[], invoicingForAll:
  * person's own standing: no accountant client books, no billing standing (their own profiles' bills), no operator flag.
  */
 function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia): Awaited<ReturnType<typeof buildMe>> {
-  const { operator, ...user } = me.user;
+  const { operator, ...person } = me.user;
   void operator;
+  // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
+  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };
 }
 
