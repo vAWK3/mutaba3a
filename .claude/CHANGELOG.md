@@ -5,6 +5,11 @@
 
 ---
 
+## 2026-12-05 — Privacy policy: moments ledger, learning from activity, product-news email (MUT-1234, epic MUT-1222) — content only, wording pending Basel's approval
+**Why:** MUT-1230 (learning) and MUT-1233 (product-news email) may not ship until the policy says so; both flags stay off until Basel approves.
+- `landing.privacyPolicy.moments` (en, ar; section "How we time tips and notices", after Error reports) and the `email` section (monthly product-news email, one-click Unsubscribe, Product news in You › Notifications; "only promotional emails" now names both). "Last updated" December 5, 2026. Hebrew: the website's policy has no `he` source (landing is ar/en); the portal's Hebrew waits for MUT-689.
+- `docs/analytics/README.md`: "What is not analytics: the moments ledger". QA: `web.legal.privacy-moments` (feature + spec).
+
 ## 2026-12-04 — Pilot-end follow-ups: co-owner recap, pilot_end push, drop-to-Starter flag, `grace` stage (MUT-1215, epic MUT-1101, API 1.301.0-mut1215, contract 2.36.0, ADR-440) — TESTED (unit)
 **Why:** MUT-1106/1107 found four server gaps: no recap for a co-owner, no `pilot_end` push, no first-seen signal for `pilot_dropped_to_starter`, and no `grace` value in the analytics `stage`. All behind `PILOT_END`.
 - `GET /v1/billing`: `sharedPilotRecap` (a co-owner's recap of the creator's pilot over the shared businesses; `billing/recap-read.ts` `sharedPilotRecapFor`), and `pilotEnded.droppedSeenAt` once the grace is over.
