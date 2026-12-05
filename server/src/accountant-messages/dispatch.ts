@@ -127,7 +127,7 @@ async function deliverPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelive
   // At most once: a hold taken before (a run that crashed mid-send) may have pushed already.
   if (d.attempts > 1) return { status: 'FAILED', reason: 'INTERRUPTED', providerRef: null };
   if (!deps.push.enabled) return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };
-  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.messageId } }, deps.now);
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, data: { messageId: d.messageId }, momentId: 'push.accountant_message', eventKey: d.messageId }, deps.now);
   if (result.sent > 0) return { status: 'SENT', reason: null, providerRef: null };
   if (result.failed > 0) return { status: 'FAILED', reason: 'PROVIDER_ERROR', providerRef: null };
   return { status: 'SKIPPED', reason: 'NO_DEVICE', providerRef: null };

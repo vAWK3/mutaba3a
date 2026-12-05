@@ -15,6 +15,8 @@ const CASES_PATH = 'server/src/moments/__tests__/fixtures/budget-cases.json';
 const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1224: 28 moments, classes required > consent > service > accountant > celebration > discovery > commercial.
   '1.0.0': '24b70716477c50c1b95ef9c4d83ffd3314c2ac168dc6b5158a8cb4ce060f799f',
+  // MUT-1247: 29 moments, + push.accountant_message (the accountant message's push, source detector accountant_message_push).
+  '1.1.0': 'ddaa9cc9d085cb29bbb019d18e6768651f4e4b5aa61c8c77ccfe6fb8d2774463',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */

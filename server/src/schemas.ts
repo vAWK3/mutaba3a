@@ -8309,7 +8309,8 @@ export const PushPlanResponseSchema = z
     perDay: z.number().int(),
     perWeek: z.number().int(),
     sentThisWeek: z.number().int(),
-    serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the window (MUT-1247 fills it; empty until then).' }),
+    serverSentThisWeek: z.number().int().openapi({ description: 'Of sentThisWeek, the pushes the server sent (MUT-1247).' }),
+    serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off.' }),
     validUntil: z.string().datetime(),
   })
   .openapi('PushPlanResponse');

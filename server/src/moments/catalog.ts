@@ -49,7 +49,7 @@ export const CLIENT_DETECTORS = [
   'trial',
 ] as const;
 /** Detectors the server implements (`eligibility.ts` for in-app ones; the sweep itself for pushes). */
-export const SERVER_DETECTORS = ['accountant_message', 'daily_checkin_sweep'] as const;
+export const SERVER_DETECTORS = ['accountant_message', 'accountant_message_push', 'daily_checkin_sweep'] as const;
 
 const ID = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 

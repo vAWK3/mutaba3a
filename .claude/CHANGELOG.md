@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-05 — Server pushes spend from the moments ledger (MUT-1247, epic MUT-1222, ADR-441/442, catalog 1.1.0) — TESTED (unit)
+**Why:** every push the server sends must be a ledger row and spend the shared push budget, so the phone plans its local reminders around it.
+- `push/service.ts notifyUser`: `PushRequest.momentId` + `eventKey`; a send that reached a phone writes one `sent` row on `push_server` (idempotent by a hash of moment, person and key). The daily check-in sweep and the accountant message dispatcher pass `push.daily_checkin` / `push.accountant_message`; the sweep's own ledger write is gone (the service does it).
+- Catalog 1.1.0: new push moment `push.accountant_message` (class accountant, surface push, detector `accountant_message_push`); `push.daily_checkin` (service) already existed and keeps its id. The phone's byte-identical copy (`assets/moments/catalog.json`) must be re-synced to the new sha (pinned in `scripts/__tests__/moments-catalog.test.ts`).
+- `GET /v1/me/moments/push-plan`: honours `days`; adds `serverSentThisWeek`; `serverPushesPlanned` lists held accountant push deliveries (new store method `accountantMessages.pendingPushTimes`, `store-guard` sessionOnly); empty while `MOMENTS_ACCOUNTANT_SPENDS` is off.
+- Never refused: nothing in the send path consults the budget. `opened` on `push_server` already passed event validation; now tested.
+- Files: `server/src/push/{ports,service}.ts`, `reminders/daily-checkin-run.ts`, `accountant-messages/dispatch.ts`, `moments/{catalog.json,catalog.ts}`, `routes/moments.ts`, `schemas.ts`, `repositories/{ports,memory-accountant-messages,prisma-accountant-messages}.ts`, `auth/store-guard.ts`, `openapi/openapi.yaml`, `docs/moments/README.md`. No migration, no UI.
+
 ## 2026-12-04 — Pilot-end follow-ups: co-owner recap, pilot_end push, drop-to-Starter flag, `grace` stage (MUT-1215, epic MUT-1101, API 1.301.0-mut1215, contract 2.36.0, ADR-440) — TESTED (unit)
 **Why:** MUT-1106/1107 found four server gaps: no recap for a co-owner, no `pilot_end` push, no first-seen signal for `pilot_dropped_to_starter`, and no `grace` value in the analytics `stage`. All behind `PILOT_END`.
 - `GET /v1/billing`: `sharedPilotRecap` (a co-owner's recap of the creator's pilot over the shared businesses; `billing/recap-read.ts` `sharedPilotRecapFor`), and `pilotEnded.droppedSeenAt` once the grace is over.
