@@ -98,6 +98,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.35.0': '14da0774188a40663e6ffae798753607bdd4b8b34c7ac73e0b4a4bd8cff4ce2e',
   // MUT-1215 (epic MUT-1101): `grace` joins the pilot-end `stage`, so events in the 7-day grace carry one.
   '2.36.0': '0b784ec004011fd422a5debf1d74fbc7e31577ff858eb73ed1a673d525cf4aa4',
+  // MUT-628: the portal emits save_moment_closed (entry_point `drawer`).
+  '2.37.0': '47a4aec9d39c52fafdc72df58223ee7018f4af9fb4dfa10bff06fc9f9be11915',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -324,8 +326,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       share_link_revoked: ['portal', 'ios', 'android'],
       // MUT-618: the emailed sign-in code.
       sign_in_code_refused: ['portal', 'ios', 'android'],
-      // MUT-627: the phone's full-screen save moment.
-      save_moment_closed: ['ios', 'android'],
+      // MUT-627 / MUT-628: the phone's full-screen save moment and the portal's save confirmation.
+      save_moment_closed: ['portal', 'ios', 'android'],
       sign_in_code_requested: ['portal', 'ios', 'android'],
       sign_in_code_signed_in: ['portal', 'ios', 'android'],
       share_link_opened: ['portal'],

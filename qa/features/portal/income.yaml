@@ -267,17 +267,19 @@ features:
     expect:
       - No row is clickable and no drawer opens on either list
   - id: save-feedback-animation
-    title: A successful income save shows the animated save-feedback icon in its toast (MUT-338)
+    title: An income save opens the save confirmation with the income art, and the entry is recorded once it is confirmed (MUT-338, now MUT-628)
     tier: tertiary
     legacy: [MUT-338]
+    tickets: [MUT-628]
     paths:
-      - src/components/icons/SaveFeedbackIcon.tsx
       - src/lib/motion/saveFeedbackPreset.ts
     steps:
       - Open Payments and choose + Add income
       - Save a received income entry
+      - Press Confirm
     expect:
-      - The saved toast includes the animated save-feedback icon
+      - The save confirmation shows the income art before anything is sent
+      - POST /v1/income goes out once, after Confirm
   - id: reverse-payment
     title: A payment recorded on the wrong job is reversed with a reason; the entry it paid is owed again and the payment shows why (MUT-453)
     tier: secondary

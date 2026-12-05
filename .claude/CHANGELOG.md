@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-05 — Portal: the same save confirmation as the phone (MUT-628, epic MUT-1222, contract 2.37.0) — TESTED (unit)
+**Why:** the phone confirms a new entry with a full-screen moment and a 6 s Undo (MUT-627); the portal had MUT-338's small notice. One product, one feel; and the portal's `after_save` slot (MUT-1222) needs its home.
+- `src/hosted/components/SaveMoment/`: `SaveMoment.tsx` (`SaveMomentHost`, mounted once in `HostedShell`), `saveMomentStore.ts` (`presentSaveMoment`, the one-at-a-time moment, timers 6 s / Done 1 s + 0.2 s fade / Undo 0.24 s), `heldCreate.ts` (`HeldCreate`: sends once, never after Undo, keepalive on `pagehide`), `useHeldCreate.ts`, `afterSaveSlot.ts` (`registerAfterSave` / `runAfterSave`, no moment code), `SaveMoment.css` (MUT-626 ANIMATION-SPEC section 7, keyframes from its reference page).
+- Expense and income drawers hold the new entry's create behind the overlay (the drawer stays open underneath: Undo returns to it as it was; a server refusal shows inline as before). `api.createExpense/createIncome` and the create mutations take `keepalive`; `request` takes `keepalive`.
+- Art: `save-expense.svg` and `save-income.svg` from the MUT-626 export through the illustration generator (`Scene` names `save-expense`, `save-income`); the conversion scene (it mirrors) is not on the portal yet.
+- Keyboard: focus starts on Confirm and is trapped; Escape = Undo, Enter = Confirm (on Undo, Enter stays Undo). Reduced motion: static art, Undo reads "Undo · 6". Firm profile: restrained (no sparks, spring easing). ar/en/he copy under `hosted.saveMoment`.
+- `PilotMilestones` waits while a moment is on screen (`useSaveMomentActive`). `SavedNotice`: a save that went through the moment (`SavedFlash.confirmed`) adds no "Saved" strip for a row in sight; the out-of-sight "Show" stays.
+- Analytics: `save_moment_closed` (contract 2.37.0: emitters + portal, `entry_point` `drawer`); `trackSaveMoment` in `portalAnalytics.ts`. An undone or refused entry is never counted as recorded.
+- Tests: `SaveMoment/__tests__` (held request, store/timers, component, keyboard, reduced motion), `__tests__/SaveMomentDrawers.test.tsx`, gating test in `PilotMilestones.test.tsx`, taxonomy pin. QA: feature `save-moment` in `qa/features/portal/expenses.yaml`, `qa/specs/portal/save-moment.spec.ts`; the shared fixture confirms the moment for every other spec (`qa/support/qa.ts`); MUT-338's expense and income icon specs now check the moment's tone.
+- Files: see the list above; `docs/analytics/events.json`, `scripts/validate_illustrations.mjs`, `src/lib/savedFlashStore.ts`.
+
 ## 2026-12-05 — Feature ladder: the next tip is the first unlocked feature not yet used (MUT-1229, epic MUT-1222, ADR-441, catalog 1.2.0) — TESTED (unit, light lane; stacked on MUT-1247)
 **Why:** MUT-611 picked a feature tip in fixed catalog order with no prerequisites between features. Behind `MOMENTS_ENGINE` (off: the old order, unchanged).
 - `moments/ladder.ts` (new, pure): `nextOnLadder(facts, ladder, used, among?)`, the prerequisite vocabulary (`entries`, `phoneEntries`, `periodsClosed`, `vatPeriodDueInDays`, `>=`/`<=`), `usedWhen` (`scan`, `bankTexts`, `portal`, `accountantAccess`, `widgets`), `ladderFromCatalog`, `resolveLadder` (env override).
