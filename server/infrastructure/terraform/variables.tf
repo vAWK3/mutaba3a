@@ -408,6 +408,13 @@ variable "bank_statements_enabled" {
   default     = false
 }
 
+# MUT-507: the invoice inbox (income_invoices.tf).
+variable "invoice_inbox_enabled" {
+  description = "MUT-507: the invoice inbox, invoices issued elsewhere read on the receipt-ocr service: INVOICE_INBOX=true on the API and the 5-minute invoice sweep (reads and cleanup). Needs server_ocr_enabled; false (default) = none of it, and the API gets INVOICE_INBOX=false."
+  type        = bool
+  default     = false
+}
+
 # MUT-1014: the receipt AI fallback (receipt_ai.tf).
 variable "receipt_ai_enabled" {
   description = "MUT-1014: the API may call Claude on Vertex AI (eu) to fill a receipt's date, total and vendor: enables aiplatform.googleapis.com, grants the API's service account roles/aiplatform.user, and sets RECEIPT_AI=true, VERTEX_PROJECT, VERTEX_LOCATION=eu, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API. Needs server_ocr_enabled; false (default) = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy lists the sub-processor (MUT-1008) and the models are enabled in Model Garden (docs/operations/before-release.md)."

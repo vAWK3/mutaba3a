@@ -816,6 +816,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-507: the invoice inbox (income_invoices.tf); INVOICE_INBOX=false until invoice_inbox_enabled.
+        dynamic "env" {
+          for_each = local.invoice_inbox_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
         # MUT-1014: the receipt AI fallback (receipt_ai.tf); RECEIPT_AI=false and nothing else until receipt_ai_enabled.
         dynamic "env" {
           for_each = local.ai_api_env

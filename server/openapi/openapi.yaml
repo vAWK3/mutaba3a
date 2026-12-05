@@ -7,7 +7,7 @@ info:
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SETUP_LINK_UNUSABLE, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1148,6 +1148,7 @@ components:
                 - PRINCIPAL_NOT_ACCEPTED
                 - READ_ONLY_PROFILE
                 - ROLE_NOT_PERMITTED
+                - PROFILE_KIND_NOT_ALLOWED
                 - PERIOD_CLOSED
                 - CROSS_SITE_REQUEST
                 - CHECK_FAILED
@@ -18609,6 +18610,512 @@ components:
           format: uuid
       required:
         - readId
+    StartIncomeInvoiceUploadsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              invoice:
+                $ref: "#/components/schemas/IncomeInvoice"
+              upload:
+                $ref: "#/components/schemas/SignedUpload"
+            required:
+              - invoice
+              - upload
+      required:
+        - items
+    IncomeInvoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/IncomeInvoiceStatus"
+        version:
+          type: integer
+          description: Send it in If-Match with PATCH.
+        filename:
+          type: string
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+        sizeBytes:
+          type: integer
+        uploadBatchId:
+          type: string
+          nullable: true
+          format: uuid
+        source:
+          type: string
+          enum:
+            - upload
+            - email
+        createdAt:
+          type: string
+          format: date-time
+        scanStatus:
+          $ref: "#/components/schemas/ScanStatus"
+        reading:
+          type: string
+          nullable: true
+          enum:
+            - pending
+            - done
+            - failed
+            - null
+          description: "pending: being read (keep polling). done: read. failed: could not be read (fill the fields in). null: not uploaded yet."
+        readFailReason:
+          type: string
+          nullable: true
+        fields:
+          $ref: "#/components/schemas/IncomeInvoiceFields"
+        editedFields:
+          type: array
+          items:
+            type: string
+          description: The fields the person corrected; the rest are as read.
+        issuer:
+          type: object
+          properties:
+            name:
+              type: string
+              nullable: true
+            registrationNo:
+              type: string
+              nullable: true
+          required:
+            - name
+            - registrationNo
+          description: Who issued it, as read.
+        billToYou:
+          type: boolean
+          description: "Issued to this business by someone else: a supplier’s bill, never income."
+        rateUnusual:
+          type: boolean
+          description: "The VAT rate read is neither 0 nor the standard rate: confirm it."
+        suggestion:
+          $ref: "#/components/schemas/IncomeInvoiceSuggestion"
+        dailyGroup:
+          type: string
+          nullable: true
+          description: "`daily:<date>:<currency>` for a To-review walk-in sale (no named client; a receipt, invoice-receipt or Z report), approved together as the day’s one entry. The list carries each group’s total."
+        outcome:
+          $ref: "#/components/schemas/IncomeInvoiceOutcome"
+        approvedAt:
+          type: string
+          nullable: true
+          format: date-time
+        discardedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - status
+        - version
+        - filename
+        - mimeType
+        - sizeBytes
+        - uploadBatchId
+        - source
+        - createdAt
+        - scanStatus
+        - reading
+        - readFailReason
+        - fields
+        - editedFields
+        - issuer
+        - billToYou
+        - rateUnusual
+        - suggestion
+        - dailyGroup
+        - outcome
+        - approvedAt
+        - discardedAt
+    IncomeInvoiceStatus:
+      type: string
+      enum:
+        - PENDING_UPLOAD
+        - TO_REVIEW
+        - APPROVED
+        - DISCARDED
+        - MOVED
+    IncomeInvoiceFields:
+      type: object
+      properties:
+        number:
+          type: string
+          nullable: true
+          maxLength: 40
+        documentDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        dueDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+        netMinor:
+          type: string
+          nullable: true
+          pattern: ^\d{1,18}$
+          description: Minor units of `currency`, a decimal string.
+        vatMinor:
+          type: string
+          nullable: true
+          pattern: ^\d{1,18}$
+          description: Minor units of `currency`, a decimal string.
+        grossMinor:
+          type: string
+          nullable: true
+          pattern: ^\d{1,18}$
+          description: Minor units of `currency`, a decimal string.
+        vatRateBasisPoints:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 10000
+        docType:
+          $ref: "#/components/schemas/IncomeInvoiceDocType"
+        billedToName:
+          type: string
+          nullable: true
+          maxLength: 200
+        billedToRegistrationNo:
+          type: string
+          nullable: true
+          maxLength: 20
+      required:
+        - number
+        - documentDate
+        - dueDate
+        - currency
+        - netMinor
+        - vatMinor
+        - grossMinor
+        - vatRateBasisPoints
+        - docType
+        - billedToName
+        - billedToRegistrationNo
+    IncomeInvoiceDocType:
+      type: string
+      nullable: true
+      enum:
+        - TAX_INVOICE
+        - INVOICE_RECEIPT
+        - RECEIPT
+        - CREDIT_NOTE
+        - DAILY_SUMMARY
+        - null
+    IncomeInvoiceSuggestion:
+      type: object
+      nullable: true
+      properties:
+        action:
+          type: string
+          enum:
+            - attach
+            - settle
+            - add
+            - daily
+            - credit
+            - duplicate
+            - move_to_receipts
+        candidates:
+          type: array
+          items:
+            type: object
+            properties:
+              entryKind:
+                type: string
+                enum:
+                  - OWED
+                  - RECEIVED
+              entryId:
+                type: string
+                format: uuid
+            required:
+              - entryKind
+              - entryId
+          maxItems: 5
+      required:
+        - action
+        - candidates
+    IncomeInvoiceOutcome:
+      type: object
+      nullable: true
+      properties:
+        action:
+          type: string
+          enum:
+            - attach
+            - settle
+            - add
+            - daily
+            - credit
+            - moved
+        receivableId:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        creditId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        receiptId:
+          type: string
+          format: uuid
+      required:
+        - action
+    StartIncomeInvoiceUploadsRequest:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              filename:
+                type: string
+                minLength: 1
+                maxLength: 200
+              mimeType:
+                $ref: "#/components/schemas/AttachmentMimeType"
+              sizeBytes:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+              sha256:
+                type: string
+                pattern: ^[0-9a-f]{64}$
+                description: "The file’s SHA-256, lowercase hex: the same file already on the profile is flagged, never refused."
+            required:
+              - filename
+              - mimeType
+              - sizeBytes
+              - sha256
+            additionalProperties: false
+          minItems: 1
+          maxItems: 50
+        uploadBatchId:
+          type: string
+          format: uuid
+      required:
+        - files
+      additionalProperties: false
+    CompleteIncomeInvoiceUploadsResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum:
+                  - ready
+                  - refused
+              reason:
+                type: string
+                nullable: true
+                enum:
+                  - PLAN_LIMIT
+                  - NOT_FOUND
+                  - UPLOAD_INCOMPLETE
+                  - UPLOAD_MISMATCH
+                  - null
+                description: "Why it was refused. PLAN_LIMIT: the month’s scans ran out partway (the item stays unfinished and is removed after a day). UPLOAD_INCOMPLETE / UPLOAD_MISMATCH: no object yet, or not the declared size or type."
+              duplicateOf:
+                type: string
+                nullable: true
+                format: uuid
+                description: The profile already holds the same file (the oldest such item); kept, flagged.
+              invoice:
+                allOf:
+                  - $ref: "#/components/schemas/IncomeInvoice"
+                  - nullable: true
+            required:
+              - id
+              - status
+              - reason
+              - duplicateOf
+              - invoice
+        limit:
+          allOf:
+            - $ref: "#/components/schemas/PlanLimitDetails"
+            - description: 'Present when an item was refused PLAN_LIMIT: the refusal’s details, with `gift: "available"` when the over-cap gift can still be taken.'
+      required:
+        - results
+    CompleteIncomeInvoiceUploadsRequest:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 50
+      required:
+        - ids
+      additionalProperties: false
+    IncomeInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeInvoice"
+        nextCursor:
+          type: string
+          nullable: true
+        dailyGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeInvoiceDailyGroup"
+          description: The totals of the daily groups this page’s items belong to.
+      required:
+        - items
+        - nextCursor
+        - dailyGroups
+    IncomeInvoiceDailyGroup:
+      type: object
+      properties:
+        key:
+          type: string
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        currency:
+          $ref: "#/components/schemas/Currency"
+        count:
+          type: integer
+        totalMinor:
+          type: string
+          pattern: ^\d{1,18}$
+          description: The sum of the group’s gross amounts, computed on the server over every To-review item of the group.
+        complete:
+          type: boolean
+          description: "False while an item of the group has no amount yet: the total is short."
+      required:
+        - key
+        - date
+        - currency
+        - count
+        - totalMinor
+        - complete
+    IncomeInvoiceCounts:
+      type: object
+      properties:
+        toReview:
+          type: integer
+        reading:
+          type: integer
+          description: Of those, still being read.
+      required:
+        - toReview
+        - reading
+    UpdateIncomeInvoiceRequest:
+      type: object
+      properties:
+        number:
+          type: string
+          nullable: true
+          maxLength: 40
+        documentDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        dueDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+        netMinor:
+          type: string
+          nullable: true
+          pattern: ^\d{1,18}$
+          description: Minor units of `currency`, a decimal string.
+        vatMinor:
+          type: string
+          nullable: true
+          pattern: ^\d{1,18}$
+          description: Minor units of `currency`, a decimal string.
+        grossMinor:
+          type: string
+          nullable: true
+          pattern: ^\d{1,18}$
+          description: Minor units of `currency`, a decimal string.
+        vatRateBasisPoints:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 10000
+        docType:
+          $ref: "#/components/schemas/IncomeInvoiceDocType"
+        billedToName:
+          type: string
+          nullable: true
+          maxLength: 200
+        billedToRegistrationNo:
+          type: string
+          nullable: true
+          maxLength: 20
+      additionalProperties: false
+    IncomeInvoiceReadJobResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - done
+            - failed
+            - skipped
+            - busy
+            - none
+            - retry
+            - swept
+        enqueued:
+          type: integer
+        failed:
+          type: integer
+        enqueueErrors:
+          type: integer
+        cleaned:
+          type: integer
+      required:
+        - status
+    IncomeInvoiceReadJobRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+        - invoiceId
     BusinessLookup:
       type: object
       properties:
@@ -46821,6 +47328,535 @@ paths:
               schema:
                 anyOf:
                   - $ref: "#/components/schemas/StatementReadJobResult"
+                  - $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/uploads:
+    post:
+      tags:
+        - Invoice inbox
+      summary: "Start uploading invoices issued elsewhere: each a To-review-to-be item and a signed PUT URL (MUT-507)"
+      description: 'Up to 50 files, each a PDF, JPEG or PNG of at most 10 MB. PUT each file’s bytes to its upload.url with upload.headers, then POST …/uploads/complete with the ids. Each finished file counts one scan: 409 PLAN_LIMIT (with `gift: "available"` when the over-cap gift can be taken) when the month’s scans can’t hold them all, and nothing is started. 429 past the per-person start budget, or when the profile holds 100 unfinished uploads (reason TOO_MANY_PENDING_UPLOADS); either leaves the Idempotency-Key free. A Business profile its owner or co-owner holds: 403 PROFILE_KIND_NOT_ALLOWED on a Personal profile or a firm.'
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartIncomeInvoiceUploadsRequest"
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartIncomeInvoiceUploadsResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: PLAN_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/uploads/complete:
+    post:
+      tags:
+        - Invoice inbox
+      summary: "Finish uploads: each uploaded file goes To review, counts one scan, and is read in the background (MUT-507)"
+      description: "Answers per id. `ready`: To review and being read (also for an id finished before: a retry never counts a second scan). `refused` with a reason: PLAN_LIMIT when the month’s scans ran out partway (`limit` carries the refusal’s details; the item stays unfinished and is removed after a day), UPLOAD_INCOMPLETE or UPLOAD_MISMATCH when no object matches what was declared yet, NOT_FOUND. The same file already on the profile is kept and flagged `duplicateOf`."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteIncomeInvoiceUploadsRequest"
+      responses:
+        "200":
+          description: Per id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompleteIncomeInvoiceUploadsResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices:
+    get:
+      tags:
+        - Invoice inbox
+      summary: "The inbox: one status, newest first, with the totals of the day groups on the page (MUT-507)"
+      description: To review by default. Each item carries its fields as the person sees them, whether it is still being read, the stored suggestion and, for a walk-in sale, its `dailyGroup`; `dailyGroups` totals each group over every To-review item.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+            description: Page size, 1–200.
+          required: false
+          description: Page size, 1–200.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            description: Opaque `nextCursor` from the previous page.
+          required: false
+          description: Opaque `nextCursor` from the previous page.
+          name: cursor
+          in: query
+        - schema:
+            type: string
+            enum:
+              - TO_REVIEW
+              - APPROVED
+              - DISCARDED
+              - MOVED
+            default: TO_REVIEW
+          required: false
+          name: status
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeInvoicePage"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/counts:
+    get:
+      tags:
+        - Invoice inbox
+      summary: How many invoices wait To review, and how many of them are still being read (MUT-507)
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeInvoiceCounts"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/{invoiceId}:
+    get:
+      tags:
+        - Invoice inbox
+      summary: One inbox item, its suggestion worked out again (MUT-507)
+      description: A To-review item that is read gets fresh candidates (the stored suggestion may be older than an entry added since). Nothing is written.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invoiceId
+          in: path
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeInvoice"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Invoice inbox
+      summary: Correct what was read (If-Match on `version`) (MUT-507)
+      description: Only the fields sent change (null clears one), laid over earlier corrections. A later read never overwrites them. 409 CONFLICT NOT_REVIEWABLE once the item is no longer To review.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invoiceId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIncomeInvoiceRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeInvoice"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/{invoiceId}/file:
+    get:
+      tags:
+        - Invoice inbox
+      summary: A short-lived signed URL for an inbox item’s file, once scanned clean (MUT-507)
+      description: 422 ATTACHMENT_NOT_READY (with `scanStatus`) until the file is checked; 404 once a discarded item’s file was removed. `disposition=inline` displays it.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invoiceId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - attachment
+              - inline
+            default: attachment
+            description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
+          required: false
+          description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
+          name: disposition
+          in: query
+      responses:
+        "200":
+          description: Signed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentDownload"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/{invoiceId}/discard:
+    post:
+      tags:
+        - Invoice inbox
+      summary: Discard an inbox item (MUT-507)
+      description: Discarded at once; its file is removed after 30 days. The scan it took stays counted. Discarding again answers the same. 409 CONFLICT NOT_REVIEWABLE once approved or moved.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: invoiceId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Discarded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeInvoice"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/income-invoices/read:
+    post:
+      tags:
+        - Invoice inbox
+      summary: Read one inbox item (Cloud Tasks), or sweep and clean up (Cloud Scheduler) (MUT-507)
+      description: "With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. Google OIDC only."
+      security:
+        - googleOidc: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncomeInvoiceReadJobRequest"
+      responses:
+        "200":
+          description: An end state, or the sweep ran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncomeInvoiceReadJobResult"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "retry: the OCR service timed out or is unavailable; or JOBS_NOT_CONFIGURED"
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/IncomeInvoiceReadJobResult"
                   - $ref: "#/components/schemas/ErrorEnvelope"
   /v1/business-lookup:
     get:

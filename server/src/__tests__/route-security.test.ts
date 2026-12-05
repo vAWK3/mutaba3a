@@ -94,6 +94,18 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo',
   'POST /v1/books-check/runs/{runId}/fix-all', 'POST /v1/books-check/fix-alls/{fixAllId}/undo'];
 
+/** MUT-507 (ADR-446 decision 2): the invoice inbox — a person's session or the phone's device session, never a key or Malafat. */
+const INCOME_INVOICE_OPERATIONS = [
+  'POST /v1/income-invoices/uploads',
+  'POST /v1/income-invoices/uploads/complete',
+  'GET /v1/income-invoices',
+  'GET /v1/income-invoices/counts',
+  'GET /v1/income-invoices/{invoiceId}',
+  'GET /v1/income-invoices/{invoiceId}/file',
+  'PATCH /v1/income-invoices/{invoiceId}',
+  'POST /v1/income-invoices/{invoiceId}/discard',
+];
+
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
 const BILL_OPERATIONS = [
@@ -491,6 +503,7 @@ const SESSION_OPERATIONS = [
   ...CONVERSION_OPERATIONS,
   ...BILL_OPERATIONS,
   ...BANK_STATEMENT_OPERATIONS,
+  ...INCOME_INVOICE_OPERATIONS,
   ...ISSUING_OPERATIONS,
   ...INBOX_OPERATIONS,
   ...PROFILE_OPERATIONS,
@@ -719,6 +732,8 @@ beforeAll(async () => {
     attachments: new MemoryAttachmentStorage(),
     receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
     bankStatements: { dispatcher: { enqueue: async () => undefined } },
+    // MUT-507: and the invoice inbox (INVOICE_INBOX), mounted the same way.
+    invoiceInbox: { dispatcher: { enqueue: async () => undefined } },
   });
   const doc = (await (await app.request('/openapi.json')).json()) as { paths: Record<string, Record<string, Loose>> };
   openapiDoc = doc;
@@ -881,7 +896,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -891,7 +906,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -902,9 +917,10 @@ describe('authenticate() enforces each declaration', () => {
   /**
    * Refusals about the person's standing, not the credential: MUT-710 (D10) the issuing gate asks for the second step
    * (routes-two-factor-gate.test.ts); MUT-765 the accountant's customer routes need the operator's approval
-   * (routes-accountant-claim.test.ts).
+   * (routes-accountant-claim.test.ts); MUT-507 the invoice inbox takes a business profile only, and this harness's
+   * profile is personal (routes-income-invoices.test.ts).
    */
-  const NOT_A_PRINCIPAL_REFUSAL = new Set(['TWO_FACTOR_SETUP_REQUIRED', 'ACCOUNTANT_NOT_APPROVED']);
+  const NOT_A_PRINCIPAL_REFUSAL = new Set(['TWO_FACTOR_SETUP_REQUIRED', 'ACCOUNTANT_NOT_APPROVED', 'PROFILE_KIND_NOT_ALLOWED']);
 
   it('a session is let through on every operation that declares it (no handler re-refuses it)', async () => {
     const refused: string[] = [];

@@ -29,6 +29,8 @@ const app = createApp({
   attachments: new MemoryAttachmentStorage(),
   receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
   bankStatements: { dispatcher: { enqueue: async () => undefined } },
+  // MUT-507: the invoice inbox mounts the same way, with its own queue.
+  invoiceInbox: { dispatcher: { enqueue: async () => undefined } },
 });
 
 const res = await app.request('/openapi.json');

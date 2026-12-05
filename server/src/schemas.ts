@@ -8457,3 +8457,149 @@ export const OperatorMomentSwitchRequestSchema = z.object({ enabled: z.boolean()
 export const OperatorMomentSwitchResponseSchema = z
   .object({ id: z.string(), enabled: z.boolean(), changed: z.boolean(), updatedBy: z.string(), updatedAt: z.string().datetime() })
   .openapi('OperatorMomentSwitchResponse');
+
+// ---- MUT-507 (epic MUT-1294, ADR-446): the invoice inbox ------------------------------------------------------------
+
+const IncomeInvoiceMinorSchema = z.string().regex(/^\d{1,18}$/).openapi({ description: 'Minor units of `currency`, a decimal string.' });
+export const IncomeInvoiceDocTypeSchema = z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).openapi('IncomeInvoiceDocType');
+export const IncomeInvoiceStatusSchema = z.enum(['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']).openapi('IncomeInvoiceStatus');
+
+/** The fields as the person sees them: each the person's correction when they made one, otherwise what was read. */
+export const IncomeInvoiceFieldsSchema = z
+  .object({
+    number: z.string().max(40).nullable(),
+    documentDate: IsoDateSchema.nullable(),
+    dueDate: IsoDateSchema.nullable(),
+    currency: CurrencySchema.nullable(),
+    netMinor: IncomeInvoiceMinorSchema.nullable(),
+    vatMinor: IncomeInvoiceMinorSchema.nullable(),
+    grossMinor: IncomeInvoiceMinorSchema.nullable(),
+    vatRateBasisPoints: z.number().int().min(0).max(10_000).nullable(),
+    docType: IncomeInvoiceDocTypeSchema.nullable(),
+    billedToName: z.string().max(200).nullable(),
+    billedToRegistrationNo: z.string().max(20).nullable(),
+  })
+  .openapi('IncomeInvoiceFields');
+
+/** PATCH /v1/income-invoices/{id}: only the fields sent change; null clears one. Laid over the earlier corrections. */
+export const UpdateIncomeInvoiceRequestSchema = IncomeInvoiceFieldsSchema.partial().strict().openapi('UpdateIncomeInvoiceRequest');
+
+export const IncomeInvoiceSuggestionSchema = z
+  .object({
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'duplicate', 'move_to_receipts']),
+    candidates: z.array(z.object({ entryKind: z.enum(['OWED', 'RECEIVED']), entryId: uuid })).max(5),
+  })
+  .openapi('IncomeInvoiceSuggestion');
+
+export const IncomeInvoiceOutcomeSchema = z
+  .object({
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'moved']),
+    receivableId: uuid.optional(),
+    paymentId: uuid.optional(),
+    creditId: uuid.optional(),
+    customerId: uuid.optional(),
+    receiptId: uuid.optional(),
+  })
+  .openapi('IncomeInvoiceOutcome');
+
+export const IncomeInvoiceSchema = z
+  .object({
+    id: uuid,
+    status: IncomeInvoiceStatusSchema,
+    version: z.number().int().openapi({ description: 'Send it in If-Match with PATCH.' }),
+    filename: z.string(),
+    mimeType: AttachmentMimeTypeSchema,
+    sizeBytes: z.number().int(),
+    uploadBatchId: uuid.nullable(),
+    source: z.enum(['upload', 'email']),
+    createdAt: z.string().datetime(),
+    scanStatus: ScanStatusSchema,
+    reading: z.enum(['pending', 'done', 'failed']).nullable().openapi({ description: 'pending: being read (keep polling). done: read. failed: could not be read (fill the fields in). null: not uploaded yet.' }),
+    readFailReason: z.string().nullable(),
+    fields: IncomeInvoiceFieldsSchema,
+    editedFields: z.array(z.string()).openapi({ description: 'The fields the person corrected; the rest are as read.' }),
+    issuer: z.object({ name: z.string().nullable(), registrationNo: z.string().nullable() }).openapi({ description: 'Who issued it, as read.' }),
+    billToYou: z.boolean().openapi({ description: 'Issued to this business by someone else: a supplier’s bill, never income.' }),
+    rateUnusual: z.boolean().openapi({ description: 'The VAT rate read is neither 0 nor the standard rate: confirm it.' }),
+    suggestion: IncomeInvoiceSuggestionSchema.nullable(),
+    dailyGroup: z.string().nullable().openapi({ description: '`daily:<date>:<currency>` for a To-review walk-in sale (no named client; a receipt, invoice-receipt or Z report), approved together as the day’s one entry. The list carries each group’s total.' }),
+    outcome: IncomeInvoiceOutcomeSchema.nullable(),
+    approvedAt: z.string().datetime().nullable(),
+    discardedAt: z.string().datetime().nullable(),
+  })
+  .openapi('IncomeInvoice');
+
+export const IncomeInvoiceDailyGroupSchema = z
+  .object({
+    key: z.string(),
+    date: IsoDateSchema,
+    currency: CurrencySchema,
+    count: z.number().int(),
+    totalMinor: IncomeInvoiceMinorSchema.openapi({ description: 'The sum of the group’s gross amounts, computed on the server over every To-review item of the group.' }),
+    complete: z.boolean().openapi({ description: 'False while an item of the group has no amount yet: the total is short.' }),
+  })
+  .openapi('IncomeInvoiceDailyGroup');
+
+export const ListIncomeInvoicesQuerySchema = z.object({
+  ...pageQuery,
+  status: z.enum(['TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']).default('TO_REVIEW'),
+});
+export const IncomeInvoicePageSchema = z
+  .object({
+    items: z.array(IncomeInvoiceSchema),
+    nextCursor: z.string().nullable(),
+    dailyGroups: z.array(IncomeInvoiceDailyGroupSchema).openapi({ description: 'The totals of the daily groups this page’s items belong to.' }),
+  })
+  .openapi('IncomeInvoicePage');
+export const IncomeInvoiceCountsSchema = z.object({ toReview: z.number().int(), reading: z.number().int().openapi({ description: 'Of those, still being read.' }) }).openapi('IncomeInvoiceCounts');
+export const IncomeInvoiceIdParamSchema = z.object({ invoiceId: uuid.openapi({ param: { name: 'invoiceId', in: 'path' } }) });
+
+export const StartIncomeInvoiceUploadsRequestSchema = z
+  .object({
+    files: z
+      .array(
+        z
+          .object({
+            filename: z.string().min(1).max(200),
+            mimeType: AttachmentMimeTypeSchema,
+            sizeBytes: z.number().int().positive(),
+            sha256: z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'The file’s SHA-256, lowercase hex: the same file already on the profile is flagged, never refused.' }),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50),
+    uploadBatchId: uuid.optional(),
+  })
+  .strict()
+  .openapi('StartIncomeInvoiceUploadsRequest');
+export const StartIncomeInvoiceUploadsResponseSchema = z
+  .object({ items: z.array(z.object({ invoice: IncomeInvoiceSchema, upload: SignedUploadSchema })) })
+  .openapi('StartIncomeInvoiceUploadsResponse');
+
+export const CompleteIncomeInvoiceUploadsRequestSchema = z.object({ ids: z.array(uuid).min(1).max(50) }).strict().openapi('CompleteIncomeInvoiceUploadsRequest');
+export const CompleteIncomeInvoiceUploadsResponseSchema = z
+  .object({
+    results: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['ready', 'refused']),
+        reason: z.enum(['PLAN_LIMIT', 'NOT_FOUND', 'UPLOAD_INCOMPLETE', 'UPLOAD_MISMATCH']).nullable().openapi({ description: 'Why it was refused. PLAN_LIMIT: the month’s scans ran out partway (the item stays unfinished and is removed after a day). UPLOAD_INCOMPLETE / UPLOAD_MISMATCH: no object yet, or not the declared size or type.' }),
+        duplicateOf: uuid.nullable().openapi({ description: 'The profile already holds the same file (the oldest such item); kept, flagged.' }),
+        invoice: IncomeInvoiceSchema.nullable(),
+      }),
+    ),
+    limit: PlanLimitDetailsSchema.optional().openapi({ description: 'Present when an item was refused PLAN_LIMIT: the refusal’s details, with `gift: "available"` when the over-cap gift can still be taken.' }),
+  })
+  .openapi('CompleteIncomeInvoiceUploadsResponse');
+
+export const IncomeInvoiceReadJobRequestSchema = z.object({ invoiceId: uuid }).openapi('IncomeInvoiceReadJobRequest');
+export const IncomeInvoiceReadJobResultSchema = z
+  .object({
+    status: z.enum(['done', 'failed', 'skipped', 'busy', 'none', 'retry', 'swept']),
+    enqueued: z.number().int().optional(),
+    failed: z.number().int().optional(),
+    enqueueErrors: z.number().int().optional(),
+    cleaned: z.number().int().optional(),
+  })
+  .openapi('IncomeInvoiceReadJobResult');
