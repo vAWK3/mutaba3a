@@ -196,7 +196,7 @@ Audit:
 4. Matching and suggestion.
 5. Approve: attach, settle, add, paid, credit, daily, duplicate; MUT-647 routes opened to the inbox gate; statement tags.
 6. Move to receipts; AI fallback generalised.
-7. OpenAPI `1.304.0-mut507`, `hosted:types`, docs (CHANGELOG, SYSTEM_OVERVIEW, DECISIONS, TEST_PLAN), Jira.
+7. OpenAPI `1.305.0-mut507`, `hosted:types`, docs (CHANGELOG, SYSTEM_OVERVIEW, DECISIONS, TEST_PLAN), Jira.
 
 ## Changes to the ticket (to note on MUT-507)
 
@@ -228,7 +228,7 @@ Commits on `feature/mut-1294-invoices-elsewhere`:
 - `a7f149a17` slice 3: uploads, read job, routes, Terraform.
 - `af29d715c` slice 5: approve and move-to-receipts.
 - `d8312d34e` slice 6: the AI fallback on a shared phase.
-- `958e80505` slice 7: job `phase: 'ai'`, AI sweep index, API 1.304.0-mut507.
+- `958e80505` slice 7: job `phase: 'ai'`, AI sweep index, API 1.305.0-mut507.
 - The docs commit that follows this section.
 
 Deviations from the plan:

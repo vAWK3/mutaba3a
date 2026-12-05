@@ -10,6 +10,8 @@ export interface MomentRequest {
   /** Portal-surface moments this page cannot draw now. */
   exclude: readonly string[];
   entry: 'app' | 'deeplink';
+  /** The profile the page is under, for a profile-scoped moment (MUT-609); absent on a page outside any profile. */
+  profileId?: string | null;
 }
 
 /**
@@ -18,7 +20,7 @@ export interface MomentRequest {
  */
 export function momentQuery(slot: MomentSlot, request: MomentRequest) {
   return {
-    queryKey: ['moment', slot, request.entry, request.candidates.join(','), request.exclude.join(',')] as const,
+    queryKey: ['moment', slot, request.entry, request.candidates.join(','), request.exclude.join(','), request.profileId ?? ''] as const,
     queryFn: ({ signal }: { signal?: AbortSignal }) => api.nextMoment({ slot, ...request }, signal),
     staleTime: Infinity,
     gcTime: 60_000,

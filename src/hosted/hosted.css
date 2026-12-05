@@ -1855,6 +1855,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-sharing-back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; font-size: var(--text-label); }
 [dir="rtl"] .hp-sharing-back-arrow { display: inline-block; transform: scaleX(-1); }
 .hp-sharing-title { margin: 0 0 var(--space-1); font-size: var(--text-headline); overflow-wrap: anywhere; }
+/* MUT-609: the one quiet row left by "I don't have an accountant". */
+.hp-sharing-have-one { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
+.hp-sharing-have-one .hp-link-button { min-block-size: 44px; }
 .hp-sharing-note { margin: 0 0 var(--space-6); color: var(--muted); }
 .hp-sharing-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: start; }
 .hp-sharing-columns--one { grid-template-columns: minmax(0, 1fr); }

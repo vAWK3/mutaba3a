@@ -14,7 +14,7 @@ Plan: `.claude/designs/mut-507-invoice-inbox.md`. Node 22. Server tests: `cd ser
 | `__tests__/routes-income-invoices.test.ts` (20) | Uploads and complete, duplicates, scan cap with the gift, who may use it, corrections never overwritten, list and counts, file, discard, cleanup, the job route (OIDC, one item, `phase: 'ai'`, a bad phase 422). |
 | `__tests__/routes-income-invoices-approve.test.ts` (21) | Each approve action, daily totals, batches, duplicates, money rules, `ISSUED_HERE` (`HAS_DOCUMENT` is a second-line guard real data doesn't reach: issuing from an entry marks it ISSUED_DOCUMENT first), retries and concurrency, move-to-receipts, MUT-647's routes with the inbox on. |
 | `repositories/__tests__/store-contract-income-invoices*.ts` with memory and Prisma runners | The store behaves the same on both: uploads, read claim and sweep, AI claim and sweep, approvals; on Postgres, the partial indexes (`income_invoices_read_pending_idx`, `income_invoices_ai_read_pending_idx`, the number and tax-id indexes) and the narrowed one-live index. |
-| `__tests__/route-security.test.ts`, `writability-routes.test.ts`, and the version-pinned route tests | Session-only, writability, route lists, and API 1.304.0-mut507. |
+| `__tests__/route-security.test.ts`, `writability-routes.test.ts`, and the version-pinned route tests | Session-only, writability, route lists, and API 1.305.0-mut507. |
 
 ## Acceptance criteria
 

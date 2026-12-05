@@ -8789,3 +8789,5 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 **Consequences:** before the AI fallback runs on invoices, Basel decides whether a new consent version is needed: the opt-in and privacy wording cover receipts only, and an invoice names the business's clients (`docs/operations/before-release.md`). Release QA for these flows is recorded with MUT-509 (portal) and MUT-510 (phone).
 
+## MUT-609: the invite offer is a discovery moment the server decides (2026-12-05)
+`ask.invite_accountant` moves from `commercial` (client-named) to `discovery` (catalog 1.5.0): it takes the Tips level and the discovery spacing like a tip, and the server detects it (`inviteAccountantEligible`). It keeps no "Fewer like this" (its I don't have an accountant is the way out; planner comment 2026-12-04). `inviteAccountant` gets `ignoredSpendsShow`: an unanswered close spends one of the 3 offers (hide 30 days) instead of the generic 3-day hide. Overrides the catalog's earlier class for this id; ADR-441's class order is unchanged.

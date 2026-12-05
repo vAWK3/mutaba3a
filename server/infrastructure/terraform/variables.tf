@@ -723,6 +723,24 @@ variable "daily_checkin" {
   default     = false
 }
 
+variable "moments_engine" {
+  description = "MUT-1222 (ADR-441, ADR-442): sets MOMENTS_ENGINE=true: the moments arbiter (GET /v1/me/moments/next, the push plan, the ledger and its budget) decides what the portal and the phone show, replacing the legacy per-feature prompts and the reminder caps. false (default) = the legacy routes run and the ledger still fills from them. Turn on when the portal and phone releases that carry the moments are live; Basel decides at the release. The holdout's salt (MOMENTS_HOLDOUT_SALT) is generated in moments.tf and is always set."
+  type        = bool
+  default     = false
+}
+
+variable "moments_learning" {
+  description = "MUT-1230 (ADR-445): sets MOMENTS_LEARNING=true: the nightly job (POST /jobs/v1/moments/learn, 04:40 Jerusalem) learns each person's rhythm and moments multiplier and the arbiter applies them. Needs moments_engine and the MUT-1230 migration applied. false (default) = the job answers 200 enabled:false and writes nothing, and a stored profile is ignored (multiplier 1). The privacy policy wording (MUT-1234) is approved; Basel decides at the release."
+  type        = bool
+  default     = false
+}
+
+variable "product_news_mail" {
+  description = "MUT-1233 (ADR-446): sets PRODUCT_NEWS_MAIL=true: the operator's Send on Operator > Product news mails an approved month's issue to everyone who has not opted out (POST /jobs/v1/product-news/send). Needs the MUT-1233 migration applied and the privacy policy (MUT-1234) live. false (default) = the job answers 200 skipped and sends nothing. Each month's draft still needs Basel's approval. Basel decides at the release."
+  type        = bool
+  default     = false
+}
+
 variable "email_receipts" {
   description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, the Email Routing rule and the MX/SPF of the receipts domain (receipts@mtb3a.cloud, MUT-1257; never the apex domain's, which are Microsoft 365's) are live (docs/operations/before-release.md, MUT-1080)."
   type        = bool

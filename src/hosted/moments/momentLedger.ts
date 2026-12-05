@@ -33,6 +33,8 @@ function eventOf(chosen: ChosenMoment, kind: EventInput['kind'], extra: { answer
     kind,
     channel: 'portal',
     at: new Date().toISOString(),
+    // A profile ask (MUT-609's offer) names its profile, which the server needs to apply the answer to the right one.
+    ...(chosen.moment.payload?.profileId ? { profileId: chosen.moment.payload.profileId } : {}),
     ...(extra.answer ? { answer: extra.answer } : {}),
     meta: { slot: chosen.slot, ...(extra.reason ? { reason: extra.reason } : {}) },
   };

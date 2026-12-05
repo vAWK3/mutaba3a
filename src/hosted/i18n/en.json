@@ -3305,6 +3305,7 @@
       "title": "Sharing {profile}",
       "back": "Profiles",
       "entryRow": "Share with your accountant",
+      "haveOne": "Have an accountant now?",
       "guide": "How to invite",
       "manageRow": "Sharing",
       "accountants": {
@@ -5433,6 +5434,12 @@
       "invoicing": {
         "title": "Issue your first invoice",
         "body": "Invoicing is set up and ready"
+      },
+      "inviteAccountant": {
+        "title": "Let your accountant see {period}",
+        "titlePlain": "Let your accountant see your records",
+        "invite": "Invite",
+        "noAccountant": "I don’t have an accountant"
       },
       "fewerLikeThis": "Fewer like this",
       "fewerDone": "Fewer like this from now on",

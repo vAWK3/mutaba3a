@@ -3058,3 +3058,5 @@ A table of issues keyed by month with a DRAFT, APPROVED, SENT lifecycle, each tr
 ### Pattern: a batch answers per item (MUT-507, ADR-448 decision 13; as `POST /v1/documents-due/issue`)
 A request that acts on many items answers 200 with `results: [{id, status, reason?, ...}]`, in request order. Each item is its own transaction and starts with a conditional claim, so two requests cannot do one item twice and a replay answers finished items with their stored outcome. The idempotency key is derived per item from the batch key. A refusal never fails the batch.
 
+## A moment with a server detector (MUT-609)
+A catalog `prompt` moment without `needsCandidate` is decided by the server: ADR-383 says whether it is due, and a pure detector in `eligibility.ts` (`PROMPT_DETECTORS`, keyed by prompt key) says whether now is the time, from facts a loader reads (`invite-accountant-facts.ts`: counts, periods, grants, audit rows; never an amount or a name). The client never names it; it only asks with the profile it is under. A tip-shaped card that is not a tip draws in `TipFrame` (offers/…).

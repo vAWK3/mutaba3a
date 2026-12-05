@@ -961,6 +961,24 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1222 (moments.tf): the moments engine, learning and the product-news mail; each off = its routes and jobs do nothing.
+        dynamic "env" {
+          for_each = local.moments_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1232: the holdout's salt, generated once (moments.tf); never changes.
+        env {
+          name = "MOMENTS_HOLDOUT_SALT"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.moments_holdout_salt.secret_id
+              version = "latest"
+            }
+          }
+        }
         # MUT-1080 (ADR-390): receipts by email (email_receipts.tf); off = /v1/receipt-email answers 404, the webhook 503.
         dynamic "env" {
           for_each = local.email_receipts_env
@@ -1287,6 +1305,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_payroll_pii_key,
     google_secret_manager_secret_version.inbound_hmac_secret,
     google_secret_manager_secret_iam_member.api_reads_inbound_hmac_secret,
+    google_secret_manager_secret_version.moments_holdout_salt,
+    google_secret_manager_secret_iam_member.api_reads_moments_holdout_salt,
     google_secret_manager_secret_iam_member.api_reads_database_url,
     google_secret_manager_secret_iam_member.api_reads_admin_token,
     google_secret_manager_secret_iam_member.api_reads_session_pepper,
