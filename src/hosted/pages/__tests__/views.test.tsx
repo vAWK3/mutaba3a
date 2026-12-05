@@ -454,6 +454,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
     await user.click(within(dialog).getByLabelText('Client'));
     await user.click(await screen.findByText('Al-Quds Bakery', { selector: '[role="option"] *, [role="option"]' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save income' }));
+    await user.click(await screen.findByTestId('save-moment-confirm'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(rowsOf(screen.getByRole('table', { name: 'Owed' }))).toHaveLength(3));
     expect(api.calls.find((c) => c.method === 'POST')!.body).toMatchObject({ kind: 'owed', amount: '300.00', customerId: C1 });
@@ -484,6 +485,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Amount'), '250');
     await user.click(within(dialog).getByRole('button', { name: 'Save income' }));
+    await user.click(await screen.findByTestId('save-moment-confirm'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(screen.queryByText('No payments recorded on this profile yet')).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Add income' }));

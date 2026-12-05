@@ -147,6 +147,7 @@ describe('ExpensesList: receipts on a new expense (MUT-491)', () => {
     const input = document.querySelector('.drawer input[type="file"]') as HTMLInputElement;
     await user.upload(input, [new File(['%PDF'], 'taxi.pdf', { type: 'application/pdf' }), new File(['%PDF'], 'hotel.pdf', { type: 'application/pdf' })]);
     await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(await screen.findByTestId('save-moment-confirm'));
 
     expect(await screen.findByText("Couldn't upload the receipt. Try again.")).toBeInTheDocument();
     await waitFor(() => expect(locationOf(router)).toContain('expense=e1'));
