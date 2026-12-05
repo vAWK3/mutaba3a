@@ -73,7 +73,11 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
   });
 
   await step('Open a product-news mail sample: the advertisement label, the sender line, an unsubscribe link, no action button', async () => {
-    // MUT-1233: the same frame carries the monthly product news. The signup above made this address; the job reaches it.
+    // MUT-1233: the same frame carries the monthly product news. Signing up only issued a setup link; the person (a recipient: ACTIVE) exists once /setup is finished, so finish it on the password screen the step above ends on, then the job reaches the address.
+    await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
+    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
+    await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
+    await skipSetupPasskey(page, 'ar');
     const month = newsMonth();
     seedApprovedNews(month, { ar: 'قراءة الإيصالات تلقائيًا', en: 'Receipts read themselves' }, { ar: '## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.', en: '## This month\n\nPhotograph a receipt and the details fill in.' });
     const run = await runNewsJob(month);
