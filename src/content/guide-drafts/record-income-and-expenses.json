@@ -1,0 +1,30 @@
+{
+  "id": "record-income-and-expenses",
+  "surfaces": ["portal", "phone", "web"],
+  "title": { "ar": "تسجيل الدخل والمصروفات", "en": "Record income and expenses" },
+  "lead": { "ar": "سجّل ما دخل وما خرج. لكل قيد مبلغ وعملة وتاريخ.", "en": "Log money that came in and money that went out. Each entry has an amount, a currency and a date." },
+  "hero": "guide-record-hero",
+  "steps": [
+    {
+      "text": { "ar": "افتح شاشة التسجيل واختر «مصروف» أو «دخل».", "en": "Open Capture and choose Expense or Income." },
+      "scene": "guide-record-1"
+    },
+    {
+      "text": { "ar": "اكتب المبلغ على لوحة الأرقام. اسحب لتغيير العملة.", "en": "Type the amount on the keypad. Swipe to change the currency." },
+      "scene": "guide-record-2"
+    },
+    {
+      "text": { "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى عميل.", "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client." },
+      "scene": "guide-record-3"
+    },
+    {
+      "text": { "ar": "اضغط «حفظ». لإضافة تاريخ أو ملاحظة أو إيصال املأ «تودّ إضافة شيء؟» ثم احفظ.", "en": "Press Save. To add a date, note or receipt, fill Anything to add? and save again." },
+      "scene": "guide-record-4"
+    }
+  ],
+  "note": { "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل».", "en": "On the web: Spent, then Record expense, or Received, then + Add income." },
+  "ifStuck": {
+    "ar": "الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. استخدم «مستحق» لدفعة قادمة. وإن ظهرت «تراجع» فاضغطها خلال ثوانٍ لإلغاء الحفظ.",
+    "en": "Received income takes today's date or an earlier one. Use Owed for a payment still to come. Press Undo within a few seconds to take back a save."
+  }
+}
