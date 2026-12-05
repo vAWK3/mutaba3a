@@ -16,7 +16,7 @@ function refusedKindOf(organization: Organization): RefusedProfileKind | null {
 }
 
 /**
- * MUT-507 (ADR-446 decision 2): the invoice inbox's gate, not the invoicing one (a business that issues elsewhere has
+ * MUT-507 (ADR-448 decision 2): the invoice inbox's gate, not the invoicing one (a business that issues elsewhere has
  * no reason to turn MTB3A invoicing on). The selected profile is a Business profile (not a Personal one, not a firm,
  * not one Malafat syncs: 403 PROFILE_KIND_NOT_ALLOWED), the caller owns or co-owns it (403 READ_ONLY_PROFILE NOT_OWNER;
  * an accountant's grant is read-only), and a write also needs `payments:write` on it (`writeRefusal`). Returns the

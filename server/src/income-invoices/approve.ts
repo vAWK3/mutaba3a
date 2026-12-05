@@ -31,7 +31,7 @@ import { dailyGroupOf, effectiveFieldsOf, mergedEdits, rateUnusualOf, type Edite
 import { foldName } from './match.js';
 
 /**
- * MUT-507 slice 5 (ADR-446, plan: Approve): an inbox item, or a day's walk-in sales, made into income. Everything the
+ * MUT-507 slice 5 (ADR-448, plan: Approve): an inbox item, or a day's walk-in sales, made into income. Everything the
  * approval decides from what the document says (the amounts and their VAT, the dates, the client, the duplicate
  * number) is worked out here, before the store's one transaction re-checks the entry under its lock and writes it.
  * A refusal is per item (or per daily total): the batch goes on.
@@ -169,7 +169,7 @@ function grossOf(f: EffectiveFields): bigint {
 }
 
 /**
- * ADR-446 decision 5: the net, VAT and rate the document states. Neither net nor VAT read: no VAT. One of them: the
+ * ADR-448 decision 5: the net, VAT and rate the document states. Neither net nor VAT read: no VAT. One of them: the
  * other from the gross. Net + VAT must be the gross (AMOUNTS_DONT_ADD_UP). The rate is the one stated, else worked out
  * from net and VAT. A rate the reader flagged unusual (decision 10) is taken only once the person set it, or the VAT is 0.
  */

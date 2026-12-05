@@ -48,7 +48,7 @@ import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 
 /**
- * MUT-507 (epic MUT-1294, ADR-446): the invoice inbox. A business that issues invoices in its own POS or ERP keeps a
+ * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox. A business that issues invoices in its own POS or ERP keeps a
  * copy of each here; each waits To review, is read in the background, and becomes income only when a person approves it
  * (POST …/approve, slice 5).
  *

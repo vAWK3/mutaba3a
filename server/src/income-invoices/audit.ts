@@ -1,5 +1,5 @@
 /**
- * MUT-507 (ADR-446): the invoice inbox's audit actions (entity type `income_invoice`). A person's own review of their
+ * MUT-507 (ADR-448): the invoice inbox's audit actions (entity type `income_invoice`). A person's own review of their
  * documents, never Malafat's financial history: routes/audit.ts lists them in SESSION_ONLY_ACTIONS. Ids, field names
  * and counts only in their metadata, never what a document says.
  */

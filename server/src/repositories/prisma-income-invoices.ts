@@ -23,7 +23,7 @@ import type {
 } from './ports.js';
 
 /**
- * MUT-507 (epic MUT-1294, ADR-446): the invoice inbox on Postgres. Every state change is one conditional UPDATE
+ * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox on Postgres. Every state change is one conditional UPDATE
  * (Postgres re-checks the WHERE on the locked row), so two tabs, two readers or a reader and a person never both win.
  * The Tx-level helpers at the bottom are what approval's per-item transactions (slice 5) compose.
  */

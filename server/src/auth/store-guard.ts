@@ -1044,7 +1044,7 @@ export const STORE_ACCESS: StoreAccess = {
     listPendingForSweep: 'operator',
     listExpired: 'operator',
   },
-  // MUT-507 (epic MUT-1294, ADR-446): the invoice inbox is income, so the payments domain. Only the owner's door reaches
+  // MUT-507 (epic MUT-1294, ADR-448): the invoice inbox is income, so the payments domain. Only the owner's door reaches
   // it (the routes check it); the read job, its stored suggestion and the cleanup sweep act for no principal.
   incomeInvoices: {
     startUploads: { write: 'payments' },

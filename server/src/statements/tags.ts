@@ -41,7 +41,7 @@ export const NO_TAGS: StatementLineTags = { documents: [], due: null };
 
 const issuedTag = (d: IssuedDocumentRecord): StatementDocumentTag => ({ id: d.id, source: 'ISSUED', docType: d.docType, number: String(d.number) });
 /**
- * MUT-507 (ADR-446 decision 6): a document issued elsewhere by its own type; a link from before (no type) by its entry
+ * MUT-507 (ADR-448 decision 6): a document issued elsewhere by its own type; a link from before (no type) by its entry
  * kind, as MUT-647 read it (an Owed's a tax invoice, a Received's an invoice-receipt). A Z report is a receipt here.
  */
 function externalDocTypeOf(e: ExternalInvoiceRecord): IssuedDocType {

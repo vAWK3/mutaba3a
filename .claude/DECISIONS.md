@@ -8755,7 +8755,7 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ## ADR-448: The Invoice Inbox: Invoices Issued Elsewhere Become Income Only When a Person Approves Them (MUT-507, epic MUT-1294; amends ADR-267 and ADR-371)
 
-**Date:** 2026-12-05. **Status:** Accepted (approved by Basel 2026-12-05; dark behind `INVOICE_INBOX`). **Number:** the plan and the code comments call this ADR-446, its number while it was built; ADR-446 is the product-news email, so this is 448, the next free one. Code and tests that say "ADR-446 decision N" mean this ADR's decision N. **Amends:** ADR-267 decision 1 (one live link per entry becomes: one whole link, or several `part` links) and the MUT-647 list, file and remove gate (now also open to the inbox gate); ADR-371 (the AI fallback becomes a shared phase).
+**Date:** 2026-12-05. **Status:** Accepted (approved by Basel 2026-12-05; dark behind `INVOICE_INBOX`). **Amends:** ADR-267 decision 1 (one live link per entry becomes: one whole link, or several `part` links) and the MUT-647 list, file and remove gate (now also open to the inbox gate); ADR-371 (the AI fallback becomes a shared phase).
 
 **Decisions (as built):**
 1. **A table of its own, `income_invoices`.** `external_invoices` stays the link between a document and an entry. Approval writes that link, so documents-due, the issue gate (409 `EXTERNAL_INVOICE_ATTACHED`) and the needs-invoice list keep working.

@@ -3312,7 +3312,7 @@ model ExternalInvoice {
   createdByUserId String    @db.Uuid
   createdAt       DateTime  @default(now())
   removedAt       DateTime?
-  /// MUT-507 (ADR-446): one of several originals behind one entry (a day's walk-in receipts). The one-live-per-entry
+  /// MUT-507 (ADR-448): one of several originals behind one entry (a day's walk-in receipts). The one-live-per-entry
   /// partial unique index covers part = false only (raw SQL).
   part            Boolean   @default(false)
   /// MUT-507: what the document is (TAX_INVOICE | INVOICE_RECEIPT | RECEIPT | CREDIT_NOTE | DAILY_SUMMARY, closed in
@@ -4346,7 +4346,7 @@ model BooksCheckFixAll {
   @@map("books_check_fix_alls")
 }
 
-/// MUT-507 (epic MUT-1294, ADR-446): a copy of an invoice the business issued in its own POS/ERP, waiting as To review
+/// MUT-507 (epic MUT-1294, ADR-448): a copy of an invoice the business issued in its own POS/ERP, waiting as To review
 /// until a person approves it into income. Its file is stored once, under `attachmentId` (minted at upload); the
 /// `attachments` row with that id is created only at approval. Statuses, read states, doc types and the source are
 /// closed in code (VARCHAR). The partial index on (readStatus, readLeaseUntil) WHERE PENDING is raw SQL in the migration.
@@ -4424,7 +4424,7 @@ model IncomeInvoice {
   @@map("income_invoices")
 }
 
-/// MUT-507 slice 5 (ADR-446 decision 7): the profile's walk-in client «زبائن نقديون», under which a day's walk-in sales
+/// MUT-507 slice 5 (ADR-448 decision 7): the profile's walk-in client «زبائن نقديون», under which a day's walk-in sales
 /// become one paid Owed. Created with the first daily total, under the organization's row lock; the row is the marker,
 /// so the person may rename the client and the next day's total still finds it.
 model WalkInCustomer {

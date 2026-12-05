@@ -71,7 +71,7 @@ export interface PortalRouteDependencies {
   /** MUT-483: where a route writes its operational line (`summaries.period`); absent in the portal's signed-out mode. */
   logger?: Logger;
   /**
-   * MUT-507 (ADR-446 decision 1): MUT-647's list, file and remove also pass where the invoice inbox's gate does, so a
+   * MUT-507 (ADR-448 decision 1): MUT-647's list, file and remove also pass where the invoice inbox's gate does, so a
    * business that issues elsewhere sees what its approvals linked. Hosted only, set where the inbox is mounted.
    */
   issuedElsewhereLinks?: boolean;

@@ -8866,7 +8866,7 @@ function toReceiptAiState(row: { receiptAiConsentAt: Date | null; receiptAiConse
   return { consentAt: row.receiptAiConsentAt, consentVersion: row.receiptAiConsentVersion, offerDismissedVersion: row.receiptAiOfferDismissedVersion, backfilledAt: row.receiptAiBackfilledAt };
 }
 
-// ---- MUT-507 slice 5 (epic MUT-1294, ADR-446): approving inbox items into income (ports.ts `incomeInvoiceApprovals`) ----
+// ---- MUT-507 slice 5 (epic MUT-1294, ADR-448): approving inbox items into income (ports.ts `incomeInvoiceApprovals`) ----
 
 /** Thrown inside an approval's transaction: it rolls back whatever was written and the store answers `result`. */
 class InboxApprovalStop extends Error {
@@ -8988,7 +8988,7 @@ async function writeInboxApprovalTx(tx: Tx, input: ApproveIncomeInvoicesInput, i
 }
 
 /**
- * MUT-507 (ADR-446 decision 6): an Owed and the Received that pays it in full, in the caller's transaction (an
+ * MUT-507 (ADR-448 decision 6): an Owed and the Received that pays it in full, in the caller's transaction (an
  * invoice-receipt, a receipt, a day's walk-in sales). The payment's allocations are replaced by the one to this Owed.
  */
 async function createPaidOwedTx(tx: Tx, owed: CreateAdjustmentReceivableInput, payment: CreatePaymentInput, at: Date): Promise<{ receivable: ReceivableRecord; payment: PaymentRecord }> {

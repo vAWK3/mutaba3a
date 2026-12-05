@@ -1,4 +1,4 @@
--- MUT-507 slice 5 (epic MUT-1294, ADR-446 decision 7): the profile's walk-in client. A day's walk-in sales from the
+-- MUT-507 slice 5 (epic MUT-1294, ADR-448 decision 7): the profile's walk-in client. A day's walk-in sales from the
 -- invoice inbox become one paid Owed under one client per profile, created with the first daily total. This row marks
 -- which client that is, so the person may rename it. Additive: a new table nothing else reads; old code ignores it.
 -- Rollback: DROP TABLE "walk_in_customers".

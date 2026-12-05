@@ -2,7 +2,7 @@ import type { IncomeInvoiceDocType, IncomeInvoiceRecord, JsonObject } from '../r
 import type { IssuedInvoiceReading } from './reading/types.js';
 
 /**
- * MUT-507 (ADR-446 decision 9): what an inbox item says, as the person sees it. The reader writes only `read`; a person's
+ * MUT-507 (ADR-448 decision 9): what an inbox item says, as the person sees it. The reader writes only `read`; a person's
  * corrections go to `edited`; the effective value of each field is the corrected one when the person set it (a null
  * they sent clears it), otherwise the read one. Computed here only, on the server: every route and the approval read it.
  */

@@ -94,7 +94,7 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo',
   'POST /v1/books-check/runs/{runId}/fix-all', 'POST /v1/books-check/fix-alls/{fixAllId}/undo'];
 
-/** MUT-507 (ADR-446 decision 2): the invoice inbox — a person's session or the phone's device session, never a key or Malafat. */
+/** MUT-507 (ADR-448 decision 2): the invoice inbox — a person's session or the phone's device session, never a key or Malafat. */
 const INCOME_INVOICE_OPERATIONS = [
   'POST /v1/income-invoices/uploads',
   'POST /v1/income-invoices/uploads/complete',

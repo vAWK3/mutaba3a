@@ -1,4 +1,4 @@
-# MUT-507 (epic MUT-1294, ADR-446): the invoice inbox, invoices a business issued elsewhere read into To-review items, on
+# MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, invoices a business issued elsewhere read into To-review items, on
 # receipt_ocr.tf's OCR service, queue and invoker accounts. Exists only once both server_ocr_enabled and
 # invoice_inbox_enabled (default false), so merging creates nothing and the API gets INVOICE_INBOX=false.
 #

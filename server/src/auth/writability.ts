@@ -206,7 +206,7 @@ export function accountantScopes(): readonly Scope[] {
 export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf']);
 
 /**
- * MUT-507 (ADR-446 decision 2): the invoice inbox is not offered to accountants in v1; tagged payments:read, its reads
+ * MUT-507 (ADR-448 decision 2): the invoice inbox is not offered to accountants in v1; tagged payments:read, its reads
  * would otherwise open to them.
  */
 const INVOICE_INBOX_READS = ['GET /v1/income-invoices', 'GET /v1/income-invoices/counts', 'GET /v1/income-invoices/:invoiceId', 'GET /v1/income-invoices/:invoiceId/file'];

@@ -8463,7 +8463,7 @@ export const OperatorMomentSwitchResponseSchema = z
   .object({ id: z.string(), enabled: z.boolean(), changed: z.boolean(), updatedBy: z.string(), updatedAt: z.string().datetime() })
   .openapi('OperatorMomentSwitchResponse');
 
-// ---- MUT-507 (epic MUT-1294, ADR-446): the invoice inbox ------------------------------------------------------------
+// ---- MUT-507 (epic MUT-1294, ADR-448): the invoice inbox ------------------------------------------------------------
 
 const IncomeInvoiceMinorSchema = z.string().regex(/^\d{1,18}$/).openapi({ description: 'Minor units of `currency`, a decimal string.' });
 export const IncomeInvoiceDocTypeSchema = z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).openapi('IncomeInvoiceDocType');

@@ -6,7 +6,7 @@ import { documentEntry } from '../../income-invoices/__tests__/issued-fixture.js
 import type { IncomeInvoiceCleanupBounds, LedgerStore, UsageStamp } from '../ports.js';
 
 /**
- * MUT-507 (epic MUT-1294, ADR-446) storage contract: the invoice inbox's items (upload, complete with its scan counted
+ * MUT-507 (epic MUT-1294, ADR-448) storage contract: the invoice inbox's items (upload, complete with its scan counted
  * once under the cap, list, counts, a person's edits, discard, move), the read job's claim and finish (never over a
  * person's edits), the stored suggestion, the cleanup, and approval's claim (once, under concurrency). Also the store
  * changes the inbox leans on: `customers.findByTaxId`, the amount filters, and MUT-647's links with `part`, `docType`

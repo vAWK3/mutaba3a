@@ -412,7 +412,7 @@ export interface AppDependencies {
    */
   bankStatements?: { dispatcher: ReadDispatcher } | null;
   /**
-   * MUT-507 (INVOICE_INBOX, ADR-446): the invoice inbox, read on the receipts' OCR service (`receiptReading.ocr`) and
+   * MUT-507 (INVOICE_INBOX, ADR-448): the invoice inbox, read on the receipts' OCR service (`receiptReading.ocr`) and
    * scheduled by its own `dispatcher` (an InlineDispatcher is bound to the reader here). Needs `receiptReading` and
    * `attachments`. Null or absent = the /v1/income-invoices routes are not mounted. The job checks the receipt read's OIDC token.
    */

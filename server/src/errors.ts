@@ -43,7 +43,7 @@ export const ERROR_CODES = {
    */
   ROLE_NOT_PERMITTED: 403,
   /**
-   * MUT-507 (ADR-446 decision 2): this kind of profile has no such feature (the invoice inbox is a Business profile's,
+   * MUT-507 (ADR-448 decision 2): this kind of profile has no such feature (the invoice inbox is a Business profile's,
    * not a Personal profile's or a firm's). `details`: { profileKind: PERSONAL | FIRM | MALAFAT_FIRM }. Nothing to fix by
    * retrying; another profile may have it.
    */

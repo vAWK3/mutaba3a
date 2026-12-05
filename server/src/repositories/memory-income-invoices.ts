@@ -69,7 +69,7 @@ export function dueForCleanup(r: Pick<IncomeInvoiceRecord, 'status' | 'createdAt
 }
 
 /**
- * MUT-507 (epic MUT-1294, ADR-446): the invoice inbox in memory, one definition with the Postgres one (the shared
+ * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox in memory, one definition with the Postgres one (the shared
  * contract tests). Its map is never in `snapshot()`: the inbox is hosted only (no files signed out), so the local
  * records format does not change. Every method runs with no await between its read and its write, the memory store's
  * stand-in for a transaction.

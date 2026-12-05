@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * MUT-507 (ADR-446 decision 3): the invoice inbox is hosted only. The signed-out portal runs the server's PORTAL_ROUTES
+ * MUT-507 (ADR-448 decision 3): the invoice inbox is hosted only. The signed-out portal runs the server's PORTAL_ROUTES
  * in the browser (src/hosted/local/createLocalApp.ts), and there it has no files and no OCR: neither that route list
  * nor the local app may name the inbox, so a signed-out portal never holds an inbox item.
  */

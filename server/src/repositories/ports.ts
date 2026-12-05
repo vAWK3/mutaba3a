@@ -3772,7 +3772,7 @@ export interface LedgerStore {
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
   bankStatementReads: BankStatementReadRepository;
   /**
-   * MUT-507 (epic MUT-1294, ADR-446): the invoice inbox, copies of invoices a business issued elsewhere waiting to become
+   * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, copies of invoices a business issued elsewhere waiting to become
    * income. Reads `{ read: 'payments' }`, writes `{ write: 'payments' }`; the read job and the cleanup sweep, operator.
    */
   incomeInvoices: IncomeInvoiceRepository;
@@ -6745,7 +6745,7 @@ export interface ExternalInvoiceFileInput {
 }
 
 /**
- * MUT-507 (ADR-446): what an external invoice is. Null on rows from before (and MUT-647's attach): read by entry kind,
+ * MUT-507 (ADR-448): what an external invoice is. Null on rows from before (and MUT-647's attach): read by entry kind,
  * OWED a tax invoice and RECEIVED an invoice-receipt.
  */
 export const EXTERNAL_INVOICE_DOC_TYPES = ['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY'] as const;
@@ -8965,7 +8965,7 @@ export interface EmployeeUploadLinkRecord {
   lastUsedAt: Date | null;
 }
 
-// ---- MUT-507 (epic MUT-1294, ADR-446): the invoice inbox ---------------------------
+// ---- MUT-507 (epic MUT-1294, ADR-448): the invoice inbox ---------------------------
 
 export const INCOME_INVOICE_STATUSES = ['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED'] as const;
 export type IncomeInvoiceStatus = (typeof INCOME_INVOICE_STATUSES)[number];
@@ -9250,7 +9250,7 @@ export interface IncomeInvoiceMatchFacts {
   customers: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
 }
 
-// ---- MUT-507 slice 5 (epic MUT-1294, ADR-446): approving inbox items into income ---------------------------------
+// ---- MUT-507 slice 5 (epic MUT-1294, ADR-448): approving inbox items into income ---------------------------------
 
 /** Who an approved Owed is for: a client of the profile, a new one (created in the approval), or the walk-in client. */
 export type InboxApprovalCustomer =

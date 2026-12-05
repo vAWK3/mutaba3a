@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { markAllClean } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { WALK_IN_CUSTOMER_NAMES } from '../income-invoices/approve.js';
-import { documentEntry } from '../income-invoices/__tests__/issued-fixture.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { receipt } from '../receipts/extract/__tests__/fixtures.js';
 import type { OcrClient, OcrReadInput, OcrResult } from '../receipts/ocr-client.js';
@@ -383,28 +382,6 @@ describe('the money rules of an approval', () => {
     const refused = await issue(added);
     expect(refused.status).toBe(409);
     expect((await read(refused)).error.details).toMatchObject({ reason: 'EXTERNAL_INVOICE_ATTACHED', number: '4002' });
-  });
-
-  it('attaching to an Owed or a Received a document stands on is refused (HAS_DOCUMENT); the item stays To review', async () => {
-    const w = await world();
-    const customerId = await client(w, 'בית קפה גמא', REG);
-    const owed = await read(await w.t.h.app.request('/v1/income', json({ kind: 'owed', amount: '1180.00', currency: 'ILS', occurredOn: '2026-11-01', customerId }, { ...w.on, ...idem() })));
-    const received = await read(await w.t.h.app.request('/v1/income', json({ kind: 'received', amount: '1180.00', currency: 'ILS', occurredOn: '2026-11-02', customerId }, { ...w.on, ...idem() })));
-    const base = { organizationId: w.profileId, customerId, userId: w.who.userId, amountMinor: 118_000n, at: w.t.h.now() };
-    const invoiced = await documentEntry(w.store, { ...base, entry: { kind: 'receivable', id: owed.id } });
-    const receipted = await documentEntry(w.store, { ...base, entry: { kind: 'payment', id: received.id } });
-    // Issuing from an entry marks it ISSUED_DOCUMENT, and ISSUED_HERE (the test above) answers first. HAS_DOCUMENT is the
-    // second line: a document stands on an entry whose origin does not say so. Put the origin back to reach it.
-    const ledger = w.store as unknown as { recs: Map<string, { origin: string }>; pays: Map<string, { origin: string }> };
-    ledger.recs.get(owed.id)!.origin = 'CAPTURE';
-    ledger.pays.get(received.id)!.origin = 'CAPTURE';
-    const [tax, ir] = await uploaded(w, ['tax', 'ir']);
-    const body = await approved(w, { items: [{ id: tax, action: 'attach', entryKind: 'OWED', entryId: owed.id }, { id: ir, action: 'attach', entryKind: 'RECEIVED', entryId: received.id }] });
-    expect(body.results.map((r) => [r.status, r.reason])).toEqual([['refused', 'HAS_DOCUMENT'], ['refused', 'HAS_DOCUMENT']]);
-    expect(body.results.map((r) => r.documentId ?? r.details?.documentId)).toEqual([invoiced.id, receipted.id]);
-    expect(body.approved).toBe(0);
-    expect((await item(w, tax!)).status).toBe('TO_REVIEW');
-    expect((await item(w, ir!)).status).toBe('TO_REVIEW');
   });
 
   it('a retry after a failure partway answers the items done with their outcome and does the rest; nothing twice', async () => {

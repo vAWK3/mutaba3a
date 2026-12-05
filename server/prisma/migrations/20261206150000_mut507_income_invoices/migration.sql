@@ -1,4 +1,4 @@
--- MUT-507 (epic MUT-1294, ADR-446): the invoice inbox. Copies of invoices a business issued in its own POS/ERP wait in
+-- MUT-507 (epic MUT-1294, ADR-448): the invoice inbox. Copies of invoices a business issued in its own POS/ERP wait in
 -- "income_invoices" as To review until a person approves them into income. Additive: one new table, two columns with a
 -- default or nullable on "external_invoices", and indexes; old code ignores them. Nothing writes them until
 -- INVOICE_INBOX is on.

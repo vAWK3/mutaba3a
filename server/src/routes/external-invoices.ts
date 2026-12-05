@@ -31,7 +31,7 @@ import { conflictResponse, errorResponses, notFoundResponse, validationResponse 
  * the file (a PDF or a photo) and confirms its number and date; the server keeps it as an INVOICE attachment of the
  * entry, never numbers it and never puts it in the uniform file. Issuing a MTB3A document for that entry is refused
  * while it is attached (409 EXTERNAL_INVOICE_ATTACHED, in routes/issuing.ts). Session only, on a profile with issuing.
- * MUT-507 (ADR-446 decision 1, amends ADR-267): the list, the file and remove also pass, with invoicing off, where the
+ * MUT-507 (ADR-448 decision 1, amends ADR-267): the list, the file and remove also pass, with invoicing off, where the
  * invoice inbox does (`invoiceInbox` on this server and its gate): the inbox's approvals write these links.
  */
 export interface ExternalInvoiceRouteDeps {

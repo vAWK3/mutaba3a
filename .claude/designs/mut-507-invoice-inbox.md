@@ -7,7 +7,7 @@ Status: **approved by Basel 2026-12-05** (build it all; hosted only; walk-in dai
 
 A business that issues invoices in its own POS/ERP keeps a copy of each in MTB3A. Each copy waits as **To review**, is read in the background, is matched to income already recorded, and becomes income only when a person approves it. The ticket's acceptance criteria are the contract. Where this plan departs from them, it says so under "Changes to the ticket".
 
-## Decisions this plan makes (ADR-446 amends ADR-267, number may shift at merge)
+## Decisions this plan makes (ADR-448, amends ADR-267 and ADR-371)
 
 1. **A table of its own, `income_invoices`.** MUT-647's `external_invoices` stays what it is, the link between a document and an entry. An inbox item has read state, a lease, edits and an outcome, and none of those belong on a link. When an item is approved, it writes the MUT-647 link, so documents-due, the issue gate (409 `EXTERNAL_INVOICE_ATTACHED`) and the needs-invoice list all keep working through their store queries.
    - **But the MUT-647 routes need opening.** `GET` list, `GET …/file` and `DELETE` sit behind `issuingProfileOf`, which answers 404 unless invoicing is on. Without a change, a business that issues elsewhere couldn't see "Issued elsewhere", open the original, or remove a link. These three routes now pass when invoicing is on **or** the inbox gate passes. This amends ADR-267. Read and attach stay invoicing-only.
@@ -232,7 +232,7 @@ Commits on `feature/mut-1294-invoices-elsewhere`:
 - The docs commit that follows this section.
 
 Deviations from the plan:
-- **ADR number.** The ADR is 448, not 446: 446 is the product-news email. Code comments still say ADR-446.
+- **ADR number.** The ADR is 448 (446 and 447 were taken meanwhile); code comments say ADR-448.
 - **Walk-in client.** A marker table `walk_in_customers` records which client is the walk-in client (migration `20261206160000`), so a person may rename it.
 - **`RATE_UNCONFIRMED`.** An unusual derived VAT rate is refused until confirmed through an edited rate.
 - **Refusal reasons.** The approve answer lists 24 per-item reasons (the `reason` description in `schemas.ts`).

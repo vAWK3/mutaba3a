@@ -328,7 +328,7 @@ const envSchema = z.object({
    */
   BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-507 (epic MUT-1294, ADR-446): the invoice inbox, invoices a business issued in its own POS or ERP read into
+   * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, invoices a business issued in its own POS or ERP read into
    * To-review items. Reads on the receipts' OCR service and queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
    */
   INVOICE_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

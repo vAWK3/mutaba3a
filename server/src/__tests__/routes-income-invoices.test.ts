@@ -199,7 +199,7 @@ describe('the month’s scans (MUT-731, MUT-733)', () => {
   });
 });
 
-describe('who may use the inbox (ADR-446 decision 2)', () => {
+describe('who may use the inbox (ADR-448 decision 2)', () => {
   it('a Personal profile is refused 403 PROFILE_KIND_NOT_ALLOWED', async () => {
     const t = harness();
     const owner = await person(t.h);
@@ -251,7 +251,7 @@ describe('who may use the inbox (ADR-446 decision 2)', () => {
   });
 });
 
-describe('a person’s corrections (ADR-446 decision 9)', () => {
+describe('a person’s corrections (ADR-448 decision 9)', () => {
   it('reading never overwrites what the person corrected', async () => {
     const t = harness();
     const { profileId, on } = await owned(t.h);
