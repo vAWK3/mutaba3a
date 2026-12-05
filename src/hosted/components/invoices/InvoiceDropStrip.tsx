@@ -17,13 +17,14 @@ export function InvoiceDropStrip({ onFiles, disabled, hint, children }: { onFile
   };
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
+    event.stopPropagation();
     setOver(false);
     take(Array.from(event.dataTransfer.files));
   };
   return (
     <section className="hp-invoice-strip">
       <div
-        className={`hp-home-drop hp-invoice-drop${over ? ' hp-home-drop-over' : ''}`}
+        className={`hp-invoice-drop${over ? ' hp-invoice-drop-over' : ''}`}
         data-testid="invoice-drop"
         onDragOver={(event) => {
           event.preventDefault();

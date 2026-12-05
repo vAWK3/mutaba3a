@@ -7,8 +7,11 @@ import { Empty, Skeleton, Unreachable } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
 import { SectionTabs } from '../../components/SectionTabs';
 import { InvoiceDropStrip } from '../../components/invoices/InvoiceDropStrip';
+import { InvoiceUploadList } from '../../components/invoices/InvoiceUploadList';
+import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import type { InvoicesPageSearch } from '../../data/filters';
 import { incomeInvoicesKey, isInboxOff, useIncomeInvoiceList, useInvoiceInboxAvailability, type InvoiceView } from '../../data/incomeInvoiceQueries';
+import { useInvoiceFiles } from '../../data/useInvoiceFiles';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { useIncomeTabs } from './incomeTabs';
@@ -54,6 +57,8 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
   const { writable } = useWriteGate();
   const online = useOnline();
   const gone = list.isError && isInboxOff(list.error);
+  const files = useInvoiceFiles(profile.id);
+  const canDrop = writable && view === 'to-review';
 
   useEffect(() => {
     // The switch turned off mid-session (or the profile lost the inbox): the counts say so, and the tab goes.
@@ -67,10 +72,28 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
     { value: 'all', label: t('hosted.invoices.view.all') },
   ];
 
+  // The whole tab takes a drop too, not only the strip (AC2).
+  const dropOnTab = canDrop && online && !files.uploading;
   return (
-    <>
+    <div
+      className="hp-invoice-page"
+      onDragOver={(event) => {
+        if (dropOnTab) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (!dropOnTab) return;
+        event.preventDefault();
+        const dropped = Array.from(event.dataTransfer.files);
+        if (dropped.length > 0) void files.onFiles(dropped);
+      }}
+    >
       {top}
-      {writable && view === 'to-review' && <InvoiceDropStrip onFiles={() => undefined} disabled={!online} hint={online ? undefined : t('hosted.statements.offline')} />}
+      {canDrop && (
+        <InvoiceDropStrip onFiles={(dropped) => void files.onFiles(dropped)} disabled={!online || files.uploading} hint={online ? undefined : t('hosted.statements.offline')}>
+          {files.planLimit && <PlanLimitNotice limit={files.planLimit} onContinue={files.continueWithGift} continuing={files.acceptingGift} />}
+          <InvoiceUploadList rows={files.rows} items={list.list?.items ?? []} onRetry={(key) => void files.retry(key)} />
+        </InvoiceDropStrip>
+      )}
       <SegmentedTabs
         label={t('hosted.invoices.view.label')}
         options={views}
@@ -85,6 +108,6 @@ function InvoicesBody({ search, setSearch, top }: InvoicesPageProps) {
       ) : list.list && list.list.items.length === 0 ? (
         <Empty title={t(`hosted.invoices.empty.${view === 'to-review' ? 'toReview' : view}`)} art={<Scene name="empty-state" />} />
       ) : null}
-    </>
+    </div>
   );
 }

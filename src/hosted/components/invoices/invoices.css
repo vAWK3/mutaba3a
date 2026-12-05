@@ -1,3 +1,17 @@
 /* MUT-509: Income › Invoices (DESIGN.md §"Invoices issued elsewhere"). Logical properties only. */
 .hp-invoice-strip { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-4); }
 .hp-invoice-views { margin-block-end: var(--space-3); }
+
+/* The drop strip: the home drop zone's look; on a phone it stays, because Choose files lives in it */
+.hp-invoice-drop { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; padding: var(--space-3); border: 1.5px dashed var(--border-strong); border-radius: var(--radius-md); color: var(--muted); font-size: var(--text-label); }
+.hp-invoice-drop strong { color: var(--text); font-size: var(--text-body); font-weight: var(--weight-medium); margin-inline-end: auto; }
+.hp-invoice-drop-over { border-color: var(--accent); background: var(--accent-subtle); }
+
+/* The upload list: one row per file, then one line once every file is Read or Failed */
+.hp-invoice-uploads { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--text-label); }
+.hp-invoice-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-0-5) var(--space-2); align-items: center; min-block-size: 44px; padding-block: var(--space-1); border-block-end: 1px solid var(--border); }
+.hp-invoice-upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.hp-invoice-upload-state { display: inline-flex; gap: var(--space-2); align-items: center; color: var(--muted); }
+.hp-invoice-upload-failed .hp-invoice-upload-state { color: var(--error); }
+.hp-invoice-upload .hp-progress { grid-column: 1 / -1; block-size: 4px; }
+.hp-invoice-upload-done { color: var(--text); }

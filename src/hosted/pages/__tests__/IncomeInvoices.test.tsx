@@ -3,7 +3,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { HostedProfile, IncomeInvoice, IncomeInvoiceDailyGroup } from '../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
-import { uxSample } from '../../data/__tests__/invoiceInbox.fixtures';
+import { invoiceItem, uxSample } from '../../data/__tests__/invoiceInbox.fixtures';
+import { stubXhrViaFetch } from '../../__tests__/xhr';
 
 /** MUT-509: Income › Invoices: the tab, the page, the sheet, the drawer and Approve checked. */
 
@@ -121,5 +122,57 @@ describe('the Invoices page', () => {
     inboxPortal(INVOICES, { billing: 'read-only', profile: { billing: { state: 'READ_ONLY', source: 'TRIAL', until: '2099-01-01T00:00:00Z' } as never } });
     await screen.findByRole('tablist', { name: 'Show' });
     expect(screen.queryByRole('button', { name: 'Choose files' })).toBeNull();
+  });
+});
+
+describe('uploading on the Invoices page (AC2)', () => {
+  const uploaded = (reading: 'pending' | 'done') => invoiceItem({ id: 'up-1', reading, fields: { ...invoiceItem().fields, number: null } });
+
+  function uploadWorld(): InboxWorld {
+    let completed = false;
+    return {
+      items: [],
+      list: () => ok({ items: completed ? [uploaded('done')] : [], nextCursor: null, dailyGroups: [] }),
+      routes: {
+        'POST /v1/income-invoices/uploads': () =>
+          ok({ items: [{ invoice: invoiceItem({ id: 'up-1', status: 'PENDING_UPLOAD', reading: null }), upload: { url: 'https://storage.googleapis.com/qa-bucket/u/up-1', method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, expiresAt: '2099-01-01T00:00:00Z' } }] }, 201),
+        'PUT /qa-bucket/u/up-1': () => new Response(null, { status: 200 }),
+        'POST /v1/income-invoices/uploads/complete': () => {
+          completed = true;
+          return ok({ results: [{ id: 'up-1', status: 'ready', reason: null, duplicateOf: null, invoice: uploaded('pending') }] });
+        },
+      },
+    };
+  }
+
+  it('uploads a chosen file, and the list folds to «1 invoice added» once it is read', async () => {
+    stubXhrViaFetch();
+    const { user, api } = inboxPortal(INVOICES, uploadWorld());
+    await screen.findByText('Nothing to review');
+    await user.upload(screen.getByTestId('invoice-input'), new File(['%PDF'], '3381.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(api.count('POST /v1/income-invoices/uploads/complete')).toBe(1));
+    const uploads = await screen.findByRole('status', { name: 'Uploads' });
+    await within(uploads).findByText('1 invoice added');
+    expect(within(uploads).queryByText('3381.pdf')).toBeNull();
+  });
+
+  it('keeps a failed file in the list with its reason and Try again', async () => {
+    stubXhrViaFetch();
+    const world = uploadWorld();
+    world.routes!['PUT /qa-bucket/u/up-1'] = () => new Response(null, { status: 500 });
+    const { user } = inboxPortal(INVOICES, world);
+    await screen.findByText('Nothing to review');
+    await user.upload(screen.getByTestId('invoice-input'), new File(['%PDF'], '3381.pdf', { type: 'application/pdf' }));
+    const uploads = await screen.findByRole('status', { name: 'Uploads' });
+    expect(await within(uploads).findByText("Couldn't upload")).toBeInTheDocument();
+    expect(within(uploads).getByText('3381.pdf')).toBeInTheDocument();
+    expect(within(uploads).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('shows the plan notice when the start answers PLAN_LIMIT', async () => {
+    const { user } = inboxPortal(INVOICES, { items: [], routes: { 'POST /v1/income-invoices/uploads': () => fail(409, 'PLAN_LIMIT', { limit: 'scans', used: 12, cap: 12, nextPlan: 'solo', canUpgrade: true }) } });
+    await screen.findByText('Nothing to review');
+    await user.upload(screen.getByTestId('invoice-input'), new File(['%PDF'], 'a.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByTestId('plan-limit-notice')).toBeInTheDocument();
   });
 });
