@@ -31815,7 +31815,7 @@ paths:
       tags:
         - Reminders
       summary: The one moment to show now, and what the budget still allows (MUT-1224)
-      description: "At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. `entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. `allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224."
+      description: "At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. `entry` other than app, or `slot` launch, returns only required moments. `exclude` lists ids the client cannot render now: they are skipped (no ledger row) and the next is chosen. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. `allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224; `exclude` since MUT-1226."
       security:
         - session: []
         - deviceSession: []
@@ -31867,6 +31867,15 @@ paths:
           required: false
           description: Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.
           name: candidates
+          in: query
+        - schema:
+            type: string
+            maxLength: 1000
+            pattern: ^[a-z0-9_.,]*$
+            description: Comma-separated catalog ids the client cannot render right now (MUT-1226). The arbiter skips them, with no ledger row, and chooses the next. Unknown ids are ignored; an older server ignores the key.
+          required: false
+          description: Comma-separated catalog ids the client cannot render right now (MUT-1226). The arbiter skips them, with no ledger row, and chooses the next. Unknown ids are ignored; an older server ignores the key.
+          name: exclude
           in: query
         - schema:
             type: string

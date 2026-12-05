@@ -95,6 +95,24 @@ describe('GET /v1/me/moments/next (MUT-1224)', () => {
     expect((await nextOn(h, p, 'portal', '&candidates=notice.plan_limit,notice.trial')).moment?.id).toBe('notice.plan_limit');
   });
 
+  it('MUT-1226: `exclude` skips ids the client cannot render, writes no ledger row for them, and ignores unknown ids', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    const first = await nextOn(h, p, 'portal', '&candidates=ask.passkey');
+    expect(first.moment?.id).toBe('consent.usage_analytics');
+    const skipped = await nextOn(h, p, 'portal', '&candidates=ask.passkey&exclude=consent.usage_analytics,not.a.moment');
+    expect(skipped.moment?.id).toBe('ask.passkey');
+    expect((await ledger(h, p.id)).filter((r) => r.momentId === 'consent.usage_analytics')).toEqual([]);
+    expect((await nextOn(h, p, 'portal', '&candidates=ask.passkey&exclude=consent.usage_analytics,ask.passkey')).moment).toBeNull();
+  });
+
+  it('MUT-1226: `exclude` also holds with the engine off, and a bad id is a 422', async () => {
+    const h = harness();
+    const p = await signedIn(h);
+    expect((await nextOn(h, p, 'portal', '&exclude=tip.scan')).moment).toBeNull();
+    expect((await get(h, '/v1/me/moments/next?surface=portal&exclude=Bad%20Id', p.token)).status).toBe(422);
+  });
+
   it('AC4: entry other than app, and slot launch, give only required moments', async () => {
     const h = harness({ moments: ENGINE });
     const p = await signedIn(h);

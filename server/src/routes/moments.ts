@@ -105,9 +105,9 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         'At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. ' +
         'A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. ' +
         'Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. ' +
-        '`entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. ' +
+        '`entry` other than app, or `slot` launch, returns only required moments. `exclude` lists ids the client cannot render now: they are skipped (no ledger row) and the next is chosen. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. ' +
         '`allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. ' +
-        'With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224.',
+        'With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224; `exclude` since MUT-1226.',
       security: PERSON,
       request: { query: MomentsNextQuerySchema },
       responses: {
@@ -130,6 +130,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       const prefs = resolveReminderPrefs(prefsStored);
       const tipsLevel: TipsLevel = prefs.tipsLevel;
       const events = toBudgetEvents(rows);
+      const excluded = new Set((query.exclude ?? '').split(',').filter((id) => id.length > 0));
       const periodReviewedOnPhone = query.periodReviewedOnPhone === 'true';
       const invoicingForAll = c.get('invoicingForAll');
       const taxEnvironment = options.taxEnvironment ?? null;
@@ -146,7 +147,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       if (!settings.engine) {
         const budget = budgetLeft(events, settings.budget, now);
         const legacy = await legacyFeatureMoment(store, user.id, { surface: query.surface, tipsOn: prefs.tips, stored: userPrompts, now, periodReviewedOnPhone, invoicingForAll, taxEnvironment });
-        const moment = legacy && !off.has(legacy.entry.id) ? momentView(legacy.entry, null, legacy.prompt) : null;
+        const moment = legacy && !off.has(legacy.entry.id) && !excluded.has(legacy.entry.id) ? momentView(legacy.entry, null, legacy.prompt) : null;
         return c.json(
           { moment, allowance: { inApp: Math.min(1, budget.inApp.left), push: budget.push.left, validUntil: new Date(now.getTime() + DAY_MS).toISOString() }, tipsLevel, holdout: false, engine: false, off: [...off].sort() },
           200,
@@ -172,6 +173,7 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       const result = chooseMoment({
         candidates,
         switchedOff: off,
+        excluded,
         events,
         config: settings.budget,
         tipsLevel,
