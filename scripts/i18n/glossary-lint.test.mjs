@@ -12,6 +12,13 @@ const glossary = loadGlossary();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'glossary-'));
 const write = (name, body) => { const f = path.join(tmp, name); fs.writeFileSync(f, body); return f; };
 
+test('"בעלות" (ownership) is not the ruled-out "עלות" (cost)', () => {
+  const f = write('own.json', JSON.stringify({ a: 'להעביר אליך את הבעלות על הפרופיל', b: 'עלות החודש' }));
+  const p = lintFile(f, glossary);
+  assert.equal(p.length, 1);
+  assert.match(p[0], /\.b|: b:/);
+});
+
 test('clean Hebrew passes', () => {
   const f = write('ok.json', JSON.stringify({ a: 'הוספת הוצאה', b: 'נסו שוב', c: 'חשבונית מס קבלה', d: 'את החשבונית נשלח' }));
   assert.deepEqual(lintFile(f, glossary), []);
@@ -57,6 +64,23 @@ test('the glossary json and md agree and have no duplicate terms', () => {
   for (const t of ['Expense', 'Income', 'Owed', 'Received', 'Profile', 'Receipt', 'Tax invoice', 'Tax invoice-receipt', 'Credit note', 'Allocation number', 'Client', 'Firm', 'Accountant', 'Group', 'Category', 'Plan', 'Save', 'Cancel', 'Delete', 'Edit', 'Add', 'Send', 'Share', 'Sign in', 'Sign out', 'Try again', 'Undo', 'Done', 'Next', 'Back']) {
     assert.ok(glossary.some((g) => g.term === t), `${t} missing`);
   }
+});
+
+test('the business-seat vocabulary of ADR-426 is in the glossary (MUT-1205)', () => {
+  const he = (term) => glossary.find((g) => g.term === term)?.he;
+  assert.equal(he('Money in'), 'כסף נכנס');
+  assert.equal(he('Settled'), 'מסולק');
+  assert.equal(he('Billed'), 'חויב');
+  assert.equal(he('Currency exchange'), 'החלפת מטבע');
+  assert.equal(he('Received'), 'התקבל');
+  assert.equal(he('Conversion'), 'המרה');
+});
+
+test('"המרות" is retired for a currency trade; "המרה" stays for the base-currency display (MUT-1205)', () => {
+  const f = write('exchange.json', JSON.stringify({ a: 'המרות', b: 'החלפת מטבע', c: 'סכום לאחר המרה' }));
+  const p = lintFile(f, glossary);
+  assert.equal(p.length, 1);
+  assert.match(p[0], /"המרות" is ruled out; use "החלפת מטבע"/);
 });
 
 test('no glossary term is ruled out by another, and the existing document labels pass', () => {

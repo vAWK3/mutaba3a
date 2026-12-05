@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { FIRM, OFFICE_A, OFFICE_B, QA_USER_ID, customer, malafatFirm, office, type StubOwner, type StubProfile } from '../../support/portal';
+import { FIRM, OFFICE_A, OFFICE_B, QA_TERMS_VERSION, QA_USER_ID, customer, malafatFirm, office, type StubOwner, type StubProfile } from '../../support/portal';
 import { FakeApi, apiError, category, receivable, todayInJerusalem, uid } from '../../support/portalApi';
 import { openYou, youRow } from '../../support/you';
 
@@ -290,7 +290,7 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
   await step('Its Owners section lists Basel as creator and you; there is no Remove, Leave is at its foot', async () => {
     const rows = owners.getByRole('listitem');
     await expect(rows.nth(0)).toContainText('Basel Sader');
-    await expect(rows.nth(0)).toContainText('Created this profile');
+    await expect(rows.nth(0)).toContainText('Main owner');
     await expect(rows.nth(1)).toContainText('Nour Haddad');
     await expect(rows.nth(1)).toContainText('You');
     await expect(owners.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
@@ -301,7 +301,7 @@ test('A co-owner sees the shared profile named for their partner, owns it fully,
   await step('Close the drawer and add a received income on the shared profile', async () => {
     await page.getByRole('button', { name: 'Close' }).click();
     // MUT-425: Manage profiles opened over the You page; Payments is where income is added
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Paid' }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
     await page.locator('[data-income-add]').click();
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await expect(drawer.getByRole('radio', { name: 'Received' })).toHaveAttribute('aria-checked', 'true');
@@ -416,7 +416,7 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
   await step('Record a payment on Client 1’s open entry', async () => {
     await page.getByRole('table', { name: 'Owed' }).getByRole('button', { name: /^Record payment for Client 1/ }).click();
     const drawer = page.getByRole('dialog', { name: /Record payment/ });
-    await expect(drawer.getByLabel('Paid on')).toHaveValue(todayInJerusalem());
+    await expect(drawer.getByLabel('Received on')).toHaveValue(todayInJerusalem());
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(drawer).toHaveCount(0);
     expect(asShared('POST', /\/settle$/)).toBe(OFFICE_A);
@@ -442,5 +442,219 @@ test('A co-owner adds a client, records a payment and an expense, and renames th
     const patch = api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`));
     expect(patch?.body).toEqual({ name: 'S&H Studio' });
     await expect(page.locator('.hp-island-name')).toHaveText('S&H Studio');
+  });
+});
+
+// ---- MUT-1099 (layout A, MUT-1098, MUT-834 Q2 = B): invitations and the handover -------------------------------------
+
+const PENDING = { id: 'f1111111-1111-4111-8111-111111111111', email: 'reem@studio.ps', kind: 'CO_OWNER' as const, state: 'pending' as const, invitedAt: '2026-12-03T09:00:00.000Z', expiresAt: '2026-12-17T09:00:00.000Z', targetUserId: null };
+const OWNER_TOKEN = 'k'.repeat(43);
+const ownerCheck = { kind: 'CO_OWNER', profileName: 'Sader Studio', inviterName: 'Basel Sader', maskedEmail: 'r***@studio.ps', state: 'open', expiresAt: '2026-12-17T09:00:00.000Z', termsVersion: QA_TERMS_VERSION };
+const sharedStudio: StubProfile = { ...office(OFFICE_A, 'Sader Studio'), owners: [{ userId: BASEL, name: 'Basel Sader', email: 'basel@sader.ps', creator: true }, { ...NOUR, creator: false }] };
+
+test('The main owner invites a partner in Owners; the pending row and the seats line follow', { tag: '@portal.profiles.co-owner-invite' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [] }, personal] });
+  const owners = page.getByRole('dialog', { name: 'Sader & Haddad' }).getByRole('region', { name: 'Owners' });
+
+  await step('Open the shared profile: your row reads Main owner, and Invite a partner is offered', async () => {
+    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    await expect(owners.getByRole('listitem').nth(0)).toContainText('Main owner');
+    await expect(owners.getByRole('link', { name: 'write to us' })).toHaveCount(0);
+  });
+
+  await step('Invite a partner: type the address and send', async () => {
+    await owners.getByRole('button', { name: 'Invite a partner' }).click();
+    await owners.getByLabel("Partner's email").fill('reem@studio.ps');
+    await owners.getByRole('button', { name: 'Send invitation' }).click();
+  });
+
+  await step('The invitation goes once with an Idempotency-Key; the pending row and "3 of 3 owners" show', async () => {
+    await expect(page.getByTestId('toast-live')).toHaveText('Invitation sent to reem@studio.ps');
+    const sent = api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_A}/owner-invites$`));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toEqual({ email: 'reem@studio.ps' });
+    expect(sent[0]?.headers['idempotency-key']).toBeTruthy();
+    await expect(owners.getByRole('listitem').filter({ hasText: 'reem@studio.ps' })).toContainText(/Pending · ends/);
+    await expect(owners.getByText('3 of 3 owners')).toBeVisible();
+  });
+
+  await step('Keep closes the cancel confirm; the invitation stays and no seat is left to invite', async () => {
+    await owners.getByRole('button', { name: 'Cancel the invitation to reem@studio.ps' }).click();
+    await owners.getByRole('group', { name: 'Cancel the invitation to reem@studio.ps?' }).getByRole('button', { name: 'Keep' }).click();
+    await expect(owners.getByText('reem@studio.ps')).toBeVisible();
+    await expect(owners.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
+  });
+});
+
+// MUT-704 (AC 2): the plan sets the owner seats: Solo has none to give, Business has room for two partners.
+test('Solo offers no partner invitation; Business invites two partners and not a third', { tag: '@portal.profiles.co-owner-seats' }, async ({ page, step }) => {
+  const solo: StubProfile = { ...office(OFFICE_A, 'Solo Studio'), ownerInvites: [], ownerLimit: 1 };
+  const business: StubProfile = { ...office(OFFICE_B, 'Business Office'), ownerInvites: [], ownerLimit: 3 };
+  const api = new FakeApi({ profiles: [solo, business] });
+  const owners = (name: string) => page.getByRole('dialog', { name }).getByRole('region', { name: 'Owners' });
+
+  await step('Open the Solo profile in Manage profiles: no Invite a partner, one seat of one', async () => {
+    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    const section = owners('Solo Studio');
+    await expect(section.getByText('1 of 1 owners')).toBeVisible();
+    await expect(section.getByText('Only you own this profile.')).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
+  });
+
+  await step('Open the Business profile: Invite a partner is offered', async () => {
+    await page.goto(`/p/${OFFICE_B}/clients?editProfile=${OFFICE_B}`);
+    await expect(owners('Business Office').getByRole('button', { name: 'Invite a partner' })).toBeVisible();
+  });
+
+  await step('Invite the first partner, reem@studio.ps', async () => {
+    const section = owners('Business Office');
+    await section.getByRole('button', { name: 'Invite a partner' }).click();
+    await section.getByLabel("Partner's email").fill('reem@studio.ps');
+    await section.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText('Invitation sent to reem@studio.ps');
+    await expect(section.getByRole('button', { name: 'Invite a partner' })).toBeVisible();
+  });
+
+  await step('Invite the second partner, omar@studio.ps', async () => {
+    const section = owners('Business Office');
+    await section.getByRole('button', { name: 'Invite a partner' }).click();
+    await section.getByLabel("Partner's email").fill('omar@studio.ps');
+    await section.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(section.getByRole('listitem').filter({ hasText: 'omar@studio.ps' })).toContainText(/Pending · ends/);
+  });
+
+  await step('A third partner is not offered: "3 of 3 owners" replaces Invite a partner', async () => {
+    const section = owners('Business Office');
+    await expect(section.getByText('3 of 3 owners')).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
+    expect(api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_B}/owner-invites$`))).toHaveLength(2);
+  });
+});
+
+test('The main owner cancels a pending invitation and dismisses a declined one', { tag: '@portal.profiles.co-owner-invite-cancel' }, async ({ page, step }) => {
+  const declined = { ...PENDING, id: 'f2222222-2222-4222-8222-222222222222', email: 'omar@studio.ps', state: 'declined' as const };
+  const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [PENDING, declined] }, personal] });
+  const owners = page.getByRole('dialog', { name: 'Sader & Haddad' }).getByRole('region', { name: 'Owners' });
+
+  await step('Open the shared profile: a pending row and a muted declined row', async () => {
+    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    await expect(owners.getByRole('listitem').filter({ hasText: 'omar@studio.ps' })).toContainText('Declined');
+  });
+
+  await step('Cancel invitation asks in place, then cancels', async () => {
+    await owners.getByRole('button', { name: 'Cancel the invitation to reem@studio.ps' }).click();
+    const confirm = owners.getByRole('group', { name: 'Cancel the invitation to reem@studio.ps?' });
+    await expect(confirm.getByRole('button', { name: 'Keep' })).toBeVisible();
+    await confirm.getByRole('button', { name: 'Cancel invitation' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText('Invitation cancelled');
+    expect(api.calls('DELETE', new RegExp(`^/v1/profiles/${OFFICE_A}/owner-invites/${PENDING.id}$`))).toHaveLength(1);
+    await expect(owners.getByText('reem@studio.ps')).toHaveCount(0);
+  });
+
+  await step('Dismiss removes the declined row', async () => {
+    await owners.getByRole('button', { name: 'Dismiss omar@studio.ps' }).click();
+    await expect(owners.getByText('omar@studio.ps')).toHaveCount(0);
+  });
+});
+
+test('A signed-in partner opens the invitation, accepts, and lands on the shared profile', { tag: '@portal.profiles.co-owner-invite-accept' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [personal], ownerInvite: { check: ownerCheck, joins: sharedStudio } });
+
+  await step('Open the link: the token leaves the address bar; the page names the profile and the address', async () => {
+    await api.open(page, `/owner-invite#${OWNER_TOKEN}`);
+    await expect(page.getByRole('heading', { name: 'Join Sader Studio?' })).toBeVisible();
+    await expect(page.getByText(/For \u2068?r\*\*\*@studio\.ps\u2069? · ends/)).toBeVisible();
+    await expect(page).toHaveURL(/\/owner-invite$/);
+  });
+
+  await step('Accept lands on the shared profile', async () => {
+    await page.getByRole('button', { name: 'Accept' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}`));
+    expect(api.calls('POST', /^\/v1\/owner-invites\/accept$/)[0]?.body).toEqual({ token: OWNER_TOKEN });
+  });
+});
+
+test('A new partner creates an account from the invitation, the address fixed', { tag: '@portal.profiles.co-owner-invite-signup' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [personal], signedIn: false, ownerInvite: { check: ownerCheck, joins: sharedStudio } });
+
+  await step('Signed out: Sign in to accept or Create an account', async () => {
+    await api.open(page, `/owner-invite#${OWNER_TOKEN}`);
+    await expect(page.getByRole('heading', { name: 'Basel Sader invited you to Sader Studio' })).toBeVisible();
+    await page.getByRole('button', { name: 'Create an account' }).click();
+  });
+
+  await step('The address is the invitation’s; name, password and terms', async () => {
+    await expect(page.getByLabel('Email')).toHaveValue('r***@studio.ps');
+    await page.getByLabel('Your name').fill('Reem Khoury');
+    await page.getByLabel('Password').fill('a long enough passphrase');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Create account and join' }).click();
+  });
+
+  await step('The account is made from the token and the person lands on the shared profile', async () => {
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}`));
+    expect(api.calls('POST', /^\/v1\/owner-invites\/signup$/)[0]?.body).toMatchObject({ token: OWNER_TOKEN, displayName: 'Reem Khoury' });
+  });
+});
+
+test('Signed in as another account, the invitation says so', { tag: '@portal.profiles.co-owner-invite-wrong-account' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [personal], ownerInvite: { check: ownerCheck, refuse: { status: 403, code: 'INVITE_EMAIL_MISMATCH', details: { maskedEmail: 'r***@studio.ps' } } } });
+
+  await step('Open the link and Accept', async () => {
+    await api.open(page, `/owner-invite#${OWNER_TOKEN}`);
+    await page.getByRole('button', { name: 'Accept' }).click();
+  });
+
+  await step('The page names both addresses and offers another account', async () => {
+    await expect(page.getByRole('heading', { name: 'This invitation was sent to another address' })).toBeVisible();
+    await expect(page.getByText(/Sent to .*r\*\*\*@studio\.ps/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out and use another account' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to MTB3A' })).toBeVisible();
+  });
+});
+
+test('An invitation past its 14 days has ended', { tag: '@portal.profiles.co-owner-invite-ended' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [personal], signedIn: false, ownerInvite: { check: { ...ownerCheck, state: 'expired' } } });
+
+  await step('Open the expired link', async () => {
+    await api.open(page, `/owner-invite#${OWNER_TOKEN}`);
+    await expect(page.getByRole('heading', { name: 'This invitation has ended' })).toBeVisible();
+    await expect(page.getByText('Ask Basel Sader for a new one.')).toBeVisible();
+  });
+});
+
+test('The main owner asks the co-owner to take over; the receiver takes over from the card', { tag: '@portal.profiles.co-owner-handover' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [] }, personal] });
+  const owners = page.getByRole('dialog', { name: 'Sader & Haddad' }).getByRole('region', { name: 'Owners' });
+
+  await step('Hand over names Lina directly and states the two facts', async () => {
+    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    await owners.getByRole('button', { name: 'Hand over' }).click();
+    const confirm = owners.getByRole('group', { name: 'Hand over Sader & Haddad to Lina Saleh?' });
+    await expect(confirm).toContainText('Lina Saleh becomes the main owner. Billing moves to Lina Saleh.');
+    await confirm.getByRole('button', { name: 'Hand over to Lina Saleh' }).click();
+  });
+
+  await step('The request goes with {toUserId}; the waiting row offers Cancel request and Hand over is gone', async () => {
+    await expect(owners.getByText(/Handover to Lina Saleh · Waiting · ends/)).toBeVisible();
+    expect(api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_A}/handover$`))[0]?.body).toEqual({ toUserId: LINA });
+    await expect(owners.getByRole('button', { name: 'Cancel request' })).toBeVisible();
+    await expect(owners.getByRole('button', { name: 'Hand over' })).toHaveCount(0);
+  });
+
+  await step('As the receiver: the card asks, Take over makes you the main owner', async () => {
+    const HANDOVER_ID = 'a2222222-2222-4222-8222-222222222222';
+    const receiver = new FakeApi({
+      profiles: [{ ...sharedByBasel, ownerInvites: [{ ...PENDING, id: HANDOVER_ID, kind: 'HANDOVER', email: NOUR.email, targetUserId: QA_USER_ID }] }, personal],
+      handoverOffers: [{ inviteId: HANDOVER_ID, profileId: OFFICE_A, profileName: 'Sader & Haddad', fromName: 'Basel Sader', fromEmail: 'basel@sader.ps', expiresAt: PENDING.expiresAt }],
+    });
+    await receiver.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    const card = owners.getByRole('group', { name: 'Basel Sader asks you to take over Sader & Haddad' });
+    await expect(card).toContainText('Billing moves to you.');
+    await card.getByRole('button', { name: 'Take over' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText("You're now the main owner of Sader & Haddad");
+    expect(receiver.calls('POST', new RegExp(`^/v1/owner-invites/${HANDOVER_ID}/accept-handover$`))).toHaveLength(1);
+    await expect(owners.getByRole('listitem').filter({ hasText: 'Nour Haddad' })).toContainText('Main owner');
+    await expect(owners.getByRole('button', { name: /^Leave/ })).toHaveCount(0);
   });
 });

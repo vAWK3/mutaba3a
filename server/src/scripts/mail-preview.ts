@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isPlainAddress, isUnownedDomain, TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../email/ports.js';
+import { isPlainAddress, isUnownedDomain, TEMPLATE_IDS, type MailTemplateId, type PilotEndMailVars, type TemplateVars } from '../email/ports.js';
 import { BRAND_NAME, renderMail } from '../email/templates/index.js';
 import { MAIL_ART_PATH } from '../email/templates/look.js';
 import { createResendTransport } from '../email/transports/resend.js';
@@ -25,6 +25,19 @@ import type { UserLocale } from '../repositories/ports.js';
 const LOCALES: readonly UserLocale[] = ['ar', 'en', 'he'];
 const SAMPLE_LINK = 'https://app.example.com/setup#sample-token';
 const SAMPLE_SIGN_IN = 'https://app.example.com/sign-in';
+const PILOT_END_SAMPLE = (overrides: Partial<PilotEndMailVars> = {}): PilotEndMailVars => ({
+  role: 'creator',
+  managerName: null,
+  plan: 'business',
+  endsOn: { year: 2027, month: 2, day: 28 },
+  graceEndsOn: { year: 2027, month: 3, day: 7 },
+  starterOn: { year: 2027, month: 3, day: 8 },
+  recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 1100 },
+  offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 28 } },
+  link: 'https://app.example.com/?billing=true&pilot_mail=d7&step=subscribe',
+  offLink: 'https://app.example.com/mail-off?mail=pilot-end#sample',
+  ...overrides,
+});
 const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'finish-signup': { link: SAMPLE_LINK, validHours: 24 },
   'account-exists': { signInLink: SAMPLE_SIGN_IN, recoverLink: 'https://app.example.com/recover' },
@@ -42,6 +55,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'passkey-added': { passkeyName: 'iCloud Keychain', signInLink: SAMPLE_SIGN_IN },
   'offer-renewing-soon': { renewsOn: { year: 2027, month: 11, day: 12 }, listAmount: 29000, currency: 'ILS', manageLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
   'card-failed': { updateLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
+  'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://app.example.com/mail-off?mail=product-news#sample-token' },
   'comeback-offer': { stage: 'day-90', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true&step=subscribe`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=offers#sample-token` },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample-profile/you/invoicing` },
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
@@ -49,6 +63,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/firm-invite#sample-token` },
   'owner-invite': { inviterName: 'Basel Sader', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/owner-invite#sample-token`, expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Lina Haddad', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample-profile` },
+  'owner-handover': { name: 'Basel Sader', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/owner-invite#sample-token`, expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Lina Haddad', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample-profile` },
   'customer-setup': { accountantName: 'Hadi Khatib', businessName: 'Café Nour', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/setup#sample-token`, validDays: 14 },
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books/sample?from=2026-09&to=2026-10`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
@@ -58,6 +74,13 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: SAMPLE_SIGN_IN, reminder: false },
   'vat-period-accountant-digest': { ended: 4, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
   'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/verify-sender#t=sample`, hours: 72 },
+  'pilot-end-d30': PILOT_END_SAMPLE({ offer: null }),
+  'pilot-end-d14': PILOT_END_SAMPLE({ offer: null }),
+  'pilot-end-d7': PILOT_END_SAMPLE(),
+  'pilot-end-d1': PILOT_END_SAMPLE(),
+  'pilot-end-end': PILOT_END_SAMPLE(),
+  'pilot-end-grace-over': PILOT_END_SAMPLE({ offer: null }),
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 1, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/capture`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off#tok` },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },

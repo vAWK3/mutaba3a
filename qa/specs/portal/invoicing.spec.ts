@@ -389,14 +389,14 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(page.getByTestId('external-attach')).toBeEnabled();
   });
 
-  await step('AC1 Attach: the entry shows "Issued elsewhere"; it opens with its number and date, and its file opens', async () => {
+  await step('AC1 Attach: the entry shows "Invoice 3382"; it opens with its number and date, and its file opens', async () => {
     await page.getByTestId('external-attach').click();
     const post = api.last('POST', /^\/v1\/issuing\/external-invoices$/);
     expect(Object.fromEntries(post!.query)).toEqual({ entryKind: 'OWED', entryId: owed.id, number: '3382', documentDate: '2026-10-12', filename: 'external-invoice.pdf' });
     expect(post!.raw?.subarray(0, 5).toString()).toBe('%PDF-');
     await expect(drawer).toHaveCount(0);
     const badge = page.getByTestId(`external-badge-${owed.id}`);
-    await expect(badge).toHaveText('Issued elsewhere');
+    await expect(badge).toHaveText('Invoice 3382');
     await badge.click();
     await expect(attached.getByRole('heading', { name: 'Invoice 3382' })).toBeVisible();
     await expect(attached).toContainText('Oct 12, 2026');
@@ -476,7 +476,7 @@ test('saving an Owed offers its tax invoice, which takes the Owed over; the sett
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE', fromEntry: { kind: 'owed', id: expect.any(String) }, pricesIncludeVat: true, lines: [{ unitPrice: '1180.00', pricesIncludeVat: true }] });
   });
 
-  await step('Follow-up: leave Owed for Paid inside the toast window; its Issue still opens the drawer there', async () => {
+  await step('Follow-up: leave Owed for Received inside the toast window; its Issue still opens the drawer there', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await page.locator('[data-income-add]').click();
     await income.getByLabel('Amount').fill('2360');
@@ -484,8 +484,8 @@ test('saving an Owed offers its tax invoice, which takes the Owed over; the sett
     await income.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
     await income.getByRole('button', { name: 'Save income' }).click();
     await expect(toast).toContainText('Saved');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Paid' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Received' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
     await toast.getByRole('button', { name: 'Issue a tax invoice' }).click();
     await expect(issue).toBeVisible();
     await expect(issue.getByRole('textbox', { name: 'Price', exact: true })).toHaveValue('2360.00');

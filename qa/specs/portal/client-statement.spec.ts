@@ -202,8 +202,8 @@ test('Signed out, on this device, the same download works and nothing is sent to
 
   await step('Open the Owed list signed out, add 900.00 owed by a new client, and record 400.00 on it', async () => {
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Owed' }).click();
-    await page.getByRole('navigation', { name: 'More in Owed' }).getByRole('link', { name: /^Owed/ }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income', exact: true }).click();
+    await page.getByRole('navigation', { name: 'More in Income' }).getByRole('link', { name: /^Owed/ }).click();
     await page.getByRole('button', { name: '+ Add income' }).first().click();
     const drawer = page.getByRole('dialog', { name: 'New income' });
     await drawer.getByRole('radio', { name: 'Owed' }).click();

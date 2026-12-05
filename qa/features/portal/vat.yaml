@@ -1,0 +1,25 @@
+app: portal
+area: vat
+title: VAT for your accountant on a firm (MUT-313)
+tier: secondary
+# MUT-313 (firm-books §7, D9, D11; MUT-298 ux §3.5, Basel's pick B): Firm › VAT, per currency and period, on the invoice
+# basis, with the rows behind each side. In-memory API (qa/support/approvalApi.ts). Never a return, a filing or "final".
+paths:
+  - src/hosted/pages/members/VatSummaryPage.tsx
+  - src/hosted/pages/members/vatSummaryRules.ts
+  - src/hosted/pages/members/firmTabs.ts
+  - src/hosted/data/vatSummaryQueries.ts
+features:
+  - id: summary
+    title: The VAT summary shows sales, purchases and the difference per currency, with the rows behind each side
+    tier: secondary
+    tickets: [MUT-313]
+    steps:
+      - As the bookkeeper, open Firm › VAT
+      - Read the two currencies, then open the rows behind purchases and those with no VAT recorded
+      - Open it in Arabic at 375 px
+    expect:
+      - The title reads "VAT for your accountant", the period shows with "May still change", and each currency has On sales, On purchases and Difference, never summed
+      - The no-VAT count opens its rows by amount; the rows of a side show date, client or vendor, matter, net and VAT
+      - The page never says return, filing, compliant or final
+      - Arabic reads right to left at 375 px with no horizontal overflow

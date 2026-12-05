@@ -122,6 +122,12 @@ export type AppEnv = {
     ownerInvites: boolean;
     /** MUT-992 (app-shell.ts, from PAYROLL): whether /v1/me names `payroll` in features for an owner or an accountant. */
     payroll: boolean;
+    /** MUT-1060 (app-shell.ts, from BOOKS_CHECK): whether /v1/me carries `booksCheck`. */
+    booksCheck: boolean;
+    /** MUT-1224 (app-shell.ts, from MOMENTS_ENGINE): whether /v1/me names `moments` in features (clients use the arbiter). */
+    moments: boolean;
+    /** MUT-509 (app.ts, from INVOICE_INBOX with OCR and attachments): whether /v1/me names `invoice_inbox` for an owner of a Business profile. */
+    invoiceInbox: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

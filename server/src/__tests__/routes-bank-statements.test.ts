@@ -165,6 +165,24 @@ describe('reading an uploaded statement (MUT-791)', () => {
   });
 });
 
+describe('the list (MUT-793)', () => {
+  it('lists the profile’s reads newest first, with kind, tail and row count, and none of another profile’s', async () => {
+    const { h, dispatcher } = harness(new WindowedOcr(arabicBankStatement().lines, 1));
+    const a = await signedIn(h);
+    expect((await read(await h.app.request('/v1/bank-statements/reads', { headers: a.on }))).items).toEqual([]);
+    const first = await read(await upload(h, a.on, PDF('l1')));
+    await dispatcher.idle();
+    const second = await read(await upload(h, a.on, PDF('l2')));
+    await dispatcher.idle();
+    const b = await signedIn(h);
+    const listed = await read(await h.app.request('/v1/bank-statements/reads', { headers: a.on }));
+    expect(listed.items.map((x: { id: string }) => x.id).sort()).toEqual([first.id, second.id].sort());
+    expect(listed.items[0]).toMatchObject({ status: 'DONE', kind: 'bank', pagesDone: 1 });
+    expect(typeof listed.items[0].rows).toBe('number');
+    expect((await read(await h.app.request('/v1/bank-statements/reads', { headers: b.on }))).items).toEqual([]);
+  });
+});
+
 describe('the file is not kept (MUT-790 non-functional)', () => {
   it('DELETE removes the read and its file now', async () => {
     const { h, dispatcher, storage } = harness(new WindowedOcr(arabicBankStatement().lines, 1));

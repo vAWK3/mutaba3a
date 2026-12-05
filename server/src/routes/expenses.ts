@@ -16,6 +16,9 @@ import { decodeExpenseCursor, encodeExpenseCursor } from '../expenses/cursor.js'
 import { groupFilter } from '../expenses/groups.js';
 import { computeStreak, loggedAtOf } from '../expenses/streak.js';
 import { summarizeExpenses } from '../expenses/summary.js';
+import { assertSubmitterMayChange, COUNTED, decisionAuditAction, decisionPatch, decisionRefusal, initialApprovalFor, resubmitPatch } from '../expenses/approval.js';
+import { firmRoleOf, roleNotPermitted } from '../auth/firm-roles.js';
+import { teamFeaturesOn } from '../firm.js';
 import { ownsProfile, profileTypeOf } from '../personal-profile.js';
 import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
@@ -40,6 +43,9 @@ import {
   ExpenseSchema,
   ExpenseSummaryQuerySchema,
   ExpenseSummarySchema,
+  ExpenseDecisionRequestSchema,
+  FirmApprovalRequestSchema,
+  FirmApprovalSchema,
   IfMatchHeaderSchema,
   ListExpensesQuerySchema,
   StreakResponseSchema,
@@ -140,6 +146,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
         ...(q.customerId ? { customerId: q.customerId } : {}),
         ...(q.projectId ? { projectId: q.projectId } : {}),
         ...(q.linked === 'none' ? { unlinked: true } : {}),
+        // MUT-307: the To approve queue (PENDING), or one state; absent = every state.
+        ...(q.approval ? { approval: q.approval } : {}),
       };
       // MUT-267: a group's members (or its left-out expenses inside its window); 404 for a group this profile does not have.
       if (q.groupMembership && !q.groupId) throw validationError('GROUP_ID_REQUIRED', '`groupMembership` needs `groupId`', { field: 'groupMembership' });
@@ -212,11 +220,13 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       responses: { 201: { description: 'Recorded', content: { 'application/json': { schema: ExpenseSchema } } }, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, via } = sessionAuth(c);
+      const { organization, user, via, membershipRole } = sessionAuth(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
       // MUT-596: what Malafat records as the person reads "(via Malafat)"; the server says so, never the caller.
-      const prepared = { ...(await prepareExpenseCreate(store, organization.id, user.id, todayFor(organization, now), body)), ...(via ? { captureSource: DELEGATED_CAPTURE_SOURCE } : {}) };
+      // MUT-307 (§5.1): a submitter's expense waits for approval where the firm requires it.
+      const approval = initialApprovalFor(firmRoleOf(organization, membershipRole), organization);
+      const prepared = { ...(await prepareExpenseCreate(store, organization.id, user.id, todayFor(organization, now), body)), ...(via ? { captureSource: DELEGATED_CAPTURE_SOURCE } : {}), approval };
       const input = await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now);
       // MUT-339 (S4): kept as when it was logged on the phone, within 48 hours.
       const expense = await withCategoryForeignKey(() => store.expenses.create(input, loggedAtOf(body.capturedAt, now)));
@@ -239,11 +249,14 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       responses: { 200: { description: 'Changed', content: { 'application/json': { schema: ExpenseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
+      const { organization, user, membershipRole } = sessionAuth(c);
+      const role = firmRoleOf(organization, membershipRole);
       const body = c.req.valid('json');
       const existing = await mustGet(organization.id, c.req.valid('param').expenseId);
       // MUT-308 (D7): a bill payment's expense changes only through its payment.
       assertNotPostedByBill(existing);
+      // MUT-307 (§4.2 own): a submitter's approved row is the firm's now.
+      assertSubmitterMayChange(existing, role, organization);
       // MUT-272: stale is a 409 before the body's business rules run (zod schema validation still runs first). The
       // amount is parsed in the row's current currency, which a newer version may have changed (JOD → USD would make a
       // stale "13.456" look like a bad amount). The store's version check below still covers a write after this read.
@@ -254,7 +267,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (links) Object.assign(checked, await resolveLinks(store, organization.id, links));
       if (checked.categoryId && checked.categoryId !== existing.categoryId) await assertCategoryChoosable(store, organization.id, checked.categoryId);
       // MUT-254: last, after every check (A2); only a sent `vendor` re-links.
-      const patch = await withResolvedVendor(store, organization.id, checked, body.vendorDetails, now);
+      // MUT-307 (DR9): a submitter saving their rejected row resubmits it (back to waiting, reason cleared).
+      const patch = { ...(await withResolvedVendor(store, organization.id, checked, body.vendorDetails, now)), ...resubmitPatch(existing, role, user.id) };
       // MUT-272: a currency move rewrites the amount too, so the audit keeps both sides of it. Built before the
       // write, so nothing that can throw runs after it commits.
       const money = (minor: bigint, currency: string) => formatMoney({ minor, currency: currency as Currency });
@@ -267,7 +281,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
-      await audit(c, 'expense.updated', 'expense', result.record.id, { fields: Object.keys(body), version: result.record.version, ...currencyMove });
+      await audit(c, 'expense.updated', 'expense', result.record.id, { fields: Object.keys(body), version: result.record.version, ...currencyMove, ...(patch.approval ? { resubmitted: true } : {}) });
       return c.json(serializeExpense(result.record, expenseContextOf(organization)), 200);
     },
   );
@@ -285,11 +299,13 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       responses: { ...noContent, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
+      const { organization, membershipRole } = sessionAuth(c);
       const now = c.get('now')();
       // MUT-308 (D7): a bill payment's expense goes only with its payment's reversal.
       const live = await store.expenses.getById(organization.id, c.req.valid('param').expenseId);
       if (live) assertNotPostedByBill(live);
+      // MUT-307 (§4.2 own, DR9): a submitter deletes their waiting or rejected rows, not an approved one.
+      if (live) assertSubmitterMayChange(live, firmRoleOf(organization, membershipRole), organization);
       const deleted = await store.expenses.softDelete(organization.id, c.req.valid('param').expenseId, now, options.receiptsLibrary ? 'unlink' : 'remove');
       if (!deleted) throw new ApiError('NOT_FOUND', 'No such expense');
       if (deleted.changed) {
@@ -435,6 +451,62 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     },
   );
 
+  // ---- MUT-307 (firm-books §5): approval ----
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/expenses/{expenseId}/decision',
+      tags: ['Expenses'],
+      summary: 'Approve or reject an expense waiting for approval (MUT-307)',
+      description:
+        'An OWNER or BOOKKEEPER of a firm decides a PENDING expense (403 ROLE_NOT_PERMITTED, details.action expenses:approve, for any other role; 409 CONFLICT NOT_FIRM on a profile without team features). `reason` is required to reject (422 VALIDATION_FAILED, details.reason REASON_REQUIRED). 409 CONFLICT NOT_PENDING when it is not waiting (already decided, or never needed approval); 409 VERSION_MISMATCH when If-Match is stale. Approved rows count in every money total from then on; a rejected row stays with its submitter, who can edit it (back to waiting) or delete it.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write'), ifMatch()] as const,
+      request: { params: ExpenseIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(ExpenseDecisionRequestSchema) },
+      responses: { 200: { description: 'Decided', content: { 'application/json': { schema: ExpenseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, membershipRole } = sessionAuth(c);
+      const refusal = decisionRefusal(organization, firmRoleOf(organization, membershipRole));
+      if (refusal) throw refusal;
+      const body = c.req.valid('json');
+      const existing = await mustGet(organization.id, c.req.valid('param').expenseId);
+      if (existing.version !== c.get('expectedVersion')) throw versionMismatch(existing.version);
+      const now = c.get('now')();
+      const patch = decisionPatch(existing, body.decision, body.reason ?? null, user.id, now);
+      // The store's version check makes two approvers' decisions on one row land once: the second is stale.
+      const result = await store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now);
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
+      if (result.kind === 'stale') throw versionMismatch(result.record.version);
+      await audit(c, decisionAuditAction(body.decision), 'expense', result.record.id, { version: result.record.version, ...(body.decision === 'REJECTED' ? { rejected: true } : {}) });
+      return c.json(serializeExpense(result.record, expenseContextOf(organization)), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/firm/approval',
+      tags: ['Expenses'],
+      summary: 'Turn expense approval on or off for the selected firm (MUT-307, OWNER only)',
+      description:
+        'While on, a SUBMITTER’s new expense waits for an OWNER or BOOKKEEPER to approve it, and only approved expenses count in money totals. Turning it off decides nothing: waiting expenses stay waiting until someone decides them. 403 ROLE_NOT_PERMITTED (details.action firm:approval) for any role but OWNER; 409 CONFLICT NOT_FIRM on a profile without team features. Answers the setting; the same body again is a no-op.',
+      security: PERSON,
+      request: { body: jsonBody(FirmApprovalRequestSchema) },
+      responses: { 200: { description: 'The setting', content: { 'application/json': { schema: FirmApprovalSchema } } }, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, membershipRole } = sessionAuth(c);
+      if (!teamFeaturesOn(organization)) throw new ApiError('CONFLICT', 'This profile has no team features', { reason: 'NOT_FIRM' });
+      const role = firmRoleOf(organization, membershipRole);
+      if (role !== 'OWNER') throw roleNotPermitted(role ?? 'SUBMITTER', { action: 'firm:approval' });
+      const result = await store.organizations.setRequireApproval(organization.id, c.req.valid('json').requireApproval, c.get('now')(), { actorId: user.id, requestId: c.get('requestId') });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
+      return c.json({ requireApproval: result.organization.requireApproval === true }, 200);
+    },
+  );
+
   // ---- the summary (D3): its own operation, because the organization summary is shared with Malafat ----
 
   app.openapi(
@@ -459,7 +531,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const expenses: ExpenseRecord[] = [];
       let cursor = null;
       do {
-        const page = await store.expenses.list(organization.id, { from, to, ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}) }, { limit: 200, cursor });
+        // MUT-307 (§5.2): a money total counts approved rows only.
+        const page = await store.expenses.list(organization.id, { from, to, ...COUNTED, ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}) }, { limit: 200, cursor });
         expenses.push(...page.items);
         cursor = page.nextCursor;
       } while (cursor);

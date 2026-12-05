@@ -5,9 +5,11 @@ import { hasFeature } from '../../features.js';
 import type { Logger } from '../../logger.js';
 import { profileOwnerOf } from '../../personal-profile.js';
 import { liveSenderFor } from '../../receipt-email/access.js';
+import { accountEmailSenderFor } from '../../receipt-email/account-sender.js';
 import { GMAIL_CONFIRMATION_TTL_MS, type GmailConfirmationBox } from '../../receipt-email/gmail-confirmations.js';
 import { senderEmailKey } from '../../receipt-email/senders.js';
 import { readSchemaOrder } from '../../receipts/extract/schema-order.js';
+import { layoutHashOfHtml, senderDomainOf } from '../../receipts/fingerprint.js';
 import { intakeDocuments, type IntakeDocument } from '../../receipts/intake.js';
 import type { ReceiptReadTrigger } from '../../receipts/reading/reader.js';
 import type { InboundEmailMode, InboundEmailRecord, LedgerStore, Organization, ReceiptEmailSenderRecord, ReceiptSuggestion, SuggestedField, UsageStamp } from '../../repositories/ports.js';
@@ -117,7 +119,8 @@ export async function documentsOf(deps: Pick<InboundPipelineDeps, 'renderBody'>,
   const text = (bodyText(root, 'plain') ?? htmlToText(bodyText(root, 'html') ?? '')).trim();
   if (text === '') return { documents: [], split };
   const bytes = await (deps.renderBody ?? renderBodyPdf)(original.subject, text);
-  return { documents: [{ filename: 'email.pdf', mimeType: 'application/pdf', bytes, sha256: createHash('sha256').update(bytes).digest('hex') }], split, body: { text, html: bodyText(root, 'html') } };
+  const html = bodyText(root, 'html');
+  return { documents: [{ filename: 'email.pdf', mimeType: 'application/pdf', bytes, sha256: createHash('sha256').update(bytes).digest('hex'), layoutHash: html ? layoutHashOfHtml(html) : null }], split, body: { text, html } };
 }
 
 /** Drops documents whose bytes the profile already holds (90 days); the same file forwarded twice files once. */
@@ -182,7 +185,7 @@ async function stampFor(deps: InboundPipelineDeps, organization: Organization, u
 type FileStage = { outcome: 'FILED'; receipts: number } | { outcome: 'OVER_CAP'; used: number; cap: number } | { outcome: 'DUPLICATE' } | { outcome: 'NOT_OPEN'; current: InboundEmailRecord | null };
 
 /** The file stage shared by the task, the release (from OVER_CAP) and the stuck-row retry (from RECEIVED). */
-async function fileRow(deps: InboundPipelineDeps, row: InboundEmailRecord, organization: Organization, documents: IntakeDocument[], from: readonly ('RECEIVED' | 'OVER_CAP')[]): Promise<FileStage> {
+async function fileRow(deps: InboundPipelineDeps, row: InboundEmailRecord, organization: Organization, documents: IntakeDocument[], from: readonly ('RECEIVED' | 'OVER_CAP')[], senderDomain: string | null): Promise<FileStage> {
   const now = deps.now();
   const fresh = await withoutKnown(deps, organization.id, documents, now);
   if (fresh.length === 0) {
@@ -194,7 +197,7 @@ async function fileRow(deps: InboundPipelineDeps, row: InboundEmailRecord, organ
   const receivedOn = todayFor(organization, row.originalDate ?? row.receivedAt);
   const result = await intakeDocuments(
     { store: deps.store, storage: deps.storage, reading: deps.reading ?? null, reportError: deps.reportError },
-    { organization, inboundEmailId: row.id, uploadedByUserId: row.userId, receivedOn, documents: fresh, usage, mode: row.mode, from, requestId: null, at: now },
+    { organization, inboundEmailId: row.id, uploadedByUserId: row.userId, receivedOn, documents: fresh, usage, mode: row.mode, from, requestId: null, at: now, senderDomain },
   );
   if (result.kind === 'filed') return { outcome: 'FILED', receipts: result.receipts.length };
   if (result.kind === 'not_open') return { outcome: 'NOT_OPEN', current: result.email };
@@ -217,7 +220,10 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   const msg = splitMessage(toBinary(task.raw));
   // MUT-1140: a header block past the caps is refused before anything is read from it (counted, never stored).
   if (msg.refused) return log(deps, 'REFUSED', { reason: msg.refused.toLowerCase() });
-  const liveSender = (key: string) => liveSenderFor(deps.store, key, now, { accountantAccess: deps.accountantAccess });
+  const access = { accountantAccess: deps.accountantAccess };
+  // MUT-1304: no sender row holds the address: it may be an account's own verified sign-in email (made on the spot).
+  const liveSender = async (key: string, address?: string) =>
+    (await liveSenderFor(deps.store, key, now, access)) ?? (address ? accountEmailSenderFor(deps.store, address, now, access, (userId) => doorOpen(deps, userId)) : null);
 
   let sender: ReceiptEmailSenderRecord;
   let mode: InboundEmailMode;
@@ -308,7 +314,7 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   const row = started.email;
   if (row.outcome !== 'RECEIVED') return log(deps, row.outcome as InboundOutcome, { ...facts, reason: 'retry' });
 
-  const filed = await fileRow(deps, row, organization, documents, ['RECEIVED']);
+  const filed = await fileRow(deps, row, organization, documents, ['RECEIVED'], senderDomainOf(original.from));
   if (filed.outcome === 'FILED') return log(deps, 'FILED', { ...facts, receipts: filed.receipts });
   if (filed.outcome === 'NOT_OPEN') return log(deps, (filed.current?.outcome ?? 'UNREADABLE') as InboundOutcome, { ...facts, reason: 'raced' });
   return log(deps, filed.outcome, facts);
@@ -434,7 +440,7 @@ async function refile(deps: InboundPipelineDeps, row: InboundEmailRecord, from: 
   const { documents, body } = await documentsOf(deps, root, original);
   const refiled = body ? readBody(original, body).suggested : null;
   if (refiled && documents[0]) documents[0].suggested = refiled;
-  return fileRow(deps, row, organization, documents, [from]);
+  return fileRow(deps, row, organization, documents, [from], senderDomainOf(original.from));
 }
 
 export interface ReleaseSummary {

@@ -571,7 +571,7 @@ const aiRead = {
   categoryId: { value: groceries.id, source: 'ai', confidence: 0.8 },
 };
 
-function aiWorld(receiptAi: { on?: boolean; offer?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap' } } = {}) {
+function aiWorld(receiptAi: { on?: boolean; offer?: boolean; agreed?: boolean; cap?: { used: number; limit: number; level?: 'ok' | 'near' | 'nudge' | 'at_cap' } } = {}) {
   const personal = { ...office('99999999-9999-4999-8999-99999999999a', 'Personal'), isPersonalDefault: true };
   return new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio'), personal],
@@ -583,7 +583,8 @@ function aiWorld(receiptAi: { on?: boolean; offer?: boolean; cap?: { used: numbe
 }
 
 test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, with a category, and Approve files them', { tag: '@portal.receipts.ai-opt-in-fills' }, async ({ page, step }) => {
-  const api = aiWorld();
+  // MUT-1253: agreed already (the agreement itself is ai-agreement's flow).
+  const api = aiWorld({ agreed: true });
   const first = libraryReceipt(1).id;
   const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
 
@@ -594,9 +595,8 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
     await expect(page.getByLabel('Vendor')).toHaveValue('');
   });
 
-  await step('The review offers "Fill the gaps with AI" and names where the receipt goes', async () => {
+  await step('The review offers "Fill the gaps with AI"', async () => {
     await expect(offer).toBeVisible();
-    await expect(offer).toContainText('Google Cloud Vertex AI (EU)');
   });
 
   await step('Press Read', async () => {
@@ -621,7 +621,7 @@ test('AI reading: Read on a half-empty receipt fills the gaps, marked to check, 
 });
 
 test('AI reading: Not now hides the offer, and You › App has the switch with the month\'s count', { tag: '@portal.receipts.ai-switch' }, async ({ page, step }) => {
-  const api = aiWorld({ cap: { used: 3, limit: 100 } });
+  const api = aiWorld({ agreed: true, cap: { used: 3, limit: 100 } });
   const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
 
   await step('Open the half-empty receipt and press Not now', async () => {
@@ -643,5 +643,90 @@ test('AI reading: Not now hides the offer, and You › App has the switch with t
     await expect(page.getByRole('switch', { name: /Read receipts with AI/ })).toHaveAttribute('aria-checked', 'true');
     expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
     await expect(page.getByText('3 of 100 this month')).toBeVisible();
+  });
+});
+
+/** MUT-1253: the AI reading agreement (consent engine, `receipt_ai`) comes before AI reading turns on. */
+const AGREEMENT = 'Read receipts with AI?';
+const AGREEMENT_POINTS = [
+  "Receipts our reader can't finish go to Google Cloud's AI in the EU.",
+  'AI can make mistakes. Check each receipt before you approve it.',
+  "We're responsible for MTB3A and your data on our servers, not for what the AI reads.",
+];
+
+test('AI reading: turning it on asks the agreement first; Agree and turn on records it, then turns it on', { tag: '@portal.receipts.ai-agreement' }, async ({ page, step }) => {
+  const api = aiWorld({ cap: { used: 0, limit: 100 } });
+  const toggle = page.getByRole('switch', { name: /Read receipts with AI/ });
+  const sheet = page.getByRole('complementary', { name: AGREEMENT });
+
+  await step('Under You › App, turn on "Read receipts with AI"', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await openYou(page, 'app');
+    await toggle.click();
+  });
+
+  await step('The agreement opens with its three points; nothing is turned on yet', async () => {
+    await expect(sheet).toBeVisible();
+    for (const point of AGREEMENT_POINTS) await expect(sheet).toContainText(point);
+    expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
+  });
+
+  await step('Press Agree and turn on', async () => {
+    await sheet.getByRole('button', { name: 'Agree and turn on' }).click();
+    await expect(sheet).toBeHidden();
+  });
+
+  await step('The yes is recorded with the account, then AI reading is on', async () => {
+    expect(api.last('PUT', /^\/v1\/me\/consents\/receipt_ai$/)?.body).toEqual({ version: 1, choice: 'yes', source: 'settings', surface: 'portal' });
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+test('AI reading: Not now on the agreement leaves it off and sends nothing', { tag: '@portal.receipts.ai-agreement-not-now' }, async ({ page, step }) => {
+  const api = aiWorld();
+  const offer = page.getByRole('group', { name: 'Fill the gaps with AI' });
+  const sheet = page.getByRole('complementary', { name: AGREEMENT });
+
+  await step('Open the half-empty receipt and press Read', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await page.getByRole('link', { name: 'Open cafe.jpg' }).click();
+    await offer.getByRole('button', { name: 'Read' }).click();
+    await expect(sheet).toBeVisible();
+  });
+
+  await step('Press Not now', async () => {
+    await sheet.getByRole('button', { name: 'Not now' }).click();
+    await expect(sheet).toBeHidden();
+  });
+
+  await step('Nothing was sent, the offer is still there and the vendor stays empty', async () => {
+    expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
+    expect(api.calls('PUT', /^\/v1\/me\/receipt-ai$/)).toHaveLength(0);
+    expect(api.calls('POST', /^\/v1\/me\/receipt-ai\/offer-dismissed$/)).toHaveLength(0);
+    await expect(offer).toBeVisible();
+    await expect(page.getByLabel('Vendor')).toHaveValue('');
+  });
+});
+
+test('AI reading: turning it off never asks and saves at once', { tag: '@portal.receipts.ai-turn-off' }, async ({ page, step }) => {
+  const api = aiWorld({ on: true, cap: { used: 3, limit: 100 } });
+  const toggle = page.getByRole('switch', { name: /Read receipts with AI/ });
+
+  await step('Under You › App, "Read receipts with AI" is on', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await openYou(page, 'app');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  });
+
+  await step('Turn it off', async () => {
+    await toggle.click();
+  });
+
+  await step('It is off at once: no agreement, one save with on:false', async () => {
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('complementary', { name: AGREEMENT })).toHaveCount(0);
+    expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: false });
+    expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
   });
 });

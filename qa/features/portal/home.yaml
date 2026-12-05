@@ -79,6 +79,7 @@ features:
     paths:
       - src/hosted/pages/home/CheckinOfferCard.tsx
       - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/data/dailyCheckinQueries.ts
       - server/src/routes/me-daily-checkin.ts
     steps:
       - Open home when the server says the offer is due
@@ -98,4 +99,55 @@ features:
     expect:
       - The ask is answered later, no setting changes, and the card is gone
       - Not due: no card
-
+  # MUT-1248 (epic MUT-1222, Basel's pick "Inside the pause"): the tip card after a save, the idle notice, Fewer like this, Tips Off.
+  - id: moment-slot
+    title: After a saved expense the scan tip rises as a card (not a dialog), is counted shown after a second, never closes by itself, and Esc from inside closes it
+    tier: secondary
+    tickets: [MUT-1248]
+    paths:
+      - src/hosted/moments/TipCard.tsx
+      - src/hosted/moments/TipCard.css
+      - src/hosted/moments/useTipAnswers.ts
+      - src/hosted/moments/portalMoments.ts
+      - src/hosted/shell/HostedShell.tsx
+      - src/components/illustrations/generated/TipScanScene.tsx
+      - src/components/illustrations/generated/TipScanRtlScene.tsx
+    steps:
+      - Open Home, then Spent through the pill, and choose Record expense
+      - Fill an amount and a category, then save
+      - Wait after Done, then press Esc outside the card, then from a card button
+    expect:
+      - After Done a card shows the scan art, "Keep the receipt with the expense", its line, Not now, Fewer like this and a close button; no dialog is open
+      - The portal writes shown with the after_save slot, and the card is still there seconds later
+      - Esc outside does nothing; Esc from a card button closes it and the answer is ignored
+  - id: moment-fewer-like-this
+    title: Fewer like this on Home's tip closes it with no dialog, a toast offers Undo, and Undo takes the answer back
+    tier: secondary
+    tickets: [MUT-1248]
+    paths:
+      - src/hosted/moments/TipCard.tsx
+      - src/hosted/moments/useTipAnswers.ts
+      - src/hosted/components/FeaturePromptBanner.tsx
+      - src/hosted/components/Toast.tsx
+    steps:
+      - Open Home with the scan tip due
+      - Press Fewer like this
+      - Press Undo in the toast
+    expect:
+      - The tip shows as a notice with its art and line, and Fewer like this
+      - It closes with no dialog; the toast reads "Fewer like this from now on" with Undo; the portal writes fewer_like_this
+      - Undo writes undo
+  - id: moment-tips-off
+    title: With Tips set to Off no tip shows on Home, and the usage consent ask still does
+    tier: secondary
+    tickets: [MUT-1248]
+    paths:
+      - src/hosted/moments/TipCard.tsx
+      - src/hosted/components/FeaturePromptBanner.tsx
+      - server/src/moments/budget.ts
+    steps:
+      - Open Home with the scan tip due and Tips set to Off
+      - Answer the usage ask with Don't share, and wait
+    expect:
+      - The usage ask shows
+      - No tip follows and the portal writes nothing for the tip

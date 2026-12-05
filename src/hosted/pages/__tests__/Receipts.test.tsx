@@ -789,8 +789,12 @@ describe('AI reading in the review (MUT-1011)', () => {
   const ai = <T,>(value: T, confidence = 0.9) => ({ value, source: 'ai' as const, confidence });
   const ocr = <T,>(value: T, confidence = 0.95) => ({ value, source: 'ocr' as const, confidence });
   const aiState = (over: Record<string, unknown> = {}) => ({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01' }, ...over });
-  const aiMe = (receiptAi: unknown) => () =>
-    ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false })]), ...(receiptAi ? { receiptAi } : {}) });
+  /** MUT-1253: the `receipt_ai` agreement, said yes to unless a test says otherwise. */
+  const AGREED = { id: 'receipt_ai', version: 1, answer: { version: 1, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
+  const aiMe =
+    (receiptAi: unknown, agreed = true) =>
+    () =>
+      ok({ ...me([profile({ access: { payments: 'read', expenses: 'read-write', capture: 'read-write' }, firm: false })]), consents: agreed ? [AGREED] : [{ ...AGREED, answer: null, ask: true }], ...(receiptAi ? { receiptAi } : {}) });
   /** OCR found a total and a date but no vendor. */
   const gap = { readerVersion: 'server-ocr-1', date: ocr('2026-10-24'), totalMinor: ocr('8420'), currency: ocr('ILS') };
 
@@ -812,12 +816,52 @@ describe('AI reading in the review (MUT-1011)', () => {
       },
     });
     const offer = await screen.findByRole('group', { name: OFFER });
-    expect(within(offer).getByText('Receipts with missing fields go to Google Cloud Vertex AI (EU).')).toBeInTheDocument();
     fireEvent.click(within(offer).getByRole('button', { name: 'Read' }));
     await waitFor(() => expect(body).toEqual({ on: true, readFirst: R1 }));
     await waitFor(() => expect(screen.queryByRole('group', { name: OFFER })).toBeNull());
     expect(await screen.findByText('Reading the receipt…')).toBeInTheDocument();
     expect(api.count('PUT /v1/me/receipt-ai')).toBe(1);
+  });
+
+  it('MUT-1253: never agreed, Read opens the agreement; Agree and turn on records it from the prompt, then reads', async () => {
+    const sent: unknown[] = [];
+    const { api } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { suggested: gap })],
+      routes: {
+        'GET /v1/me': aiMe(aiState(), false),
+        'PUT /v1/me/consents/receipt_ai': ({ body: answer }) => {
+          sent.push(['agreement', answer]);
+          return ok(AGREED);
+        },
+        'PUT /v1/me/receipt-ai': ({ body: on }) => {
+          sent.push(['ai', on]);
+          return ok(aiState({ on: true, offer: false }));
+        },
+      },
+    });
+    fireEvent.click(within(await screen.findByRole('group', { name: OFFER })).getByRole('button', { name: 'Read' }));
+    const sheet = await screen.findByRole('complementary', { name: 'Read receipts with AI?' });
+    expect(api.count('PUT /v1/me/receipt-ai')).toBe(0);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Agree and turn on' }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ['agreement', { version: 1, choice: 'yes', source: 'prompt', surface: 'portal' }],
+        ['ai', { on: true, readFirst: R1 }],
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull());
+  });
+
+  it('MUT-1253: Not now on the agreement sends nothing and keeps the offer', async () => {
+    const { api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: gap })], routes: { 'GET /v1/me': aiMe(aiState(), false) } });
+    fireEvent.click(within(await screen.findByRole('group', { name: OFFER })).getByRole('button', { name: 'Read' }));
+    const sheet = await screen.findByRole('complementary', { name: 'Read receipts with AI?' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Read receipts with AI?' })).toBeNull());
+    expect(screen.getByRole('group', { name: OFFER })).toBeInTheDocument();
+    expect(api.count('PUT /v1/me/consents/receipt_ai')).toBe(0);
+    expect(api.count('PUT /v1/me/receipt-ai')).toBe(0);
+    expect(api.count('POST /v1/me/receipt-ai/offer-dismissed')).toBe(0);
   });
 
   it('Not now answers once and hides the offer', async () => {

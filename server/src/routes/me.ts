@@ -5,10 +5,11 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { entitlementsWithFactsFor, memberProfilesForBilling, serializeEntitlement } from '../billing/coverage.js';
+import type { Entitlement } from '../billing/entitlement.js';
 import { ACCOUNTANT_PLAN_OFF, clientBooksSummaryOf, clientCapOf, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { personStanding } from '../billing/gate.js';
 import type { BusinessCapState } from '../billing/business-cap.js';
-import { currentPlanOf, FREE_PLAN } from '../billing/plans.js';
+import { currentPlanOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ownerCapForPlan } from '../billing/owner-cap.js';
 import { resolveTrialPrompt } from '../billing/trial-prompt.js';
@@ -16,8 +17,10 @@ import { passkeyPromptView } from '../auth/passkey-prompt.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
-import type { LedgerStore, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
+import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
+import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
+import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
 import { ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import { hostedProfileFor } from '../serializers.js';
 import { MAX_OWNED_PROFILES, ownedProfileCap } from './profiles.js';
@@ -66,7 +69,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -177,6 +180,12 @@ export async function buildMe(
   ownerInvitesOn = false,
   /** MUT-992 (PAYROLL): `payroll` in features for a person who owns a business profile or holds an ACTIVE grant. */
   payrollOn = false,
+  /** MUT-1060 (BOOKS_CHECK): `booksCheck` in Me; off = absent. */
+  booksCheckOn = false,
+  /** MUT-1224 (MOMENTS_ENGINE): `moments` in features, so clients use GET /v1/me/moments/next. */
+  momentsOn = false,
+  /** MUT-509 (INVOICE_INBOX): `invoice_inbox` in features for an owner or co-owner of a profile the inbox opens on. */
+  invoiceInboxOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -239,6 +248,13 @@ export async function buildMe(
   if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
     features.push('payroll');
   }
+  // MUT-1224 (ADR-441): the moments engine is on: clients ask the arbiter instead of their own gates.
+  if (momentsOn && !features.includes('moments')) features.push('moments');
+  // MUT-509 (ADR-448): the invoice inbox, where the person owns or co-owns a profile its gate opens (a Business profile,
+  // not a firm or one Malafat syncs). An accountant's client books are not member profiles, so they never count.
+  if (invoiceInboxOn && !features.includes('invoice_inbox') && loaded.some(({ organization, membership }) => invoiceInboxKindAllowed(organization) && ownsProfile(organization, user.id, membership.role))) {
+    features.push('invoice_inbox');
+  }
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
   const currentPlan = billingRead ? currentPlanOf(ownEntitlements) : null;
@@ -251,6 +267,8 @@ export async function buildMe(
     ? { current: currentPlan, businesses: businessesView(billingRead.businessCaps.get(user.id) ?? null), soloTrialOffer: await soloTrialOfferFor(store, user, currentPlan, soloTrialOfferSince) }
     : null;
   const invitations: Awaited<ReturnType<typeof invitationsFor>> | null = await invitationsFor(store, user, billingAt ?? new Date());
+  // MUT-834 (Q2 = B): the handovers asked of this person, from the invite rows already read (they co-own those profiles).
+  const handoverOffers = invites ? handoverOffersFor(user.id, invites.rows, invites.at, loaded.map(({ organization }) => organization), ownerEntries) : [];
   return {
     user: {
       id: user.id,
@@ -288,6 +306,8 @@ export async function buildMe(
     billingStanding: entitlements && billingGate ? personStanding([...entitlements.values()].map((e) => e.state)) : null,
     ...(planView ? { plan: planView } : {}),
     ...(receiptAi ? { receiptAi } : {}),
+    // MUT-1060 (D10): from the same billing read: full when any of the person's profiles is covered by a paid plan.
+    ...(booksCheckOn ? { booksCheck: { access: booksCheckMeAccess(billingRead ? [...billingRead.entitlements.values()] : []) } } : {}),
     // Optional in the shape so a delegated Me (delegatedMe) leaves it out; never empty while the catalog has a person-scope ask.
     ...(consents.length > 0 ? { consents } : {}),
     // MUT-981: only when there are some (absent = 0); never in a delegated Me.
@@ -295,10 +315,24 @@ export async function buildMe(
     // MUT-1151: only when there are some (absent = none); never in a delegated Me.
     ...(securityAlerts.length > 0 ? { securityAlerts: securityAlerts.map(securityAlertView) } : {}),
     ...(clients ? { clients: clients.rows, clientBooks: clientBooksSummaryOf(clients.activeCount, plan, accountantPlan) } : {}),
+    // MUT-834: only when there are some (absent = none); never in a delegated Me.
+    ...(handoverOffers.length > 0 ? { handoverOffers } : {}),
     // MUT-306 (DR12): the firms this person's address is invited to, for "Invited" in the profile switchers. Never in a
     // delegated Me (Malafat's token sees the tenant's profile alone).
     ...(invitations ? { invitations } : {}),
   };
+}
+
+/** MUT-834: pending, unexpired HANDOVER invites naming `userId`, oldest first, with the asking main owner's name. */
+function handoverOffersFor(userId: string, rows: readonly OwnerInviteRecord[], at: Date, organizations: readonly Organization[], owners: readonly ProfileOwnerEntry[]) {
+  return rows
+    .filter((i) => i.kind === 'HANDOVER' && i.targetUserId === userId && ownerInviteStateOf(i, at) === 'pending')
+    .flatMap((i) => {
+      const organization = organizations.find((o) => o.id === i.organizationId);
+      if (!organization) return [];
+      const from = owners.find((o) => o.organizationId === i.organizationId && o.userId === i.invitedByUserId);
+      return [{ inviteId: i.id, profileId: i.organizationId, profileName: organization.name, fromName: from?.displayName.trim() || null, fromEmail: from?.email ?? null, expiresAt: i.expiresAt.toISOString() }];
+    });
 }
 
 /** MUT-306: the live invitations to the person's address, on firms that still manage their members here; oldest first. */
@@ -312,6 +346,15 @@ async function invitationsFor(store: LedgerStore, user: UserRecord, at: Date) {
     }),
   );
   return rows.filter((r) => r !== null);
+}
+
+/**
+ * MUT-1060 (D9, D10): `full` when any profile the person is on is covered by a paid plan (a running trial is not paid;
+ * Malafat's tenants count as paid, never metered), else `counts`. Each profile's own access: GET /v1/books-check/latest.
+ */
+function booksCheckMeAccess(entitlements: readonly Entitlement[]): 'full' | 'counts' {
+  const paid = entitlements.some((e) => e.source === 'MALAFAT' || (e.source !== 'TRIAL' && (e.state === 'ACTIVE' || e.state === 'GRACE') && e.tier !== null && PLAN_FEATURES[planOfTier(e.tier)].booksCheck));
+  return paid ? 'full' : 'counts';
 }
 
 /** MUT-731: the pick-your-business state, only while there is something to pick. */
@@ -344,8 +387,10 @@ export function withInvoicingForAll(granted: readonly string[], invoicingForAll:
  * person's own standing: no accountant client books, no billing standing (their own profiles' bills), no operator flag.
  */
 function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia): Awaited<ReturnType<typeof buildMe>> {
-  const { operator, ...user } = me.user;
+  const { operator, ...person } = me.user;
   void operator;
+  // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
+  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };
 }
 

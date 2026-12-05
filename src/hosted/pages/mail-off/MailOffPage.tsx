@@ -3,13 +3,14 @@ import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type MailCategory } from '../../api/client';
 import { AlertIcon } from '../../components/Icons';
+import { AccountantMessageMailOff } from './AccountantMessageMailOff';
 import { AuthLayout } from '../auth/AuthLayout';
 import { tokenFromHash } from '../auth/setupLink';
 
 type Stage = 'ask' | 'off' | 'on' | 'broken';
-type Mail = 'monthlySummary' | 'offerMail' | 'accountantNotices' | 'periodNotices' | 'dailyCheckin';
+type Mail = 'monthlySummary' | 'offerMail' | 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
 /** MUT-615: the `?mail=` of a reminder mail's link, by category. */
-const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 'accountantNotices', 'period-notices': 'periodNotices', 'daily-checkin': 'dailyCheckin' };
+const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 'accountantNotices', 'period-notices': 'periodNotices', 'daily-checkin': 'dailyCheckin', 'pilot-end': 'pilotEnd', 'product-news': 'productNews' };
 
 /**
  * `/mail-off#<token>` (MUT-535, D8): where the monthly summary's "Turn it off" link lands. Public, signed in or not:
@@ -18,7 +19,7 @@ const CATEGORY_OF_QUERY: Record<string, MailCategory> = { 'accountant-notices': 
  * once (`replace`, as /setup does). A link that no longer works (the server's 404) points at You › Account.
  * ADR-279: `?mail=offers` is the come-back offer's unsubscribe: the same page, its own words and its own switch.
  */
-export function MailOffPage() {
+function MailOffGeneric() {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export function MailOffPage() {
     if (asked === 'offers') return 'offerMail';
     return typeof asked === 'string' && asked in CATEGORY_OF_QUERY ? CATEGORY_OF_QUERY[asked]! : 'monthlySummary';
   });
-  const category = mail in { accountantNotices: 1, periodNotices: 1, dailyCheckin: 1 } ? (mail as MailCategory) : null;
+  const category = mail in { accountantNotices: 1, periodNotices: 1, dailyCheckin: 1, pilotEnd: 1, productNews: 1 } ? (mail as MailCategory) : null;
   const copy = (key: string) => (category ? t(`hosted.mailCategory.${key}`, { kind: t(`hosted.mailPrefs.kind.${category}`) }) : t(`hosted.${mail}.${key}`));
   const [stage, setStage] = useState<Stage>(token ? 'ask' : 'broken');
   const [busy, setBusy] = useState(false);
@@ -92,4 +93,11 @@ export function MailOffPage() {
       </section>
     </AuthLayout>
   );
+}
+
+/** MUT-984: `?mail=accountant-messages` is one accountant's message mail, with its own words and its own switch. */
+export function MailOffPage() {
+  const location = useLocation();
+  const asked = (location.search as Record<string, unknown> | undefined)?.mail;
+  return asked === 'accountant-messages' ? <AccountantMessageMailOff /> : <MailOffGeneric />;
 }

@@ -1,5 +1,7 @@
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
+import type { AppDependencies } from '../app.js';
+import { DEFAULT_MOMENTS_BUDGET } from '../moments/budget.js';
 import { FakePushSender } from '../push/fake-sender.js';
 import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -26,13 +28,13 @@ interface Desk {
   books: string[];
 }
 
-async function desk(n: number, over: { flag?: boolean; starter?: boolean; failToken?: string } = {}): Promise<Desk> {
+async function desk(n: number, over: { flag?: boolean; starter?: boolean; failToken?: string; moments?: AppDependencies['moments'] } = {}): Promise<Desk> {
   const store = new MemoryLedgerStore(over.starter ? { starterPlan: true } : undefined);
   const logs: string[] = [];
   const logger = pino({ level: 'info' }, { write: (line: string) => void logs.push(line) });
   const sender = new FakePushSender((d) => (over.failToken && d.token === over.failToken ? 'failed' : 'sent'));
   const push = createPushService({ store, sender, logger });
-  const h = accountantHarness({ store, logger, push, accountantMessages: over.flag ?? true, vatPeriodReminders: true });
+  const h = accountantHarness({ store, logger, push, accountantMessages: over.flag ?? true, vatPeriodReminders: true, ...(over.moments ? { moments: over.moments } : {}) });
   const accountant = await person(h, { displayName: 'Hadi Khatib' });
   const owners: Person[] = [];
   const books: string[] = [];
@@ -370,5 +372,161 @@ describe('logs', () => {
     expect(all).not.toContain('pomegranate');
     expect(all).not.toContain('Owner 1');
     expect(all).not.toContain(d.owners[1]!.email);
+  });
+});
+
+describe('send me a test (MUT-1189)', () => {
+  const test = (d: Desk, body: Record<string, unknown>, who: Person = d.accountant) => call(d, 'POST', '/v1/clients/messages/test', who, body);
+  const mails = (d: Desk, to: string) => d.h.transport.list({ to }).filter((m) => m.template === 'accountant-message');
+
+  it('fills the message for that client book and goes to the accountant only: app, and email without a phone', async () => {
+    const d = await desk(2);
+    const res = await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
+    expect(res.status).toBe(201);
+    const out = await read(res);
+    expect(out).toMatchObject({ locale: expect.any(String), missing: [], channels: ['app', 'email'] });
+    await drain(d);
+    // In the accountant's own list, filled with the client's name; nobody else got anything.
+    const mine = await read(await call(d, 'GET', '/v1/me/accountant-messages', d.accountant));
+    expect(mine.items).toHaveLength(1);
+    expect(mine.items[0].body).toContain('Owner 0');
+    for (const o of d.owners) expect(await read(await call(d, 'GET', '/v1/me/accountant-messages', o))).toMatchObject({ items: [], unread: 0 });
+    expect(mails(d, d.accountant.email)).toHaveLength(1);
+    for (const o of d.owners) expect(mails(d, o.email)).toHaveLength(0);
+    // Not a send: no send rows, no cap use.
+    expect(await read(await call(d, 'GET', '/v1/clients/messages', d.accountant))).toMatchObject({ items: [] });
+    const cap = (await recipients(d, { kind: 'all' }, { bodies: { en: TEXT } })).cap;
+    expect(cap).toMatchObject({ used: 0, scheduledThisMonth: 0 });
+  });
+
+  it('a phone gets the push instead of the email; a template and a language work', async () => {
+    const d = await desk(1);
+    await registerPhone(d, d.accountant, 'tok-acc');
+    const tpl = await read(await call(d, 'POST', '/v1/clients/message-templates', d.accountant, { name: 'Receipts', bodies: { ar: 'مرحبا {{clientName}}', en: TEXT } }));
+    const res = await test(d, { templateId: tpl.id, profileId: d.books[0], locale: 'ar' });
+    expect(res.status).toBe(201);
+    expect(await read(res)).toMatchObject({ locale: 'ar', channels: ['app', 'push'] });
+    await drain(d);
+    expect(d.sender.deliveries).toHaveLength(1);
+    expect(d.sender.deliveries[0]).toMatchObject({ token: 'tok-acc', data: { kind: 'accountant_message' } });
+    expect(mails(d, d.accountant.email)).toHaveLength(0);
+  });
+
+  it('is not a send at night: it goes at once', async () => {
+    const d = await desk(1);
+    d.h.setNow(new Date('2026-11-06T20:00:00Z'));
+    await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
+    await drain(d);
+    expect(mails(d, d.accountant.email)).toHaveLength(1);
+  });
+
+  it('20 a day, then 429; the next day again; checks as save checks', async () => {
+    const d = await desk(1);
+    for (let i = 0; i < 20; i++) expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] })).status).toBe(201);
+    const over = await test(d, { bodies: { en: TEXT }, profileId: d.books[0] });
+    expect(over.status).toBe(429);
+    expect((await read(over)).error.code).toBe('RATE_LIMITED');
+    // Sends are counted apart.
+    const check = await recipients(d, { kind: 'all' }, { bodies: { en: TEXT } });
+    expect((await send(d, { filter: { kind: 'all' }, confirmedIds: check.recipients.map((r: Loose) => r.profileId) })).status).toBe(201);
+    d.h.setNow(new Date(T0.getTime() + DAY));
+    expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] })).status).toBe(201);
+    expect((await read(await test(d, { bodies: { en: 'Pay {{unknown}}' }, profileId: d.books[0] }))).error.code).toBe('UNKNOWN_VARIABLE');
+    expect((await test(d, { profileId: d.books[0] })).status).toBe(422);
+  });
+
+  it('404 for a non-accountant, a book that is not yours, someone else\'s template; never logs the text', async () => {
+    const d = await desk(1);
+    expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] }, d.owners[0]!)).status).toBe(404);
+    const stranger = await person(d.h, { displayName: 'Stranger' });
+    const theirs = await businessOf(d.h, stranger, 'Not shared');
+    expect((await test(d, { bodies: { en: TEXT }, profileId: theirs })).status).toBe(404);
+    expect((await test(d, { templateId: '00000000-0000-4000-8000-000000000009', profileId: d.books[0] })).status).toBe(404);
+    const secret = 'Hello {{clientName}}, the secret word is pomegranate.';
+    await test(d, { bodies: { en: secret }, profileId: d.books[0] });
+    await drain(d);
+    const all = d.logs.join('\n');
+    expect(all).toContain('accountant_message_test_sent');
+    expect(all).not.toContain('pomegranate');
+    expect(all).not.toContain('Owner 0');
+  });
+
+  it('is off with the flag', async () => {
+    const d = await desk(1, { flag: false });
+    expect((await test(d, { bodies: { en: TEXT }, profileId: d.books[0] })).status).toBe(404);
+  });
+});
+
+describe('the push is a ledger row and spends the push budget (MUT-1247, ADR-441)', () => {
+  const planOf = async (d: Desk, who: Person): Promise<Loose> => {
+    const res = await call(d, 'GET', '/v1/me/moments/push-plan', who);
+    expect(res.status).toBe(200);
+    return read(res);
+  };
+  const pushRows = (d: Desk, who: Person) => d.store.moments.eventsOf(who.userId, new Date(0));
+
+  it('AC1/AC3: a delivered accountant push is one `sent` row; held ones are planned until they go, then counted as sent', async () => {
+    const d = await desk(2, { moments: { engine: true, budget: DEFAULT_MOMENTS_BUDGET } });
+    await registerPhone(d, d.owners[0]!, 'tok-0');
+    d.h.setNow(new Date('2026-11-06T20:00:00Z'));
+    await sendNow(d);
+    await drain(d);
+    expect(await pushRows(d, d.owners[0]!)).toEqual([]);
+    expect(await planOf(d, d.owners[0]!)).toMatchObject({ pushLeft: 1, sentThisWeek: 0, serverSentThisWeek: 0, serverPushesPlanned: [{ at: '2026-11-07T06:30:00.000Z', momentId: 'push.accountant_message' }] });
+    // The second client has no phone: its push was skipped, nothing is held for it.
+    expect((await planOf(d, d.owners[1]!)).serverPushesPlanned).toEqual([]);
+
+    d.h.setNow(new Date('2026-11-07T06:31:00Z'));
+    await drain(d);
+    await drain(d);
+    const rows = await pushRows(d, d.owners[0]!);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ momentId: 'push.accountant_message', class: 'accountant', kind: 'sent', channel: 'push_server' });
+    expect(await planOf(d, d.owners[0]!)).toMatchObject({ pushLeft: 0, sentThisWeek: 1, serverSentThisWeek: 1, serverPushesPlanned: [] });
+  });
+
+  it('AC4: a person whose push budget is spent still gets the accountant push, and it spends', async () => {
+    const d = await desk(1, { moments: { engine: true, budget: DEFAULT_MOMENTS_BUDGET } });
+    await registerPhone(d, d.owners[0]!, 'tok-0');
+    const at = d.h.now();
+    for (let i = 1; i <= 3; i++) {
+      await d.store.moments.record([{ userId: d.owners[0]!.userId, profileId: null, momentId: 'push.reminder', class: 'service', kind: 'sent', channel: 'push_local', answer: null, interrupting: false, at: new Date(at.getTime() - i * 2 * 3_600_000), clientEventId: `local-push-${i}`, meta: null }]);
+    }
+    expect((await planOf(d, d.owners[0]!)).pushLeft).toBe(0);
+    await sendNow(d);
+    await drain(d);
+    expect(d.sender.deliveries).toHaveLength(1);
+    expect(await planOf(d, d.owners[0]!)).toMatchObject({ sentThisWeek: 4, serverSentThisWeek: 1 });
+  });
+
+  it('AC4: MOMENTS_ACCOUNTANT_SPENDS off records the push and counts nothing, plans nothing', async () => {
+    const d = await desk(1, { moments: { engine: true, budget: { ...DEFAULT_MOMENTS_BUDGET, accountantSpends: false } } });
+    await registerPhone(d, d.owners[0]!, 'tok-0');
+    d.h.setNow(new Date('2026-11-06T20:00:00Z'));
+    await sendNow(d);
+    await drain(d);
+    expect((await planOf(d, d.owners[0]!)).serverPushesPlanned).toEqual([]);
+    d.h.setNow(new Date('2026-11-07T06:31:00Z'));
+    await drain(d);
+    expect(await pushRows(d, d.owners[0]!)).toHaveLength(1);
+    expect(await planOf(d, d.owners[0]!)).toMatchObject({ pushLeft: 1, sentThisWeek: 0, serverSentThisWeek: 0 });
+  });
+
+  it('works with MOMENTS_ENGINE off: the ledger is still written', async () => {
+    const d = await desk(1);
+    await registerPhone(d, d.owners[0]!, 'tok-0');
+    await sendNow(d);
+    await drain(d);
+    expect(await pushRows(d, d.owners[0]!)).toHaveLength(1);
+  });
+
+  it('`days` narrows what is planned', async () => {
+    const d = await desk(1, { moments: { engine: true, budget: DEFAULT_MOMENTS_BUDGET } });
+    await registerPhone(d, d.owners[0]!, 'tok-0');
+    d.h.setNow(new Date('2026-11-06T20:00:00Z'));
+    await sendNow(d);
+    await drain(d);
+    // Due in 10.5 hours: inside one day.
+    expect((await read(await call(d, 'GET', '/v1/me/moments/push-plan?days=1', d.owners[0]!))).serverPushesPlanned).toHaveLength(1);
   });
 });

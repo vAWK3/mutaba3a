@@ -1,3 +1,4 @@
+import type { AppDependencies } from '../../app.js';
 import { randomUUID } from 'node:crypto';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 
@@ -29,7 +30,7 @@ export async function signingKey(kid = 'k1') {
   return { privateKey: pair.privateKey, jwk };
 }
 
-export async function delegatedHarness(options: { malafatDelegation?: boolean; periodDownloads?: boolean; accountantAccess?: boolean; shareLinks?: boolean; malafatSignIn?: MalafatSignInConfig } = {}) {
+export async function delegatedHarness(options: { malafatDelegation?: boolean; periodDownloads?: boolean; accountantAccess?: boolean; shareLinks?: boolean; malafatSignIn?: MalafatSignInConfig; attachments?: AppDependencies['attachments'] } = {}) {
   const key = await signingKey();
   const published: JWK[] = [key.jwk];
   const h = harness({
@@ -39,6 +40,7 @@ export async function delegatedHarness(options: { malafatDelegation?: boolean; p
     ...(options.accountantAccess ? { accountantAccess: true } : {}),
     ...(options.shareLinks ? { shareLinks: true } : {}),
     ...(options.malafatSignIn ? { malafatSignIn: options.malafatSignIn } : {}),
+    ...(options.attachments ? { attachments: options.attachments } : {}),
   });
   const res = await h.app.request('/admin/v1/oauth/confidential-clients', json({ name: 'Malafat', redirectUris: [MALAFAT_CB], jwksUri: 'https://office.malafat.app/.well-known/mtb3a-jwks.json' }, ADMIN));
   expect(res.status).toBe(201);

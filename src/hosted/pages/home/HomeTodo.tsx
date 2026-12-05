@@ -8,6 +8,7 @@ import { OVERDUE_SHOWN, overdueClientCount, overdueClients } from '../../data/ho
 import { useCustomerDirectory, useOrganizationSummary } from '../../data/queries';
 import { useReceiptsAvailability, type ReceiptsAvailability } from '../../data/receiptQueries';
 import { useWriteGate } from '../../session/me';
+import { canWriteStatements } from '../statements/rules';
 import { useIsLocalMode } from '../../session/mode';
 import { ReceiptsUnavailable } from '../views/ReceiptsGallery';
 import { CheckinOfferCard } from './CheckinOfferCard';
@@ -16,15 +17,26 @@ import { OverdueGroup } from './OverdueGroup';
 import { ReceiptDropZone } from './ReceiptDropZone';
 import { ToReviewGroup } from './ToReviewGroup';
 import { ToIssueGroup } from './ToIssueGroup';
+import { NeedsReceiptGroup, StatementToReviewGroup } from './StatementGroups';
+import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useDocumentsDueCount } from '../../data/documentsDueQueries';
 import { useInvoicingWorthAsking } from '../../data/issuingQueries';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { clientVatVisible } from '../client-books/vatPeriodRules';
 import { VatPeriodGroup } from './VatPeriodGroup';
+import { PeriodCard } from './PeriodCard';
+import { RhythmCard } from './RhythmCard';
+import { periodCardOf, rhythmAskDue } from './periodCardRules';
+import { usePeriodStatus } from '../../data/periodStatusQueries';
 import { BillsDueGroup } from './BillsDueGroup';
 import { useBillsDue } from '../../data/billQueries';
 import { billsVisible, homeBillsDue } from '../../data/billRules';
 import { todayInZone } from '../../format/dates';
+import { ToApproveGroup } from './ToApproveGroup';
+import { NotClosedGroup } from './NotClosedGroup';
+import { monthNotClosed } from '../../data/closeRules';
+import { usePendingExpenses } from '../../data/approvalQueries';
+import { mayApproveExpenses } from '../../data/roleAccess';
 
 /**
  * Home's Receipts & to-dos (MUT-657, "Two lanes"): an Add lane beside a Waiting lane, Add first in reading order and
@@ -32,6 +44,7 @@ import { todayInZone } from '../../format/dates';
  */
 export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedProfile; onAddIncome: (() => void) | undefined; heading?: RefObject<HTMLHeadingElement | null> }) {
   const { availability, toReview } = useReceiptsAvailability(profile.id);
+  const statements = useStatementsAvailability(profile.id).availability === 'on';
   return (
     <>
       {/* MUT-676: the setup steps that wait, above the lanes; gone once finished or hidden */}
@@ -39,14 +52,14 @@ export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedPro
       {/* MUT-1004: the daily check-in's one calm offer, when the server says it is due */}
       <CheckinOfferCard />
       <div className="hp-home-lanes">
-        <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} />
+        <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} statements={statements} />
         <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />
       </div>
     </>
   );
 }
 
-function AddLane({ profile, availability, onAddIncome }: { profile: HostedProfile; availability: ReceiptsAvailability; onAddIncome: (() => void) | undefined }) {
+function AddLane({ profile, availability, onAddIncome, statements }: { profile: HostedProfile; availability: ReceiptsAvailability; onAddIncome: (() => void) | undefined; statements: boolean }) {
   const { t } = useLanguage();
   const id = useId();
   const { writable } = useWriteGate();
@@ -59,6 +72,14 @@ function AddLane({ profile, availability, onAddIncome }: { profile: HostedProfil
         {t('hosted.home.add.title')}
       </h2>
       {receipts && <ReceiptDropZone profileId={profile.id} />}
+      {/* MUT-793: Add statement under Add receipt, where the server has statements on */}
+      {receipts && statements && canWriteStatements(profile, writable) && (
+        <div className="hp-home-add-row">
+          <Link to={`/p/${profile.id}/expenses/statements`} className="hp-link-button" data-testid="home-add-statement">
+            {t('hosted.statements.add')}
+          </Link>
+        </div>
+      )}
       {availability === 'off' && (
         <>
           <ReceiptsUnavailable />
@@ -81,7 +102,7 @@ function AddLane({ profile, availability, onAddIncome }: { profile: HostedProfil
 }
 
 function WaitingLane({ profile, availability, toReview }: { profile: HostedProfile; availability: ReceiptsAvailability; toReview: number }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const id = useId();
   const summary = useOrganizationSummary(profile.id);
   const names = useCustomerDirectory(profile.id);
@@ -93,25 +114,45 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const toIssue = toIssueCount.data ?? 0;
   // MUT-783: the client's VAT period; never read on this device (no accountant there), and nothing while the switch is off.
   const vat = useCurrentVatPeriod(profile.id, !local).data ?? null;
-  const vatShown = vat !== null && clientVatVisible(vat, new Date());
+  // MUT-604 (MUT-601): the owner's period card and rhythm question, where the server has reminders on for a Business profile.
+  const status = usePeriodStatus(profile.id, !local && profile.type === 'BUSINESS' && profile.owned === true).data ?? null;
+  const periodCard = periodCardOf(status, todayInZone(profile.timezone), new Date(), language);
+  const rhythmAsk = rhythmAskDue(status);
+  // The period card is the VAT group grown: one or the other, never both.
+  const vatShown = periodCard === null && vat !== null && clientVatVisible(vat, new Date());
   // MUT-309 (S9): bills overdue or due this week, on a firm profile that reads bills; never asked elsewhere.
   const today = todayInZone(profile.timezone);
   const billsDue = useBillsDue(profile.id, today, billsVisible(profile, local)).data ?? [];
   const billsShown = homeBillsDue(billsDue, today, billsDue.length).length > 0;
+  // MUT-794: a statement waiting for Confirm, and entries from statements with no receipt; hidden at 0 and where statements are off.
+  const statements = useStatementsAvailability(profile.id);
+  const needs = useNeedsReceipt(profile.id, statements.availability === 'on');
+  const needsCount = needsCountOf(needs.data);
+  const needsItems = needs.data?.groups.flatMap((g) => g.items) ?? [];
+  const statementsShown = statements.toReview.length > 0 || needsCount > 0;
+  // MUT-307 (DR3): submitters' expenses waiting for an owner or a bookkeeper; never asked on this device or of others.
+  const toApprove = usePendingExpenses(profile.id, mayApproveExpenses(profile) && !local).data?.length ?? 0;
+  // MUT-312 (U6): the month waiting to be closed, for the people who close it.
+  const notClosed = mayApproveExpenses(profile) && !local ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown) body = <CalmLine />;
   else
     body = (
       <>
+        {toApprove > 0 && <ToApproveGroup profileId={profile.id} count={toApprove} />}
+        {notClosed && <NotClosedGroup profileId={profile.id} month={notClosed} />}
         {reviewing > 0 && <ToReviewGroup profileId={profile.id} count={reviewing} />}
+        {statements.toReview.length > 0 && <StatementToReviewGroup profileId={profile.id} reads={statements.toReview} />}
+        {needsCount > 0 && <NeedsReceiptGroup profileId={profile.id} count={needsCount} items={needsItems} />}
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
         {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}
         {toIssue > 0 && <ToIssueGroup profileId={profile.id} count={toIssue} names={names.data} />}
         {vatShown && vat && <VatPeriodGroup profileId={profile.id} period={vat} />}
-        {/* MUT-604's rhythm and period cards will sit under these groups */}
+        {periodCard && status && <PeriodCard profileId={profile.id} view={periodCard} accountant={status.accountant.state} firm={profile.managedInMalafat === true} />}
+        {rhythmAsk && <RhythmCard profileId={profile.id} />}
       </>
     );
 

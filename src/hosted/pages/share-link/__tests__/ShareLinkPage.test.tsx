@@ -194,7 +194,7 @@ describe('the open link', () => {
       routes({
         'POST /v1/share-links/download-ticket': (request) => {
           const type = (request.body as { type: string }).type;
-          return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024 } });
+          return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024 }, issued: 0 });
         },
       }),
     );
@@ -223,7 +223,7 @@ describe('a download the stream refused (MUT-578)', () => {
   const ticketRoutes = {
     'POST /v1/share-links/download-ticket': (request: { body: unknown }) => {
       const type = (request.body as { type: string }).type;
-      return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024 } });
+      return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024 }, issued: 0 });
     },
   };
 

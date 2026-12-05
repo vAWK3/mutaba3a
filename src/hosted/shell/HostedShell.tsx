@@ -2,11 +2,14 @@ import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import { syncPortalUsage } from '../analytics/portalAnalytics';
+import { USAGE_CONSENT_ID } from '../consent/catalog';
+import { useUsageAskShown } from '../consent/useUsageAsk';
+import { MomentsProvider } from '../moments/MomentsProvider';
+import { UsageAskMoment } from '../moments/UsageAskMoment';
 import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ChartIcon } from '../components/Icons';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
-import { UsagePrompt } from '../components/UsagePrompt';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { useMe } from '../session/me';
@@ -17,6 +20,8 @@ import { destinationsFor } from '../data/roleAccess';
 import { ProfileDrawers } from './ProfileDrawers';
 import { TrialWelcomeOpener } from './TrialWelcomeOpener';
 import { PilotWelcomeOpener } from './PilotWelcomeOpener';
+import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
+import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
 import { YouIsland } from './YouIsland';
 import { backOf, sectionOf } from './youRoutes';
@@ -41,7 +46,16 @@ const CLIENT_BOOKS_PATH = '/client-books';
  * `pill` (MUT-562): a page outside any profile can bring its own pill (the desk's "Client books | My books"); a
  * profile's four destinations show otherwise.
  */
-export function HostedShell({ profile, children, pill }: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
+export function HostedShell(props: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
+  // MUT-1226: the moments arbiter's client wraps the whole shell, so the asks inside it (and the pages' own) can ask it.
+  return (
+    <MomentsProvider hasProfile={props.profile !== null}>
+      <ShellFrame {...props} />
+    </MomentsProvider>
+  );
+}
+
+function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null; children: ReactNode; pill?: ReactNode }) {
   const t = useT();
   const me = useMe();
   const userId = me.user.id;
@@ -59,16 +73,19 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = !local && isAccountantRole(me);
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
+  // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
+  const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
   useEffect(() => {
-    if (!local) void syncPortalUsage(userId);
-  }, [userId, local]);
+    if (!local) void syncPortalUsage(userId, usageConsent);
+  }, [userId, local, usageConsent]);
+  const askUsage = useUsageAskShown();
   // MUT-149: crash reports carry the internal user id, nothing else about the person (AC3, eng D5)
   useEffect(() => {
     if (!local) setReporterUser(userId);
   }, [userId, local]);
 
   return (
-    <div className="hp-shell">
+    <div className={askUsage ? 'hp-shell hp-shell-consent' : 'hp-shell'}>
       {/* One landmark for the whole chrome, so Reports and the island sit in one too (axe region); the pill is its
           own "Sections" nav inside it */}
       <nav className="hp-chrome" aria-label={t('hosted.brand')}>
@@ -130,9 +147,11 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
         </div>
       </nav>
       <main className="hp-page">
-        {!local && <UsagePrompt />}
         {children}
       </main>
+      {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter
+          chooses when (consent.usage_analytics); with it off, the ask shows as it always did. */}
+      {askUsage && <UsageAskMoment />}
       {/* MUT-183: New profile / Manage profiles, opened by URL from You › Profiles or the empty state. */}
       <ProfileDrawers active={profile} />
       {/* MUT-237: Change password and the other account drawers, opened by URL from You › Account. */}
@@ -143,6 +162,10 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
       {profile && !local && <PilotWelcomeOpener />}
       {/* Pilot milestones: the first scan and the first invoice. */}
       {!local && <PilotMilestones />}
+      {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
+      <SaveMomentHost />
+      {/* MUT-1248: the tip card after a save (after main, so landmark navigation reaches it); nothing unless the arbiter chose a tip for after_save. */}
+      <TipSaveCardHost />
     </div>
   );
 }

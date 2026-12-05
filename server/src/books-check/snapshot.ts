@@ -1,0 +1,153 @@
+import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
+import { prefetchRates, type FxHistoryDeps, type FxPair } from '../fx-history.js';
+import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
+import type { BooksCheckSnapshotRows, ExpenseReceiptRecord, LedgerStore, Organization } from '../repositories/ports.js';
+import { monthsBack } from './rules/r4-no-receipt.js';
+import type { SnapExpense, SnapReceipt, Snapshot } from './types.js';
+
+/**
+ * MUT-1060 (plan D2, D6): one profile's rows for a run, turned into the engine's pure `Snapshot`, with the FX rates the
+ * run needs fetched first (MUT-1093, within a budget: what isn't in hand by then is skipped, never guessed).
+ */
+
+/** Expenses and receipts of the last 13 months (copies and pairs a year apart are still the same year's books). */
+export const SNAPSHOT_MONTHS = 13;
+/** Receipts created in the last 400 days (13 months and change). */
+const RECEIPT_DAYS = 400;
+const DAY_MS = 86_400_000;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MINOR = /^\d{1,15}$/;
+
+const supported = (c: string | null | undefined): Currency | null => (c && (SUPPORTED_CURRENCIES as readonly string[]).includes(c) ? (c as Currency) : null);
+const minor = (v: string | null | undefined): bigint | null => (v && MINOR.test(v) ? BigInt(v) : null);
+const text = (v: string | null | undefined): string | null => (v && v.trim() ? v.trim() : null);
+
+/** A receipt's fields, `approved ?? suggested`, any source; a blank or malformed field is unknown (plan D2). */
+export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
+  const a = r.approved;
+  const s = r.suggested;
+  const date = a?.occurredOn ?? s?.date?.value ?? null;
+  const time = s?.time?.value ?? null;
+  const vat = s?.vatMinor?.value ?? null;
+  return {
+    id: r.id,
+    version: r.version,
+    filingStatus: r.filingStatus === 'TO_REVIEW' ? 'TO_REVIEW' : 'FILED',
+    expenseId: r.expenseId,
+    billId: r.billId ?? null,
+    receivedOn: r.receivedOn,
+    createdAt: r.createdAt.toISOString(),
+    contentSha256: r.contentSha256 ?? null,
+    date: date && isIsoDate(date) ? date : null,
+    time: time && TIME.test(time) ? time : null,
+    totalMinor: minor(a?.amountMinor ?? s?.totalMinor?.value),
+    currency: supported(a?.currency ?? s?.currency?.value),
+    vendorName: text(a ? a.vendor : s?.vendorName?.value),
+    registrationNo: text(s?.registrationNo?.value),
+    documentNumber: text(s?.documentNumber?.value),
+    vatMinor: minor(vat),
+    vatRateBasisPoints: s?.vatRateBasisPoints?.value ?? null,
+  };
+}
+
+/** A business profile (R4, R7's VAT): not a person's personal profile. */
+export function isBusinessProfile(organization: Organization): boolean {
+  return organization.personalOwnerUserId === null && organization.profileType !== 'PERSONAL';
+}
+
+export function boundsFor(today: IsoDate, now: Date) {
+  const expensesFrom = monthsBack(today, SNAPSHOT_MONTHS);
+  return { expensesFrom, conversionsFrom: addDays(expensesFrom, -3), receiptsCreatedSince: new Date(now.getTime() - RECEIPT_DAYS * DAY_MS) };
+}
+
+/** R5's window reaches 10 days before a receipt's day (match.ts); the expense window must cover the oldest To-review receipt's. */
+const RECEIPT_WINDOW_DAYS = 10;
+
+/**
+ * The expense window starts at the earlier of 13 months back and the oldest To-review receipt's day minus 10 days
+ * (a backlog of old invoices still finds the expenses they were filed onto); conversions follow, 3 days earlier.
+ */
+export function widenBounds(bounds: ReturnType<typeof boundsFor>, receipts: ReadonlyArray<Pick<SnapReceipt, 'filingStatus' | 'date' | 'receivedOn'>>) {
+  let oldest: IsoDate | null = null;
+  for (const r of receipts) {
+    if (r.filingStatus !== 'TO_REVIEW') continue;
+    const day = (r.date ?? r.receivedOn) as IsoDate;
+    if (isIsoDate(day) && (oldest === null || day < oldest)) oldest = day;
+  }
+  if (oldest === null) return bounds;
+  const from = addDays(oldest, -RECEIPT_WINDOW_DAYS);
+  if (from >= bounds.expensesFrom) return bounds;
+  return { ...bounds, expensesFrom: from, conversionsFrom: addDays(from, -3) };
+}
+
+/** The pure snapshot from the rows (no FX yet): exported so the fixtures and the real-data check build it the same way. */
+export function snapshotFromRows(organization: Organization, rows: BooksCheckSnapshotRows, today: IsoDate, dismissals: ReadonlyArray<{ subjectKey: string; dataFingerprint: string }>): Snapshot {
+  const receipts = rows.receipts.map(snapReceipt);
+  const receiptIdsByExpense = new Map<string, string[]>();
+  for (const r of receipts) if (r.expenseId) receiptIdsByExpense.set(r.expenseId, [...(receiptIdsByExpense.get(r.expenseId) ?? []), r.id]);
+  const expenses: SnapExpense[] = rows.expenses.map((e) => ({
+    id: e.id,
+    version: e.version,
+    occurredOn: e.occurredOn,
+    occurredTime: e.occurredTime ?? null,
+    amountMinor: e.amountMinor,
+    currency: e.currency,
+    vendor: e.vendor,
+    vendorId: e.vendorId,
+    categoryId: e.categoryId,
+    notes: e.notes,
+    vatTreatment: e.vatTreatment,
+    billPosted: Boolean(e.billPaymentId),
+    receiptWaived: e.receiptWaived ?? false,
+    receiptIds: (receiptIdsByExpense.get(e.id) ?? []).sort(),
+    createdAt: e.createdAt.toISOString(),
+  }));
+  return {
+    organizationId: organization.id,
+    business: isBusinessProfile(organization),
+    today,
+    receipts,
+    expenses,
+    conversions: rows.conversions.map((c) => ({ id: c.id, version: c.version, occurredOn: c.occurredOn, amountMinor: c.amountMinor, currency: c.currency, toAmountMinor: c.toAmountMinor, toCurrency: c.toCurrency })),
+    vendors: rows.vendors,
+    fxRates: new Map(),
+    dismissals: new Map(dismissals.map((d) => [d.subjectKey, d.dataFingerprint])),
+  };
+}
+
+/**
+ * The FX pairs a run needs: each To-review receipt's day (its printed date, else its upload day), from its currency
+ * into every other currency of the expenses it could match (live, no receipt, not posted by a bill).
+ */
+export function fxPairsNeeded(snapshot: Snapshot): FxPair[] {
+  const targets = [...new Set(snapshot.expenses.filter((e) => e.receiptIds.length === 0 && !e.billPosted).map((e) => supported(e.currency)).filter((c): c is Currency => c !== null))].sort();
+  const pairs = new Map<string, FxPair>();
+  for (const r of snapshot.receipts) {
+    if (r.filingStatus !== 'TO_REVIEW' || r.totalMinor === null || !r.currency) continue;
+    const from = r.currency as Currency;
+    const date = r.date ?? r.receivedOn;
+    for (const to of targets) if (to !== from) pairs.set(`${date}|${from}|${to}`, { date, from, to });
+  }
+  return [...pairs.values()];
+}
+
+export interface LoadedSnapshot {
+  snapshot: Snapshot;
+  fxSkipped: number;
+}
+
+/** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
+export async function loadSnapshot(store: Pick<LedgerStore, 'booksCheck'>, organization: Organization, now: Date, fx: FxHistoryDeps | null): Promise<LoadedSnapshot> {
+  const today = todayIn(organization.timezone, now);
+  const bounds = boundsFor(today, now);
+  const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
+  const wider = widenBounds(bounds, first.receipts.map(snapReceipt));
+  const rows = wider === bounds ? first : await store.booksCheck.snapshot(organization.id, wider);
+  const snapshot = snapshotFromRows(organization, rows, today, dismissals);
+  const pairs = fxPairsNeeded(snapshot);
+  if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
+  const { rates, missing } = await prefetchRates(fx, pairs);
+  const fxRates = new Map<string, number>();
+  for (const [key, rate] of rates) fxRates.set(key, Number(rate.rate));
+  return { snapshot: { ...snapshot, fxRates }, fxSkipped: missing.length };
+}

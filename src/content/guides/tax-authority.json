@@ -11,9 +11,9 @@
     "he": "חיבור לרשות המסים"
   },
   "lead": {
-    "ar": "تحتاج بعض الفواتير إلى رقم تخصيص من سلطة الضرائب. اربط مرة واحدة وتحصل «متابعة» عليه لك.",
-    "en": "Some invoices need an allocation number from the Tax Authority. Connect once and MTB3A gets it for you.",
-    "he": "חלק מהחשבוניות דורשות מספר הקצאה מרשות המסים. מתחברים פעם אחת, ו-MTB3A מקבלת אותו עבור העסק."
+    "ar": "تحتاج بعض الفواتير إلى رقم تخصيص من سلطة الضرائب. اربط ملفك بها وستطلب «متابعة» الرقم نيابةً عنك.",
+    "en": "Some invoices need an allocation number from the Tax Authority. Connect and MTB3A requests it for you.",
+    "he": "חלק מהחשבוניות דורשות מספר הקצאה מרשות המסים. מתחברים, ו-MTB3A מבקשת את המספר עבור העסק."
   },
   "availability": "on-request",
   "hero": "guide-tax-hero",

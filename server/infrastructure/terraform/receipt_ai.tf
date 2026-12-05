@@ -12,6 +12,11 @@
 locals {
   ai_enabled = local.ocr_enabled && var.receipt_ai_enabled
   # The multi-region endpoint (aiplatform.eu.rep.googleapis.com): processing stays in the EU. Not a variable on purpose.
+  # ADR-433 decision 4 (MUT-1174): it stays `eu` when the stack moves to Tel Aviv. Claude isn't offered in Tel Aviv and
+  # Google publishes no in-region processing guarantee there; a request and an answer about one receipt image, nothing
+  # stored (no Vertex request-response logging is configured: infra-region.test.ts), declared in the privacy policy
+  # and asked of the lawyer (MUT-732). If the answer is no: receipt_ai_enabled = false, OCR-only in var.region.
+  # The only location outside var.region in the stack (tests/region_me_west1.tftest.hcl).
   ai_location = "eu"
 
   # The API's env (main.tf). Off: RECEIPT_AI=false and nothing else.

@@ -1,15 +1,15 @@
 Authentication-Results: mx.cloudflare.net; dkim=pass header.d=google.com; spf=pass smtp.mailfrom=google.com; dmarc=pass header.from=google.com
-DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=aiwI52U3o8rtZNDAaDe6Wltwhfd+HT5En9gdvgLCUtM=; b=n1+A1b+xA3ke5cEe2ek4NKldlyPnhovFzT1TthJd+K866ubrg+RLKi5DnauOuiZyKTHICE2dPRY9eRaDIMp+pi0b989POsbyXZMvnQHtEJLFjk2BrPo3VKHM42FXZDGDKERp6k4I57DOvhSyOMACfjy/FC3Ri+Tx+gElk1/xVmTM5dDjZbYLwfW4uY8DrVYEHmk44Bt0efmYnAqIPEwshklMsj71GOnqkLLTzfjKLdvB+a8m9OBoTg1KRY1hO/SALjSlo+mFnF0dCB188ikMw1PEZq0YeTIWXUcfwps5UwL8axmyhaodL5t9BeEGd6ZCNPqUBKbUsTyZ3PvCHUxZ2A==
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=20230601; t=1764633600; h=from:to:subject:date:message-id; bh=+lcQjBgGlTDEy2R5RtS25YiHpSmF+L//7IpHIWpeuq8=; b=UAXtlY+56Q1fAnVUmTpHDxQh41OaSV77S5UIlgF6oZLnZKavpXs0P/e5FrSwl4lxfJyOVherr7kUnxSWw0pkuuxlKpdI8WuP946dSRaGadjc37tlS2fSADNtjpA9YsxBAhcyCIIct1hiq0rQA4JpZ0jsn+blOQDOcfeTAblCuqFiPbxsz9EFYfPIRHM5n6lw/WxqqOsPrHx6gufbSk5Zy0WaEufzGlQy/Q9ipUAKMgLmsx9BOFUoSYXKAOAbtO0mSJOQ+nRRs2XPwc1G5ujtjmX/JAQXLGbszb5Y6MCv/OYxSNkRHE0cms6U6YQLFVPBBkJcz/EEENg7x+AijUoSYg==
 From: Gmail Team <forwarding-noreply@google.com>
-To: receipts@mtb3a.com
+To: receipts@mtb3a.cloud
 Subject: (#123456789) Gmail Forwarding Confirmation - Receive Mail from stranger@gmail.com
 Date: Tue, 1 Dec 2026 09:00:00 +0200
-Message-ID: <2a38421d-3fb4-434d-95ac-e21f431e86d1@x>
+Message-ID: <80baf57e-3bb0-4660-b639-37c0ba8cc7bd@x>
 MIME-Version: 1.0
 Content-Type: text/plain; charset=utf-8
 
 stranger@gmail.com has requested to automatically forward mail to your email
-address receipts@mtb3a.com.
+address receipts@mtb3a.cloud.
 Confirmation code: 123456789
 
 To allow stranger@gmail.com to automatically forward mail to your address,

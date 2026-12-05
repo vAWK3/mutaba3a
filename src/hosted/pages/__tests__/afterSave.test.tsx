@@ -4,6 +4,7 @@ import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPor
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { BACKSTOP_MS, useSavedFlashStore } from '../../../lib/savedFlashStore';
 import { CUSTOMERS, page } from './fixtures';
+import { resetSaveMomentForTests } from '../../components/SaveMoment/saveMomentStore';
 
 /**
  * After-save feedback on the portal (R1 via HP1, MUT-91): a save tints its row
@@ -24,7 +25,11 @@ beforeEach(() => {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
   act(() => useSavedFlashStore.getState().clear());
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  // MUT-628: a test can end while the save confirmation is still playing Done; the next starts clean.
+  act(() => resetSaveMomentForTests());
+  vi.unstubAllGlobals();
+});
 
 function expense(overrides: Record<string, unknown> = {}) {
   return {
@@ -68,6 +73,8 @@ async function recordExpense(user: ReturnType<typeof renderPortal>['user']) {
   await user.type(await screen.findByPlaceholderText('0.00'), '12.50');
   await user.selectOptions(await screen.findByDisplayValue('Choose a category'), 'cat-1');
   await user.click(screen.getByRole('button', { name: 'Save' }));
+  // MUT-628: the create waits behind the save confirmation; Confirm sends it at once.
+  await user.click(await screen.findByTestId('save-moment-confirm'));
 }
 
 describe('portal expenses: after save', () => {
@@ -85,7 +92,8 @@ describe('portal expenses: after save', () => {
 
     await waitFor(async () => expect(await rowWith('Printer ink')).toHaveClass('row-flash'));
     expect(await rowWith('Office supplies')).not.toHaveClass('row-flash');
-    expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    // MUT-628: the save confirmation says "saved" (its Done); the row only tints, with no strip of its own.
+    expect(await screen.findByTestId('save-moment-done')).toHaveTextContent('Done');
     expect(screen.queryByText('Expense saved')).not.toBeInTheDocument();
   });
 
@@ -175,7 +183,7 @@ describe('portal expenses: after save, the hard paths (review)', () => {
     });
     await screen.findByText('Office supplies');
     await recordExpense(user);
-    expect(await screen.findByText('Expense saved', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Expense saved')).toBeInTheDocument();
     expect(screen.getByText("Can't reach MTB3A right now")).toBeInTheDocument();
   });
 
@@ -191,7 +199,7 @@ describe('portal expenses: after save, the hard paths (review)', () => {
     });
     await user.click(await rowWith('Office supplies'));
     await user.click(await screen.findByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Expense saved', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Expense saved')).toBeInTheDocument();
   });
 
   it('Show lands even when the list was already anchored on that expense (filters changed, anchor did not)', async () => {
@@ -278,7 +286,7 @@ describe('portal expenses: an anchored list', () => {
 
 describe('portal conversions: after save (D7)', () => {
   async function logConversion(user: ReturnType<typeof renderPortal>['user']) {
-    await user.click(screen.getAllByRole('button', { name: 'Log conversion' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Log exchange' })[0]);
     const [fromAmount, toAmount] = await screen.findAllByPlaceholderText('0.00');
     await user.type(fromAmount, '100.00');
     await user.type(toAmount, '365.00');
@@ -297,17 +305,17 @@ describe('portal conversions: after save (D7)', () => {
     await screen.findByText('Old');
     await logConversion(user);
     await waitFor(async () => expect(await rowWith('New')).toHaveClass('row-flash'));
-    expect(screen.queryByText('Conversion saved')).not.toBeInTheDocument();
+    expect(screen.queryByText('Exchange saved')).not.toBeInTheDocument();
   });
 
-  it('says "Conversion saved · Show" when the list does not show it, and Show anchors on it', async () => {
+  it('says "Exchange saved · Show" when the list does not show it, and Show anchors on it', async () => {
     const { user, router } = portal(`/p/${ORG_A}/conversions?currency=EUR`, {
       'GET /v1/conversions': (req) => ok(page(req.url.searchParams.get('anchor') === K2 ? [conversion({ id: K2, notes: 'New' })] : [])),
       'POST /v1/conversions': () => ok(conversion({ id: K2, notes: 'New' }), 201),
     });
     await screen.findByText('Nothing matches these filters.');
     await logConversion(user);
-    const notice = (await screen.findByText('Conversion saved')).closest('[role="status"]') as HTMLElement;
+    const notice = (await screen.findByText('Exchange saved')).closest('[role="status"]') as HTMLElement;
     await user.click(within(notice).getByRole('button', { name: 'Show' }));
     await waitFor(() => expect(locationOf(router)).toContain(`anchor=${K2}`));
     expect(locationOf(router)).not.toContain('currency');

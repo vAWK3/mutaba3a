@@ -79,6 +79,11 @@ function harness() {
     receiptsLibrary: true,
     // MUT-314: period downloads (their mint is a session read).
     periodDownloads: true,
+    // MUT-1060: the books check's two session reads (latest, counts).
+    booksCheck: { fx: null },
+    // MUT-507: the invoice inbox (INVOICE_INBOX, mounted on the OCR reader): a Business profile's, so refused on these firms.
+    receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
+    invoiceInbox: { dispatcher: { enqueue: async () => undefined } },
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, base, calls, clock };
@@ -165,7 +170,7 @@ const isWrite = (a: MethodAccess | undefined) => typeof a === 'object' && 'write
 const writes = (calls: Call[]) => calls.filter((c) => isWrite(accessOf(c))).map((c) => `${c.repo}.${c.method}`);
 
 /** Reads that refuse a request without these query parameters (MUT-478: a statement is in one currency). */
-const REQUIRED_QUERY: Record<string, string> = { '/v1/customers/:customerId/statement': '?currency=ILS', '/v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10', '/v1/issuing/uniform-file': '?from=2026-10-01&to=2026-10-31' };
+const REQUIRED_QUERY: Record<string, string> = { '/v1/customers/:customerId/statement': '?currency=ILS', '/v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10', '/v1/issuing/uniform-file': '?from=2026-10-01&to=2026-10-31', '/v1/books-check/counts': '?month=2026-10', '/v1/summaries/vat': '?from=2026-10-01&to=2026-10-31', '/v1/summaries/vat/rows': '?from=2026-10-01&to=2026-10-31&currency=ILS&side=output' };
 
 function send(h: Harness, op: Operation, headers: Record<string, string>, ids: Record<string, string> = {}) {
   const path = op.path.replace(/:([A-Za-z]+)/g, (_m, name: string) => ids[name] ?? PLACEHOLDER) + (REQUIRED_QUERY[op.path] ?? '');
@@ -187,8 +192,8 @@ describe('every route sits inside the matrix', () => {
     // the customer statement (MUT-478), the period totals (MUT-483), one profile's feed (MUT-575) and the period
     // download's mint (MUT-314), an expense's move preview (MUT-589), and the 5 issuing reads (MUT-568) the PDF view (MUT-640), the business lookup (MUT-642),
     // the invoicing setup and its logo (MUT-646), the styles list (MUT-570), the Tax Authority connection's status (MUT-571),
-    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables).
-    expect(SESSION_READS.length).toBe(65);
+    // the invoices issued elsewhere and their files (MUT-647), and every client's balance (MUT-664), and the issuing rules read (MUT-743), and the 5 bills reads (MUT-308: bills, a bill, bill payments, a bill payment, payables), and the books check's 3 (MUT-1060: latest, counts; MUT-1061: a batch's summary), and the VAT summary's two (MUT-313), and the invoice inbox's 4 (MUT-507: list, counts, an item, its file).
+    expect(SESSION_READS.length).toBe(74);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -246,7 +251,8 @@ describe('a session on a key-only operation (hosted-portal.md §5 layer 2)', () 
   /** MUT-339: the streak is personal-profile only, so on this firm it is 409 NOT_PERSONAL (its 200: streak-routes.test.ts). */
   // MUT-568: issuing is switched off (404) on a profile whose owner lacks `invoicing`, as on this operator firm (its 200: routes-issuing.test.ts).
   // MUT-642: the business lookup needs ?number=, so sent bare it is a 422 before anything else.
-  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' || isBillsRoute(op.path) ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' ? 422 : 200);
+  // MUT-507: the invoice inbox is a Business profile's (403 PROFILE_KIND_NOT_ALLOWED on a firm; its 200: routes-income-invoices tests).
+  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' || isBillsRoute(op.path) ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' ? 422 : op.path.startsWith('/v1/income-invoices') ? 403 : 200);
 
   it.each(SESSION_READS.filter((op) => !op.path.includes(':')).map((op) => [op.key, op] as const))('%s answers 200 to a session (a read row)', async (_key, op) => {
     expect((await send(h, op, as(a.org.id))).status).toBe(okOn(op));
@@ -458,10 +464,24 @@ describe('switching profiles never leaks one profile’s figures into another (a
         const res = await send(h, op, as(mine.org.id), ids);
         // MUT-339: the streak refuses a firm profile with 409 NOT_PERSONAL, before any store read. MUT-589: the move
         // preview needs ?profileId= (the target, which it reads by design), so sent bare it is a 422 before any read.
-        expect([200, 404, ...(op.path === '/v1/expenses/streak' || isBillsRoute(op.path) ? [409] : []), ...(op.path.endsWith('/move-preview') || op.path === '/v1/business-lookup' ? [422] : [])], op.key).toContain(res.status);
+        // MUT-507: the invoice inbox is a business's own, so a firm gets 403 PROFILE_KIND_NOT_ALLOWED before any read.
+        expect([200, 404, ...(op.path === '/v1/expenses/streak' || isBillsRoute(op.path) ? [409] : []), ...(op.path.endsWith('/move-preview') || op.path === '/v1/business-lookup' ? [422] : []), ...(op.path.startsWith('/v1/income-invoices') ? [403] : [])], op.key).toContain(res.status);
         const leaked = h.calls.filter((call) => bigintSafe(call.args).includes(theirs.org.id)).map((call) => `${call.repo}.${call.method}`);
         expect(leaked).toEqual([]);
       }
     },
   );
+
+  it('MUT-1170: a documents mint writes nothing, and the other profile’s organization id never reaches the store', async () => {
+    for (const [mine, theirs] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      h.calls.length = 0;
+      const res = await h.app.request('/v1/period-downloads/ticket?type=documents&from=2026-10&to=2026-10', { headers: as(mine.org.id) });
+      expect(res.status).toBe(200);
+      expect(writes(h.calls)).toEqual([]);
+      expect(h.calls.filter((call) => bigintSafe(call.args).includes(theirs.org.id)).map((call) => `${call.repo}.${call.method}`)).toEqual([]);
+    }
+  });
 });

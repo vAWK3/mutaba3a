@@ -220,6 +220,19 @@ export interface ReceiptsPageSearch {
 export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch =>
   compact({ status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined, move: id(raw.move), moveExpense: id(raw.moveExpense) });
 
+/** MUT-509: Income › Invoices: the view (To review by default), the sheet's filter, and the invoice whose drawer is open. */
+export interface InvoicesPageSearch {
+  view?: 'registered' | 'all';
+  filter?: 'attention' | 'matched' | 'new' | 'duplicates';
+  invoice?: string;
+}
+export const parseInvoicesPage = (raw: Raw): InvoicesPageSearch =>
+  compact({
+    view: oneOf(raw.view, ['registered', 'all'] as const),
+    filter: oneOf(raw.filter, ['attention', 'matched', 'new', 'duplicates'] as const),
+    invoice: id(raw.invoice),
+  });
+
 /** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */
 export interface ReceiptReviewSearch {
   move?: true;
@@ -362,6 +375,8 @@ export interface ProfileDrawerSearch {
   newProfile?: true;
   manageProfiles?: true;
   editProfile?: string;
+  /** MUT-604: the accountant's schedule drawer of one profile (`?schedule=<profileId>`). */
+  schedule?: string;
   /** MUT-964: the expense category editor: `1` the list, `new` the New category pane, a category id its Edit pane. */
   categories?: string;
   /** MUT-237: the account menu's Change password drawer. Named here, not a separate registry, because this is the
@@ -407,7 +422,7 @@ export interface ProfileDrawerSearch {
    */
   portal?: 'returned' | 'card';
 }
-export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -426,10 +441,35 @@ export interface DeskSearch {
   /** MUT-762: a client's contact drawer (the client's profile id): email, phone, the accountant's phone note. */
   contact?: string;
   /** MUT-583: the Partner tab (partners only; anyone else sees Clients). */
-  view?: 'partner';
+  view?: 'partner' | 'messages';
+  /** MUT-982 (epic MUT-977): the Messages tab's part. */
+  tab?: 'scheduled' | 'sent' | 'templates';
+  /** MUT-982: a template's editor: a template id, or `new`. */
+  template?: string;
+  /** MUT-983: the send drawer, and the template it starts from (a template id or `starter:<key>`). */
+  send?: true;
+  tpl?: string;
+  /** MUT-983: one send's detail (a send id). */
+  msg?: string;
 }
-export const parseDeskSearch = (raw: Raw): DeskSearch =>
-  compact({ newCustomer: flag(raw.newCustomer), customer: id(raw.customer), pane: raw.pane === 'card' ? ('card' as const) : undefined, vat: id(raw.vat), contact: id(raw.contact), view: raw.view === 'partner' ? ('partner' as const) : undefined });
+const MESSAGE_TABS = ['scheduled', 'sent', 'templates'] as const;
+export const parseDeskSearch = (raw: Raw): DeskSearch => {
+  const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : undefined;
+  const tab = MESSAGE_TABS.find((key) => key === raw.tab);
+  return compact({
+    newCustomer: flag(raw.newCustomer),
+    customer: id(raw.customer),
+    pane: raw.pane === 'card' ? ('card' as const) : undefined,
+    vat: id(raw.vat),
+    contact: id(raw.contact),
+    view,
+    tab: view === 'messages' ? tab ?? 'templates' : undefined,
+    template: view === 'messages' ? (text(raw.template) === 'new' ? 'new' : id(raw.template)) : undefined,
+    send: flag(raw.send),
+    msg: view === 'messages' ? id(raw.msg) : undefined,
+    tpl: /^starter:[a-zA-Z]{1,40}$/.test(text(raw.tpl) ?? '') ? text(raw.tpl) : id(raw.tpl),
+  });
+};
 
 /** MUT-964: `?categories=` is `1` (the list), `new`, or a category id; anything else opens nothing. */
 export const CATEGORIES_LIST = '1';
@@ -441,6 +481,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     newProfile: flag(raw.newProfile),
     manageProfiles: flag(raw.manageProfiles),
     editProfile: id(raw.editProfile),
+    schedule: id(raw.schedule),
     categories: categoriesPane(raw.categories),
     changePassword: flag(raw.changePassword),
     yourData: flag(raw.yourData),

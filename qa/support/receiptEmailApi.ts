@@ -11,7 +11,7 @@ const STAMP = '2026-10-01T09:00:00.000Z';
  */
 
 export const PROFILE = OFFICE_A;
-export const ADDRESS = 'receipts@mtb3a.com';
+export const ADDRESS = 'receipts@mtb3a.cloud';
 const SENDER_ID = (n: number) => `5555555${n}-5555-4555-8555-555555555555`;
 const RECEIPT_ID = (n: number) => `6666666${n}-6666-4666-8666-666666666666`;
 
@@ -138,6 +138,9 @@ export class ReceiptEmailApi {
       if (verify === 'dead') return error(404, 'NOT_FOUND');
       return json({ state: verify, email: verify === 'confirmed' ? 'shop@example.com' : null, profileName: verify === 'confirmed' ? 'Nour Studio' : null });
     }
+    // Bank statements are off for this stub (the Spent tabs then show no Statements or Needs receipt); without this answer the
+    // page read {} as a statement list and crashed on the missing needs-receipt groups.
+    if (path.startsWith('/v1/bank-statements') || key === 'GET /v1/expenses/needs-receipt') return error(404, 'NOT_FOUND');
     if (path.startsWith('/v1/receipt-email') && this.options.off) return error(404, 'NOT_FOUND');
     if (key === 'GET /v1/receipt-email') return json(this.state());
     if (key === 'POST /v1/receipt-email/intro-seen') {

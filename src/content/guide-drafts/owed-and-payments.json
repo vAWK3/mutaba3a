@@ -1,0 +1,30 @@
+{
+  "id": "owed-and-payments",
+  "surfaces": ["portal", "phone", "web"],
+  "title": { "ar": "المستحق والدفعات", "en": "Owed and payments" },
+  "lead": { "ar": "المستحق دخل سجّلته ولم يُدفع لك كاملًا. سجّل كل دفعة عليه حين تصل.", "en": "Owed is income you recorded and have not been paid in full. Record each payment on it when it arrives." },
+  "hero": "guide-owed-hero",
+  "steps": [
+    {
+      "text": { "ar": "افتح قيد العميل في «المستحق».", "en": "Open the client's entry in Owed." },
+      "scene": "guide-owed-1"
+    },
+    {
+      "text": { "ar": "اضغط «تسجيل دفعة».", "en": "Press Record payment." },
+      "scene": "guide-owed-2"
+    },
+    {
+      "text": { "ar": "راجع المبلغ والتاريخ واختر طريقة الدفع. اكتب مبلغًا أقل لتسجّل دفعة جزئية.", "en": "Check the amount and the date, and choose the method. Type less to record a part payment." },
+      "scene": "guide-owed-3"
+    },
+    {
+      "text": { "ar": "اضغط «تسجيل دفعة». يصبح القيد «مسدَّد» أو «مدفوع جزئياً».", "en": "Press Record payment. The entry shows Settled or Partly paid." },
+      "scene": "guide-owed-4"
+    }
+  ],
+  "note": { "ar": "لتسديد عدة قيود بتحويل واحد افتح العميل واضغط «تسجيل دفعة».", "en": "To cover several entries with one transfer, open the client and press Record payment." },
+  "ifStuck": {
+    "ar": "إن سجّلت دفعة بالخطأ فافتحها واضغط «عكس الدفعة» واكتب السبب. الدفعة التي صدر لها إيصال لا تُعكس: أصدِر إشعارًا دائنًا أولًا.",
+    "en": "If you recorded a payment by mistake, open it, press Reverse payment and write the reason. A payment with a receipt can't be reversed: issue a credit note first."
+  }
+}

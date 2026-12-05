@@ -5,6 +5,7 @@ import type { ExpenseReceiptRecord, FinishReadOutcome, LedgerStore, ReadIdentifi
 import { learnedBuyerIds } from '../extract/buyer.js';
 import { readReceipt } from '../extract/extract.js';
 import { fillAbsent, isCompleteSuggestion } from '../extract/merge.js';
+import { applyFingerprint, layoutHashOfPdfText, UPLOAD_DOMAIN } from '../fingerprint.js';
 import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '../ocr-client.js';
 import type { ReceiptAiReader } from '../ai/ai-reader.js';
 import type { ReadDispatcher } from './dispatcher.js';
@@ -73,6 +74,13 @@ export interface ReceiptReaderOptions {
   now: () => Date;
   /** MUT-1009: the AI fallback's phase (RECEIPT_AI). Absent or null: no AI read. */
   ai?: ReceiptAiReader | null;
+  /**
+   * MUT-1061 (BOOKS_CHECK): called once a receipt's read has ended (done, failed or skipped, the AI phase too, or no read
+   * was needed), so its upload batch's books check can start. Must not throw.
+   */
+  settled?: ((receiptId: string) => Promise<void>) | null;
+  /** MUT-1061: the sweep's last step (batches a missed trigger left open). Must not throw. */
+  afterSweep?: (() => Promise<unknown>) | null;
 }
 
 /**
@@ -113,6 +121,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
   const { store, storage, ocr, dispatcher, logger, now } = options;
   const ai = options.ai ?? null;
   const receipts = store.expenseReceipts;
+  /** MUT-1061: a read that ended; `busy`, `none` and `retry` didn't. */
+  async function settle(receiptId: string, status: ReadJobStatus): Promise<void> {
+    if (options.settled && (status === 'done' || status === 'failed' || status === 'skipped')) await options.settled(receiptId);
+  }
 
   /** F5: a receipt whose uploader is gone never reads. MUT-659: every other uploader's does (no per-person grant). */
   async function decide(receipt: ExpenseReceiptRecord): Promise<ReceiptReadRequest | null> {
@@ -135,11 +147,15 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     // MUT-1009: nothing left for OCR to read (the phone's suggestion was complete) may still be the AI's: a phone OCR
     // total under the re-check threshold. The AI phase asks only for an opted-in uploader.
     if (receipt.readStatus === 'SKIPPED' && ai) {
-      await hashIfNeeded(receipt);
-      await ai.afterOcr(receipt);
+      const hashing = await hashIfNeeded(receipt);
+      // MUT-1061: no AI read asked for either: nothing more will be read of it (the hash job settles it when one runs).
+      if (!(await ai.afterOcr(receipt)) && !hashing) await settle(receipt.id, 'skipped');
       return;
     }
-    if (receipt.readStatus !== 'PENDING') await hashIfNeeded(receipt);
+    if (receipt.readStatus !== 'PENDING') {
+      // MUT-1061: no read is coming for it (SKIPPED at upload); the hash job settles it when one was asked for.
+      if (!(await hashIfNeeded(receipt))) await settle(receipt.id, 'skipped');
+    }
     if (receipt.readStatus !== 'PENDING' || (receipt.readLeaseUntil && receipt.readLeaseUntil >= at)) return;
     await enqueue(receipt.id, receipt.readAttempts ?? 0);
   }
@@ -149,12 +165,15 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
    * its content hash, in a job of its own; a receipt that will be read gets it from that read's one download. Best
    * effort and idempotent (the task name dedupes; a hash is stored once), so a failed ask only leaves the backfill.
    */
-  async function hashIfNeeded(receipt: ExpenseReceiptRecord): Promise<void> {
-    if (receipt.contentSha256 || receipt.deletedAt || receipt.status !== 'READY') return;
+  /** True when a hash job was asked for (it settles the receipt for its batch, MUT-1061). */
+  async function hashIfNeeded(receipt: ExpenseReceiptRecord): Promise<boolean> {
+    if (receipt.contentSha256 || receipt.deletedAt || receipt.status !== 'READY') return false;
     try {
       await dispatcher.enqueue(receipt.id, 0, 'hash');
+      return true;
     } catch {
       logger.warn({ receiptId: receipt.id, code: 'hash_enqueue_failed' }, 'receipt hash not queued; the backfill will');
+      return false;
     }
   }
 
@@ -202,10 +221,11 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
    * Fill-absent onto what is stored now; a person's edit in between means merging again onto theirs. The vendor is
    * looked up on the profile the receipt is on now (MUT-503: it may have moved during the read).
    */
-  async function save(claimed: ExpenseReceiptRecord, raw: ReceiptSuggestion, identifiers: ReadIdentifiers): Promise<Finished & { added: number }> {
+  async function save(claimed: ExpenseReceiptRecord, raw: ReceiptSuggestion, identifiers: ReadIdentifiers, layoutHash: string | null): Promise<Finished & { added: number }> {
     let current = claimed;
     for (let i = 0; i < STALE_RETRIES; i += 1) {
-      const read = await withVendor(current, raw);
+      // MUT-1078: what the profile approved last time for this sender and layout fills only what the reading left empty.
+      const read = await scrubbed('store_failed', async () => applyFingerprint(store, current, await withVendor(current, raw), layoutHash));
       const { merged, added } = fillAbsent(current.suggested, read);
       const outcome: FinishReadOutcome =
         added.length > 0 ? { status: 'DONE', suggested: merged, identifiers } : isCompleteSuggestion(current.suggested) ? { status: 'SKIPPED' } : { status: 'DONE', identifiers };
@@ -237,7 +257,7 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     chars?: number;
   }
 
-  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string }> {
+  async function readFile(receipt: ExpenseReceiptRecord): Promise<{ read: ReceiptSuggestion; identifiers: ReadIdentifiers; stats: FileStats; text: string; layoutHash: string | null }> {
     const body = await scrubbed('unavailable', () => storage.read(receipt.storageKey));
     if (!body) throw new OcrReadError('missing');
     const bytes = await bytesOf(body);
@@ -251,7 +271,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     const stats: FileStats = { engine: result.engine, lines: result.lines.length, ...(result.pdfText !== undefined ? { chars: result.pdfText.length } : {}) };
     // The receipt's text stays in memory for the category pick (MUT-1010); it is never logged or stored.
     const text = result.pdfText?.trim() ? result.pdfText : result.lines.map((line) => line.text).join('\n');
-    return { read: reading.suggestion, identifiers: { buyer: reading.buyerIdentifiers, vendor: reading.vendorIdentifiers }, stats, text };
+    // MUT-1078: an email body's layout hash is set at intake; a file's comes from its text. Stored best effort.
+    const layoutHash = receipt.layoutHash ?? layoutHashOfPdfText(text);
+    await receipts.setFingerprint(receipt.id, { domain: receipt.fingerprintDomain ?? UPLOAD_DOMAIN, layoutHash }).catch(() => undefined);
+    return { read: reading.suggestion, identifiers: { buyer: reading.buyerIdentifiers, vendor: reading.vendorIdentifiers }, stats, text, layoutHash };
   }
 
   /**
@@ -271,8 +294,10 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
    * Part B of R10 #3: whatever escapes a read (the claim, a terminal write, the release) leaves as
    * `OcrReadError('store_failed')`, so the route's error handler logs and reports a fixed message with no `cause`.
    */
-  function readOne(receiptId: string): Promise<ReadJobStatus> {
-    return scrubbed('store_failed', () => readOneUnscrubbed(receiptId));
+  async function readOne(receiptId: string): Promise<ReadJobStatus> {
+    const status = await scrubbed('store_failed', () => readOneUnscrubbed(receiptId));
+    await settle(receiptId, status);
+    return status;
   }
 
   async function readOneUnscrubbed(receiptId: string): Promise<ReadJobStatus> {
@@ -299,8 +324,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
     if (receipt.uploadedByUserId === null) return done(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'uploader_gone'));
     if (isCompleteSuggestion(receipt.suggested)) return done(await handOver(await finish(receiptId, receipt.version, { status: 'SKIPPED' }, 'complete')));
     try {
-      const { read, identifiers, stats, text } = await readFile(receipt);
-      const saved = await handOver(await save(receipt, read, identifiers), text);
+      const { read, identifiers, stats, text, layoutHash } = await readFile(receipt);
+      const saved = await handOver(await save(receipt, read, identifiers, layoutHash), text);
       return done({ ...saved, ...stats });
     } catch (err) {
       const failure = err instanceof OcrReadError ? err : new OcrReadError('unavailable');
@@ -328,15 +353,19 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
       else summary.enqueueErrors += 1;
     }
     logger.info({ ...summary }, 'receipt read sweep');
-    if (!ai) return summary;
     // MUT-1009: the AI phase's waiting reads, in the same sweep.
-    const aiSummary = await ai.sweep();
+    const aiSummary = ai ? await ai.sweep() : { enqueued: 0, failed: 0, enqueueErrors: 0 };
+    // MUT-1061: then the batches whose reads have all ended (a give-up above may have closed one).
+    await options.afterSweep?.();
     return { enqueued: summary.enqueued + aiSummary.enqueued, failed: summary.failed + aiSummary.failed, enqueueErrors: summary.enqueueErrors + aiSummary.enqueueErrors };
   }
 
   /** MUT-1009: the AI phase; a leftover AI task where the fallback is off finds nothing to do. */
   async function readAi(receiptId: string): Promise<ReadJobStatus> {
-    return ai ? ai.readAi(receiptId) : 'none';
+    if (!ai) return 'none';
+    const status = await ai.readAi(receiptId);
+    await settle(receiptId, status);
+    return status;
   }
 
   /** MUT-1092: the hash-only job; any state of the receipt may be hashed (a filed one too), a gone one has nothing to hash. */
@@ -348,6 +377,8 @@ export function createReceiptReader(options: ReceiptReaderOptions): ReceiptReade
       if (!body) return 'none';
       await receipts.setContentHash(receipt.id, sha256Of(await bytesOf(body)));
       logger.info({ receiptId, status: 'done' }, 'receipt hashed');
+      // MUT-1061: a receipt no read was coming for is hashed here; its batch's copies check needs the hash.
+      await settle(receiptId, 'done');
       return 'done';
     });
   }

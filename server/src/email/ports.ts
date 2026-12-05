@@ -38,6 +38,8 @@ export const TEMPLATE_IDS = [
   'firm-invite',
   'owner-invite',
   'owner-invite-accepted',
+  'owner-handover',
+  'owner-handed-over',
   'sign-in-code',
   'monthly-summary',
   'two-factor-code',
@@ -59,6 +61,17 @@ export const TEMPLATE_IDS = [
   'receipt-email-no-plan',
   'receipt-email-gmail-confirm',
   'accountant-message',
+  // MUT-1104 (ADR-388): the pilot-end series.
+  'pilot-end-d30',
+  'pilot-end-d14',
+  'pilot-end-d7',
+  'pilot-end-d1',
+  'pilot-end-end',
+  'pilot-end-grace-over',
+  // MUT-1212 (ADR-433): the one notice before the me-west1 move (date and window). Sent by an operator command only.
+  'move-notice',
+  // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
+  'product-news',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -112,9 +125,59 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
   // MUT-1002: only the 15-minute sweep sends it, at most one a day per person (its own send log), and only to a person
   // who turned it on; a stranger asking for signup links to the address must not cap it away.
   'daily-checkin',
+  // MUT-1104 (T9): only the daily pilot-end job sends these, at most one a day per person (its own notices), inside its own
+  // budget and headroom; a stranger asking for signup links to the address must not cap away the end-of-pilot notice.
+  'pilot-end-d30',
+  'pilot-end-d14',
+  'pilot-end-d7',
+  'pilot-end-d1',
+  'pilot-end-end',
+  'pilot-end-grace-over',
+  // MUT-1212: the operator's move notice, once per person (its idempotency key), never capped away by signup requests.
+  'move-notice',
 ]);
 
+/**
+ * MUT-1104 (ADR-388 override log, plan T10): the pilot-end mails name dates (the pilot's last day, the day the tier stays to,
+ * the day Starter starts: calendar days, never money dates), the recap's counts and the offer's percent and last day.
+ * No amount, no client's name. `offLink` is the series' own mail-off page (`pilot-end`).
+ */
+export interface PilotEndMailVars {
+  /** `creator`: the pilot is theirs. `co-owner`: an owner of one of the creator's businesses; named `managerName`, no price. */
+  role: 'creator' | 'co-owner';
+  managerName: string | null;
+  plan: 'solo' | 'business' | 'firm';
+  /** The pilot's last day, the last day the tier stays (the 7-day grace's), and the day Starter starts. Asia/Jerusalem. */
+  endsOn: CalendarDay;
+  graceEndsOn: CalendarDay;
+  starterOn: CalendarDay;
+  /** The recap's three numbers, null when the pilot did nothing countable. */
+  recap: { transactions: number; allocationNumbers: number; minutesSaved: number } | null;
+  /** The per-tester offer (creator, days 7 to the end) as the button names it; null otherwise. */
+  offer: MailOffer | null;
+  link: string;
+  offLink: string;
+}
+
+/** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). */
+export type NewsInline = string | { ltr: string };
+
 export interface TemplateVars {
+  /**
+   * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
+   * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
+   * (null = the default), `paragraphs` its safe subset (paragraphs, bullets, bold, links as their address). `month` is the
+   * issue's month (named in the subject, Levantine in Arabic). `offLink` is the mail-off page, `{portal}/mail-off?mail=product-news#token`.
+   */
+  'product-news': { month: { year: number; month: number }; subject: string; headline: string | null; paragraphs: NewsInline[][]; offLink: string };
+  'pilot-end-d30': PilotEndMailVars;
+  'pilot-end-d14': PilotEndMailVars;
+  'pilot-end-d7': PilotEndMailVars;
+  'pilot-end-d1': PilotEndMailVars;
+  'pilot-end-end': PilotEndMailVars;
+  'pilot-end-grace-over': PilotEndMailVars;
+  /** MUT-1212 (ADR-433): the move's day (Asia/Jerusalem) and its window, "HH:MM" Israel time. */
+  'move-notice': { day: CalendarDay; from: string; to: string };
   /** MUT-366: a SIGNUP link to /setup. */
   'finish-signup': { link: string; validHours: number };
   /** MUT-366: a signup request for an address that already has an account. */
@@ -226,6 +289,14 @@ export interface TemplateVars {
   'owner-invite': { inviterName: string; profileName: string; link: string; expiresOn: CalendarDay };
   /** MUT-1098: to the main owner, once, when the partner accepts. `link` opens the profile in the portal. */
   'owner-invite-accepted': { name: string; profileName: string; link: string };
+  /**
+   * MUT-834 (Q2 = B): the main owner (`name`) asks a co-owner to take the profile over. `link` is
+   * `{portal}/owner-invite#{token}`; `expiresOn` is the last day the request works (14 days, in the profile's zone; a
+   * calendar day, never a money date, as `owner-invite`). Only ever sent to the co-owner asked.
+   */
+  'owner-handover': { name: string; profileName: string; link: string; expiresOn: CalendarDay };
+  /** MUT-834: to the old main owner, once, when the handover takes effect. `name` is the new main owner. */
+  'owner-handed-over': { name: string; profileName: string; link: string };
   /**
    * MUT-765 (accountant channel, ADR-294): the setup link of an account an accountant created, naming him and the
    * business. `validDays` is how long the link works (14); `reminder` (MUT-767) words it as a reminder with a fresh link.

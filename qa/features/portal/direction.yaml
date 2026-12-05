@@ -100,6 +100,18 @@ features:
     expect:
       - PAY-2026-0001 computes left to right and reads in order
       - The amount reads 1,500.00 with the shekel sign and no Arabic-Indic digits
+  - id: hebrew-core-screens
+    title: In Hebrew, the core screens read in Hebrew, right to left, with no English key showing and nothing sliding sideways (MUT-1033)
+    tier: secondary
+    tickets: [MUT-1033]
+    paths:
+      - src/hosted/i18n/he.json
+    steps:
+      - Open Home, Owed, Payments, Clients, Expenses, Documents and Reports in Hebrew
+    expect:
+      - Each page is right to left with lang he and its heading is in Hebrew letters
+      - No untranslated key such as hosted.something.else shows
+      - No page scrolls sideways
   - id: hebrew-default
     title: A browser whose first language is Hebrew opens the portal in Hebrew; any other opens in Arabic
     tier: secondary

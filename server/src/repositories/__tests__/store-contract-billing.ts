@@ -237,6 +237,25 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.pilotEndNoticesOf([])).toEqual([]);
     });
 
+    it('MUT-1104: pilotEndCandidates lists active people with a pilot grant ending in the window, with all their pilot grants', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const { user: later } = await store.users.create(userInput());
+      const { user: accountant } = await store.users.create(userInput());
+      const base = { organizationId: null, tier: 'BUSINESS' as const, reason: 'pilot', grantedBy: 'admin', at: at(1), audit: [] };
+      const ending = await store.billing.createGrant({ id: randomUUID(), userId: user.id, ...base, expiresAt: at(20), cohort: 'dec-2026' });
+      const older = await store.billing.createGrant({ id: randomUUID(), userId: user.id, ...base, expiresAt: at(5), cohort: 'dec-2026' });
+      await store.billing.revokeGrant(older.id, at(2), []);
+      await store.billing.createGrant({ id: randomUUID(), userId: later.id, ...base, expiresAt: at(90), cohort: 'dec-2026' });
+      await store.billing.createGrant({ id: randomUUID(), userId: accountant.id, ...base, tier: 'ACCOUNTANT', expiresAt: at(20) });
+      const found = (await store.billing.pilotEndCandidates({ endsAfter: at(10), endsUpTo: at(30) })).filter((c) => [user.id, later.id, accountant.id].includes(c.userId));
+      expect(found.map((c) => c.userId)).toEqual([user.id]);
+      expect(found[0]).toMatchObject({ email: user.email, locale: user.locale, displayName: user.displayName });
+      expect(found[0]!.grants.map((g) => g.id).sort()).toEqual([ending.id, older.id].sort());
+      await store.users.setStatus(user.id, 'DISABLED', at(3));
+      expect((await store.billing.pilotEndCandidates({ endsAfter: at(10), endsUpTo: at(30) })).some((c) => c.userId === user.id)).toBe(false);
+    });
+
     it('MUT-1102: a notice for an unknown person or grant is refused', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());
@@ -291,6 +310,19 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.pilotWelcomeSeenOf(user.id)).toEqual(at(3));
       expect(await store.billing.markPilotWelcomeSeen(randomUUID(), at(3))).toBeNull();
       expect(await store.billing.pilotWelcomeSeenOf(randomUUID())).toBeNull();
+    });
+
+    it('MUT-1215: the first sight of the grace’s end is recorded once; only an instant before the grace’s end is replaced; unknown is null', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      expect(await store.billing.pilotDroppedSeenOf(user.id)).toBeNull();
+      expect(await store.billing.markPilotDroppedSeen(user.id, at(5), at(4))).toEqual({ seenAt: at(5), changed: true });
+      expect(await store.billing.markPilotDroppedSeen(user.id, at(9), at(4))).toEqual({ seenAt: at(5), changed: false });
+      expect(await store.billing.pilotDroppedSeenOf(user.id)).toEqual(at(5));
+      // A later pilot's grace ended after the stored instant: the next sight is first again.
+      expect(await store.billing.markPilotDroppedSeen(user.id, at(20), at(10))).toEqual({ seenAt: at(20), changed: true });
+      expect(await store.billing.markPilotDroppedSeen(randomUUID(), at(3), at(1))).toBeNull();
+      expect(await store.billing.pilotDroppedSeenOf(randomUUID())).toBeNull();
     });
 
     it('MUT-777: the yes to watched sessions is recorded once per person; the first instant is kept; the operator list carries it', async () => {

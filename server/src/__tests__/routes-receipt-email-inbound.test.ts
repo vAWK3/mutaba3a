@@ -13,6 +13,7 @@ import type { EmailReceiptsConfig } from '../routes/receipt-email.js';
 import { expireHeldEmails, releaseHeldEmails, type InboundPipelineDeps } from '../email/inbound/pipeline.js';
 import { subjectKeyOf } from '../usage/subject.js';
 import pino from 'pino';
+import { provisionUser } from './helpers/provision.js';
 import { ADMIN, get, harness, json, passwordSignIn, person, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
 /**
@@ -63,7 +64,7 @@ async function verifiedSender(h: Harness, p: { token: string; organizationId: st
 }
 
 function deliver(h: Harness, raw: Buffer, envelope: { from: string; to?: string }, tamper: Partial<Record<keyof typeof INBOUND_HEADERS, string>> = {}) {
-  const env = { ts: String(h.clock.now.getTime()), from: envelope.from, to: envelope.to ?? 'receipts@mtb3a.com', size: String(raw.byteLength), messageIdHash: messageIdHashOf(`<${randomUUID()}@x>`) };
+  const env = { ts: String(h.clock.now.getTime()), from: envelope.from, to: envelope.to ?? 'receipts@mtb3a.cloud', size: String(raw.byteLength), messageIdHash: messageIdHashOf(`<${randomUUID()}@x>`) };
   const headers: Record<string, string> = {
     'content-type': 'message/rfc822',
     [INBOUND_HEADERS.ts]: env.ts,
@@ -179,6 +180,81 @@ describe('MUT-1073 filing', () => {
     const notices = h.outbox.list({ to: p.email }).slice(before);
     // The account's language (Arabic first): copy deck §9.5.
     expect(notices.map((m) => m.subject)).toEqual(['الإيصالات بالبريد في برامج الاشتراك المدفوعة']);
+  });
+});
+
+describe('Basel 2026-12-06: a Malafat-connected profile files emailed receipts like Business', () => {
+  it('a verified sender on a Malafat-connected profile: the forward files, no no-plan notice', async () => {
+    const { h, dispatcher, store } = setup();
+    const p = await signedIn(h, 'SOLO');
+    await verifiedSender(h, p, 'alice@gmail.com');
+    // The payer's plan lapses, and the profile is connected to Malafat (which bills this itself).
+    expect((await h.app.request(`/admin/v1/billing/grants/${p.grantId}`, { method: 'DELETE', headers: ADMIN })).status).toBe(200);
+    await store.integrations.connect({ organizationId: p.organizationId, provider: 'MALAFAT', externalTenantId: 't-malafat-inbound', displayName: 'Firm', connectedByApiKeyId: null, at: h.clock.now } as Loose);
+    const before = h.outbox.list({ to: p.email }).length;
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+    expect(h.outbox.list({ to: p.email }).slice(before)).toEqual([]);
+  });
+});
+
+describe('MUT-1304 the account email is a sender at intake, without opening the screen', () => {
+  /** A person whose sign-in email is `email`, a grant for the plan, the address verified, and no sender row at all. */
+  async function account(h: Harness, email: string, opts: { verified?: boolean; tier?: 'SOLO' | null } = {}) {
+    const created = await provisionUser(h.app, { email, displayName: 'Alice', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const id = created.user.id as string;
+    if (opts.tier !== null) expect((await h.app.request('/admin/v1/billing/grants', json({ userId: id, tier: 'SOLO', reason: 'MUT-1304 test' }, ADMIN))).status).toBe(201);
+    if (opts.verified !== false) (h.store as unknown as { people: Map<string, { emailVerifiedAt: Date | null }> }).people.get(id)!.emailVerifiedAt = h.clock.now;
+    return id;
+  }
+
+  it('a forward from the sign-in email files although the person never opened Receipts by email', async () => {
+    const { h, dispatcher, store } = setup();
+    const id = await account(h, 'alice@gmail.com');
+    expect(await store.receiptEmailSenders.listForUser(id)).toEqual([]);
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(1);
+    const senders = await store.receiptEmailSenders.listForUser(id);
+    expect(senders).toHaveLength(1);
+    expect(senders[0]).toMatchObject({ isAccountEmail: true, status: 'VERIFIED' });
+  });
+
+  it('an unverified sign-in email is still unknown', async () => {
+    const { h, dispatcher, store } = setup();
+    const id = await account(h, 'alice@gmail.com', { verified: false });
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect(await store.receiptEmailSenders.listForUser(id)).toEqual([]);
+  });
+
+  it('a person without the door (no email_receipts grant while stage 2) gets no sender row and nothing files', async () => {
+    const { h, dispatcher, store } = setup({ on: true, allPaid: false });
+    const id = await account(h, 'alice@gmail.com');
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+    expect(await store.receiptEmailSenders.listForUser(id)).toEqual([]);
+  });
+
+  it('an address that is not any account\'s sign-in email is still unknown', async () => {
+    const { h, dispatcher, store } = setup();
+    await account(h, 'someone-else@gmail.com');
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect([...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL')).toHaveLength(0);
+  });
+
+  it('another account\'s verified sender for that address still wins', async () => {
+    const { h, dispatcher, store } = setup();
+    const owner = await signedIn(h, 'SOLO');
+    await verifiedSender(h, owner, 'alice@gmail.com');
+    await account(h, 'alice@gmail.com');
+    await deliver(h, fixture('manual-gmail'), { from: 'alice@gmail.com' });
+    await dispatcher.drain();
+    expect(await store.inboundEmails.listForUser(owner.id, 20)).toHaveLength(1);
   });
 });
 

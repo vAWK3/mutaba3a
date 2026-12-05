@@ -83,9 +83,31 @@ const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v
 
 /** MUT-161: logged currency conversions — session-only. MUT-194 (ADR-075) adds PATCH and DELETE. */
 /** MUT-791: a statement read is the person's own expense data: sessions only, never an API key. */
-const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
+const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/bank-statements/reads', 'GET /v1/bank-statements/reads/{readId}', 'DELETE /v1/bank-statements/reads/{readId}', 'PUT /v1/bank-statements/reads/{readId}/choices',
   // MUT-1135: Confirm, Undo and Needs receipt.
-  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived'];
+  'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo', 'GET /v1/expenses/needs-receipt', 'POST /v1/expenses/{expenseId}/receipt-waived',
+  // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
+  'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts',
+  // MUT-1061: an upload batch's summary.
+  'GET /v1/books-check/batches/{batchId}',
+  // MUT-1094: apply, dismiss, Undo, Fix all.
+  'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo',
+  'POST /v1/books-check/runs/{runId}/fix-all', 'POST /v1/books-check/fix-alls/{fixAllId}/undo'];
+
+/** MUT-507 (ADR-448 decision 2): the invoice inbox — a person's session or the phone's device session, never a key or Malafat. */
+const INCOME_INVOICE_OPERATIONS = [
+  'POST /v1/income-invoices/uploads',
+  'POST /v1/income-invoices/uploads/complete',
+  'GET /v1/income-invoices',
+  'GET /v1/income-invoices/counts',
+  'GET /v1/income-invoices/{invoiceId}',
+  'GET /v1/income-invoices/{invoiceId}/file',
+  'PATCH /v1/income-invoices/{invoiceId}',
+  'POST /v1/income-invoices/{invoiceId}/discard',
+  // Slice 5: approve, and a supplier's bill to receipts.
+  'POST /v1/income-invoices/approve',
+  'POST /v1/income-invoices/{invoiceId}/move-to-receipts',
+];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
 /** MUT-308 (ADR-360): a firm's bills and bill payments — sessions and device sessions only (PERSON), never a key or Malafat. */
@@ -100,6 +122,9 @@ const BILL_OPERATIONS = [
   'GET /v1/bill-payments/{billPaymentId}',
   'POST /v1/bill-payments/{billPaymentId}/reverse',
   'GET /v1/summaries/payables',
+  // MUT-313: the VAT summary reads bills and expenses, so it is session-only.
+  'GET /v1/summaries/vat',
+  'GET /v1/summaries/vat/rows',
 ];
 /** MUT-642: the company/nonprofit lookup — session-only, hosted only. */
 const BUSINESS_LOOKUP_OPERATIONS = ['GET /v1/business-lookup'];
@@ -186,6 +211,11 @@ const PROFILE_OPERATIONS = [
   'POST /v1/profiles/{profileId}/owner-invites',
   'DELETE /v1/profiles/{profileId}/owner-invites/{inviteId}',
   'POST /v1/owner-invites/accept',
+  // MUT-834: the handover request, its cancel, and the co-owner's in-app answer.
+  'POST /v1/profiles/{profileId}/handover',
+  'DELETE /v1/profiles/{profileId}/handover',
+  'POST /v1/owner-invites/{inviteId}/accept-handover',
+  'POST /v1/owner-invites/{inviteId}/decline-handover',
 ];
 
 /** MUT-559 (ADR-245): an owner's accountants, and an accountant accepting or leaving — session-only, no X-Mutaba3a-Profile. */
@@ -226,6 +256,7 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/clients/messages/preview',
   // MUT-981 (epic MUT-977): sending, the client's own messages and the mutes (session-only, no profile).
   'POST /v1/clients/messages/recipients',
+  'POST /v1/clients/messages/test',
   'POST /v1/clients/messages',
   'GET /v1/clients/messages',
   'GET /v1/clients/messages/{id}',
@@ -325,6 +356,7 @@ const BILLING_OPERATIONS = [
   'POST /v1/billing/over-cap-gift',
   'POST /v1/billing/pilot-welcome',
   'POST /v1/billing/pilot-watch-consent',
+  'POST /v1/billing/pilot-dropped-seen',
   'POST /v1/billing/starter',
   'PUT /v1/billing/active-businesses',
   'POST /v1/billing/solo-trial/offered',
@@ -370,6 +402,8 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/accounts/{userId}/accountant-provisioning',
   'DELETE /v1/operator/accounts/{userId}/accountant-provisioning',
   'GET /v1/operator/provisioned-accounts',
+  // MUT-1108: Operator › Pilot ending.
+  'GET /v1/operator/pilot-ending',
   // MUT-735: Operator › Usage.
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',
@@ -390,6 +424,16 @@ const OPERATOR_OPERATIONS = [
   'PUT /v1/operator/partner-terms/status',
   // MUT-1112: the anonymous consent answer counts.
   'GET /v1/operator/consents',
+  // MUT-1224: the moments catalog with its switches, and the switch.
+  'GET /v1/operator/moments',
+  'PUT /v1/operator/moments/{momentId}',
+  // MUT-1230: one person's learned moments profile, read-only.
+  'GET /v1/operator/moments/person',
+  // MUT-1233: the monthly product news (draft, approve, send).
+  'GET /v1/operator/product-news',
+  'PUT /v1/operator/product-news/{month}',
+  'POST /v1/operator/product-news/{month}/approve',
+  'POST /v1/operator/product-news/{month}/send',
 ];
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
@@ -405,6 +449,16 @@ const MEMBER_OPERATIONS = [
   'DELETE /v1/members/{userId}',
   'POST /v1/invitations/{invitationId}/accept',
   'POST /v1/invitations/{invitationId}/decline',
+];
+
+/** MUT-307 (firm-books §5): approving or rejecting a waiting expense, and the owner's approval switch; MUT-312 the month close. A person's only. */
+const FIRM_BOOKS_OPERATIONS = [
+  'POST /v1/expenses/{expenseId}/decision',
+  'PUT /v1/firm/approval',
+  // MUT-312: the month close.
+  'GET /v1/close',
+  'POST /v1/close',
+  'POST /v1/close/reopen',
 ];
 
 /**
@@ -423,6 +477,8 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/me/receipt-ai',
   // MUT-1112: a person's consents are their own act, never an agent's or Malafat's.
   '/v1/me/consents',
+  // MUT-1224: moments are shown to a person, never to an agent or Malafat.
+  '/v1/me/moments',
   '/v1/passkeys',
   '/v1/sessions',
   '/v1/device-sessions',
@@ -450,6 +506,7 @@ const SESSION_OPERATIONS = [
   ...CONVERSION_OPERATIONS,
   ...BILL_OPERATIONS,
   ...BANK_STATEMENT_OPERATIONS,
+  ...INCOME_INVOICE_OPERATIONS,
   ...ISSUING_OPERATIONS,
   ...INBOX_OPERATIONS,
   ...PROFILE_OPERATIONS,
@@ -475,7 +532,7 @@ const SESSION_OPERATIONS = [
   'POST /v1/customers/{customerId}/statement/pdf',
   'GET /v1/fee-proposals',
   'GET /v1/fee-proposals/{proposalId}',
-  ...MEMBER_OPERATIONS,
+  ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS,
   'GET /v1/me',
   // MUT-191: the person's Malafat suggestion preferences (organization-independent, like GET /v1/me)
   'PATCH /v1/me/malafat-suggestions',
@@ -526,6 +583,10 @@ const SESSION_OPERATIONS = [
   // MUT-1112: the person's own consents and answers (organization-independent, like GET /v1/me).
   'GET /v1/me/consents',
   'PUT /v1/me/consents/{consentId}',
+  // MUT-1224: the moments arbiter, the person's ledger events and the push plan (organization-independent).
+  'GET /v1/me/moments/next',
+  'POST /v1/me/moments/events',
+  'GET /v1/me/moments/push-plan',
   // MUT-580: a partner's own link and counts (organization-independent, like GET /v1/me).
   'GET /v1/partner',
   // MUT-585: a partner accepting the partner terms himself.
@@ -613,9 +674,9 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.
 const TWO_FACTOR_OPERATIONS = ['GET /v1/me/two-factor', 'POST /v1/me/two-factor/challenge', 'POST /v1/me/two-factor/enrolment', 'POST /v1/me/two-factor/enrolment/confirm', 'POST /v1/me/two-factor/recovery-codes', 'DELETE /v1/me/two-factor'];
-const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'GET /v1/me/moments/next', 'POST /v1/me/moments/events', 'GET /v1/me/moments/push-plan', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 /** MUT-64: the device-session equivalent of IDENTITY_OPERATIONS — GET /v1/me is shared, sign-out is its own route. */
-const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'GET /v1/me/moments/next', 'POST /v1/me/moments/events', 'GET /v1/me/moments/push-plan', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 
 interface Operation {
   key: string;
@@ -658,6 +719,8 @@ beforeAll(async () => {
     accountantMessages: true,
     // MUT-992: and payroll (PAYROLL), whose routes otherwise answer 404 first.
     payroll: { vault: new IdNumberVault('route-security-payroll-key-32-characters!', 'route-security-pepper-32-characters-long') },
+    // MUT-1060: the books check, so its doors are tested like the rest.
+    booksCheck: { fx: null },
     partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },
@@ -672,6 +735,8 @@ beforeAll(async () => {
     attachments: new MemoryAttachmentStorage(),
     receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
     bankStatements: { dispatcher: { enqueue: async () => undefined } },
+    // MUT-507: and the invoice inbox (INVOICE_INBOX), mounted the same way.
+    invoiceInbox: { dispatcher: { enqueue: async () => undefined } },
   });
   const doc = (await (await app.request('/openapi.json')).json()) as { paths: Record<string, Record<string, Loose>> };
   openapiDoc = doc;
@@ -834,7 +899,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -844,7 +909,7 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -855,9 +920,10 @@ describe('authenticate() enforces each declaration', () => {
   /**
    * Refusals about the person's standing, not the credential: MUT-710 (D10) the issuing gate asks for the second step
    * (routes-two-factor-gate.test.ts); MUT-765 the accountant's customer routes need the operator's approval
-   * (routes-accountant-claim.test.ts).
+   * (routes-accountant-claim.test.ts); MUT-507 the invoice inbox takes a business profile only, and this harness's
+   * profile is personal (routes-income-invoices.test.ts).
    */
-  const NOT_A_PRINCIPAL_REFUSAL = new Set(['TWO_FACTOR_SETUP_REQUIRED', 'ACCOUNTANT_NOT_APPROVED']);
+  const NOT_A_PRINCIPAL_REFUSAL = new Set(['TWO_FACTOR_SETUP_REQUIRED', 'ACCOUNTANT_NOT_APPROVED', 'PROFILE_KIND_NOT_ALLOWED']);
 
   it('a session is let through on every operation that declares it (no handler re-refuses it)', async () => {
     const refused: string[] = [];

@@ -1,0 +1,86 @@
+app: portal
+area: accountant-messages
+title: Accountant messages, the accountant's side (MUT-982, MUT-983; epic MUT-977)
+tier: secondary
+# Design A (Basel, 2026-12-03): the desk's Messages tab (Scheduled, Sent, Templates) and the send drawer. In-memory API:
+# qa/support/clientBooksApi.ts with `messages: new MessagesStub()` (qa/support/messagesStub.ts). The server half is
+# MUT-980/981's tests. "Send me a test" (MUT-1189 server, MUT-1198 portal) is the templates-test-send flow.
+paths:
+  - src/hosted/pages/client-books/ClientBooksPage.tsx
+  - src/hosted/pages/client-books/messages/TemplatesPanel.tsx
+  - src/hosted/pages/client-books/messages/TemplateEditor.tsx
+  - src/hosted/pages/client-books/messages/VariableChips.tsx
+  - src/hosted/pages/client-books/messages/MessagePreview.tsx
+  - src/hosted/pages/client-books/messages/messageRules.ts
+  - src/hosted/pages/client-books/messages/sendRules.ts
+  - src/hosted/pages/client-books/messages/SendFlow.tsx
+  - src/hosted/pages/client-books/messages/CheckStep.tsx
+  - src/hosted/pages/client-books/messages/MessageFields.tsx
+  - src/hosted/pages/client-books/messages/MessagesTab.tsx
+  - src/hosted/pages/client-books/messages/SendLists.tsx
+  - src/hosted/data/accountantMessageQueries.ts
+  - src/hosted/analytics/accountantMessageAnalytics.ts
+features:
+  - id: templates-copy-edit
+    title: Copy a ready-made template, add a variable chip, preview it for a client, and save a new version
+    tier: secondary
+    tickets: [MUT-982]
+    steps:
+      - On Client books, open Messages, then Ready-made, and Copy "Send me the receipts"
+      - In the editor, put the caret after "Hi" and press the Client name chip
+      - Pick the client whose VAT due date is missing in the preview
+      - Save
+    expect:
+      - The editor shows the chip as [Client name] in the text, never braces
+      - The preview names the missing VAT due date, struck through, with "1 missing"
+      - The save sends tokens with If-Match 1 and the editor then shows Version 2
+  - id: templates-test-send
+    title: "In a template's editor, pick a client and press Send me a test, which goes to the accountant only"
+    tier: secondary
+    tickets: [MUT-1198, MUT-1189]
+    steps:
+      - On Client books, open Messages, then Ready-made, and Copy "Send me the receipts"
+      - Pick Studio in For client
+      - Press Send me a test
+    expect:
+      - A toast says Test sent
+      - "One test went to POST /v1/clients/messages/test with the Studio client book and the editor text, and nothing was sent to any client"
+      - Sent still lists nothing
+  - id: send-now
+    title: "Send a template to all clients: Check lists who goes, Lina is left out for a missing detail, and Sent shows each client's channels"
+    tier: secondary
+    tickets: [MUT-983]
+    steps:
+      - "On Client books, press Send a message, pick \"Receipts\", then Who: All clients"
+      - In Check, read the count, the cap use and the channels; keep Leave out for the client missing a detail
+      - Next, Send now, then press Send to 1 clients
+      - Open the send in Sent
+    expect:
+      - Nothing was posted before the Send button
+      - Sent lists the send; its detail shows Rana with App and Notification sent
+  - id: schedule-cancel
+    title: "Schedule a send for tomorrow 09:30, then cancel it from Scheduled"
+    tier: secondary
+    tickets: [MUT-983]
+    steps:
+      - Send a message to all clients, choose Schedule, pick tomorrow and 09:30, press the schedule button
+      - In Scheduled press Cancel send and confirm
+    expect:
+      - The send appears under Scheduled with its time, and leaves the list after the cancel
+  - id: retry-one
+    title: A client whose email failed is retried from the send's detail
+    tier: secondary
+    tickets: [MUT-983]
+    steps:
+      - Send to all clients while Lina's email will fail, open the send in Sent
+      - Press Retry on Lina
+    expect:
+      - Lina's email shows Failed, then Sent after Retry
+  - id: over-cap
+    title: A send past this month's limit is refused with the limit line
+    tier: secondary
+    tickets: [MUT-983]
+    steps:
+      - With 299 of 300 used, send to two clients
+    expect:
+      - "The drawer says \"This month's message limit reached: 299 of 300\" and nothing is sent"

@@ -4,6 +4,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DEFAULT_HOLDOUT_PCT, DEFAULT_HOLDOUT_SALT } from './moments/holdout-defaults.js';
 import { ARGON2_MINIMUMS } from './auth/users.js';
 import { isUnownedDomain } from './email/ports.js';
 import { isTurnstileTestSecret, TURNSTILE_TEST_SECRETS } from './auth/turnstile.js';
@@ -179,6 +180,14 @@ const envSchema = z.object({
    */
   PILOT_END: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1104 (ADR-388, plan T9): the pilot-end mail run's own budget inside MAIL_DAILY_CAP, which every mail shares: at most this
+   * many mails per run, and the run stops early when the global window's room (daily cap less the security reserve less what
+   * was sent in the last 24 hours) falls under PILOT_END_MAIL_HEADROOM, so sign-up and recovery mail keep room. Unsent
+   * mails go the next day (the latest stage due is what a person gets).
+   */
+  PILOT_END_MAIL_DAILY_BUDGET: z.coerce.number().int().min(1).max(10_000).default(30),
+  PILOT_END_MAIL_HEADROOM: z.coerce.number().int().min(0).max(10_000).default(20),
+  /**
    * MUT-737 (ADR-289): open sign-up. Only exactly "true" turns it on: every verified self-service sign-up the domain
    * screen lets through opens ACTIVE on Starter (no operator review, no review digest); the domain class is kept as a
    * risk signal on the `user.signed_up` audit entry. Refused without STARTER_PLAN (a free 14-day trial for any webmail
@@ -319,6 +328,11 @@ const envSchema = z.object({
    */
   BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, invoices a business issued in its own POS or ERP read into
+   * To-review items. Reads on the receipts' OCR service and queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
+   */
+  INVOICE_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1014 (epic MUT-1006): the deploy-level switch for the receipt AI fallback, Claude on Vertex AI filling a
    * receipt's date, total and vendor when OCR can't. It runs inside the receipt reads, so it needs SERVER_OCR, and
    * VERTEX_PROJECT to call Vertex (the QA fake model needs neither). Ships dark: only "true" turns it on. Whose receipts
@@ -391,6 +405,11 @@ const envSchema = z.object({
   VAT_PERIOD_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-980 (epic MUT-977): accountant messages (templates, preview; sends from MUT-981). Off: every route answers 404. */
   ACCOUNTANT_MESSAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1060 (epic MUT-1055, ADR-432): the books check (its report routes, `booksCheck` in /v1/me, `checks` on receipts).
+   * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
+   */
+  BOOKS_CHECK: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -404,6 +423,53 @@ const envSchema = z.object({
   /** MUT-603 (Basel, MUT-601): system reminders per person, at most this many a day and a week. */
   REMINDER_CAP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
   REMINDER_CAP_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
+  /**
+   * MUT-1224 (epic MUT-1222, ADR-441/442): the moments engine. Off (the default): GET /v1/me/moments/next answers what
+   * today's rules would (the one feature prompt), the ledger is still written, and /v1/me does not name `moments` in
+   * features, so clients keep their own gates. On: the arbiter chooses, the budget below holds, and legacy
+   * GET /v1/me/prompts/next honours it.
+   */
+  MOMENTS_ENGINE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1224 (Basel 2026-12-04): interrupting in-app moments per person, rolling 7 days and per 24 hours. */
+  MOMENTS_INAPP_PER_WEEK: z.coerce.number().int().min(0).max(14).default(2),
+  MOMENTS_INAPP_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  /** MUT-1224 (Basel 2026-12-04): pushes per person, rolling 7 days and per 24 hours. With MOMENTS_ENGINE these replace REMINDER_CAP_PER_*. */
+  MOMENTS_PUSH_PER_WEEK: z.coerce.number().int().min(0).max(14).default(3),
+  MOMENTS_PUSH_PER_DAY: z.coerce.number().int().min(0).max(3).default(1),
+  /** MUT-1247 (Basel 2026-12-04): accountant messages spend from the budget (they are never blocked by it). */
+  MOMENTS_ACCOUNTANT_SPENDS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** MUT-1224 (Basel 2026-12-04): tips per Tips level: More 2 a week, Normal 1 a week, Fewer 1 every 14 days (Off is none). */
+  MOMENTS_TIPS_MORE_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
+  MOMENTS_TIPS_NORMAL_PER_WEEK: z.coerce.number().int().min(0).max(7).default(1),
+  MOMENTS_TIPS_FEWER_EVERY_DAYS: z.coerce.number().int().min(7).max(60).default(14),
+  /**
+   * MUT-1229: the feature ladder's order and prerequisites, replacing the catalog's without an app release. JSON:
+   * `{"order":["tip.portal","tip.scan"],"rungs":{"tip.scan":{"after":["entries>=8"],"usedWhen":"scan"}}}` (`moments/ladder.ts`).
+   * Bad JSON, an unknown rung or a bad prerequisite is logged and ignored: the catalog's ladder stays.
+   */
+  MOMENTS_LADDER_OVERRIDE: z.string().optional(),
+  /**
+   * MUT-1232 (ADR-444): the holdout. This share of people (0..50, default 10) is never shown a discovery moment, so the
+   * operator can compare goal rates; the bucket is a hash of the person and the salt, nothing is stored. Changing the
+   * salt re-draws everyone: set it once and leave it. 0 turns the holdout off.
+   */
+  MOMENTS_HOLDOUT_PCT: z.coerce.number().int().min(0).max(50).default(DEFAULT_HOLDOUT_PCT),
+  MOMENTS_HOLDOUT_SALT: z.string().min(8).max(128).default(DEFAULT_HOLDOUT_SALT),
+  /**
+   * MUT-1230 (epic MUT-1222, ADR-445): learn each person's rhythm and adapt their moments budget. Off (the default, until MUT-1234's
+   * privacy text is approved): the nightly job does nothing, no profile is read, the multiplier is 1. On, and only with
+   * MOMENTS_ENGINE: the budget multiplier (0.5..1.5) and the month-end rhythm apply. Signals are account activity and the ledger,
+   * never analytics.
+   */
+  MOMENTS_LEARNING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1233 (epic MUT-1222): the monthly product-news email. Off (the default, until MUT-1234's privacy text is approved): Send
+   * (Operator › Product news, or POST /jobs/v1/product-news/send) sends nothing. The Product news mail row and its unsubscribe
+   * work either way. Nothing schedules it: an operator presses Send for a month Basel approved.
+   */
+  PRODUCT_NEWS_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
+  PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
@@ -576,6 +642,14 @@ const envSchema = z.object({
    */
   QA_MAX_OWNED_PROFILES: z.coerce.number().int().min(6).max(1000).optional(),
   /**
+   * MUT-1187: local QA only. Per-user invites per hour (accountant, owner and firm-member invites) and the firm-member
+   * per-firm daily budget, so repeated release-qa seeds don't trip 429 and force an API restart. Never below the
+   * product limits (20 an hour); refused in production and staging. Unset = the product limits.
+   */
+  QA_INVITE_RATE_PER_HOUR: z.coerce.number().int().min(20).max(100_000).optional(),
+  /** MUT-1187: local QA only. Period-download mints per person per hour ("Busy right now"). Never below 30; refused in production and staging. */
+  QA_DOWNLOAD_MINT_PER_HOUR: z.coerce.number().int().min(30).max(100_000).optional(),
+  /**
    * MUT-441: local QA only. How long an in-process read waits before it starts, standing in for Cloud Tasks' dispatch
    * and a cold start, so the release-QA spec can see the portal's "Reading…" state. Refused in production and staging.
    */
@@ -719,6 +793,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
   }
+  for (const name of ['QA_INVITE_RATE_PER_HOUR', 'QA_DOWNLOAD_MINT_PER_HOUR'] as const) {
+    if (config[name] !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
+      throw new ConfigError(`Invalid configuration:\n  ${name}: the rate-limit override is for the dev server and local QA only, never ${config.NODE_ENV}`);
+    }
+  }
   for (const { min, recommended } of MIN_BUILD_PLATFORMS) {
     const floor = config[min];
     const target = config[recommended];
@@ -755,6 +834,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   };
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
   if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
+  if (config.INVOICE_INBOX && !config.SERVER_OCR) refuse('INVOICE_INBOX', 'the inbox reads invoices on the OCR service: turn SERVER_OCR on');
   // MUT-1014: the receipt AI fallback runs inside the receipt reads and calls Vertex AI, in the EU.
   const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');

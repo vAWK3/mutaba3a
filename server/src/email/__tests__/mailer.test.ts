@@ -42,7 +42,26 @@ function harness(overrides: Partial<MailerOptions> = {}) {
 }
 
 const LINK = 'https://portal.example.test/setup#tok';
+const PILOT_END_VARS = {
+  role: 'creator' as const,
+  managerName: null,
+  plan: 'business' as const,
+  endsOn: { year: 2027, month: 2, day: 28 },
+  graceEndsOn: { year: 2027, month: 3, day: 7 },
+  starterOn: { year: 2027, month: 3, day: 8 },
+  recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 1100 },
+  offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 28 } },
+  link: 'https://portal.example.test/?billing=true&pilot_mail=d7',
+  offLink: 'https://portal.example.test/mail-off?mail=pilot-end#tok',
+};
 const vars = {
+  'pilot-end-d30': PILOT_END_VARS,
+  'pilot-end-d14': PILOT_END_VARS,
+  'pilot-end-d7': PILOT_END_VARS,
+  'pilot-end-d1': PILOT_END_VARS,
+  'pilot-end-end': PILOT_END_VARS,
+  'pilot-end-grace-over': PILOT_END_VARS,
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'finish-signup': { link: LINK, validHours: 24 },
   'account-exists': { signInLink: 'https://portal.example.test/', recoverLink: 'https://portal.example.test/recover' },
   'reset-password': { link: LINK, validHours: 1 },
@@ -60,6 +79,7 @@ const vars = {
   'offer-renewing-soon': { renewsOn: { year: 2027, month: 11, day: 12 }, listAmount: 29000, currency: 'ILS', manageLink: 'https://portal.example.test/?billing=true' },
   'card-failed': { updateLink: 'https://portal.example.test/?billing=true' },
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: false, updateLink: 'https://portal.example.test/?billing=true' },
+  'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok' },
   'comeback-offer': { stage: 'day-30', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: 'https://portal.example.test/?billing=true&step=subscribe', offLink: 'https://portal.example.test/mail-off?mail=offers#tok' },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: 'https://portal.example.test/p/sample-profile/you/invoicing' },
   'plan-change-scheduled': { plan: 'solo', changesOn: { year: 2026, month: 12, day: 15 }, manageLink: 'https://portal.example.test/?billing=true' },
@@ -67,6 +87,8 @@ const vars = {
   'firm-invite': { inviterName: 'Rana Saleh', firmName: 'Saleh & Co', link: 'https://portal.example.test/firm-invite#tok_ABC123def' },
   'owner-invite': { inviterName: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
+  'owner-handover': { name: 'Basel Sader', profileName: 'Sader Studio', link: 'https://portal.example.test/owner-invite#tok_ABC123def', expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Lina Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/0b6f1d2e-0000-4000-8000-000000000001' },
   'customer-setup': { accountantName: 'Hadi Khatib', businessName: 'Café Nour', link: 'https://portal.example.test/setup#tok_ABC123def', validDays: 14 },
   'customer-setup-cancelled': { accountantName: 'Hadi Khatib', businessName: 'Café Nour' },
   'period-ready': { profileName: 'Sader Studio', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, expenses: 41, withReceipt: 38, link: 'https://portal.example.test/client-books/x?from=2026-09&to=2026-10', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },

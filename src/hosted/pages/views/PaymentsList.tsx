@@ -271,14 +271,14 @@ export function PaymentsPage({ search, setSearch }: { search: PaymentsPageSearch
     ) : undefined;
   return (
     <>
-      <PageHeader title={t('hosted.destinations.paid')}>{addButton(true)}</PageHeader>
+      <PageHeader title={t('hosted.payments.title')}>{addButton(true)}</PageHeader>
       <PaymentsList
         filters={filters}
         setFilters={setSearch}
         addAction={addButton(false)}
         onRedate={redate.payments ? (paymentId) => setSearch({ ...filters, payment: paymentId }) : undefined}
       />
-      <DeeperLinks destination="paid" links={[{ key: 'conversions', to: `/p/${profile.id}/conversions` }]} />
+      <DeeperLinks destination="received" links={[{ key: 'conversions', to: `/p/${profile.id}/conversions` }]} />
       <IncomeDrawerHost profile={profile} drawer={drawer} onClose={() => setSearch(filters)} onOpen={(next) => setSearch({ ...filters, ...next })} />
     </>
   );

@@ -398,3 +398,59 @@ run "the_old_stack_stays_in_me_west1" {
     error_message = "legacy.tfvars' region = \"me-west1\" keeps the old stack where it is."
   }
 }
+
+# --- MUT-1212 (ADR-433): the previous project (mtb3a-production) becomes a forwarder, and stays a full stack -----
+
+run "previous_forwarder_keeps_its_generated_token_and_its_database" {
+  command = apply
+
+  variables {
+    previous_stack   = true
+    legacy_forwarder = true
+    forward_to       = "https://service-il-zf.a.run.example"
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_service.api.template[0].containers[0].args == tolist(["dist/forwarder.js"]) && one([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "FORWARD_TO"]) == "https://service-il-zf.a.run.example"
+    error_message = "The previous project's service runs the forwarder to the Tel Aviv service."
+  }
+
+  assert {
+    condition     = length(random_password.forwarder_token) == 1 && length(google_secret_manager_secret_version.forwarder_token) == 1
+    error_message = "The token it generated stays (the new project carries the same value): no destroy of the version the forwarder reads."
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_service.api.template[0].service_account == google_service_account.forwarder[0].email && length(google_secret_manager_secret_iam_member.forwarder_reads_token) == 1
+    error_message = "It runs as the forwarder account, which may read only the token."
+  }
+
+  assert {
+    condition     = google_sql_database_instance.postgres.name == "mutaba3a-pg" && length(random_password.two_factor_seal_key.result) > 0
+    error_message = "The database and the generated keys stay: they are the rollback's for 14 days (MUT-1214 empties them)."
+  }
+}
+
+run "previous_stack_alone_serves_the_api_as_before" {
+  command = plan
+
+  variables {
+    previous_stack = true
+  }
+
+  assert {
+    condition     = google_cloud_run_v2_service.api.template[0].containers[0].args == null && length(google_service_account.forwarder) == 1
+    error_message = "Until forward, the previous project runs the API as before; only the forwarder account is added."
+  }
+}
+
+run "legacy_and_previous_stack_together_are_refused" {
+  command = plan
+
+  variables {
+    legacy_stack   = true
+    previous_stack = true
+  }
+
+  expect_failures = [google_cloud_run_v2_service.api]
+}

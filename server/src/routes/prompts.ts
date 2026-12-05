@@ -5,12 +5,16 @@ import { ownedProfileOf } from '../personal-profile.js';
 import { getStartedFactsOf } from '../get-started/facts.js';
 import { getStartedSteps } from '../get-started/steps.js';
 import { featurePromptsOpen, nextFeaturePrompt } from '../prompts/feature-catalog.js';
-import { featureCountsOf } from '../prompts/feature-facts.js';
+import { featureCountsOf, ladderOf } from '../prompts/feature-facts.js';
 import { resolveReminderPrefs } from '../reminders/prefs.js';
-import { promptPolicy, promptView, resolvePrompt, type PromptScope } from '../prompts/policy.js';
+import { promptPolicy, promptView, resolvePrompt, takesAnswer, type PromptScope } from '../prompts/policy.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { AnswerPromptRequestSchema, ErrorEnvelopeSchema, NextPromptQuerySchema, NextPromptResponseSchema, ProfilePromptKeyParamSchema, PromptKeyParamSchema, PromptStateSchema } from '../schemas.js';
 import { z } from '@hono/zod-openapi';
+import { channelOfSession, recordLegacyPromptAnswer } from '../moments/ledger.js';
+import { ladderOf as settingsLadder, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { MomentSwitchCache } from '../moments/switches.js';
+import { legacyPromptAllowed } from './moments.js';
 
 /**
  * MUT-603 (ADR-383): one place where phone and portal answer a soft ask, so its limits hold across both.
@@ -38,8 +42,10 @@ function policyFor(key: string, scope: PromptScope) {
   return policy;
 }
 
-export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: string | null }): OpenAPIHono<AppEnv> {
+export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: string | null; moments?: MomentsServerSettings; momentSwitches?: MomentSwitchCache }): OpenAPIHono<AppEnv> {
   const { store } = options;
+  const moments = options.moments ?? MOMENTS_OFF;
+  const momentSwitches = options.momentSwitches ?? new MomentSwitchCache();
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -77,7 +83,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       summary: 'The one feature prompt to offer now (MUT-611)',
       description:
         'At most one prompt, or `{ prompt: null }`. Offered only while the Tips switch (GET /v1/me/reminders `tips`) is on, no feature prompt was answered in the last 14 days, the prompt’s own key is still due ' +
-        '(Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins: ' +
+        '(Not now = answer `stop`, Show me how = `accept`, each ends it; `later` hides it 30 days, at most 3 answers), it is not a step the Get started card is showing, and `surface` matches. The first eligible in catalog order wins (with MOMENTS_ENGINE on, the feature ladder picks instead: the first unlocked feature not yet used, MUT-1229): ' +
         '`scan` (5 or more expenses without a receipt in the current period of the profiles you own; portal and phone), `bankTexts` (3 or more expenses typed in by hand in 30 days and none shared in; phone), ' +
         '`portal` (the phone sends periodReviewedOnPhone=true; phone). Counts only; no copy: clients render the copy deck’s tips.* keys. `guideId` is set only when a guide with that id exists. ' +
         '`inAppCaptures` is accepted and ignored. Additive since 1.259.0-mut611.',
@@ -96,10 +102,13 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       const [stored, prefs] = await Promise.all([store.reminders.userPromptsOf(user.id), store.reminders.prefsOf(user.id)]);
       const gate = { tipsOn: resolveReminderPrefs(prefs).tips, stored, now };
       if (!featurePromptsOpen(gate)) return c.json({ prompt: null }, 200);
-      const [counts, started, me] = await Promise.all([
+      const periodReviewedOnPhone = query.periodReviewedOnPhone === 'true';
+      // MUT-1229: under the moments engine the feature ladder picks (first unlocked, not yet used); off, catalog order.
+      const [counts, started, me, ladder] = await Promise.all([
         featureCountsOf(store, user.id, now),
         getStartedFactsOf({ store, userId: user.id, now, invoicingForAll: c.get('invoicingForAll'), taxEnvironment: options.taxEnvironment ?? null }),
         store.users.getById(user.id),
+        moments.engine ? ladderOf(store, user.id, now, { rungs: settingsLadder(moments), periodReviewedOnPhone }) : undefined,
       ]);
       const steps = getStartedSteps(started);
       // The card is showing only while the person has not hidden it and a step is left (the portal's and the phone's rule).
@@ -108,8 +117,15 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
         surface: query.surface,
         ...gate,
         cardSteps,
-        facts: { ...counts, periodReviewedOnPhone: query.periodReviewedOnPhone === 'true' },
+        facts: { ...counts, periodReviewedOnPhone },
+        ...(ladder ? { ladder } : {}),
       });
+      // MUT-1224: under the moments engine an old app's feature prompt spends the shared budget too: held back when its
+      // moment is switched off or the budget refuses a discovery moment now.
+      if (prompt && moments.engine) {
+        const allowed = await legacyPromptAllowed({ store, userId: user.id, promptKey: prompt.key, surface: query.surface, settings: moments, switches: momentSwitches, now, tipsLevel: resolveReminderPrefs(prefs).tipsLevel });
+        if (!allowed) return c.json({ prompt: null }, 200);
+      }
       return c.json({ prompt }, 200);
     },
   );
@@ -121,7 +137,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       tags: ['Reminders'],
       summary: 'Answer one of your soft asks (MUT-603)',
       description:
-        'notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
+        'notifications and dailyCheckin: later hides it 14 days, at most 3 answers; accept or stop ends it. backoff.<period|receipts|bankTexts|quietDays|owed|streak>: keep, fewer or turn_off. feature.<id>: later hides it 30 days, at most 3. An answer to an ask that is not due changes nothing. Additive since 1.244.0-mut603.',
       security: SESSION_ONLY,
       request: { params: PromptKeyParamSchema, body: { required: true, content: { 'application/json': { schema: AnswerPromptRequestSchema } } } },
       responses: {
@@ -136,10 +152,12 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       const { key } = c.req.valid('param');
       const { answer } = c.req.valid('json');
       const policy = policyFor(key, 'user');
-      if (!policy.answers.includes(answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
+      if (!takesAnswer(policy, answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
       const now = c.get('now')();
       const state = await store.reminders.answerUserPrompt({ userId: user.id, key, policy, answer, at: now });
       if (!state) throw new ApiError('NOT_FOUND', 'No such ask');
+      // MUT-1224: an old app's answer is a show and an answer in the moments ledger, so it counts against the budget.
+      await recordLegacyPromptAnswer(store, { userId: user.id, key, answer, channel: channelOfSession(personSession(c).session), at: now });
       return c.json(promptView(state, policy, now), 200);
     },
   );
@@ -167,7 +185,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
       const { answer } = c.req.valid('json');
       const organization = await ownedProfileOf(store, user.id, profileId);
       const policy = policyFor(key, 'profile');
-      if (!policy.answers.includes(answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
+      if (!takesAnswer(policy, answer)) throw new ApiError('VALIDATION_FAILED', 'This ask does not take that answer', { key, answer });
       const now = c.get('now')();
       const state = await store.reminders.answerProfilePrompt({
         organizationId: organization.id,
@@ -178,6 +196,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
         audit: [{ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'prompt.answered', entityType: 'organization', entityId: organization.id, metadata: { key, answer }, requestId: c.get('requestId') }],
       });
       if (!state) throw new ApiError('NOT_FOUND', 'No such ask');
+      await recordLegacyPromptAnswer(store, { userId: user.id, key, answer, channel: channelOfSession(personSession(c).session), at: now, profileId: organization.id });
       return c.json(promptView(state, policy, now), 200);
     },
   );

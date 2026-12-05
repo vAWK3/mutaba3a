@@ -269,6 +269,39 @@ describe('empty, loading and errors', () => {
   });
 });
 
+describe('MUT-609: the quiet row after "I don’t have an accountant"', () => {
+  const STATUS = `GET /v1/profiles/${ORG_B}/period-status`;
+  const answered = (lastAnswer: string | null) => ({ prompts: { rhythm: { due: false }, inviteAccountant: { due: false, lastAnswer } } });
+  const EMPTY = { [`GET /v1/profiles/${ORG_B}/accountants`]: () => ok({ items: [], limit: 5 }) };
+
+  it('leaves one row, "Have an accountant now?", whose Invite opens the invite drawer', async () => {
+    const { user, router } = portal(`/p/${ORG_B}/you/sharing`, { ...EMPTY, [STATUS]: () => ok(answered('stop')) });
+    const row = await screen.findByTestId('have-accountant-row');
+    expect(within(row).getByText('Have an accountant now?')).toBeInTheDocument();
+    expect(screen.getAllByTestId('have-accountant-row')).toHaveLength(1);
+    await user.click(within(row).getByRole('button', { name: 'Invite' }));
+    expect(locationOf(router)).toContain('invite=true');
+  });
+
+  it('is not there when the offer was answered another way, or not at all', async () => {
+    portal(`/p/${ORG_B}/you/sharing`, { ...EMPTY, [STATUS]: () => ok(answered('later')) });
+    await screen.findByRole('heading', { name: "You haven't shared this profile yet" });
+    expect(screen.queryByTestId('have-accountant-row')).toBeNull();
+  });
+
+  it('is gone once someone is invited', async () => {
+    portal(`/p/${ORG_B}/you/sharing`, { [STATUS]: () => ok(answered('stop')) });
+    await screen.findByText('Sami Khoury');
+    expect(screen.queryByTestId('have-accountant-row')).toBeNull();
+  });
+
+  it('is not on a read failure of the status', async () => {
+    portal(`/p/${ORG_B}/you/sharing`, { ...EMPTY, [STATUS]: () => fail(500, 'INTERNAL') });
+    await screen.findByRole('heading', { name: "You haven't shared this profile yet" });
+    expect(screen.queryByTestId('have-accountant-row')).toBeNull();
+  });
+});
+
 describe('review fixes (b, c)', () => {
   it('Invite again refused at the limit reads the list and /v1/me again', async () => {
     const { user, stub } = portal(`/p/${ORG_B}/you/sharing`, { [`POST /v1/profiles/${ORG_B}/accountants`]: () => fail(409, 'CONFLICT', { reason: 'ACCOUNTANT_LIMIT' }) });

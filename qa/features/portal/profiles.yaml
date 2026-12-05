@@ -97,7 +97,7 @@ features:
     expect:
       - You › Profiles and the list read "Business · Shared with Basel Sader"
       - You › Profiles lists only the shared profile and your own personal profile, never your partner's
-      - The Owners section lists Basel Sader (Created this profile) and you (You); there is no Remove, and Leave sits at its foot
+      - The Owners section lists Basel Sader (Main owner) and you (You); there is no Remove, and Leave sits at its foot
       - The Personal card is disabled
       - The income drawer offers Received and the save is sent for the shared profile
   - id: co-owner-remove
@@ -152,3 +152,118 @@ features:
     expect:
       - The client, the income, the payment and the expense are each sent for the shared profile
       - The rename sends PATCH {name} only, says Profile saved, and the island shows the new name
+  - id: co-owner-invite
+    title: The main owner invites a partner in Owners; the pending row shows its end date; full seats read "3 of 3 owners" (MUT-1099, MUT-1098)
+    tier: secondary
+    tickets: [MUT-1099]
+    paths:
+      - src/hosted/components/ProfileOwnersSection.tsx
+      - src/hosted/data/ownerInvites.ts
+      - src/hosted/data/profileQueries.ts
+      - src/hosted/api/client.ts
+      - src/hosted/analytics/portalAnalytics.ts
+    steps:
+      - Open your shared profile in Manage profiles
+      - Choose Invite a partner, type reem@studio.ps and Send invitation
+      - Choose Cancel invitation on the row, then Keep
+    expect:
+      - The owners list shows "Main owner" on your row
+      - POST /v1/profiles/{id}/owner-invites goes once with the address and an Idempotency-Key; the toast reads "Invitation sent to reem@studio.ps"
+      - The pending row reads "reem@studio.ps · Pending · ends {date}" with Cancel invitation
+      - With three owners and invitations, "3 of 3 owners" replaces Invite a partner
+      - Keep closes the confirm and the invitation stays
+  - id: co-owner-seats
+    title: Solo has no Invite a partner; Business invites two partners and the third is not offered (MUT-704)
+    tier: secondary
+    tickets: [MUT-704]
+    paths:
+      - src/hosted/components/ProfileOwnersSection.tsx
+      - src/hosted/data/ownerInvites.ts
+    steps:
+      - As the main owner of a Solo profile, open it in Manage profiles
+      - As the main owner of a Business profile, open it and invite reem@studio.ps, then omar@studio.ps
+    expect:
+      - The Solo profile reads "Only you own this profile." and "1 of 1 owners", with no Invite a partner
+      - The Business profile offers Invite a partner twice; after two invitations it reads "3 of 3 owners" and the button is gone
+  - id: co-owner-invite-cancel
+    title: The main owner cancels a pending invitation after an in-place confirm, and dismisses a declined one (MUT-1099)
+    tier: secondary
+    tickets: [MUT-1099]
+    paths:
+      - src/hosted/components/ProfileOwnersSection.tsx
+    steps:
+      - Open your shared profile with a pending and a declined invitation
+      - Choose Cancel invitation on the pending row, then Cancel invitation in the confirm
+      - Choose Dismiss on the declined row
+    expect:
+      - The confirm reads "Cancel the invitation to reem@studio.ps?" with Keep
+      - DELETE /v1/profiles/{id}/owner-invites/{inviteId} goes once; the toast reads "Invitation cancelled"
+      - The declined row reads Declined with Invite again and Dismiss; Dismiss removes it
+  - id: co-owner-invite-accept
+    title: A signed-in partner opens the invitation link, accepts, and lands on the shared profile; Decline needs no confirm (MUT-1099)
+    tier: secondary
+    tickets: [MUT-1099]
+    paths:
+      - src/hosted/pages/owner-invite/OwnerInvitePage.tsx
+      - src/hosted/pages/owner-invite/ownerInviteState.ts
+      - src/hosted/components/TwoPanelLayout.tsx
+      - src/hosted/router.tsx
+      - src/hosted/session/SessionBridge.tsx
+      - src/components/illustrations/generated/OwnerInviteScene.tsx
+      - src/components/illustrations/generated/OwnerInviteRtlScene.tsx
+    steps:
+      - Open /owner-invite#token signed in
+      - Choose Accept
+    expect:
+      - The page shows the owner-invite scene, "Join Sader Studio?" and "For r***@studio.ps · ends {date}"
+      - The token leaves the address bar
+      - Accept lands on the shared profile, which is in the profile switcher
+  - id: co-owner-invite-signup
+    title: A new partner creates an account from the invitation with the address fixed, and lands on the shared profile (MUT-1099)
+    tier: secondary
+    tickets: [MUT-1099]
+    paths:
+      - src/hosted/pages/owner-invite/OwnerInvitePage.tsx
+    steps:
+      - Open /owner-invite#token signed out
+      - Choose Create an account, type a name and a password, agree to the terms, Create account and join
+    expect:
+      - The email field is locked to the invitation's masked address
+      - POST /v1/owner-invites/signup goes with the token, then the person is signed in on the shared profile
+  - id: co-owner-invite-wrong-account
+    title: Signed in as another account, the invitation says so and offers Sign out and use another account (MUT-1099)
+    tier: secondary
+    tickets: [MUT-1099]
+    paths:
+      - src/hosted/pages/owner-invite/OwnerInvitePage.tsx
+    steps:
+      - Open /owner-invite#token signed in as someone else
+      - Choose Accept
+    expect:
+      - The page reads "This invitation was sent to another address" with the masked address and yours
+      - Sign out and use another account and Back to MTB3A are offered
+  - id: co-owner-invite-ended
+    title: An invitation past its 14 days reads "This invitation has ended" with the expired-link scene (MUT-1099)
+    tier: secondary
+    tickets: [MUT-1099]
+    paths:
+      - src/hosted/pages/owner-invite/OwnerInvitePage.tsx
+    steps:
+      - Open /owner-invite#token for an expired invitation
+    expect:
+      - The page reads "This invitation has ended" and "Ask Basel Sader for a new one."
+  - id: co-owner-handover
+    title: The main owner asks the co-owner to take over; the receiver takes over from the card at the top of Owners (MUT-1099, MUT-834 Q2 = B)
+    tier: secondary
+    tickets: [MUT-1099, MUT-834]
+    paths:
+      - src/hosted/components/ProfileOwnersSection.tsx
+      - src/hosted/data/ownerInvites.ts
+    steps:
+      - As the main owner, choose Hand over, then Hand over to Lina Saleh in the confirm
+      - As the co-owner asked, open the shared profile in Manage profiles and choose Take over
+    expect:
+      - The confirm reads "Lina Saleh becomes the main owner. Billing moves to Lina Saleh."
+      - POST /v1/profiles/{id}/handover goes with {toUserId}; the row reads "Handover to Lina Saleh · Waiting · ends {date}" with Cancel request, and Hand over is gone
+      - The receiver's card reads "Basel Sader asks you to take over Sader & Haddad" and "Billing moves to you."
+      - Take over sends POST /v1/owner-invites/{id}/accept-handover; your row then reads Main owner, and Leave is gone

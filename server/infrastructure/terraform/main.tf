@@ -59,10 +59,15 @@ locals {
   vat_period_sweep_job = "mutaba3a-vat-period-sweep${local.suffix}"
   # MUT-981 (epic MUT-977): accountant messages: due sends and waiting push/email, every minute.
   accountant_message_dispatch_job = "mutaba3a-accountant-message-dispatch${local.suffix}"
+  # MUT-1232 (ADR-444): the nightly moment goals: a goal row for everyone who reached a moment's goal inside its window.
+  moments_goals_job = "mutaba3a-moments-goals${local.suffix}"
+  moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
   trial_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.billing_gate_enabled
+  # MUT-1104 (ADR-388): the daily pilot-end mails need mail, Stripe (the per-tester offer and the Subscribe step) and PILOT_END.
+  pilot_end_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.pilot_end
   # MUT-525: the launch-offer renewal notices need mail and Stripe; they announce a price, not the lapse gate.
   renewal_mail_enabled = var.mailer == "resend" && var.stripe_enabled
   # MUT-533: the hourly failed-card mails need mail and Stripe (its open invoices decide who is mailed).
@@ -811,6 +816,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-507: the invoice inbox (income_invoices.tf); INVOICE_INBOX=false until invoice_inbox_enabled.
+        dynamic "env" {
+          for_each = local.invoice_inbox_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
         # MUT-1014: the receipt AI fallback (receipt_ai.tf); RECEIPT_AI=false and nothing else until receipt_ai_enabled.
         dynamic "env" {
           for_each = local.ai_api_env
@@ -931,12 +945,58 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-603 (epic MUT-601): the phone and portal reminders; off = period-status says flags.reminders false and the apps plan none.
+        dynamic "env" {
+          for_each = var.reminders ? { REMINDERS_ENABLED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1002 (ADR-385): the opt-in daily check-in; off = the 15-minute sweep answers 404 and the apps don't offer it.
         dynamic "env" {
           for_each = var.daily_checkin ? { DAILY_CHECKIN_ENABLED = "true" } : {}
           content {
             name  = env.key
             value = env.value
+          }
+        }
+        # MUT-1222 (moments.tf): the moments engine, learning and the product-news mail; each off = its routes and jobs do nothing.
+        dynamic "env" {
+          for_each = local.moments_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1232: the holdout's salt, generated once (moments.tf); never changes.
+        env {
+          name = "MOMENTS_HOLDOUT_SALT"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.moments_holdout_salt.secret_id
+              version = "latest"
+            }
+          }
+        }
+        # MUT-1080 (ADR-390): receipts by email (email_receipts.tf); off = /v1/receipt-email answers 404, the webhook 503.
+        dynamic "env" {
+          for_each = local.email_receipts_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.email_receipts_on ? toset(["INBOUND_HMAC_SECRET"]) : toset([])
+          content {
+            name = env.value
+            value_source {
+              secret_key_ref {
+                secret  = google_secret_manager_secret.inbound_hmac_secret.secret_id
+                version = "latest"
+              }
+            }
           }
         }
         # MUT-780 (ADR-350): phone push through Firebase Cloud Messaging; unset = push is dark.
@@ -1207,9 +1267,28 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     precondition {
-      # MUT-487 (D6): the forwarder exists only on the old project's stack, and needs the new service's https URL.
-      condition     = !var.legacy_forwarder || (var.legacy_stack && can(regex("^https://[^/]+$", coalesce(var.forward_to, "-"))))
-      error_message = "legacy_forwarder needs legacy_stack = true (legacy.tfvars) and forward_to = the new service's https://… origin, no path (MUT-487, DEPLOYMENT.md §6d)."
+      # MUT-487 (D6): the forwarder exists only on an old project's stack, and needs the new service's https URL.
+      # MUT-1212: the forwarder project (legacy_stack) or the project a move left (previous_stack).
+      condition     = !var.legacy_forwarder || ((var.legacy_stack || var.previous_stack) && can(regex("^https://[^/]+$", coalesce(var.forward_to, "-"))))
+      error_message = "legacy_forwarder needs legacy_stack = true (legacy.tfvars) or previous_stack = true (previous.tfvars), and forward_to = the new service's https://… origin, no path (MUT-487, MUT-1212, DEPLOYMENT.md §6d, §6i)."
+    }
+
+    precondition {
+      # MUT-1212: one old role per stack: the forwarder project (legacy.tfvars) or the project a move left (previous.tfvars).
+      condition     = !(var.legacy_stack && var.previous_stack)
+      error_message = "legacy_stack and previous_stack are two different old projects: set at most one (MUT-1212, DEPLOYMENT.md §6i)."
+    }
+
+    precondition {
+      # MUT-1080: config.ts refuses EMAIL_RECEIPTS with INBOUND_HMAC_SECRET on production without READ_QUEUE (and READ_QUEUE
+      # needs API_ORIGIN and READ_INVOKER_SA): all three come from server_ocr_enabled (receipt_ocr.tf).
+      condition     = !var.email_receipts || var.server_ocr_enabled
+      error_message = "email_receipts needs server_ocr_enabled: inbound mail is filed by a Cloud Task on its READ_QUEUE (MUT-1073, MUT-1080)."
+    }
+
+    precondition {
+      condition     = !var.email_receipts_all_paid || var.email_receipts
+      error_message = "email_receipts_all_paid needs email_receipts (MUT-1072: stage 3 widens a switch that is on)."
     }
   }
 
@@ -1224,6 +1303,10 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_two_factor_seal_key,
     google_secret_manager_secret_version.payroll_pii_key,
     google_secret_manager_secret_iam_member.api_reads_payroll_pii_key,
+    google_secret_manager_secret_version.inbound_hmac_secret,
+    google_secret_manager_secret_iam_member.api_reads_inbound_hmac_secret,
+    google_secret_manager_secret_version.moments_holdout_salt,
+    google_secret_manager_secret_iam_member.api_reads_moments_holdout_salt,
     google_secret_manager_secret_iam_member.api_reads_database_url,
     google_secret_manager_secret_iam_member.api_reads_admin_token,
     google_secret_manager_secret_iam_member.api_reads_session_pepper,
@@ -1326,6 +1409,39 @@ resource "google_cloud_scheduler_job" "trial_mail" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/trial-mail"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1104 (ADR-388, plan T9): the daily pilot-end mails (30, 14, 7 and 1 days before the end, the last day, and when the
+# 7-day grace runs out). At 09:30 Jerusalem time, before the 10:00 jobs, so it takes its share of the daily mail cap first
+# (its own budget and headroom, PILOT_END_MAIL_*). Only with mail, Stripe and PILOT_END on. Each stage is mailed once per
+# person (pilot_end_notices), so retries and a missed day are safe; the run stops itself at about 200 s.
+resource "google_cloud_scheduler_job" "pilot_end" {
+  count = local.pilot_end_mail_enabled ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-pilot-end${local.suffix}"
+  region           = var.region
+  description      = "Daily pilot-end mails (MUT-1104)."
+  schedule         = "30 9 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  # MUT-487 (R2, D3): paused in the new project until the cutover, and on the old one once it forwards.
+  paused = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/pilot-end"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"
@@ -1546,6 +1662,64 @@ resource "google_cloud_scheduler_job" "usage_prune" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/usage/prune"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1232 (ADR-444): the nightly moment goals, 04:10 Jerusalem (after the usage prune): for everyone shown a moment, or held
+# out of it, in the last 90 days, one goal row when they reached its goal inside its window. Counts only; a retry or a
+# second run writes nothing new. Needs no switch: the ledger fills from the legacy routes even with MOMENTS_ENGINE off.
+resource "google_cloud_scheduler_job" "moments_goals" {
+  project          = var.project_id
+  name             = local.moments_goals_job
+  region           = var.region
+  description      = "Nightly moment goals (MUT-1232)."
+  schedule         = "10 4 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "300s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/goals"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1230 (ADR-445): the nightly moments learning, 04:40 Jerusalem (after the goals job): each person's rhythm and moments
+# budget multiplier from their own entries and ledger, 500 people a batch. The route does nothing while MOMENTS_LEARNING is
+# off, so a scheduler that runs before MUT-1234's privacy text is approved changes nothing. A retry or a second run writes nothing new.
+resource "google_cloud_scheduler_job" "moments_learn" {
+  project          = var.project_id
+  name             = local.moments_learn_job
+  region           = var.region
+  description      = "Nightly moments learning (MUT-1230)."
+  schedule         = "40 4 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "900s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/learn"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

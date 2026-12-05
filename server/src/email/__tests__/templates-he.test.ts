@@ -17,6 +17,19 @@ const HEBREW = /[֐-׿]/;
 /** A person is never addressed as a pronoun in Hebrew copy (D15). */
 const PRONOUN = /(^|[\s>(])(אתה|אתם|אתן)(?![֐-׿])/u;
 
+/** MUT-1104: a creator's pilot-end mail variables (the same for the six stages). */
+const PILOT_END_SAMPLE = {
+  role: 'creator' as const,
+  managerName: null,
+  plan: 'business' as const,
+  endsOn: { year: 2027, month: 2, day: 28 },
+  graceEndsOn: { year: 2027, month: 3, day: 7 },
+  starterOn: { year: 2027, month: 3, day: 8 },
+  recap: { transactions: 137, allocationNumbers: 41, minutesSaved: 1100 },
+  offer: { percentOff: 50, endsOn: { year: 2027, month: 2, day: 28 } },
+  link: 'https://portal.example.test/?billing=true&pilot_mail=d7&step=subscribe',
+  offLink: 'https://portal.example.test/mail-off?mail=pilot-end#tok_ABC123def',
+};
 const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'finish-signup': { link: LINK, validHours: 24 },
   'account-exists': { signInLink: 'https://portal.example.test/', recoverLink: 'https://portal.example.test/recover' },
@@ -35,6 +48,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'offer-renewing-soon': { renewsOn: { year: 2027, month: 11, day: 12 }, listAmount: 29000, currency: 'ILS', manageLink: 'https://portal.example.test/?billing=true' },
   'card-failed': { updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
   'card-failed-reminder': { daysLeft: 5, readOnlyAfter: true, starterAfter: false, updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
+  'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'החודש', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok' },
   'comeback-offer': {
     stage: 'day-30', firstMonth: 1900, listMonth: 2900, firstYear: null, listYear: null, currency: 'ILS',
     subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t',
@@ -43,6 +57,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'firm-invite': { inviterName: 'Dana', firmName: 'Saleh & Co', link: LINK },
   'owner-invite': { inviterName: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 12, day: 17 } },
   'owner-invite-accepted': { name: 'Dana', profileName: 'Sader Studio', link: LINK },
+  'owner-handover': { name: 'Dana', profileName: 'Sader Studio', link: LINK, expiresOn: { year: 2026, month: 12, day: 17 } },
+  'owner-handed-over': { name: 'Dana', profileName: 'Sader Studio', link: LINK },
   'sign-in-code': { code: '123456', validMinutes: 10 },
   'two-factor-code': { code: '123456', validMinutes: 10 },
   'two-factor-changed': { change: 'enabled', method: 'totp', signInLink: 'https://portal.example.test/' },
@@ -62,6 +78,14 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'vat-period-client': { businessName: 'Sader Studio', period: { kind: 'MONTHLY', year: 2026, firstMonth: 10, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: LINK, reminder: false },
   'vat-period-accountant-digest': { ended: 2, deskLink: 'https://portal.example.test/desk' },
   'receipt-sender-verify': { ownerName: 'Dana', email: 'dana@studio.example', profileName: 'Sader Studio', link: LINK, hours: 72 },
+  // MUT-1104: the pilot-end series; one sample for the six stages.
+  'pilot-end-d30': PILOT_END_SAMPLE,
+  'pilot-end-d14': PILOT_END_SAMPLE,
+  'pilot-end-d7': PILOT_END_SAMPLE,
+  'pilot-end-d1': PILOT_END_SAMPLE,
+  'pilot-end-end': PILOT_END_SAMPLE,
+  'pilot-end-grace-over': PILOT_END_SAMPLE,
+  'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: LINK },
   'receipt-email-no-plan': { plansLink: LINK },

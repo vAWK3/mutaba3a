@@ -262,7 +262,7 @@ describe('Receivables', () => {
 describe('Payments', () => {
   it('shows payments and expands one to where it went', async () => {
     const { user } = portal(`/p/${ORG_A}/payments`, { 'GET /v1/payments': () => ok(page([payment('e1111111-1111-4111-8111-111111111111', 'PAY-0007')])) });
-    const table = await screen.findByRole('table', { name: 'Payments' });
+    const table = await screen.findByRole('table', { name: 'Money in' });
     const row = within(rowsOf(table)[0]);
     expect(row.getByText('PAY-0007')).toBeInTheDocument();
     expect(row.getByText('Bank transfer')).toBeInTheDocument();
@@ -454,6 +454,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
     await user.click(within(dialog).getByLabelText('Client'));
     await user.click(await screen.findByText('Al-Quds Bakery', { selector: '[role="option"] *, [role="option"]' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save income' }));
+    await user.click(await screen.findByTestId('save-moment-confirm'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(rowsOf(screen.getByRole('table', { name: 'Owed' }))).toHaveLength(3));
     expect(api.calls.find((c) => c.method === 'POST')!.body).toMatchObject({ kind: 'owed', amount: '300.00', customerId: C1 });
@@ -484,6 +485,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Amount'), '250');
     await user.click(within(dialog).getByRole('button', { name: 'Save income' }));
+    await user.click(await screen.findByTestId('save-moment-confirm'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(screen.queryByText('No payments recorded on this profile yet')).toBeNull());
     expect(document.activeElement).toBe(screen.getByRole('button', { name: '+ Add income' }));
@@ -663,7 +665,7 @@ describe('Changing a date (MUT-224)', () => {
       'GET /v1/payments': () => ok(page([mine, undone])),
       [`GET /v1/payments/${P1_ID}`]: () => ok(mine),
     }, [PERSONAL]);
-    const table = await screen.findByRole('table', { name: 'Payments' });
+    const table = await screen.findByRole('table', { name: 'Money in' });
     const [first, second] = rowsOf(table);
     expect(second!.querySelector('button.row-link')).toBeNull();
     expect(second).not.toHaveClass('clickable');
@@ -688,7 +690,7 @@ describe('Changing a date (MUT-224)', () => {
 
   it('a Malafat-fed profile’s Payments are unchanged too', async () => {
     portal(`/p/${ORG_A}/payments?payment=${P1_ID}`, { 'GET /v1/payments': () => ok(page([capture(P1_ID, 'PAY-2026-0007')])) }, [profile()]);
-    const payments = await screen.findByRole('table', { name: 'Payments' });
+    const payments = await screen.findByRole('table', { name: 'Money in' });
     expect(payments.querySelector('button.row-link')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });

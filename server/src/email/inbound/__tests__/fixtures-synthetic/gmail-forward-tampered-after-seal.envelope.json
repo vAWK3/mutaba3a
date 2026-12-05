@@ -1,5 +1,5 @@
 {
-  "to": "receipts@mtb3a.com",
-  "from": "alice+caf_=receipts=mtb3a.com@gmail.com",
+  "to": "receipts@mtb3a.cloud",
+  "from": "alice+caf_=receipts=mtb3a.cloud@gmail.com",
   "expect": "DROP"
 }

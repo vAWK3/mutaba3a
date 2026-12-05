@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { StatementReading } from '../../bank-statements/types.js';
 import type { AuditEventInput, ConfirmStatementInput, LedgerStore, Organization, StatementConfirmEntry } from '../ports.js';
 import { CAPTURE_UNDO_REASON } from '../ports.js';
+import { PeriodClosed } from '../../close/period.js';
 
 /**
  * MUT-1135 storage contract: a statement's Confirm writes every row in one transaction (or nothing), a retry finds the
@@ -60,6 +61,30 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
   const postedPayments = async (store: LedgerStore, organizationId: string) => (await store.payments.list(organizationId, { status: 'POSTED' }, { limit: 100, cursor: null })).items;
 
   describe(`${name} LedgerStore statement confirm contract (MUT-1135)`, () => {
+    it('MUT-1200: refuses an expense row dated in a closed month with PeriodClosed and writes nothing; income, link and skip rows are never locked', async () => {
+      const store = await makeStore();
+      const s = await setup(store);
+      await store.organizations.setFirm(s.a.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
+      const linked = await store.expenses.create({ organizationId: s.a.id, occurredOn: '2026-11-02', amountMinor: 900n, currency: 'ILS', title: 'Lunch', vendor: null, categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: s.user.id, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null }, at(4));
+      expect(await store.organizations.closeMonth(s.a.id, '2026-09', null, at(5), { actorId: s.user.id, requestId: null })).toMatchObject({ kind: 'closed' });
+      const before = (await liveExpenses(store, s.a.id)).length;
+
+      // One closed-month expense among open rows: the whole Confirm is refused, nothing is written.
+      const entries = [expenseEntry('a', { occurredOn: '2026-11-03' }), expenseEntry('b', { occurredOn: '2026-09-15' }), incomeEntry('c', s.customer.id)];
+      await expect(store.bankStatementReads.confirm(input(s, entries))).rejects.toMatchObject({ month: '2026-09', closedThrough: '2026-09' });
+      await expect(store.bankStatementReads.confirm(input(s, entries))).rejects.toBeInstanceOf(PeriodClosed);
+      expect(await liveExpenses(store, s.a.id)).toHaveLength(before);
+      expect(await postedPayments(store, s.a.id)).toHaveLength(0);
+      expect((await store.bankStatementReads.get(s.a.id, s.read.id))?.status).not.toBe('CONFIRMED');
+      expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b'), hash('c')])).toEqual([]);
+
+      // Income, a link and a skip are never locked, even dated in the closed month.
+      const income = { ...incomeEntry('c', s.customer.id), income: { ...(incomeEntry('c', s.customer.id) as Extract<StatementConfirmEntry, { kind: 'income' }>).income, receivedOn: '2026-09-10' } } as StatementConfirmEntry;
+      const ok = await store.bankStatementReads.confirm(input(s, [income, { kind: 'link', rowKeySha256: hash('d'), expenseId: linked.id }, { kind: 'skip', rowKeySha256: hash('e') }, expenseEntry('a', { occurredOn: '2026-10-03' })]));
+      expect(ok.kind).toBe('confirmed');
+      expect(await postedPayments(store, s.a.id)).toHaveLength(1);
+    });
+
     it('confirm writes every row at once: the expense and the income from the statement, the LINK mark, every row key, the read CONFIRMED, the audit row', async () => {
       const store = await makeStore();
       const s = await setup(store);

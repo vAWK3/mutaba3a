@@ -1,4 +1,42 @@
 {
+  "0.10.0": {
+    "en": [
+      "Tips and notices come one at a time, paced to how you use MTB3A.",
+      "Choose how many tips you get in You › Notifications (More, Normal, Fewer or Off), or press Fewer like this on any tip.",
+      "Saving an entry shows what was saved, with Undo.",
+      "No accountant connected yet? A card offers to invite yours to see your records.",
+      "A monthly product-news email; turn it off in You › Notifications or from the email."
+    ],
+    "ar": [
+      "تصلك النصائح والتنبيهات واحدًا تلو الآخر، وبوتيرة تناسب استخدامك لمتابعة.",
+      "اختر عدد النصائح من «أنت › الإشعارات» (أكثر، عادي، أقل، إيقاف)، أو اضغط «أقل من هذا النوع» على أي نصيحة.",
+      "عند حفظ قيد ترى ما حُفظ، مع إمكانية التراجع.",
+      "إن لم يكن محاسبك متصلًا بعد، تعرض عليك بطاقة دعوته ليرى سجلاتك.",
+      "رسالة شهرية بأخبار المنتج، ويمكنك إيقافها من «أنت › الإشعارات» أو من الرسالة نفسها."
+    ]
+  },
+  "0.9.0": {
+    "en": [
+      "The web app now speaks Hebrew too.",
+      "Bank statements: review every line in one table, confirm them all at once or undo, and see which lines still need a receipt.",
+      "Firms: invite staff by email with a role, approve expenses, and close a month, bills included.",
+      "Business profiles: invite a partner by email as a co-owner, or hand the profile over to them.",
+      "Accountants: a VAT summary with credit notes, a firm client's bills and payables, and asking a client for missing receipts with a preview first.",
+      "Accountants hear when a client marks a period ready, and owners hear when their accountant accepts.",
+      "Choose which emails you get in You › Notifications, and turn any of them off in one click from the email.",
+      "Home tells you about a new sign-in, a locked account, or two-step sign-in being turned off; linking Malafat now works with two-step sign-in on."
+    ],
+    "ar": [
+      "تطبيق الويب متاح الآن بالعبرية أيضًا.",
+      "كشوف البنك: راجع كل الأسطر في جدول واحد، وأكّدها كلها دفعة واحدة أو تراجع عنها، واعرف أي الأسطر ما زالت تحتاج إيصالًا.",
+      "المكاتب: ادعُ موظفيك بالبريد الإلكتروني مع دور لكل منهم، ووافق على المصروفات، وأغلق الشهر بما فيه الفواتير الواردة.",
+      "ملفات الأعمال: ادعُ شريكك بالبريد الإلكتروني ليصبح مالكًا مشاركًا، أو سلّمه الملف.",
+      "المحاسبون: ملخص ضريبة القيمة المضافة مع إشعارات الدائن، وفواتير العميل ومستحقاته للموردين، وطلب الإيصالات الناقصة من العميل مع معاينة قبل الإرسال.",
+      "يصل المحاسبَ إشعار حين يعلن العميل أن الفترة جاهزة، ويصل صاحبَ الحساب إشعار حين يقبل محاسبه.",
+      "اختر الرسائل التي تصلك بالبريد من «أنت › الإشعارات»، وأوقف أيًّا منها بنقرة واحدة من الرسالة نفسها.",
+      "تنبّهك الصفحة الرئيسية إلى تسجيل دخول جديد أو قفل حسابك أو إيقاف التحقق بخطوتين، وربط حسابك في «ملفات» يعمل الآن مع التحقق بخطوتين."
+    ]
+  },
   "0.8.0": {
     "en": [
       "Record payment can settle several entries at once, oldest first.",

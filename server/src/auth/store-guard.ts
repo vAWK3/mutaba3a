@@ -58,6 +58,11 @@ export const STORE_ACCESS: StoreAccess = {
     setFirm: 'operator',
     declineFirmRequest: 'operator',
     listFirmRequests: 'operator',
+    // MUT-307: a firm OWNER's approval switch; the route checks the role (approval.ts `assertOwnerOfTeam`).
+    setRequireApproval: 'sessionOnly',
+    // MUT-312: close (OWNER, BOOKKEEPER) and reopen (OWNER); the month-close routes check the role.
+    closeMonth: 'sessionOnly',
+    reopenMonth: 'sessionOnly',
   },
   apiKeys: {
     create: 'operator',
@@ -119,7 +124,7 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -189,6 +194,32 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
   consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
+  // MUT-1224 (ADR-441): a person's own ledger rows and aging stamps (no organization, so sessionOnly: never an API key);
+  // the switches are read by the arbiter on every call, set and counted by the operator only (unguarded store behind
+  // operatorGate); the prune is the daily job's.
+  moments: {
+    eventsOf: 'sessionOnly',
+    knownClientEventIds: 'sessionOnly',
+    record: 'sessionOnly',
+    firstEligibleOf: 'sessionOnly',
+    markFirstEligible: 'sessionOnly',
+    switches: 'sessionOnly',
+    setSwitch: 'operator',
+    switchChanges: 'operator',
+    countsSince: 'operator',
+    prune: 'operator',
+    rowsSince: 'operator',
+    aggregatesSince: 'operator',
+    rowsOfUsers: 'operator',
+  },
+  // MUT-1232 (ADR-444): the goals job reads when people did things, across people: the job's, on the unguarded store.
+  goalFacts: { times: 'operator' },
+  // MUT-1230 (ADR-445): the arbiter reads the person's own learned profile; the nightly job picks people and writes profiles
+  // across people (the job's, on the unguarded store).
+  momentProfiles: { of: 'sessionOnly', dueForLearning: 'operator', save: 'operator' },
+  // MUT-1233: the product-news issues are the operator's and the send job's (unguarded store); the arbiter reads the sent ones
+  // for the discovery hold on a person's own request, so `sentSince` is open to a session (it names no one).
+  productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {
@@ -273,7 +304,8 @@ export const STORE_ACCESS: StoreAccess = {
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' } },
+  // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read' },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -322,6 +354,7 @@ export const STORE_ACCESS: StoreAccess = {
     countOutstandingByProject: 'read',
     credit: { write: 'payments' },
     listCredits: 'read',
+    creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.
     createAdjustment: { write: 'payments' },
     softDeleteAdjustment: { write: 'payments' },
@@ -442,6 +475,9 @@ export const STORE_ACCESS: StoreAccess = {
     getForJob: 'operator',
     // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).
     existingContentHashes: 'operator',
+    // MUT-1078: the fingerprint of a receipt, written and looked up by the read job and the email intake (jobs, not a person).
+    setFingerprint: 'operator',
+    findApprovedByFingerprint: 'operator',
     releaseMovedRead: 'operator',
     finishRead: 'operator',
     listPendingForSweep: 'operator',
@@ -522,6 +558,7 @@ export const STORE_ACCESS: StoreAccess = {
     invoiceDocumentOn: 'read',
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
+    countInRange: { read: 'issuing' },
     recordCopy: { write: 'issuing' },
     // MUT-641: the signed original, kept once.
     getOriginalPdf: { read: 'issuing' },
@@ -577,6 +614,9 @@ export const STORE_ACCESS: StoreAccess = {
     hasLivePilot: 'sessionOnly',
     markPilotWelcomeSeen: 'sessionOnly',
     // MUT-777: the tester's own yes (the route passes the session's user); the operator's grant records it on their behalf.
+    // MUT-1215: the person's own first sight of the grace's end (the route passes the session's user).
+    pilotDroppedSeenOf: 'sessionOnly',
+    markPilotDroppedSeen: 'sessionOnly',
     pilotWatchConsentOf: 'sessionOnly',
     markPilotWatchConsent: 'sessionOnly',
     // MUT-362: Settings › Billing reads the person's own account; the route passes the session's user, never a parameter.
@@ -602,6 +642,7 @@ export const STORE_ACCESS: StoreAccess = {
     // (MUT-1108), all on the unguarded store.
     recordPilotEndNotice: 'operator',
     pilotEndNoticesOf: 'operator',
+    pilotEndCandidates: 'operator',
     // MUT-1103 (ADR-388): the signed-in tester's own recap, read for GET /v1/billing (the route picks the profiles).
     pilotRecapCounts: 'sessionOnly',
     // MUT-535: the monthly summary run only (a job on the unguarded store).
@@ -627,7 +668,7 @@ export const STORE_ACCESS: StoreAccess = {
    * both built on the unguarded store. No principal's request may (a key could otherwise stop mail to an address or
    * wipe the cap ledger).
    */
-  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator' },
+  email: { isSuppressed: 'operator', suppress: 'operator', claimDelivery: 'operator', finishDelivery: 'operator', pruneDeliveries: 'operator', countDeliveries: 'operator' },
   /**
    * MUT-559 (ADR-245): an owner invites, lists and revokes from their session (the route checks they own the profile);
    * an accountant accepts, leaves and reads their clients from theirs. The public invite routes and selectProfile's
@@ -685,6 +726,9 @@ export const STORE_ACCESS: StoreAccess = {
     end: 'sessionOnly',
     signupAndAccept: 'operator',
     decline: 'operator',
+    // MUT-834: the main owner asks, and the receiver takes over or declines, from their own session (the routes check who).
+    requestHandover: 'sessionOnly',
+    answerHandover: 'sessionOnly',
   },
   /**
    * MUT-782 (ADR-343): VAT periods. The client's Done and reads go through their own session (the route checks they own the
@@ -700,6 +744,8 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'bills' },
     list: { read: 'bills' },
     openBills: { read: 'bills' },
+    // MUT-1197: the accountant's desk counts, read from his own session like entries.clientDeskCounts.
+    overdueCounts: 'sessionOnly',
     update: { write: 'bills' },
     softDelete: { write: 'bills' },
     receipts: { read: 'bills' },
@@ -756,6 +802,7 @@ export const STORE_ACCESS: StoreAccess = {
     cancel: 'sessionOnly',
     cadenceOf: 'sessionOnly',
     pendingOf: 'sessionOnly',
+    createTest: 'sessionOnly',
     claimDue: 'operator',
     materialize: 'operator',
     claimDeliveries: 'operator',
@@ -768,6 +815,7 @@ export const STORE_ACCESS: StoreAccess = {
     listMutes: 'sessionOnly',
     setMute: 'sessionOnly',
     mutedAmong: 'sessionOnly',
+    pendingPushTimes: 'sessionOnly',
     prune: 'operator',
   },
   // MUT-992 (epic MUT-989, ADR-395, ADR-396): a business's employees and their files. Session only, whoever's door: the
@@ -802,6 +850,11 @@ export const STORE_ACCESS: StoreAccess = {
     withdrawPayslip: 'sessionOnly',
     monthStatusOf: 'sessionOnly',
     employeesByIdDigest: 'sessionOnly',
+    // MUT-1147: the retention sweep is a job on the store beneath the guard (no person), refused under every guard.
+    listPurgeable: 'operator',
+    claimForPurge: 'operator',
+    listFileKeys: 'operator',
+    purgeEmployee: 'operator',
   },
   // MUT-1073 (epic MUT-1067): the intake, its release and its clean-up run on the store beneath the guard (a job, not a
   // person); a person reads only their own Recent emails (GET /v1/receipt-email/arrivals, keyed by their own id).
@@ -828,6 +881,43 @@ export const STORE_ACCESS: StoreAccess = {
   // "change seen" is a signed-in person's own state.
   // MUT-1093: past ECB rates are public market data, read and cached by the server's books check, never by a person's request.
   fxDaily: { get: 'operator', put: 'operator' },
+  // MUT-1060 (ADR-432): a run reads the profile's expenses and receipts (expenses domain). Its own rows are derived
+  // bookkeeping, not ledger data, so starting and finishing a run is `control` (an accountant may run a client's check;
+  // the routes are PERSON only and decide who may). Applying a finding (MUT-1094) writes through the expense routes' methods.
+  booksCheck: {
+    snapshot: { read: 'expenses' },
+    dismissals: { read: 'expenses' },
+    startRun: 'control',
+    finishRun: 'control',
+    failRun: 'control',
+    latest: { read: 'expenses' },
+    newestRun: { read: 'expenses' },
+    openFindingsForReceipts: { read: 'expenses' },
+    // MUT-1061: the batch job and the sweep run beneath the guard; a person reads their own batch's summary.
+    getRun: { read: 'expenses' },
+    findingsOfRun: { read: 'expenses' },
+    runForBatch: { read: 'expenses' },
+    batchReceipts: { read: 'expenses' },
+    settledBatchesWithoutRun: 'operator',
+    // MUT-1094: applying, dismissing, Fix all and Undo write the profile's expenses and receipts (an accountant's
+    // read-only grant and a submitter are refused here as everywhere).
+    getFinding: { read: 'expenses' },
+    versionsOf: { read: 'expenses' },
+    markApplied: { write: 'expenses' },
+    setFindingStatus: { write: 'expenses' },
+    dismiss: { write: 'expenses' },
+    inverseOf: { read: 'expenses' },
+    createFixAll: { write: 'expenses' },
+    getFixAll: { read: 'expenses' },
+    markFixAllUndone: { write: 'expenses' },
+    deleteReceipt: { write: 'expenses' },
+    restoreReceipt: { write: 'expenses' },
+    unfileReceipt: { write: 'expenses' },
+    deleteExpense: { write: 'expenses' },
+    restoreExpense: { write: 'expenses' },
+    receiptsDuePurge: 'operator',
+    markReceiptPurged: 'operator',
+  },
   planLimits: {
     rows: 'read',
     apply: 'operator',
@@ -922,6 +1012,7 @@ export const STORE_ACCESS: StoreAccess = {
     updatePrefsRaw: 'sessionOnly',
     periodCounts: 'sessionOnly',
     expenseEntryCounts: 'sessionOnly',
+    ladderUsage: 'sessionOnly',
     unsortedCount: 'sessionOnly',
     overdueCustomerCount: 'sessionOnly',
     latestDeviceSessionId: 'sessionOnly',
@@ -934,6 +1025,7 @@ export const STORE_ACCESS: StoreAccess = {
   bankStatementReads: {
     create: { write: 'expenses' },
     get: { read: 'expenses' },
+    listFor: { read: 'expenses' },
     remove: { write: 'expenses' },
     // MUT-792: suggestions and choices are the profile's expense data; an accountant reads, never writes.
     choices: { read: 'expenses' },
@@ -952,6 +1044,41 @@ export const STORE_ACCESS: StoreAccess = {
     release: 'operator',
     listPendingForSweep: 'operator',
     listExpired: 'operator',
+  },
+  // MUT-507 (epic MUT-1294, ADR-448): the invoice inbox is income, so the payments domain. Only the owner's door reaches
+  // it (the routes check it); the read job, its stored suggestion and the cleanup sweep act for no principal.
+  incomeInvoices: {
+    startUploads: { write: 'payments' },
+    complete: { write: 'payments' },
+    getById: { read: 'payments' },
+    list: { read: 'payments' },
+    counts: { read: 'payments' },
+    saveEdited: { write: 'payments' },
+    discard: { write: 'payments' },
+    markMoved: { write: 'payments' },
+    claimForApproval: { write: 'payments' },
+    // Slice 4: the matcher's reads (GET /{id} recomputes the suggestion; the read job asks on the unguarded store).
+    matchFacts: { read: 'payments' },
+    // MUT-509: the client approval would use, for a page of items (the inbox's list and item reads).
+    approvalClients: { read: 'payments' },
+    claimRead: 'operator',
+    releaseRead: 'operator',
+    finishRead: 'operator',
+    listPendingForSweep: 'operator',
+    saveSuggestion: 'operator',
+    listForCleanup: 'operator',
+    removeForCleanup: 'operator',
+    // Slice 6 (ADR-371): the AI fallback's read, the same job's second phase.
+    markAiPending: 'operator',
+    claimAiRead: 'operator',
+    releaseAiRead: 'operator',
+    finishAiRead: 'operator',
+    listAiPendingForSweep: 'operator',
+  },
+  // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
+  incomeInvoiceApprovals: {
+    approve: { write: 'payments' },
+    walkInCustomerOf: { read: 'payments' },
   },
 };
 

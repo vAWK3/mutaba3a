@@ -557,3 +557,75 @@ export async function signUpReferred(code: string, label = 'referred'): Promise<
   const found = await fetch(`${origin}/admin/v1/users?email=${encodeURIComponent(email)}`, { headers: { 'x-admin-token': adminToken } });
   return ((await found.json()) as { users: Array<{ id: string }> }).users[0]!.id;
 }
+
+export interface SeededMomentRow {
+  userId: string;
+  momentId: string;
+  class: string;
+  kind: 'shown' | 'answered' | 'goal' | 'suppressed' | 'sent';
+  answer?: string;
+  /** `{"group":"shown"|"holdout"}` on a goal row, `{"reason":"holdout"}` on a suppressed one. */
+  meta?: Record<string, string>;
+}
+
+/**
+ * MUT-1232: moments ledger rows written into the QA database as the arbiter, the events route and the nightly goals job
+ * write them (`moment_events`, now), so Operator › Moments has numbers to show. The rows' arithmetic is the server's
+ * (a unit test); the page's reading of them is what the QA flow records. People must exist (a foreign key).
+ */
+export function seedMomentRows(rows: SeededMomentRow[]): void {
+  const { container, database } = liveState();
+  const sql = rows
+    .map(
+      (r, i) => `INSERT INTO moment_events (id, "userId", "momentId", class, kind, channel, answer, interrupting, at, "clientEventId", meta)
+         VALUES (gen_random_uuid(), '${r.userId}', '${r.momentId}', '${r.class}', '${r.kind}', 'portal', ${r.answer ? `'${r.answer}'` : 'NULL'}, true, now() AT TIME ZONE 'UTC', 'qa-${Date.now().toString(36)}-${i}-${r.kind}', ${r.meta ? `'${JSON.stringify(r.meta)}'::jsonb` : 'NULL'});`,
+    )
+    .join('\n');
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/**
+ * MUT-1230: stores a learned moments profile on the person (what the nightly job writes). The QA API runs with MOMENTS_LEARNING
+ * off, so the job does nothing there; the console's reading of a stored profile is what the flow records.
+ */
+export function seedMomentProfile(userId: string, profile: { rhythm: 'daily' | 'batcher' | 'unclear'; multiplier: number; pushHour: number | null }): void {
+  const { container, database } = liveState();
+  const computedAt = new Date().toISOString();
+  const json = JSON.stringify({ ...profile, computedAt });
+  const sql = `UPDATE users SET "momentProfile" = '${json}'::jsonb, "momentProfileAt" = '${computedAt}' WHERE id = '${userId}';`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1232: what GET /v1/me/moments/next answers a signed-in person (the switches the operator set reach it). */
+export async function momentsNext(cookie: string, surface: 'portal' | 'phone' = 'portal'): Promise<{ moment: { id: string } | null; off: string[] }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/v1/me/moments/next?surface=${surface}`, { headers: { cookie, origin, 'x-forwarded-for': randomIp() } });
+  expect(res.status, 'moments next').toBe(200);
+  return (await res.json()) as { moment: { id: string } | null; off: string[] };
+}
+
+/** MUT-1233: the QA API's job token (qa/support/selfservice-live.mjs), for the product-news job route. */
+export const QA_JOB_TOKEN = 'qa-selfservice-job-token-0123456789abcdef';
+
+/** MUT-1233: a month no other run has used, far enough ahead that the issue's month never clashes (the unique column). */
+export function newsMonth(): string {
+  const year = 3000 + Math.floor(Math.random() * 6000);
+  return `${year}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
+}
+
+/** MUT-1233: an approved product-news issue, stored as Approve leaves it (the console's own flow is the operator spec). */
+export function seedApprovedNews(month: string, subject: { ar: string; en: string }, body: { ar: string; en: string }): void {
+  const { container, database } = liveState();
+  const q = (text: string) => `'${text.replace(/'/g, "''")}'`;
+  const sql = `INSERT INTO product_news_issues (id, month, status, "subjectAr", "subjectEn", "bodyAr", "bodyEn", features, "approvedBy", "approvedAt", "createdAt", "updatedAt")
+    VALUES (gen_random_uuid(), '${month}', 'APPROVED', ${q(subject.ar)}, ${q(subject.en)}, ${q(body.ar)}, ${q(body.en)}, ARRAY[]::text[], 'QA', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC');`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** MUT-1233: POST /jobs/v1/product-news/send for a month, as a script or a later scheduler would. */
+export async function runNewsJob(month: string): Promise<{ status: string; reason: string | null; sent: number }> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/jobs/v1/product-news/send`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() }, body: JSON.stringify({ month }) });
+  expect(res.status, 'product-news job').toBe(200);
+  return (await res.json()) as { status: string; reason: string | null; sent: number };
+}

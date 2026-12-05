@@ -316,7 +316,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
           }}
         />
       )}
-      {attach && <AttachExternalInvoiceDrawer profile={profile} entry={attach} existing={null} onClose={() => setAttach(null)} />}
+      {attach && <AttachExternalInvoiceDrawer profile={profile} entry={attach} existing={[]} onClose={() => setAttach(null)} />}
     </section>
   );
 }

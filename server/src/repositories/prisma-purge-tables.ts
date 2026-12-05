@@ -35,6 +35,8 @@ export const PURGE_PROFILE_TABLES = [
   'external_references',
   // MUT-665: a client's statement links go with the profile (before the customers they name; also ON DELETE CASCADE).
   'statement_links',
+  // MUT-507: the profile's walk-in-customers marker names a customer, so it goes first (also ON DELETE CASCADE).
+  'walk_in_customers',
   'customers',
   'vat_rates',
   'receivables',
@@ -89,8 +91,15 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
   // are under the profile's prefix).
   'inbound_emails',
+  // MUT-1060: the books check's rows (findings before their Fix-all batches and runs; also ON DELETE CASCADE).
+  'books_check_findings',
+  'books_check_fix_alls',
+  'books_check_runs',
+  'books_check_dismissals',
   // MUT-981: the accountant messages the deleted profile's owners received (their deliveries go with them; also ON DELETE CASCADE).
   'accountant_messages',
+  // MUT-507: invoice-inbox items; nothing points at them (their file goes with the profile's prefix).
+  'income_invoices',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -168,8 +177,15 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'accountant_message_mutes.accountantUserId': 'delete',
   // MUT-1072: the person's receipts-by-email senders (also ON DELETE CASCADE).
   'receipt_email_senders.userId': 'delete',
+  // MUT-1060: who ran a books check, applied or dismissed a finding: the rows stay with their profile, naming no one (SET NULL).
+  'books_check_runs.requestedByUserId': 'anonymize',
+  'books_check_findings.appliedByUserId': 'anonymize',
+  'books_check_dismissals.dismissedByUserId': 'anonymize',
+  'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
+  'moment_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
   'daily_checkin_sends.userId': 'delete',
   // MUT-1073: the emails the person's senders forwarded (also ON DELETE CASCADE).
@@ -227,6 +243,9 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'expense_groups.createdByUserId': 'anonymize',
   'expense_receipts.approvedByUserId': 'anonymize',
   'expense_receipts.uploadedByUserId': 'anonymize',
+  // MUT-507: an inbox item on a profile that survives keeps its money and outcome, without the person (SET NULL).
+  'income_invoices.uploadedByUserId': 'anonymize',
+  'income_invoices.approvedByUserId': 'anonymize',
   'expenses.createdByUserId': 'anonymize',
   'organizations.firmRequestedByUserId': 'anonymize',
   'payments.createdByUserId': 'anonymize',

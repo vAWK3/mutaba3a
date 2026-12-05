@@ -136,6 +136,25 @@ export function useClientInvoices(profileId: string, period: Period) {
   });
 }
 
+/**
+ * MUT-799 (TD-390): what a firm client owes, per currency, read-only. The server answers only for a firm profile (409), and
+ * an accountant without the grant or the plan gets a refusal: that is "no We owe part", never an error on screen.
+ */
+export function useClientPayables(profileId: string) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'clientBook', 'payables'),
+    queryFn: async () => {
+      try {
+        return { available: true as const, summary: await api.payablesSummary(profileId) };
+      } catch {
+        return { available: false as const, summary: null };
+      }
+    },
+    staleTime: STALE_MS,
+    retry: false,
+  });
+}
+
 export function useClientInvoice(profileId: string, documentId: string) {
   return useQuery({
     queryKey: profileKey(profileId, 'clientBook', 'invoice', documentId),

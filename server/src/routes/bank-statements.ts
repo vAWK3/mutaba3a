@@ -197,6 +197,24 @@ const StatementReadSchema = z
   })
   .openapi('StatementRead');
 
+const StatementListItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    status: z.enum(['PENDING', 'DONE', 'FAILED', 'REVIEW', 'CONFIRMED']),
+    failReason: z.string().nullable(),
+    pagesTotal: z.number().int().nullable(),
+    pagesDone: z.number().int(),
+    kind: z.enum(['card', 'bank', 'unknown']).nullable(),
+    accountTail: z.string().nullable(),
+    statementDate: z.string().nullable(),
+    rows: z.number().int().nullable().openapi({ description: 'Rows to review (read and undecided), once the read is DONE.' }),
+    expiresAt: z.string().datetime(),
+    createdAt: z.string().datetime(),
+  })
+  .openapi('StatementListItem');
+const StatementListSchema = z.object({ items: z.array(StatementListItemSchema) }).openapi('StatementList');
+const LIST_MAX = 50;
+
 const ChoiceItemSchema = z
   .object({
     rowKey: z.string().min(1).max(64),
@@ -450,6 +468,43 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/v1/bank-statements/reads',
+      tags: ['Bank statements'],
+      summary: 'The profile’s stored statement reads, newest first (MUT-793)',
+      description: 'At most 50, each with its status and, once read, its kind, account tail and row count. A read is stored until it is confirmed and swept, or 7 days. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: json('The reads', StatementListSchema), ...errorResponses },
+    }),
+    async (c) => {
+      const { organization } = sessionAuth(c);
+      assertStatementRole(c);
+      const now = c.get('now')();
+      const reads = (await store.bankStatementReads.listFor(organization.id, LIST_MAX)).filter((r) => r.expiresAt > now);
+      return c.json(
+        {
+          items: reads.map((r) => ({
+            id: r.id,
+            status: r.status,
+            failReason: r.failReason,
+            pagesTotal: r.pagesTotal,
+            pagesDone: r.pagesDone,
+            kind: r.result?.kind ?? null,
+            accountTail: r.result?.accountTail ?? null,
+            statementDate: r.result?.statementDate ?? null,
+            rows: r.result ? r.result.transactions.length + (r.result.undecided?.length ?? 0) : null,
+            expiresAt: r.expiresAt.toISOString(),
+            createdAt: r.createdAt.toISOString(),
+          })),
+        },
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/v1/bank-statements/reads/{readId}',
       tags: ['Bank statements'],
       summary: 'A statement read: its progress, and once DONE its rows with suggestions, matches and choices (MUT-791, MUT-792)',
@@ -652,7 +707,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         'Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; ' +
         'LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. ' +
         'A failure anywhere writes nothing. The statement file is deleted now; the rows stay until the 7-day sweep, so Undo can bring the review back. Answers counts only. ' +
-        'Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile); ' +
+        'Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense row is dated in a closed month, MUT-1200: nothing is written; income, links and skips are never locked); ' +
         '422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). ' +
         '403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.',
       security: PERSON,

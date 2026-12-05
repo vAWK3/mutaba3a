@@ -165,12 +165,13 @@ run "the_dkim_value_publishes_resends_records_dns_only" {
     condition = (
       cloudflare_dns_record.email["dkim"].name == "resend._domainkey.placeholder.example" && cloudflare_dns_record.email["dkim"].type == "TXT"
       && cloudflare_dns_record.email["dkim"].content == "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC"
-      && cloudflare_dns_record.email["return_path_mx"].name == "send.placeholder.example" && cloudflare_dns_record.email["return_path_mx"].type == "MX"
-      && cloudflare_dns_record.email["return_path_mx"].content == "feedback-smtp.eu-west-1.amazonses.com" && cloudflare_dns_record.email["return_path_mx"].priority == 10
-      && cloudflare_dns_record.email["return_path_spf"].content == "v=spf1 include:amazonses.com ~all"
+      && cloudflare_dns_record.email["return_path"].name == "send.placeholder.example" && cloudflare_dns_record.email["return_path"].type == "CNAME"
+      && cloudflare_dns_record.email["return_path"].content == "send.forge.rmta.net"
+      && cloudflare_dns_record.email["return_path_regional"].name == "rsend.placeholder.example" && cloudflare_dns_record.email["return_path_regional"].type == "CNAME"
+      && cloudflare_dns_record.email["return_path_regional"].content == "rsend-euw1.forge.rmta.net"
       && cloudflare_dns_record.email["dmarc"].name == "_dmarc.placeholder.example" && cloudflare_dns_record.email["dmarc"].content == "v=DMARC1; p=none"
     )
-    error_message = "DKIM, the return-path MX and SPF on send., and DMARC p=none, under the apex from config/hosts.json."
+    error_message = "DKIM, the Forge return-path CNAMEs on send. and rsend., and DMARC p=none, under the apex from config/hosts.json."
   }
 
   assert {
@@ -192,30 +193,26 @@ run "a_mail_subdomain_moves_dkim_and_the_return_path_under_it" {
   assert {
     condition = (
       cloudflare_dns_record.email["dkim"].name == "resend._domainkey.notify.placeholder.example"
-      && cloudflare_dns_record.email["return_path_mx"].name == "send.notify.placeholder.example"
-      && cloudflare_dns_record.email["return_path_spf"].name == "send.notify.placeholder.example"
+      && cloudflare_dns_record.email["return_path"].name == "send.notify.placeholder.example"
+      && cloudflare_dns_record.email["return_path_regional"].name == "rsend.notify.placeholder.example"
       && cloudflare_dns_record.email["dmarc"].name == "_dmarc.placeholder.example"
     )
     error_message = "With mailSubdomain, DKIM and send.* sit under <mailSubdomain>.<apex>; DMARC stays on the apex."
   }
 }
 
-run "a_report_address_adds_rua_and_the_region_moves_the_mx" {
+run "a_report_address_adds_rua" {
   command = plan
 
   variables {
     hosts_file            = "../../../config/fixtures/hosts.placeholder.json"
     resend_dkim_value     = "p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC"
     dmarc_report_address  = "dmarc@placeholder.example"
-    resend_sending_region = "us-east-1"
   }
 
   assert {
-    condition = (
-      cloudflare_dns_record.email["dmarc"].content == "v=DMARC1; p=none; rua=mailto:dmarc@placeholder.example"
-      && cloudflare_dns_record.email["return_path_mx"].content == "feedback-smtp.us-east-1.amazonses.com"
-    )
-    error_message = "rua is added only with an address; the MX follows the sending region."
+    condition     = cloudflare_dns_record.email["dmarc"].content == "v=DMARC1; p=none; rua=mailto:dmarc@placeholder.example"
+    error_message = "rua is added only with an address (Forge's region codes cover eu-west-1 only)."
   }
 }
 
@@ -262,5 +259,28 @@ run "the_worker_forwards_to_a_run_app_host_in_another_region" {
   assert {
     condition     = one(google_secret_manager_secret.front_door_token[0].replication[0].user_managed[0].replicas[*].location) == "europe-west1"
     error_message = "The front-door token secret is replicated in the stack's own region (var.region), not a fixed one."
+  }
+}
+
+# MUT-1119 (ADR-433): the Tel Aviv stack. Cloud Run domain mappings don't exist in me-west1, and none is used: the
+# Worker proxies app.<apex> to the new service's run.app host, which is '-zf' like the old forwarder's and differs
+# only by its hash. The token secret lives beside the API, in the new project's region (DEPLOYMENT.md §6i C1).
+run "the_worker_forwards_to_the_me_west1_service_not_the_old_zf_host" {
+  command = plan
+
+  variables {
+    project_id = "mtb3a-production-il"
+    region     = "me-west1"
+    hosts_file = "../../../config/fixtures/hosts.me-west1.json"
+  }
+
+  assert {
+    condition     = one([for b in cloudflare_workers_script.front_door[0].bindings : b.text if b.name == "UPSTREAM_ORIGIN" && b.type == "plain_text"]) == "https://api-r8wn3qx6tb-zf.a.run.app"
+    error_message = "The Worker's UPSTREAM_ORIGIN is the new me-west1 service (legacy.portalUpstream), not the old '-zf' forwarder host."
+  }
+
+  assert {
+    condition     = one(google_secret_manager_secret.front_door_token[0].replication[0].user_managed[0].replicas[*].location) == "me-west1" && google_secret_manager_secret.front_door_token[0].project == "mtb3a-production-il"
+    error_message = "The front-door token secret is created in the Tel Aviv project, replicated in me-west1."
   }
 }

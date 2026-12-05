@@ -13,8 +13,9 @@ import { ErrorEnvelopeSchema, ScanStatusSchema } from '../schemas.js';
  */
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const Counts = z.object({ PENDING: z.number().int(), CLEAN: z.number().int(), INFECTED: z.number().int(), FAILED: z.number().int() });
-const ScanReportSchema = z.object({ attachments: Counts, expenseReceipts: Counts }).openapi('AdminAttachmentScanReport');
-const RescanRequestSchema = z.object({ kind: z.enum(['attachment', 'expense_receipt']), id: z.string().uuid() }).openapi('AdminAttachmentRescanRequest');
+// MUT-507: invoice-inbox items are the third kind.
+const ScanReportSchema = z.object({ attachments: Counts, expenseReceipts: Counts, incomeInvoices: Counts }).openapi('AdminAttachmentScanReport');
+const RescanRequestSchema = z.object({ kind: z.enum(['attachment', 'expense_receipt', 'income_invoice']), id: z.string().uuid() }).openapi('AdminAttachmentRescanRequest');
 const RescanResponseSchema = z.object({ rescanned: z.literal(true), scanStatus: ScanStatusSchema }).openapi('AdminAttachmentRescan');
 
 export function adminAttachmentScanRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {

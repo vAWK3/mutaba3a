@@ -296,7 +296,7 @@ export function ReceivablesPage({ search, setSearch }: { search: ReceivablesPage
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
   const redate = redateAffordancesFor(profile, writable);
   // MUT-424: every open entry sits one level in under Owed
-  const back = useBackTo('owed');
+  const back = useBackTo('income');
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); the empty state reuses it without.
   const openAdd = () => setSearch({ ...filters, newIncome: kinds.includes('owed') ? 'owed' : kinds[0] });
   const addButton = (header: boolean) =>

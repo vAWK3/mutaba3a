@@ -40,7 +40,7 @@ vi.mock('../../shell/AccountDrawers', () => ({ useAccountDrawers: () => ({ openB
 
 const PROFILE_A = '22222222-2222-4222-8222-222222222222';
 const state = (over: Partial<ReceiptEmail> = {}): ReceiptEmail => ({
-  address: 'receipts@mtb3a.com',
+  address: 'receipts@mtb3a.cloud',
   senders: [],
   maxSenders: 10,
   available: true,
@@ -105,7 +105,7 @@ describe('ReceiptEmailDrawer', () => {
     mocks.receiptEmail.mockResolvedValue(state({ senders: [sender({ isAccountEmail: true, email: 'nour@firm.ps' }), sender({ id: 'p', email: 'late@example.com', status: 'pending' })] }));
     mocks.arrivals.mockResolvedValue({ arrivals: [arrival(), arrival({ id: 'h', subject: 'Held one', outcome: 'held', releasesOn: '2027-01-01' })] });
     show();
-    expect(await screen.findByDisplayValue('receipts@mtb3a.com')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('receipts@mtb3a.cloud')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
     expect(screen.getByText('nour@firm.ps')).toBeInTheDocument();
     expect(screen.getByText('Account email')).toBeInTheDocument();
@@ -136,7 +136,7 @@ describe('ReceiptEmailDrawer', () => {
   it('MUT-1141: an accountant\'s client view has no account switch', async () => {
     mocks.receiptEmail.mockResolvedValue(state());
     show({ profileId: PROFILE_A });
-    await screen.findByDisplayValue('receipts@mtb3a.com');
+    await screen.findByDisplayValue('receipts@mtb3a.cloud');
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
@@ -144,7 +144,7 @@ describe('ReceiptEmailDrawer', () => {
     mocks.receiptEmail.mockResolvedValue(state({ available: false, month: { used: 0, cap: 0, resetsOn: '2027-01-01' } }));
     const { onClose } = show();
     expect(await screen.findByText('On paid plans')).toBeInTheDocument();
-    expect(screen.queryByDisplayValue('receipts@mtb3a.com')).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('receipts@mtb3a.cloud')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'See plans' }));
     expect(onClose).toHaveBeenCalled();
   });

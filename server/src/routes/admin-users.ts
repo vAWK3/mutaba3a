@@ -13,6 +13,9 @@ import { ApiError, ownedProfileConflict } from '../errors.js';
 import { featureActions, featureOf, type FeatureActionOptions } from '../operator/actions/features.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { MAX_PROFILE_OWNERS } from '../co-owners.js';
+import { businessCapFor } from '../billing/owner-cap.js';
+import { handoverRefusalError } from './owner-invites.js';
+import { MAX_OWNED_PROFILES } from './profiles.js';
 import { personalProfileFor, profileOwnerOf } from '../personal-profile.js';
 import type { Logger } from '../logger.js';
 import type { Mailer } from '../email/ports.js';
@@ -24,7 +27,11 @@ import { TOKEN_ACTOR, type ActionContext } from '../operator/actor.js';
 import { accountActions, accountAudit, mintSetupLink, setupLinkAuditMetadata, type AccountAuditAction } from '../operator/actions/accounts.js';
 import { ForeignKeyViolation, UniqueViolation } from '../repositories/memory.js';
 import { type AuditEventInput, type JsonObject, type LedgerStore, type Organization, type UserRecord } from '../repositories/ports.js';
+import { DISABLED_PUSH, type PushService } from '../push/service.js';
 import {
+  AdminHandoverRequestSchema,
+  AdminHandoverResponseSchema,
+  AdminPushTestResponseSchema,
   CreateUserRequestSchema,
   CreateUserResponseSchema,
   ErrorEnvelopeSchema,
@@ -75,6 +82,8 @@ export interface AdminUserOptions {
   mailer?: Mailer;
   /** MUT-1151 (ADR-420): the reset is an in-app alert and an incident record. Absent = neither. */
   alerts?: SecurityAlerts;
+  /** MUT-1251: the test push goes through the real service. Absent = push off (the route answers PUSH_DISABLED). */
+  push?: PushService;
 }
 
 const adminErrors = {
@@ -354,6 +363,49 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
 
   app.openapi(
     createRoute({
+      method: 'post',
+      path: '/admin/v1/organizations/{organizationId}/handover',
+      tags: ['Admin'],
+      summary: 'Hand a co-owned profile over to one of its co-owners, at once (MUT-834)',
+      description:
+        'The operator’s `users transfer-owner`: the co-owner becomes the main owner (billing follows them), the old main owner stays a co-owner, and any pending handover request ends. The same store primitive and refusals as a co-owner’s accept: 404 NOT_CO_OWNER (not a co-owner), 409 PROFILE_LIMIT, 409 PLAN_LIMIT (limit businesses), 409 NOT_CO_OWNABLE, 403 MANAGED_IN_MALAFAT. Audited `organization.owner_transferred` {fromUserId, toUserId, reason operator}. Not behind OWNER_INVITES: it replaces a manual change.',
+      security: [{ adminToken: [] }],
+      request: {
+        params: z.object({ organizationId: z.string().uuid().openapi({ param: { name: 'organizationId', in: 'path' } }) }),
+        body: { required: true, content: { 'application/json': { schema: AdminHandoverRequestSchema } } },
+      },
+      responses: {
+        200: { description: 'Handed over', content: { 'application/json': { schema: AdminHandoverResponseSchema } } },
+        403: { description: 'READ_ONLY_PROFILE, details.reason MANAGED_IN_MALAFAT', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        404: notFound,
+        409: { description: 'CONFLICT (details.reason PROFILE_LIMIT or NOT_CO_OWNABLE) or PLAN_LIMIT', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...adminErrors,
+      },
+    }),
+    async (c) => {
+      const { organizationId } = c.req.valid('param');
+      const { toUserId } = c.req.valid('json');
+      const now = c.get('now')();
+      await mustGetUser(toUserId);
+      const cap = await businessCapFor(store, toUserId, now);
+      const result = await store.memberships.handOver({
+        organizationId,
+        fromUserId: null,
+        toUserId,
+        maxOwnedProfiles: c.get('maxOwnedProfiles') ?? MAX_OWNED_PROFILES,
+        businessCap: cap?.cap ?? null,
+        reason: 'operator',
+        at: now,
+        actor: { actorType: 'ADMIN', actorId: null, requestId: c.get('requestId') },
+      });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Organization not found');
+      if (result.kind !== 'handed_over') throw handoverRefusalError(result, cap ? { plan: cap.plan, canUpgrade: false } : null);
+      return c.json({ organizationId, fromUserId: result.fromUserId, toUserId }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
       method: 'delete',
       path: '/admin/v1/users/{userId}/memberships/{organizationId}',
       tags: ['Admin'],
@@ -492,6 +544,42 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
     if (!result) throw new ApiError('NOT_FOUND', 'User not found');
     return { userId: user.id, operator: result.user.operatorAt !== null, operatorAt: result.user.operatorAt?.toISOString() ?? null, changed: result.changed };
   }
+
+  // ---- MUT-1251: a test push to a person's phones, for `npm run push:test` ------------------------------------------
+
+  const push = options.push ?? DISABLED_PUSH;
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/admin/v1/users/{userId}/push-test',
+      tags: ['Admin'],
+      summary: 'Send one test push to every phone of a person, whatever their role, and answer per phone (MUT-1251)',
+      description:
+        'The operator’s `push:test`: kind `test` («إشعار تجريبي» / “Test notification” / «התראת בדיקה», title MTB3A / متابعة) through the real PushService to every ' +
+        'device whose session is live. Each phone answers `sent`, `failed` with FCM’s error code, or `token_gone` (its row is deleted). Never a token. ' +
+        '404 NOT_FOUND details.reason NO_PUSH_DEVICE when no phone is registered; 409 CONFLICT details.reason PUSH_DISABLED when the server has no FCM_PROJECT_ID. ' +
+        'Audited `user.push_tested` {sent, failed, removed} on every profile the person belongs to. No analytics.',
+      security: [{ adminToken: [] }],
+      request: { params: UserIdParam },
+      responses: {
+        200: { description: 'Sent; one row per phone', content: { 'application/json': { schema: AdminPushTestResponseSchema } } },
+        404: { description: 'Unknown user, or NOT_FOUND details.reason NO_PUSH_DEVICE (no phone registered)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        409: { description: 'CONFLICT details.reason PUSH_DISABLED: push is off on this server (no FCM_PROJECT_ID)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...adminErrors,
+      },
+    }),
+    async (c) => {
+      const user = await mustGetUser(c.req.valid('param').userId);
+      if (!push.enabled) throw new ApiError('CONFLICT', 'Push is off on this server (FCM_PROJECT_ID is not set)', { reason: 'PUSH_DISABLED' });
+      const devices = await push.sendTest(user.id, c.get('now')());
+      if (devices.length === 0) throw new ApiError('NOT_FOUND', 'No phone registered', { reason: 'NO_PUSH_DEVICE' });
+      const count = (result: (typeof devices)[number]['result']) => devices.filter((d) => d.result === result).length;
+      const totals = { sent: count('sent'), failed: count('failed'), removed: count('token_gone') };
+      await audit(c, await memberOrganizations(user.id), user.id, 'user.push_tested', totals);
+      return c.json({ userId: user.id, ...totals, devices }, 200);
+    },
+  );
 
   // ---- MUT-762 (accountant channel): the operator console's approval to create customers, for the CLI -----------------
 

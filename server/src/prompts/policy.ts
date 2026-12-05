@@ -10,7 +10,7 @@
 
 export type PromptScope = 'user' | 'profile';
 
-export const PROMPT_ANSWERS = ['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off'] as const;
+export const PROMPT_ANSWERS = ['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored'] as const;
 export type PromptAnswer = (typeof PROMPT_ANSWERS)[number];
 
 export interface PromptPolicy {
@@ -23,16 +23,21 @@ export interface PromptPolicy {
   answers: readonly PromptAnswer[];
   /** Answers that end the ask for good. */
   stops: readonly PromptAnswer[];
+  /**
+   * MUT-609: `ignored` spends one of `maxShows` and hides it `hideDays`, like `later` (the invite-your-accountant offer:
+   * three offers ever, however each ended). Absent = the generic rule (3-day hide, no show spent, a second one stops).
+   */
+  ignoredSpendsShow?: boolean;
 }
 
-export const REMINDER_KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed'] as const;
+export const REMINDER_KINDS = ['period', 'receipts', 'bankTexts', 'quietDays', 'owed', 'streak'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 const FIXED: Readonly<Record<string, PromptPolicy>> = {
   /** Profile: "How often does your accountant want your records?" Later 30 days, at most 3 (plan TD-4). */
   rhythm: { scope: 'profile', hideDays: 30, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
   /** Profile: the invite-your-accountant offer. 3 offers ever; "I don't have an accountant" (stop) ends it (MUT-603 AC). */
-  inviteAccountant: { scope: 'profile', hideDays: 30, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
+  inviteAccountant: { scope: 'profile', hideDays: 30, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'], ignoredSpendsShow: true },
   /** Person: the in-app ask before the system notification dialog. Not now 14 days, at most 3 (Basel, 2026-12-02). */
   notifications: { scope: 'user', hideDays: 14, maxShows: 3, answers: ['later', 'accept', 'stop'], stops: ['accept', 'stop'] },
   /** Person: the daily check-in offer (MUT-1002). Not now 14 days, at most 3, then Settings only. */
@@ -72,6 +77,14 @@ export interface PromptView extends PromptState {
 }
 
 const DAY_MS = 86_400_000;
+/**
+ * MUT-1224 (plan §1.8, Basel 2026-12-04): `ignored` = the save moment closed without the card being touched. Any key
+ * takes it, whatever its policy: the first hides it IGNORED_HIDE_DAYS without spending one of `maxShows`; a second
+ * (when it showed again) acts as a stop.
+ */
+export const IGNORED_HIDE_DAYS = 3;
+/** Whether a key takes `answer`: its policy's answers, plus `ignored` for every key. */
+export const takesAnswer = (policy: PromptPolicy, answer: PromptAnswer): boolean => answer === 'ignored' || policy.answers.includes(answer);
 const EMPTY: PromptState = { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null };
 
 function record(stored: unknown): Record<string, unknown> {
@@ -110,13 +123,21 @@ export type ApplyResult = { kind: 'ok'; stored: Record<string, unknown>; state: 
  * second device answering the same offer) changes nothing, except the back-off line, which records every answer.
  */
 export function applyPromptAnswer(stored: unknown, key: string, policy: PromptPolicy, answer: PromptAnswer, at: Date): ApplyResult {
-  if (!policy.answers.includes(answer)) return { kind: 'invalid_answer' };
+  if (!takesAnswer(policy, answer)) return { kind: 'invalid_answer' };
   const all = { ...record(stored) };
   const current = key in all ? resolvePrompt(all, key) : EMPTY;
   if (policy.maxShows !== null && !promptView(current, policy, at).due) return { kind: 'ok', stored: all, state: current };
+  if (answer === 'ignored' && !policy.ignoredSpendsShow) {
+    const second = current.lastAnswer === 'ignored';
+    const ignored: PromptState = second
+      ? { timesShown: current.timesShown + 1, hiddenUntil: null, lastAnswer: 'ignored', stoppedAt: at.toISOString() }
+      : { timesShown: current.timesShown, hiddenUntil: new Date(at.getTime() + IGNORED_HIDE_DAYS * DAY_MS).toISOString(), lastAnswer: 'ignored', stoppedAt: current.stoppedAt };
+    all[key] = ignored;
+    return { kind: 'ok', stored: all, state: ignored };
+  }
   const next: PromptState = {
     timesShown: current.timesShown + 1,
-    hiddenUntil: answer === 'later' && policy.hideDays > 0 ? new Date(at.getTime() + policy.hideDays * DAY_MS).toISOString() : null,
+    hiddenUntil: (answer === 'later' || answer === 'ignored') && policy.hideDays > 0 ? new Date(at.getTime() + policy.hideDays * DAY_MS).toISOString() : null,
     lastAnswer: answer,
     stoppedAt: policy.stops.includes(answer) ? at.toISOString() : null,
   };

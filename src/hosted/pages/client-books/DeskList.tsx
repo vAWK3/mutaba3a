@@ -1,9 +1,11 @@
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { monthCount, monthName } from '../employees/employeeRules';
 import type { AccountantClientWithStats } from '../../api/client';
 import { ViaLinkBadge } from './DeskBadge';
 import { DeskPill } from './DeskCells';
+import { useTp } from '../../../lib/i18n/plural';
 import { useCountsLine } from './useCountsLine';
 import { edgeOf, pillOf, type DeskRow } from './deskRules';
 import type { ClientVat } from './vatPeriodRules';
@@ -20,13 +22,15 @@ interface DeskListProps {
   now: Date;
   label: string;
   onContact: (row: DeskRow) => void;
+  /** MUT-996: the month's payslip counts by client profile, where payroll is on and some client has an employee. */
+  payslips?: { month: string; by: ReadonlyMap<string, { active: number; withPayslip: number }> } | null;
 }
 
-export function DeskList({ rows, vatBy, now, label, onContact }: DeskListProps) {
+export function DeskList({ rows, vatBy, now, label, onContact, payslips }: DeskListProps) {
   return (
     <ul className="hp-desk-list" aria-label={label}>
       {rows.map((row) => (
-        <DeskListRow key={row.key} row={row} item={row.client ? vatBy?.get(row.client.profileId) : undefined} now={now} onContact={onContact} />
+        <DeskListRow key={row.key} row={row} item={row.client ? vatBy?.get(row.client.profileId) : undefined} now={now} onContact={onContact} payslips={payslips ?? null} />
       ))}
     </ul>
   );
@@ -34,11 +38,14 @@ export function DeskList({ rows, vatBy, now, label, onContact }: DeskListProps) 
 
 const needsPlan = (client: AccountantClientWithStats | null) => (client as { needsPlan?: boolean } | null)?.needsPlan === true;
 
-function DeskListRow({ row, item, now, onContact }: { row: DeskRow; item: ClientVat | undefined; now: Date; onContact: (row: DeskRow) => void }) {
-  const { t } = useLanguage();
+function DeskListRow({ row, item, now, onContact, payslips }: { row: DeskRow; item: ClientVat | undefined; now: Date; onContact: (row: DeskRow) => void; payslips: DeskListProps['payslips'] }) {
+  const { t, language } = useLanguage();
+  const slips = payslips && row.client && row.state !== 'ended' ? monthCount(payslips.by.get(row.client.profileId)) : null;
   const edge = edgeOf(row, item, now);
   const pill = pillOf(item, now);
+  const tp = useTp();
   const counts = useCountsLine(row.client);
+  const overdueBills = row.state === 'ended' ? 0 : (row.client?.overdueBills ?? 0);
   const cantClaim = row.client?.receiptsCantClaim ?? 0;
   const openable = row.client && row.state !== 'ended' && !needsPlan(row.client);
   return (
@@ -57,6 +64,10 @@ function DeskListRow({ row, item, now, onContact }: { row: DeskRow; item: Client
             {counts}
             {cantClaim > 0 && <span className="hp-desk-cant"> · {t('hosted.desk.cantClaim', { count: cantClaim })}</span>}
           </div>
+        )}
+        {overdueBills > 0 && <div className="hp-desk-cant hp-desk-list-sub">{tp('hosted.desk.overdueBills', overdueBills)}</div>}
+        {slips && payslips && (
+          <div className="hp-muted hp-desk-list-sub">{t('hosted.desk.payslipsLine', { month: monthName(payslips.month, language), n: String(slips.done), total: String(slips.of) })}</div>
         )}
       </div>
       <DeskPill pill={pill} />

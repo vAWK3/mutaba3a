@@ -4,7 +4,7 @@ import type { GmailConfirmationRecord, ReceiptEmailSenderRecord } from '../repos
 /**
  * MUT-1088 (epic MUT-1067, spike MUT-1068 §4.5): Gmail's forwarding confirmation, kept for the person who asked.
  *
- * Gmail mails its "confirm forwarding" request to receipts@mtb3a.com. When the requester is a verified sender, the
+ * Gmail mails its "confirm forwarding" request to receipts@mtb3a.cloud. When the requester is a verified sender, the
  * code and the link are sealed (AES-256-GCM through TokenBox, its own HKDF context) and kept 7 days, Google's own
  * window; GET /v1/receipt-email lists them to their owner only, and one notice (no link, no code) goes to the account
  * email. The server never opens the link: the person confirms it themselves.

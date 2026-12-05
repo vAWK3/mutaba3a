@@ -1,5 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
+import { pilotEndBody } from './pilot-end-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
@@ -717,6 +718,56 @@ const ownerInviteAccepted: Copy<'owner-invite-accepted'> = {
   }),
 };
 
+/** MUT-834 (Q2 = B): the main owner asks a co-owner to take the profile over (ux.md §8: subject, one line, one button). */
+const ownerHandover: Copy<'owner-handover'> = {
+  ar: ({ name, profileName, link, expiresOn }) => ({
+    subject: `يطلب ${name} نقل ملكية «${profileName}» إليك`,
+    preheader: `تنتقل الفوترة إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`,
+    headline: `يطلب ${name} نقل ملكية «${profileName}» إليك`,
+    intro: [[`تنتقل الفوترة إليك. ينتهي الطلب في ${mailDay(expiresOn, 'ar')}.`]],
+    action: { label: 'فتح الطلب', href: link },
+  }),
+  en: ({ name, profileName, link, expiresOn }) => ({
+    subject: `${name} asks you to take over ${profileName}`,
+    preheader: `Billing moves to you. The request ends ${mailDay(expiresOn, 'en')}.`,
+    headline: `${name} asks you to take over ${profileName}`,
+    intro: [[`Billing moves to you. The request ends ${mailDay(expiresOn, 'en')}.`]],
+    action: { label: 'Open the request', href: link },
+  }),
+  he: ({ name, profileName, link, expiresOn }) => ({
+    subject: `${name} מבקשים להעביר אליך את הבעלות על ${profileName}`,
+    preheader: `החיוב יועבר אליך. הבקשה בתוקף עד ${mailDay(expiresOn, 'he')}.`,
+    headline: `${name} מבקשים להעביר אליך את הבעלות על ${profileName}`,
+    intro: [[`החיוב יועבר אליך. הבקשה בתוקף עד ${mailDay(expiresOn, 'he')}.`]],
+    action: { label: 'פתיחת הבקשה', href: link },
+  }),
+};
+
+/** MUT-834: to the old main owner once the handover takes effect (ux.md §8: a subject and a button, no line). */
+const ownerHandedOver: Copy<'owner-handed-over'> = {
+  ar: ({ name, profileName, link }) => ({
+    subject: `أصبح ${name} المالك الرئيسي لـ «${profileName}»`,
+    preheader: `أصبح ${name} المالك الرئيسي لـ «${profileName}»`,
+    headline: `أصبح ${name} المالك الرئيسي لـ «${profileName}»`,
+    intro: [],
+    action: { label: `فتح «${profileName}»`, href: link },
+  }),
+  en: ({ name, profileName, link }) => ({
+    subject: `${name} is now the main owner of ${profileName}`,
+    preheader: `${name} is now the main owner of ${profileName}`,
+    headline: `${name} is now the main owner of ${profileName}`,
+    intro: [],
+    action: { label: `Open ${profileName}`, href: link },
+  }),
+  he: ({ name, profileName, link }) => ({
+    subject: `${name} הם עכשיו הבעלים הראשיים של ${profileName}`,
+    preheader: `${name} הם עכשיו הבעלים הראשיים של ${profileName}`,
+    headline: `${name} הם עכשיו הבעלים הראשיים של ${profileName}`,
+    intro: [],
+    action: { label: `פתיחת ${profileName}`, href: link },
+  }),
+};
+
 /**
  * MUT-613 (epic MUT-601, ADR-384): the accountant hears once a day, per period, that an owner sent it. Deck: `mailPrefs.ready.*`
  * (MUT-602). The profile name and the period, two counts in a panel, one link to the client's books (its downloads are there).
@@ -758,10 +809,10 @@ const periodReady: Copy<'period-ready'> = {
   he: ({ profileName, period, expenses, withReceipt, link, offLink }) => {
     const label = vatPeriodLabel(period, 'he');
     return {
-      subject: `${profileName} שלח את ${label}`,
+      subject: `התקופה ${label} התקבלה מ-${profileName}`,
       preheader: 'ניתן לפתוח אותה או להוריד את דוח האקסל והקבלות.',
-      headline: `${profileName} שלח את ${label}`,
-      intro: [[`${profileName} שלח את ${label}, והיא מוכנה לעיון.`]],
+      headline: `התקופה ${label} התקבלה מ-${profileName}`,
+      intro: [[`התקופה ${label} התקבלה מ-${profileName}, והיא מוכנה לעיון.`]],
       details: [
         { label: 'הוצאות', value: String(expenses) },
         { label: 'עם קבלה', value: String(withReceipt) },
@@ -1278,6 +1329,12 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
  */
 /** Communications Law s.30A: an advertisement's subject opens with this word (Hebrew, whatever the mail's language). */
 export const ADVERTISEMENT_LABEL = 'פרסומת';
+/** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message; the come-back offer and the product news share it. */
+export const ADVERTISER_SENDER: Record<UserLocale, string> = {
+  en: 'Sent by Narabnd Studio Ltd, Az-Zahra St. 18, Jerusalem, Israel. Contact: info@mtb3a.com.',
+  ar: 'أرسلتها Narabnd Studio Ltd (نارابند ستوديو م.ض.)، شارع الزهراء 18، القدس، إسرائيل. للتواصل: info@mtb3a.com.',
+  he: 'נשלח על ידי Narabnd Studio Ltd, רחוב א-זהרה 18, ירושלים, ישראל. ליצירת קשר: info@mtb3a.com.',
+};
 const comebackOffer: Copy<'comeback-offer'> = {
   en: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
     const money = (amount: number) => formatMinor(amount, currency);
@@ -1302,7 +1359,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['This offer is one time only.']],
       // ADR-279: a promotional mail always offers its way out
       optOut: { text: "Don't want offers from MTB3A?", label: 'Unsubscribe.', href: offLink, after: 'Emails about your account still reach you.' },
-      sender: 'Sent by Narabnd Studio Ltd, Az-Zahra St. 18, Jerusalem, Israel. Contact: info@mtb3a.com.',
+      sender: ADVERTISER_SENDER.en,
     };
   },
   ar: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1327,7 +1384,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       action: { label: 'عُد إلى متابعة', href: subscribeLink },
       outro: [['هذا العرض مرة واحدة فقط.']],
       optOut: { text: 'لا تريد عروضًا من متابعة؟', label: 'ألغِ الاشتراك.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
-      sender: 'أرسلتها Narabnd Studio Ltd (نارابند ستوديو م.ض.)، شارع الزهراء 18، القدس، إسرائيل. للتواصل: info@mtb3a.com.',
+      sender: ADVERTISER_SENDER.ar,
     };
   },
   he: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1351,7 +1408,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       action: { label: 'חזרה ל-MTB3A', href: subscribeLink },
       outro: [['ההצעה חד-פעמית בלבד.']],
       optOut: { text: 'להפסיק לקבל הצעות מ-MTB3A?', label: 'ביטול הרישום.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
-      sender: 'נשלח על ידי Narabnd Studio Ltd, רחוב א-זהרה 18, ירושלים, ישראל. ליצירת קשר: info@mtb3a.com.',
+      sender: ADVERTISER_SENDER.he,
     };
   },
 };
@@ -1950,6 +2007,59 @@ const accountantMessage: Copy<'accountant-message'> = {
   }),
 };
 
+/**
+ * MUT-1212 (ADR-433): the one notice before the me-west1 move: the day and the window, and where the data is kept
+ * afterwards. A date and times, never a money date (the ADR-159 §5 exception, like account-closing's day).
+ * DRAFT: Basel approves the wording (MUT-1212 AC7); until then MOVE_NOTICE_APPROVED is false and the operator command
+ * (npm run move:notice) refuses to send.
+ */
+export const MOVE_NOTICE_APPROVED = false;
+const moveNotice: Copy<'move-notice'> = {
+  en: ({ day, from, to }) => ({
+    subject: `MTB3A will be unavailable on ${mailDay(day, 'en')}, ${from}–${to}`,
+    preheader: 'Jerusalem time. Your data moves to Tel Aviv.',
+    headline: `Unavailable on ${mailDay(day, 'en')}`,
+    intro: [[`MTB3A will be unavailable on ${mailDay(day, 'en')} from ${from} to ${to}, Jerusalem time.`], ['From then on, your data is kept in Tel Aviv.']],
+  }),
+  ar: ({ day, from, to }) => ({
+    subject: `متابعة غير متاحة يوم ${mailDay(day, 'ar')} من ${from} حتى ${to}`,
+    preheader: 'بتوقيت القدس. تنتقل بياناتك إلى تل أبيب.',
+    headline: `غير متاحة يوم ${mailDay(day, 'ar')}`,
+    intro: [[`لن تكون متابعة متاحة يوم ${mailDay(day, 'ar')} من الساعة ${from} حتى الساعة ${to} بتوقيت القدس.`], ['بعد ذلك تُحفظ بياناتك في تل أبيب.']],
+  }),
+  he: ({ day, from, to }) => ({
+    subject: `MTB3A לא תהיה זמינה ב־${mailDay(day, 'he')} בין ${from} ל־${to}`,
+    preheader: 'שעון ישראל. הנתונים שלכם עוברים לתל אביב.',
+    headline: `לא זמינה ב־${mailDay(day, 'he')}`,
+    intro: [[`MTB3A לא תהיה זמינה ב־${mailDay(day, 'he')} בין ${from} ל־${to}, שעון ישראל.`], ['מאותו רגע הנתונים שלכם נשמרים בתל אביב.']],
+  }),
+};
+
+/**
+ * MUT-1233 (epic MUT-1222): the monthly product news. The words are the operator's (approved per month in Operator › Product news);
+ * the frame's own are here: the default headline, the opt-out and the advertiser's details. An advertisement (s.30A): the subject
+ * opens with «פרסומת», the sender is named and the Unsubscribe link is the same as the come-back offer's. No tracking, no button.
+ */
+const PRODUCT_NEWS_WORDS: Record<UserLocale, { title: string; optOut: { text: string; label: string; after: string } }> = {
+  en: { title: 'What’s new in MTB3A', optOut: { text: "Don't want product news from MTB3A?", label: 'Unsubscribe.', after: 'Emails about your account still reach you.' } },
+  ar: { title: 'جديد متابعة', optOut: { text: 'لا تريد أخبار المنتج من متابعة؟', label: 'ألغِ الاشتراك.', after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' } },
+  he: { title: 'מה חדש ב-MTB3A', optOut: { text: 'להפסיק לקבל חדשות מוצר מ-MTB3A?', label: 'ביטול הרישום.', after: 'הודעות על החשבון ממשיכות להישלח.' } },
+};
+const NEWS_PREHEADER_MAX = 110;
+function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale): CustomerMailBody {
+  const words = PRODUCT_NEWS_WORDS[locale];
+  const first = vars.paragraphs[0]?.map((part) => (typeof part === 'string' ? part : part.ltr)).join('') ?? '';
+  return {
+    subject: `${ADVERTISEMENT_LABEL}: ${vars.subject} · ${monthName(vars.month, locale, true)}`,
+    preheader: first.length > NEWS_PREHEADER_MAX ? `${first.slice(0, NEWS_PREHEADER_MAX - 1).trimEnd()}…` : first || vars.subject,
+    headline: vars.headline ?? words.title,
+    intro: vars.paragraphs.length > 0 ? vars.paragraphs : [[vars.subject]],
+    optOut: { text: words.optOut.text, label: words.optOut.label, href: vars.offLink, after: words.optOut.after },
+    sender: ADVERTISER_SENDER[locale],
+  };
+}
+const productNews: Copy<'product-news'> = { en: (v) => productNewsBody(v, 'en'), ar: (v) => productNewsBody(v, 'ar'), he: (v) => productNewsBody(v, 'he') };
+
 export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'finish-signup': finishSignup,
   'account-exists': accountExists,
@@ -1973,6 +2083,8 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'firm-invite': firmInvite,
   'owner-invite': ownerInvite,
   'owner-invite-accepted': ownerInviteAccepted,
+  'owner-handover': ownerHandover,
+  'owner-handed-over': ownerHandedOver,
   'sign-in-code': signInCode,
   'two-factor-code': twoFactorCode,
   'two-factor-changed': twoFactorChanged,
@@ -1994,4 +2106,13 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'receipt-email-no-plan': receiptEmailNoPlan,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
+  // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).
+  'pilot-end-d30': { en: (v) => pilotEndBody('d30', v, 'en'), ar: (v) => pilotEndBody('d30', v, 'ar'), he: (v) => pilotEndBody('d30', v, 'he') },
+  'pilot-end-d14': { en: (v) => pilotEndBody('d14', v, 'en'), ar: (v) => pilotEndBody('d14', v, 'ar'), he: (v) => pilotEndBody('d14', v, 'he') },
+  'pilot-end-d7': { en: (v) => pilotEndBody('d7', v, 'en'), ar: (v) => pilotEndBody('d7', v, 'ar'), he: (v) => pilotEndBody('d7', v, 'he') },
+  'pilot-end-d1': { en: (v) => pilotEndBody('d1', v, 'en'), ar: (v) => pilotEndBody('d1', v, 'ar'), he: (v) => pilotEndBody('d1', v, 'he') },
+  'pilot-end-end': { en: (v) => pilotEndBody('end', v, 'en'), ar: (v) => pilotEndBody('end', v, 'ar'), he: (v) => pilotEndBody('end', v, 'he') },
+  'pilot-end-grace-over': { en: (v) => pilotEndBody('grace-over', v, 'en'), ar: (v) => pilotEndBody('grace-over', v, 'ar'), he: (v) => pilotEndBody('grace-over', v, 'he') },
+  'move-notice': moveNotice,
+  'product-news': productNews,
 };

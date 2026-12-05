@@ -23,7 +23,7 @@ const book = (profileId: string, name: string, over: Partial<AccountantClientWit
   ({
     profileId, name, ownerName: `${name} Owner`, sharedSince: '2026-11-01T09:00:00.000Z', profileType: 'business', status: 'active', endedReason: null, endedAt: null,
     entriesThisMonth: 3, lastActivityAt: null, ownerEmail: `${name.toLowerCase().replace(/\W/g, '')}@example.ps`, ownerPhone: null, contactPhone: null, lastFiled: null,
-    invoicesSince: 0, receiptsSince: 0, receiptsCantClaim: 0, ...over,
+    invoicesSince: 0, receiptsSince: 0, receiptsCantClaim: 0, overdueBills: 0, ...over,
   }) as AccountantClientWithStats;
 const view = (state: Schemas['VatPeriodState'], due: string | null, kind: Schemas['VatPeriodKind'] = 'BIMONTHLY'): Schemas['VatPeriodView'] => ({
   periodKey: '2026-B5', kind, year: 2026, firstMonth: 9, lastMonth: 10, startDate: '2026-09-01', endDate: '2026-10-31', due, state, note: null, announcedAt: '2026-11-01T06:00:00.000Z', doneAt: null,
@@ -33,8 +33,8 @@ const item = (profileId: string, period: Schemas['VatPeriodView'] | null): Item 
 
 const CLIENTS = [
   book(FILED, 'Filed Co', { lastFiled: { periodKey: '2026-B4', kind: 'BIMONTHLY', year: 2026, firstMonth: 7, lastMonth: 8, endDate: '2026-08-31' }, invoicesSince: 2, receiptsSince: 5 }),
-  book(SENT, 'Sent Co', { invoicesSince: 1, receiptsSince: 2 }),
-  book(SOON, 'Soon Co', { invoicesSince: 3, receiptsSince: 14, receiptsCantClaim: 2, contactPhone: '+972 50 765 4321' }),
+  book(SENT, 'Sent Co', { invoicesSince: 1, receiptsSince: 2, overdueBills: 1 }),
+  book(SOON, 'Soon Co', { invoicesSince: 3, receiptsSince: 14, receiptsCantClaim: 2, overdueBills: 2, contactPhone: '+972 50 765 4321' }),
   book(LATE, 'Late Co', { invoicesSince: 9, receiptsSince: 23, ownerPhone: '+972 52 111 2222' }),
   book(YEAR, 'Annual Co', { invoicesSince: 0, receiptsSince: 6 }),
 ];
@@ -97,6 +97,10 @@ describe('the desk table (desk v2)', () => {
     expect(soon).toHaveTextContent('14');
     expect(soon).toHaveTextContent("2 can't claim");
     expect(rowOf(table, 'Late Co')).not.toHaveTextContent("can't claim");
+    // MUT-1197: the overdue bills count shows above zero only
+    expect(soon).toHaveTextContent('2 overdue bills');
+    expect(rowOf(table, 'Sent Co')).toHaveTextContent('1 overdue bill');
+    expect(rowOf(table, 'Late Co')).not.toHaveTextContent('overdue bill');
     expect(rowOf(table, 'Filed Co')).toHaveTextContent('Jul – Aug 2026');
     expect(rowOf(table, 'Late Co')).toHaveTextContent('None yet');
   });
@@ -183,6 +187,8 @@ describe('the phone width', () => {
     expect(items[0]).toHaveTextContent('9 invoices · 23 receipts');
     expect(items[0]).toHaveTextContent('Late 5d');
     expect(items[1]).toHaveTextContent("2 can't claim");
+    expect(items[1]).toHaveTextContent('2 overdue bills');
+    expect(items[0]).not.toHaveTextContent('overdue bill');
     expect(items[1]).toHaveTextContent('Due in 3d');
     expect(items[4]).toHaveTextContent('Filed');
     expect(screen.queryByRole('table', { name: 'Client books' })).toBeNull();

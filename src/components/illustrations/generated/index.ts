@@ -12,6 +12,10 @@ import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
 import { ClaimedSpotScene } from './ClaimedSpotScene';
 import { ClientBooksEmptyScene } from './ClientBooksEmptyScene';
 import { CodeLockedScene } from './CodeLockedScene';
+import { ConsentNever52RtlScene } from './ConsentNever52RtlScene';
+import { ConsentNever52Scene } from './ConsentNever52Scene';
+import { ConsentUsagePortalDrawerRtlScene } from './ConsentUsagePortalDrawerRtlScene';
+import { ConsentUsagePortalDrawerScene } from './ConsentUsagePortalDrawerScene';
 import { DeskAllClearScene } from './DeskAllClearScene';
 import { DestructiveConfirmationScene } from './DestructiveConfirmationScene';
 import { EmailInRtlScene } from './EmailInRtlScene';
@@ -114,6 +118,8 @@ import { MilestonePersonalScene } from './MilestonePersonalScene';
 import { MoreNeededRtlScene } from './MoreNeededRtlScene';
 import { MoreNeededScene } from './MoreNeededScene';
 import { OnboardingScene } from './OnboardingScene';
+import { OwnerInviteRtlScene } from './OwnerInviteRtlScene';
+import { OwnerInviteScene } from './OwnerInviteScene';
 import { PartnerEmptyRtlScene } from './PartnerEmptyRtlScene';
 import { PartnerEmptyScene } from './PartnerEmptyScene';
 import { PeriodConfirmedScene } from './PeriodConfirmedScene';
@@ -133,6 +139,8 @@ import { PrivateReviewScene } from './PrivateReviewScene';
 import { PrivateSavedScene } from './PrivateSavedScene';
 import { ReceiptsSentRtlScene } from './ReceiptsSentRtlScene';
 import { ReceiptsSentScene } from './ReceiptsSentScene';
+import { SaveExpenseScene } from './SaveExpenseScene';
+import { SaveIncomeScene } from './SaveIncomeScene';
 import { ShareEndedScene } from './ShareEndedScene';
 import { SharedBooksScene } from './SharedBooksScene';
 import { SignupScan1Scene } from './SignupScan1Scene';
@@ -148,6 +156,10 @@ import { StatementLayoutClientRtlScene } from './StatementLayoutClientRtlScene';
 import { StatementLayoutClientSelectedRtlScene } from './StatementLayoutClientSelectedRtlScene';
 import { StatementLayoutClientSelectedScene } from './StatementLayoutClientSelectedScene';
 import { StatementLayoutClientScene } from './StatementLayoutClientScene';
+import { TipInviteAccountantRtlScene } from './TipInviteAccountantRtlScene';
+import { TipInviteAccountantScene } from './TipInviteAccountantScene';
+import { TipScanRtlScene } from './TipScanRtlScene';
+import { TipScanScene } from './TipScanScene';
 
 export const SCENE_ART = {
   'accountant-empty': AccountantEmptyScene,
@@ -163,6 +175,10 @@ export const SCENE_ART = {
   'claimed-spot': ClaimedSpotScene,
   'client-books-empty': ClientBooksEmptyScene,
   'code-locked': CodeLockedScene,
+  'consent-never-52-rtl': ConsentNever52RtlScene,
+  'consent-never-52': ConsentNever52Scene,
+  'consent-usage-portal-drawer-rtl': ConsentUsagePortalDrawerRtlScene,
+  'consent-usage-portal-drawer': ConsentUsagePortalDrawerScene,
   'desk-all-clear': DeskAllClearScene,
   'destructive-confirmation': DestructiveConfirmationScene,
   'email-in-rtl': EmailInRtlScene,
@@ -265,6 +281,8 @@ export const SCENE_ART = {
   'more-needed-rtl': MoreNeededRtlScene,
   'more-needed': MoreNeededScene,
   onboarding: OnboardingScene,
+  'owner-invite-rtl': OwnerInviteRtlScene,
+  'owner-invite': OwnerInviteScene,
   'partner-empty-rtl': PartnerEmptyRtlScene,
   'partner-empty': PartnerEmptyScene,
   'period-confirmed': PeriodConfirmedScene,
@@ -284,6 +302,8 @@ export const SCENE_ART = {
   'private-saved': PrivateSavedScene,
   'receipts-sent-rtl': ReceiptsSentRtlScene,
   'receipts-sent': ReceiptsSentScene,
+  'save-expense': SaveExpenseScene,
+  'save-income': SaveIncomeScene,
   'share-ended': ShareEndedScene,
   'shared-books': SharedBooksScene,
   'signup-scan-1': SignupScan1Scene,
@@ -299,6 +319,10 @@ export const SCENE_ART = {
   'statement-layout-client-selected-rtl': StatementLayoutClientSelectedRtlScene,
   'statement-layout-client-selected': StatementLayoutClientSelectedScene,
   'statement-layout-client': StatementLayoutClientScene,
+  'tip-invite-accountant-rtl': TipInviteAccountantRtlScene,
+  'tip-invite-accountant': TipInviteAccountantScene,
+  'tip-scan-rtl': TipScanRtlScene,
+  'tip-scan': TipScanScene,
 } as const;
 
 export type SceneArtName = keyof typeof SCENE_ART;

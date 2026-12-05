@@ -268,6 +268,9 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     accountantNotices: { on: mailWanted(user.mailPrefs, 'accountantNotices') },
     periodNotices: { on: mailWanted(user.mailPrefs, 'periodNotices') },
     dailyCheckin: { on: mailWanted(user.mailPrefs, 'dailyCheckin') },
+    pilotEnd: { on: mailWanted(user.mailPrefs, 'pilotEnd') },
+    // MUT-1233: the monthly product-news email's own switch (default on).
+    productNews: { on: mailWanted(user.mailPrefs, 'productNews') },
   });
 
   app.openapi(
@@ -276,7 +279,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       path: '/v1/me/mail-prefs',
       tags: ['Sessions'],
       summary: 'Which reminder mail categories reach you (MUT-615)',
-      description: 'Since 1.248.0. Accountant notices, period notices and the daily check-in mail; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.',
+      description: 'Since 1.248.0. Accountant notices, period notices, the daily check-in mail, the pilot-end series and (MUT-1233) the monthly product news; each `on` unless you turned it off. The monthly summary keeps `/v1/me/monthly-summary-mail`; account, security and billing mail have no switch. Person-level: no X-Mutaba3a-Profile.',
       security: SESSION,
       responses: {
         200: { description: 'The categories', content: { 'application/json': { schema: MailPrefsSchema } } },

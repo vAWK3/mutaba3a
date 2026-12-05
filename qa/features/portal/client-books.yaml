@@ -99,6 +99,16 @@ features:
       - The browser lands on the client book again, not on a JSON error
       - The Download panel is open and the report's line says "Downloads aren't available right now.", as an alert
       - The address carries no #download-error once the page is read
+  - id: payables
+    title: A firm client's We owe is read in the book, per currency, read-only (MUT-799)
+    tier: secondary
+    tickets: [MUT-799]
+    steps:
+      - Open a client that is a firm with bills in two currencies
+      - Open a client that is not a firm
+    expect:
+      - The side pane shows We owe and Overdue per currency, each in its own digits, never summed; the payables are asked with the client's profile header and nothing is written
+      - A client the server answers 409 for has no We owe block and no error; the desk rows carry no amounts
   - id: invoices
     title: A client's issued invoices are read in an Invoices part, read-only
     tier: secondary

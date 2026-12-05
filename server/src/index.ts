@@ -1,3 +1,4 @@
+import { momentsSettingsFrom } from './moments/settings.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
@@ -13,6 +14,8 @@ import { InlineDispatcher } from './receipts/reading/dispatcher.js';
 import { FakeReceiptAiModel } from './receipts/ai/fake-model.js';
 import { VertexClaudeModel } from './receipts/ai/vertex-claude.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
+import { BOOKS_CHECK_JOB_PATH } from './books-check/batch.js';
 import { INBOUND_JOB_PATH, InlineInboundDispatcher, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
 import { googleOidcVerifier } from './receipts/reading/oidc.js';
@@ -247,6 +250,16 @@ const bankStatements =
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
       }
     : null;
+// MUT-507: the invoice inbox, read on the same OCR service and queue, on its own job route.
+const invoiceInbox =
+  config.INVOICE_INBOX && receiptReading
+    ? {
+        dispatcher:
+          config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+            ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: INCOME_INVOICE_READ_JOB_PATH, idField: 'invoiceId' })
+            : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
+      }
+    : null;
 // MUT-1009: Claude on Vertex AI in the EU, or QA's fake (RECEIPT_AI_FAKE, refused on production and staging).
 const receiptAiModel = !config.RECEIPT_AI
   ? null
@@ -292,6 +305,7 @@ const app = createApp({
   receiptAi: config.RECEIPT_AI,
   receiptAiModel,
   bankStatements,
+  invoiceInbox,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,
@@ -299,12 +313,32 @@ const app = createApp({
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,
+  // MUT-1060: the books check, dark unless BOOKS_CHECK; historical FX from the same provider as /v1/fx-rates (MUT-1093).
+  // MUT-1061: a batch's check is a task on the read queue (its own job route, the same invoker); locally, inline.
+  booksCheck: config.BOOKS_CHECK
+    ? {
+        fx: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS },
+        dispatcher:
+          config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+            ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: BOOKS_CHECK_JOB_PATH, idField: 'runId' })
+            : null,
+      }
+    : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
-  reminders: { enabled: config.REMINDERS_ENABLED, slot: config.REMINDER_DEFAULT_SLOT, caps: { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK }, dailyCheckin: config.DAILY_CHECKIN_ENABLED },
-  // MUT-1073: receipts@mtb3a.com's intake; the task rides the read queue, on its own job route.
+  // MUT-1224: with MOMENTS_ENGINE the push budget (MOMENTS_PUSH_PER_*) replaces REMINDER_CAP_PER_* in period-status, so old phones plan to it.
+  reminders: {
+    enabled: config.REMINDERS_ENABLED,
+    slot: config.REMINDER_DEFAULT_SLOT,
+    caps: config.MOMENTS_ENGINE ? { perDay: config.MOMENTS_PUSH_PER_DAY, perWeek: config.MOMENTS_PUSH_PER_WEEK } : { perDay: config.REMINDER_CAP_PER_DAY, perWeek: config.REMINDER_CAP_PER_WEEK },
+    dailyCheckin: config.DAILY_CHECKIN_ENABLED,
+  },
+  // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
+  moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
+  productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
+  // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,
     dispatcher:
@@ -337,8 +371,21 @@ const app = createApp({
   planSales: config.PLAN_CHECKOUT,
   planCheckout: config.PLAN_CHECKOUT,
   maxOwnedProfiles: config.QA_MAX_OWNED_PROFILES,
+  // MUT-1187: local QA only (config refuses these in production and staging); unset = the product limits.
+  ...(config.QA_INVITE_RATE_PER_HOUR !== undefined
+    ? {
+        accountantInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        ownerInviteLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteOwnerLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 3_600_000),
+        firmInviteFirmLimiter: new SlidingWindowRateLimiter(config.QA_INVITE_RATE_PER_HOUR, 86_400_000),
+      }
+    : {}),
+  ...(config.QA_DOWNLOAD_MINT_PER_HOUR !== undefined
+    ? { periodDownloadMintLimiter: new SlidingWindowRateLimiter(config.QA_DOWNLOAD_MINT_PER_HOUR, 3_600_000) }
+    : {}),
   // MUT-419 (R11): a production operator run never mails links to a local address.
   trialMail: { refuseLoopbackLinks: config.NODE_ENV === 'production' },
+  pilotEndMail: { mailCap: { daily: config.MAIL_DAILY_CAP, securityReserve: config.MAIL_SECURITY_RESERVE }, budget: config.PILOT_END_MAIL_DAILY_BUDGET, headroom: config.PILOT_END_MAIL_HEADROOM },
   retryWindowDays: config.BILLING_RETRY_WINDOW_DAYS,
   monthlySummaryDailySends: config.MONTHLY_SUMMARY_DAILY_SENDS,
   passwordHasher: createArgon2Hasher({

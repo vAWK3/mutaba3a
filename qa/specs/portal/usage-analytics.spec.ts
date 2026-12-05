@@ -13,16 +13,19 @@ import { openYou, openYouEnd, youRow } from '../../support/you';
  * src/lib/analytics; this proves the real build asks first and wires it.
  */
 
-const PROMPT = 'Share anonymous usage?';
-const TURN_ON = 'Share anonymous usage';
+const PROMPT = 'Share usage counts?';
+const SHARE = 'Share';
+// You › App's switch (MUT-1115: the label is its own string)
+const TURN_ON = 'Share usage counts';
 
-const seed = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1 });
+// MUT-1115: `usageConsent: {}` is a person who never answered, so Home asks (the FakeApi's default is an earlier no)
+const seed = () => new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, usageConsent: {} });
 
-async function openPortal(page: Page, api: FakeApi) {
+async function openPortal(page: Page, api: FakeApi, path = `/p/${OFFICE_A}/payments`) {
   // As an ordinary browser, so a silence can't be posthog-js's bot filter
   await actAsPerson(page);
-  await api.open(page, `/p/${OFFICE_A}/payments`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Paid' })).toBeVisible();
+  await api.open(page, path);
+  if (path.endsWith('/payments')) await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
 }
 
 async function nextEvent(analytics: AnalyticsSpy, name: string): Promise<SentEvent> {
@@ -30,24 +33,39 @@ async function nextEvent(analytics: AnalyticsSpy, name: string): Promise<SentEve
   return analytics.events().find((e) => e.event === name)!;
 }
 
+/** The ask is Home's (MUT-1115): answer Share there. */
 async function turnOnFromPrompt(page: Page, analytics: AnalyticsSpy) {
-  await page.getByRole('region', { name: PROMPT }).getByRole('button', { name: TURN_ON }).click();
+  await page.getByRole('complementary', { name: PROMPT }).getByRole('button', { name: SHARE, exact: true }).click();
   await nextEvent(analytics, 'analytics_opted_in');
+}
+
+/** Sharing on through the ask on Home, then on to Payments, as the specs that count saves need. */
+async function openPortalSharing(page: Page, api: FakeApi, analytics: AnalyticsSpy) {
+  await openPortal(page, api, `/p/${OFFICE_A}`);
+  await turnOnFromPrompt(page, analytics);
+  await page.goto(`/p/${OFFICE_A}/payments`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+  // The opening of this page is counted before a spec samples the request count
+  await nextEvent(analytics, 'portal_opened');
 }
 
 const posthogKeys = (page: Page) =>
   page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((key) => /ph_|posthog/i.test(key)));
 
-test('the portal asks once and sends nothing before an answer', { tag: '@portal.usage-analytics.prompt-silent-until-chosen' }, async ({ page, step, analytics }) => {
-  await step('Sign in and open Payments', async () => {
+test('the portal asks on Home and sends nothing before an answer', { tag: '@portal.usage-analytics.prompt-silent-until-chosen' }, async ({ page, step, analytics }) => {
+  await step('Sign in and open Payments: no ask on a page that is not Home', async () => {
     await openPortal(page, seed());
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
   });
 
-  await step('The notice asks, with two buttons of the same weight', async () => {
-    const prompt = page.getByRole('region', { name: PROMPT });
+  await step('Open Home: the drawer asks, with the lists and two buttons of the same weight', async () => {
+    await page.goto(`/p/${OFFICE_A}`);
+    const prompt = page.getByRole('complementary', { name: PROMPT });
     await expect(prompt).toBeVisible();
-    const on = prompt.getByRole('button', { name: TURN_ON });
-    const off = prompt.getByRole('button', { name: 'Not now' });
+    await expect(prompt.getByRole('list', { name: 'Included', exact: true }).getByRole('listitem')).toHaveCount(4);
+    await expect(prompt.getByRole('list', { name: 'Never included', exact: true }).getByRole('listitem')).toHaveCount(4);
+    const on = prompt.getByRole('button', { name: SHARE, exact: true });
+    const off = prompt.getByRole('button', { name: "Don't share" });
     await expect(on).toBeVisible();
     expect(await on.getAttribute('class')).toBe(await off.getAttribute('class'));
   });
@@ -58,11 +76,54 @@ test('the portal asks once and sends nothing before an answer', { tag: '@portal.
   });
 });
 
+test('declining sends nothing and is not asked again; an answer from the phone is not asked either', { tag: '@portal.usage-analytics.decline-final' }, async ({ page, step, analytics }) => {
+  const api = seed();
+
+  await step("Open Home and press Don't share", async () => {
+    await openPortal(page, api, `/p/${OFFICE_A}`);
+    await page.getByRole('complementary', { name: PROMPT }).getByRole('button', { name: "Don't share" }).click();
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
+  });
+
+  await step('Reload: the ask stays away and nothing is sent', async () => {
+    await page.reload();
+    await expect(page.getByRole('link', { name: /^You/ })).toBeVisible();
+    await page.waitForTimeout(2_000);
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
+    expect(analytics.requestCount()).toBe(0);
+  });
+
+  await step('A person who answered yes on the phone is not asked, and the portal counts as opened', async () => {
+    await openPortal(page, new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, usageConsent: { version: 2, choice: 'yes', source: 'prompt' } }), `/p/${OFFICE_A}`);
+    await nextEvent(analytics, 'portal_opened');
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
+  });
+});
+
+test('the ask is reachable by keyboard alone', { tag: '@portal.usage-analytics.keyboard' }, async ({ page, step, analytics }) => {
+  await step('Open Home: focus lands on the ask title', async () => {
+    await openPortal(page, seed(), `/p/${OFFICE_A}`);
+    await expect(page.getByRole('heading', { name: PROMPT })).toBeFocused();
+  });
+
+  await step('Escape leaves it open; Tab reaches Share, then Don\'t share; Enter on Share answers', async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('complementary', { name: PROMPT })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: SHARE, exact: true })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: "Don't share" })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await nextEvent(analytics, 'analytics_opted_in');
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
+  });
+});
+
 test('turning sharing on counts it, then each opening, with no address and no cookie', { tag: '@portal.usage-analytics.opt-in-counts' }, async ({ page, step, analytics, context }) => {
-  await step('Sign in and press "Share anonymous usage" in the notice', async () => {
-    await openPortal(page, seed());
-    await turnOnFromPrompt(page, analytics);
-    await expect(page.getByRole('region', { name: PROMPT })).toHaveCount(0);
+  await step('Sign in and press "Share usage counts" in the notice', async () => {
+    await openPortalSharing(page, seed(), analytics);
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
   });
 
   await step('analytics_opted_in says it came from the prompt, stamped by the contract guard', async () => {
@@ -89,8 +150,7 @@ test('with sharing on, a saved income is counted by currency and paid, nothing m
   const drawer = page.getByRole('dialog', { name: 'New income' });
 
   await step('Turn sharing on', async () => {
-    await openPortal(page, seed());
-    await turnOnFromPrompt(page, analytics);
+    await openPortalSharing(page, seed(), analytics);
   });
 
   await step('Add a received income of 1,200 for Client 1', async () => {
@@ -112,11 +172,10 @@ test('with sharing on, a saved income is counted by currency and paid, nothing m
 
 test('turning sharing off sends one last note, then nothing, and forgets the ID', { tag: '@portal.usage-analytics.opt-out-last-note' }, async ({ page, step, analytics }) => {
   await step('Turn sharing on', async () => {
-    await openPortal(page, seed());
-    await turnOnFromPrompt(page, analytics);
+    await openPortalSharing(page, seed(), analytics);
   });
 
-  await step('Open You › App and turn off "Share anonymous usage"', async () => {
+  await step('Open You › App and turn off "Share usage counts"', async () => {
     await openYou(page, 'app');
     const toggle = page.getByRole('switch', { name: TURN_ON });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
@@ -136,15 +195,14 @@ test('turning sharing off sends one last note, then nothing, and forgets the ID'
     await expect(page.getByRole('switch', { name: TURN_ON })).toHaveAttribute('aria-checked', 'false');
     await page.waitForTimeout(2_000);
     expect(analytics.requestCount()).toBe(before);
-    await expect(page.getByRole('region', { name: PROMPT })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
     expect(await posthogKeys(page)).toEqual([]);
   });
 });
 
 test('signing out sends nothing and keeps an accepted choice and the ID for the next sign-in (ADR-301)', { tag: '@portal.usage-analytics.sign-out-resets' }, async ({ page, step, analytics }) => {
   await step('Turn sharing on', async () => {
-    await openPortal(page, seed());
-    await turnOnFromPrompt(page, analytics);
+    await openPortalSharing(page, seed(), analytics);
   });
 
   let before = 0;
@@ -163,7 +221,7 @@ test('signing out sends nothing and keeps an accepted choice and the ID for the 
     await page.getByLabel('Password', { exact: true }).fill('qa-password');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('region', { name: PROMPT })).toHaveCount(0);
+    await expect(page.getByRole('complementary', { name: PROMPT })).toHaveCount(0);
     await expect.poll(() => analytics.requestCount()).toBeGreaterThan(before);
   });
 });
@@ -174,13 +232,13 @@ test('turning sharing off in one tab silences another open tab', { tag: '@portal
   const drawer = other.getByRole('dialog', { name: 'New income' });
 
   await step('Turn sharing on, then open Payments in a second tab', async () => {
-    await openPortal(page, api);
-    await turnOnFromPrompt(page, analytics);
+    await openPortalSharing(page, api, analytics);
     await openPortal(other, api);
-    await expect.poll(() => analytics.events().filter((e) => e.event === 'portal_opened').length).toBe(1);
+    // One count for each opening of the portal: this tab's (counted by openPortalSharing) and the second tab's
+    await expect.poll(() => analytics.events().filter((e) => e.event === 'portal_opened').length).toBe(2);
   });
 
-  await step('In the first tab, turn off "Share anonymous usage" on You › App', async () => {
+  await step('In the first tab, turn off "Share usage counts" on You › App', async () => {
     await openYou(page, 'app');
     await page.getByRole('switch', { name: TURN_ON }).click();
     await nextEvent(analytics, 'analytics_opted_out');
@@ -249,8 +307,7 @@ function pilotBilling(endsAt: string) {
 
 test('with sharing on, a pilot tester’s Billing counts the pilot events, never the cohort', { tag: '@portal.usage-analytics.pilot-events' }, async ({ page, step, analytics }) => {
   await step('Turn sharing on as a pilot tester with documents at 92% of Business’s limit, and open Billing', async () => {
-    await openPortal(page, seed());
-    await turnOnFromPrompt(page, analytics);
+    await openPortalSharing(page, seed(), analytics);
     const endsAt = new Date(Date.now() + 30.5 * 86_400_000).toISOString();
     await page.route('**/v1/billing', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(pilotBilling(endsAt)) }));
     await page.goto(`/p/${OFFICE_A}/payments?billing=true`);

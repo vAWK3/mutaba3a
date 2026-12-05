@@ -19,8 +19,9 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseInvoicesPage, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
 import { OverviewPage } from './pages/views/OverviewPage';
+import { InvoicesPage } from './pages/views/InvoicesPage';
 import { HomePage } from './pages/views/HomePage';
 import { ReportsPage } from './pages/views/ReportsPage';
 import { GlancePage } from './pages/views/GlancePage';
@@ -35,25 +36,36 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
+import { NeedsReceiptPage } from './pages/statements/NeedsReceiptPage';
+import { StatementPage } from './pages/statements/StatementPage';
+import { StatementsPage } from './pages/statements/StatementsPage';
 import { BillsPage } from './pages/views/BillsList';
+import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
 import { InvoicingSetupPage } from './pages/invoicing/InvoicingSetupPage';
 import { parseSetupStepSearch } from './components/setupHint';
 import { IssuedDocumentPage, IssuedDocumentsPage } from './pages/views/IssuedDocuments';
 import { DocumentsDuePage } from './pages/views/DocumentsDuePage';
+import { EmployeesPage } from './pages/employees/EmployeesPage';
+import { parseEmployeesSearch } from './pages/employees/employeeRules';
 import { SharingPage } from './pages/sharing/SharingPage';
 import { parseSharingSearch } from './pages/sharing/sharingRules';
 import { ConsentPage } from './pages/connect/ConsentPage';
 import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
+import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
+import { MonthClosePage } from './pages/members/MonthClosePage';
+import { VatSummaryPage } from './pages/members/VatSummaryPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
+import { UploadLinkPage } from './pages/upload-link/UploadLinkPage';
 import { VerifySenderPage } from './pages/verify-sender/VerifySenderPage';
 import { DeviceCheckPage } from './pages/device-check/DeviceCheckPage';
 import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
+import { AccountantMessagesPage } from './pages/you/AccountantMessagesPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { DeskPill } from './pages/client-books/DeskPill';
 import { parseClientBookSearch, type ClientBookSearch } from './pages/client-books/clientBooksRules';
@@ -73,6 +85,9 @@ import { OperatorFirmsPage } from './pages/operator/OperatorFirmsPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
+import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
+import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
+import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -174,6 +189,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    * reads its token from the fragment and strips it at once.
    */
   const acceptInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/accountant-invite', component: AcceptInvitePage });
+  /** MUT-1099: a co-owner invitation's page (and a handover request's, MUT-834); the token in the fragment. */
+  const ownerInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/owner-invite', component: OwnerInvitePage });
   /** MUT-1130 (MUT-306): a firm invitation's page, "Join {firm}?"; the token in the fragment, or `?id=` from the switcher's Invited row. */
   const firmInviteRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -186,6 +203,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const statementLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s', component: StatementLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
+  /** MUT-998 (epic MUT-989): an employee's upload link; public, the token in the fragment, opens in Arabic. */
+  const uploadLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/u', component: UploadLinkPage });
   // MUT-1075: the receipts-by-email verification link; public like /mail-off.
   const verifySenderRoute = createRoute({ getParentRoute: () => rootRoute, path: '/verify-sender', component: VerifySenderPage });
   /** MUT-1045 (ADR-378 §9): the phone's Turnstile check for Create an account; public, hands the token back to the app. */
@@ -244,6 +263,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseOverview,
     component: function Overview() {
       return <OverviewPage filters={omitShellOverlay(overviewRoute.useSearch())} setFilters={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-509: Income › Invoices, the second tab of Income where the person's Business profile has the invoice inbox. */
+  const invoicesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/owed/invoices',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseInvoicesPage(raw) }),
+    component: function Invoices() {
+      return <InvoicesPage search={omitShellOverlay(invoicesRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -398,6 +428,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-307 (ux §3.2): Spent › To approve, an owner's and a bookkeeper's queue of submitters' waiting expenses. */
+  const approvalRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/approve',
+    component: function Approve() {
+      return <ApprovalQueuePage />;
+    },
+  });
+
   /** Spent › Bills (MUT-309, ADR-360): a tab inside Expenses like Groups and Receipts, so the pill's Spent stays lit. */
   const billsRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -406,6 +446,38 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseBillsPage,
     component: function Bills() {
       return <BillsPage search={omitShellOverlay(billsRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  /** Spent › Statements and its statement page, and Spent › Needs receipt (MUT-793, MUT-794, epic MUT-790). */
+  const statementsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/statements',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function Statements() {
+      return <StatementsPage />;
+    },
+  });
+
+  const statementRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/statements/$readId',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function Statement() {
+      const { readId } = statementRoute.useParams();
+      return <StatementPage key={readId} readId={readId} />;
+    },
+  });
+
+  const needsReceiptRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/expenses/needs-receipt',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function NeedsReceipt() {
+      return <NeedsReceiptPage />;
     },
   });
 
@@ -498,6 +570,30 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ),
   });
 
+  /** MUT-984: the client's "From your accountant": the list at `/messages`, one message at `/messages/<id>` (the email's link). Person level, no profile. */
+  const messagesRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/messages',
+    component: () => (
+      <HostedShell profile={null}>
+        <AccountantMessagesPage id={null} />
+      </HostedShell>
+    ),
+  });
+  const messageRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/messages/$id',
+    component: function MessageOne() {
+      return (
+        <HostedShell profile={null}>
+          <AccountantMessagesPage id={messageRoute.useParams().id} />
+        </HostedShell>
+      );
+    },
+  });
+
   const clientBookRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -530,6 +626,20 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /**
+   * MUT-995 (epic MUT-989, Basel's pick A): one business profile's Employees, from You › Profiles, for its owner. A child
+   * of the profile like Sharing, so the You island stays lit and no destination is added. `?employee=` opens the drawer.
+   */
+  const employeesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/you/employees',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseEmployeesSearch(raw) }),
+    component: function Employees() {
+      return <EmployeesPage profile={useProfile()} search={parseEmployeesSearch(omitShellOverlay(employeesRoute.useSearch()))} />;
+    },
+  });
+
   /** MUT-1130 (MUT-298 DR1): Firm › Members, for a firm's owner (and, read-only, its bookkeeper). */
   const firmRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -537,6 +647,26 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/firm',
     component: function Firm() {
       return <MembersPage profile={useProfile()} />;
+    },
+  });
+
+  /** MUT-313 (ux §3.5, Basel's pick B): Firm › VAT, the VAT summary for the accountant, for an owner and a bookkeeper. */
+  const firmVatRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/firm/vat',
+    component: function FirmVat() {
+      return <VatSummaryPage profile={useProfile()} />;
+    },
+  });
+
+  /** MUT-312 (ux §3.3): Firm › Month close, for an owner and a bookkeeper. */
+  const firmCloseRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/firm/close',
+    component: function FirmClose() {
+      return <MonthClosePage profile={useProfile()} />;
     },
   });
 
@@ -663,6 +793,30 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorPartnersPage />}</OperatorPage>,
   });
 
+  /** MUT-1108 (epic MUT-1101): the testers whose pilot ends within 30 days or is in its grace, with the recap and a WhatsApp draft. */
+  const operatorPilotEndingRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/pilot-ending',
+    component: () => <OperatorPage>{() => <OperatorPilotEndingPage />}</OperatorPage>,
+  });
+
+  /** MUT-1232 (epic MUT-1222): every moment with its switch, shown, answers, goal rate and the holdout's, after Usage. */
+  const operatorMomentsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/moments',
+    component: () => <OperatorPage>{() => <OperatorMomentsPage />}</OperatorPage>,
+  });
+
+  /** MUT-1233 (epic MUT-1222): the monthly product-news issues: draft, preview per language, Approve, Send. */
+  const operatorProductNewsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/product-news',
+    component: () => <OperatorPage>{() => <OperatorProductNews />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
@@ -675,10 +829,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     carryOverReceiveRoute,
     welcomeRoute,
     acceptInviteRoute,
+    ownerInviteRoute,
     firmInviteRoute,
     shareLinkRoute,
     statementLinkRoute,
     mailOffRoute,
+    uploadLinkRoute,
     verifySenderRoute,
     deviceCheckRoute,
     authedRoute.addChildren([
@@ -688,9 +844,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       glanceRoute,
       clientBooksRoute,
       clientBookRoute,
+      messagesRoute,
+      messageRoute,
       operatorRoute,
       operatorUsageRoute,
       operatorPartnersRoute,
+      operatorPilotEndingRoute,
+      operatorMomentsRoute,
+      operatorProductNewsRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,
@@ -700,6 +861,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       profileRoute.addChildren([
         homeRoute,
         overviewRoute,
+        invoicesRoute,
         reportsRoute,
         clientsRoute,
         clientRoute,
@@ -715,11 +877,18 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         receiptsRoute,
         receiptRoute,
         billsRoute,
+        statementsRoute,
+        statementRoute,
+        needsReceiptRoute,
+        approvalRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
         sharingRoute,
+        employeesRoute,
         invoicingRoute,
         firmRoute,
+        firmVatRoute,
+        firmCloseRoute,
       ]),
     ]),
   ]);

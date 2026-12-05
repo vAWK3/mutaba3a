@@ -70,7 +70,7 @@ describe('STORE_ACCESS', () => {
     const expenseRepos = ['expenses', 'expenseCategories', 'expenseReceipts'];
     // MUT-255: the operator's cross-profile edit-rate figure is an exception, kept to /admin; so are MUT-441's read-job
     // methods, which only /jobs and the operator's grant reach, on the unguarded store.
-    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
+    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.setFingerprint', 'expenseReceipts.findApprovedByFingerprint', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep']);
     const methods = entries.filter(([repo, method]) => expenseRepos.includes(repo) && !crossProfile.has(`${repo}.${method}`));
     expect(new Set(methods.map(([repo]) => repo))).toEqual(new Set(expenseRepos));
     for (const [repo, method, access] of methods) {
@@ -78,6 +78,16 @@ describe('STORE_ACCESS', () => {
       // MUT-717: Malafat's key reads a connected firm's expenses (the routes decide which); every write stays refused.
       expect(outcome(principalStoreGuard('apiKey', null), repo, method), `${repo}.${method}`).toBe(typeof access === 'object' && 'read' in access ? 'allowed' : 'PRINCIPAL_NOT_ACCEPTED:null');
       expect(outcome(principalStoreGuard('session', 'MALAFAT'), repo, method), `${repo}.${method}`).toBe('allowed');
+    }
+  });
+
+  it('MUT-507: the invoice inbox is the payments domain for people; its jobs are the operator\'s', () => {
+    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup', 'markAiPending', 'claimAiRead', 'releaseAiRead', 'finishAiRead', 'listAiPendingForSweep']);
+    const methods = entries.filter(([repo]) => repo === 'incomeInvoices');
+    expect(methods.length).toBeGreaterThan(jobs.size);
+    for (const [, method, access] of methods) {
+      if (jobs.has(method)) expect(access, method).toBe('operator');
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients'].includes(method) ? { read: 'payments' } : { write: 'payments' });
     }
   });
 
@@ -137,6 +147,7 @@ describe('STORE_ACCESS', () => {
       'billing.offerRenewalCandidates',
       'billing.pastDueCandidates',
       // MUT-1102: the pilot-end notice log (the sweep, unguarded).
+      'billing.pilotEndCandidates',
       'billing.pilotEndNoticesOf',
       'billing.pruneStripeEvents',
       'billing.recordPilotEndNotice',
@@ -151,6 +162,10 @@ describe('STORE_ACCESS', () => {
       'billingInvoices.getByProviderId',
       'billingInvoices.listByUser',
       'billingInvoices.recordPaid',
+      // MUT-1061: the read sweep acts for no principal. MUT-1094: the daily prune of the files of deleted receipts.
+      'booksCheck.markReceiptPurged',
+      'booksCheck.receiptsDuePurge',
+      'booksCheck.settledBatchesWithoutRun',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).
@@ -161,6 +176,7 @@ describe('STORE_ACCESS', () => {
       'dailyCheckin.sendsOf',
       // MUT-359: the mail send log and suppression list, reached only by the mailer and the Resend webhook (unguarded store).
       'email.claimDelivery',
+      'email.countDeliveries',
       'email.finishDelivery',
       'email.isSuppressed',
       'email.pruneDeliveries',
@@ -172,6 +188,8 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.editRates',
       // MUT-1073: the email intake's duplicate check and its inbound-email rows run on the unguarded store (jobs, not people).
       'expenseReceipts.existingContentHashes',
+      // MUT-1078: a receipt's fingerprint, written and looked up by the read job and the email intake.
+      'expenseReceipts.findApprovedByFingerprint',
       // MUT-1009: the AI read's phase, its sweep and the opt-in's requester.
       'expenseReceipts.finishAiRead',
       'expenseReceipts.finishRead',
@@ -191,6 +209,7 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.releaseRead',
       'expenseReceipts.resetForReread',
       'expenseReceipts.setContentHash',
+      'expenseReceipts.setFingerprint',
       // MUT-594/595: a seat's claim and lookup run in Sign in with Malafat, unguarded.
       'externalIdentities.claim',
       'externalIdentities.findBySubject',
@@ -205,6 +224,8 @@ describe('STORE_ACCESS', () => {
       // MUT-1093: ECB rates by day, read and cached by the books check's server code only.
       'fxDaily.get',
       'fxDaily.put',
+      // MUT-1232: the goals job's lookups of when people did things.
+      'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.
       'inboundEmails.deleteExpiredGmailConfirmations',
       'inboundEmails.deleteOutcomeRowsBefore',
@@ -217,6 +238,19 @@ describe('STORE_ACCESS', () => {
       'inboundEmails.saveGmailConfirmation',
       'inboundEmails.settle',
       'inboundEmails.start',
+      // MUT-507: the invoice inbox's read job (and its AI phase, slice 6), its stored suggestion and the cleanup sweep, across every profile.
+      'incomeInvoices.claimAiRead',
+      'incomeInvoices.claimRead',
+      'incomeInvoices.finishAiRead',
+      'incomeInvoices.finishRead',
+      'incomeInvoices.listAiPendingForSweep',
+      'incomeInvoices.listForCleanup',
+      'incomeInvoices.listPendingForSweep',
+      'incomeInvoices.markAiPending',
+      'incomeInvoices.releaseAiRead',
+      'incomeInvoices.releaseRead',
+      'incomeInvoices.removeForCleanup',
+      'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
@@ -239,7 +273,20 @@ describe('STORE_ACCESS', () => {
       'memberships.grant',
       // MUT-373: co-owners are added by the operator only (the pilot path; invites are MUT-306).
       'memberships.grantOwner',
+      // MUT-834: the operator's immediate handover (/admin/v1/organizations/{id}/handover).
+      'memberships.handOver',
       'memberships.revoke',
+      // MUT-1230: the nightly learning job picks people and writes their profiles, on the unguarded store.
+      'momentProfiles.dueForLearning',
+      'momentProfiles.save',
+      // MUT-1224: the operator's moment switches and counts, and the daily prune of the ledger.
+      'moments.aggregatesSince',
+      'moments.countsSince',
+      'moments.prune',
+      'moments.rowsOfUsers',
+      'moments.rowsSince',
+      'moments.setSwitch',
+      'moments.switchChanges',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
       'oauth.claimAssertion',
       'oauth.cleanup',
@@ -283,12 +330,24 @@ describe('STORE_ACCESS', () => {
       'passkeys.findByCredentialId',
       'passkeys.pruneChallenges',
       'passkeys.recordUse',
+      // MUT-1147: the payroll retention sweep is a job on the store beneath the guard.
+      'payroll.claimForPurge',
       // MUT-993: an upload link's public routes look its token up beneath the guard (the token is the credential).
       'payroll.findUploadLinkByDigest',
+      'payroll.listFileKeys',
+      'payroll.listPurgeable',
+      'payroll.purgeEmployee',
       // MUT-950: the operator's plan-limit change (PUT /admin/v1/plan-limits).
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).
       // MUT-764: the operator's list of unclaimed accounts.
+      // MUT-1233: the monthly product-news issues are the operator console's, run by its job route.
+      'productNews.approve',
+      'productNews.get',
+      'productNews.list',
+      'productNews.markSent',
+      'productNews.recipientsPage',
+      'productNews.saveDraft',
       'provision.claimOf',
       'provision.expireUnclaimed',
       'provision.failClaimCode',

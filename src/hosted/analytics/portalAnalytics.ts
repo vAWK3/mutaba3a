@@ -1,13 +1,17 @@
 import { create } from 'zustand';
 import type { PostHogConfig } from 'posthog-js';
+import { ANALYTICS_CONTRACT } from '../../lib/analytics/contract';
 import { POSTHOG_KEY } from '../../lib/analytics/posthogKey';
 import { APP_VERSION } from '../../lib/appVersion';
+import { api, type ConsentState } from '../api/client';
+import { USAGE_CONSENT } from '../consent/catalog';
 
 /**
  * The portal's opt-in, anonymous usage counts (MUT-155, ADR-090). Nothing is
- * loaded or sent until the signed-in person turns sharing on; the choice
- * belongs to that person on this browser, so signing out or another account
- * signing in resets it (README rule 6). Every event leaves through the
+ * loaded or sent until the signed-in person turns sharing on. Since MUT-1115 (ADR-386) the person's answer is kept
+ * with the account: `/v1/me` `consents` decides whether to ask and what the answer is; this browser's record is a
+ * cache (and, for a v1 choice made before, uploaded once as `legacy`). Another account signing in is asked for
+ * itself (README rule 6). Every event leaves through the
  * contract guard (rule 1). This is the only portal file that imports posthog-js.
  *
  * The SDK starts opted out (`opt_out_capturing_by_default`) and is opted in
@@ -22,7 +26,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | MemberEvent | ReceiptEmailEvent;
+export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent;
 /**
  * MUT-731 (ADR-284): Starter's limits (MUT-735 §2.9: the funnel is the clients', never the server's). A limit reached
  * (`plan_cap_reached`, `limit`), Upgrade shown (`plan_upgrade_offered`, `limit`) and pressed (`plan_upgrade_chosen`,
@@ -34,7 +38,20 @@ export type PlanEvent = 'plan_cap_reached' | 'plan_upgrade_offered' | 'plan_upgr
  * cohort. Billing opened (`days_left`), plans viewed, Write to us pressed, the first scan and first invoice
  * (`hours_since_start`), and a usage line at 90% (`limit`). Release-only and opt-in like every portal event.
  */
-export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap';
+export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_contact_tapped' | 'pilot_first_scan_saved' | 'pilot_first_invoice_issued' | 'pilot_usage_near_cap' | PilotEndEvent;
+/**
+ * MUT-1109 (contract 2.29.0, ADR-388 amends ADR-298): the pilot-end funnel. Defined here so MUT-1106 fires them typed: the mail
+ * landing (`stage`, `cohort`), the recap seen (`place`), Continue to payment (`plan`, `interval`, `offer`), the paid
+ * confirmation, and the first open after the grace without a plan. `cohort` is the operator's slug with dashes as
+ * underscores, or `other` when the contract doesn't list it (`pilotCohortOf`).
+ */
+export type PilotEndEvent = 'pilot_end_mail_opened' | 'pilot_recap_viewed' | 'pilot_checkout_started' | 'pilot_converted' | 'pilot_dropped_to_starter';
+/** The contract's `cohort` value for an operator-set cohort slug: listed cohorts by name, anything else `other`. */
+export function pilotCohortOf(slug: string | null | undefined): string {
+  const value = (slug ?? '').replaceAll('-', '_');
+  const listed = (ANALYTICS_CONTRACT.events['pilot_end_mail_opened']?.properties?.['cohort']?.values ?? []) as string[];
+  return listed.includes(value) ? value : 'other';
+}
 /**
  * MUT-561: an owner invited an accountant (`accountant_invited`), stopped one or cancelled an invite (`accountant_revoked`,
  * `was`), made a share link (`share_link_created`: period, expires_in_days) or turned one off (`share_link_revoked`); and the owner's Download a period (`period_downloaded`, MUT-314). Definitions:
@@ -42,6 +59,8 @@ export type PilotEvent = 'pilot_billing_opened' | 'pilot_plans_viewed' | 'pilot_
  */
 /** MUT-1004 (contract 2.21.0, MUT-1005): the daily check-in's ask and settings on the portal. */
 export type CheckinEvent = 'daily_checkin_prompt_shown' | 'daily_checkin_prompt_answered' | 'daily_checkin_setting_changed';
+/** MUT-604 (contract MUT-1005): the owner set the accountant's rhythm (`cadence`, `place`); never the due day. */
+export type RhythmEvent = 'reporting_rhythm_set';
 export type AccountantEvent = 'accountant_invited' | 'accountant_revoked' | 'share_link_created' | 'share_link_revoked' | 'period_downloaded';
 /** MUT-418: the trial's card prompt, from the first-run step (`prompt: first_run`) or the Home banner (`prompt: banner`). */
 export type TrialCardPromptEvent = 'trial_card_prompt_shown' | 'trial_card_prompt_accepted' | 'trial_card_prompt_skipped';
@@ -52,24 +71,52 @@ export type BillingOfferEvent = 'billing_offer_shown' | 'billing_checkout_starte
 
 /** MUT-674 (contract 2.15.0): a guide's drawer opened, and Done pressed at its foot. Each carries only the guide's id. */
 export type GuideEvent = 'guide_opened' | 'guide_finished';
+/** MUT-1226 (contract 2.38.0): a moment from the arbiter fully on screen for 1 s (`moment`, `moment_class`, `channel`, `slot`), and answered (`moment`, `answer`). */
+export type MomentEvent = 'moment_shown' | 'moment_answered' | 'tips_level_changed';
 /** MUT-611 (contract 2.22.0): the one feature prompt shown (`id`), and answered (`id`, `answer`). */
 export type PromptEvent = 'prompt_shown' | 'prompt_answered';
 /** MUT-582 (contract 2.19.0): the Partner area opened, and the link taken (`method`). The consented instance, like every signed-in event. */
 export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
+/** MUT-982/983/984 (epic MUT-977, contract 2.26.0): accountant messages. Counts and closed lists only: never a text, a client or a name. */
+export type AccountantMessageEvent = 'acct_msg_send_started' | 'acct_msg_step_viewed' | 'acct_msg_sent' | 'acct_msg_scheduled_cancelled' | 'acct_msg_template_saved' | 'acct_msg_test_sent' | 'client_acct_msg_opened' | 'client_acct_msg_muted';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
+/** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
+export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived';
+
+/**
+ * MUT-995 (epic MUT-989, contract 2.28.0, ux.md §7): payroll. Counts only: never a name, an ID number, a file name, a
+ * month or an amount. `payroll_document_uploaded` carries `by` (owner | accountant), `payroll_payslip_uploaded` carries
+ * `mode` (single | bulk).
+ */
+export type PayrollEvent = 'payroll_employee_added' | 'payroll_employee_ended' | 'payroll_document_uploaded' | 'payroll_link_created' | 'payroll_link_revoked' | 'payroll_payslip_uploaded' | 'payroll_bulk_confirmed';
 /** MUT-1130 (contract 2.23.0): a firm owner invited someone (`member_invited`, `role`), and an invitee joined (`invite_accepted`, `days_to_accept`). */
 export type MemberEvent = 'member_invited' | 'invite_accepted';
+/** MUT-1099 (contract 2.29.0): co-owners and the handover (MUT-834, Q2 = B). Never the address, a name or the profile. */
+export type CoOwnerEvent =
+  | 'co_owner_invited'
+  | 'co_owner_invite_cancelled'
+  | 'co_owner_accepted'
+  | 'co_owner_declined'
+  | 'co_owner_removed'
+  | 'co_owner_left'
+  | 'handover_requested'
+  | 'handover_cancelled'
+  | 'handover_declined'
+  | 'handover_accepted'
+  | 'profile_handed_over';
 /** Where the launch offer was shown. The contract calls it `place`: `surface` is a shared property. */
 export type OfferPlace = 'drawer' | 'banner';
 
 interface UsageState {
-  /** null: not asked yet; 'unavailable': this build has no key, so nothing is ever asked or sent. */
+  /** null: not answered; 'unavailable': this build has no key, so nothing is ever asked or sent. */
   choice: UsageChoice | null | 'unavailable';
   owner: string | null;
+  /** MUT-1115: the server's copy says to ask this person now (never true without it: a launch with no consents doesn't ask). */
+  ask: boolean;
 }
 
-export const usePortalUsage = create<UsageState>(() => ({ choice: null, owner: null }));
+export const usePortalUsage = create<UsageState>(() => ({ choice: null, owner: null, ask: false }));
 
 /** The slice of posthog-js the portal uses. */
 interface PostHogLike {
@@ -211,6 +258,46 @@ function readRecord(): { owner: string; choice: UsageChoice } | null {
   return null;
 }
 
+/** An answer the server hasn't taken yet (offline, a failed request): sent again at the next sign-in or opening. */
+export const USAGE_PENDING_KEY = 'mutaba3a-portal-usage-pending';
+type ConsentSource = 'prompt' | 'settings' | 'legacy';
+interface PendingAnswer {
+  owner: string;
+  version: number;
+  choice: 'yes' | 'no';
+  source: ConsentSource;
+}
+
+function readPending(owner: string): PendingAnswer | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(USAGE_PENDING_KEY) ?? 'null') as PendingAnswer | null;
+    return parsed && parsed.owner === owner ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePending(pending: PendingAnswer | null) {
+  try {
+    if (pending) localStorage.setItem(USAGE_PENDING_KEY, JSON.stringify(pending));
+    else localStorage.removeItem(USAGE_PENDING_KEY);
+  } catch {
+    // Storage refused: the answer is kept for this page only
+  }
+}
+
+/** Sends one answer to the server; a failure leaves it pending. Returns the consent as the server now has it. */
+async function sendAnswer(answer: PendingAnswer): Promise<ConsentState | null> {
+  try {
+    const state = await api.answerConsent(USAGE_CONSENT.id, { version: answer.version, choice: answer.choice, source: answer.source, surface: 'portal' });
+    writePending(null);
+    return state;
+  } catch {
+    writePending(answer);
+    return null;
+  }
+}
+
 function writeRecord(owner: string, choice: UsageChoice) {
   try {
     localStorage.setItem(USAGE_RECORD_KEY, JSON.stringify({ owner, choice }));
@@ -295,24 +382,59 @@ function onStorage(event: StorageEvent) {
   if (event.key === USAGE_RECORD_KEY || event.key === null) followOtherTab();
 }
 
+type Resolved = { choice: UsageChoice | null; ask: boolean };
+
+function resolvedFrom(state: ConsentState): Resolved {
+  if (!state.answer) return { choice: null, ask: state.ask };
+  return { choice: state.answer.choice === 'yes' ? 'on' : 'off', ask: state.ask };
+}
+
+/** The answer an upload stands for when the server can't be reached: kept, never asked about again this visit. */
+function assumed(consent: ConsentState, answer: PendingAnswer): ConsentState {
+  return { ...consent, answer: { version: answer.version, choice: answer.choice, answeredAt: new Date().toISOString() }, ask: false };
+}
+
 /**
- * Called once the signed-in person is known. Another account's choice is
- * reset; a stored "on" starts the SDK and counts this opening of the portal.
+ * What the server's copy and this browser's cache make of the person's answer: the choice to act on, and whether to
+ * ask. Synchronous unless an answer has to be uploaded first (one the last visit couldn't deliver, or a v1 choice kept
+ * from before MUT-1115, sent once as `legacy`; the server's rule then decides whether to ask).
  */
-export async function syncPortalUsage(userId: string): Promise<void> {
+function resolveUsage(userId: string, consent: ConsentState | null | undefined, record: { owner: string; choice: UsageChoice } | null): Resolved | Promise<Resolved> {
+  const own = record && record.owner === userId ? record : null;
+  if (!consent) {
+    // No server copy this launch (offline, an error, an older server): never ask; the cache sets the status
+    return { choice: own?.choice ?? (record?.choice === 'on' ? 'on' : null), ask: false };
+  }
+  const pending = readPending(userId);
+  const upload = pending ?? (!consent.answer && own ? ({ owner: userId, version: 1, choice: own.choice === 'on' ? 'yes' : 'no', source: 'legacy' } satisfies PendingAnswer) : null);
+  if (!upload) return resolvedFrom(consent);
+  return sendAnswer(upload).then((state) => resolvedFrom(state ?? assumed(consent, upload)));
+}
+
+/**
+ * Called once the signed-in person is known, with their `usage_analytics` consent from `/v1/me` (MUT-1115). The answer
+ * on the server wins: a yes starts the SDK and counts this opening; a no, or none yet, keeps everything off, and
+ * another person's cached "on" is silenced before this person answers.
+ */
+export async function syncPortalUsage(userId: string, consent?: ConsentState | null): Promise<void> {
   if (!POSTHOG_KEY) {
-    usePortalUsage.setState({ choice: 'unavailable', owner: userId });
+    usePortalUsage.setState({ choice: 'unavailable', owner: userId, ask: false });
     return;
   }
   listenToOtherTabs();
-  let record = readRecord();
-  if (record && record.choice === 'off' && record.owner !== userId) {
+  const record = readRecord();
+  const resolved = resolveUsage(userId, consent, record);
+  const { choice, ask } = resolved instanceof Promise ? await resolved : resolved;
+  if (choice !== 'on' && record?.choice === 'on' && consent) {
+    // This person's answer isn't a yes, but this browser was on (another account, or turned off elsewhere)
+    clearEverything();
+  } else if (record && record.choice === 'off' && record.owner !== userId) {
     // Another person's "off" is theirs alone: this person is asked for themselves
     clearEverything();
-    record = null;
   }
-  usePortalUsage.setState({ choice: record?.choice ?? null, owner: userId });
-  if (record?.choice !== 'on' || openedCounted) return;
+  if (consent && choice !== null) writeRecord(userId, choice);
+  usePortalUsage.setState({ choice, owner: userId, ask });
+  if (choice !== 'on' || openedCounted) return;
   openedCounted = true;
   const posthog = await loadSdk();
   if (!posthog || !stillOn(userId)) return;
@@ -320,14 +442,22 @@ export async function syncPortalUsage(userId: string): Promise<void> {
   posthog.capture('portal_opened');
 }
 
-/** The person's answer, from the prompt or the account menu. */
+/** The person's answer, from the ask or the You › App switch. Kept with the account (MUT-1112), and on this browser. */
 export async function choosePortalUsage(choice: UsageChoice, prompt: UsagePrompt): Promise<void> {
   const { owner, choice: current } = usePortalUsage.getState();
   if (!POSTHOG_KEY || !owner || current === 'unavailable') return;
-  // Accepting is kept for good. Declining the first-run question is not: it is asked again next time. Turning it off
-  // from the account menu is a deliberate choice and is kept.
-  if (choice === 'on' || prompt !== 'first_run') writeRecord(owner, choice);
-  usePortalUsage.setState({ choice });
+  writeRecord(owner, choice);
+  usePortalUsage.setState({ choice, ask: false });
+  // Delivered beside the analytics below, never in front of it: an unreachable server must not hold the answer back
+  const delivery = sendAnswer({ owner, version: USAGE_CONSENT.version, choice: choice === 'on' ? 'yes' : 'no', source: prompt === 'first_run' ? 'prompt' : 'settings' });
+  try {
+    await applyChoice(owner, choice, current, prompt);
+  } finally {
+    await delivery;
+  }
+}
+
+async function applyChoice(owner: string, choice: UsageChoice, current: UsageState['choice'], prompt: UsagePrompt): Promise<void> {
   if (choice === 'on') {
     if (current === 'on') return;
     const posthog = await loadSdk();
@@ -353,7 +483,7 @@ export async function choosePortalUsage(choice: UsageChoice, prompt: UsagePrompt
 export function endPortalUsage(): void {
   if (readRecord()?.choice !== 'on') clearEverything();
   openedCounted = false;
-  usePortalUsage.setState({ choice: null, owner: null });
+  usePortalUsage.setState({ choice: null, owner: null, ask: false });
 }
 
 /**
@@ -395,6 +525,12 @@ export function trackPilotEvent(event: PilotEvent, properties: Record<string, st
   void trackPortal(event, properties);
 }
 
+/** MUT-628 (contract 2.37.0): how the portal's save confirmation closed. An undone entry sent nothing, so it is never also counted as recorded. */
+export type SaveMomentOutcome = 'confirmed' | 'auto_confirmed' | 'undone' | 'backgrounded';
+export function trackSaveMoment(kind: 'expense' | 'income', outcome: SaveMomentOutcome): void {
+  void trackPortal('save_moment_closed', { kind, outcome, entry_point: 'drawer' });
+}
+
 /** MUT-674: counts a guide event (anonymous, opt-in); `guide` is the guide file's id. Once per opening is the drawer's, which owns what an opening is. */
 export function trackGuide(event: GuideEvent, guide: string): void {
   // The contract's enum values are snake_case, so a guide's id goes with its dashes as underscores.
@@ -407,6 +543,11 @@ export function trackPrompt(event: 'prompt_answered', id: string, answer: 'show_
 export function trackPrompt(event: PromptEvent, id: string, answer?: 'show_me' | 'not_now'): void {
   const contractId = id.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
   void trackPortal(event, answer ? { tip: contractId, answer } : { tip: contractId });
+}
+
+/** MUT-793/794: counts a statement event (anonymous, opt-in); a statement's rows, amounts and names never go with it. */
+export function trackStatementEvent(event: StatementEvent, properties: Record<string, number> = {}): void {
+  void trackPortal(event, properties);
 }
 
 /** The offer/place pairs already counted on this page: `billing_offer_shown` is once per page view per place (D10). */
@@ -430,5 +571,30 @@ export function resetPortalUsageForTests() {
   silencedInThisPage = false;
   if (listening) window.removeEventListener('storage', onStorage);
   listening = false;
-  usePortalUsage.setState({ choice: null, owner: null });
+  usePortalUsage.setState({ choice: null, owner: null, ask: false });
+}
+
+/** The ledger's answers (the server's MomentEventInput list), which are also the contract's `answer` values. */
+export type MomentAnswer = 'later' | 'accept' | 'stop' | 'keep' | 'fewer' | 'turn_off' | 'ignored' | 'fewer_like_this' | 'undo';
+export type MomentSlotName = 'after_save' | 'idle' | 'launch';
+
+/** MUT-1226: the contract's `moment` value is the catalog id with its dots as underscores. */
+const momentValue = (id: string): string => id.replace(/\./g, '_');
+
+/** MUT-1226 (contract 2.38.0): a moment was fully on screen for 1 s. Once per showing. */
+export function trackMomentShown(id: string, momentClass: string, slot: MomentSlotName): void {
+  void trackPortal('moment_shown', { moment: momentValue(id), moment_class: momentClass, channel: 'portal', slot });
+}
+
+/** MUT-1226 (contract 2.38.0): the person answered a moment. */
+export function trackMomentAnswered(id: string, answer: MomentAnswer): void {
+  void trackPortal('moment_answered', { moment: momentValue(id), answer });
+}
+
+export type TipsLevelName = 'more' | 'normal' | 'fewer' | 'off';
+
+/** MUT-1248 (contract 2.39.0): the person set the Tips level under You › Notifications. Only a real change is counted. */
+export function trackTipsLevelChanged(from: TipsLevelName, to: TipsLevelName): void {
+  if (from === to) return;
+  void trackPortal('tips_level_changed', { from, to, source: 'settings' });
 }

@@ -48,7 +48,7 @@ test('/terms shows the frozen terms in English and Arabic, each version at its o
   await step('Open an unknown version: it says so and links to the current terms', async () => {
     await page.goto('/terms/2001-01-01');
     await expect(page.getByRole('heading', { level: 1, name: /doesn.t exist/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'the current terms' })).toHaveAttribute('href', '/terms');
+    await expect(page.getByRole('link', { name: 'the current terms' })).toHaveAttribute('href', '/en/terms');
   });
 
   await step('In Arabic at phone width: right to left, every section, nothing scrolls sideways', async () => {
@@ -144,6 +144,32 @@ test('the privacy policy says the usage answer is kept with the account and when
   });
 });
 
+test('the privacy policy says what times tips and notices, that it stays on our servers for 13 months, and the monthly product-news email and how to stop it', { tag: '@web.legal.privacy-moments' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: "How we time tips and notices" and "Emails we send"', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const moments = section(privacy.en.moments.title);
+    await expect(moments).toContainText('The record holds no receipt, amount, name or note');
+    await expect(moments).toContainText('never sell it');
+    await expect(moments).toContainText('never send it to PostHog or any other analytics tool');
+    await expect(moments).toContainText('We keep the record for 13 months');
+    const email = section(privacy.en.email.title);
+    await expect(email).toContainText('Once a month we also send every registered user a product-news email');
+    await expect(email).toContainText('Unsubscribe link that works in one click');
+    await expect(email).toContainText('Product news in You › Notifications');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(section(privacy.ar.moments.title)).toContainText('نحتفظ بالسجلّ 13 شهرًا');
+    await expect(section(privacy.ar.email.title)).toContainText('رسالة أخبار المنتج');
+  });
+});
+
 test('the privacy policy says receipts go to an AI model in the EU only for a person who turned AI reading on', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
@@ -174,12 +200,13 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
 test('the privacy policy says the website, our servers, the portal and the phone apps send error reports, and what they never hold', { tag: '@web.legal.privacy-error-reports' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
-  await step('Open the privacy policy in English: an Error reports section right after Anonymous usage counts', async () => {
+  await step('Open the privacy policy in English: an Error reports section after Anonymous usage counts and Reminders', async () => {
     await preferLanguage(page, 'en');
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { level: 2, name: privacy.en.errorReports.title })).toBeVisible();
     const headings = await page.getByRole('heading', { level: 2 }).allTextContents();
-    expect(headings.indexOf(privacy.en.errorReports.title)).toBe(headings.indexOf(privacy.en.usageAnalytics.title) + 1);
+    // MUT-616 put the Reminders section between the two
+    expect(headings.indexOf(privacy.en.errorReports.title)).toBe(headings.indexOf(privacy.en.usageAnalytics.title) + 2);
     const reports = section(privacy.en.errorReports.title);
     await expect(reports).toContainText('Before a report is sent, we remove amounts, names, notes, contact details, request contents, your IP address, and anything you type');
     await expect(reports).toContainText('Our servers send a report when a request fails on our side');
@@ -225,12 +252,12 @@ test('the terms are linked from the footer and the /hosted form, and the privacy
     await expect(heading).toBeVisible();
     const section = page.locator('section', { has: heading });
     for (const fact of ['europe-west1', '14 days', 'the last 7 days', 'Sentry', 'PostHog', '30 days']) await expect(section).toContainText(fact);
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/en/terms');
   });
 
   await step('The /hosted request form links the terms of service under its button', async () => {
     await page.goto('/hosted');
-    await expect(page.locator('.hosted-notice').getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/terms');
+    await expect(page.locator('.hosted-notice').getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/en/terms');
   });
 });
 
@@ -324,4 +351,26 @@ test('/partner-terms shows the draft line until the operator makes the terms fin
     await expect(page.getByRole('heading', { level: 1, name: partnerText('en').title })).toBeVisible();
     await expect(page.getByText(partnerCopy.en.inForce.replace('{date}', 'December 3, 2026'), { exact: true })).toBeVisible();
   });
+});
+
+test('The privacy policy covers reminders, the reporting rhythm, push tokens, the daily check-in and the mails, in English and Arabic (MUT-616)', { tag: '@web.legal.privacy-reminders' }, async ({ page, step }) => {
+  for (const language of ['en', 'ar'] as const) {
+    const copy = privacy[language];
+    await step(`Open /privacy in ${language === 'en' ? 'English' : 'Arabic'}: the reminders section sits after the anonymous usage counts and says what is stored and what is sent`, async () => {
+      await preferLanguage(page, language);
+      await page.goto('/privacy');
+      await expect(page.getByText(copy.updated)).toBeVisible();
+      const titles = await page.getByRole('heading', { level: 2 }).allTextContents();
+      expect(titles.indexOf(copy.reminders.title)).toBe(titles.indexOf(copy.usageAnalytics.title) + 1);
+      await page.getByRole('heading', { level: 2, name: copy.reminders.title }).scrollIntoViewIfNeeded();
+      await expect(page.getByText(copy.reminders.body)).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
+      if (language === 'en') {
+        for (const fact of ['App Lock', 'Firebase Cloud Messaging', 'PostHog', 'deleted with your account']) expect(copy.reminders.body).toContain(fact);
+        expect(copy.email.body).toContain('unsubscribe link that works in one click');
+        await expect(page.getByRole('main')).not.toContainText('Mutaba3a');
+      }
+      await expectNoHorizontalOverflow(page);
+    });
+  }
 });

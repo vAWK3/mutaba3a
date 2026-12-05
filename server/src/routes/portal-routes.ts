@@ -20,6 +20,7 @@ import { customerRoutes } from './customers.js';
 import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
 import { memberRoutes } from './members.js';
+import { monthCloseRoutes } from './month-close.js';
 import { projectRoutes } from './projects.js';
 import { receivableRoutes } from './receivables.js';
 import { summaryRoutes } from './summaries.js';
@@ -69,6 +70,11 @@ export interface PortalRouteDependencies {
   metering?: boolean;
   /** MUT-483: where a route writes its operational line (`summaries.period`); absent in the portal's signed-out mode. */
   logger?: Logger;
+  /**
+   * MUT-507 (ADR-448 decision 1): MUT-647's list, file and remove also pass where the invoice inbox's gate does, so a
+   * business that issues elsewhere sees what its approvals linked. Hosted only, set where the inbox is mounted.
+   */
+  issuedElsewhereLinks?: boolean;
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
@@ -86,10 +92,12 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => conversionRoutes(deps.store),
   // MUT-568 (ADR-260): issued documents.
   (deps) =>
-    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false),
+    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false),
   (deps) => fxRateRoutes(deps.fxRates),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),
+  // MUT-312: a firm's month close.
+  (deps) => monthCloseRoutes(deps.store),
   (deps) => meRoutes(deps.store, deps.terms, deps.billing),
 ];

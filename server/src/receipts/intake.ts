@@ -51,6 +51,8 @@ export interface IntakeDocument {
   sha256: string;
   /** MUT-1074: fields read from an email body (source `rules`), stored on the receipt before its read; the reader only fills what is still empty. */
   suggested?: ReceiptSuggestion | null;
+  /** MUT-1078: the layout hash of an email body's HTML; a file's is read from its text. */
+  layoutHash?: string | null;
 }
 
 export interface IntakeDeps {
@@ -74,6 +76,8 @@ export interface IntakeInput {
   from: readonly ('RECEIVED' | 'OVER_CAP')[];
   requestId: string | null;
   at: Date;
+  /** MUT-1078: the original sender's domain (the fingerprint's first part); null when it didn't parse. */
+  senderDomain?: string | null;
 }
 
 export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Promise<FileInboundEmailResult> {
@@ -131,6 +135,7 @@ export async function intakeDocuments(deps: IntakeDeps, input: IntakeInput): Pro
       const set = await deps.store.expenseReceipts.setSuggested(organization.id, receipt.id, receipt.version, suggested).catch((err: unknown) => (deps.reportError(err), null));
       if (set && set.kind === 'updated') receipt = set.record;
     }
+    await deps.store.expenseReceipts.setFingerprint(receipt.id, { domain: input.senderDomain ?? 'email', layoutHash: input.documents[i]?.layoutHash ?? null }).catch(deps.reportError);
     await afterReceiptReady(deps, receipt, at, () =>
       deps.store.audit.append({
         organizationId: organization.id,

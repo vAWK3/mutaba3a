@@ -222,7 +222,7 @@ describe('buildUniformFile', () => {
     const named = b110.find((l) => field(l, 23, 15).trim() === 'a1b2c3d4e5f64a7')!;
     expect(Buffer.from(field(named, 38, 4), 'latin1')).toEqual(Buffer.from([0xf9, 0xe9, 0xf8, 0xe5]));
     expect(field(named, 14, 9)).toBe('515151515');
-    expect(field(named, 88, 15).trim()).toBe('300');
+    expect(field(named, 88, 15).trim()).toBe('100');
     expect(field(named, 327, 9)).toBe('514713288');
     for (const l of b110) expect([field(l, 278, 15), field(l, 293, 15), field(l, 308, 15)]).toEqual(['+00000000000000', '+00000000000000', '+00000000000000']);
   });

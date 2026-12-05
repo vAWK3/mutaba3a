@@ -16,6 +16,8 @@ import { formatDay } from '../../format/dates';
 import { useProfile } from '../../session/me';
 import { DeeperLinks } from '../../components/DeeperLinks';
 import { PageHeader, StatusBadge } from './shared';
+import { SectionTabs } from '../../components/SectionTabs';
+import { useIncomeTabs } from './incomeTabs';
 
 /**
  * Overview (hosted-portal.md §7.3, M8 IA adapted): per currency, the strip
@@ -60,11 +62,14 @@ export function OverviewPage({ filters, setFilters }: OverviewPageProps) {
   // We owe waits for its read but never blanks the page: a failed payables read leaves Owed to us as it was.
   const ready = summary.data && directory.data && (!showBills || payables.data || payables.isError);
   const data = ready ? { summary: summary.data!, names: directory.data!, payables: showBills ? payables.data : undefined } : undefined;
+  // MUT-509: Owed · Invoices where the profile has the invoice inbox.
+  const tabs = useIncomeTabs();
 
   return (
     <>
       {/* MUT-424: today's Overview is the Owed destination; MUT-657 moved it to /owed and its notices to home */}
-      <PageHeader title={t('hosted.destinations.owed')} />
+      <PageHeader title={t('hosted.destinations.income')} />
+      {tabs && <SectionTabs {...tabs} />}
       <QueryView
         queries={[summary, directory]}
         data={data}
@@ -76,7 +81,7 @@ export function OverviewPage({ filters, setFilters }: OverviewPageProps) {
           <OverviewBody summary={s} names={names} payables={p} currency={filters.currency} onCurrency={(currency) => setFilters({ ...filters, currency })} />
         )}
       </QueryView>
-      <DeeperLinks destination="owed" links={[{ key: 'receivables', to: `/p/${profile.id}/receivables` }]} />
+      <DeeperLinks destination="income" links={[{ key: 'receivables', to: `/p/${profile.id}/receivables` }]} />
     </>
   );
 }
@@ -166,7 +171,7 @@ function OverviewBody({ summary, names, payables, currency, onCurrency }: Overvi
         {options.length > 1 && <SegmentedTabs<Currency> options={options.map((value) => ({ value, label: value }))} value={stripCurrency} onChange={onCurrency} />}
       </div>
       <p className="hp-asof">{t('hosted.overview.asOf', { date: formatDay(summary.asOf, language) })}</p>
-      {rows.length > 0 && <HostedTable label={t('hosted.destinations.owed')} columns={columns} rows={rows} rowKey={(row) => row.id} />}
+      {rows.length > 0 && <HostedTable label={t('hosted.receivables.title')} columns={columns} rows={rows} rowKey={(row) => row.id} />}
     </>
   );
 }

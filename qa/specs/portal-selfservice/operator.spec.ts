@@ -26,12 +26,19 @@ import {
   seedPlanChanges,
   seedUsage,
   grantFeature,
+  grantPilot,
   seedReferralPayment,
   signUpReferred,
   voidReferral,
   makePartnerTermsFinal,
   partnerTermsAdmin,
   setPartnerTermsState,
+  mailTo,
+  momentsNext,
+  newsMonth,
+  seedMomentProfile,
+  seedMomentRows,
+  type SeededMomentRow,
 } from '../../support/selfService';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, youRow } from '../../support/you';
@@ -933,7 +940,7 @@ test('Routes lists the API routes this run called, with counts and p95', { tag: 
     const me = routes.getByRole('listitem', { name: 'GET /v1/me', exact: true });
     await expect(me).toContainText(/Requests: \d+/);
     await expect(me).toContainText(/p95 (≤ \d+ ms|over 10 s)/);
-    await expect(page.getByText(/^From \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}/)).toBeVisible();
+    await expect(page.getByText(/^From [A-Z][a-z]{2} \d{1,2}, \d{4} to [A-Z][a-z]{2} \d{1,2}, \d{4} \(Jerusalem days\)/)).toBeVisible();
   });
 });
 
@@ -1118,5 +1125,230 @@ test('The operator marks the partner terms final; a partner accepts; Back to dra
     await expect(panel).toContainText('Accepted by 1');
     await expect(panel.getByRole('button', { name: 'Back to draft' })).toHaveCount(0);
     await expectNoHorizontalOverflow(page, 'the partner terms panel');
+  });
+});
+
+/**
+ * MUT-1108 (epic MUT-1101, ADR-388): Operator › Pilot ending. A Business pilot that ends in 6 days, with a phone number
+ * on the account, listed with its days left, the mail stage and a WhatsApp link; a pilot ending in 90 days is not listed.
+ */
+test('Operator › Pilot ending lists a tester whose pilot ends soon, with days left, the recap headline, a WhatsApp link and a copyable message', { tag: '@portal-selfservice.operator.pilot-ending' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const soonEmail = address('pilot-soon');
+  const farEmail = address('pilot-far');
+  const soon = await operatorAccount(soonEmail, 'en');
+  const far = await operatorAccount(farEmail, 'en');
+  await grantPilot(soon.id, { cohort: 'qa-pilot-end', expiresAt: new Date(Date.now() + 6 * DAY_MS).toISOString() });
+  await grantPilot(far.id, { cohort: 'qa-pilot-end', expiresAt: new Date(Date.now() + 90 * DAY_MS).toISOString() });
+  await step('Open Operator › Pilot ending', async () => {
+    await page.goto('/operator/pilot-ending');
+    await expect(page.getByRole('link', { name: 'Pilot ending' })).toHaveAttribute('aria-current', 'page');
+  });
+  await step('The tester ending in 6 days is listed with the days left and the plan', async () => {
+    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soonEmail });
+    await expect(row).toContainText('6 days left');
+    await expect(row).toContainText('Business');
+    await expect(row).toContainText('Nothing recorded');
+  });
+  await step('The tester ending in 90 days is not listed', async () => {
+    await expect(page.getByRole('list', { name: 'Pilots ending' }).getByText(farEmail)).toHaveCount(0);
+  });
+  await step('Copy message gives the short message in their language', async () => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const row = page.getByRole('list', { name: 'Pilots ending' }).getByRole('listitem').filter({ hasText: soonEmail });
+    await row.getByRole('button', { name: 'Copy message' }).click();
+    await expect(row.getByRole('button', { name: 'Copied' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('your MTB3A pilot ends');
+  });
+});
+
+/**
+ * MUT-1232 (epic MUT-1222): Operator › Moments. The ledger is seeded as the arbiter and the nightly job write it: 6 people
+ * were shown tip.bank_texts and 3 reached its goal (2 accepted, 1 stopped); 5 held-out people would have been shown it and
+ * 1 reached the goal. The QA API runs with MOMENTS_ENGINE off (the portal's own gates), so the switch is checked where the
+ * old rules read it too: `off` on GET /v1/me/moments/next. That a switched-off moment makes `next` return another one is
+ * the engine's route test (routes-moments-mut1232).
+ */
+const MOMENT = 'tip.bank_texts';
+
+async function seedMomentLedger(label: string): Promise<void> {
+  const people: string[] = [];
+  for (let i = 0; i < 11; i += 1) people.push((await operatorAccount(address(`${label}-${i}`), 'en')).id);
+  const rows: SeededMomentRow[] = [];
+  people.slice(0, 6).forEach((userId, i) => {
+    rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'shown' });
+    if (i < 3) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'goal', meta: { group: 'shown' } });
+    if (i < 2) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'answered', answer: 'accept' });
+    if (i === 2) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'answered', answer: 'stop' });
+  });
+  people.slice(6).forEach((userId, i) => {
+    rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'suppressed', meta: { reason: 'holdout' } });
+    if (i === 0) rows.push({ userId, momentId: MOMENT, class: 'discovery', kind: 'goal', meta: { group: 'holdout' } });
+  });
+  seedMomentRows(rows);
+}
+
+const momentRow = (page: Page, id: string) => page.locator(`[data-moment="${id}"]`);
+
+test('Operator › Moments shows shown, the answers, the goal rate and the holdout rate of the seeded ledger for 30 days, then 90', { tag: '@portal-selfservice.operator.moments-list' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  await seedMomentLedger('moments-list');
+  await step('Open Operator › Moments', async () => {
+    await page.goto('/operator/moments');
+    await expect(page.getByRole('link', { name: 'Moments' })).toHaveAttribute('aria-current', 'page');
+    await expect(momentRow(page, 'gate.terms')).toBeVisible();
+  });
+  await step('The seeded moment reads shown 6, accepted 2, stopped 1, goal 50% and holdout 20%', async () => {
+    const row = momentRow(page, MOMENT);
+    await expect(row).toContainText('Shown 6 · Accepted 2 · Stopped 1');
+    await expect(row).toContainText('Goal 50% · Holdout 20%');
+  });
+  await step('Choose 90 days: the same people are in it', async () => {
+    await page.getByRole('radio', { name: '90 days' }).click();
+    await expect(momentRow(page, MOMENT)).toContainText('Goal 50% · Holdout 20%');
+  });
+  await step('A moment nobody has seen reads a dash, and the required gates have a locked switch', async () => {
+    await expect(momentRow(page, 'ask.invite_accountant')).toContainText('Goal – · Holdout –');
+    await expect(momentRow(page, 'gate.terms').getByRole('switch')).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+test('Switching a moment off in its row acts at once: the row reads off, and GET /v1/me/moments/next lists it as off until it is switched on again', { tag: '@portal-selfservice.operator.moments-switch' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const email = address('moments-person');
+  await operatorAccount(email, 'en', PASSWORD);
+  const cookie = await liveSession(email, PASSWORD);
+  await step('Open Operator › Moments: the moment is on and the person is not told it is off', async () => {
+    await page.goto('/operator/moments');
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    expect((await momentsNext(cookie)).off).not.toContain(MOMENT);
+  });
+  await step('Press the switch: the passkey sheet answers and the row reads off with its date', async () => {
+    await momentRow(page, MOMENT).getByRole('switch').click();
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await expect(momentRow(page, MOMENT)).toContainText('Off since');
+  });
+  await step('The arbiter lists it as off and never returns it', async () => {
+    const next = await momentsNext(cookie);
+    expect(next.off).toContain(MOMENT);
+    expect(next.moment?.id).not.toBe(MOMENT);
+  });
+  await step('Reload: it is still off. Press the switch again: it is on and no longer listed as off', async () => {
+    await page.reload();
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await momentRow(page, MOMENT).getByRole('switch').click();
+    await expect(momentRow(page, MOMENT).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    expect((await momentsNext(cookie)).off).not.toContain(MOMENT);
+  });
+});
+
+/**
+ * MUT-1230 (epic MUT-1222, ADR-445): the learned values for one person in Operator › Moments. The profile is stored as the
+ * nightly job writes it (the QA API runs with MOMENTS_LEARNING off, so the job itself does nothing there, and the console
+ * says the values are not applied). The budget and rhythm arithmetic is the server's unit and route tests.
+ */
+test('Operator › Moments shows one person’s learned rhythm, multiplier, best push hour and last computed, and says No account for an unknown address', { tag: '@portal-selfservice.operator.moments-person' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const email = address('moments-learned');
+  const account = await operatorAccount(email, 'en');
+  seedMomentProfile(account.id, { rhythm: 'batcher', multiplier: 0.8, pushHour: 9 });
+  await step('Open Operator › Moments and type the person’s address', async () => {
+    await page.goto('/operator/moments');
+    await expect(page.getByRole('link', { name: 'Moments' })).toHaveAttribute('aria-current', 'page');
+    await page.getByLabel('Email').fill(email);
+    await page.getByRole('button', { name: 'Find' }).click();
+  });
+  await step('The rhythm, multiplier, best push hour and last computed read as stored, and learning reads not applied', async () => {
+    const person = page.locator('[data-person-lookup]');
+    await expect(person).toContainText('Month-end');
+    await expect(person).toContainText('0.8');
+    await expect(person).toContainText('09:00');
+    await expect(person.getByText('Computed')).toBeVisible();
+    await expect(person.getByText('Not applied')).toBeVisible();
+  });
+  await step('An address with no account reads No account', async () => {
+    await page.getByLabel('Email').fill(address('moments-nobody'));
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.getByRole('heading', { name: 'No account' })).toBeVisible();
+  });
+});
+
+/**
+ * MUT-1233 (epic MUT-1222): Operator › Product news. The QA API runs with PRODUCT_NEWS_MAIL on. The month is a far-future one chosen
+ * for this run. The Send reaches every account in the QA database; the flow reads the mail to the one it created and opts that one out.
+ */
+test('Operator › Product news: write a draft, preview it per language, approve it, send it once, and an unsubscribe link turns the category off', { tag: '@portal-selfservice.operator.product-news-approve-send' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const reader = address('news-reader');
+  await operatorAccount(reader, 'ar', PASSWORD);
+  const month = newsMonth();
+  const issue = page.locator(`[data-issue="${month}"]`);
+
+  await step('Open Operator › Product news and press New issue', async () => {
+    await page.goto('/operator/product-news');
+    await expect(page.getByRole('link', { name: 'Product news' })).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('button', { name: 'New issue' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
+  await step('Write an Arabic and an English subject and text, mark Receipt scan and Save', async () => {
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel('Month').fill(month);
+    const arabic = drawer.locator('fieldset[data-locale="ar"]');
+    await arabic.getByLabel('Subject').fill('قراءة الإيصالات تلقائيًا');
+    await arabic.getByLabel('Text').fill('## هذا الشهر\n\nصوّر الإيصال وتُملأ التفاصيل.');
+    const english = drawer.locator('fieldset[data-locale="en"]');
+    await english.getByLabel('Subject').fill('Receipts read themselves');
+    await english.getByLabel('Text').fill('## This month\n\nPhotograph a receipt and the details fill in.');
+    await drawer.getByRole('switch', { name: 'Receipt scan' }).click();
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(issue).toBeVisible();
+    await expect(issue).toContainText('Draft');
+  });
+
+  await step('Read the preview in Arabic, then English', async () => {
+    await issue.getByRole('radio', { name: 'Arabic' }).click();
+    await expect(issue.locator('[data-preview="ar"]')).toContainText('פרסומת: قراءة الإيصالات تلقائيًا');
+    await expect(issue.locator('[data-preview="ar"]')).toContainText('كانون الأول');
+    await issue.getByRole('radio', { name: 'English' }).click();
+    await expect(issue.locator('[data-preview="en"]')).toContainText('פרסומת: Receipts read themselves');
+    await expect(issue.locator('[data-preview="en"]')).toContainText('Photograph a receipt');
+  });
+
+  await step('Press Approve and confirm: the row reads Approved', async () => {
+    await issue.getByRole('button', { name: 'Approve' }).click();
+    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(issue).toContainText('Approved');
+  });
+
+  await step('Press Send and confirm: the row reads Sent and says how many', async () => {
+    await issue.getByRole('button', { name: 'Send' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(issue.locator('[data-send-result="sent"]')).toContainText('Sent to');
+    await expect(issue).toContainText('Sent');
+  });
+
+  await step('Open the mail the other account received: the advertisement label, the sender, an unsubscribe link; the link asks first and turns the category off', async () => {
+    const mail = await mailTo(reader, 'product-news');
+    expect(mail.subject.startsWith('פרסומת')).toBe(true);
+    expect(mail.subject).toContain('قراءة الإيصالات');
+    expect(mail.html).toContain('Narabnd Studio Ltd');
+    const link = mail.text.match(/https?:\/\/[^\s]+\/mail-off\?mail=product-news#[^\s]+/)?.[0];
+    expect(link, 'the unsubscribe link').toBeTruthy();
+    await page.goto(link!);
+    await expect(page.getByRole('heading', { name: 'Turn off “Product news”?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Turn it off' }).click();
+    await expect(page.getByRole('heading', { name: 'Turned off: Product news' })).toBeVisible();
+  });
+
+  await step('The issue has no Send button any more: a second Send cannot happen', async () => {
+    await page.goto('/operator/product-news');
+    await expect(issue).toContainText('Sent');
+    await expect(issue.getByRole('button', { name: 'Send' })).toHaveCount(0);
   });
 });

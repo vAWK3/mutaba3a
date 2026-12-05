@@ -29,17 +29,17 @@ features:
       - Sign in and open the portal at /
       - Open Owed from the pill, read the overview, then switch it to USD
       - Visit home and each of the four destinations from the pill
-      - Open You › App, choose عربي, then go to Conversions through Paid
+      - Open You › App, choose عربي, then go to Currency exchange through Received
     expect:
       - / lands on the first profile's home, with Home lit first in the pill
       - Owed opens at /owed with the ILS strip (Owed 4,500.00, Overdue 1,200.00, Proposed 800.00), an As of line, and the overdue client first
       - USD shows the USD block and puts currency=USD in the URL
-      - The pill holds exactly Home, Owed, Paid, Spent and Clients; each page's heading is its tab's word and its link is aria-current
+      - The pill holds exactly Home, Income, Received, Spent and Clients; each page's heading is its tab's word and its link is aria-current
       - The page turns rtl with the Arabic destination names
       - Every profile call carried X-Mutaba3a-Profile for that profile
       - A screenshot of the shell is attached in English and in Arabic, for spacing review
   - id: one-level-in
-    title: From Owed, Paid and Clients, the Owed list, Conversions and Documents are one link away, each lights its destination and links back to it (MUT-424)
+    title: From Income, Received and Clients, the Owed list, Currency exchange and Documents are one link away, each lights its destination and links back to it (MUT-424)
     tier: secondary
     paths:
       - src/hosted/components/DeeperLinks.tsx
@@ -48,7 +48,7 @@ features:
       - src/hosted/pages/views/DocumentsList.tsx
     steps:
       - Open Owed, then the Owed list from the row at the bottom, then go back from the page's own link
-      - Open Paid, then Currency conversions, then go back
+      - Open Received, then Currency exchange, then go back
       - Open Clients, then Documents, then go back
       - Choose عربي and open a link straight to the Owed list
     expect:
@@ -214,13 +214,13 @@ features:
       - Open a client
       - Press the island
       - Press it again
-      - Press it, then Paid in the pill
+      - Press it, then Received in the pill
       - Open Reports from its corner icon, then switch profile from You › Profiles
     expect:
       - The island shows Nour Studio and the avatar ringed in the profile's colour, not current
       - You › Profiles opens with from=clients and back= in the URL, and the island is aria-current
       - The second press lands back on that client, not the Clients list
-      - Paid leaves You and the island is no longer current
+      - Received leaves You and the island is no longer current
       - Reports is aria-current on its icon, and switching profile lands on the other profile's home (MUT-657 E-3)
   - id: page-motion
     title: Going deeper slides forward, back slides the other way, mirrored in Arabic; the You page grows from the island; tabs cross-fade; drawers start no transition; reduced motion only cross-fades (MUT-426 D6)
@@ -232,7 +232,7 @@ features:
     steps:
       - Open Owed in Chromium
       - Open the Owed list from the row at the bottom, then go back from its link
-      - Press Paid in the pill
+      - Press Received in the pill
       - Press the island, then open Billing from You › Account
       - In Arabic, open the Owed list and go back
       - With reduced motion, open the Owed list
@@ -256,14 +256,14 @@ features:
       - By default the pill's backdrop is blurred and its background see-through
       - With reduced transparency its backdrop-filter is none and its background opaque
   - id: keyboard
-    title: From the top of a page, Tab reaches Reports, Home, Owed, Paid, Spent, Clients, then the island, each with a visible focus ring; aria-current marks the lit tab, and the island on You (MUT-426)
+    title: From the top of a page, Tab reaches Reports, Home, Income, Received, Spent, Clients, then the island, each with a visible focus ring; aria-current marks the lit tab, and the island on You (MUT-426)
     tier: secondary
     paths:
       - src/hosted/shell/HostedShell.tsx
       - src/hosted/shell/YouIsland.tsx
       - src/hosted/hosted.css
     steps:
-      - Open Paid and press Tab seven times
+      - Open Received and press Tab seven times
       - Press Enter on the island
     expect:
       - Focus goes Reports, Owed, Paid, Spent, Clients, You · Nour Studio, each with a focus ring; only Paid is aria-current

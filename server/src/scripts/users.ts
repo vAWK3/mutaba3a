@@ -11,6 +11,7 @@ import { FEATURES } from '../features.js';
  *   npm run provision:user  -- --url https://<portal origin> --email nour@firm.ps --name "Nour Haddad" --organization-id <uuid> [--locale en] [--valid-hours 72]  (Arabic by default, MUT-209)
  *   npm run provision:user  -- --email solo@me.ps --name "Solo" --currency ILS --timezone Asia/Jerusalem   (no firm; MUT-120)
  *   npm run grant:user      -- --email nour@firm.ps --organization-id <uuid> [--role owner]   (MUT-373: a co-owner)
+ *   npm run transfer:owner  -- --organization-id <uuid> --to nour@firm.ps   (MUT-834: hand a profile over to a co-owner)
  *   npm run revoke:user     -- --email nour@firm.ps --organization-id <uuid>
  *   npm run rotate:password -- --email nour@firm.ps [--valid-hours 72] [--lock]
  *   npm run disable:user    -- --email nour@firm.ps
@@ -35,6 +36,7 @@ import { FEATURES } from '../features.js';
  *   npm run feature:revoke -- --email nour@firm.ps --feature agent_access
  *   npm run feature:list   -- --feature agent_access                (who holds it now)
  *   npm run accountant:create -- --email dana@books.ps --name "Dana" --currency ILS --timezone Asia/Jerusalem [--create-limit 50 --lookup-limit 100]
+ *   npm run push:test -- dana@books.ps [--url "$URL"]          (MUT-1251: a test push to every phone of theirs, one line per phone)
  *
  * MUT-300 (ADR-099): `firm-enable` turns firm features on in place. An owned
  * Business profile stays its owner's, who becomes OWNER; an operator firm
@@ -60,7 +62,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan'] as const;
+const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-requests', 'firm-enable', 'firm-disable', 'firm-decline', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -69,6 +71,7 @@ const USAGE = [
   '          (every user gets a personal profile; with no --organization-id, --currency and --timezone are required)',
   '          prints a one-time setup link (72 hours unless --valid-hours) through which the person sets their own password',
   '  grant   --email <email> --organization-id <uuid> [--role owner]',
+  '  transfer-owner --organization-id <uuid> --to <email>   (MUT-834: the co-owner becomes the main owner, at once)',
   `          --role owner: a co-owner of a Business profile someone created (MUT-373; at most ${MAX_PROFILE_OWNERS} owners); prints the note for both partners`,
   '  revoke  --email <email> --organization-id <uuid>',
   '  rotate  --email <email> [--valid-hours <1-720>] [--lock]',
@@ -99,6 +102,7 @@ const USAGE = [
   '  billing-status   --email <email> | --user-id <uuid>   (their Stripe mirror, and each profile with and without grants)',
   '  billing-uncovered  (MUT-361: profiles the lapse gate holds read-only or locked, with their active people; run before turning BILLING_GATE on)',
   '  billing-trial-mail [--dry-run]   (MUT-419: npm run billing:trial-mail; the daily job does the same)',
+  '  billing-pilot-end-mail [--dry-run]   (MUT-1104: npm run billing:pilot-end-mail; the daily job does the same)',
   '  billing-renewal-mail [--dry-run] (MUT-525: npm run billing:renewal-mail; the daily job does the same)',
   '  billing-card-failed-mail [--dry-run] (MUT-533: npm run billing:card-failed-mail; the hourly job does the same)',
   '  billing-comeback-mail [--dry-run] (MUT-534: npm run billing:comeback-mail; the daily job does the same)',
@@ -124,7 +128,8 @@ const USAGE = [
   '  accountant-create --email <email> --name <display name> --currency ILS|USD|EUR --timezone <IANA> [--locale en|ar] [--valid-hours <1-720>] [--create-limit <1-1000>] [--lookup-limit <1-1000>]',
   '          (MUT-762: a new person, approved at once to create customers; prints the one-time setup link. Limits per UTC day, default 50 and 100)',
   '  attachments-scan-report   (MUT-56: npm run attachments:scan-report; stored files per malware-scan state: the proof every pilot file was scanned)',
-  '  attachments-rescan --kind attachment|expense_receipt --id <uuid>   (a FAILED file goes back to PENDING; the sweep scans it within a minute)',
+  '  attachments-rescan --kind attachment|expense_receipt|income_invoice --id <uuid>   (a FAILED file goes back to PENDING; the sweep scans it within a minute)',
+  '  push-test <email>   (MUT-1251: one test push to every phone of theirs; prints one line per phone, never a token)',
   'MUTABA3A_ADMIN_TOKEN is read from the environment.',
 ].join('\n');
 
@@ -146,9 +151,12 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
     return 2;
   }
   let values: Record<string, string | boolean | undefined>;
+  let positionals: string[];
   try {
-    values = parseArgs({
+    ({ values, positionals } = parseArgs({
       args: rest,
+      // MUT-1251: `push-test <email>` takes the address bare; every other command refuses a stray argument below.
+      allowPositionals: true,
       options: {
         url: { type: 'string' },
         email: { type: 'string' },
@@ -161,6 +169,7 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         lock: { type: 'boolean' },
         owner: { type: 'string' },
         role: { type: 'string' },
+        to: { type: 'string' },
         tier: { type: 'string' },
         reason: { type: 'string' },
         expires: { type: 'string' },
@@ -181,9 +190,13 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         id: { type: 'string' },
         note: { type: 'string' },
       },
-    }).values;
+    }));
   } catch (e) {
     deps.err(`${(e as Error).message}\n${USAGE}`);
+    return 2;
+  }
+  if (positionals.length > (command === 'push-test' ? 1 : 0)) {
+    deps.err(`Unexpected argument: ${positionals.join(' ')}\n${USAGE}`);
     return 2;
   }
 
@@ -199,7 +212,7 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
       if (!value) throw new CliError(`--${name} is required`);
       return value;
     };
-    await COMMAND_HANDLERS[command]({ client, need, optional: text, flag: (name) => values[name] === true, out: deps.out });
+    await COMMAND_HANDLERS[command]({ client, need, optional: text, flag: (name) => values[name] === true, positional: positionals[0], out: deps.out });
     return 0;
   } catch (e) {
     if (!(e instanceof CliError)) throw e;
@@ -241,6 +254,8 @@ interface HandlerContext {
   need(name: string): string;
   optional(name: string): string | undefined;
   flag(name: string): boolean;
+  /** MUT-1251: the one bare argument a command may take (`push-test <email>`). */
+  positional: string | undefined;
   out(line: string): void;
 }
 
@@ -366,14 +381,14 @@ const OPERATOR_HANDLERS: Record<Extract<Command, `operator-${string}`>, (ctx: Ha
 /** MUT-433 (ADR-196): per-user feature flags; the server checks the name (422 for an unknown one). */
 const ATTACHMENT_HANDLERS: Record<Extract<Command, `attachments-${string}`>, (ctx: HandlerContext) => Promise<void>> = {
   'attachments-scan-report': async ({ client, out }) => {
-    const report = await client.call<{ attachments: Record<string, number>; expenseReceipts: Record<string, number> }>('GET', '/admin/v1/attachments/scan-report');
+    const report = await client.call<{ attachments: Record<string, number>; expenseReceipts: Record<string, number>; incomeInvoices?: Record<string, number> }>('GET', '/admin/v1/attachments/scan-report');
     for (const [table, counts] of Object.entries(report)) out(`${table}  PENDING ${counts.PENDING}  CLEAN ${counts.CLEAN}  INFECTED ${counts.INFECTED}  FAILED ${counts.FAILED}`);
-    const pending = report.attachments.PENDING! + report.expenseReceipts.PENDING!;
+    const pending = report.attachments.PENDING! + report.expenseReceipts.PENDING! + (report.incomeInvoices?.PENDING ?? 0);
     out(pending === 0 ? 'every stored file has been scanned' : `${pending} still waiting to be scanned`);
   },
   'attachments-rescan': async ({ client, need, out }) => {
     const kind = need('kind');
-    if (kind !== 'attachment' && kind !== 'expense_receipt') throw new CliError('--kind is attachment or expense_receipt');
+    if (kind !== 'attachment' && kind !== 'expense_receipt' && kind !== 'income_invoice') throw new CliError('--kind is attachment, expense_receipt or income_invoice');
     await client.call('POST', '/admin/v1/attachments/rescan', { kind, id: need('id') });
     out(`${kind} ${need('id')}: back to PENDING`);
   },
@@ -499,6 +514,17 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
     if (s.incomplete) out('Stopped at its time budget; run it again to continue.');
     out(dryRun ? `Dry run: ${s.due} would be mailed; ${skipped}` : `Sent ${s.sent}, already sent ${s.duplicate}, not sent ${s.notSent}; ${skipped}`);
   },
+  // MUT-1104: today's pilot-end mails, or (--dry-run) who they would mail and why the others are skipped.
+  'billing-pilot-end-mail': async ({ client, flag, out }) => {
+    const dryRun = flag('dry-run');
+    type Row = { email: string; role: string; stage: string | null; action: 'send' | 'skip'; skip: string | null; outcome: string | null };
+    type Summary = { due: number; sent: number; duplicate: number; notSent: number; incomplete: boolean; skipped: Record<string, number> };
+    const { summary: s, rows } = await client.call<{ summary: Summary; rows: Row[] }>('POST', '/admin/v1/billing/pilot-end', { dryRun });
+    for (const r of rows) out(`${r.action === 'skip' ? `skip (${r.skip})` : dryRun ? 'would send' : r.outcome}  ${r.stage ?? '-'}  ${r.role}  ${r.email}`);
+    const skipped = `skipped ${Object.entries(s.skipped).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ') || 'none'}.`;
+    if (s.incomplete) out('Stopped at its time budget; run it again to continue.');
+    out(dryRun ? `Dry run: ${s.due} would be mailed; ${skipped}` : `Sent ${s.sent}, already sent ${s.duplicate}, not sent ${s.notSent}; ${skipped}`);
+  },
   // MUT-525 (DD8): today's launch-offer renewal notices, or (--dry-run) who they would mail and why the others are skipped.
   'billing-renewal-mail': async ({ client, flag, out }) => {
     const dryRun = flag('dry-run');
@@ -611,6 +637,13 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
       for (const line of partnerNote(organization.name)) out(line);
     }
   },
+  // MUT-834: the main owner leaves or is gone; the co-owner takes the profile (and its billing) over at once.
+  'transfer-owner': async ({ client, need, out }) => {
+    const organizationId = need('organization-id');
+    const user = await client.userByEmail(need('to'));
+    const { fromUserId } = await client.call<{ fromUserId: string }>('POST', `/admin/v1/organizations/${organizationId}/handover`, { toUserId: user.id });
+    out(`${organizationId}: ${user.email} is now the main owner (was ${fromUserId}; they stay a co-owner and may leave)`);
+  },
   revoke: async ({ client, need, out }) => {
     const user = await client.userByEmail(need('email'));
     const organizationId = need('organization-id');
@@ -674,10 +707,50 @@ const COMMAND_HANDLERS: Record<Command, (ctx: HandlerContext) => Promise<void>> 
   ...ATTACHMENT_HANDLERS,
   ...OPERATOR_HANDLERS,
   'accountant-create': accountantCreate,
+  'push-test': pushTest,
   'signup-reviews': signupReviews,
   'release-pending-signups': releasePendingSignups,
 };
 
+
+/** MUT-1251: what POST /admin/v1/users/{id}/push-test answers per phone; never a token. */
+interface PushTestDevice {
+  platform: string;
+  environment: string;
+  result: 'sent' | 'failed' | 'token_gone';
+  errorCode?: string;
+}
+
+/** MUT-1251: what an FCM error code means for the operator, for the codes a misconfiguration or a lost phone gives. */
+const PUSH_ERROR_HINTS: Readonly<Record<string, string>> = {
+  PERMISSION_DENIED: 'the API\'s service account lacks the FCM role on the Firebase project',
+  ACCESS_TOKEN_UNAVAILABLE: 'Google gave the API no access token: check its service account or FCM_SERVICE_ACCOUNT_JSON',
+  UNREGISTERED: 'the app was removed or its token rotated; the row is deleted',
+  SENDER_ID_MISMATCH: 'the phone registered with another Firebase project',
+  THIRD_PARTY_AUTH_ERROR: 'the APNs key in Firebase is missing or wrong',
+  INVALID_ARGUMENT: 'FCM refused the message or the token',
+  QUOTA_EXCEEDED: 'FCM\'s sending limit; try again later',
+  UNAVAILABLE: 'FCM is unavailable; try again',
+  INTERNAL: 'FCM failed; try again',
+  SEND_ERROR: 'FCM never answered (network or timeout)',
+};
+
+function describePushDevice(d: PushTestDevice): string {
+  const result = d.result === 'token_gone' ? 'token gone' : d.result;
+  const hint = d.errorCode ? PUSH_ERROR_HINTS[d.errorCode] : undefined;
+  return `  ${d.platform} ${d.environment}: ${result}${d.errorCode ? ` ${d.errorCode}` : ''}${hint ? ` (${hint})` : ''}`;
+}
+
+/** MUT-1251: `push:test <email>` (or --email): one test push to every phone of the person; one line per phone. */
+async function pushTest({ client, optional, positional, out }: HandlerContext): Promise<void> {
+  const email = positional ?? optional('email');
+  if (!email) throw new CliError('push-test needs the person\'s email: push:test -- <email>');
+  const user = await client.userByEmail(email);
+  const answer = await client.call<{ sent: number; failed: number; removed: number; devices: PushTestDevice[] }>('POST', `/admin/v1/users/${user.id}/push-test`);
+  out(`${user.email}: ${answer.devices.length} ${answer.devices.length === 1 ? 'phone' : 'phones'}`);
+  for (const d of answer.devices) out(describePushDevice(d));
+  out(`${answer.sent} sent, ${answer.failed} failed, ${answer.removed} removed`);
+}
 
 /** MUT-762: a whole number from 1 to 1000 (the server's own bound), or undefined when the flag is absent. */
 function dailyLimit(optional: HandlerContext['optional'], name: string): number | undefined {

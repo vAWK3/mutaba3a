@@ -12,6 +12,8 @@ import { Drawer } from '../Drawer';
 import { CountingAmount } from '../CountingAmount';
 import { AlertIcon } from '../Icons';
 import { billRefusal, endsAttempt } from './billApiErrors';
+import { closedMonthOf } from '../../data/closeRules';
+import { ClosedMonthNotice } from '../ClosedMonthNotice';
 import { BillAmounts } from './BillAmounts';
 import { DateInput } from '../../../components/ui/DateInput';
 
@@ -44,6 +46,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
   const [submitted, setSubmitted] = useState(false);
   const [serverField, setServerField] = useState<{ field: 'payAmount' | 'paidOn'; message: string } | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const money = (value: string) => formatDecimal(value, bill.currency, language);
 
   const ruleError = submitted ? payAmountError(amount, bill.outstanding, bill.currency) : null;
@@ -65,6 +68,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
     setSubmitted(true);
     setServerField(null);
     setBanner(null);
+    setClosedMonth(null);
     if (payAmountError(amount, bill.outstanding, bill.currency) || !paidOn) return;
     const body = billPaymentBody(bill, { amount, paidOn, method, reference });
     try {
@@ -75,6 +79,11 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
       onDone(left);
     } catch (error) {
       if (endsAttempt(error)) attempt.succeeded();
+      const closed = closedMonthOf(error);
+      if (closed) {
+        setClosedMonth(closed);
+        return;
+      }
       const refusal = billRefusal(error, 'payment', money);
       if (refusal.at === 'field' && (refusal.field === 'payAmount' || refusal.field === 'paidOn')) setServerField({ field: refusal.field, message: t(refusal.key, refusal.vars) });
       else {
@@ -100,6 +109,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
         </div>
       }
     >
+      {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
           <AlertIcon />
