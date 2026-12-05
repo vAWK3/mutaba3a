@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-06 — Receipts by email: the account's own sign-in email is a sender at intake (MUT-1304) — TESTED (inbound and sender suites on the memory store)
+**Why:** production test 2026-12-05: forwards from the account owner's address were `unknown_sender` because the implicit account-email sender (ADR-389 D1, AC10) was only made when the person opened Receipts by email (`GET /v1/receipt-email`).
+- `receipt-email/account-sender.ts` (new): `ensureAccountEmailSender` (the creation the route used to hold) and `accountEmailSenderFor`, the intake's fallback: no VERIFIED row for the address, so the active person whose verified sign-in email it is, and who has the door (feature or ALL_PAID), gets the sender made on their personal profile, then the usual live check. Unverified or disabled accounts, people without the door and any other address stay unknown (nothing is created).
+- `email/inbound/attribute.ts`: `liveSender(key, address?)`; the From, the Gmail confirmation's requester and the `+caf_` forwarder pass the address. `pipeline.ts` composes the fallback after `liveSenderFor`. Existing rows (another account's verified sender included) still win. The DMARC and To/Cc rules are untouched.
+- `routes/receipt-email.ts`: `ensureAccountEmail` calls the shared helper (same behaviour and log).
+- Not covered: the Postgres path (shared code over the same store port).
+- Files: `server/src/receipt-email/account-sender.ts`, `server/src/email/inbound/{attribute,pipeline}.ts`, `server/src/routes/receipt-email.ts`, `server/src/__tests__/routes-receipt-email-inbound.test.ts`.
+
 ## 2026-12-06 — Receipts by email: a Malafat-covered profile counts as Business; a signature image is never the receipt (MUT-1304 neighbours) — TESTED (usage, split, route and inbound suites)
 **Why:** Basel, 2026-12-05/06, testing in production. (1) A Malafat-connected firm got 403 PLAN_REQUIRED adding a sender: `payerPlanOf` answers `malafat`, which was outside `EMAIL_RECEIPT_PLANS`. Malafat bills this itself, so it now counts as Business for this meter (ADR-389 Amendment 1). (2) Two forwards filed the sender's signature (`image<timestamp>`, 129 KB inline JPEG shown by cid) as the receipt: the inline-logo rule stopped at 100 KB, so a 129 KB signature passed as a "pasted photo", and one email with a real PDF filed beside it only because the same bytes were already filed.
 - `usage/caps.ts`: `meterPlanOf(plan, meter)` (Malafat is Business for `EMAIL_RECEIPTS` only), used by `capOf` (so `hardCapOf`, the usage stamp and the screen's cap follow, from the operator-editable Business row). Other meters for Malafat stay uncapped.

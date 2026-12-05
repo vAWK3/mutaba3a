@@ -5767,3 +5767,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `__tests__/routes-receipt-email-inbound.test.ts`: a verified sender on a Malafat-connected profile (payer's plan lapsed) files the forward, no no-plan notice.
 - `email/inbound/__tests__/parse.test.ts`: a 129 KB cid signature beside a real PDF is skipped; the same under a 500-character body is skipped (body becomes the receipt); under a short note it is kept; an image attached as a file beside a long body is kept.
 - Not covered: Postgres path for the Malafat plan (the logic is shared code); QA recording (see changelog).
+
+## MUT-1304 — the account email as a sender at intake (2026-12-06, run: memory store)
+- `routes-receipt-email-inbound.test.ts`: a forward from the sign-in email files with no sender row beforehand and leaves one `isAccountEmail` VERIFIED row; an unverified email, a person without the door (stage 2, no grant) and an address that is nobody's sign-in email stay unknown with nothing created; another account's verified sender for the address still wins.
+- Existing `routes-receipt-email.test.ts` (the screen's account-email cases) still pass through the shared helper.

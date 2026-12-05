@@ -14,6 +14,7 @@ import type { Logger } from '../logger.js';
 import { ownedProfilesOf, ownsProfile } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { reconcileSender, targetAccessOf } from '../receipt-email/access.js';
+import { ensureAccountEmailSender } from '../receipt-email/account-sender.js';
 import { gmailConfirmationViews, type GmailConfirmationBox } from '../receipt-email/gmail-confirmations.js';
 import {
   displaySenderEmail,
@@ -192,21 +193,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
    * receives from that address.
    */
   async function ensureAccountEmail(user: UserRecord, own: readonly ReceiptEmailSenderRecord[], profile: Organization | null, now: Date): Promise<void> {
-    if (!user.emailVerifiedAt || !profile || own.some((s) => s.isAccountEmail)) return;
-    const result = await store.receiptEmailSenders.add({
-      userId: user.id,
-      organizationId: profile.id,
-      email: displaySenderEmail(user.email),
-      emailKey: senderEmailKey(user.email),
-      locale: user.locale,
-      verified: true,
-      tokenDigest: null,
-      tokenExpiresAt: null,
-      isAccountEmail: true,
-      at: now,
-      max: Number.MAX_SAFE_INTEGER,
-    });
-    if (result.kind === 'created') logger.info({ event: 'receipt_email_sender_added', verified: true }, 'receipt_email_sender_added');
+    if ((await ensureAccountEmailSender(store, user, own, profile, now)) === 'created') logger.info({ event: 'receipt_email_sender_added', verified: true }, 'receipt_email_sender_added');
   }
 
   /** A sender of the caller's, or 404 (another account's, or none). */
