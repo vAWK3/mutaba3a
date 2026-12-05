@@ -144,6 +144,32 @@ test('the privacy policy says the usage answer is kept with the account and when
   });
 });
 
+test('the privacy policy says what times tips and notices, that it stays on our servers for 13 months, and the monthly product-news email and how to stop it', { tag: '@web.legal.privacy-moments' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: "How we time tips and notices" and "Emails we send"', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const moments = section(privacy.en.moments.title);
+    await expect(moments).toContainText('The record holds no receipt, amount, name or note');
+    await expect(moments).toContainText('never sell it');
+    await expect(moments).toContainText('never send it to PostHog or any other analytics tool');
+    await expect(moments).toContainText('We keep the record for 13 months');
+    const email = section(privacy.en.email.title);
+    await expect(email).toContainText('Once a month we also send every registered user a product-news email');
+    await expect(email).toContainText('Unsubscribe link that works in one click');
+    await expect(email).toContainText('Product news in You › Notifications');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(section(privacy.ar.moments.title)).toContainText('نحتفظ بالسجلّ 13 شهرًا');
+    await expect(section(privacy.ar.email.title)).toContainText('رسالة أخبار المنتج');
+  });
+});
+
 test('the privacy policy says receipts go to an AI model in the EU only for a person who turned AI reading on', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 

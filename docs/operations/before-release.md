@@ -99,6 +99,11 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] The hand checks: the MCP connectors in Claude.ai and Claude Code (MUT-434/436), the mail preview across clients
       (MUT-484/468), the attachments-bucket CORS (portal receipt uploads), and a real-iPhone accountant invite (MUT-558).
 
+## MUT-1234: privacy policy for the moments ledger and the product-news email (epic MUT-1222)
+
+Wording draft in `landing.privacyPolicy.moments` and `landing.privacyPolicy.email` (en, ar): Basel approves it
+before `MOMENTS_LEARNING` (MUT-1230) or `PRODUCT_NEWS_MAIL` (MUT-1233) is turned on. The website policy has no Hebrew source.
+
 ## server
 
 - **MUT-1212 (ADR-433): the me-west1 move's tooling, code only.** Nothing to apply for a normal release; every move step is Basel's (server/DEPLOYMENT.md §6i, the checklist above). New: `project-move.sh` steps `pre-check`, `auth-log`, `signing`, `malafat-url`, `secrets` also carries the two-step seal key, payroll PII key, inbound HMAC and the previous project's forwarder token; `scripts/move-config.sh` (the config commits); `npm run move:notice` (draft words, refuses to send until approved); `npm run signing:check`; Terraform `previous_stack` and `auth_log_archive` (both default false: a release plans no change). `scripts/prod-env.sh` now reads its project from `config/gcp.json`.

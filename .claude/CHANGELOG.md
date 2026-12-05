@@ -5,6 +5,10 @@
 
 ---
 
+## 2026-12-05 — Privacy policy: moments ledger, learning from activity, product-news email (MUT-1234, epic MUT-1222) — content only, wording pending Basel's approval
+**Why:** MUT-1230 (learning) and MUT-1233 (product-news email) may not ship until the policy says so; both flags stay off until Basel approves.
+- `landing.privacyPolicy.moments` (en, ar; section "How we time tips and notices", after Error reports) and the `email` section (monthly product-news email, one-click Unsubscribe, Product news in You › Notifications; "only promotional emails" now names both). "Last updated" December 5, 2026. Hebrew: the website's policy has no `he` source (landing is ar/en); the portal's Hebrew waits for MUT-689.
+- `docs/analytics/README.md`: "What is not analytics: the moments ledger". QA: `web.legal.privacy-moments` (feature + spec).
 ## 2026-12-05 — Portal: the moments arbiter and the asks moved onto it (MUT-1226, epic MUT-1222, ADR-443) — TESTED (unit, integration, light lane; QA not run; stacked on MUT-1229 and MUT-628)
 **Why:** the portal's asks each decided alone. With `features.moments` on, one engine asks `GET /v1/me/moments/next` and each ask draws only when chosen. Off: unchanged.
 - `src/hosted/moments/` (new): `useMoment` (TanStack), `MomentsProvider` (engine: idle and after_save slots, 1 s shown timer, not_seen), `momentGate` (`useMomentGate`, `useMomentRendered`), `momentStore`, `momentLedger` (events outbox, `answerMoment`), `momentLanding` (deep-link rule), `momentSession` (one per tab), `portalMoments` (what the portal can draw, `exclude`), `UsageAskMoment`.
