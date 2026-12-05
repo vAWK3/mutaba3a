@@ -162,8 +162,12 @@ if (!url) {
   });
 
   /** Claims until the wanted row comes up (other tests' rows may be in the table); null when it never does. */
+  /**
+   * claimNext is database-wide: in a full run every other test file's pending scans (attachments, receipts and, since
+   * MUT-507, inbox invoices) come first, so the bound is generous; it only stops a loop that never ends.
+   */
   async function drain(s: LedgerStore, id: string) {
-    for (let i = 0; i < 200; i += 1) {
+    for (let i = 0; i < 5000; i += 1) {
       const t = await s.scans.claimNext(T0, LEASE);
       if (!t) return null;
       if (t.id === id) return t;
