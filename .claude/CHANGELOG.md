@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Amazon and eBay order emails: per-shop rules from real mail (MUT-1074, API 1.307.0-mut1074) — TESTED
+**Why:** the first real shop emails (Basel's, anonymised) showed the generic reader fills no total, no date and a wrong vendor, and that an eBay "order update: shipped" mail classified as an order and would have filed as a receipt.
+- Server: `receipts/extract/shops/index.ts` (`readShopOrder`: a table per shop, one matcher; Amazon `Order Total` / `Order #`, eBay `Total charged to x -NNNN` / `Order number`; two different orders or two different totals read nothing); `readBody(original, body, dateOn)` tries schema.org markup, then the shop's rules, and uses the email's own date (profile day) as the order date; `classify.ts` reads "is being shipped" as shipping, so eBay order updates file nothing (`NOT_A_PURCHASE`).
+- Branch brought up to date: merged `mac-main` (402 commits); suggestion sources keep `fingerprint` (MUT-1078) and `rules`; openapi and `schema.d.ts` regenerated.
+- Tests: `email/inbound/__tests__/shop-orders.test.ts` (fixtures in `__tests__/fixtures/shop-mail/`), and three end-to-end cases through dev-inbound in `routes-receipt-email-inbound.test.ts`.
+- Not built: SHEIN, AliExpress, ASOS, Next (no samples yet), Amazon shipped/delivered/refund and eBay refund samples, Arabic and Hebrew mail, the 90% accuracy gate, the WeasyPrint renderer, the AI fallback.
+- Release-QA: no catalog feature watches these server files and there is no new screen (the arrivals row is MUT-1076), so no flow re-recorded.
+
 ---
 
 ## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED

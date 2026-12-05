@@ -5778,3 +5778,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-1304 — the account email as a sender at intake (2026-12-06, run: memory store)
 - `routes-receipt-email-inbound.test.ts`: a forward from the sign-in email files with no sender row beforehand and leaves one `isAccountEmail` VERIFIED row; an unverified email, a person without the door (stage 2, no grant) and an address that is nobody's sign-in email stay unknown with nothing created; another account's verified sender for the address still wins.
 - Existing `routes-receipt-email.test.ts` (the screen's account-email cases) still pass through the shared helper.
+
+## MUT-1074 — shop order emails (2026-12-06)
+`email/inbound/__tests__/shop-orders.test.ts`: classifier on real Amazon and eBay mail; Amazon and eBay readers (total, currency, vendor, order number, date, hashed order ref); spoofed domain, missing total, two totals, refund. `routes-receipt-email-inbound.test.ts`: eBay confirmation files once, eBay shipped files nothing, Amazon confirmation files. Fixtures are anonymised real mail. Plan: `.claude/designs/mut-1074-shop-order-emails-tests.md`.
+
