@@ -6785,7 +6785,7 @@
         "ENTRY_NOT_OPEN": "هذا القيد لم يعد مفتوحًا.",
         "RECEIVABLE_NOT_OPEN": "هذا القيد لم يعد مفتوحًا.",
         "EXTERNAL_INVOICE_EXISTS": "لهذا القيد فاتورة بالفعل.",
-        "ISSUED_HERE": "أصدر MTB3A مستند هذا القيد.",
+        "ISSUED_HERE": "أصدرت متابعة مستند هذا القيد.",
         "HAS_DOCUMENT": "لهذا القيد مستند بالفعل.",
         "CURRENCY_MISMATCH": "هذا القيد بعملة أخرى.",
         "EXCEEDS_OUTSTANDING": "المبلغ أكبر من المفتوح على هذا القيد.",
