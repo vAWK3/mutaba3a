@@ -5,6 +5,17 @@
 
 ---
 
+## 2026-12-06 — Income › Invoices in the portal (MUT-509, epic MUT-1294) — TESTED (vitest: inbox rules, queries, uploads, the page, sheet, drawer, approve checked, MUT-647 column; tsc, eslint; release-QA specs written, not recorded)
+**Why:** a business that issues invoices in its POS or ERP drops the copies on Income › Invoices, reviews them in a sheet or one at a time beside the original, and approves them into Owed or Received. Plan `.claude/designs/mut-509-invoices-portal.md` (approved 2026-12-05).
+- Tabs: Income shows Owed · Invoices · N where the inbox serves the profile (owner or co-owner, Business, `invoice_inbox` in `/v1/me`, signed in); a direct link elsewhere goes back to Owed.
+- Upload: one or many files, hashed, started in chunks of 50 under one batch, PUT three at a time with progress (XHR), completed per chunk; a duplicate is flagged, a failed PUT offers Try again, the scan limit and gift as on receipts (`useScanAllowance`, extracted from `useReceiptFiles`).
+- Sheet: To review with daily-total rows (one per VAT rate; a Z report alone), filters with counts (`?filter=`), Reading / Couldn't read / Checking, preview on hover or focus, cell edits with If-Match, the action per row, J/K/Space/Enter/X; Registered and All say what became of each.
+- Approve checked: confident rows checked by default; batches of at most 50 (a day never split), then moves to Receipts; one summary toast; refused rows stay checked with their reason under Needs attention.
+- Review drawer (`?invoice=`, wide): original beside the fields, Owed | Received, matches read from each entry, the client (a new one created with the approval), Approve or Attach and next, refusals where they apply, Discard in place, Move to Receipts for a bill, read-only for registered rows.
+- MUT-647's Document column also shows with the inbox on (Attach stays invoicing-only); a daily total's originals read «Daily total · n» and are all listed in its drawer.
+- Shared: `Drawer size="wide"` (DrawerFrame `className`), `ReceiptPreview source`, `ClientPicker onCreateDeferred/initialText`, `HostedTable` column `className`, `useSignedFile`, `format/minor.ts`, `putWithProgress`, `planLimitFromDetails`, `sha256Of`.
+- Files: `src/hosted/{api/client.ts,data/{invoiceInbox,incomeInvoiceQueries,useInvoiceFiles,useScanAllowance,signedFile,fileHash,receiptUpload,planUsage,externalInvoiceQueries,filters}.ts,format/minor.ts,components/invoices/**,components/{Drawer,ClientPicker,ReceiptPreview,HostedTable,ExternalInvoiceColumn,AttachExternalInvoiceDrawer}.tsx,pages/views/{InvoicesPage,OverviewPage,incomeTabs}.ts*,router.tsx,i18n/*.json}`, `src/components/ui/drawer/DrawerFrame.tsx`, tests, `qa/{support/incomeInvoicesApi.ts,features/portal/invoices.yaml,specs/portal/invoices.spec.ts}`.
+
 ## 2026-12-05 — Invoice inbox: what the portal and phone screens read (MUT-509, epic MUT-1294, ADR-448 decisions 25–28, API 1.306.0-mut509) — TESTED (income-invoice route tests, /v1/me and version-pin route tests, store guard, income-invoice store contracts on memory and Postgres, server tsc and eslint, openapi:check, hosted:types:check)
 **Why:** the portal (MUT-509) and the phone (MUT-510) need an All list, an honest «new client» label, and the duplicate flag after a reload; and a way to know whether to show the inbox at all. Approved by Basel 2026-12-05 (the brief's gaps G1, G2, G8).
 - `GET /v1/income-invoices?status=ALL`: To review, Approved and Moved together; never Discarded or unfinished uploads.

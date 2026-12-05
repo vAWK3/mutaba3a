@@ -752,3 +752,9 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - **AI fallback.** After the OCR read, an item missing its number, date or total is read by the AI for an opted-in uploader on a paid plan with room under the AI-read cap. It fills only empty fields and never a field a person corrected.
 - **Approval** writes the MUT-647 link, so documents-due and the issue gate keep working. MUT-647's list, file and remove routes also pass the inbox gate.
 
+## MUT-509 — Income › Invoices in the portal (2026-12-06, epic MUT-1294)
+- **Where.** `/p/$profileId/owed/invoices` (`InvoicesPage`), a tab beside Owed shown only where `/v1/me` lists `invoice_inbox` and the profile is an owned Business one (signed in); a 403/404/503 on the counts or list sends a direct link back to Owed.
+- **Upload.** `useInvoiceFiles`: hash, start in chunks of 50 under one batch, PUT ×3 with progress, complete per chunk; the scan limit and gift through `useScanAllowance`.
+- **Review.** The sheet (`InvoiceSheet`: daily-total rows, filters, cell edits with If-Match, actions, approve checked in batches of 50) and the wide drawer (`?invoice=`). The drawer's corrections travel with the approval; the sheet's cells PATCH.
+- **Polling.** The list and an item poll every 3 s while any item is read or checked, every 10 s after 30 s, and stop after 5 minutes.
+- **MUT-647.** The Document column on Owed and Received also shows with the inbox on; a daily total's originals are all kept.
