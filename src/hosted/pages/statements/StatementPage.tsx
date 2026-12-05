@@ -37,7 +37,6 @@ import {
   failureKeyOf,
   groupRows,
   itemFor,
-  minorStringToDecimal,
   optionsOf,
   patchItem,
   rowsOf,
@@ -47,6 +46,7 @@ import {
   type StatementChoiceKind,
   type StatementSection,
 } from '../../data/statementReview';
+import { minorStringToDecimal } from '../../format/minor';
 import { useOnline } from '../../data/useOnline';
 import { useStatementUpload } from '../../data/useStatementUpload';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';

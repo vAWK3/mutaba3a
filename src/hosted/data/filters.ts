@@ -220,6 +220,19 @@ export interface ReceiptsPageSearch {
 export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch =>
   compact({ status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined, move: id(raw.move), moveExpense: id(raw.moveExpense) });
 
+/** MUT-509: Income › Invoices: the view (To review by default), the sheet's filter, and the invoice whose drawer is open. */
+export interface InvoicesPageSearch {
+  view?: 'registered' | 'all';
+  filter?: 'attention' | 'matched' | 'new' | 'duplicates';
+  invoice?: string;
+}
+export const parseInvoicesPage = (raw: Raw): InvoicesPageSearch =>
+  compact({
+    view: oneOf(raw.view, ['registered', 'all'] as const),
+    filter: oneOf(raw.filter, ['attention', 'matched', 'new', 'duplicates'] as const),
+    invoice: id(raw.invoice),
+  });
+
 /** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */
 export interface ReceiptReviewSearch {
   move?: true;

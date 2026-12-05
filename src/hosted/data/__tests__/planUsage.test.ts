@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ApiError, type BillingOverview } from '../../api/client';
-import { documentRefusedNow, hideNudge, homeNoticeOf, limitFromUsage, nextPlanOf, nudgeHidden, nudgeHideKey, planLimitOf, planUsageOf, recommendedPlanOf, sellablePlanOf, starterUsageOf, upgradeOffered, type StarterUsage } from '../planUsage';
+import { documentRefusedNow, hideNudge, homeNoticeOf, limitFromUsage, nextPlanOf, nudgeHidden, nudgeHideKey, planLimitFromDetails, planLimitOf, planUsageOf, recommendedPlanOf, sellablePlanOf, starterUsageOf, upgradeOffered, type StarterUsage } from '../planUsage';
 
 /** MUT-731 (ADR-284): what the portal shows for Starter's limits, from GET /v1/billing `usage` and 409 PLAN_LIMIT. */
 
@@ -42,6 +42,13 @@ describe('planLimitOf', () => {
     const error = new ApiError(409, 'PLAN_LIMIT', 'used up', { limit: 'documents', plan: 'starter', used: 3, cap: 3, resetsOn: '2026-12-01', nextPlan: 'solo', canUpgrade: true });
     expect(planLimitOf(error)).toEqual({ limit: 'documents', used: 3, cap: 3, resetsOn: '2026-12-01', nextPlan: 'solo', canUpgrade: true });
     expect(upgradeOffered(planLimitOf(error)!)).toBe(true);
+  });
+
+  it('reads the same refusal from its details alone (MUT-509: complete answers 200 with `limit`)', () => {
+    const details = { limit: 'scans', plan: 'solo', used: 200, cap: 200, resetsOn: '2027-01-01', nextPlan: 'business', canUpgrade: true, gift: 'available' };
+    expect(planLimitFromDetails(details)).toEqual(planLimitOf(new ApiError(409, 'PLAN_LIMIT', 'used up', details)));
+    expect(planLimitFromDetails(details)?.gift).toBe(true);
+    expect(planLimitFromDetails(undefined)).toBeNull();
   });
 
   it('is null for any other answer', () => {

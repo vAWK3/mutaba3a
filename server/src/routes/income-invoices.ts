@@ -14,6 +14,7 @@ import { approveDaily, approveItem, refusedResult, type ApprovalContext, type Ap
 import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
 import { dailyGroupOf, dailyGroupTotals, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
 import { invoiceInboxProfileOf } from '../income-invoices/gate.js';
+import { matchedCustomersOf, type MatchedCustomer } from '../income-invoices/matched-customer.js';
 import type { InvoiceReader } from '../income-invoices/reading/job.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { suggestionFor } from '../income-invoices/suggest.js';
@@ -21,7 +22,7 @@ import type { RateLimiter } from '../rate-limit.js';
 import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
 import { LockConflict } from '../repositories/memory.js';
-import type { IncomeInvoiceCursor, IncomeInvoiceRecord, JsonObject, LedgerStore, Organization, ReceiptSuggestion, SuggestedField, UsageStamp } from '../repositories/ports.js';
+import type { IncomeInvoiceCursor, IncomeInvoiceRecord, IncomeInvoiceStatus, JsonObject, LedgerStore, Organization, ReceiptSuggestion, SuggestedField, UsageStamp } from '../repositories/ports.js';
 import {
   ApproveIncomeInvoicesRequestSchema,
   ApproveIncomeInvoicesResponseSchema,
@@ -55,7 +56,7 @@ import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResp
  *
  *   POST  /v1/income-invoices/uploads             up to 50 files: each a PENDING_UPLOAD item and a signed PUT URL
  *   POST  /v1/income-invoices/uploads/complete    the uploaded ones go To review (a scan each) and are read; per id
- *   GET   /v1/income-invoices                      a page of one status (To review by default), with the daily totals
+ *   GET   /v1/income-invoices                      a page of one status (To review by default) or ALL, with the daily totals
  *   GET   /v1/income-invoices/counts               To review, and how many of them are still being read
  *   GET   /v1/income-invoices/{invoiceId}          one item, its suggestion worked out again
  *   GET   /v1/income-invoices/{invoiceId}/file     a signed URL, once its file is scanned clean
@@ -73,6 +74,9 @@ export const INCOME_INVOICE_READ_JOB_PATH = '/jobs/v1/income-invoices/read';
 
 /** A discarded item's file is kept this long, then the cleanup sweep removes it. */
 export const DISCARDED_FILE_RETENTION_MS = 30 * 24 * 60 * 60_000;
+/** MUT-509: `status=ALL`, the portal's and the phone's All list: what is or became income, or moved; never discarded. */
+export const INCOME_INVOICE_ALL_STATUSES: readonly IncomeInvoiceStatus[] = ['TO_REVIEW', 'APPROVED', 'MOVED'];
+
 /** Unfinished uploads a profile may hold (they are removed after a day) before another start is refused. */
 export const MAX_PENDING_INVOICE_UPLOADS = 100;
 
@@ -103,8 +107,11 @@ function readingOf(r: IncomeInvoiceRecord): 'pending' | 'done' | 'failed' | null
   return null;
 }
 
-/** An item as the API returns it: the effective fields (`edited ?? read`), never the raw read. */
-export function serializeIncomeInvoice(r: IncomeInvoiceRecord) {
+/**
+ * An item as the API returns it: the effective fields (`edited ?? read`), never the raw read. MUT-509: with the client
+ * approve would use (`matchedCustomersOf`, worked out a page at a time) and the duplicate stored at completion.
+ */
+export function serializeIncomeInvoice(r: IncomeInvoiceRecord, matchedCustomer: MatchedCustomer) {
   return {
     id: r.id,
     status: r.status,
@@ -124,6 +131,8 @@ export function serializeIncomeInvoice(r: IncomeInvoiceRecord) {
     billToYou: r.billToYou,
     rateUnusual: rateUnusualOf(r),
     suggestion: r.suggestion,
+    matchedCustomer,
+    duplicateOf: r.duplicateOf,
     dailyGroup: dailyGroupOf(r),
     outcome: r.outcome,
     approvedAt: r.approvedAt?.toISOString() ?? null,
@@ -218,6 +227,13 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
     return store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action, entityType: 'income_invoice', entityId: invoiceId, ...(metadata ? { metadata } : {}), requestId: c.get('requestId') });
   }
 
+  /** MUT-509: items as the API returns them, their matched clients read once for all of them. */
+  async function serialized(organizationId: string, records: readonly IncomeInvoiceRecord[]) {
+    const matched = await matchedCustomersOf(store, organizationId, records, () => issuerPackOf(store, organizationId));
+    return records.map((r) => serializeIncomeInvoice(r, matched.get(r.id) ?? null));
+  }
+  const serializedOne = async (organizationId: string, record: IncomeInvoiceRecord) => (await serialized(organizationId, [record]))[0]!;
+
   async function mustGet(organizationId: string, id: string): Promise<IncomeInvoiceRecord> {
     const record = await store.incomeInvoices.getById(organizationId, id);
     if (!record || record.status === 'PENDING_UPLOAD') throw new ApiError('NOT_FOUND', 'No such invoice in the inbox');
@@ -291,7 +307,8 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
         }),
         at: now,
       });
-      const items = await Promise.all(records.map(async (record) => ({ invoice: serializeIncomeInvoice(record), upload: await signUpload(record, now) })));
+      const invoices = await serialized(organization.id, records);
+      const items = await Promise.all(records.map(async (record, i) => ({ invoice: invoices[i]!, upload: await signUpload(record, now) })));
       return c.json({ items }, 201);
     },
   );
@@ -305,7 +322,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       description:
         'Answers per id. `ready`: To review and being read (also for an id finished before: a retry never counts a second scan). ' +
         '`refused` with a reason: PLAN_LIMIT when the month’s scans ran out partway (`limit` carries the refusal’s details; the item stays unfinished and is removed after a day), ' +
-        'UPLOAD_INCOMPLETE or UPLOAD_MISMATCH when no object matches what was declared yet, NOT_FOUND. The same file already on the profile is kept and flagged `duplicateOf`.',
+        'UPLOAD_INCOMPLETE or UPLOAD_MISMATCH when no object matches what was declared yet, NOT_FOUND. The same file already on the profile is kept and flagged `duplicateOf` (also stored on the item, MUT-509).',
       security: PERSON,
       middleware: [requireScope('payments:write'), idempotent(store, 'income-invoices.complete')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CompleteIncomeInvoiceUploadsRequestSchema) },
@@ -318,8 +335,9 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       const usage = requestUsage(store, c, organization);
       let stamp: UsageStamp | null = null;
       let limit: Record<string, unknown> | undefined;
-      type Result = z.infer<typeof CompleteIncomeInvoiceUploadsResponseSchema>['results'][number];
-      const refused = (id: string, reason: NonNullable<Result['reason']>): Result => ({ id, status: 'refused', reason, duplicateOf: null, invoice: null });
+      type Result = Omit<z.infer<typeof CompleteIncomeInvoiceUploadsResponseSchema>['results'][number], 'invoice'> & { record: IncomeInvoiceRecord | null };
+      const refused = (id: string, reason: NonNullable<Result['reason']>): Result => ({ id, status: 'refused', reason, duplicateOf: null, record: null });
+      const ready = (record: IncomeInvoiceRecord): Result => ({ id: record.id, status: 'ready', reason: null, duplicateOf: record.duplicateOf, record });
       const results: Result[] = [];
       for (const id of ids) {
         const record = await store.incomeInvoices.getById(organization.id, id);
@@ -328,7 +346,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
           continue;
         }
         if (record.status !== 'PENDING_UPLOAD') {
-          results.push({ id, status: 'ready', reason: null, duplicateOf: null, invoice: serializeIncomeInvoice(record) });
+          results.push(ready(record));
           continue;
         }
         let generation: string | null;
@@ -349,14 +367,18 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
         else if (done.kind === 'plan_limit') {
           results.push(refused(id, 'PLAN_LIMIT'));
           limit = (scanLimitError(stamp, { now, canUpgrade: c.get('planCheckout') ?? false }, done.used, done.cap).details ?? {}) as Record<string, unknown>;
-        } else if (done.kind === 'already') results.push({ id, status: 'ready', reason: null, duplicateOf: null, invoice: serializeIncomeInvoice(done.record) });
+        } else if (done.kind === 'already') results.push(ready(done.record));
         else {
           await audit(c, INCOME_INVOICE_UPLOADED, id, { sizeBytes: done.record.sizeBytes, ...(done.duplicateOf ? { duplicateOf: done.duplicateOf } : {}) });
           await reader.requested(done.record);
-          results.push({ id, status: 'ready', reason: null, duplicateOf: done.duplicateOf, invoice: serializeIncomeInvoice(done.record) });
+          results.push({ ...ready(done.record), duplicateOf: done.duplicateOf });
         }
       }
-      return c.json({ results, ...(limit ? { limit: limit as z.infer<typeof CompleteIncomeInvoiceUploadsResponseSchema>['limit'] } : {}) }, 200);
+      // MUT-509: serialized together, so the matched clients are read once for the whole request.
+      const records = results.flatMap((r) => (r.record ? [r.record] : []));
+      const invoices = new Map((await serialized(organization.id, records)).map((invoice) => [invoice.id, invoice]));
+      const answered = results.map(({ record, ...rest }) => ({ ...rest, invoice: record ? invoices.get(record.id)! : null }));
+      return c.json({ results: answered, ...(limit ? { limit: limit as z.infer<typeof CompleteIncomeInvoiceUploadsResponseSchema>['limit'] } : {}) }, 200);
     },
   );
 
@@ -365,8 +387,10 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       method: 'get',
       path: '/v1/income-invoices',
       tags: TAG,
-      summary: 'The inbox: one status, newest first, with the totals of the day groups on the page (MUT-507)',
-      description: 'To review by default. Each item carries its fields as the person sees them, whether it is still being read, the stored suggestion and, for a walk-in sale, its `dailyGroup`; `dailyGroups` totals each group over every To-review item.',
+      summary: 'The inbox: one status, or ALL, newest first, with the totals of the day groups on the page (MUT-507, MUT-509)',
+      description:
+        'To review by default. `ALL` (MUT-509): To review, Approved and Moved together, never Discarded, in the same order and paging. ' +
+        'Each item carries its fields as the person sees them, whether it is still being read, the stored suggestion, the client approve would use (`matchedCustomer`), the earlier copy of the same file (`duplicateOf`) and, for a walk-in sale, its `dailyGroup`; `dailyGroups` totals each group over every To-review item.',
       security: PERSON,
       middleware: [requireScope('payments:read')] as const,
       request: { query: ListIncomeInvoicesQuerySchema },
@@ -375,11 +399,12 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
     async (c) => {
       const organization = gate(c, false);
       const q = c.req.valid('query');
-      const page = await store.incomeInvoices.list(organization.id, { status: q.status }, { limit: q.limit, cursor: q.cursor ? decodeReceiptCursor(q.cursor) : null });
+      const status = q.status === 'ALL' ? INCOME_INVOICE_ALL_STATUSES : q.status;
+      const page = await store.incomeInvoices.list(organization.id, { status }, { limit: q.limit, cursor: q.cursor ? decodeReceiptCursor(q.cursor) : null });
       const keys = new Set(page.items.map(dailyGroupOf).filter((key): key is string => key !== null));
-      const dailyGroups = keys.size > 0 ? dailyGroupTotals(await allToReview(organization.id), keys) : [];
+      const [dailyGroups, items] = await Promise.all([keys.size > 0 ? allToReview(organization.id).then((all) => dailyGroupTotals(all, keys)) : [], serialized(organization.id, page.items)]);
       return c.json(
-        { items: page.items.map(serializeIncomeInvoice), nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null, dailyGroups: dailyGroups as z.infer<typeof IncomeInvoicePageSchema>['dailyGroups'] },
+        { items, nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null, dailyGroups: dailyGroups as z.infer<typeof IncomeInvoicePageSchema>['dailyGroups'] },
         200,
       );
     },
@@ -428,7 +453,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       const organization = gate(c, false);
       const record = await mustGet(organization.id, c.req.valid('param').invoiceId);
       const fresh = record.status === 'TO_REVIEW' && record.readStatus === 'DONE' ? await suggestionFor(store, record, todayFor(organization, c.get('now')())) : record.suggestion;
-      return c.json(serializeIncomeInvoice({ ...record, suggestion: fresh }), 200);
+      return c.json(await serializedOne(organization.id, { ...record, suggestion: fresh }), 200);
     },
   );
 
@@ -476,7 +501,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'not_reviewable') throw notReviewable(result.record);
       await audit(c, INCOME_INVOICE_EDITED, id, { fields: Object.keys(sent).sort() });
-      return c.json(serializeIncomeInvoice(result.record), 200);
+      return c.json(await serializedOne(organization.id, result.record), 200);
     },
   );
 
@@ -502,7 +527,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       if (result.kind === 'not_reviewable') throw notReviewable(result.record);
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (before.status !== 'DISCARDED') await audit(c, INCOME_INVOICE_DISCARDED, id);
-      return c.json(serializeIncomeInvoice(result.record), 200);
+      return c.json(await serializedOne(organization.id, result.record), 200);
     },
   );
 
@@ -575,7 +600,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       const id = c.req.valid('param').invoiceId;
       const now = c.get('now')();
       const record = await mustGet(organization.id, id);
-      if (record.status === 'MOVED' && record.outcome?.receiptId) return c.json({ invoice: serializeIncomeInvoice(record), receiptId: record.outcome.receiptId }, 200);
+      if (record.status === 'MOVED' && record.outcome?.receiptId) return c.json({ invoice: await serializedOne(organization.id, record), receiptId: record.outcome.receiptId }, 200);
       if (record.status !== 'TO_REVIEW') throw notReviewable(record);
       if (!record.billToYou) throw new ApiError('CONFLICT', 'Only a bill issued to this business moves to receipts', { reason: 'NOT_BILL_TO_YOU' });
       if (options.scanning && record.scanStatus === 'INFECTED') throw new ApiError('CONFLICT', 'This file did not pass the malware check', { reason: 'FILE_INFECTED' });
@@ -607,11 +632,11 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       if (moved.kind !== 'updated') {
         await undo();
         if (moved.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such invoice in the inbox');
-        if (moved.kind === 'not_reviewable' && moved.record.status === 'MOVED' && moved.record.outcome?.receiptId) return c.json({ invoice: serializeIncomeInvoice(moved.record), receiptId: moved.record.outcome.receiptId }, 200);
+        if (moved.kind === 'not_reviewable' && moved.record.status === 'MOVED' && moved.record.outcome?.receiptId) return c.json({ invoice: await serializedOne(organization.id, moved.record), receiptId: moved.record.outcome.receiptId }, 200);
         throw notReviewable(moved.record);
       }
       await audit(c, INCOME_INVOICE_MOVED, id, { receiptId: receipt.id });
-      return c.json({ invoice: serializeIncomeInvoice(moved.record), receiptId: receipt.id }, 200);
+      return c.json({ invoice: await serializedOne(organization.id, moved.record), receiptId: receipt.id }, 200);
     },
   );
 

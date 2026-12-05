@@ -15,10 +15,12 @@ export interface Column<Row> {
   numeric?: boolean;
   /** Pinned to the table's inline end while the other columns scroll (MUT-133, design 8A): the row action stays in view on a narrow window. */
   stickyEnd?: boolean;
+  /** MUT-509: the column's own class on its header and cells, e.g. one a narrow window folds away. */
+  className?: string;
 }
 
 function cellClass<Row>(column: Column<Row>): string | undefined {
-  const classes = [column.numeric && 'hp-num', column.stickyEnd && 'hp-sticky-end'].filter(Boolean);
+  const classes = [column.numeric && 'hp-num', column.stickyEnd && 'hp-sticky-end', column.className].filter(Boolean);
   return classes.length ? classes.join(' ') : undefined;
 }
 

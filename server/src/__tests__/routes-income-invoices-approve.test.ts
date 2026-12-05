@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { markAllClean } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { WALK_IN_CUSTOMER_NAMES } from '../income-invoices/approve.js';
@@ -580,5 +580,89 @@ describe('MUT-647’s routes with invoicing off and the inbox on', () => {
     const theirs = await businessOf(off, someone, 'Barmajiyat');
     expect((await off.app.request(`/v1/issuing/external-invoices?entryKind=OWED&entryIds=${randomUUID()}`, { headers: someone.on(theirs) })).status).toBe(404);
     expect((await t.h.app.request(`/v1/issuing/external-invoices?entryKind=OWED&entryIds=${randomUUID()}`, { headers: who.on(profileId) })).status).toBe(200);
+  });
+});
+
+describe('what the portal’s and the phone’s lists read (MUT-509)', () => {
+  type Listed = { id: string; status: string; matchedCustomer: { id: string; name: string } | null; duplicateOf: string | null };
+  const list = async (w: World, query = '') => (await read(await w.t.h.app.request(`/v1/income-invoices${query}`, { headers: w.on }))) as { items: Listed[]; nextCursor: string | null };
+  const one = async (w: World, id: string) => (await read(await w.t.h.app.request(`/v1/income-invoices/${id}`, { headers: w.on }))) as Listed;
+
+  it('status=ALL lists To review, Approved and Moved together, newest first and paged; never Discarded', async () => {
+    const w = await world({ receiptsLibrary: true });
+    const [review, toApprove, toDiscard, bill] = await uploaded(w, ['tax', 'n1', 'n2', 'bill']);
+    expect((await approved(w, { items: [{ id: toApprove, action: 'add' }] })).approved).toBe(1);
+    expect((await w.t.h.app.request(`/v1/income-invoices/${toDiscard}/discard`, json({}, { ...w.on, ...idem() }))).status).toBe(200);
+    expect((await w.t.h.app.request(`/v1/income-invoices/${bill}/move-to-receipts`, { method: 'POST', headers: { ...w.on, ...idem() } })).status).toBe(200);
+
+    const first = await list(w, '?status=ALL&limit=2');
+    expect(first.items).toHaveLength(2);
+    const rest = await list(w, `?status=ALL&limit=2&cursor=${first.nextCursor}`);
+    expect(rest.nextCursor).toBeNull();
+    const all = [...first.items, ...rest.items];
+    expect(all.map((x) => x.id).sort()).toEqual([review, toApprove, bill].sort());
+    expect(new Set(all.map((x) => x.status))).toEqual(new Set(['TO_REVIEW', 'APPROVED', 'MOVED']));
+    // Each status alone is as before.
+    expect((await list(w)).items.map((x) => x.id)).toEqual([review]);
+    expect((await list(w, '?status=DISCARDED')).items.map((x) => x.id)).toEqual([toDiscard]);
+    expect((await w.t.h.app.request('/v1/income-invoices?status=PENDING_UPLOAD', { headers: w.on })).status).toBe(422);
+  });
+
+  it('matchedCustomer: the client approve would use, by registration number first, then by name; null when approve would create one', async () => {
+    const w = await world();
+    const [tax] = await uploaded(w, ['tax']);
+    // No client yet: approve would create one.
+    expect((await one(w, tax!)).matchedCustomer).toBeNull();
+    expect((await list(w)).items[0]!.matchedCustomer).toBeNull();
+
+    // By name (no registration number on file).
+    const byName = await client(w, 'בית קפה גמא');
+    expect((await one(w, tax!)).matchedCustomer).toEqual({ id: byName, name: 'בית קפה גמא' });
+    // The registration number wins over the name.
+    const byNumber = await client(w, 'Gamma Café Ltd', REG);
+    expect((await one(w, tax!)).matchedCustomer).toEqual({ id: byNumber, name: 'Gamma Café Ltd' });
+    expect((await list(w)).items[0]!.matchedCustomer).toEqual({ id: byNumber, name: 'Gamma Café Ltd' });
+    // And approve uses that very client.
+    expect((await approved(w, { items: [{ id: tax, action: 'add' }] })).results[0]!.outcome.customerId).toBe(byNumber);
+    // Approved: approve no longer applies.
+    expect((await one(w, tax!)).matchedCustomer).toBeNull();
+  });
+
+  it('matchedCustomer is null for two clients of the same name, a walk-in sale, and a supplier’s bill; a correction moves it', async () => {
+    const w = await world();
+    await client(w, 'Haddad Studio');
+    await client(w, 'Haddad Studio');
+    const galil = await client(w, 'Galil Bakery');
+    const [walkIn, bill] = await uploaded(w, ['w1', 'bill']);
+    expect((await one(w, walkIn!)).matchedCustomer).toBeNull();
+    expect((await one(w, bill!)).matchedCustomer).toBeNull();
+    const named = async (name: string, version: number) => (await read(await w.t.h.app.request(`/v1/income-invoices/${walkIn}`, json({ billedToName: name }, { ...w.on, 'if-match': String(version) }, 'PATCH')))) as Listed;
+    // Two clients share the name: approve would create a third, so no match.
+    expect((await named('Haddad Studio', 1)).matchedCustomer).toBeNull();
+    // Case, spacing and punctuation are folded as approve folds them.
+    expect((await named('  galil   bakery. ', 2)).matchedCustomer).toEqual({ id: galil, name: 'Galil Bakery' });
+  });
+
+  it('the list works out every item’s client in one store read, never one per item', async () => {
+    const w = await world();
+    await client(w, 'בית קפה גמא', REG);
+    await uploaded(w, ['tax', 'n1', 'n2', 'w1']);
+    const clients = vi.spyOn(w.store.incomeInvoices, 'approvalClients');
+    const byTaxId = vi.spyOn(w.store.customers, 'findByTaxId');
+    const page = await list(w);
+    expect(page.items).toHaveLength(4);
+    expect(page.items.filter((x) => x.matchedCustomer !== null)).toHaveLength(3);
+    expect(clients).toHaveBeenCalledTimes(1);
+    expect(byTaxId).not.toHaveBeenCalled();
+  });
+
+  it('duplicateOf: the earlier item with the same file, on the item itself after a reload', async () => {
+    const w = await world();
+    const [first] = await uploaded(w, ['tax']);
+    const [second] = await uploaded(w, ['tax']);
+    expect((await one(w, first!)).duplicateOf).toBeNull();
+    expect((await one(w, second!)).duplicateOf).toBe(first);
+    expect((await list(w)).items.find((x) => x.id === second)!.duplicateOf).toBe(first);
+    expect((await list(w)).items.find((x) => x.id === first)!.duplicateOf).toBeNull();
   });
 });

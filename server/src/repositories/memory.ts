@@ -6137,7 +6137,7 @@ export class MemoryLedgerStore implements LedgerStore {
   );
 
   // ---- MUT-507 (epic MUT-1294): the invoice inbox (hosted only: never in `snapshot()`) ----
-  readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage, (organizationId, query) => this.incomeInvoiceMatchFacts(organizationId, query));
+  readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage, (organizationId, query) => this.incomeInvoiceMatchFacts(organizationId, query), () => this.custs.values());
 
   // ---- MUT-507 slice 5: approving inbox items into income (hosted only: never in `snapshot()`) ----
   /** The profile's walk-in client (`walk_in_customers`), by organization. */
