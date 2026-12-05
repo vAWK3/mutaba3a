@@ -389,14 +389,14 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(page.getByTestId('external-attach')).toBeEnabled();
   });
 
-  await step('AC1 Attach: the entry shows "Issued elsewhere"; it opens with its number and date, and its file opens', async () => {
+  await step('AC1 Attach: the entry shows "Invoice 3382"; it opens with its number and date, and its file opens', async () => {
     await page.getByTestId('external-attach').click();
     const post = api.last('POST', /^\/v1\/issuing\/external-invoices$/);
     expect(Object.fromEntries(post!.query)).toEqual({ entryKind: 'OWED', entryId: owed.id, number: '3382', documentDate: '2026-10-12', filename: 'external-invoice.pdf' });
     expect(post!.raw?.subarray(0, 5).toString()).toBe('%PDF-');
     await expect(drawer).toHaveCount(0);
     const badge = page.getByTestId(`external-badge-${owed.id}`);
-    await expect(badge).toHaveText('Issued elsewhere');
+    await expect(badge).toHaveText('Invoice 3382');
     await badge.click();
     await expect(attached.getByRole('heading', { name: 'Invoice 3382' })).toBeVisible();
     await expect(attached).toContainText('Oct 12, 2026');

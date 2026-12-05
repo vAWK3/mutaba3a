@@ -15,6 +15,18 @@
 - API 1.307.0-mut1219 (1.306.0 is MUT-509's on its branch); OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
 
+## 2026-12-06 — Guides: rollout plan, live-guide wording, phone surfaces, Arabic polish (MUT-672, MUT-677) — TESTED (`src/content` 65 tests)
+**Why:** Basel wants features introduced one by one on a plan, on the portal and the phone. The engine ships guides by merge, so the plan is gate-based (copy deck MUT-673, art, feature live on the surface, Hebrew MUT-689).
+- `.claude/designs/guides-and-help/guide-rollout-plan.md` (new): gates A to D, 12 guides with phone decisions, order of work.
+- `src/content/guides/`: `tax-authority` lead reworded; `accountant-access` and `issue-first-invoice` gain `phone`; Arabic note in `accountant-access` polished.
+- `src/content/guide-drafts/`: nine drafts (scan, bank text, Claude, record, owed, receipts by email, partner link, co-owner, phone sign-up) with a parse test and README; Arabic polished in five. Drafts never reach the portal registry or the public site.
+- Housekeeper may write drafts there (`docs.step_guides`). Phone bundle build (MUT-677) not started.
+
+## 2026-12-06 — QA: owner seats per plan on the portal (MUT-704, AC 2) — TESTED (release-qa, 1 passed)
+**Why:** MUT-704's server was merged but no recorded flow showed the portal honouring the plan's partner seats.
+- `qa/features/portal/profiles.yaml` + `qa/specs/portal/profiles.spec.ts`: `portal.profiles.co-owner-seats` (Solo: no Invite a partner, "1 of 1 owners"; Business: two invitations, then "3 of 3 owners" and no button).
+- `qa/support/portal.ts`: `StubProfile.ownerLimit` (default 3).
+
 ## 2026-12-06 — Receipts by email: the account's own sign-in email is a sender at intake (MUT-1304) — TESTED (inbound and sender suites on the memory store)
 **Why:** production test 2026-12-05: forwards from the account owner's address were `unknown_sender` because the implicit account-email sender (ADR-389 D1, AC10) was only made when the person opened Receipts by email (`GET /v1/receipt-email`).
 - `receipt-email/account-sender.ts` (new): `ensureAccountEmailSender` (the creation the route used to hold) and `accountEmailSenderFor`, the intake's fallback: no VERIFIED row for the address, so the active person whose verified sign-in email it is, and who has the door (feature or ALL_PAID), gets the sender made on their personal profile, then the usual live check. Unverified or disabled accounts, people without the door and any other address stay unknown (nothing is created).
@@ -40,6 +52,25 @@
 - Not covered by a test: the Postgres filter (the `test:db` suite has no product-news contract); its `none: {}` relation filter type-checks.
 
 ---
+
+## 2026-12-06 — Income › Invoices in the portal (MUT-509, epic MUT-1294) — TESTED (vitest: inbox rules, queries, uploads, the page, sheet, drawer, approve checked, MUT-647 column; tsc, eslint; release-QA specs written, not recorded)
+**Why:** a business that issues invoices in its POS or ERP drops the copies on Income › Invoices, reviews them in a sheet or one at a time beside the original, and approves them into Owed or Received. Plan `.claude/designs/mut-509-invoices-portal.md` (approved 2026-12-05).
+- Tabs: Income shows Owed · Invoices · N where the inbox serves the profile (owner or co-owner, Business, `invoice_inbox` in `/v1/me`, signed in); a direct link elsewhere goes back to Owed.
+- Upload: one or many files, hashed, started in chunks of 50 under one batch, PUT three at a time with progress (XHR), completed per chunk; a duplicate is flagged, a failed PUT offers Try again, the scan limit and gift as on receipts (`useScanAllowance`, extracted from `useReceiptFiles`).
+- Sheet: To review with daily-total rows (one per VAT rate; a Z report alone), filters with counts (`?filter=`), Reading / Couldn't read / Checking, preview on hover or focus, cell edits with If-Match, the action per row, J/K/Space/Enter/X; Registered and All say what became of each.
+- Approve checked: confident rows checked by default; batches of at most 50 (a day never split), then moves to Receipts; one summary toast; refused rows stay checked with their reason under Needs attention.
+- Review drawer (`?invoice=`, wide): original beside the fields, Owed | Received, matches read from each entry, the client (a new one created with the approval), Approve or Attach and next, refusals where they apply, Discard in place, Move to Receipts for a bill, read-only for registered rows.
+- MUT-647's Document column also shows with the inbox on (Attach stays invoicing-only); a daily total's originals read «Daily total · n» and are all listed in its drawer.
+- Shared: `Drawer size="wide"` (DrawerFrame `className`), `ReceiptPreview source`, `ClientPicker onCreateDeferred/initialText`, `HostedTable` column `className`, `useSignedFile`, `format/minor.ts`, `putWithProgress`, `planLimitFromDetails`, `sha256Of`.
+- Files: `src/hosted/{api/client.ts,data/{invoiceInbox,incomeInvoiceQueries,useInvoiceFiles,useScanAllowance,signedFile,fileHash,receiptUpload,planUsage,externalInvoiceQueries,filters}.ts,format/minor.ts,components/invoices/**,components/{Drawer,ClientPicker,ReceiptPreview,HostedTable,ExternalInvoiceColumn,AttachExternalInvoiceDrawer}.tsx,pages/views/{InvoicesPage,OverviewPage,incomeTabs}.ts*,router.tsx,i18n/*.json}`, `src/components/ui/drawer/DrawerFrame.tsx`, tests, `qa/{support/incomeInvoicesApi.ts,features/portal/invoices.yaml,specs/portal/invoices.spec.ts}`.
+
+## 2026-12-05 — Invoice inbox: what the portal and phone screens read (MUT-509, epic MUT-1294, ADR-448 decisions 25–28, API 1.306.0-mut509) — TESTED (income-invoice route tests, /v1/me and version-pin route tests, store guard, income-invoice store contracts on memory and Postgres, server tsc and eslint, openapi:check, hosted:types:check)
+**Why:** the portal (MUT-509) and the phone (MUT-510) need an All list, an honest «new client» label, and the duplicate flag after a reload; and a way to know whether to show the inbox at all. Approved by Basel 2026-12-05 (the brief's gaps G1, G2, G8).
+- `GET /v1/income-invoices?status=ALL`: To review, Approved and Moved together; never Discarded or unfinished uploads.
+- Every served item gains `matchedCustomer: {id, name} | null` (the client approve would use with no client sent; one `incomeInvoices.approvalClients` read per page) and `duplicateOf: uuid | null` (stored at completion; column `income_invoices.duplicateOf`, migration `20261206190000_mut509_income_invoice_duplicate_of`).
+- `/v1/me` `user.features` gains `invoice_inbox` while `INVOICE_INBOX` is on for an owner or co-owner of a Business profile the gate opens; never for client books or under a delegated token.
+- `uploads/complete` answers a retried id with its stored `duplicateOf` (was null).
+- Files: `server/src/income-invoices/{gate,matched-customer}.ts`, `server/src/routes/{income-invoices,me,sessions,device-sessions}.ts`, `server/src/{app,app-shell,schemas}.ts`, `server/src/auth/{middleware,store-guard}.ts`, `server/src/repositories/{ports,memory,memory-income-invoices,prisma-income-invoices}.ts`, `server/prisma/**`, tests, `server/openapi/openapi.yaml`, `src/hosted/api/schema.d.ts`, `docs/operations/before-release.md`, `.claude/DECISIONS.md`, `.claude/TEST_PLAN.md`, `.claude/designs/mut-509-invoices-portal.md`.
 
 ## 2026-12-05 — Invoice inbox review fixes (MUT-507, epic MUT-1294, ADR-448 decisions 18–24) — TESTED (approve and inbox route tests, income-invoice store contracts on memory and Postgres, reader tests, server and root tsc, eslint on touched files, openapi:check)
 **Why:** the review of the approve path found money and concurrency gaps.

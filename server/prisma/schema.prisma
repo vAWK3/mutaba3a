@@ -4414,6 +4414,9 @@ model IncomeInvoice {
   /// DISCARDED and MOVED items: the file is removed after this (30 days), then this is cleared.
   purgeAfter         DateTime?
   version            Int          @default(1)
+  /// MUT-509: the oldest other live item of the profile with the same bytes when this one was completed; null when none
+  /// (and on items completed before this column). No foreign key: a live item's row is never deleted.
+  duplicateOf        String?      @db.Uuid
 
   /// The inbox list and its counts, newest first.
   @@index([organizationId, status, createdAt(sort: Desc)])

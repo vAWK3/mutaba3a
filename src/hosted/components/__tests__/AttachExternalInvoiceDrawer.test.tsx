@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '../../../lib/theme';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { fail, ok, profile, stubApi } from '../../__tests__/harness';
 import { AttachExternalInvoiceDrawer, type ExternalEntry } from '../AttachExternalInvoiceDrawer';
+import type { ExternalInvoice } from '../../api/client';
 
 /** MUT-647: the attach drawer: read, confirm (an amount that differs is said, never blocking), attach. */
 const BUSINESS = profile({ type: 'BUSINESS', owned: true });
@@ -13,14 +14,14 @@ const ENTRY: ExternalEntry = { kind: 'OWED', id: 'e1111111-1111-4111-8111-111111
 const READ = { read: true, number: '3381', documentDate: '2026-11-15', amount: '1500.00' };
 const pdf = () => new File(['%PDF-1.4 x'], 'invoice.pdf', { type: 'application/pdf' });
 
-function renderDrawer(initialFile: File | null = null) {
+function renderDrawer(initialFile: File | null = null, existing: ExternalInvoice[] = []) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <HostedLanguageProvider>
-          <AttachExternalInvoiceDrawer profile={BUSINESS} entry={ENTRY} existing={null} initialFile={initialFile} onClose={onClose} />
+          <AttachExternalInvoiceDrawer profile={BUSINESS} entry={ENTRY} existing={existing} initialFile={initialFile} onClose={onClose} />
         </HostedLanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>,
@@ -86,4 +87,17 @@ describe('AttachExternalInvoiceDrawer (MUT-647)', () => {
     await user.click(screen.getByTestId('external-attach'));
     expect(await screen.findByRole('alert')).toHaveTextContent('This entry already has an invoice issued elsewhere.');
   });
+
+  it('lists every original of a daily total, each with Open and Remove (MUT-509)', async () => {
+    const part = (id: string, number: string): ExternalInvoice => ({ id, entryKind: 'RECEIVED', entryId: ENTRY.id, number, documentDate: '2026-12-03', attachmentId: `a-${id}`, filename: `${number}.jpg`, mimeType: 'image/jpeg', createdAt: '2026-12-04T10:00:00Z', part: true, docType: 'RECEIPT' });
+    const api = stubApi({ 'DELETE /v1/issuing/external-invoices/x-2': () => new Response(null, { status: 204 }) });
+    const { user } = renderDrawer(null, [part('x-1', 'R-1'), part('x-2', 'R-2')]);
+    const originals = screen.getAllByTestId('external-attached');
+    expect(originals).toHaveLength(2);
+    expect(within(originals[1]!).getByRole('heading', { name: 'Invoice R-2' })).toBeInTheDocument();
+    expect(within(originals[1]!).getByText('Receipt')).toBeInTheDocument();
+    await user.click(within(originals[1]!).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(api.count('DELETE /v1/issuing/external-invoices/x-2')).toBe(1));
+  });
 });
+

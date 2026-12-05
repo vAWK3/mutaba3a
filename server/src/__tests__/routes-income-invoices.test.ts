@@ -407,3 +407,34 @@ describe('discard and cleanup', () => {
     await t.dispatcher.idle();
   });
 });
+
+describe('/v1/me names the inbox (MUT-509)', () => {
+  const features = async (t: Harness, who: Person): Promise<string[]> => (await read(await t.h.app.request('/v1/me', { headers: who.auth }))).user.features;
+
+  it('names invoice_inbox for the owner or co-owner of a Business profile, while INVOICE_INBOX is on', async () => {
+    const t = harness();
+    const { owner, profileId } = await owned(t.h);
+    expect(await features(t, owner)).toContain('invoice_inbox');
+    const coOwner = await person(t.h);
+    await t.h.store.memberships.grant(coOwner.userId, profileId, t.h.now());
+    expect(await features(t, coOwner)).toContain('invoice_inbox');
+  });
+
+  it('not for a Personal profile alone, a member who is not an owner, or an accountant’s client books', async () => {
+    const t = harness();
+    const { owner, profileId } = await owned(t.h);
+    expect(await features(t, await person(t.h))).not.toContain('invoice_inbox');
+    const bookkeeper = await person(t.h);
+    await t.h.store.memberships.grant(bookkeeper.userId, profileId, t.h.now());
+    await reroleMember(t.h.store as MemoryLedgerStore, bookkeeper.userId, profileId, 'BOOKKEEPER');
+    expect(await features(t, bookkeeper)).not.toContain('invoice_inbox');
+    const accountant = await shared(t.h, owner, profileId);
+    expect(await features(t, accountant)).not.toContain('invoice_inbox');
+  });
+
+  it('not while INVOICE_INBOX is off', async () => {
+    const t = harness({ inbox: false });
+    const { owner } = await owned(t.h);
+    expect(await features(t, owner)).not.toContain('invoice_inbox');
+  });
+});

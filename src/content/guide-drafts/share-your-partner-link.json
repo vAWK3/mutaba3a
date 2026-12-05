@@ -14,10 +14,10 @@
       "scene": "guide-partner-2"
     },
     {
-      "text": { "ar": "شارك «رابطك»: «نسخ الرابط»، أو «رمز QR»، أو «مشاركة»، أو «نسخ الرسالة».", "en": "Share Your link: Copy link, QR code, Share or Copy message." },
+      "text": { "ar": "اختر طريقة مشاركة «رابطك»: «نسخ الرابط» أو «رمز QR» أو «مشاركة» أو «نسخ الرسالة».", "en": "Share Your link: Copy link, QR code, Share or Copy message." },
       "scene": "guide-partner-3"
     }
   ],
-  "note": { "ar": "يعرض الجدول كل عميل وحالته: سجّل، في التجربة، يدفع، أو توقّف.", "en": "The table lists each client and their status: Signed up, In trial, Paying or Stopped." },
+  "note": { "ar": "يعرض الجدول كل عميل وحالته: «مسجَّل» أو «في التجربة» أو «يدفع» أو «توقّف».", "en": "The table lists each client and their status: Signed up, In trial, Paying or Stopped." },
   "ifStuck": { "ar": "إن لم يظهر تبويب «الشراكة» فحسابك غير معتمد شريكًا بعد. وإن ظهرت «شروط محدَّثة» فاقبلها لتتابع.", "en": "If there is no Partner tab, your account is not an approved partner yet. If it says Updated terms, accept them to carry on." }
 }

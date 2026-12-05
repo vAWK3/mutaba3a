@@ -1,6 +1,6 @@
 {
   "id": "issue-first-invoice",
-  "surfaces": ["portal", "web"],
+  "surfaces": ["portal", "phone", "web"],
   "title": { "ar": "إصدار أول فاتورة", "en": "Issue your first invoice" },
   "lead": { "ar": "أصدِر أول مستند من «متابعة».", "en": "Issue your first document from MTB3A." },
   "availability": "on-request",

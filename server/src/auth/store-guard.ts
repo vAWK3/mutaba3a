@@ -1062,6 +1062,8 @@ export const STORE_ACCESS: StoreAccess = {
     claimForApproval: { write: 'payments' },
     // Slice 4: the matcher's reads (GET /{id} recomputes the suggestion; the read job asks on the unguarded store).
     matchFacts: { read: 'payments' },
+    // MUT-509: the client approval would use, for a page of items (the inbox's list and item reads).
+    approvalClients: { read: 'payments' },
     claimRead: 'operator',
     releaseRead: 'operator',
     finishRead: 'operator',

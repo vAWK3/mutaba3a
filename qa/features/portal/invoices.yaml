@@ -1,0 +1,182 @@
+app: portal
+area: invoices
+title: Income › Invoices — invoices issued elsewhere become income (MUT-509, epic MUT-1294)
+tier: secondary
+paths:
+  - src/hosted/pages/views/InvoicesPage.tsx
+  - src/hosted/pages/views/incomeTabs.ts
+  - src/hosted/components/invoices/InvoiceDropStrip.tsx
+  - src/hosted/components/invoices/InvoiceUploadList.tsx
+  - src/hosted/components/invoices/InvoiceSheet.tsx
+  - src/hosted/components/invoices/InvoiceCell.tsx
+  - src/hosted/components/invoices/InvoicePreviewPopover.tsx
+  - src/hosted/components/invoices/InvoiceReviewDrawer.tsx
+  - src/hosted/components/invoices/invoices.css
+  - src/hosted/data/invoiceInbox.ts
+  - src/hosted/data/incomeInvoiceQueries.ts
+  - src/hosted/data/useInvoiceFiles.ts
+  - src/hosted/data/fileHash.ts
+  - src/hosted/data/signedFile.ts
+  - src/hosted/format/minor.ts
+features:
+  - id: upload-approve-owed
+    title: Drop a tax invoice, watch it read, open it beside the original and approve it as Owed
+    tier: secondary
+    tickets: [MUT-509]
+    paths:
+      - src/hosted/components/ReceiptPreview.tsx
+      - src/hosted/components/Drawer.tsx
+      - src/components/ui/drawer/DrawerFrame.tsx
+      - src/hosted/data/receiptUpload.ts
+    steps:
+      - Open Income › Invoices
+      - Choose a tax invoice PDF
+      - Watch it upload and read
+      - Open it and press Approve and next
+    expect:
+      - The file's row goes Uploading → Reading… → Read, then folds to «1 invoice added»
+      - The drawer shows the original beside the form; number, date, VAT and total say «From the invoice»; Owed is selected
+      - Approve adds it and the toast reads «Added as Owed» with Show; the tab's count drops by one
+  - id: approve-invoice-receipt
+    title: An invoice-receipt is approved as Received and listed in Registered
+    tier: secondary
+    tickets: [MUT-509]
+    steps:
+      - Open the invoice-receipt 3382
+      - Press Approve and next
+      - Open Registered
+    expect:
+      - Received is selected from its type
+      - The toast reads «Added as Received»
+      - Registered lists 3382 as «Added as Received»
+  - id: new-client
+    title: An invoice billed to a client not in the list keeps the read name as a new client, created with the approval
+    tier: secondary
+    tickets: [MUT-509]
+    paths:
+      - src/hosted/components/ClientPicker.tsx
+    steps:
+      - Open invoice 3383, billed to Sahar Bakery
+      - Leave the client as read and approve
+    expect:
+      - The client field shows «Sahar Bakery» with «New»
+      - The approval sends no customer (the server resolves or creates it)
+  - id: attach-match
+    title: An invoice that matches an open Owed is attached to it
+    tier: secondary
+    tickets: [MUT-509]
+    paths:
+      - src/hosted/components/ExternalInvoiceColumn.tsx
+      - src/hosted/components/AttachExternalInvoiceDrawer.tsx
+      - src/hosted/data/externalInvoiceQueries.ts
+    steps:
+      - Open invoice 3381
+      - Keep the match and press Attach and next
+    expect:
+      - The match card reads «Owed · Client 1 · ₪1,180.00» and is chosen
+      - The approval sends attach with that entry, and the next invoice opens
+  - id: bulk-approve
+    title: Review in the table, fix a cell, move with the keys and approve the checked rows together
+    tier: secondary
+    tickets: [MUT-509]
+    paths:
+      - src/hosted/components/HostedTable.tsx
+    steps:
+      - Open Income › Invoices
+      - Filter Needs attention, then All
+      - Correct invoice 3383's number in the table
+      - Move with J and K
+      - Press Approve selected
+    expect:
+      - The filter chips count All 7 · Needs attention 1 · New 4 · Duplicates 1
+      - The cell saves with If-Match
+      - Confident rows are checked by default; the duplicate and the bill are not
+      - One request approves them; the toast reads «Attached 1 · Added 2 · Daily totals 2»
+  - id: daily-total
+    title: A day of walk-in receipts becomes one daily total, without the receipt left out
+    tier: secondary
+    tickets: [MUT-509]
+    steps:
+      - Look at the day's total row, then open it
+      - Leave one receipt out
+      - Approve selected
+    expect:
+      - One row for the day with ₪445.50 and «3 receipts»; the Z report is its own row
+      - The approval's daily total for that day sends the two receipts kept
+  - id: duplicate
+    title: An invoice already on an entry warns, and Register anyway sends it as a duplicate
+    tier: secondary
+    tickets: [MUT-509]
+    steps:
+      - Look at 3375 in the table
+      - Open it and press Register anyway
+    expect:
+      - In the table it is unchecked and its action is Skip
+      - The drawer warns «Invoice 3375 is already here» with Attach to this entry and Register anyway
+      - Register anyway sends allowDuplicate
+  - id: bill-to-you
+    title: A supplier's bill offers only Move to Receipts
+    tier: secondary
+    tickets: [MUT-509]
+    steps:
+      - Open the bill B-77
+      - Press Move to Receipts
+    expect:
+      - The drawer is titled «Supplier bill» with «A bill to you from Bezeq» and no form
+      - The toast reads «Moved to Receipts» and the next invoice opens
+  - id: plan-limit
+    title: At the scans cap, a drop shows the limit and sends nothing
+    tier: secondary
+    tickets: [MUT-509]
+    paths:
+      - src/hosted/components/PlanLimitNotice.tsx
+      - src/hosted/data/useScanAllowance.ts
+      - src/hosted/data/planUsage.ts
+    steps:
+      - On Starter at its cap, choose two files
+    expect:
+      - The limit notice shows; no file is uploaded
+  - id: not-offered
+    title: Without the inbox there is no Invoices tab, and its link goes back to Owed
+    tier: secondary
+    tickets: [MUT-509]
+    paths:
+      - src/hosted/pages/views/OverviewPage.tsx
+      - src/hosted/router.tsx
+      - src/hosted/data/filters.ts
+    steps:
+      - Open Income with the inbox off
+      - Open Income › Invoices by its link
+    expect:
+      - Income has no tabs
+      - The link lands on Owed
+  - id: arabic
+    title: Income › Invoices in Arabic, right to left
+    tier: secondary
+    tickets: [MUT-509]
+    steps:
+      - Open Income › Invoices in Arabic
+      - Open one invoice
+    expect:
+      - The page reads right to left with the Arabic tab, filters and approve bar
+      - Dates use Levantine months and amounts keep ₪
+  - id: registered
+    title: Registered invoices open read-only with what became of them
+    tier: secondary
+    tickets: [MUT-509]
+    steps:
+      - Open Registered
+      - Open invoice 4001
+    expect:
+      - The row says «Added as Owed»
+      - The drawer shows the outcome and Open entry, with no Approve
+  - id: reading-failed
+    title: A file that couldn't be read is filled in by hand and approved
+    tier: secondary
+    tickets: [MUT-509]
+    steps:
+      - Choose a file that can't be read
+      - Open it, fill in the number and approve
+    expect:
+      - The row says «Couldn't read» and counts under Needs attention
+      - After filling in the number, the approval succeeds

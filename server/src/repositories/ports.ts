@@ -9099,6 +9099,11 @@ export interface IncomeInvoiceRecord {
   purgeAfter: Date | null;
   /** Moves with a person's write (`edited`, discard, approval); a read never moves it. */
   version: number;
+  /**
+   * MUT-509: the profile's oldest other live (To review or Approved) item with the same bytes when this one was
+   * completed, stored then (`complete`'s `duplicateOf`); null when none, before completion, and on items older than it.
+   */
+  duplicateOf: string | null;
 }
 
 /** One file of an upload: the caller mints both ids and derives `storageKey` from the attachment id. */
@@ -9242,8 +9247,11 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
   complete(input: CompleteIncomeInvoiceInput): Promise<CompleteIncomeInvoiceResult>;
   /** The profile's item in any status; another profile's is null. */
   getById(organizationId: string, id: string): Promise<IncomeInvoiceRecord | null>;
-  /** The profile's items in one status (absent: To review), newest first, keyset-paged. Never PENDING_UPLOAD unless asked. */
-  list(organizationId: string, filter: { status?: IncomeInvoiceStatus }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
+  /**
+   * The profile's items in one status (absent: To review), or in any of a set of them (MUT-509's "All"), newest first,
+   * keyset-paged. Never PENDING_UPLOAD unless asked.
+   */
+  list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
   counts(organizationId: string): Promise<IncomeInvoiceCounts>;
   /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
   saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;
@@ -9284,6 +9292,18 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    * few indexed reads, never a scan: the duplicate check, which candidates MTB3A documented, and their clients' names.
    */
   matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts>;
+  /**
+   * MUT-509: the clients approval's client lookup (`find_or_create`) would read, for a whole page of items in at most
+   * two queries: the profile's ACTIVE clients with any of `taxIds` (normalized, as stored), and, with `byName`, its
+   * oldest ACTIVE clients (at most CLIENT_NAME_SCAN_MAX), both oldest first. Empty asks read nothing.
+   */
+  approvalClients(organizationId: string, query: { taxIds: readonly string[]; byName: boolean }): Promise<IncomeInvoiceApprovalClients>;
+}
+
+/** MUT-509: `approvalClients`' answer. */
+export interface IncomeInvoiceApprovalClients {
+  withTaxId: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
+  active: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
 }
 
 /** MUT-507 slice 4: `matchFacts`'s question. Empty lists and a null number ask nothing of the database. */
