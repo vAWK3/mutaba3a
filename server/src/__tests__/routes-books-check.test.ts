@@ -109,7 +109,7 @@ describe('MUT-1060 a paid plan: the full report', () => {
     expect(await read(await h.app.request('/v1/me', { headers: p.me() }))).toMatchObject({ booksCheck: { access: 'full' } });
 
     const before = await read(await h.app.request('/v1/books-check/latest', { headers: p.as() }));
-    expect(before).toEqual({ access: 'full', nextPlan: null, run: null, running: false, findings: [] });
+    expect(before).toEqual({ access: 'full', nextPlan: null, run: null, running: false, findings: [], dismissed: [] });
 
     const ran = await run(h, p.as());
     expect(ran.status).toBe(201);
