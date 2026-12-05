@@ -265,6 +265,8 @@ import type {
   IdempotencyClaim,
   IdempotencyRecord,
   IdempotencyRepository,
+  IncomeInvoiceMatchFacts,
+  IncomeInvoiceMatchFactsQuery,
   IncomeInvoiceRecord,
   UserIdempotencyClaim,
   UserIdempotencyRecord,
@@ -6133,7 +6135,27 @@ export class MemoryLedgerStore implements LedgerStore {
   );
 
   // ---- MUT-507 (epic MUT-1294): the invoice inbox (hosted only: never in `snapshot()`) ----
-  readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage);
+  readonly incomeInvoices: MemoryIncomeInvoices = new MemoryIncomeInvoices(this.usage, (organizationId, query) => this.incomeInvoiceMatchFacts(organizationId, query));
+
+  /** MUT-507 slice 4: `incomeInvoices.matchFacts` over this store's links, issued documents and customers. */
+  private incomeInvoiceMatchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): IncomeInvoiceMatchFacts {
+    const receivableIds = new Set(query.receivableIds);
+    const paymentIds = new Set(query.paymentIds);
+    const customerIds = new Set(query.customerIds);
+    const docs = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId);
+    const sameNumber =
+      query.number === null
+        ? undefined
+        : [...this.externalInvoiceMap.values()]
+            .filter((x) => x.organizationId === organizationId && x.number === query.number && !x.removedAt)
+            .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))[0];
+    return {
+      sameNumber: sameNumber ? { ...sameNumber } : null,
+      documentedReceivableIds: [...new Set(docs.flatMap((d) => (d.receivableId && receivableIds.has(d.receivableId) && d.docType !== 'CREDIT_NOTE' && d.docType !== 'PAYMENT_REQUEST' ? [d.receivableId] : [])))],
+      documentedPaymentIds: [...new Set(docs.flatMap((d) => (d.paymentId && paymentIds.has(d.paymentId) && (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') ? [d.paymentId] : [])))],
+      customers: [...this.custs.values()].filter((c) => c.organizationId === organizationId && customerIds.has(c.id)).map((c) => ({ id: c.id, name: c.name, taxId: c.taxId })),
+    };
+  }
 
   // ---- MUT-1073 (epic MUT-1067): emails forwarded to receipts@mtb3a.cloud ----
   readonly inboundEmails: MemoryInboundEmails = new MemoryInboundEmails({

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { PLAN_LIMITS } from '../../billing/plans.js';
 import { usageMonthOf } from '../../usage/month.js';
+import { documentEntry } from '../../income-invoices/__tests__/issued-fixture.js';
 import type { IncomeInvoiceCleanupBounds, LedgerStore, UsageStamp } from '../ports.js';
 
 /**
@@ -310,6 +311,52 @@ export function describeLedgerStoreIncomeInvoicesContract(name: string, makeStor
       expect(await store.attachments.getById(w.org.id, attachmentId)).toMatchObject({ id: attachmentId, kind: 'INVOICE' });
       expect(await store.issuing.removeExternal(w.org.id, received.record.id, plus(2))).toMatchObject({ removedAt: plus(2) });
       expect(await store.attachments.getById(w.org.id, attachmentId)).toBeNull();
+    });
+
+    it('matchFacts (slice 4): the live link with the same number, which entries MTB3A documented, and the clients asked for', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const acme = await store.customers.create({ organizationId: w.org.id, name: 'Acme', email: null, phone: null, notes: null, taxId: '514141414' }, T0);
+      const galil = await store.customers.create({ organizationId: w.org.id, name: 'Galil', email: null, phone: null, notes: null }, T0);
+      const elsewhere = await store.customers.create({ organizationId: w.other.id, name: 'Elsewhere', email: null, phone: null, notes: null }, T0);
+      const owed = () =>
+        store.receivables.createAdjustment({ organizationId: w.org.id, customerId: acme.id, projectId: null, currency: 'ILS', netMinor: shekels(100), vatMinor: 0n, grossMinor: shekels(100), vatTreatment: 'OUT_OF_SCOPE', vatRateBasisPoints: 0, title: null, dueDate: '2026-12-31', postingDate: '2026-12-01', postedAt: T0, createdByUserId: w.user.id, requestId: null }, T0);
+      const paid = async () =>
+        (await store.payments.capture({ organizationId: w.org.id, customerId: acme.id, projectId: null, currency: 'ILS', amountMinor: shekels(100), receivedOn: '2026-12-01', method: 'BANK', notes: null, createdByUserId: w.user.id, requestId: null, captureSource: null }, T0)).payment;
+      const [invoiced, plain] = [await owed(), await owed()];
+      const [receipted, unreceipted] = [await paid(), await paid()];
+      await documentEntry(store, { organizationId: w.org.id, customerId: acme.id, userId: w.user.id, entry: { kind: 'receivable', id: invoiced.id }, amountMinor: shekels(100), at: plus(1) });
+      await documentEntry(store, { organizationId: w.org.id, customerId: acme.id, userId: w.user.id, entry: { kind: 'payment', id: receipted.id }, amountMinor: shekels(100), at: plus(2) });
+      const number = `INV-${unique()}`;
+      const link = (entryId: string, at: Date, over: { organizationId?: string } = {}) => {
+        const attachmentId = randomUUID();
+        const organizationId = over.organizationId ?? w.org.id;
+        return store.issuing.attachExternal(
+          { organizationId, entryKind: 'OWED', entryId, attachmentId, number, documentDate: '2026-12-01', createdByUserId: w.user.id, createdAt: at },
+          { filename: 'i.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${organizationId}/${attachmentId}`, customerId: null, paymentId: null, requestId: null },
+        );
+      };
+      await link(randomUUID(), plus(0), { organizationId: w.other.id });
+      const removed = await link(randomUUID(), plus(1));
+      await store.issuing.removeExternal(w.org.id, removed.record.id, plus(2));
+      const first = await link(plain.id, plus(3));
+      await link(randomUUID(), plus(4));
+
+      const facts = await store.incomeInvoices.matchFacts(w.org.id, {
+        number,
+        receivableIds: [invoiced.id, plain.id],
+        paymentIds: [receipted.id, unreceipted.id],
+        customerIds: [acme.id, galil.id, elsewhere.id],
+      });
+      expect(facts.sameNumber).toMatchObject({ id: first.record.id, entryKind: 'OWED', entryId: plain.id, number, part: false, docType: null });
+      expect(facts.documentedReceivableIds).toEqual([invoiced.id]);
+      expect(facts.documentedPaymentIds).toEqual([receipted.id]);
+      expect(facts.customers.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+        { id: acme.id, name: 'Acme', taxId: '514141414' },
+        { id: galil.id, name: 'Galil', taxId: null },
+      ]);
+      expect(await store.incomeInvoices.matchFacts(w.org.id, { number: `none-${unique()}`, receivableIds: [], paymentIds: [], customerIds: [] })).toEqual({ sameNumber: null, documentedReceivableIds: [], documentedPaymentIds: [], customers: [] });
+      expect((await store.incomeInvoices.matchFacts(w.other.id, { number: null, receivableIds: [invoiced.id], paymentIds: [receipted.id], customerIds: [acme.id] })).customers).toEqual([]);
     });
   });
 }

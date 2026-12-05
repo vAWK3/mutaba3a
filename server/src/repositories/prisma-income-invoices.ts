@@ -4,9 +4,11 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { dueForCleanup, INCOME_INVOICE_LIVE_STATUSES, incomeInvoiceUsageKey } from './memory-income-invoices.js';
 import { recordUsageTx } from './prisma-usage.js';
+import { EXTERNAL_INVOICE_DOC_TYPES } from './ports.js';
 import type {
   ClaimIncomeInvoiceForApprovalInput,
   ClaimIncomeInvoiceForApprovalResult,
+  ExternalInvoiceDocType,
   IncomeInvoiceDocType,
   IncomeInvoiceOutcome,
   IncomeInvoiceReadStatus,
@@ -231,6 +233,30 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
     },
 
     claimForApproval: (input) => db().$transaction((tx) => claimIncomeInvoiceForApprovalTx(tx, input)),
+
+    // Slice 4: four indexed reads at most (the live-number index, issued documents by entry, customers by id).
+    matchFacts: async (organizationId, query) => {
+      const [same, invoiced, receipted, customers] = await Promise.all([
+        query.number === null
+          ? null
+          : db().externalInvoice.findFirst({ where: { organizationId, number: query.number, removedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+        query.receivableIds.length === 0
+          ? []
+          : db().issuedDocument.findMany({ where: { organizationId, receivableId: { in: [...query.receivableIds] }, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } }, select: { receivableId: true }, distinct: ['receivableId'] }),
+        query.paymentIds.length === 0
+          ? []
+          : db().issuedDocument.findMany({ where: { organizationId, paymentId: { in: [...query.paymentIds] }, docType: { in: ['RECEIPT', 'TAX_INVOICE_RECEIPT'] } }, select: { paymentId: true }, distinct: ['paymentId'] }),
+        query.customerIds.length === 0 ? [] : db().customer.findMany({ where: { organizationId, id: { in: [...query.customerIds] } }, select: { id: true, name: true, taxId: true } }),
+      ]);
+      return {
+        sameNumber: same
+          ? { ...same, entryKind: same.entryKind === 'RECEIVED' ? 'RECEIVED' : 'OWED', docType: (EXTERNAL_INVOICE_DOC_TYPES as readonly string[]).includes(same.docType ?? '') ? (same.docType as ExternalInvoiceDocType) : null }
+          : null,
+        documentedReceivableIds: invoiced.flatMap((d) => (d.receivableId ? [d.receivableId] : [])),
+        documentedPaymentIds: receipted.flatMap((d) => (d.paymentId ? [d.paymentId] : [])),
+        customers,
+      };
+    },
   };
 }
 

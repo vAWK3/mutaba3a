@@ -1056,6 +1056,8 @@ export const STORE_ACCESS: StoreAccess = {
     discard: { write: 'payments' },
     markMoved: { write: 'payments' },
     claimForApproval: { write: 'payments' },
+    // Slice 4: the matcher's reads (GET /{id} recomputes the suggestion; the read job asks on the unguarded store).
+    matchFacts: { read: 'payments' },
     claimRead: 'operator',
     releaseRead: 'operator',
     finishRead: 'operator',

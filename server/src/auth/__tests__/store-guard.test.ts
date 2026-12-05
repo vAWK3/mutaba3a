@@ -87,7 +87,7 @@ describe('STORE_ACCESS', () => {
     expect(methods.length).toBeGreaterThan(jobs.size);
     for (const [, method, access] of methods) {
       if (jobs.has(method)) expect(access, method).toBe('operator');
-      else expect(access, method).toEqual(['getById', 'list', 'counts'].includes(method) ? { read: 'payments' } : { write: 'payments' });
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts'].includes(method) ? { read: 'payments' } : { write: 'payments' });
     }
   });
 

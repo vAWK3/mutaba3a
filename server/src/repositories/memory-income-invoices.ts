@@ -13,6 +13,8 @@ import type {
   IncomeInvoiceCleanupBounds,
   IncomeInvoiceCounts,
   IncomeInvoiceCursor,
+  IncomeInvoiceMatchFacts,
+  IncomeInvoiceMatchFactsQuery,
   IncomeInvoicePage,
   IncomeInvoiceRecord,
   IncomeInvoiceRepository,
@@ -40,6 +42,7 @@ const REPOSITORY_METHODS = [
   'listForCleanup',
   'removeForCleanup',
   'claimForApproval',
+  'matchFacts',
 ] as const satisfies ReadonlyArray<keyof IncomeInvoiceRepository>;
 
 /** MUT-507: the usage key of an item's scan, so a retried complete never counts twice. */
@@ -67,7 +70,14 @@ export function dueForCleanup(r: Pick<IncomeInvoiceRecord, 'status' | 'createdAt
 export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
   private readonly rows = new Map<string, IncomeInvoiceRecord>();
 
-  constructor(private readonly usage: MemoryUsage) {
+  /** Reads the store's links, documents and customers, which live outside this repository (private: not a method the guard wraps). */
+  readonly #matchFactsOf: (organizationId: string, query: IncomeInvoiceMatchFactsQuery) => IncomeInvoiceMatchFacts;
+
+  constructor(
+    private readonly usage: MemoryUsage,
+    matchFactsOf: (organizationId: string, query: IncomeInvoiceMatchFactsQuery) => IncomeInvoiceMatchFacts,
+  ) {
+    this.#matchFactsOf = matchFactsOf;
     // Own, enumerable methods: the store guard wraps every method it finds on the repository.
     for (const name of REPOSITORY_METHODS) Object.defineProperty(this, name, { value: (this[name] as (...args: never[]) => unknown).bind(this), enumerable: true, writable: true, configurable: true });
   }
@@ -265,6 +275,10 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
     if (r.status !== 'TO_REVIEW') return { kind: 'not_reviewable', record: copy(r) };
     Object.assign(r, { status: 'APPROVED', outcome: structuredClone(input.outcome), approvedAt: input.at, approvedByUserId: input.userId, version: r.version + 1 });
     return { kind: 'claimed', record: copy(r) };
+  }
+
+  async matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts> {
+    return this.#matchFactsOf(organizationId, query);
   }
 
   /** A person's write on a TO_REVIEW item of the profile. */

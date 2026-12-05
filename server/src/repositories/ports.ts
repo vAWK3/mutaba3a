@@ -9194,4 +9194,29 @@ export interface IncomeInvoiceRepository {
    * (the version moves). Two tabs can't both claim; an APPROVED item answers its stored outcome.
    */
   claimForApproval(input: ClaimIncomeInvoiceForApprovalInput): Promise<ClaimIncomeInvoiceForApprovalResult>;
+  /**
+   * MUT-507 slice 4: what the matcher (income-invoices/suggest.ts) needs besides its candidate lists, in one call of a
+   * few indexed reads, never a scan: the duplicate check, which candidates MTB3A documented, and their clients' names.
+   */
+  matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts>;
+}
+
+/** MUT-507 slice 4: `matchFacts`'s question. Empty lists and a null number ask nothing of the database. */
+export interface IncomeInvoiceMatchFactsQuery {
+  /** The item's document number: is it already on a live external invoice of the profile? */
+  number: string | null;
+  receivableIds: readonly string[];
+  paymentIds: readonly string[];
+  customerIds: readonly string[];
+}
+
+export interface IncomeInvoiceMatchFacts {
+  /** The profile's oldest live external invoice with that number, or null. */
+  sameNumber: ExternalInvoiceRecord | null;
+  /** Of the receivables asked, those MTB3A issued an invoice for (`invoiceDocumentOn`'s rule). */
+  documentedReceivableIds: string[];
+  /** Of the payments asked, those with an MTB3A receipt or invoice-receipt, for any share (`moneyDocumentOn`'s rule). */
+  documentedPaymentIds: string[];
+  /** The customers asked for (archived ones too), with their names and registration numbers. */
+  customers: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
 }
