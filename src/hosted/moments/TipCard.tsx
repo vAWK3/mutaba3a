@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { TipIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { trackPrompt } from '../analytics/portalAnalytics';
 import { Button } from '../../components/ui/Button';
 import { Scene, type SceneName } from '../components/Scene';
-import { useChosenMoment, useChosenSlot, useMomentGate, useMomentRendered, useMomentsOn } from './momentGate';
+import { useChosenMoment, useChosenSlot, useMomentGate, useMomentsOn } from './momentGate';
 import { answerMoment, recordNotSeen } from './momentLedger';
 import { useMomentStore, type NextMoment } from './momentStore';
-import { tipIdOf } from './portalMoments';
+import { InviteAccountantOffer } from './offers/InviteAccountantOffer';
+import { INVITE_ACCOUNTANT_ID, tipIdOf } from './portalMoments';
 import { guideOf, useTipAnswers } from './useTipAnswers';
-import './TipCard.css';
+import { TipFrame, type TipVariant } from './TipFrame';
 
 /**
  * MUT-1248 (epic MUT-1222, ADR-443; ux.md F2, F3, F4; Basel picked "Inside the pause", 2026-12-04): a tip, drawn two ways
@@ -43,26 +44,8 @@ function useCollapse<T>(current: T | null, ms: number): { shown: T | null; leavi
   return { shown: current ?? held, leaving };
 }
 
-/** True one frame after mount, so the box can open from closed (a transition needs a first, closed frame). */
-function useEntered(): boolean {
-  const [entered, setEntered] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setEntered(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return entered;
-}
-
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 interface TipViewProps {
-  variant: 'card' | 'notice';
+  variant: TipVariant;
   tip: NextMoment;
   tipId: string;
   leaving: boolean;
@@ -71,13 +54,8 @@ interface TipViewProps {
 /** One tip: art, title, body, Show me how, Not now, Fewer like this (and ✕ on the card). */
 function TipView({ variant, tip, tipId, leaving }: TipViewProps) {
   const t = useT();
-  const entered = useEntered();
   const guide = guideOf(tip.payload.guideId ?? null);
   const answers = useTipAnswers({ tipId, momentId: tip.id, guide });
-  useMomentRendered(tip.id, !leaving);
-  const sectionRef = useRef<HTMLElement>(null);
-  const before = useRef<Element | null>(null);
-  const title = t(`hosted.tips.${tipId}.title`);
 
   const announced = useRef(false);
   useEffect(() => {
@@ -86,77 +64,54 @@ function TipView({ variant, tip, tipId, leaving }: TipViewProps) {
     trackPrompt('prompt_shown', tipId);
   }, [tipId]);
 
-  const rememberFocus = (event: FocusEvent<HTMLElement>) => {
-    if (!sectionRef.current?.contains(event.relatedTarget as Node | null)) before.current = event.relatedTarget as Element | null;
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (variant !== 'card' || event.key !== 'Escape' || leaving) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const back = before.current;
-    answers.close();
-    if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
-  };
-
   const art = TIP_SCENES[tipId];
-  const size = variant === 'card' ? 52 : 48;
-  const open = entered && !leaving;
   return (
-    <div className={`hp-tip hp-tip--${variant}`} data-open={open} data-testid={`tip-${variant}`}>
-      <div className="hp-tip-clip">
-        <section
-          ref={sectionRef}
-          className={`hp-tip-body${variant === 'notice' ? ' hp-banner hp-banner-info' : ''}`}
-          aria-label={title}
-          inert={leaving || undefined}
-          aria-hidden={leaving || undefined}
-          onFocus={rememberFocus}
-          onKeyDown={onKeyDown}
-        >
-          <span className="hp-tip-art" aria-hidden="true">
-            {art ? <Scene name={art} size={size} /> : <TipIcon size={size / 2} />}
-          </span>
-          <div className="hp-tip-text">
-            <p className="hp-tip-title">{title}</p>
-            <p className="hp-tip-copy">{t(`hosted.tips.${tipId}.body`)}</p>
-            <div className="hp-tip-actions">
-              {guide && (
-                <Button type="button" variant="secondary" size="sm" onClick={answers.showMe}>
-                  {t('hosted.tips.showMe')}
-                </Button>
-              )}
-              <Button type="button" variant="secondary" size="sm" onClick={answers.notNow}>
-                {t('hosted.tips.notNow')}
-              </Button>
-              <button type="button" className="hp-link-button hp-tip-fewer press" onClick={() => void answers.fewer()}>
-                {t('hosted.tips.fewerLikeThis')}
-              </button>
-            </div>
-          </div>
-          {variant === 'card' && (
-            <button type="button" className="hp-tip-close press" aria-label={t('hosted.tips.close')} onClick={answers.close}>
-              <CloseIcon />
-            </button>
+    <TipFrame
+      variant={variant}
+      momentId={tip.id}
+      leaving={leaving}
+      title={t(`hosted.tips.${tipId}.title`)}
+      body={t(`hosted.tips.${tipId}.body`)}
+      art={(size) => (art ? <Scene name={art} size={size} /> : <TipIcon size={size / 2} />)}
+      onClose={answers.close}
+      actions={
+        <>
+          {guide && (
+            <Button type="button" variant="secondary" size="sm" onClick={answers.showMe}>
+              {t('hosted.tips.showMe')}
+            </Button>
           )}
-          {variant === 'card' && (
-            <span className="sr-only" role="status">
-              {entered ? title : ''}
-            </span>
-          )}
-        </section>
-      </div>
-    </div>
+          <Button type="button" variant="secondary" size="sm" onClick={answers.notNow}>
+            {t('hosted.tips.notNow')}
+          </Button>
+          <button type="button" className="hp-link-button hp-tip-fewer press" onClick={() => void answers.fewer()}>
+            {t('hosted.tips.fewerLikeThis')}
+          </button>
+        </>
+      }
+    />
   );
 }
 
-/** The chosen tip moment for a slot, with its tip id, or null (arbiter off, another moment, the other slot). */
-function useChosenTip(slot: 'after_save' | 'idle'): { tip: NextMoment; tipId: string } | null {
+/** What a card or notice draws: a tip (the server named a feature) or the invite-your-accountant offer (MUT-609). */
+type Chosen = { kind: 'tip'; tip: NextMoment; tipId: string } | { kind: 'offer'; tip: NextMoment };
+
+function CardView({ chosen, variant, leaving }: { chosen: Chosen; variant: TipVariant; leaving: boolean }) {
+  return chosen.kind === 'offer' ? <InviteAccountantOffer variant={variant} moment={chosen.tip} leaving={leaving} /> : <TipView variant={variant} tip={chosen.tip} tipId={chosen.tipId} leaving={leaving} />;
+}
+
+/** The chosen tip or offer moment for a slot, or null (arbiter off, another moment, the other slot). */
+function useChosenTip(slot: 'after_save' | 'idle'): Chosen | null {
   const chosenSlot = useChosenSlot();
-  const tip = useChosenMoment((moment) => tipIdOf(moment.source) !== null);
-  const open = useMomentGate(tip?.id ?? '');
-  const tipId = tip ? tipIdOf(tip.source) : null;
+  const moment = useChosenMoment((candidate) => tipIdOf(candidate.source) !== null || candidate.id === INVITE_ACCOUNTANT_ID);
+  const open = useMomentGate(moment?.id ?? '');
+  const tipId = moment ? tipIdOf(moment.source) : null;
   // Stable between renders: the collapse compares by identity.
-  return useMemo(() => (tip && tipId && chosenSlot === slot && open ? { tip, tipId } : null), [tip, tipId, chosenSlot, slot, open]);
+  return useMemo<Chosen | null>(() => {
+    if (!moment || chosenSlot !== slot || !open) return null;
+    if (moment.id === INVITE_ACCOUNTANT_ID) return { kind: 'offer', tip: moment };
+    return tipId ? { kind: 'tip', tip: moment, tipId } : null;
+  }, [moment, tipId, chosenSlot, slot, open]);
 }
 
 /**
@@ -175,7 +130,7 @@ export function TipNotice() {
       if (state.chosen?.moment.id === momentId && state.shownPosted && !state.drawerOpen) void answerMoment(momentId, 'ignored');
     };
   }, [momentId]);
-  return shown ? <TipView key={shown.tip.id} variant="notice" tip={shown.tip} tipId={shown.tipId} leaving={leaving} /> : null;
+  return shown ? <CardView key={shown.tip.id} chosen={shown} variant="notice" leaving={leaving} /> : null;
 }
 
 /**
@@ -192,9 +147,9 @@ export function TipSaveCardHost() {
     if (path.current === pathname) return;
     path.current = pathname;
     const { chosen: current, shownPosted } = useMomentStore.getState();
-    if (current?.slot !== 'after_save' || tipIdOf(current.moment.source) === null) return;
+    if (current?.slot !== 'after_save' || (tipIdOf(current.moment.source) === null && current.moment.id !== INVITE_ACCOUNTANT_ID)) return;
     if (shownPosted) void answerMoment(current.moment.id, 'ignored');
     else void recordNotSeen(current);
   }, [pathname]);
-  return shown ? <TipView key={shown.tip.id} variant="card" tip={shown.tip} tipId={shown.tipId} leaving={leaving} /> : null;
+  return shown ? <CardView key={shown.tip.id} chosen={shown} variant="card" leaving={leaving} /> : null;
 }

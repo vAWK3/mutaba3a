@@ -11,7 +11,7 @@ const catalog = JSON.parse(readFileSync('server/src/moments/catalog.json', 'utf8
   moments: Array<{ id: string; surfaces: string[]; interrupting: boolean; source: { kind: string; key?: string } }>;
 };
 
-const NOTHING: RenderFacts = { onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotQueued: false, saving: false };
+const NOTHING: RenderFacts = { profileId: null, onHome: true, homeView: 'todo', drawerOpen: false, usageAsk: false, passkeyDue: false, checkinOfferDue: false, trialWelcomeDue: false, pilotQueued: false, saving: false };
 const facts = (over: Partial<RenderFacts>): RenderFacts => ({ ...NOTHING, ...over });
 
 describe('the portal moment list against the catalog', () => {
@@ -48,6 +48,16 @@ describe('renderableNow: each ask’s own rule, then the page', () => {
     expect([...renderableNow(facts({ onHome: false }), { afterSave: true })]).toEqual(['tip.scan']);
     expect([...renderableNow(facts({ onHome: false, drawerOpen: true }), { afterSave: true })]).toEqual([]);
     expect([...renderableNow(facts({ onHome: false, drawerOpen: true }), { afterSave: true, ignoreDrawer: true })]).toEqual(['tip.scan']);
+  });
+
+  it('MUT-609: the invite offer needs a page under a profile, draws on idle Home or after a save, and is never named as a candidate', () => {
+    expect(renderableNow(NOTHING).has('ask.invite_accountant')).toBe(false);
+    const under = facts({ profileId: 'p1' });
+    expect(renderableNow(under).has('ask.invite_accountant')).toBe(true);
+    expect(renderableNow(facts({ profileId: 'p1', onHome: false })).has('ask.invite_accountant')).toBe(false);
+    expect(renderableNow(facts({ profileId: 'p1', onHome: false }), { afterSave: true }).has('ask.invite_accountant')).toBe(true);
+    expect(renderableNow(facts({ profileId: 'p1', drawerOpen: true })).has('ask.invite_accountant')).toBe(false);
+    expect(candidatesOf(renderableNow(under))).toEqual([]);
   });
 
   it('an open drawer hides the in-page asks and the celebration; the usage ask is its own sheet, so it only needs its own rule', () => {

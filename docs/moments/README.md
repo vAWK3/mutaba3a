@@ -84,6 +84,10 @@ the catalog's ladder stays):
 (`null` clears it). Only moments that already carry a `ladder` may be named. A new feature tip is a catalog entry with its
 `ladder`, a `FEATURE_CATALOG` row naming its `momentId`, and its trigger in `prompts/feature-catalog.ts`.
 
+## The invite-your-accountant offer (MUT-609)
+
+`ask.invite_accountant` is a discovery moment the server decides (`inviteAccountantEligible` in `eligibility.ts`; facts in `invite-accountant-facts.ts`): an owned Business profile with no active or pending accountant, 20 entries or more, never in the account's first 7 days, and at a period end (last 5 days, or first 10 days of the next period) or within 2 days after a period download. Three offers ever per profile (ADR-383 `inviteAccountant`): Not now = `later` (30 days), I don't have an accountant = `stop`, Invite = `accept`, a close without an answer spends one offer. The phone and the portal ask with `profileId`.
+
 ## Adding a moment
 
 1. Add the entry to `catalog.json`, bump `version`, and append its sha256 to `scripts/__tests__/moments-catalog.test.ts`.

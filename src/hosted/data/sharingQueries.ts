@@ -29,6 +29,26 @@ export function useAccountants(profileId: string) {
   });
 }
 
+/**
+ * MUT-609: the person answered the invite-your-accountant offer with "I don't have an accountant" on this profile (ADR-383's
+ * `inviteAccountant` state, read from period-status); Sharing then keeps one quiet "Have an accountant now?" row. A profile
+ * the status does not cover (no access, a failed read) reads as not answered.
+ */
+export function useInviteOfferStopped(profileId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: profileKey(profileId, 'inviteOfferAnswer'),
+    enabled,
+    retry: false,
+    queryFn: async ({ signal }): Promise<boolean> => {
+      try {
+        return (await api.periodStatus(profileId, signal)).prompts.inviteAccountant.lastAnswer === 'stop';
+      } catch {
+        return false;
+      }
+    },
+  });
+}
+
 /** Today's list with `grant` in it: an expired invite to the same address is replaced, anything else appended. */
 export function withGrant(list: AccountantGrantList | undefined, grant: AccountantGrant): AccountantGrantList | undefined {
   if (!list) return list;

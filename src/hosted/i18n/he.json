@@ -3379,6 +3379,7 @@
       "title": "שיתוף «{profile}»",
       "back": "פרופילים",
       "entryRow": "שיתוף עם רואה החשבון",
+      "haveOne": "יש לך רואה חשבון עכשיו?",
       "guide": "איך מזמינים?",
       "manageRow": "שיתוף",
       "accountants": {
@@ -5590,6 +5591,12 @@
       "invoicing": {
         "title": "הפיקו את החשבונית הראשונה",
         "body": "הפקת המסמכים מוכנה"
+      },
+      "inviteAccountant": {
+        "title": "שיתוף {period} עם רואה החשבון",
+        "titlePlain": "שיתוף הרישומים עם רואה החשבון",
+        "invite": "הזמנה",
+        "noAccountant": "אין לי רואה חשבון"
       },
       "fewerLikeThis": "פחות מסוג זה",
       "fewerDone": "מעכשיו פחות מסוג זה",

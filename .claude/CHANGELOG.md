@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-05 — Invite-your-accountant offer as a moment (MUT-609, epic MUT-1222, Basel's pick "Inside the pause") — TESTED (server + portal unit, tsc, eslint, release-qa lint; QA not run; stacked on MUT-1248, MUT-1226)
+**Why:** accountant access was offered by a static row only; it is now offered when the benefit is plain (a period end), at most 3 times, and then stops.
+- Catalog 1.5.0: `ask.invite_accountant` is a `discovery` moment (was `commercial`) of group `accountant`, decided by the server (no `needsCandidate`); goal `accountant_invited` in 14 days. `budget-cases.json` v2: the commercial-gap vector names `notice.trial`. **The phone's copies of both files must be re-synced (MUT-1249).**
+- `inviteAccountantEligible(profile, facts, now)` (`server/src/moments/eligibility.ts`, pure) with its facts loader `invite-accountant-facts.ts`: owned Business profile, no live accountant grant, 20+ entries, never in the account's first 7 days, and at a period end (last 5 days or first 10 days of the next) or within 2 days after a `period.downloaded` audit row. `eligibleMoments` runs it for profile prompts that have a detector.
+- Fix: a profile that was never asked reads NULL prompts; `eligibleMoments` no longer treats that as "unknown profile" (a never-answered profile ask could not be offered).
+- ADR-383: `inviteAccountant` takes `ignoredSpendsShow`: a close without an answer spends one of the 3 offers and hides it 30 days (the planner's 2026-12-04 clarification). Not now = `later` (30 days), I don't have an accountant = `stop`, Invite = `accept`.
+- Portal: `moments/offers/InviteAccountantOffer.tsx` (title with the period, Invite, Not now, I don't have an accountant; no body, no Fewer like this) in the tip's two places through the new `moments/TipFrame.tsx` (the card/notice body `TipCard` now shares); D2 `tip-invite-accountant` art at 52/48 px; the portal asks for the page's profile (`profileId` on `moments/next`) and the ledger rows carry it; Invite records `accept` first, then opens the invite drawer on Sharing. Sharing: one quiet "Have an accountant now?" row after `stop` while nobody is invited. ar/en/he.
+- QA: `portal.accountant-invite.invite-offer` (FakeApi `inviteOffer` seed). Files: see the commit.
+
 ## 2026-12-05 — Portal Tips level, Fewer like this and the tip's slot (MUT-1248, epic MUT-1222, Basel's pick "Inside the pause") — TESTED (unit, portal, tsc, eslint, release-qa lint; QA not run; stacked on MUT-1233, MUT-1226, MUT-628; no server change)
 **Why:** the portal half of MUT-1231: the person chooses how many tips they get, can say "fewer like this" on the tip itself, and a tip arrives where a pause already is instead of over their work.
 - Contract first (`docs/analytics/events.json` 2.39.0, own commit): `tips_level_changed {from, to, source: settings}` for the portal and both apps; `moment_answered` already carries `fewer_like_this` and `undo`.
