@@ -8,6 +8,7 @@ import { trackPilotEvent } from '../analytics/portalAnalytics';
 import { firstsReached, hoursSinceStart, nextFirstsMemory, readFirstsMemory, writeFirstsMemory, type PilotFirst } from '../data/pilot';
 import { usePilot } from '../data/pilotQueries';
 import { useMe } from '../session/me';
+import { useSaveMomentActive } from '../components/SaveMoment/saveMomentStore';
 
 /**
  * Pilot milestones (plan S5, journey steps 3–4): a small "you did it" on a tester's first scan and first invoice,
@@ -58,17 +59,20 @@ function MilestoneCard() {
   const t = useT();
   const current = usePilotMilestones((s) => s.queue[0] ?? null);
   const dismiss = usePilotMilestones((s) => s.dismiss);
+  // MUT-628: a celebration plays after the save confirmation's Done, never over its countdown; the queue just waits.
+  const saving = useSaveMomentActive();
+  const showing = saving ? null : current;
   useEffect(() => {
-    if (!current) return;
+    if (!showing) return;
     const timer = window.setTimeout(dismiss, MILESTONE_SHOWN_MS);
     return () => window.clearTimeout(timer);
-  }, [current, dismiss]);
+  }, [showing, dismiss]);
   return (
     <div className="hp-milestone-region" aria-live="polite">
-      {current && (
-        <div key={current} className="hp-milestone" data-testid={`milestone-${current}`}>
-          <Scene name={current === 'scan' ? 'milestone-first-scan' : 'milestone-first-invoice'} size={120} className="hp-milestone-art" />
-          <span className="hp-milestone-text">{t(`hosted.pilot.milestone.${current}`)}</span>
+      {showing && (
+        <div key={showing} className="hp-milestone" data-testid={`milestone-${showing}`}>
+          <Scene name={showing === 'scan' ? 'milestone-first-scan' : 'milestone-first-invoice'} size={120} className="hp-milestone-art" />
+          <span className="hp-milestone-text">{t(`hosted.pilot.milestone.${showing}`)}</span>
           <button type="button" className="hp-milestone-close press" aria-label={t('common.close')} onClick={dismiss}>
             <CloseIcon />
           </button>

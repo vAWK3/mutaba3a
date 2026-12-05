@@ -545,6 +545,8 @@ interface RequestOptions {
   ifMatchVersion?: string;
   /** MUT-646: a file sent as it is (the logo), in place of a JSON `body`. */
   file?: Blob;
+  /** MUT-628: the request may outlive the page (fetch keepalive): a save held behind the save confirmation, sent as the tab closes. */
+  keepalive?: boolean;
 }
 
 const SIGN_IN_PATH = '/v1/sessions';
@@ -739,6 +741,7 @@ export async function send(method: Method, path: string, options: RequestOptions
     headers,
     body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     signal: options.signal,
+    ...(options.keepalive ? { keepalive: true } : {}),
   };
   const isAbort = (cause: unknown) => cause instanceof DOMException && cause.name === 'AbortError';
   const unreachable = () => new ApiError(0, 'NETWORK', 'The request did not reach the server');
@@ -1216,8 +1219,8 @@ export const api = {
     request<Get<'/v1/expenses'>>('GET', '/v1/expenses', { profileId, query, signal }),
   expense: (profileId: string, expenseId: string) =>
     request<Get<'/v1/expenses/{expenseId}'>>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
-  createExpense: (profileId: string, body: CreateExpenseRequest, idempotencyKey: string) =>
-    request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey }),
+  createExpense: (profileId: string, body: CreateExpenseRequest, idempotencyKey: string, keepalive = false) =>
+    request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey, keepalive }),
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
   deleteExpense: (profileId: string, expenseId: string) =>
@@ -1347,8 +1350,8 @@ export const api = {
 
   // Income (MUT-133) — personal profiles only (data/incomeAffordances.ts). Both writes carry an
   // attempt-scoped Idempotency-Key (data/attemptKey.ts), never one minted per click.
-  createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string) =>
-    request<IncomeResponse>('POST', '/v1/income', { profileId, body, idempotencyKey }),
+  createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string, keepalive = false) =>
+    request<IncomeResponse>('POST', '/v1/income', { profileId, body, idempotencyKey, keepalive }),
   settleReceivable: (profileId: string, receivableId: string, body: SettleReceivableRequest, idempotencyKey: string) =>
     request<SettleReceivableResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/settle`, { profileId, body, idempotencyKey }),
   /** MUT-661: the payment and its document in one step, under the one Idempotency-Key. */
