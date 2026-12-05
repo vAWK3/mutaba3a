@@ -11,7 +11,7 @@
       "scene": "guide-emailin-1"
     },
     {
-      "text": { "ar": "إن كنت سترسل من عنوان غير بريد حسابك فاضغط «أضف عنوانًا» واكتب بريدك واضغط «أرسِل الرابط»، ثم افتح الرابط من ذلك البريد.", "en": "If you will send from an address other than your account email, press Add address, type it, press Send link, then open the link from that email." },
+      "text": { "ar": "إن كنت سترسل من بريد غير بريد حسابك، فاضغط «أضف عنوانًا» واكتب ذلك البريد، ثم اضغط «أرسِل الرابط» وافتح الرابط من صندوق ذلك البريد.", "en": "If you will send from an address other than your account email, press Add address, type it, press Send link, then open the link from that email." },
       "scene": "guide-emailin-2"
     },
     {
@@ -25,7 +25,7 @@
   ],
   "note": { "ar": "يظهر في «الإيصالات بالبريد» آخر الرسائل ونتيجة كل منها.", "en": "Receipts by email lists your recent emails and what happened to each." },
   "ifStuck": {
-    "ar": "إن ظهرت «بانتظار التأكيد» فوثّق العنوان أولًا ثم أعد الإرسال من Gmail. وإن ظهرت «اكتمل حدّ هذا الشهر» فتنتظر الرسالة حتى التاريخ المعروض. «لا إيصال فيها» تعني أنه لم يُضَف شيء.",
+    "ar": "إن ظهرت «بانتظار التأكيد» فوثّق العنوان أولًا ثم أعد الإرسال من Gmail. وإن ظهرت «اكتمل حدّ هذا الشهر» فتبقى الرسالة بانتظار التاريخ المعروض. وتعني «لا إيصال فيها» أن شيئًا لم يُضَف.",
     "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. No receipt in it means nothing was added."
   }
 }
