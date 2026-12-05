@@ -12,14 +12,19 @@ const copy = (issue: ProductNewsIssueRecord): ProductNewsIssueRecord => ({
   updatedAt: new Date(issue.updatedAt),
 });
 
-/** MUT-1233: the product-news issues in memory, one definition with the Postgres one. `people` is the store's accounts. */
+/**
+ * MUT-1233: the product-news issues in memory, one definition with the Postgres one. `people` is the store's accounts;
+ * `accountantIds` is who counts as an accountant (the monthly mail is for owners; accountants have their own news).
+ */
 export class MemoryProductNews implements ProductNewsRepository {
   readonly #issues = new Map<string, ProductNewsIssueRecord>();
   #seq = 0;
   readonly #people: () => Iterable<UserRecord>;
+  readonly #accountantIds: () => ReadonlySet<string>;
 
-  constructor(people: () => Iterable<UserRecord>) {
+  constructor(people: () => Iterable<UserRecord>, accountantIds: () => ReadonlySet<string>) {
     this.#people = people;
+    this.#accountantIds = accountantIds;
   }
 
   list: ProductNewsRepository['list'] = async () => [...this.#issues.values()].sort((a, b) => b.month.localeCompare(a.month)).map(copy);
@@ -74,10 +79,12 @@ export class MemoryProductNews implements ProductNewsRepository {
       .sort((a, b) => b.sentAt!.getTime() - a.sentAt!.getTime())
       .map(copy);
 
-  recipientsPage: ProductNewsRepository['recipientsPage'] = async ({ after, limit }) =>
-    [...this.#people()]
-      .filter((p) => p.status === 'ACTIVE' && !p.closure && (after === null || p.id > after))
+  recipientsPage: ProductNewsRepository['recipientsPage'] = async ({ after, limit }) => {
+    const accountants = this.#accountantIds();
+    return [...this.#people()]
+      .filter((p) => p.status === 'ACTIVE' && !p.closure && !accountants.has(p.id) && (after === null || p.id > after))
       .sort((a, b) => a.id.localeCompare(b.id))
       .slice(0, limit)
       .map((p) => ({ userId: p.id, email: p.email, locale: p.locale, optedOut: mailPrefsOf(p.mailPrefs).productNews === 'OFF' }));
+  };
 }

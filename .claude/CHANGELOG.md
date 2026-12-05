@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-05 — The monthly product-news email is for owners, not accountants (MUT-1233, epic MUT-1222) — TESTED (product-news send test on the memory store)
+**Why:** Basel, 2026-12-05: accountants have their own pipeline of news and features; the owners' issue advertises owner features. Everyone else stays on by default (opt-out only), so the send shows who opens the app or comes back.
+- `productNews.recipientsPage` skips accountants: anyone who accepted an accountant grant (ended or not) or holds the provisioning approval. Memory (`memory-product-news.ts`, fed by `memory.ts`) and Postgres (`prisma-product-news.ts`) agree. No migration, no env.
+- Files: `server/src/repositories/{memory-product-news,memory,prisma-product-news}.ts`, `server/src/__tests__/product-news.test.ts`.
+- Not covered by a test: the Postgres filter (the `test:db` suite has no product-news contract); its `none: {}` relation filter type-checks.
+
+---
+
 ## 2026-12-05 — Invoice inbox review fixes (MUT-507, epic MUT-1294, ADR-448 decisions 18–24) — TESTED (approve and inbox route tests, income-invoice store contracts on memory and Postgres, reader tests, server and root tsc, eslint on touched files, openapi:check)
 **Why:** the review of the approve path found money and concurrency gaps.
 - A credit note number approved before is refused `DOCUMENT_NUMBER_EXISTS` in a later request (new column `income_invoices.approvedNumber`, migration `20261206180000_mut507_approved_number`).
