@@ -29953,7 +29953,7 @@ export interface paths {
         put?: never;
         /**
          * Read one inbox item (Cloud Tasks), or sweep and clean up (Cloud Scheduler) (MUT-507)
-         * @description With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. Google OIDC only.
+         * @description With `{invoiceId, phase: "ai"}`: the AI read of an item whose OCR read ended (a task of its own). With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. Google OIDC only.
          */
         post: {
             parameters: {
@@ -54226,6 +54226,11 @@ export interface components {
         IncomeInvoiceReadJobRequest: {
             /** Format: uuid */
             invoiceId: string;
+            /**
+             * @description `ai` runs the AI read of an item whose OCR read ended; left out, the OCR read.
+             * @enum {string}
+             */
+            phase?: "ai";
         };
         BusinessLookup: {
             taxId: string;

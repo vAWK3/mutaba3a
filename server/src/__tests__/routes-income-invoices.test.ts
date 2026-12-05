@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { markAllClean } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { INVOICE_READ_LEASE_MS } from '../income-invoices/reading/job.js';
@@ -387,5 +387,23 @@ describe('discard and cleanup', () => {
     const res = await t.h.app.request('/jobs/v1/income-invoices/read', json({ invoiceId: id }, { authorization: 'Bearer google-oidc' }));
     expect(await read(res)).toEqual({ status: 'none' });
     expect(INVOICE_READ_LEASE_MS).toBe(90_000);
+  });
+
+  it('the job’s phase "ai" runs the AI read, not the OCR read; a bad phase is refused', async () => {
+    const t = harness();
+    const { profileId, on } = await owned(t.h);
+    const auth = { authorization: 'Bearer google-oidc' };
+    const [id] = await start(t, on, profileId, ['tax-held']);
+    let release!: () => void;
+    t.ocr.hold.set('tax-held', new Promise<void>((resolve) => (release = resolve)));
+    await complete(t, on, [id!]);
+    await vi.waitFor(() => expect(t.ocr.reads).toBe(1));
+    // The OCR read holds its claim: a plain task is told it is busy, an AI task never touches the OCR claim.
+    expect(await read(await t.h.app.request('/jobs/v1/income-invoices/read', json({ invoiceId: id }, auth)))).toEqual({ status: 'busy' });
+    expect(await read(await t.h.app.request('/jobs/v1/income-invoices/read', json({ invoiceId: id, phase: 'ai' }, auth)))).toEqual({ status: 'none' });
+    expect(t.ocr.reads).toBe(1);
+    expect((await t.h.app.request('/jobs/v1/income-invoices/read', json({ invoiceId: id, phase: 'other' }, auth))).status).toBe(422);
+    release();
+    await t.dispatcher.idle();
   });
 });

@@ -605,7 +605,8 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       tags: TAG,
       summary: 'Read one inbox item (Cloud Tasks), or sweep and clean up (Cloud Scheduler) (MUT-507)',
       description:
-        'With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. ' +
+        'With `{invoiceId, phase: "ai"}`: the AI read of an item whose OCR read ended (a task of its own). '
+        + 'With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. ' +
         'With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. ' +
         'Google OIDC only.',
       security: [{ googleOidc: [] }],
@@ -629,7 +630,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
       }
       const body = IncomeInvoiceReadJobRequestSchema.safeParse(parsed);
       if (!body.success) throw new ApiError('VALIDATION_FAILED', rule);
-      const status = await reader.readOne(body.data.invoiceId);
+      const status = body.data.phase === 'ai' ? await reader.readAi(body.data.invoiceId) : await reader.readOne(body.data.invoiceId);
       return status === 'retry' ? c.json({ status }, 503) : c.json({ status }, 200);
     },
   );

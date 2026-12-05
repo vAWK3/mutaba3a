@@ -31,6 +31,7 @@ if (!url) {
     it('the duplicate check and the read sweep have their partial indexes', async () => {
       expect(await indexDef('external_invoices_number_live_idx')).toMatch(/\("organizationId", number\) WHERE \("removedAt" IS NULL\)/);
       expect(await indexDef('income_invoices_read_pending_idx')).toMatch(/WHERE \(\(?"readStatus"\)?::text = 'PENDING'/);
+      expect(await indexDef('income_invoices_ai_read_pending_idx')).toMatch(/\("aiReadStatus", "aiReadLeaseUntil"\) WHERE \(\(?"aiReadStatus"\)?::text = 'PENDING'/);
       expect(await indexDef('customers_organizationId_taxId_idx')).toMatch(/\("organizationId", "taxId"\)/);
     });
   });

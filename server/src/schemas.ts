@@ -8664,7 +8664,9 @@ export const MoveIncomeInvoiceToReceiptsResponseSchema = z
   .object({ invoice: IncomeInvoiceSchema, receiptId: uuid.openapi({ description: 'The new To-review receipt in the receipts library.' }) })
   .openapi('MoveIncomeInvoiceToReceiptsResponse');
 
-export const IncomeInvoiceReadJobRequestSchema = z.object({ invoiceId: uuid }).openapi('IncomeInvoiceReadJobRequest');
+export const IncomeInvoiceReadJobRequestSchema = z
+  .object({ invoiceId: uuid, phase: z.literal('ai').optional().openapi({ description: "`ai` runs the AI read of an item whose OCR read ended; left out, the OCR read." }) })
+  .openapi('IncomeInvoiceReadJobRequest');
 export const IncomeInvoiceReadJobResultSchema = z
   .object({
     status: z.enum(['done', 'failed', 'skipped', 'busy', 'none', 'retry', 'swept']),
