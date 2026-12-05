@@ -16,7 +16,6 @@ import { InPlaceConfirm, useConfirmStep } from './InPlaceConfirm';
 import { formatDecimal } from '../format/DecimalAmount';
 import { applyExpenseApiError } from './expenseApiErrors';
 import { useAttemptKey } from '../data/attemptKey';
-import { useHeldCreate } from './SaveMoment/useHeldCreate';
 import { ApiError, type CreateExpenseRequest, type Currency, type Expense, type ExpenseDetail, type UpdateExpenseRequest } from '../api/client';
 import { HOSTED_CURRENCIES } from '../format/currencies';
 import { BrandLoader } from '../../components/brand/BrandLoader';
@@ -85,7 +84,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
 export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
-  const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
+  const markSaved = (id: string) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId });
   const { t, language } = useLanguage();
   const showToast = useToast();
   const queryClient = useQueryClient();
@@ -94,7 +93,6 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
 
   const createMutation = useCreateExpense(profileId);
   const attempt = useAttemptKey();
-  const holdCreate = useHeldCreate();
   const updateMutation = useUpdateExpense(profileId);
   const deleteMutation = useDeleteExpense(profileId);
 
@@ -125,7 +123,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
     };
   }, []);
   const close = () => {
-    if (createdId.current) markSaved(createdId.current, true);
+    if (createdId.current) markSaved(createdId.current);
     createdId.current = null;
     onClose();
   };
@@ -178,19 +176,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         markSaved(existingExpense.id);
       } else {
         const body: CreateExpenseRequest = createExpenseBody(values, { firm });
-        // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
-        // leaves this drawer as it was). The drawer is still open under it, so a refusal shows inline as ever.
-        const idempotencyKey = attempt.keyFor(body);
-        const held = await holdCreate({
-          kind: 'expense',
-          amount: formatDecimal(body.amount, body.currency, language),
-          profileName: profile?.name ?? '',
-          profileId,
-          firm: firm || profile?.firm === true,
-          send: ({ keepalive }) => createMutation.mutateAsync({ body, idempotencyKey, keepalive }),
-        });
-        if (held.outcome === 'undone') return;
-        const created = held.value;
+        const created = await createMutation.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
         attempt.succeeded();
         // Opt-in usage counts (MUT-155): a new expense only, its currency and nothing else
         void trackPortal('expense_recorded', { currency: values.currency });
@@ -203,7 +189,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           onCreated(created.id);
           return;
         }
-        markSaved(created.id, true);
+        markSaved(created.id);
       }
       close();
     } catch (error) {

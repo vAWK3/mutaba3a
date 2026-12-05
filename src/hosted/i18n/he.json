@@ -886,15 +886,6 @@
       "anchored": "מוצג מרשומה שנשמרה",
       "showLatest": "הצגת העדכנית"
     },
-    "saveMoment": {
-      "lineExpense": "{amount} עבור {profile} כהוצאה",
-      "lineIncome": "{amount} עבור {profile} כהכנסה",
-      "undo": "ביטול פעולה",
-      "undoCountdown": "ביטול פעולה · {seconds}",
-      "confirm": "אישור",
-      "done": "סיום",
-      "announcement": "נשמר {line}. ביטול פעולה או אישור."
-    },
     "profiles": {
       "newTitle": "פרופיל חדש",
       "manageTitle": "פרופילים",

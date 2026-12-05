@@ -76,9 +76,6 @@ export const MOMENTS = [
   // MUT-1115 (epic MUT-1110): the consent ask's portal drawer art (342x170) and the Never-included motif (52); both read in one direction, so each has a -rtl drawing.
   { name: 'consent-usage-portal-drawer', pair: false, tier: 'minimal', rtl: true },
   { name: 'consent-never-52', pair: false, tier: 'minimal', rtl: true },
-  // MUT-628 (epic MUT-1222): the portal's save confirmation, expense and income (MUT-626 export). Both read the same in either direction, so no -rtl drawing; the conversion scene (it mirrors) is not on the portal yet.
-  { name: 'save-expense', pair: false, tier: 'minimal' },
-  { name: 'save-income', pair: false, tier: 'minimal' },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

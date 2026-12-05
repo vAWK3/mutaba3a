@@ -4,7 +4,6 @@ import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPor
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { BACKSTOP_MS, useSavedFlashStore } from '../../../lib/savedFlashStore';
 import { CUSTOMERS, page } from './fixtures';
-import { resetSaveMomentForTests } from '../../components/SaveMoment/saveMomentStore';
 
 /**
  * After-save feedback on the portal (R1 via HP1, MUT-91): a save tints its row
@@ -25,11 +24,7 @@ beforeEach(() => {
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
   act(() => useSavedFlashStore.getState().clear());
 });
-afterEach(() => {
-  // MUT-628: a test can end while the save confirmation is still playing Done; the next starts clean.
-  act(() => resetSaveMomentForTests());
-  vi.unstubAllGlobals();
-});
+afterEach(() => vi.unstubAllGlobals());
 
 function expense(overrides: Record<string, unknown> = {}) {
   return {
@@ -73,8 +68,6 @@ async function recordExpense(user: ReturnType<typeof renderPortal>['user']) {
   await user.type(await screen.findByPlaceholderText('0.00'), '12.50');
   await user.selectOptions(await screen.findByDisplayValue('Choose a category'), 'cat-1');
   await user.click(screen.getByRole('button', { name: 'Save' }));
-  // MUT-628: the create waits behind the save confirmation; Confirm sends it at once.
-  await user.click(await screen.findByTestId('save-moment-confirm'));
 }
 
 describe('portal expenses: after save', () => {
@@ -92,8 +85,7 @@ describe('portal expenses: after save', () => {
 
     await waitFor(async () => expect(await rowWith('Printer ink')).toHaveClass('row-flash'));
     expect(await rowWith('Office supplies')).not.toHaveClass('row-flash');
-    // MUT-628: the save confirmation says "saved" (its Done); the row only tints, with no strip of its own.
-    expect(await screen.findByTestId('save-moment-done')).toHaveTextContent('Done');
+    expect(screen.getByRole('status')).toHaveTextContent('Saved');
     expect(screen.queryByText('Expense saved')).not.toBeInTheDocument();
   });
 
@@ -183,7 +175,7 @@ describe('portal expenses: after save, the hard paths (review)', () => {
     });
     await screen.findByText('Office supplies');
     await recordExpense(user);
-    expect(await screen.findByText('Expense saved')).toBeInTheDocument();
+    expect(await screen.findByText('Expense saved', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText("Can't reach MTB3A right now")).toBeInTheDocument();
   });
 
@@ -199,7 +191,7 @@ describe('portal expenses: after save, the hard paths (review)', () => {
     });
     await user.click(await rowWith('Office supplies'));
     await user.click(await screen.findByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Expense saved')).toBeInTheDocument();
+    expect(await screen.findByText('Expense saved', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('Show lands even when the list was already anchored on that expense (filters changed, anchor did not)', async () => {

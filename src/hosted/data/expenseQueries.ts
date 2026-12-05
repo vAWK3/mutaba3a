@@ -140,8 +140,7 @@ export function useCreateExpense(profileId: string) {
   return useMutation({
     // MUT-133 D5: the key comes from the drawer's attempt (data/attemptKey.ts), so a retry after a
     // timeout that actually landed replays instead of recording the expense twice.
-    // MUT-628: `keepalive` is the save confirmation's held request going out as the tab closes.
-    mutationFn: ({ body, idempotencyKey, keepalive }: { body: CreateExpenseRequest; idempotencyKey: string; keepalive?: boolean }) => api.createExpense(profileId, body, idempotencyKey, keepalive),
+    mutationFn: ({ body, idempotencyKey }: { body: CreateExpenseRequest; idempotencyKey: string }) => api.createExpense(profileId, body, idempotencyKey),
     onSuccess: () => invalidateExpenses(queryClient, profileId),
   });
 }

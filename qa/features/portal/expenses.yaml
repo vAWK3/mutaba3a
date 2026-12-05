@@ -225,82 +225,55 @@ features:
       - POST /v1/expenses gets the date 3 days ahead and the drawer closes
       - The refused one shows "The date can't be more than ten years ahead" under the date and the drawer stays open
   - id: save-feedback-animation
-    title: A firm profile's expense save plays the restrained save confirmation, with no sparks (MUT-338, now MUT-628)
+    title: A successful expense save shows the animated save-feedback icon in SavedNotice (MUT-338)
     tier: tertiary
     legacy: [MUT-338]
-    tickets: [MUT-628]
     paths:
+      - src/components/icons/SaveFeedbackIcon.tsx
       - src/lib/motion/saveFeedbackPreset.ts
     steps:
       - Open Expenses and add a new expense
       - Save it
     expect:
-      - The save confirmation opens in the restrained tone and shows no sparks
+      - The saved-flash notice includes the animated save-feedback icon
+      - On a profile with firm features on, the icon grows in without overshooting (restrained)
   - id: save-feedback-business-playful
-    title: On a business profile without firm features, the save confirmation is still playful (MUT-338, now MUT-628)
+    title: On a business profile without firm features, a saved expense's icon still plays the playful pop (MUT-338)
     tier: tertiary
     legacy: [MUT-338]
-    tickets: [MUT-628]
     paths:
       - src/lib/motion/saveFeedbackPreset.ts
     steps:
       - On a business profile whose firm features are off, open Expenses and add a new expense
       - Save it
     expect:
-      - The save confirmation opens in the playful tone
+      - The saved-flash notice's icon overshoots past full size, then settles (playful)
   - id: save-feedback-personal
-    title: On a personal profile, the save confirmation is playful, with its sparks (MUT-338, now MUT-628)
+    title: On a personal profile, a saved expense's icon plays the playful pop (MUT-338)
     tier: tertiary
     legacy: [MUT-338]
-    tickets: [MUT-628]
     paths:
+      - src/components/icons/SaveFeedbackIcon.tsx
       - src/lib/motion/saveFeedbackPreset.ts
+      - src/lib/motion/iconMotion.ts
     steps:
       - On a personal profile, open Expenses and add a new expense
       - Save it
     expect:
-      - The save confirmation opens in the playful tone and carries its sparks
+      - The saved-flash notice's icon overshoots past full size, then settles (playful)
   - id: save-feedback-reduced-motion
-    title: With Reduce Motion on, the save confirmation counts down in Undo's label and plays no motion (MUT-338, now MUT-628)
+    title: With Reduce Motion on, the save-feedback icon shows settled with no pop (MUT-338)
     tier: tertiary
     legacy: [MUT-338]
-    tickets: [MUT-628]
     paths:
+      - src/components/icons/SaveFeedbackIcon.tsx
+      - src/lib/motion/iconMotion.ts
       - src/lib/motion/mediaQuery.ts
     steps:
       - Turn on Reduce Motion
       - On a personal profile, open Expenses and save a new expense
     expect:
-      - Undo reads "Undo · 6" and counts down, and its fill does not animate
-  - id: save-moment
-    title: 'The save confirmation after a new expense or income: the type''s art, "[amount] for [profile] as [type]", a 6-second Undo, Confirm, then Done; the create is held until then (MUT-628)'
-    tier: secondary
-    tickets: [MUT-628]
-    paths:
-      - src/hosted/components/SaveMoment/**
-      - src/hosted/components/IncomeCaptureDrawer.tsx
-      - src/components/illustrations/generated/SaveExpenseScene.tsx
-      - src/components/illustrations/generated/SaveIncomeScene.tsx
-      - assets/illustrations/source/save-expense.svg
-      - assets/illustrations/source/save-income.svg
-      - src/hosted/shell/PilotMilestones.tsx
-      - src/hosted/analytics/portalAnalytics.ts
-    steps:
-      - Record an expense and save it, then wait out the 6 seconds
-      - Record another, save it and press Confirm
-      - Record another, save it and press Undo, then save it again and press Escape
-      - On a firm profile, record an expense and save it
-      - Record an income and save it
-      - In Arabic, record an expense and save it
-      - Save an expense and reload the page before the 6 seconds are up
-    expect:
-      - The line names the amount, the profile and the type (Expense, Income), with Undo and Confirm; focus starts on Confirm
-      - POST /v1/expenses is not sent during the countdown; it is sent once when the 6 seconds run out, or at once on Confirm, then Done shows and the drawer closes
-      - Undo and Escape send nothing; the drawer is still open with its fields as they were, and a new save works
-      - A firm profile gets the restrained version (no sparks), anyone else the playful one
-      - An income save shows the income art and POST /v1/income goes out only after Confirm or the 6 seconds
-      - In Arabic the line, Undo and Confirm are Arabic and the Undo fill drains toward the right
-      - Reloading mid-countdown sends the create (keepalive) and the entry is on the list after the reload
+      - The saved-flash notice's icon is full size from its first frame and never moves
   - id: vat
     title: A firm records an expense with VAT; the row previews net and VAT, the server stores the split, and reopening reads it (MUT-302)
     tier: secondary

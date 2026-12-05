@@ -23,8 +23,6 @@ export interface SavedFlash {
    *  looked up again when the message resolves (Test review finding). */
   clientName?: string;
   profileId: string;
-  /** MUT-628: this save went through the save confirmation, which already said "saved": no second notice for a row in sight. */
-  confirmed?: boolean;
   /** Set once this save's message has been shown: by `rearm` after the app's
    *  Show, or by `settleMessage` when the portal notice is shown, timed out or
    *  left (MUT-91). The original message must never fire twice for one save. */

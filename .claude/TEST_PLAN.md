@@ -5709,9 +5709,3 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/email/inbound/__tests__/attribute.test.ts` "MUT-1257": every synthetic fixture's envelope is the new address; a direct forward (signed To names it) and a Gmail auto-forward (`+caf_=receipts=inbox.mtb3a.com`) file; an envelope to the old address is REFUSED (`not_our_address`), a signed To naming only the old address is NOT_ADDRESSED (`manual-gmail-old-address`), a Gmail filter to the old address is REFUSED (`caf_target_mismatch`, `gmail-filter-forward-old-address`); Gmail's confirmation is kept only for the new address.
 - Route tests (`routes-receipt-email*.test.ts`) deliver to the new address; `GET /v1/receipt-email` answers it; adding the old address or `info@mtb3a.com` as a sender is 422 `SENDER_ADDRESS_REFUSED`.
 - Worker `inbound-mail.test.mjs` (node --test) and the portal tests that show and copy the address use the new one.
-
-
-## MUT-628: portal save confirmation (2026-12-05)
-- Unit: `SaveMoment/__tests__/heldCreate.test.ts` (send once, Undo, pagehide keepalive), `saveMomentStore.test.ts` (6 s auto-confirm, Confirm, Undo, refusal, after_save slot timing, tone, one at a time, analytics outcomes), `SaveMoment.test.tsx` (line, firm tone, Arabic, focus, Escape/Enter, Tab trap, reduced-motion countdown number).
-- Integration: `components/__tests__/SaveMomentDrawers.test.tsx` (income and expense with the real hold; Undo; Escape/Enter; pagehide keepalive; refusal), `shell/__tests__/PilotMilestones.test.tsx` (milestone waits for the moment), `SavedNotice.test.tsx` (`confirmed` saves).
-- QA: `portal.expenses.save-moment` (auto-confirm, Confirm, Undo/Escape/Enter, firm, income, Arabic, reload mid-countdown). Not yet run (QA runs it).

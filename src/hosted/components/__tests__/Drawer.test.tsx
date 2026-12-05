@@ -38,8 +38,7 @@ describe('hosted Drawer', () => {
         return /\.tsx?$/.test(name) ? [path] : [];
       });
     // MUT-583 F2: the partner QR is a full-screen view that grows from its button, not a drawer.
-    // MUT-628: the save confirmation is a full-screen modal over the drawer, not a drawer.
-    const own = files('src/hosted').filter((path) => !path.endsWith('PartnerQrOverlay.tsx') && !path.endsWith('SaveMoment.tsx') && /role=["']dialog["']|aria-modal/.test(readFileSync(path, 'utf8')));
+    const own = files('src/hosted').filter((path) => !path.endsWith('PartnerQrOverlay.tsx') && /role=["']dialog["']|aria-modal/.test(readFileSync(path, 'utf8')));
     expect(own).toEqual([]);
     expect(readFileSync('src/hosted/components/Drawer.tsx', 'utf8')).toMatch(/from '\.\.\/\.\.\/components\/ui\/drawer\/DrawerFrame'/);
   });

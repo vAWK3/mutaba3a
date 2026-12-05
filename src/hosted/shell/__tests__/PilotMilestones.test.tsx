@@ -6,7 +6,6 @@ import { BILLING_KEY } from '../../data/billingQueries';
 import { firstsReached, hoursSinceStart, NO_FIRSTS_MEMORY, nextFirstsMemory, readFirstsMemory, writeFirstsMemory, type BillingPilot } from '../../data/pilot';
 import { resetPilotWelcomeOffer } from '../../session/pilotWelcomeOffer';
 import { usePilotMilestones } from '../PilotMilestones';
-import { presentSaveMoment, resetSaveMomentForTests, useSaveMoment } from '../../components/SaveMoment/saveMomentStore';
 
 const { trackPilotEvent } = vi.hoisted(() => ({ trackPilotEvent: vi.fn() }));
 vi.mock('../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../analytics/portalAnalytics')>()), trackPilotEvent }));
@@ -89,23 +88,6 @@ describe('the milestone card', () => {
     expect(screen.queryByTestId('milestone-scan')).not.toBeInTheDocument();
     await act(() => queryClient.invalidateQueries({ queryKey: BILLING_KEY }));
     expect(screen.queryByTestId('milestone-scan')).not.toBeInTheDocument();
-  });
-
-  // MUT-628 (AC4): a celebration plays after the save confirmation's Done, never over its countdown.
-  it('waits while a save confirmation is on screen and plays once it has left', async () => {
-    const { queryClient, set } = portal();
-    await waitFor(() => expect(queryClient.getQueryData(BILLING_KEY)).toBeDefined());
-    act(() => {
-      void presentSaveMoment({ kind: 'expense', amount: '₪1.00', profileName: 'Personal', profileId: ORG_B, firm: false, send: vi.fn().mockResolvedValue('x') });
-    });
-    set({ firstScanAt: new Date().toISOString() });
-    await act(() => queryClient.invalidateQueries({ queryKey: BILLING_KEY }));
-    await waitFor(() => expect(usePilotMilestones.getState().queue).toEqual(['scan']));
-    expect(screen.queryByTestId('milestone-scan')).not.toBeInTheDocument();
-
-    act(() => resetSaveMomentForTests());
-    expect(useSaveMoment.getState().active).toBeNull();
-    expect(await screen.findByTestId('milestone-scan')).toBeInTheDocument();
   });
 
   it('the first invoice in Arabic uses the -rtl drawing', async () => {

@@ -19,7 +19,6 @@ import { destinationsFor } from '../data/roleAccess';
 import { ProfileDrawers } from './ProfileDrawers';
 import { TrialWelcomeOpener } from './TrialWelcomeOpener';
 import { PilotWelcomeOpener } from './PilotWelcomeOpener';
-import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { PilotMilestones } from './PilotMilestones';
 import { YouIsland } from './YouIsland';
 import { backOf, sectionOf } from './youRoutes';
@@ -150,8 +149,6 @@ export function HostedShell({ profile, children, pill }: { profile: HostedProfil
       {profile && !local && <PilotWelcomeOpener />}
       {/* Pilot milestones: the first scan and the first invoice. */}
       {!local && <PilotMilestones />}
-      {/* MUT-628: the save confirmation over the expense and income drawers (signed in or on this device). */}
-      <SaveMomentHost />
     </div>
   );
 }

@@ -8,12 +8,6 @@ import { profile, type StubRequest } from '../../__tests__/harness';
 import { ToastProvider } from '../Toast';
 import { IncomeCaptureDrawer } from '../IncomeCaptureDrawer';
 
-// MUT-628: these cases are about the form and its request; the save confirmation (its own tests, and
-// SaveMomentDrawers.test.tsx) is stepped over, so the create goes out at once as it did before.
-vi.mock('../SaveMoment/useHeldCreate', () => ({
-  useHeldCreate: () => async (request: { send: (options: { keepalive: boolean }) => Promise<unknown> }) => ({ outcome: 'saved', value: await request.send({ keepalive: false }) }),
-}));
-
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal }));
 

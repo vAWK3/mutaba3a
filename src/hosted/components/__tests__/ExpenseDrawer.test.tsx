@@ -12,12 +12,6 @@ import ar from '../../i18n/ar.json';
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal }));
 
-// MUT-628: these cases are about the form and its request; the save confirmation (its own tests, and
-// SaveMomentDrawers.test.tsx) is stepped over, so the create goes out at once as it did before.
-vi.mock('../SaveMoment/useHeldCreate', () => ({
-  useHeldCreate: () => async (request: { send: (options: { keepalive: boolean }) => Promise<unknown> }) => ({ outcome: 'saved', value: await request.send({ keepalive: false }) }),
-}));
-
 // The portal opens in Arabic until a person chooses (MUT-209); these cases speak English, so choose it as a person would
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
 

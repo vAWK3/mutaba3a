@@ -880,15 +880,6 @@
       "anchored": "Showing from a saved entry",
       "showLatest": "Show latest"
     },
-    "saveMoment": {
-      "lineExpense": "{amount} for {profile} as Expense",
-      "lineIncome": "{amount} for {profile} as Income",
-      "undo": "Undo",
-      "undoCountdown": "Undo · {seconds}",
-      "confirm": "Confirm",
-      "done": "Done",
-      "announcement": "Saved {line}. Undo or confirm."
-    },
     "profiles": {
       "newTitle": "New profile",
       "manageTitle": "Profiles",

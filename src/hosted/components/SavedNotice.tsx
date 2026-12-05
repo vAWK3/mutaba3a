@@ -52,10 +52,7 @@ export function SavedNotice({ kind, message, profileId, onShow, anchor, filtersK
   const ours = pending && pending.kind === kind && pending.profileId === profileId ? pending : null;
   const outOfSight = claimed === false || (claimed === true && listInError);
   const candidate = ours && outOfSight && !ours.messaged ? ours : null;
-  // MUT-628: a save that went through the save confirmation was already told "saved"; the in-sight row only tints (the
-  // out-of-sight "Show" below stays). After Show, the landing flash is the person's own doing, so it plays.
-  const told = ours?.confirmed === true && !ours.messaged;
-  const claimedVisible = ours && claimed === true && !listInError && !told && (!ours.messaged || anchor === ours.ids[0]) ? ours : null;
+  const claimedVisible = ours && claimed === true && !listInError && (!ours.messaged || anchor === ours.ids[0]) ? ours : null;
 
   // Leaving the page settles whatever save of ours is still pending.
   useEffect(
