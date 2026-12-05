@@ -264,7 +264,7 @@ export class IncomeInvoicesApi {
       results.push({ id: req.id, status: 'approved', reason: null, outcome: it.outcome, entry: { kind: 'OWED', id: RCV }, differenceMinor: null, outstandingMinor: null });
     }
     for (const day of (body?.dailyTotals as { ids: string[] }[]) ?? []) {
-      const outcome = { action: 'daily', paymentId: `p0000000-0000-4000-8000-${day.ids[0]!.slice(-12)}` };
+      const outcome = { action: 'daily', receivableId: `r0000000-0000-4000-8000-${day.ids[0]!.slice(-12)}`, paymentId: `p0000000-0000-4000-8000-${day.ids[0]!.slice(-12)}` };
       for (const id of day.ids) {
         const it = this.find(id)!;
         it.status = 'APPROVED';

@@ -40,7 +40,7 @@ test('Drop a tax invoice, watch it read, open it beside the original and approve
 
   await step('Approve and next: added as Owed, and the count drops', async () => {
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByText('Added as Owed')).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText('Added as Owed')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Invoices', exact: true })).toBeVisible();
     expect(approveBodies(api)[0]?.items?.[0]).toMatchObject({ action: 'add' });
   });
@@ -80,7 +80,7 @@ test('An invoice billed to a new client keeps the read name, created with the ap
 
   await step('Approve as read: no customer is sent', async () => {
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByText('Added as Owed')).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText('Added as Owed')).toBeVisible();
     expect(approveBodies(api)[0]?.items?.[0]).toEqual({ id: expect.stringContaining('3383'), action: 'add' });
   });
 });
@@ -136,7 +136,7 @@ test('Review in the table, fix a cell, move with the keys and approve the checke
 
   await step('Approve selected: one request, one summary', async () => {
     await page.getByRole('button', { name: 'Approve selected · 5' }).click();
-    await expect(page.getByText('Attached 1 · Added 2 · Daily totals 2')).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText('Attached 1 · Added 2 · Daily totals 2')).toBeVisible();
     expect(approveBodies(api)).toHaveLength(1);
   });
 });
@@ -234,7 +234,7 @@ test('Income › Invoices in Arabic, right to left', { tag: '@portal.invoices.ar
     await api.open(page, INVOICES, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByText('كانون الأول').first()).toBeVisible();
+    await expect(page.getByText('2026/12/03').first()).toBeVisible();
   });
 
   await step('Open one invoice', async () => {
@@ -275,7 +275,7 @@ test("A file that couldn't be read is filled in by hand and approved", { tag: '@
     await openInvoice(page, 'blurry.pdf');
     await drawer(page).getByLabel('Invoice number').fill('3500');
     await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByText('Added as Owed')).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText('Added as Owed')).toBeVisible();
     expect(approveBodies(api)[0]!.items![0]).toMatchObject({ fields: { number: '3500' } });
   });
 });
