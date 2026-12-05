@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { useLocation, useSearch } from '@tanstack/react-router';
+import { useLocation, useParams, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePortalUsage } from '../analytics/portalAnalytics';
 import { useSaveMomentActive } from '../components/SaveMoment/saveMomentStore';
@@ -73,6 +73,7 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
   const local = useIsLocalMode();
   const pathname = useLocation({ select: (location) => location.pathname });
   const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const profileId = (useParams({ strict: false }) as { profileId?: string }).profileId ?? null;
   const onHome = destinationOf(pathname) === 'home';
   const urlOverlay = Object.keys(pickShellOverlay(search)).length > 0;
   const domOverlay = useSyncExternalStore(subscribeDrawers, domDrawerOpen, () => false);
@@ -83,6 +84,7 @@ function useRenderFacts(hasProfile: boolean): RenderFacts {
   const now = new Date();
   return {
     onHome,
+    profileId: local ? null : profileId,
     homeView: search.view === 'in-out' ? 'in-out' : 'todo',
     drawerOpen: urlOverlay || domOverlay,
     usageAsk: !local && usageAsk && onHome,
@@ -118,8 +120,8 @@ function Engine({ hasProfile }: { hasProfile: boolean }) {
   const pageVisible = usePageVisible();
 
   const renderable = renderableNow(facts);
-  const request = { candidates: candidatesOf(renderable), exclude: exclusionsOf(renderable, spent), entry };
-  const askKey = chosen || used || blocked || renderable.size === 0 ? null : `${request.candidates.join(',')}|${request.exclude.join(',')}|${entry}`;
+  const request = { candidates: candidatesOf(renderable), exclude: exclusionsOf(renderable, spent), entry, profileId: facts.profileId };
+  const askKey = chosen || used || blocked || renderable.size === 0 ? null : `${request.candidates.join(',')}|${request.exclude.join(',')}|${entry}|${facts.profileId ?? ''}`;
   const settled = useSettled(askKey, MOMENT_TIMING.idleMs);
   const idle = useMoment('idle', request, settled !== null);
 
@@ -153,7 +155,7 @@ function Engine({ hasProfile }: { hasProfile: boolean }) {
       pending = mine;
       const asked: MomentSlot = 'after_save';
       void queryClient
-        .fetchQuery({ ...momentQuery(asked, { candidates: candidatesOf(drawable), exclude: exclusionsOf(drawable, skipped), entry: e }), staleTime: 0 })
+        .fetchQuery({ ...momentQuery(asked, { candidates: candidatesOf(drawable), exclude: exclusionsOf(drawable, skipped), entry: e, profileId: f.profileId }), staleTime: 0 })
         .then((answer) => {
           if (pending === mine) {
             mine.moment = answer.moment;

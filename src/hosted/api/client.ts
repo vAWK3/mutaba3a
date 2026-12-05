@@ -1024,8 +1024,9 @@ export const api = {
   /** MUT-611 (ADR-384): the one feature prompt to offer now on the portal, or null. */
   nextPrompt: (signal?: AbortSignal) => request<Schemas['NextPromptResponse']>('GET', '/v1/me/prompts/next?surface=portal', { signal }),
   /** MUT-1226 (ADR-443): the one moment to show now, or null (`exclude`: ids this page cannot render now). */
-  nextMoment: (query: { slot: 'after_save' | 'idle' | 'launch'; entry: 'app' | 'deeplink'; candidates: readonly string[]; exclude: readonly string[] }, signal?: AbortSignal) => {
+  nextMoment: (query: { slot: 'after_save' | 'idle' | 'launch'; entry: 'app' | 'deeplink'; candidates: readonly string[]; exclude: readonly string[]; profileId?: string | null }, signal?: AbortSignal) => {
     const params = new URLSearchParams({ surface: 'portal', slot: query.slot, entry: query.entry });
+    if (query.profileId) params.set('profileId', query.profileId);
     if (query.candidates.length > 0) params.set('candidates', query.candidates.join(','));
     if (query.exclude.length > 0) params.set('exclude', query.exclude.join(','));
     return request<Schemas['MomentsNextResponse']>('GET', `/v1/me/moments/next?${params.toString()}`, { signal });

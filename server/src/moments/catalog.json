@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" }, "goal": "moment_accepted", "goalWindowDays": 7 },
@@ -35,7 +35,7 @@
     { "id": "ask.second_way_in", "class": "discovery", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "second_way_in" }, "group": "security", "goal": "passkey_added", "goalWindowDays": 14 },
     { "id": "tip.issue_offer", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "issue_offer" }, "group": "invoicing", "goal": "document_issued", "goalWindowDays": 14 },
 
-    { "id": "ask.invite_accountant", "class": "commercial", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "inviteAccountant", "scope": "profile", "needsCandidate": true }, "group": "accountant", "goal": "accountant_invited", "goalWindowDays": 14 },
+    { "id": "ask.invite_accountant", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "inviteAccountant", "scope": "profile" }, "group": "accountant", "goal": "accountant_invited", "goalWindowDays": 14 },
     { "id": "notice.trial", "class": "commercial", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "trial" }, "group": "plans", "goal": "moment_accepted", "goalWindowDays": 14 }
   ]
 }

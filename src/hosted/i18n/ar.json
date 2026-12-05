@@ -3500,6 +3500,7 @@
       "title": "مشاركة «{profile}»",
       "back": "الملفات",
       "entryRow": "شارك مع محاسبك",
+      "haveOne": "لديك محاسب الآن؟",
       "guide": "كيف أدعو؟",
       "manageRow": "المشاركة",
       "accountants": {
@@ -5885,6 +5886,12 @@
       "invoicing": {
         "title": "أصدر أول فاتورة",
         "body": "الفوترة جاهزة لديك"
+      },
+      "inviteAccountant": {
+        "title": "دع محاسبك يرى {period}",
+        "titlePlain": "دع محاسبك يرى سجلاتك",
+        "invite": "دعوة",
+        "noAccountant": "ليس لدي محاسب"
       },
       "fewerLikeThis": "أقل من هذا النوع",
       "fewerDone": "أقل من هذا النوع من الآن",

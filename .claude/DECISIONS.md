@@ -8750,3 +8750,6 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 5. **Fewer like this** is an answer with a 5 s Undo toast (the server takes undo for 10 s), never a dialog; a failed save keeps the tip up.
 6. **Tips** is a `SegmentedControl` of `reminderPrefs.tipsLevel`; a server with only `tips` reads on as Normal. `tips_level_changed {from, to, source}` is counted only on a real change (contract 2.39.0).
 7. **Tips without their own Claude Design art keep the Tip icon** (the permanent fallback of the brief); only `scan` has D1 art today, `invite-accountant` (D2) is wired by MUT-609.
+
+## MUT-609: the invite offer is a discovery moment the server decides (2026-12-05)
+`ask.invite_accountant` moves from `commercial` (client-named) to `discovery` (catalog 1.5.0): it takes the Tips level and the discovery spacing like a tip, and the server detects it (`inviteAccountantEligible`). It keeps no "Fewer like this" (its I don't have an accountant is the way out; planner comment 2026-12-04). `inviteAccountant` gets `ignoredSpendsShow`: an unanswered close spends one of the 3 offers (hide 30 days) instead of the generic 3-day hide. Overrides the catalog's earlier class for this id; ADR-441's class order is unchanged.

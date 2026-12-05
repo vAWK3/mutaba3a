@@ -57,9 +57,9 @@ describe('moments catalog', () => {
     expect(momentForConsent('usage_analytics')?.id).toBe('consent.usage_analytics');
   });
 
-  it('only feature tips, person consents and server detectors are decided by the server alone', () => {
+  it('only feature tips, person consents, server detectors and the invite offer (MUT-609) are decided by the server alone', () => {
     const alone = MOMENTS_CATALOG.moments.filter(serverDecides).map((m) => m.id).sort();
-    expect(alone).toEqual(['accountant.message', 'consent.usage_analytics', 'push.accountant_message', 'push.daily_checkin', 'tip.bank_texts', 'tip.portal', 'tip.scan']);
+    expect(alone).toEqual(['accountant.message', 'ask.invite_accountant', 'consent.usage_analytics', 'push.accountant_message', 'push.daily_checkin', 'tip.bank_texts', 'tip.portal', 'tip.scan']);
   });
 
   it('uses every client detector it lists (no dead detector for the clients to implement)', () => {

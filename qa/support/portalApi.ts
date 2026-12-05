@@ -651,6 +651,13 @@ export interface FakeApiSeed {
    * `undo`) make the tip not due, as the server's arbiter does.
    */
   tipSlot?: 'after_save' | 'idle' | 'both';
+  /**
+   * MUT-609: the invite-your-accountant offer (`ask.invite_accountant`) is due on the profile the page names (`profileId` on
+   * GET /v1/me/moments/next), in `slot` (default idle), as the server's eligibility says for an owned Business profile with
+   * 20 entries at a period end (that rule is route-tested, not re-run here). An answer ends it as ADR-383 does: later and
+   * ignored hide it, stop and accept end it; period-status reports the last answer (needs `reminders` for the route).
+   */
+  inviteOffer?: { slot?: 'after_save' | 'idle' | 'both' };
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -1089,6 +1096,8 @@ export class FakeApi {
   private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
   private readonly momentsOn: boolean;
   private readonly tipSlot: 'after_save' | 'idle' | 'both';
+  /** MUT-609: the invite offer's slot and the answer it was given (null = still due). */
+  private readonly inviteOffer: { slot: 'after_save' | 'idle' | 'both'; answer: string | null } | null;
   private readonly momentsAnswered = new Set<string>();
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
@@ -1182,6 +1191,7 @@ export class FakeApi {
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
     this.momentsOn = seed.moments ?? false;
     this.tipSlot = seed.tipSlot ?? 'both';
+    this.inviteOffer = seed.inviteOffer ? { slot: seed.inviteOffer.slot ?? 'idle', answer: null } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
@@ -1412,6 +1422,7 @@ export class FakeApi {
           continue;
         }
         this.momentsAnswered.add(String(event.momentId));
+        if (event.momentId === 'ask.invite_accountant' && this.inviteOffer) this.inviteOffer.answer = String(event.answer);
         if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = String(event.answer);
         if (event.momentId === 'ask.daily_checkin' && this.checkin) {
           this.checkin.timesShown += 1;
@@ -1428,10 +1439,13 @@ export class FakeApi {
       const tipsLevel = this.reminders?.prefs.tipsLevel ?? 'normal';
       const slotOk = this.tipSlot === 'both' || this.tipSlot === query.get('slot');
       const tipDue = tipsLevel !== 'off' && slotOk && this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+      const inviteProfile = query.get('profileId');
+      const inviteDue = this.inviteOffer !== null && this.inviteOffer.answer === null && tipsLevel !== 'off' && inviteProfile !== null && (this.inviteOffer.slot === 'both' || this.inviteOffer.slot === query.get('slot'));
       const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
         { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
         { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
         { id: 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
+        { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
       ];
       const entryIsApp = (query.get('entry') ?? 'app') === 'app';
       const pick = entryIsApp ? ordered.find((m) => m.due && !exclude.has(m.id) && !this.momentsAnswered.has(m.id)) : undefined;
@@ -2339,7 +2353,7 @@ export class FakeApi {
       counts: { unsorted: 0, receiptsToReview: 0, overdueClients: 0 },
       countsAsOf: new Date().toISOString(),
       accountant: { state: state.accountant },
-      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true } },
+      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: this.inviteOffer?.answer ?? null, stoppedAt: this.inviteOffer?.answer === 'stop' || this.inviteOffer?.answer === 'accept' ? '2026-11-27T09:00:00.000Z' : null, due: this.inviteOffer ? this.inviteOffer.answer === null : true } },
       schedulesReminders: true,
       reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: true } },
     };
