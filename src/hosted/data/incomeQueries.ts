@@ -113,7 +113,7 @@ export function useRedatePayment(profileId: string) {
 export function useCreateIncome(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ body, idempotencyKey }: { body: CreateIncomeRequest; idempotencyKey: string }) => api.createIncome(profileId, body, idempotencyKey),
+    mutationFn: ({ body, idempotencyKey, keepalive }: { body: CreateIncomeRequest; idempotencyKey: string; keepalive?: boolean }) => api.createIncome(profileId, body, idempotencyKey, keepalive),
     onSuccess: () => invalidateIncome(queryClient, profileId),
   });
 }

@@ -30,6 +30,13 @@
 
 ---
 
+## Save confirmation (MUT-628)
+
+| Component | Path | Use |
+|---|---|---|
+| `SaveMomentHost` / `presentSaveMoment` | `src/hosted/components/SaveMoment/` | The portal's full-screen save confirmation (art, "[amount] for [profile] as [type]", 6 s Undo, Confirm, Done). A drawer calls `useHeldCreate()(request)` instead of awaiting its create; resolves `saved` or `undone`. Expense and income only; `registerAfterSave` is the `after_save` slot (MUT-1226). |
+| `HeldCreate` | `.../SaveMoment/heldCreate.ts` | A request sent once on Confirm / timeout, never after Undo, by keepalive on `pagehide`. |
+
 ## Signup and Home (MUT-788)
 
 - `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.

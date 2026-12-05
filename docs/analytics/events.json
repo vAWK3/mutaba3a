@@ -1,5 +1,5 @@
 {
-  "version": "2.36.0",
+  "version": "2.37.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -383,12 +383,12 @@
       }
     },
     "save_moment_closed": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-627: the full-screen save moment after a save in the app closed. Shown = the sum of every outcome. An undone entry is never counted as income_recorded or expense_recorded.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-627 / MUT-628: the save confirmation (the phone's full-screen moment, the portal's overlay over the drawer) closed. Shown = the sum of every outcome. An undone entry is never counted as income_recorded or expense_recorded.",
       "properties": {
         "kind": { "type": "enum", "values": ["expense", "income", "conversion"], "description": "What was saved." },
-        "outcome": { "type": "enum", "values": ["confirmed", "auto_confirmed", "undone", "backgrounded"], "description": "confirmed = Confirm or back; auto_confirmed = the 6-second countdown ran out; undone = Undo (nothing was sent); backgrounded = the app left the foreground mid-countdown (kept)." },
-        "entry_point": { "type": "enum", "values": ["keypad", "details", "quick_action", "convert", "share", "receipt_review"], "description": "Where it was saved. receipt_review shows a Done-only moment, so its outcome is always confirmed." }
+        "outcome": { "type": "enum", "values": ["confirmed", "auto_confirmed", "undone", "backgrounded"], "description": "confirmed = Confirm or back; auto_confirmed = the 6-second countdown ran out; undone = Undo (nothing was sent); backgrounded = the app left the foreground (portal: the tab was closed or reloaded) mid-countdown (kept)." },
+        "entry_point": { "type": "enum", "values": ["keypad", "details", "quick_action", "convert", "share", "receipt_review", "drawer"], "description": "Where it was saved. drawer = the portal's expense or income drawer. receipt_review shows a Done-only moment, so its outcome is always confirmed." }
       }
     },
     "plan_cap_reached": {

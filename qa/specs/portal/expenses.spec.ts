@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, type Step } from '../../support/qa';
 import { OFFICE_A, OFFICE_B, customer, office, type StubProfile } from '../../support/portal';
-import { traceIconScale, readIconScale } from '../../support/motion';
 import { switchLanguage } from '../../support/you';
 import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, project, todayInJerusalem } from '../../support/portalApi';
 
@@ -17,11 +16,10 @@ const office_ = category(1, 'Office supplies');
 const travel = category(2, 'Travel');
 
 /**
- * Save an expense on `profile` and follow the save-feedback icon's pop until it
- * settles at scale 1 (MUT-338). The preset is the profile's: BUSINESS is
- * restrained, PERSONAL is playful.
+ * Save an expense on `profile` and open its save confirmation (MUT-628, replacing MUT-338's saved notice: the tone of the
+ * confirmation is the profile's, BUSINESS without the firm switch plays like PERSONAL, MUT-338 comment 12272).
  */
-async function saveExpenseAndTraceIcon(page: Page, step: Step, profile: StubProfile) {
+async function saveExpenseAndOpenMoment(page: Page, step: Step, profile: StubProfile) {
   const api = new FakeApi({ profiles: [profile], clients: 1, categories: [office_] });
   const drawer = page.getByRole('dialog', { name: 'Record expense' });
 
@@ -34,47 +32,49 @@ async function saveExpenseAndTraceIcon(page: Page, step: Step, profile: StubProf
   await step('Save it', async () => {
     await drawer.getByLabel('Amount').fill('12.50');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });
-    await traceIconScale(page);
     await drawer.getByRole('button', { name: 'Save' }).click();
-    await expect(drawer).toHaveCount(0);
   });
 
-  const notice = page.getByRole('status');
-  await expect(notice).toBeVisible();
-  await expect(notice.locator('[data-part]').first()).toBeVisible();
-  await expect.poll(async () => (await readIconScale(page)).last).toBe(1);
-  return readIconScale(page);
+  const moment = page.getByTestId('save-moment');
+  await expect(moment).toBeVisible();
+  return { moment, api };
 }
 
-test('a successful expense save shows the animated save-feedback icon in the saved notice', { tag: '@portal.expenses.save-feedback-animation' }, async ({ page, step }) => {
-  const trace = await saveExpenseAndTraceIcon(page, step, { ...office(OFFICE_A, 'Nour Studio'), firm: true, role: 'OWNER' });
-  // A profile with firm features on (MUT-300) is restrained: it grows from nothing and never overshoots
-  expect(trace.min).toBeLessThan(0.5);
-  expect(trace.max).toBeLessThanOrEqual(1);
+async function confirmMoment(page: Page, step: Step) {
+  await step('Confirm the save', async () => {
+    await page.getByTestId('save-moment-confirm').click();
+    await expect(page.getByRole('dialog', { name: 'Record expense' })).toHaveCount(0);
+  });
+}
+
+test('a firm profile’s expense save plays the restrained confirmation, with no sparks', { tag: '@portal.expenses.save-feedback-animation' }, async ({ page, step }) => {
+  const { moment } = await saveExpenseAndOpenMoment(page, step, { ...office(OFFICE_A, 'Nour Studio'), firm: true, role: 'OWNER' });
+  // A profile with firm features on (MUT-300) is restrained
+  await expect(moment).toHaveAttribute('data-tone', 'restrained');
+  await expect(moment.locator('[data-part="sparks"]')).toBeHidden();
+  await confirmMoment(page, step);
 });
 
-test('on a business profile without firm features the save-feedback icon still plays the playful pop', { tag: '@portal.expenses.save-feedback-business-playful' }, async ({ page, step }) => {
-  const trace = await saveExpenseAndTraceIcon(page, step, office(OFFICE_A, 'Nour Studio'));
+test('on a business profile without firm features the save confirmation is still playful', { tag: '@portal.expenses.save-feedback-business-playful' }, async ({ page, step }) => {
+  const { moment } = await saveExpenseAndOpenMoment(page, step, office(OFFICE_A, 'Nour Studio'));
   // Restrained goes by MUT-300's firm switch, not by the profile type (MUT-338 comment 12272)
-  expect(trace.min).toBeLessThan(0.5);
-  expect(trace.max).toBeGreaterThan(1.02);
+  await expect(moment).toHaveAttribute('data-tone', 'playful');
+  await confirmMoment(page, step);
 });
 
-test('on a personal profile the save-feedback icon plays the playful pop', { tag: '@portal.expenses.save-feedback-personal' }, async ({ page, step }) => {
-  const trace = await saveExpenseAndTraceIcon(page, step, { ...office(OFFICE_A, 'Personal'), type: 'PERSONAL' });
-  // Playful overshoots past full size before settling (MMotion.overshoot)
-  expect(trace.min).toBeLessThan(0.5);
-  expect(trace.max).toBeGreaterThan(1.02);
-  // It pops from the icon's centre, not its top-left corner
-  expect(trace.maxOffCenter).toBeLessThan(0.5);
+test('on a personal profile the save confirmation is playful', { tag: '@portal.expenses.save-feedback-personal' }, async ({ page, step }) => {
+  const { moment } = await saveExpenseAndOpenMoment(page, step, { ...office(OFFICE_A, 'Personal'), type: 'PERSONAL' });
+  await expect(moment).toHaveAttribute('data-tone', 'playful');
+  await expect(moment.locator('[data-part="sparks"]')).toBeAttached();
+  await confirmMoment(page, step);
 });
 
-test('with Reduce Motion on the save-feedback icon shows settled, with no pop', { tag: '@portal.expenses.save-feedback-reduced-motion' }, async ({ page, step }) => {
+test('with Reduce Motion on the save confirmation counts down in Undo’s label and plays no motion', { tag: '@portal.expenses.save-feedback-reduced-motion' }, async ({ page, step }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const trace = await saveExpenseAndTraceIcon(page, step, { ...office(OFFICE_A, 'Personal'), type: 'PERSONAL' });
-  // Even the playful preset paints full size from its first frame
-  expect(trace.min).toBe(1);
-  expect(trace.max).toBe(1);
+  const { moment } = await saveExpenseAndOpenMoment(page, step, { ...office(OFFICE_A, 'Personal'), type: 'PERSONAL' });
+  await expect(moment.getByTestId('save-moment-undo')).toHaveText(/Undo · [1-6]/);
+  await expect(moment.locator('.sm-drain')).toHaveCSS('animation-name', 'none');
+  await confirmMoment(page, step);
 });
 
 test('Record an expense: the drawer says what is missing, a currency’s own decimals are accepted, and the expense is listed', { tag: '@portal.expenses.create' }, async ({ page, step }) => {
@@ -123,12 +123,12 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
     expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  await step('It is on the list, and the list says it was saved', async () => {
+  await step('It is on the list, and the save confirmation has played and left', async () => {
     const row = page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Printer paper/ });
     await expect(row).toContainText('Office supplies');
     await expect(row).toContainText('Client 1');
     await expect(row).toContainText('12.345');
-    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toHaveCount(1);
+    await expect(page.getByTestId('save-moment')).toHaveCount(0);
   });
 
   await step('Filter by Travel: nothing matches; Clear filters brings it back', async () => {
