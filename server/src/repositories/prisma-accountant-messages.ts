@@ -362,6 +362,15 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
       await translate(() => client().accountantMessageMute.createMany({ data: [{ recipientUserId, accountantUserId, source, createdAt: at }], skipDuplicates: true }));
     },
 
+    pendingPushTimes: async (recipientUserId, { from, to }) => {
+      const rows = await client().accountantMessageDelivery.findMany({
+        where: { channel: 'PUSH', status: 'PENDING', notBefore: { not: null, lte: to }, message: { recipientUserId } },
+        select: { notBefore: true },
+        orderBy: { notBefore: 'asc' },
+      });
+      return rows.map((r) => new Date(Math.max(r.notBefore!.getTime(), from.getTime())));
+    },
+
     mutedAmong: async (accountantUserId, recipientUserIds) => {
       if (recipientUserIds.length === 0) return new Set();
       const rows = await client().accountantMessageMute.findMany({ where: { accountantUserId, recipientUserId: { in: [...recipientUserIds] } }, select: { recipientUserId: true } });

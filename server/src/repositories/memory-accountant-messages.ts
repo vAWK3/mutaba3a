@@ -345,6 +345,12 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     this.#mutes.set(key, { recipientUserId, accountantUserId, source: source as AccountantMessageMuteSource, createdAt: at });
   };
 
+  pendingPushTimes: AccountantMessageRepository['pendingPushTimes'] = async (recipientUserId, { from, to }) =>
+    [...this.#deliveries.values()]
+      .filter((d) => d.channel === 'PUSH' && d.status === 'PENDING' && d.notBefore !== null && d.notBefore.getTime() <= to.getTime() && this.#messages.get(d.messageId)?.recipientUserId === recipientUserId)
+      .map((d) => new Date(Math.max(d.notBefore!.getTime(), from.getTime())))
+      .sort((a, b) => a.getTime() - b.getTime());
+
   mutedAmong: AccountantMessageRepository['mutedAmong'] = async (accountantUserId, recipientUserIds) => new Set(recipientUserIds.filter((id) => this.#mutes.has(`${id}:${accountantUserId}`)));
 
   prune: AccountantMessageRepository['prune'] = async (before) => {

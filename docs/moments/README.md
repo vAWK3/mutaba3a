@@ -49,6 +49,16 @@ What spends: a `shown` row of an interrupting moment on `phone` or `portal`; a `
 `push_server`. `answered` (including `ignored`), `opened`, `goal` and `suppressed` (`not_seen`, `holdout`, `expired`,
 `switched_off`) spend nothing themselves.
 
+## Server pushes (MUT-1247)
+
+`notifyUser` (`server/src/push/service.ts`) takes `momentId` and `eventKey` on the request. A send that reached at least
+one phone writes one `sent` row on `push_server` (not one per phone), id = hash of moment, person and key (the local day
+for `push.daily_checkin`, the message id for `push.accountant_message`), so a re-run lands once. Kinds with no moment
+(`pilot_end`, `unclaimed_digest`, `test`) name none and write no row. The budget never refuses a server push; it counts:
+service and accountant pushes spend, and `MOMENTS_ACCOUNTANT_SPENDS=false` records the accountant push without counting it.
+`GET /v1/me/moments/push-plan?days=7` returns `serverSentThisWeek` and `serverPushesPlanned` (accountant deliveries held
+for their `notBefore`). The phone reports an open as `opened` on `push_server` through `POST /v1/me/moments/events`.
+
 ## Adding a moment
 
 1. Add the entry to `catalog.json`, bump `version`, and append its sha256 to `scripts/__tests__/moments-catalog.test.ts`.

@@ -18,6 +18,17 @@ export interface PushRequest {
   vars: Readonly<Record<string, number>>;
   /** Handed to the app on a tap. Strings only (FCM data). `kind` is added by the service. */
   data: Readonly<Record<string, string>>;
+  /**
+   * MUT-1247 (ADR-441): the catalog moment this push is (`push.daily_checkin`, `push.accountant_message`). Given, a push
+   * that reached a phone is one `sent` row (channel `push_server`) in the moments ledger and spends the push budget.
+   * Left out, the push is not a moment (a billing notice, the unclaimed digest, the operator's test) and writes no row.
+   */
+  momentId?: string;
+  /**
+   * What makes this send unique for the person: the local day of a daily push, a message id. Hashed with the moment and
+   * the person into the row's `clientEventId`, so a re-run of the same send lands once. Default: today (UTC).
+   */
+  eventKey?: string;
 }
 
 export interface PushDelivery {

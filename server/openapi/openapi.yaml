@@ -4630,6 +4630,9 @@ components:
           type: integer
         sentThisWeek:
           type: integer
+        serverSentThisWeek:
+          type: integer
+          description: Of sentThisWeek, the pushes the server sent (MUT-1247).
         serverPushesPlanned:
           type: array
           items:
@@ -4643,7 +4646,7 @@ components:
             required:
               - at
               - momentId
-          description: Pushes the server will send in the window (MUT-1247 fills it; empty until then).
+          description: "Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off."
         validUntil:
           type: string
           format: date-time
@@ -4652,6 +4655,7 @@ components:
         - perDay
         - perWeek
         - sentThisWeek
+        - serverSentThisWeek
         - serverPushesPlanned
         - validUntil
     ReminderPrefs:
@@ -31958,7 +31962,7 @@ paths:
       tags:
         - Reminders
       summary: What the phone’s push planner may spend (MUT-1224, for MUT-1228)
-      description: Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). Additive since 1.300.0-mut1224.
+      description: "Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server; `serverSentThisWeek` is the server’s share), and the pushes the server will send in the next `days` (default 7): the accountant message deliveries held for their `notBefore`, one entry each with the moment id and when (an overdue one counts as now). Only pushes that spend count: an accountant push is recorded but not counted while MOMENTS_ACCOUNTANT_SPENDS is off. Additive since 1.300.0-mut1224; `serverSentThisWeek` and the planned list since MUT-1247."
       security:
         - session: []
         - deviceSession: []

@@ -8583,6 +8583,11 @@ export interface AccountantMessageRepository {
   unreadCount(recipientUserId: string): Promise<number>;
   listMutes(recipientUserId: string): Promise<AccountantMessageMuteRecord[]>;
   setMute(input: { recipientUserId: string; accountantUserId: string; muted: boolean; source: AccountantMessageMuteSource; at: Date }): Promise<void>;
+  /**
+   * MUT-1247: when this reader's PENDING push deliveries are due, up to `to` (an overdue one counts as `from`), oldest
+   * first. Only deliveries with a `notBefore` (held for quiet hours or scheduled); never the body or the sender.
+   */
+  pendingPushTimes(recipientUserId: string, window: { from: Date; to: Date }): Promise<Date[]>;
   /** Of these readers, the ones who muted this accountant. */
   mutedAmong(accountantUserId: string, recipientUserIds: readonly string[]): Promise<Set<string>>;
   /** Sends created before `before`, and deliveries last changed before it (13 months, the daily usage prune). */

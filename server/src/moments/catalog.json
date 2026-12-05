@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" } },
@@ -21,6 +21,7 @@
     { "id": "push.reminder", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "client", "detector": "local_reminder" } },
 
     { "id": "accountant.message", "class": "accountant", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "server", "detector": "accountant_message" } },
+    { "id": "push.accountant_message", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "accountant_message_push" } },
 
     { "id": "celebration.milestone", "class": "celebration", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "milestone" }, "freeInSaveConfirmation": true },
     { "id": "celebration.streak", "class": "celebration", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "streak" }, "freeInSaveConfirmation": true },

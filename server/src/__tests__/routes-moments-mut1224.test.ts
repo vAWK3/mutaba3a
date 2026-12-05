@@ -180,6 +180,24 @@ describe('POST /v1/me/moments/events (MUT-1224)', () => {
   });
 });
 
+describe('push opens reported by the phone (MUT-1247)', () => {
+  it('AC5: `opened` on push_server lands in the ledger, once, for both server push moments', async () => {
+    const h = harness({ moments: ENGINE });
+    const p = await signedIn(h);
+    const opened = (momentId: string, clientEventId: string) => ev(h, { momentId, kind: 'opened', channel: 'push_server', clientEventId });
+    const list = [opened('push.daily_checkin', 'open-checkin-1'), opened('push.accountant_message', 'open-acct-1')];
+    expect(await read(await events(h, p, list))).toEqual({ accepted: 2, duplicates: 0 });
+    expect(await read(await events(h, p, list))).toEqual({ accepted: 0, duplicates: 2 });
+    const rows = await ledger(h, p.id);
+    expect(rows.map((r) => [r.momentId, r.class, r.kind, r.channel, r.interrupting]).sort()).toEqual([
+      ['push.accountant_message', 'accountant', 'opened', 'push_server', false],
+      ['push.daily_checkin', 'service', 'opened', 'push_server', false],
+    ]);
+    // An open spends nothing.
+    expect(await read(await h.app.request('/v1/me/moments/push-plan', { headers: p.bearer }))).toMatchObject({ sentThisWeek: 0, serverSentThisWeek: 0, pushLeft: 1 });
+  });
+});
+
 describe('legacy routes write ledger rows (MUT-1224)', () => {
   it('POST /v1/me/prompts/{key}/answer from an old phone is a show and an answer', async () => {
     const h = harness();
