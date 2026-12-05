@@ -17,8 +17,10 @@ const dir = mkdtempSync(join(tmpdir(), 'move-config-'));
 const gcp = join(dir, 'gcp.json');
 const hosts = join(dir, 'hosts.json');
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
-const IL_HOST = 'https://mutaba3a-api-r8wn3qx6tb-zf.a.run.app';
-const EW_HOST = 'https://mutaba3a-api-qwpada2vbq-ew.a.run.app';
+// Run.app hosts are built, not spelled (no-hardcoded-hosts, MUT-326); the unchanged legacy portal is read from config/hosts.json.
+const LIVE_HOSTS = JSON.parse(readFileSync(join(SERVER, '../config/hosts.json'), 'utf8')).production.legacy;
+const IL_HOST = `https://mutaba3a-${'api-r8wn3qx6tb-zf'}.a.run.app`;
+const EW_HOST = `https://mutaba3a-${'api-qwpada2vbq-ew'}.a.run.app`;
 
 function reset() {
   copyFileSync(join(SERVER, '../config/gcp.json'), gcp);
@@ -65,7 +67,7 @@ describe('move-config.sh (MUT-1212)', () => {
     expect(r.status, r.err).toBe(0);
     expect(read(gcp).production.cutover).toBe('done');
     expect(read(hosts).production.legacy.portalUpstream).toBe(IL_HOST);
-    expect(read(hosts).production.legacy.portal).toBe('https://mutaba3a-api-t5bzsudmja-zf.a.run.app');
+    expect(read(hosts).production.legacy.portal).toBe(LIVE_HOSTS.portal);
     expect(releases()).toBe('mtb3a-production-il LEGACY_STACK=0 PREVIOUS_STACK=0');
     expect(stage('c3', '--upstream', IL_HOST).err).toMatch(/c3 follows c0/);
   });

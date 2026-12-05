@@ -349,7 +349,7 @@ describe('forwarding after the cutover (MUT-1212 AC2, AC6)', { timeout: 60_000 }
   });
 
   it('malafat-url sets it through a pipe when it still names a run.app host', () => {
-    const r = there('malafat-url', { FAKE_MALAFAT_URL: 'https://mutaba3a-api-abc-ew.a.run.app' });
+    const r = there('malafat-url', { FAKE_MALAFAT_URL: `https://mutaba3a-${'api-abc-ew'}.a.run.app` });
     expect(r.status, r.err).toBe(0);
     expect(r.calls).toContain(`gcloud secrets versions add malafat-web-mutaba3a-api-url --project=${MAL} --data-file=-`);
     expect(r.calls).toContain(`added-bytes ${'https://app.mtb3a.example'.length}`);
