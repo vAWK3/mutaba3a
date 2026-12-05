@@ -2,18 +2,20 @@ import { consentStatesOf } from '../consent/view.js';
 import { getStartedFactsOf } from '../get-started/facts.js';
 import { getStartedSteps } from '../get-started/steps.js';
 import { eligibleFeaturePrompts, FEATURE_CATALOG, featureKey, type FeaturePrompt } from '../prompts/feature-catalog.js';
-import { featureCountsOf } from '../prompts/feature-facts.js';
+import { featureCountsOf, ladderOf } from '../prompts/feature-facts.js';
 import { promptPolicy, promptView, resolvePrompt } from '../prompts/policy.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { MOMENTS_CATALOG, serverDecides, type MomentEntry, type MomentsCatalog } from './catalog.js';
 import type { MomentCandidate } from './choose.js';
+import { ladderFromCatalog, type Ladder } from './ladder.js';
 
 /**
  * MUT-1224 (ADR-441): which catalog moments are eligible for one person now, from the state each one already keeps.
  * Nothing moves (AC7): a `prompt` moment is eligible only while its ADR-383 key is due, a `consent` moment only while
  * ADR-386's `shouldAsk` says so, so an ask a person already answered can never come back through the engine.
  *
- *   prompt   due (users.prompts / organizations.prompts) and: feature.* keys → the MUT-611 facts say so;
+ *   prompt   due (users.prompts / organizations.prompts) and: feature.* keys → the MUT-611 facts say so and the feature
+ *            ladder (MUT-1229) picks it: the first unlocked feature not yet used, so at most one feature tip is eligible;
  *            needsCandidate keys (notifications, dailyCheckin, rhythm, inviteAccountant) → the client named it
  *   consent  person scope → shouldAsk; device scope → the client named it (only the device knows)
  *   client   the client named it
@@ -36,6 +38,8 @@ export interface EligibilityInput {
   taxEnvironment: string | null;
   now: Date;
   catalog?: MomentsCatalog;
+  /** MUT-1229: the feature ladder (catalog + MOMENTS_LADDER_OVERRIDE); absent = the catalog's own. */
+  ladder?: Ladder;
 }
 
 export interface EligibilityResult {
@@ -55,14 +59,15 @@ async function featurePromptsFor(input: EligibilityInput): Promise<FeaturePrompt
     return policy !== null && promptView(resolvePrompt(input.userPrompts, key), policy, now).due;
   });
   if (!anyDue) return [];
-  const [counts, started, me] = await Promise.all([
+  const [counts, started, me, ladder] = await Promise.all([
     featureCountsOf(store, userId, now),
     getStartedFactsOf({ store, userId, now, invoicingForAll: input.invoicingForAll, taxEnvironment: input.taxEnvironment }),
     store.users.getById(userId),
+    ladderOf(store, userId, now, { rungs: input.ladder ?? ladderFromCatalog(input.catalog ?? MOMENTS_CATALOG), periodReviewedOnPhone: input.periodReviewedOnPhone }),
   ]);
   const steps = getStartedSteps(started);
   const cardSteps = me?.getStartedDismissedAt || steps.every((s) => s.done) ? [] : steps;
-  return eligibleFeaturePrompts({ surface: input.surface, stored: input.userPrompts, now, cardSteps, facts: { ...counts, periodReviewedOnPhone: input.periodReviewedOnPhone } });
+  return eligibleFeaturePrompts({ surface: input.surface, stored: input.userPrompts, now, cardSteps, facts: { ...counts, periodReviewedOnPhone: input.periodReviewedOnPhone }, ladder });
 }
 
 export async function eligibleMoments(input: EligibilityInput): Promise<EligibilityResult> {

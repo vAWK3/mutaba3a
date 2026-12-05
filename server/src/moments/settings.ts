@@ -1,10 +1,19 @@
 import { DEFAULT_MOMENTS_BUDGET, type MomentsBudgetConfig } from './budget.js';
+import { MOMENTS_CATALOG } from './catalog.js';
+import { ladderFromCatalog, resolveLadder, type Ladder } from './ladder.js';
 
 /** MUT-1224 (ADR-442): the server's moments settings, from MOMENTS_* (config.ts). */
 export interface MomentsServerSettings {
   /** MOMENTS_ENGINE: the arbiter chooses; off = GET /v1/me/moments/next answers what the old rules would. */
   engine: boolean;
   budget: MomentsBudgetConfig;
+  /** MUT-1229: the feature ladder (catalog + MOMENTS_LADDER_OVERRIDE). Absent = the catalog's own. */
+  ladder?: Ladder;
+}
+
+/** The feature ladder these settings use. */
+export function ladderOf(settings: Pick<MomentsServerSettings, 'ladder'>): Ladder {
+  return settings.ladder ?? ladderFromCatalog(MOMENTS_CATALOG);
 }
 
 /** Off, with Basel's budget (2026-12-04): the default for tests and the portal's local mode. */
@@ -21,8 +30,12 @@ export function momentsSettingsFrom(config: {
   MOMENTS_TIPS_MORE_PER_WEEK: number;
   MOMENTS_TIPS_NORMAL_PER_WEEK: number;
   MOMENTS_TIPS_FEWER_EVERY_DAYS: number;
-}): MomentsServerSettings {
+  MOMENTS_LADDER_OVERRIDE?: string | undefined;
+}, warn: (message: string) => void = () => undefined): MomentsServerSettings {
+  const { ladder, problem } = resolveLadder(MOMENTS_CATALOG, config.MOMENTS_LADDER_OVERRIDE);
+  if (problem) warn(`${problem}; using the catalog's ladder`);
   return {
+    ladder,
     engine: config.MOMENTS_ENGINE,
     budget: {
       ...DEFAULT_MOMENTS_BUDGET,

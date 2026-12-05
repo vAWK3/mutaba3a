@@ -15,7 +15,7 @@ import { RECEIPTS_ADDRESS } from '../receipt-email/senders.js';
 import { ErrorEnvelopeSchema, InboundEmailAcceptedSchema } from '../schemas.js';
 
 /**
- * MUT-1073 (epic MUT-1067, ADR-390): where receipts@inbox.mtb3a.com's mail comes in.
+ * MUT-1073 (epic MUT-1067, ADR-390): where receipts@mtb3a.cloud's mail comes in.
  *
  *   POST /v1/email/inbound                     the Cloudflare Email Worker: raw MIME + the signed envelope (envelope.ts).
  *                                              Signature, clock and size are checked before a byte is parsed; a failure
@@ -138,7 +138,7 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       method: 'post',
       path: INBOUND_WEBHOOK_PATH,
       tags: ['Email'],
-      summary: 'Inbound mail for receipts@inbox.mtb3a.com, from the Cloudflare Email Worker (MUT-1073)',
+      summary: 'Inbound mail for receipts@mtb3a.cloud, from the Cloudflare Email Worker (MUT-1073)',
       description:
         'Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope ' +
         '(timestamp, MAIL FROM, RCPT TO, size, the Message-ID\'s SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off ' +
@@ -193,7 +193,7 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       tags: ['Email'],
       summary: 'File one stored inbound email (Cloud Tasks) (MUT-1073)',
       description:
-        'Who sent it (DMARC and Cloudflare\'s verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@inbox.mtb3a.com under the sender\'s signature), ' +
+        'Who sent it (DMARC and Cloudflare\'s verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.cloud under the sender\'s signature), ' +
         'then its PDF, JPEG and PNG attachments become To-review receipts under the month\'s cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.',
       security: [{ googleOidc: [] }],
       request: { body: { required: true, content: { 'application/json': { schema: JobRequestSchema } } } },

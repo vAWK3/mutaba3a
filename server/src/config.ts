@@ -437,6 +437,12 @@ const envSchema = z.object({
   MOMENTS_TIPS_NORMAL_PER_WEEK: z.coerce.number().int().min(0).max(7).default(1),
   MOMENTS_TIPS_FEWER_EVERY_DAYS: z.coerce.number().int().min(7).max(60).default(14),
   /**
+   * MUT-1229: the feature ladder's order and prerequisites, replacing the catalog's without an app release. JSON:
+   * `{"order":["tip.portal","tip.scan"],"rungs":{"tip.scan":{"after":["entries>=8"],"usedWhen":"scan"}}}` (`moments/ladder.ts`).
+   * Bad JSON, an unknown rung or a bad prerequisite is logged and ignored: the catalog's ladder stays.
+   */
+  MOMENTS_LADDER_OVERRIDE: z.string().optional(),
+  /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
    */

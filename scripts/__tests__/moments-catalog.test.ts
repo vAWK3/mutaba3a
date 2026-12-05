@@ -15,6 +15,10 @@ const CASES_PATH = 'server/src/moments/__tests__/fixtures/budget-cases.json';
 const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1224: 28 moments, classes required > consent > service > accountant > celebration > discovery > commercial.
   '1.0.0': '24b70716477c50c1b95ef9c4d83ffd3314c2ac168dc6b5158a8cb4ce060f799f',
+  // MUT-1247: 29 moments, + push.accountant_message (the accountant message's push, source detector accountant_message_push).
+  '1.1.0': 'ddaa9cc9d085cb29bbb019d18e6768651f4e4b5aa61c8c77ccfe6fb8d2774463',
+  // MUT-1229: the feature ladder: a `ladder` (after, usedWhen) on tip.scan, tip.bank_texts and tip.portal. The phone's copy must be re-synced.
+  '1.2.0': 'aa786ea9397c0b3bb8ad74018e12536fe755f17bf56a053cf33be9a692c02546',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */
@@ -35,5 +39,22 @@ describe('moments catalog contract', () => {
     const table = JSON.parse(readFileSync(CASES_PATH, 'utf8')) as { version: number };
     expect(Object.keys(PINNED_CASES).map(Number)).toContain(table.version);
     expect(sha256(CASES_PATH), 'budget-cases.json changed without a new version').toBe(PINNED_CASES[table.version]);
+  });
+});
+
+describe('moments telemetry contract (MUT-1226)', () => {
+  const contract = JSON.parse(readFileSync('docs/analytics/events.json', 'utf8')) as { events: Record<string, { emitters: string[]; properties: Record<string, { values?: string[] }> }> };
+  const catalog = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as { moments: Array<{ id: string }> };
+
+  it('lists every catalog id (dots as underscores) in moment_shown and moment_answered, so a new moment bumps the contract', () => {
+    const ids = catalog.moments.map((m) => m.id.replace(/\./g, '_'));
+    expect(contract.events.moment_shown.properties.moment.values).toEqual(ids);
+    expect(contract.events.moment_answered.properties.moment.values).toEqual(ids);
+  });
+
+  it('is emitted by the portal and both apps, with the ledger answers', () => {
+    expect(contract.events.moment_shown.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(contract.events.moment_answered.emitters).toEqual(['portal', 'ios', 'android']);
+    expect(contract.events.moment_answered.properties.answer.values).toEqual(['later', 'accept', 'stop', 'keep', 'fewer', 'turn_off', 'ignored', 'fewer_like_this', 'undo']);
   });
 });

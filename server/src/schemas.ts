@@ -7875,7 +7875,7 @@ export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true)
 
 export const ReceiptEmailSchema = z
   .object({
-    /** Where to forward: receipts@inbox.mtb3a.com. */
+    /** Where to forward: receipts@mtb3a.cloud. */
     address: z.string(),
     /** Your addresses (and your accountant's for your profiles), oldest first. With `profileId`, only those pointing there. */
     senders: z.array(ReceiptEmailSenderSchema),
@@ -7887,7 +7887,7 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
     introSeen: z.boolean(),
-    /** MUT-1141: the account's switch. False: mail to receipts@inbox.mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
+    /** MUT-1141: the account's switch. False: mail to receipts@mtb3a.cloud from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
     enabled: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
@@ -8236,6 +8236,7 @@ export const MomentsNextQuerySchema = z.object({
     .default('app')
     .openapi({ description: 'How this session began. Anything but app returns only required moments.' }),
   candidates: MomentIdsCsv.optional().openapi({ description: 'Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.' }),
+  exclude: MomentIdsCsv.optional().openapi({ description: 'Comma-separated catalog ids the client cannot render right now (MUT-1226). The arbiter skips them, with no ledger row, and chooses the next. Unknown ids are ignored; an older server ignores the key.' }),
   profileId: z.string().uuid().optional().openapi({ description: 'The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it.' }),
   periodReviewedOnPhone: z.enum(['true', 'false']).optional().openapi({ description: 'The phone says a period was reviewed on it (the portal tip).' }),
 });
@@ -8309,7 +8310,8 @@ export const PushPlanResponseSchema = z
     perDay: z.number().int(),
     perWeek: z.number().int(),
     sentThisWeek: z.number().int(),
-    serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the window (MUT-1247 fills it; empty until then).' }),
+    serverSentThisWeek: z.number().int().openapi({ description: 'Of sentThisWeek, the pushes the server sent (MUT-1247).' }),
+    serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off.' }),
     validUntil: z.string().datetime(),
   })
   .openapi('PushPlanResponse');

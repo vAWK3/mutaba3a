@@ -251,6 +251,11 @@ export const test = base.extend<{ persona: string | null; step: Step; analytics:
     (page as unknown as { __qaSetCurrent: (t: string) => void }).__qaSetCurrent = (t) => {
       current = t;
     };
+    // MUT-628: the portal's save confirmation holds a new expense or income for 6 s. Specs that are about something else
+    // just Confirm it the moment it blocks them; the save-moment and save-feedback specs drive it themselves.
+    if (!testInfo.tags.some((tag) => /^@portal\.\w+\.save-(moment|feedback)/.test(tag))) {
+      await page.addLocatorHandler(page.getByTestId('save-moment-confirm'), (confirm) => confirm.click());
+    }
     await use(page);
   },
 

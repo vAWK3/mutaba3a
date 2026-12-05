@@ -545,6 +545,8 @@ interface RequestOptions {
   ifMatchVersion?: string;
   /** MUT-646: a file sent as it is (the logo), in place of a JSON `body`. */
   file?: Blob;
+  /** MUT-628: the request may outlive the page (fetch keepalive): a save held behind the save confirmation, sent as the tab closes. */
+  keepalive?: boolean;
 }
 
 const SIGN_IN_PATH = '/v1/sessions';
@@ -739,6 +741,7 @@ export async function send(method: Method, path: string, options: RequestOptions
     headers,
     body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     signal: options.signal,
+    ...(options.keepalive ? { keepalive: true } : {}),
   };
   const isAbort = (cause: unknown) => cause instanceof DOMException && cause.name === 'AbortError';
   const unreachable = () => new ApiError(0, 'NETWORK', 'The request did not reach the server');
@@ -1002,6 +1005,15 @@ export const api = {
   getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
   /** MUT-611 (ADR-384): the one feature prompt to offer now on the portal, or null. */
   nextPrompt: (signal?: AbortSignal) => request<Schemas['NextPromptResponse']>('GET', '/v1/me/prompts/next?surface=portal', { signal }),
+  /** MUT-1226 (ADR-443): the one moment to show now, or null (`exclude`: ids this page cannot render now). */
+  nextMoment: (query: { slot: 'after_save' | 'idle' | 'launch'; entry: 'app' | 'deeplink'; candidates: readonly string[]; exclude: readonly string[] }, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ surface: 'portal', slot: query.slot, entry: query.entry });
+    if (query.candidates.length > 0) params.set('candidates', query.candidates.join(','));
+    if (query.exclude.length > 0) params.set('exclude', query.exclude.join(','));
+    return request<Schemas['MomentsNextResponse']>('GET', `/v1/me/moments/next?${params.toString()}`, { signal });
+  },
+  /** MUT-1226: shown / answered / suppressed rows; idempotent per clientEventId. */
+  postMomentEvents: (events: Schemas['MomentEventInput'][]) => request<Schemas['MomentEventsResponse']>('POST', '/v1/me/moments/events', { body: { events } }),
   /** MUT-611: Show me how = accept, Not now = stop; each ends the prompt for good, on every device. */
   /** MUT-1152 (MUT-1151): every security alert up to `through` (the newest shown one's `at`) leaves Me. Idempotent. */
   securityAlertsSeen: (through: string) => request<void>('POST', '/v1/me/security-alerts/seen', { body: { through } }),
@@ -1216,8 +1228,8 @@ export const api = {
     request<Get<'/v1/expenses'>>('GET', '/v1/expenses', { profileId, query, signal }),
   expense: (profileId: string, expenseId: string) =>
     request<Get<'/v1/expenses/{expenseId}'>>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
-  createExpense: (profileId: string, body: CreateExpenseRequest, idempotencyKey: string) =>
-    request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey }),
+  createExpense: (profileId: string, body: CreateExpenseRequest, idempotencyKey: string, keepalive = false) =>
+    request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey, keepalive }),
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
   deleteExpense: (profileId: string, expenseId: string) =>
@@ -1347,8 +1359,8 @@ export const api = {
 
   // Income (MUT-133) — personal profiles only (data/incomeAffordances.ts). Both writes carry an
   // attempt-scoped Idempotency-Key (data/attemptKey.ts), never one minted per click.
-  createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string) =>
-    request<IncomeResponse>('POST', '/v1/income', { profileId, body, idempotencyKey }),
+  createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string, keepalive = false) =>
+    request<IncomeResponse>('POST', '/v1/income', { profileId, body, idempotencyKey, keepalive }),
   settleReceivable: (profileId: string, receivableId: string, body: SettleReceivableRequest, idempotencyKey: string) =>
     request<SettleReceivableResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/settle`, { profileId, body, idempotencyKey }),
   /** MUT-661: the payment and its document in one step, under the one Idempotency-Key. */

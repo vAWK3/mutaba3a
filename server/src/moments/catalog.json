@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.2.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" } },
@@ -21,14 +21,15 @@
     { "id": "push.reminder", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "client", "detector": "local_reminder" } },
 
     { "id": "accountant.message", "class": "accountant", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "server", "detector": "accountant_message" } },
+    { "id": "push.accountant_message", "class": "accountant", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "accountant_message_push" } },
 
     { "id": "celebration.milestone", "class": "celebration", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "milestone" }, "freeInSaveConfirmation": true },
     { "id": "celebration.streak", "class": "celebration", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "streak" }, "freeInSaveConfirmation": true },
     { "id": "celebration.pilot_milestone", "class": "celebration", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "pilot_milestone" }, "freeInSaveConfirmation": true },
 
-    { "id": "tip.scan", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.scan", "scope": "user" }, "group": "scan", "goal": "receipt_scanned", "goalWindowDays": 14, "expiryDays": 45 },
-    { "id": "tip.bank_texts", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.bank-texts", "scope": "user" }, "group": "bankTexts", "goal": "expense_shared_in", "goalWindowDays": 14, "expiryDays": 45 },
-    { "id": "tip.portal", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.portal", "scope": "user" }, "group": "portal", "goal": "portal_signed_in", "goalWindowDays": 14, "expiryDays": 45 },
+    { "id": "tip.scan", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.scan", "scope": "user" }, "group": "scan", "goal": "receipt_scanned", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["entries>=5"], "usedWhen": "scan" } },
+    { "id": "tip.bank_texts", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.bank-texts", "scope": "user" }, "group": "bankTexts", "goal": "expense_shared_in", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": [], "usedWhen": "bankTexts" } },
+    { "id": "tip.portal", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "prompt", "key": "feature.portal", "scope": "user" }, "group": "portal", "goal": "portal_signed_in", "goalWindowDays": 14, "expiryDays": 45, "ladder": { "after": ["periodsClosed>=1"], "usedWhen": "portal" } },
     { "id": "ask.app_lock", "class": "discovery", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "app_lock_offer" }, "group": "security", "goal": "app_lock_on" },
     { "id": "ask.passkey", "class": "discovery", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "passkey_suggestion" }, "group": "security", "goal": "passkey_added" },
     { "id": "ask.second_way_in", "class": "discovery", "surfaces": ["portal"], "interrupting": true, "source": { "kind": "client", "detector": "second_way_in" }, "group": "security" },
