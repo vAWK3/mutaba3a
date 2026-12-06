@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — MUT-1213: the privacy policy, Tax Authority forms and a notice letter name Israel (me-west1 + AWS il-central-1), staged until the cutover — BUILT (targeted checks; wording awaits Basel)
+**Why:** ADR-433 moves production to me-west1 with a weekly encrypted copy at AWS il-central-1; every document that says where the books are has to say that after the move, and the live policy must not change before it.
+- Staging (ADR-454): `src/content/legal/hostingPlace.ts` (`LIVE_HOSTING_PLACE = 'europe'`, `VITE_PRIVACY_HOSTING=israel` override), `PrivacyPolicyPage.tsx` swaps the hosted-accounts section and the date, `landing.json` (en, ar) gains `hostedAccountsIsrael` and `updatedIsrael`. The live text is untouched.
+- Drafts (MUT-732): the privacy drafts carry the same facts; the "Information stored outside Israel" section is rewritten (note 11 answered) and gains lawyer Q9, the EU receipt AI.
+- Registration package: `form-511-draft.md` gains system location, backup location, backup frequency and processing outside Israel; `legal-prompt.md` no longer says backups are outside Israel (Q5 rewritten, Q9 added).
+- `docs/operations/tax-authority/registration/notice-letter-{he,ar,en}.md`: the business's notice to its assessing officer (Hebrew main, Arabic and English reference), for SONDOK-12.
+- QA: `web.legal.privacy-data-location` (qa/features/web/legal.yaml, spec in qa/specs/web/legal.spec.ts); the QA web server sets `VITE_PRIVACY_HOSTING=israel`, `web.legal.links` now expects me-west1.
+- Tests: `PrivacyPolicyPage.test.tsx` (live europe, staged en and ar), `hostingPlace.test.ts`.
+**Files:** the above plus `src/vite-env.d.ts`, `qa/qa.config.mjs`.
+
 ## 2026-12-06 — Original email viewer (MUT-1143) and receipts by email in the welcome and upgrade mails (MUT-1144), API 1.313.0-mut1143 — TESTED (targeted)
 **Why:** a receipt that came by email had no way to open its email; and the two mails a paid person gets anyway (paid-trial welcome, upgrade confirmed) did not say where to forward receipts. The D3 band (Claude Design, 2026-12-03) had no place in the mail frame.
 - Server (MUT-1143): `GET /v1/receipts/{receiptId}/original-email` → a signed URL of a **text-only PDF** drawn from the kept .eml (`email/inbound/original-view.ts`: the original's subject, sender and date, body flattened by `htmlToText`; nothing fetched, no link, no script), cached at `org/{org}/inbound-emails/{id}.view.pdf`. 404 for an upload, another profile's email, a deleted .eml, and while EMAIL_RECEIPTS is off (dark-launch table). New store read `inboundEmails.keptOriginal(organizationId, id)` (classified `read`; scoped to the profile in the query). ADR-450.

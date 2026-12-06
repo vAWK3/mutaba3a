@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { LanguageProvider } from '../../../lib/i18n';
 import { ThemeProvider } from '../../../lib/theme';
@@ -17,6 +17,10 @@ function renderPage(language: 'en' | 'ar', search = '') {
 
 beforeEach(() => {
   localStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('PrivacyPolicyPage', () => {
@@ -537,5 +541,40 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
     renderPage('ar');
     expect(sectionOf('كيف نختار وقت التلميحات والإشعارات')).toContain('13 شهرًا');
     expect(sectionOf('الرسائل التي نرسلها')).toContain('أخبار المنتج');
+  });
+
+  describe('where the records live (MUT-1213, ADR-433): the staged Israel wording', () => {
+    const hostedOf = () => screen.getByRole('heading', { level: 2, name: /Where your records live|أين تُحفظ سجلّاتك/ }).parentElement?.textContent ?? '';
+
+    it('names europe-west1 and the live date until the switch flips', () => {
+      renderPage('en');
+      expect(hostedOf()).toContain('europe-west1 region (Belgium)');
+      expect(hostedOf()).not.toContain('me-west1');
+      expect(hostedOf()).not.toContain('il-central-1');
+      expect(document.querySelector('main')?.textContent).toContain('Last updated December 6, 2026');
+    });
+
+    it('names me-west1, the weekly AWS copy in Tel Aviv and the EU receipt AI, and never europe-west1, once staged (en)', () => {
+      vi.stubEnv('VITE_PRIVACY_HOSTING', 'israel');
+      renderPage('en');
+      const hosted = hostedOf();
+      expect(hosted).toContain("Google Cloud's me-west1 region (Tel Aviv, Israel), and our daily backups stay there too");
+      expect(hosted).toContain('Once a week we also store an encrypted copy of your records with Amazon Web Services in its il-central-1 region (Tel Aviv, Israel)');
+      expect(hosted).toContain("processed by Google's AI service in the EU, which does not keep it");
+      expect(hosted).toContain('outside the me-west1 region');
+      expect(hosted).not.toContain('europe-west1');
+      expect(hosted).toContain('14 days');
+    });
+
+    it('says the same in Arabic, right to left (ar)', () => {
+      vi.stubEnv('VITE_PRIVACY_HOSTING', 'israel');
+      renderPage('ar');
+      const hosted = hostedOf();
+      expect(hosted).toContain('منطقة me-west1 (تل أبيب، إسرائيل)');
+      expect(hosted).toContain('Amazon Web Services في منطقتها il-central-1 (تل أبيب، إسرائيل)');
+      expect(hosted).toContain('تعالج إيصالًا تنقصه بعض الحقول، ولا تحتفظ به');
+      expect(hosted).not.toContain('europe-west1');
+      expect(document.documentElement.dir).toBe('rtl');
+    });
   });
 });

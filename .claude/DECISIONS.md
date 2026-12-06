@@ -8865,3 +8865,10 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 2. A table may state a default currency for a shop that sells in one; a marker beside the amount (before or after) wins.
 3. Microsoft's invoice mail carries an amount and no attachment, so it is read from the body; Kiwi's booking and refund mails carry a PDF, so the attachment path files them and no table exists.
 4. An order still awaiting payment is not a purchase (Basel, 2026-12-06): kind `awaiting_payment`, `NOT_A_PURCHASE`; the payment-confirmed email files. A table may state the order date (`date`), used instead of the email's date when the mail comes after the order (Alibaba).
+
+## ADR-454: The Privacy Policy's Israel Wording Is Staged Behind a One-Line Switch, Flipped by the Release Right Before the Cutover (MUT-1213, epic MUT-566; implements ADR-433 decisions 4 and 8)
+**Status:** Accepted for the build (2026-12-06); the wording itself waits for Basel's approval. Number taken as the next free one beside MUT-1211's; QA renumbers at merge if it clashes.
+1. The live policy must not change before the move (AC 2), and MUT-524's way (merge the text, release just before) leaves no guard if a web release goes out earlier. So the new "Where your records live" wording sits beside the live one (`landing.privacyPolicy.hostedAccountsIsrael`, `updatedIsrael`, en and ar), and `LIVE_HOSTING_PLACE` in `src/content/legal/hostingPlace.ts` picks which one the page shows. It stays `'europe'` until the web release that goes out right before the cutover flips it to `'israel'` and sets `updatedIsrael` to that release's date.
+2. `VITE_PRIVACY_HOSTING=israel` shows the staged text in a build without changing the constant. The QA web server sets it, so `web.legal.privacy-data-location` records the new text; unit tests cover both states.
+3. After the move and the 14-day wait (MUT-1214): delete the `europe` branch, the live `hostedAccounts` body and the env override, so no user-facing text names europe-west1.
+4. Basel's wording rule holds: text is drafted, never published, until he approves it.
