@@ -26,7 +26,7 @@ const REFUSALS: Record<string, string> = {
 type Overall = 'Uploaded' | 'Approved' | 'Rejected';
 
 /** Rejected if either file is, Approved when both are, otherwise still Uploaded. */
-export const overallOf = (row: Pick<UniformFileTransmission, 'ini' | 'bkm'>): Overall =>
+const overallOf = (row: Pick<UniformFileTransmission, 'ini' | 'bkm'>): Overall =>
   row.ini === 'Rejected' || row.bkm === 'Rejected' ? 'Rejected' : row.ini === 'Approved' && row.bkm === 'Approved' ? 'Approved' : 'Uploaded';
 
 const reasonOf = (error: unknown): string | null => {
