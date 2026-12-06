@@ -286,6 +286,9 @@ model Organization {
   bankStatementReads BankStatementRead[]
   /// MUT-507 (epic MUT-1294): copies of invoices the business issued elsewhere, waiting to become income.
   incomeInvoices     IncomeInvoice[]
+  /// MUT-1297: the profile's copies addresses and their emails.
+  invoiceCopyAddresses InvoiceCopyAddress[]
+  invoiceCopyEmails    InvoiceCopyEmail[]
   /// MUT-507 slice 5: the profile's walk-in client (daily totals are a paid Owed under it), once it was first used.
   walkInCustomer     WalkInCustomer?
   /// MUT-792: the rows this profile confirmed from statements (hashed keys only), kept while the profile exists.
@@ -550,6 +553,8 @@ model User {
   /// MUT-507: invoice-inbox items this person uploaded, and those they approved.
   incomeInvoices         IncomeInvoice[]            @relation("IncomeInvoiceUploadedBy")
   approvedIncomeInvoices IncomeInvoice[]            @relation("IncomeInvoiceApprovedBy")
+  /// MUT-1297: copies addresses this person owns.
+  invoiceCopyAddresses   InvoiceCopyAddress[]       @relation("InvoiceCopyAddressOwner")
   /// MUT-367: the review a PENDING_REVIEW signup waits on (kept, unlinked, after a decline).
   signupReview        SignupReview?
 
@@ -4365,7 +4370,7 @@ model IncomeInvoice {
   /// SHA-256 of the bytes, lowercase hex: the same file on the profile is flagged as a duplicate, never refused.
   contentSha256      String       @db.Char(64)
   uploadBatchId      String?      @db.Uuid
-  /// UPLOAD; EMAIL comes with MUT-1297.
+  /// UPLOAD | EMAIL (MUT-1297: a copy emailed to the profile's copies address).
   source             String       @default("UPLOAD") @db.VarChar(8)
   /// PENDING_UPLOAD | TO_REVIEW | APPROVED | DISCARDED | MOVED
   status             String       @default("PENDING_UPLOAD") @db.VarChar(16)
@@ -4420,6 +4425,13 @@ model IncomeInvoice {
   /// MUT-509: the oldest other live item of the profile with the same bytes when this one was completed; null when none
   /// (and on items completed before this column). No foreign key: a live item's row is never deleted.
   duplicateOf        String?      @db.Uuid
+  /// MUT-1297: the email it came in; SET NULL when that row is deleted (30 days).
+  copyEmailId        String?      @db.Uuid
+  copyEmail          InvoiceCopyEmail? @relation(fields: [copyEmailId], references: [id], onDelete: SetNull)
+  /// MUT-1297 (ADR-458 decision 6): the read's document number, trimmed, upper-cased, inner spaces removed.
+  readNumber         String?      @db.VarChar(64)
+  /// MUT-1297: DUPLICATE when the read job closed an emailed copy; null for a person's discard.
+  discardReason      String?      @db.VarChar(16)
 
   /// The inbox list and its counts, newest first.
   @@index([organizationId, status, createdAt(sort: Desc)])
@@ -4431,7 +4443,70 @@ model IncomeInvoice {
   @@index([status, createdAt])
   /// MUT-507 review: an approved credit note's number, checked again by a later approval.
   @@index([organizationId, approvedNumber])
+  /// MUT-1297: an emailed copy's items, and the same number read twice.
+  @@index([copyEmailId])
+  @@index([organizationId, readNumber])
   @@map("income_invoices")
+}
+
+/// MUT-1297 (epic MUT-1294, ADR-458): a Business profile's address for invoice copies. One live (ON or OFF) per profile
+/// (the partial unique index `invoice_copy_addresses_one_live` is raw SQL in the migration); REPLACED rows stay so their
+/// local part is refused for good and never issued again.
+model InvoiceCopyAddress {
+  id             String             @id @db.Uuid
+  organizationId String             @db.Uuid
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// `inv-` + 12 of [a-hj-km-np-z2-9]; the address is `<localPart>@<receipts domain>`.
+  localPart      String             @unique @db.VarChar(32)
+  /// ON | OFF | REPLACED (closed in code).
+  status         String             @db.VarChar(8)
+  /// Who created, last turned on or replaced it: whose grant opens the door, and the items' uploader. SET NULL on purge.
+  ownerUserId    String?            @db.Uuid
+  owner          User?              @relation("InvoiceCopyAddressOwner", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  replacedAt     DateTime?
+  createdAt      DateTime
+  updatedAt      DateTime
+  emails         InvoiceCopyEmail[]
+
+  @@index([organizationId])
+  @@map("invoice_copy_addresses")
+}
+
+/// MUT-1297: one row per email to a copies address that got past the door (Recent emails, holds, dedupe). Kept 30 days.
+model InvoiceCopyEmail {
+  /// The quarantine id the webhook gave the mail.
+  id             String             @id @db.Uuid
+  organizationId String             @db.Uuid
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  addressId      String             @db.Uuid
+  address        InvoiceCopyAddress @relation(fields: [addressId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the Message-ID (the Worker's signed `x-mtb3a-mid`); never the Message-ID itself.
+  messageIdHash  String             @db.Char(64)
+  /// = messageIdHash, NULL on DUPLICATE and NOT_ACCEPTED rows (the unique index skips NULLs).
+  dedupeKey      String?            @db.Char(64)
+  /// The payer's usage subject when it arrived: what a release scopes by.
+  subjectKey     String             @db.VarChar(80)
+  /// RECEIVED | FILED | DUPLICATE | NO_ATTACHMENT | OVER_CAP | EXPIRED | NOT_ACCEPTED (closed in code).
+  outcome        String             @db.VarChar(16)
+  /// One line, at most 80 characters; NULL for NOT_ACCEPTED. Never logged.
+  subject        String?            @db.VarChar(80)
+  itemCount      Int                @default(0)
+  /// Attachments not filed: not PDF/JPEG/PNG, logos, over 10 MB or past 10 per email.
+  ignoredCount   Int                @default(0)
+  /// `org/<profile>/invoice-copies/<id>.eml` while RECEIVED or OVER_CAP; NULL otherwise.
+  rawStorageKey  String?
+  heldUntil      DateTime?
+  receivedAt     DateTime
+  createdAt      DateTime
+  updatedAt      DateTime
+  items          IncomeInvoice[]
+
+  @@unique([addressId, dedupeKey], map: "invoice_copy_emails_one_message_per_address")
+  @@index([organizationId, receivedAt(sort: Desc)])
+  @@index([addressId, receivedAt])
+  @@index([outcome, heldUntil])
+  @@index([subjectKey, outcome])
+  @@map("invoice_copy_emails")
 }
 
 /// MUT-507 slice 5 (ADR-448 decision 7): the profile's walk-in client «زبائن نقديون», under which a day's walk-in sales

@@ -100,6 +100,10 @@ export const PURGE_PROFILE_TABLES = [
   'accountant_messages',
   // MUT-507: invoice-inbox items; nothing points at them (their file goes with the profile's prefix).
   'income_invoices',
+  // MUT-1297: the copies emails (after income_invoices, which point at them) and the addresses (after their emails);
+  // also ON DELETE CASCADE; kept originals are under the profile's prefix.
+  'invoice_copy_emails',
+  'invoice_copy_addresses',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -246,6 +250,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-507: an inbox item on a profile that survives keeps its money and outcome, without the person (SET NULL).
   'income_invoices.uploadedByUserId': 'anonymize',
   'income_invoices.approvedByUserId': 'anonymize',
+  // MUT-1297: a copies address on a profile that survives stays; the person no longer owns it (SET NULL).
+  'invoice_copy_addresses.ownerUserId': 'anonymize',
   'expenses.createdByUserId': 'anonymize',
   'organizations.firmRequestedByUserId': 'anonymize',
   'payments.createdByUserId': 'anonymize',

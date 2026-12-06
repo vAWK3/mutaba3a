@@ -1,9 +1,10 @@
 import { Prisma, type IncomeInvoice as IncomeInvoiceRow, type PrismaClient } from '@prisma/client';
 import { CLIENT_NAME_SCAN_MAX } from '../income-invoices/match.js';
+import { readNumberOf } from '../income-invoices/read-number.js';
 import { hardCapOf } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
-import { dueForCleanup, INCOME_INVOICE_LIVE_STATUSES, incomeInvoiceUsageKey } from './memory-income-invoices.js';
+import { dueForCleanup, INCOME_INVOICE_HELD_STATUSES, INCOME_INVOICE_LIVE_STATUSES, incomeInvoiceUsageKey } from './memory-income-invoices.js';
 import { recordUsageTx } from './prisma-usage.js';
 import { EXTERNAL_INVOICE_DOC_TYPES } from './ports.js';
 import type {
@@ -193,7 +194,7 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
       const written =
         outcome.status === 'FAILED'
           ? { readStatus: 'FAILED', readFailReason: outcome.failReason.slice(0, 40) }
-          : { readStatus: 'DONE', readFailReason: null, read: outcome.read as Prisma.InputJsonValue, docType: outcome.docType, billToYou: outcome.billToYou, readerVersion: outcome.readerVersion.slice(0, 40) };
+          : { readStatus: 'DONE', readFailReason: null, read: outcome.read as Prisma.InputJsonValue, docType: outcome.docType, billToYou: outcome.billToYou, readerVersion: outcome.readerVersion.slice(0, 40), readNumber: readNumberOf(outcome.read) };
       // A person never loses an edit to a read: `edited` and `version` are not written.
       const saved = await db().incomeInvoice.updateMany({ where: { id, readStatus: 'PENDING', status: 'TO_REVIEW' }, data: { ...written, readLeaseUntil: null } });
       if (saved.count === 1) return { kind: 'saved', record: toIncomeInvoice((await byId(id))!) };
@@ -239,7 +240,7 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
       if (!found) return { kind: 'not_found' };
       const written =
         outcome.status === 'DONE'
-          ? { aiReadStatus: 'DONE', aiReadFailReason: null, ...(outcome.read ? { read: outcome.read as Prisma.InputJsonValue } : {}) }
+          ? { aiReadStatus: 'DONE', aiReadFailReason: null, ...(outcome.read ? { read: outcome.read as Prisma.InputJsonValue, readNumber: readNumberOf(outcome.read) } : {}) }
           : { aiReadStatus: outcome.status, aiReadFailReason: outcome.failReason ? outcome.failReason.slice(0, 40) : null };
       const saved = await db().incomeInvoice.updateMany({ where: { id, aiReadStatus: 'PENDING', status: 'TO_REVIEW' }, data: { ...written, aiReadLeaseUntil: null } });
       if (saved.count === 1) return { kind: 'saved', record: toIncomeInvoice((await byId(id))!) };
@@ -285,6 +286,34 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
     },
 
     claimForApproval: (input) => db().$transaction((tx) => claimIncomeInvoiceForApprovalTx(tx, input)),
+
+    // MUT-1297 (ADR-458): emailed copies' dedupe (index organizationId, contentSha256) and the read-time duplicate
+    // (index organizationId, readNumber). The close is one conditional UPDATE: never a person's item or edit.
+    existingContentHashes: async (organizationId, hashes, since) => {
+      if (hashes.length === 0) return new Set();
+      const rows = await db().incomeInvoice.findMany({
+        where: { organizationId, contentSha256: { in: [...hashes] }, status: { in: [...INCOME_INVOICE_HELD_STATUSES] }, createdAt: { gte: since } },
+        select: { contentSha256: true },
+        distinct: ['contentSha256'],
+      });
+      return new Set(rows.map((r) => r.contentSha256));
+    },
+
+    sameNumber: async (organizationId, query) =>
+      (
+        await db().incomeInvoice.findMany({
+          where: { organizationId, readNumber: query.readNumber, docType: query.docType, status: { in: LIVE }, id: { not: query.excludeId } },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        })
+      ).map(toIncomeInvoice),
+
+    closeAsDuplicate: async (id, duplicateOf, at, purgeAfter) =>
+      (
+        await db().incomeInvoice.updateMany({
+          where: { id, status: 'TO_REVIEW', source: 'EMAIL', version: 1, edited: { equals: Prisma.DbNull } },
+          data: { status: 'DISCARDED', discardReason: 'DUPLICATE', duplicateOf, discardedAt: at, purgeAfter },
+        })
+      ).count === 1,
 
     // Slice 4: four indexed reads at most (the live-number index, issued documents by entry, customers by id).
     matchFacts: async (organizationId, query) => {

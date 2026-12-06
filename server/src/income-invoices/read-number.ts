@@ -10,3 +10,9 @@ export function normalizeNumber(value: string | null | undefined): string | null
   const n = value.replace(/\s+/g, '').toUpperCase();
   return n === '' || n.length > READ_NUMBER_MAX ? null : n;
 }
+
+/** The number a stored read holds (`read.number.value`), normalised. */
+export function readNumberOf(read: Record<string, unknown> | null | undefined): string | null {
+  const number = read?.number as { value?: unknown } | null | undefined;
+  return normalizeNumber(typeof number?.value === 'string' ? number.value : null);
+}

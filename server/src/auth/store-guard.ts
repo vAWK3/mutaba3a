@@ -1083,6 +1083,31 @@ export const STORE_ACCESS: StoreAccess = {
     releaseAiRead: 'operator',
     finishAiRead: 'operator',
     listAiPendingForSweep: 'operator',
+    // MUT-1297: the copies intake's dedupe and the read job's duplicate close act for no principal.
+    existingContentHashes: 'operator',
+    sameNumber: 'operator',
+    closeAsDuplicate: 'operator',
+  },
+  // MUT-1297 (ADR-458): the profile's copies address is the inbox's (payments domain): its owner reads and changes it
+  // through the settings routes; the intake, its holds and its upkeep run beneath the guard (a job, no principal).
+  invoiceCopies: {
+    liveAddress: { read: 'payments' },
+    ensureAddress: { write: 'payments' },
+    setEnabled: { write: 'payments' },
+    replace: { write: 'payments' },
+    replacedSince: { read: 'payments' },
+    recent: { read: 'payments' },
+    addressByLocalPart: 'operator',
+    startEmail: 'operator',
+    getEmail: 'operator',
+    file: 'operator',
+    fileUnread: 'operator',
+    settle: 'operator',
+    countSince: 'operator',
+    listHeld: 'operator',
+    listHeldExpired: 'operator',
+    listStuck: 'operator',
+    deleteRowsBefore: 'operator',
   },
   // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
   incomeInvoiceApprovals: {
