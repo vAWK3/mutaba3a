@@ -44,6 +44,8 @@ export interface InvoicesOptions {
   readWithoutNumber?: boolean;
   /** An uploaded file can't be read. */
   readFails?: boolean;
+  /** MUT-1296: the profile issues its invoices in another system (Income opens on Invoices, Home leads with them). */
+  issuesElsewhere?: boolean;
 }
 
 const fields = (over: Partial<Fields> = {}): Fields => ({
@@ -95,7 +97,7 @@ export class IncomeInvoicesApi {
   }
 
   async open(page: Page, path = INVOICES, language: 'en' | 'ar' = 'en') {
-    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null }];
+    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null, ...(this.options.issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}) }];
     await page.route(`${STORAGE}/**`, async (route) => {
       if (route.request().method() === 'PUT') return route.fulfill({ status: 200, body: '' });
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: DRAWING });
@@ -168,6 +170,8 @@ export class IncomeInvoicesApi {
     const path = url.pathname;
     const key = `${method} ${path}`;
     if (key === 'GET /v1/receipts/counts') return json({ toReview: 0, filed: 0 });
+    // Bank statements are off for this stub; unanswered, Home read {} as the needs-receipt page and crashed.
+    if (path.startsWith('/v1/bank-statements') || key === 'GET /v1/expenses/needs-receipt') return error(404, 'NOT_FOUND');
     if (key === 'GET /v1/customers') return json({ items: [CLIENT], nextCursor: null });
     if (key === `GET /v1/receivables/${RCV}`) {
       return json({ id: RCV, customerId: CLIENT.id, projectId: null, agreementId: null, origin: 'ADJUSTMENT', originId: null, currency: 'ILS', net: '1000.00', vat: '180.00', gross: '1180.00', paid: '0.00', credited: '0.00', outstanding: '1180.00', vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1800, dueDate: '2027-01-02', postingDate: '2026-12-03', postedAt: STAMP, status: 'OPEN', version: 1 });

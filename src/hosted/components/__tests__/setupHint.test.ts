@@ -30,6 +30,10 @@ describe('invoicingAvailable (MUT-722 AC4)', () => {
     expect(invoicingAvailable(business, null, false)).toBe(false);
     expect(invoicingAvailable(business, me(['invoicing']), true)).toBe(false);
   });
+  it('MUT-1296 (P2): is off while the profile issues its invoices in another system', () => {
+    expect(invoicingAvailable({ ...business, issuesInvoicesElsewhere: true }, me(['invoicing']), false)).toBe(false);
+    expect(invoicingAvailable({ ...business, issuesInvoicesElsewhere: false }, me(['invoicing']), false)).toBe(true);
+  });
 });
 
 describe('firstMissingStep', () => {

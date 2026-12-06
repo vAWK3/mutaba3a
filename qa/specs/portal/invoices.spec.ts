@@ -279,3 +279,25 @@ test("A file that couldn't be read is filled in by hand and approved", { tag: '@
     expect(approveBodies(api)[0]!.items![0]).toMatchObject({ fields: { number: '3500' } });
   });
 });
+
+test('While the business issues its invoices elsewhere, Home shows Invoices to review and Income opens on Invoices first', { tag: '@portal.invoices.issues-elsewhere-first-tab' }, async ({ page, step }) => {
+  const api = new IncomeInvoicesApi({ issuesElsewhere: true });
+
+  await step('With the inbox granted and «We issue invoices in another system» on, open Home', async () => {
+    await api.open(page, `/p/${PROFILE}`);
+    const group = page.getByRole('region', { name: 'Invoices to review' });
+    await expect(group).toContainText(/\d+ invoices to review/);
+    await expect(group).not.toContainText('₪');
+    await expect(group.getByRole('link', { name: 'All invoices' })).toHaveAttribute('href', INVOICES);
+    await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
+  });
+
+  await step('Choose Income: it opens on Invoices, whose tab comes first, before Owed', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
+    await expect(page).toHaveURL(new RegExp(`${INVOICES}$`));
+    const tabs = page.getByRole('navigation', { name: 'Income sections' }).getByRole('link');
+    await expect(tabs.first()).toHaveText(/^Invoices · \d+$/);
+    await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.nth(1)).toHaveText('Owed');
+  });
+});

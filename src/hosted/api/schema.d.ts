@@ -12932,7 +12932,7 @@ export interface paths {
         };
         /**
          * Expenses from a statement that still need a receipt (MUT-1135)
-         * @description Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         * @description Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
          */
         get: {
             parameters: {
@@ -24228,7 +24228,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a profile you own, change its default currency or its type
-         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it.
+         * @description One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` ("We issue invoices in another system") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don't have it.
          */
         patch: {
             parameters: {
@@ -47332,6 +47332,7 @@ export interface components {
                 country: string;
             } | null;
             hasLogo: boolean;
+            issuesInvoicesElsewhere: boolean;
             billing?: {
                 /** @enum {string} */
                 state: "ACTIVE" | "GRACE" | "READ_ONLY" | "LOCKED";
@@ -50443,7 +50444,7 @@ export interface components {
                 statementMonth: string;
                 items: components["schemas"]["Expense"][];
             }[];
-            /** @description Where invoicing is off for the profile: income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages. */
+            /** @description Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages. */
             needsInvoice: components["schemas"]["NeedsInvoiceItem"][] | null;
             nextCursor: string | null;
         };
@@ -53066,6 +53067,7 @@ export interface components {
             timezone: string;
             carriedOver?: boolean;
             address?: components["schemas"]["OrganizationAddress"];
+            issuesInvoicesElsewhere?: boolean;
         };
         /** @enum {string} */
         ProfileType: "PERSONAL" | "BUSINESS";
@@ -53088,6 +53090,7 @@ export interface components {
             name?: string;
             defaultCurrency?: components["schemas"]["Currency"];
             type?: components["schemas"]["ProfileType"];
+            issuesInvoicesElsewhere?: boolean;
         };
         ProfileTypeChange: {
             uncategorizedExpenses: number;

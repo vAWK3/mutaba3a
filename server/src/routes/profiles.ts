@@ -124,7 +124,17 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const cap = ownedProfileCap(c);
       const result = await store.organizations.createOwned(
         user.id,
-        { name: body.name, slug: `p-${randomUUID()}`, defaultCurrency: body.defaultCurrency, timezone: body.timezone, profileType: body.type, address: body.address ? { ...body.address, postalCode: body.address.postalCode ?? null } : null, at: c.get('now')() },
+        {
+          name: body.name,
+          slug: `p-${randomUUID()}`,
+          defaultCurrency: body.defaultCurrency,
+          timezone: body.timezone,
+          profileType: body.type,
+          address: body.address ? { ...body.address, postalCode: body.address.postalCode ?? null } : null,
+          // MUT-1296: chosen at signup; the schema refuses it off a BUSINESS profile.
+          ...(body.issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}),
+          at: c.get('now')(),
+        },
         cap,
         // Written inside the create's transaction (qa-reconcile D3): no profile without its record, no duplicate on retry.
         { actorId: user.id, requestId: c.get('requestId') },
@@ -145,7 +155,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Profiles'],
       summary: 'Rename a profile you own, change its default currency or its type',
       description:
-        'One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don\'t have it.',
+        'One atomic write under If-Match. The default currency only seeds new records; existing ones keep theirs. A changed type replaces the profile’s expense categories with the new type’s preset, in your language, and leaves every expense that had one uncategorized — preview it with GET /v1/profiles/{profileId}/type-change. The built-in personal profile can be renamed but is always PERSONAL (409 CONFLICT, details.reason DEFAULT_PERSONAL_PROFILE). A profile with more than one owner stays BUSINESS (409 CONFLICT, details.reason CO_OWNED; MUT-373). MUT-1296: `issuesInvoicesElsewhere` ("We issue invoices in another system") is for a Business profile only (409 CONFLICT, details.reason NOT_BUSINESS); changing the type to PERSONAL turns it off. MUT-787: changing the type to BUSINESS gives you the business role (/v1/me `user.roles.business`) when you don\'t have it.',
       security: SESSION_ONLY,
       middleware: [ifMatch()] as const,
       request: { params: ProfileIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdateProfileRequestSchema) },
@@ -170,7 +180,12 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         current.id,
         user.id,
         c.get('expectedVersion'),
-        { ...(body.name !== undefined ? { name: body.name } : {}), ...(body.defaultCurrency !== undefined ? { defaultCurrency: body.defaultCurrency } : {}), ...(body.type !== undefined ? { profileType: body.type } : {}) },
+        {
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(body.defaultCurrency !== undefined ? { defaultCurrency: body.defaultCurrency } : {}),
+          ...(body.type !== undefined ? { profileType: body.type } : {}),
+          ...(body.issuesInvoicesElsewhere !== undefined ? { issuesInvoicesElsewhere: body.issuesInvoicesElsewhere } : {}),
+        },
         target?.categories ?? null,
         now,
         // Audited inside the same transaction (qa-reconcile D3), the type change with what it removed (D4).
@@ -179,6 +194,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'co_owned') throw coOwned();
+      if (result.kind === 'not_business') throw notBusinessForElsewhere();
       // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;
@@ -295,6 +311,11 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 /** MUT-373 (outside voice OV3): a profile with more than one owner stays BUSINESS; PATCH checks this under its row lock too. */
 function coOwned(): ApiError {
   return new ApiError('CONFLICT', 'A profile you share with other owners stays Business', { reason: 'CO_OWNED' });
+}
+
+/** MUT-1296 (ADR-457): "We issue invoices in another system" belongs to a Business profile (firm-request's reason). */
+function notBusinessForElsewhere(): ApiError {
+  return new ApiError('CONFLICT', 'Only a Business profile issues its invoices in another system', { reason: 'NOT_BUSINESS' });
 }
 
 /** MUT-594 (ADR-254 D2, AC6): what MTB3A says on a Malafat firm's settings and members. */

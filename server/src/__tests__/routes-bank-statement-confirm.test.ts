@@ -6,7 +6,7 @@ import type { OcrClient, OcrResult } from '../receipts/ocr-client.js';
 import { InlineDispatcher } from '../receipts/reading/dispatcher.js';
 import { sessionClaimKey } from '../idempotency.js';
 import type { MemoryLedgerStore } from '../repositories/memory.js';
-import { ADMIN, businessOf, idem, issuingHarness, json, person, read, shared, signedIn, type AccountantHarness, type Loose } from './helpers/accountants.js';
+import { ADMIN, businessOf, idem, issuingHarness, json, person, read, setIssuesElsewhere, shared, signedIn, type AccountantHarness, type Loose } from './helpers/accountants.js';
 import { provisionUser } from './helpers/provision.js';
 
 /**
@@ -224,6 +224,15 @@ describe('needs receipt (MUT-1135 AC7)', () => {
     expect(((await read(await needsReceipt(h, on))) as Loose).groups[0].items).toHaveLength(1);
     expect((await h.app.request(`/v1/expenses/00000000-0000-4000-8000-000000000001/receipt-waived`, json({ waived: true }, on))).status).toBe(404);
     expect((await needsReceipt(h, on, '?cursor=nope')).status).toBe(422);
+  });
+
+  it('T32 (MUT-1296): with invoicing on, needsInvoice lists the income while the profile issues elsewhere, null when off', async () => {
+    const { h, owner, profileId, on, id } = await opened();
+    expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    await confirm(h, on, id);
+    expect(((await read(await needsReceipt(h, on))) as Loose).needsInvoice).toBeNull();
+    await setIssuesElsewhere(h, owner, profileId, true);
+    expect(((await read(await needsReceipt(h, on))) as Loose).needsInvoice).toEqual([expect.objectContaining({ notes: 'Refund from store' })]);
   });
 
   it('a hand-entered expense is never listed', async () => {

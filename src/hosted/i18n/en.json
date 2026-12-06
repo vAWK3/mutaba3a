@@ -3746,6 +3746,7 @@
       "entryRow": "Invoicing",
       "entrySub": "Set up issuing tax invoices and receipts",
       "entryReady": "Ready to issue documents",
+      "entryElsewhere": "In another system",
       "title": "Invoicing · {profile}",
       "intro": {
         "title": "Issuing documents from MTB3A",
@@ -3881,6 +3882,11 @@
         "legalName": "Legal name",
         "number": "Number",
         "address": "Address"
+      },
+      "elsewhere": {
+        "section": "Invoices",
+        "toggle": "We issue invoices in another system",
+        "failed": "Couldn’t save. Try again."
       }
     },
     "issue": {
@@ -6468,6 +6474,14 @@
       },
       "external": {
         "daily": "Daily total · {count}"
+      },
+      "home": {
+        "title": "Invoices to review",
+        "seeAll": "All invoices",
+        "count": {
+          "one": "{count} invoice to review",
+          "other": "{count} invoices to review"
+        }
       }
     }
   }

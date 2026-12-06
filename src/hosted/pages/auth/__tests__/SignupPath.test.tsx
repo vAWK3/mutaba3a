@@ -172,6 +172,29 @@ describe('the business path (B)', () => {
     expect(locationOf(router)).not.toContain('getStarted');
   });
 
+  it.each([true, false])('P17 (MUT-1296): the business screen has «We issue invoices in another system», off by default; turned on: %s', async (turnOn) => {
+    const business = profile({ id: ORG_B, name: 'Nour Trading', type: 'BUSINESS', defaultCurrency: 'ILS', issuesInvoicesElsewhere: turnOn });
+    const { user, api } = await openSignup({
+      [SIGN_IN]: () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' })])),
+      [CREATE_PROFILE]: () => ok(business),
+      'GET /v1/me': () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' }), business])),
+    });
+    await chooseTile(user, 'For a business');
+    await passwordStep(user);
+    await user.type(await screen.findByLabelText('Business name'), 'Nour Trading');
+    await user.type(screen.getByLabelText('Address'), '12 Omar Street');
+    await user.type(screen.getByLabelText('City'), 'Ramallah');
+    await user.selectOptions(screen.getByLabelText('Country'), 'PS');
+    const toggle = screen.getByRole('switch', { name: 'We issue invoices in another system' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    if (turnOn) await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(api.calls.filter((c) => `${c.method} ${c.url.pathname}` === CREATE_PROFILE)).toHaveLength(1));
+    const sent = api.calls.find((c) => `${c.method} ${c.url.pathname}` === CREATE_PROFILE)!.body as Record<string, unknown>;
+    if (turnOn) expect(sent).toMatchObject({ type: 'BUSINESS', issuesInvoicesElsewhere: true });
+    else expect(sent).not.toHaveProperty('issuesInvoicesElsewhere');
+  });
+
   it('B5 the currency defaults to ILS', async () => {
     const { user } = await openSignup();
     await chooseTile(user, 'For a business');

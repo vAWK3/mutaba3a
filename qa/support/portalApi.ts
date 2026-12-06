@@ -1253,6 +1253,10 @@ export class FakeApi {
   /** MUT-660: documents due, Issue all and the not-for-invoice marks, as the server answers them (in miniature). */
   private dueAnswer(e: Logged, id: string | undefined, q: (key: string) => string | undefined) {
     if (!this.issuing) return notFound();
+    // MUT-1296 (ADR-457): nothing is due while the profile issues its invoices elsewhere; Not for invoice still lists what was marked.
+    const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
+    if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
+    if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
     const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
@@ -2851,8 +2855,9 @@ export class FakeApi {
   private profileAnswer(e: Logged, id?: string, sub?: string, subId?: string) {
     const state = this.profiles.find((p) => p.stub.id === id);
     if (e.method === 'POST' && !id) {
-      const body = e.body as { name: string; type: 'BUSINESS' | 'PERSONAL'; defaultCurrency?: Currency };
-      const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null };
+      const body = e.body as { name: string; type: 'BUSINESS' | 'PERSONAL'; defaultCurrency?: Currency; issuesInvoicesElsewhere?: boolean };
+      // MUT-1296: as the server, true needs a Business profile (422 there; the portal never sends it otherwise).
+      const stub: StubProfile = { id: this.nextId(0x7), name: body.name, type: body.type, owned: true, writerOfRecord: null, ...(body.type === 'BUSINESS' && body.issuesInvoicesElsewhere ? { issuesInvoicesElsewhere: true } : {}) };
       this.profiles.unshift({ stub, defaultCurrency: body.defaultCurrency ?? 'ILS', version: 1 });
       return json(this.me().profiles[0], 201);
     }
@@ -2882,9 +2887,13 @@ export class FakeApi {
     }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(state.version)) return conflict('VERSION_MISMATCH');
-      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL' };
+      const body = e.body as { name?: string; defaultCurrency?: Currency; type?: 'BUSINESS' | 'PERSONAL'; issuesInvoicesElsewhere?: boolean };
       const typeChanged = body.type !== undefined && body.type !== state.stub.type;
-      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: body.type ?? state.stub.type };
+      const nextType = body.type ?? state.stub.type;
+      // MUT-1296: only a Business profile issues elsewhere (409 NOT_BUSINESS); leaving Business clears it.
+      if (body.issuesInvoicesElsewhere === true && nextType !== 'BUSINESS') return conflict('NOT_BUSINESS');
+      const elsewhere = nextType === 'BUSINESS' && (body.issuesInvoicesElsewhere ?? state.stub.issuesInvoicesElsewhere === true);
+      state.stub = { ...state.stub, name: body.name ?? state.stub.name, type: nextType, issuesInvoicesElsewhere: elsewhere };
       state.defaultCurrency = body.defaultCurrency ?? state.defaultCurrency;
       state.version += 1;
       const profile = this.me().profiles.find((p) => p.id === id);

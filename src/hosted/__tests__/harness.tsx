@@ -78,6 +78,8 @@ export function profile(overrides: Partial<HostedProfile> = {}): HostedProfile {
     // MUT-788: when the profile was created (the Get started card's 14-day window); a test sets its own.
     createdAt: '2026-10-01T09:00:00.000Z',
     address: null,
+    // MUT-1296: issues its invoices here unless a test says otherwise.
+    issuesInvoicesElsewhere: false,
     ...overrides,
   };
 }

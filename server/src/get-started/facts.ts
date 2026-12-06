@@ -88,7 +88,9 @@ async function anyExpenseOn(store: LedgerStore, businesses: readonly Organizatio
 /** The owned profiles that issue, each with its setup and its Tax Authority connection read as `setupOf` reads them. */
 async function issuingProfilesOf(input: GetStartedInput, owned: readonly Organization[]): Promise<IssuingProfileFacts[]> {
   const { store, now } = input;
-  const eligible = (await Promise.all(owned.map(async (organization) => ((await invoicingOn(store, organization, input.invoicingForAll)) ? organization : null)))).filter((o): o is Organization => o !== null);
+  // MUT-1296: a profile that issues its invoices in another system isn't asked to set up issuing here.
+  const issuesHere = (organization: Organization) => organization.issuesInvoicesElsewhere !== true;
+  const eligible = (await Promise.all(owned.filter(issuesHere).map(async (organization) => ((await invoicingOn(store, organization, input.invoicingForAll)) ? organization : null)))).filter((o): o is Organization => o !== null);
   return Promise.all(
     eligible.map(async (organization) => {
       const [issuer, setup, connection, plan] = await Promise.all([

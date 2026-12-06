@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { invoicingWorthAsking } from '../issuingQueries';
+import { invoicingWorthAsking, issuesElsewhere } from '../issuingQueries';
 
 const ME = 'u-me';
 const OTHER = 'u-other';
@@ -33,5 +33,15 @@ describe('invoicingWorthAsking', () => {
     expect(invoicingWorthAsking(profile(), me(['invoicing']), true)).toBe(false);
     expect(invoicingWorthAsking(profile(), null, false)).toBe(false);
     expect(invoicingWorthAsking(null, me(['invoicing']), false)).toBe(false);
+  });
+});
+
+/** MUT-1296: the one rule every surface reads. */
+describe('issuesElsewhere (P1)', () => {
+  it('is true only when the profile says so', () => {
+    expect(issuesElsewhere({ issuesInvoicesElsewhere: true })).toBe(true);
+    expect(issuesElsewhere({ issuesInvoicesElsewhere: false })).toBe(false);
+    expect(issuesElsewhere({} as never)).toBe(false);
+    expect(issuesElsewhere(null)).toBe(false);
   });
 });

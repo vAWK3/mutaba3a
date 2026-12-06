@@ -325,3 +325,26 @@ describe('documentsDue: order and the older-than filter', () => {
     expect(olderThan([{ ...items[0]!, date: '2026-02-27' }], 3, '2026-05-31').map((i) => i.date)).toEqual(['2026-02-27']);
   });
 });
+
+describe('MUT-1296: the business issues its invoices in another system', () => {
+  const busy = (over: Partial<DocumentsDueInput> = {}) =>
+    input({
+      receivables: [owed(), owed({ id: 'r2', customerId: 'quds', paymentRequestId: 'pr1' })],
+      payments: [
+        paid({ customerId: 'nour' }),
+        paid({ id: 'p2', customerId: 'quds', allocations: [{ receivableId: 'r2', amountMinor: ils(1000) }] }),
+        paid({ id: 'p3', customerId: 'rami', amountMinor: ils(4000), allocations: [{ receivableId: 'r1', amountMinor: ils(3400) }] }),
+      ],
+      ...over,
+    });
+
+  it('nothing is due for any entry while on, an exempt dealer included (T1)', () => {
+    expect(kinds(busy())).not.toEqual([]);
+    expect(kinds(busy({ issuesElsewhere: true }))).toEqual([]);
+    expect(kinds(busy({ issuesElsewhere: true, dealerType: 'EXEMPT' }))).toEqual([]);
+  });
+
+  it('off (false or absent) answers exactly as before (T2)', () => {
+    expect(kinds(busy({ issuesElsewhere: false }))).toEqual(kinds(busy()));
+  });
+});

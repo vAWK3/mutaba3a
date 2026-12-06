@@ -226,6 +226,9 @@ model Organization {
   postalCode            String?
   /// ISO 3166-1 alpha-2.
   addressCountry        String?      @db.VarChar(2)
+  /// MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP): no Issue offers, no To issue,
+  /// the invoice inbox first. Only ever true on a BUSINESS profile (CHECK, raw SQL). Set by an owner or co-owner.
+  issuesInvoicesElsewhere Boolean    @default(false)
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
 

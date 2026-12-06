@@ -132,9 +132,34 @@ export interface TypeChangeDetail {
 export function ownedProfileCreatedAudit(organization: Organization, audit: OwnedProfileAudit): AuditEventInput[] {
   const base = { organizationId: organization.id, actorType: 'USER' as const, actorId: audit.actorId, requestId: audit.requestId };
   return [
-    { ...base, action: 'organization.created', entityType: 'organization', entityId: organization.id, metadata: { owned: true, profileType: organization.profileType } },
+    {
+      ...base,
+      action: 'organization.created',
+      entityType: 'organization',
+      entityId: organization.id,
+      // MUT-1296: a profile created issuing elsewhere says so on its creation row.
+      metadata: { owned: true, profileType: organization.profileType, ...(organization.issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}) },
+    },
     { ...base, action: 'membership.granted', entityType: 'user', entityId: audit.actorId },
   ];
+}
+
+/**
+ * MUT-1296 (ADR-457): what an owned-profile write does to "We issue invoices in another system". `refuse` when it asks
+ * for true on a profile that is not, or would not stay, BUSINESS (the CHECK would refuse it); otherwise the value to
+ * write (undefined = leave it) and the audit change (null = unchanged). A change to PERSONAL writes false.
+ */
+export function issuesElsewhereWrite(
+  current: Pick<Organization, 'issuesInvoicesElsewhere'>,
+  nextType: ProfileType | null,
+  asked: boolean | undefined,
+): 'refuse' | { value: boolean | undefined; change: { from: boolean; to: boolean; reason: 'owner' | 'type_changed' } | null } {
+  const from = current.issuesInvoicesElsewhere === true;
+  if (asked === true && nextType !== 'BUSINESS') return 'refuse';
+  const cleared = nextType !== 'BUSINESS' && from;
+  const value = cleared ? false : asked;
+  if (value === undefined) return { value, change: null };
+  return { value, change: value === from ? null : { from, to: value, reason: cleared && asked === undefined ? 'type_changed' : 'owner' } };
 }
 
 /** The rows `organizations.updateOwned` writes in its own transaction (qa-reconcile D3/D4). */
@@ -143,9 +168,12 @@ export function ownedProfileUpdatedAudit(
   types: { from: ProfileType | null; to: ProfileType | null },
   audit: UpdateOwnedProfileAudit,
   typeChange: { impact: ProfileTypeChange; detail: TypeChangeDetail; seeded: number } | null,
+  /** MUT-1296: the switch's old and new value, when the write changed it; `type_changed` when a change to PERSONAL cleared it. */
+  elsewhere: { from: boolean; to: boolean; reason: 'owner' | 'type_changed' } | null = null,
 ): AuditEventInput[] {
   const user = { organizationId, actorType: 'USER' as const, actorId: audit.actorId, requestId: audit.requestId };
   const rows: AuditEventInput[] = [{ ...user, action: 'organization.updated', entityType: 'organization', entityId: organizationId, metadata: { fields: audit.fields } }];
+  if (elsewhere) rows.push({ ...user, action: 'organization.issues_elsewhere_changed', entityType: 'organization', entityId: organizationId, metadata: elsewhere });
   if (!typeChange || !audit.preset) return rows;
   rows.push(
     {

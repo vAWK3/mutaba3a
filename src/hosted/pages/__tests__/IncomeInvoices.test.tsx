@@ -96,6 +96,32 @@ describe('the Invoices tab (AC1, 1a)', () => {
   });
 });
 
+describe('MUT-1296: Invoices first while the profile issues its invoices elsewhere (P11, S5)', () => {
+  const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((a) => a.textContent);
+
+  it('switch on + inbox: Invoices · N then Owed, and the pill’s Income opens on Invoices', async () => {
+    inboxPortal(OWED, { profile: { issuesInvoicesElsewhere: true } });
+    const nav = await tabs();
+    await waitFor(() => expect(names(nav)).toEqual(['Invoices · 9', 'Owed']));
+    const sections = screen.getByRole('navigation', { name: 'Sections' });
+    expect(within(sections).getByRole('link', { name: 'Income' })).toHaveAttribute('href', INVOICES);
+  });
+
+  it('switch off: Owed then Invoices, and Income opens on Owed', async () => {
+    inboxPortal(OWED);
+    const nav = await tabs();
+    await waitFor(() => expect(names(nav)).toEqual(['Owed', 'Invoices · 9']));
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Income' })).toHaveAttribute('href', OWED);
+  });
+
+  it('switch on without the inbox: no tabs, Income opens on Owed', async () => {
+    inboxPortal(OWED, { profile: { issuesInvoicesElsewhere: true }, features: [] });
+    await screen.findByRole('heading', { name: 'Income' });
+    expect(screen.queryByRole('navigation', { name: 'Income sections' })).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('link', { name: 'Income' })).toHaveAttribute('href', OWED);
+  });
+});
+
 describe('the Invoices page', () => {
   it('switches between To review, Registered and All, asking the server for each', async () => {
     const { user, api, router } = inboxPortal(INVOICES);

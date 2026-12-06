@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
+import { ADMIN, accountantHarness, businessOf, idem, json, person, read, setIssuesElsewhere, type AccountantHarness } from './helpers/accountants.js';
 
 /**
  * MUT-661 (ADR-279): POST /v1/receivables/{id}/settle-and-issue. A payment against an Owed and the document it is
@@ -13,7 +13,7 @@ async function world(h: AccountantHarness, opts: { numbering?: boolean } = {}) {
   expect((await h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY' }, on, 'PUT'))).status).toBe(200);
   if (opts.numbering !== false) expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const client = async (name: string) => (await read(await h.app.request('/v1/customers', json({ name }, { ...on, ...idem() })))) as { id: string; version: number };
-  return { profileId, on, rami: await client('Rami Haddad'), nour: await client('Nour Design') };
+  return { owner, profileId, on, rami: await client('Rami Haddad'), nour: await client('Nour Design') };
 }
 type World = Awaited<ReturnType<typeof world>>;
 
@@ -142,5 +142,20 @@ describe('settle and issue (MUT-661)', () => {
     const w = await world(h);
     const owed = await owedOf(h, w, '100.00', w.nour.id);
     expect((await pay(h, w, owed.id, { amount: '200.00' })).status).toBe(422);
+  });
+});
+
+describe('settle and issue while the profile issues elsewhere (MUT-1296)', () => {
+  it('T28: the payment is recorded and the document is not due', async () => {
+    const h = accountantHarness();
+    const w = await world(h);
+    const owed = await owedOf(h, w, '3400.00', w.nour.id);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    const res = await pay(h, w, owed.id, { amount: '1000.00', issue: true });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const body = await read(res);
+    expect(body.payment).toMatchObject({ amount: '1000.00' });
+    expect(body.issue).toMatchObject({ status: 'not_due', document: null });
+    expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items).toHaveLength(0);
   });
 });

@@ -427,3 +427,60 @@ features:
       - Open Business details from the letterhead
     expect:
       - The Country field shows Israel, disabled, with the line that the country can't be changed after the first document
+  - id: issues-elsewhere-on
+    title: Turn on «We issue invoices in another system»; Home, Owed and Documents stop offering to issue, Attach stays (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
+      - src/hosted/pages/invoicing/InvoicingSetupPage.tsx
+      - src/hosted/components/InvoicingEntryRow.tsx
+      - src/hosted/data/issuingQueries.ts
+      - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/pages/views/issuedTabs.ts
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/pages/views/PaymentsList.tsx
+      - src/hosted/components/DocumentsPreferenceField.tsx
+      - server/src/issuing/documents-due.ts
+      - server/src/routes/profiles.ts
+    steps:
+      - Nour Studio has invoicing set up and two Owed due a tax invoice
+      - Open You › Profiles › Invoicing and turn on «We issue invoices in another system»
+      - Open Home
+      - Open Owed
+      - Open Documents
+    expect:
+      - The switch turns on and PATCH /v1/profiles/{id} carries issuesInvoicesElsewhere true with If-Match
+      - Home has no To issue group
+      - The Owed rows have no Issue tax invoice and no Not for invoice; Attach invoice is still on each row
+      - Documents has no To issue tab
+  - id: issues-elsewhere-no-offer
+    title: Saving income while «We issue invoices in another system» is on offers no Issue and no setup hint (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/data/issuedQueries.ts
+      - src/hosted/components/setupHint.ts
+      - src/hosted/data/issuingQueries.ts
+    steps:
+      - With the switch on, add an Owed of 1,000 for Client 1 and save
+    expect:
+      - The save toast says Saved, with no Issue a tax invoice and no Finish setting up invoicing
+  - id: issues-elsewhere-off
+    title: Turn «We issue invoices in another system» off again; To issue and Issue tax invoice come back (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
+      - src/hosted/pages/home/HomeTodo.tsx
+      - src/hosted/pages/views/ReceivablesList.tsx
+      - server/src/issuing/documents-due.ts
+    steps:
+      - With the switch on, open You › Profiles › Invoicing and turn it off
+      - Open Home
+      - Open Owed
+    expect:
+      - The switch turns off and PATCH carries issuesInvoicesElsewhere false
+      - Home shows To issue with 2 documents
+      - Issue tax invoice is back on both Owed rows

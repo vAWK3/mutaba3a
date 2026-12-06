@@ -10,6 +10,7 @@ import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ChartIcon } from '../components/Icons';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
+import { useInboxWhileElsewhere } from '../data/incomeInvoiceQueries';
 import { billingGateOf } from '../data/trialPrompt';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { useMe } from '../session/me';
@@ -72,6 +73,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
   // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
   const clientBooks = !local && isAccountantRole(me);
+  // MUT-1296: Income opens on Invoices while the profile issues its invoices elsewhere and the inbox serves it.
+  const incomeFirst = useInboxWhileElsewhere(profile).availability === 'on';
   // MUT-155: another account's choice is reset; a stored "on" starts counting this visit. Never signed out (brief §10).
   // MUT-1115: the server's copy of the person's answer decides, and whether to ask; one read of `/v1/me`, nothing extra.
   const usageConsent = me.consents?.find((consent) => consent.id === USAGE_CONSENT_ID) ?? null;
@@ -123,7 +126,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
               {destinationsFor(profile).map((destination) => (
                 <Link
                   key={destination.key}
-                  to={destinationPath(profile.id, destination.key)}
+                  to={destinationPath(profile.id, destination.key, { incomeFirst })}
                   // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
                   // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
                   activeOptions={{ exact: true, includeSearch: false }}

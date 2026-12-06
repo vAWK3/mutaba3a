@@ -75,6 +75,35 @@ test('A person chooses a business, fills the business screen with a full address
   });
 });
 
+test('On the business screen a person turns on «We issue invoices in another system»; the new business starts with it on', { tag: '@portal-selfservice.signup-path.signup-issues-elsewhere' }, async ({ page, step }) => {
+  const email = address('mut1296-elsewhere');
+  const c = COPY.en;
+  const toggle = page.getByRole('switch', { name: 'We issue invoices in another system' });
+  await step('Open the link, press "For a business", set a password and skip the passkey', async () => {
+    await page.goto('/setup');
+    await signUp(page, email, 'en', 'business');
+  });
+  await step('Fill the business screen, turn on «We issue invoices in another system» and press Continue', async () => {
+    await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
+    await page.getByLabel(c.name).fill('QA business');
+    await page.getByLabel(c.line1).fill('1 Test Street');
+    await page.getByLabel(c.city).fill('Ramallah');
+    await page.getByLabel(c.country, { exact: true }).selectOption('PS');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('button', { name: c.next }).click();
+  });
+  await step('Home opens on the new business with no To issue group, and /v1/me says the switch is on', async () => {
+    await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 2, name: c.getStarted })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
+    const id = /\/p\/([0-9a-f-]{36})$/.exec(page.url())![1];
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; issuesInvoicesElsewhere: boolean }> };
+    expect(me.profiles.find((p) => p.id === id)?.issuesInvoicesElsewhere).toBe(true);
+  });
+});
+
 test('A person chooses for their own expenses and walks the three receipt screens to capture', { tag: '@portal-selfservice.signup-path.signup-private-path' }, async ({ page, step }) => {
   const email = address('mut788-private');
   const c = COPY.en;

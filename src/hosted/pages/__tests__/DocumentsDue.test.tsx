@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { DocumentsDue, DueItem } from '../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
-import { CUSTOMERS, C1, C2, page, payment } from './fixtures';
+import { CUSTOMERS, C1, C2, P1, page, payment, receivable } from './fixtures';
 
 /**
  * MUT-660: Documents › To issue (grouped by client, Issue all, bulk not for invoice, older than) and Home's To issue
@@ -216,5 +216,110 @@ describe('Reports’ income split (MUT-660, AC9, wireframe screen 6)', () => {
     const card = screen.getByTestId('invoice-split');
     expect(within(card).getByRole('heading', { name: 'Income and invoices' })).toBeInTheDocument();
     expect(within(card).getAllByRole('definition').map((d) => d.textContent)).toEqual(['₪14,200.00', '₪3,260.00', '₪17,460.00']);
+  });
+});
+
+describe('MUT-1296: the profile issues its invoices in another system', () => {
+  const ELSEWHERE = { ...OWN, issuesInvoicesElsewhere: true };
+  const meWith = (p: typeof OWN) => ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoicing'] } }))(me([p]));
+  const HOME = { 'GET /v1/summaries/organization': () => ok({ asOf: '2026-11-22', currencies: [] }), 'GET /v1/receipts/counts': () => ok({ toReview: 0, filed: 0 }) };
+  const OWED = 'b0000000-0000-4000-8000-0000000000aa';
+  const owedRow = { ...receivable(OWED, C1, P1, '1170.00', 'OPEN'), origin: 'ADJUSTMENT', notForInvoice: false };
+  const READY = { issuer: null, logoId: null, numberingAnswered: true, introSeen: true, defaultsSaved: true, missing: [], canIssue: true };
+  const OWED_ROUTES = {
+    'GET /v1/receivables': () => ok(page([owedRow])),
+    'GET /v1/issuing/setup': () => ok(READY),
+    'GET /v1/issuer': () => ok({ legalName: 'Studio', vatId: '123456789', dealerType: 'LICENSED', defaultDocumentsPreference: 'ON_PAYMENT', offerAfterSave: true, version: 1 }),
+    'GET /v1/issuing/external-invoices': () => ok({ items: [] }),
+  };
+
+  it('P5: Home has no To issue group and never asks for the count while on', async () => {
+    const { api } = portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), ...HOME });
+    expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'To issue' })).toBeNull();
+    expect(api.calls.some((c) => c.url.pathname === '/v1/documents-due/count')).toBe(false);
+  });
+
+  it('P5 (off): Home shows To issue again', async () => {
+    portal(`/p/${ORG_A}`, HOME);
+    expect(await screen.findByRole('region', { name: 'To issue' })).toBeInTheDocument();
+  });
+
+  describe('P6 (Q7): the inbox in To issue’s place', () => {
+    const withInbox = (p: typeof OWN) => ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoice_inbox'] } }))(meWith(p));
+
+    it('on + the inbox with 3 to review: «Invoices to review · 3» linking to Income › Invoices', async () => {
+      portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(ELSEWHERE)), ...HOME, 'GET /v1/income-invoices/counts': () => ok({ toReview: 3, reading: 0 }) });
+      const group = await screen.findByRole('region', { name: 'Invoices to review' });
+      expect(within(group).getByText('3 invoices to review')).toBeInTheDocument();
+      expect(within(group).getByRole('link', { name: 'All invoices' })).toHaveAttribute('href', `/p/${ORG_A}/owed/invoices`);
+      expect(screen.queryByRole('region', { name: 'To issue' })).toBeNull();
+    });
+
+    it('on + the inbox off (404): no group', async () => {
+      const { api } = portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(ELSEWHERE)), ...HOME, 'GET /v1/income-invoices/counts': () => fail(404, 'NOT_FOUND') });
+      expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
+      expect(api.count('GET /v1/income-invoices/counts')).toBeGreaterThan(0);
+      expect(screen.queryByRole('region', { name: 'Invoices to review' })).toBeNull();
+    });
+
+    it('on + nothing to review: no group', async () => {
+      portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(ELSEWHERE)), ...HOME, 'GET /v1/income-invoices/counts': () => ok({ toReview: 0, reading: 0 }) });
+      expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Invoices to review' })).toBeNull();
+    });
+
+    it('off: Home never asks the inbox counts (To issue stays)', async () => {
+      const { api } = portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(OWN)), ...HOME, 'GET /v1/income-invoices/counts': () => ok({ toReview: 3, reading: 0 }) });
+      expect(await screen.findByRole('region', { name: 'To issue' })).toBeInTheDocument();
+      expect(api.count('GET /v1/income-invoices/counts')).toBe(0);
+      expect(screen.queryByRole('region', { name: 'Invoices to review' })).toBeNull();
+    });
+  });
+
+  it('P8: Documents › To issue sends a bookmark to Issued, and Documents has no To issue tab', async () => {
+    const { router } = portal(TO_ISSUE, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/issued-documents': () => ok({ items: [], nextCursor: null }) });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/documents/issued`));
+    expect(await screen.findByRole('link', { name: 'Issued' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'To issue' })).toBeNull();
+  });
+
+  it('P9: Issued keeps the history but has no New document while on', async () => {
+    portal(`/p/${ORG_A}/documents/issued`, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/issued-documents': () => ok({ items: [], nextCursor: null }) });
+    expect(await screen.findByTestId('issued-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('issue-open')).toBeNull();
+  });
+
+  it('P9 (off): Issued offers New document', async () => {
+    portal(`/p/${ORG_A}/documents/issued`, { 'GET /v1/issued-documents': () => ok({ items: [], nextCursor: null }) });
+    expect(await screen.findByTestId('issue-open')).toBeInTheDocument();
+  });
+
+  it('P7: an Owed row has no Issue tax invoice and no Not for invoice while on; Attach stays', async () => {
+    portal(`/p/${ORG_A}/receivables`, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), ...OWED_ROUTES });
+    expect(await screen.findByTestId(`external-attach-${OWED}`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`issue-from-${OWED}`)).toBeNull();
+    expect(screen.queryByTestId(`finish-setup-${OWED}`)).toBeNull();
+    expect(screen.queryByTestId(`nfi-mark-${OWED}`)).toBeNull();
+  });
+
+  it('P7 (off): the same Owed row offers Issue tax invoice and Not for invoice', async () => {
+    portal(`/p/${ORG_A}/receivables`, OWED_ROUTES);
+    expect(await screen.findByTestId(`issue-from-${OWED}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`nfi-mark-${OWED}`)).toBeInTheDocument();
+  });
+
+  it('P7: a Paid row has no Not for invoice while on; Attach stays', async () => {
+    const PAY = 'f0000000-0000-4000-8000-0000000000bb';
+    portal(`/p/${ORG_A}/payments`, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/payments': () => ok(page([{ ...payment(PAY, 'PAY-2026-0002'), origin: 'capture', version: 3, notForInvoice: false }])), 'GET /v1/issuing/external-invoices': () => ok({ items: [] }) });
+    expect(await screen.findByTestId(`external-attach-${PAY}`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`nfi-mark-${PAY}`)).toBeNull();
+  });
+
+  it('P10: a client’s documents preference is hidden while on', async () => {
+    const client = { ...CUSTOMERS[0]!, taxId: null, address: null, documentsPreference: 'TAX_INVOICE_FIRST', version: 2 };
+    portal(`/p/${ORG_A}/clients/${C1}?tab=details`, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), [`GET /v1/customers/${C1}`]: () => ok(client) });
+    expect(await screen.findByRole('heading', { name: 'Al-Quds Bakery' })).toBeInTheDocument();
+    expect(screen.queryByTestId('client-documents-preference')).toBeNull();
   });
 });

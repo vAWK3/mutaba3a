@@ -73,6 +73,11 @@ export interface DocumentsDueInput {
   preferences: ReadonlyMap<string, DocumentsPreference | null>;
   receivables: readonly DueReceivableInput[];
   payments: readonly DuePaymentInput[];
+  /**
+   * MUT-1296 (ADR-457): the business issues its invoices in another system, so every entry counts as documented there
+   * and nothing is due. The rows still come (the not-for-invoice view and the allocation check read them).
+   */
+  issuesElsewhere?: boolean;
 }
 
 export interface DueItem {
@@ -103,6 +108,8 @@ export function preferenceOf(input: Pick<DocumentsDueInput, 'defaultPreference' 
 }
 
 export function documentsDue(base: DocumentsDueInput, pack: Pick<JurisdictionPack, 'currency'>): DueItem[] {
+  // MUT-1296 (ADR-457): the business issues elsewhere, so every entry counts as documented there: nothing is due.
+  if (base.issuesElsewhere) return [];
   const input: DueContext = { ...base, pack };
   const byId = new Map(input.receivables.map((r) => [r.id, r]));
   const exempt = input.dealerType === 'EXEMPT';

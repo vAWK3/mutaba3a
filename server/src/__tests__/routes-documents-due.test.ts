@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADMIN, accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { ADMIN, accountantHarness, businessOf, idem, json, person, read, setIssuesElsewhere, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
  * MUT-660 (ADR-270): /v1/documents-due*, the not-for-invoice marks and a client's documents preference. Today is
@@ -227,3 +227,78 @@ describe('the books split (MUT-660, AC4/AC9/AC10)', () => {
     expect(plainRows.income[0]).not.toHaveProperty('invoiceStatus');
   });
 });
+
+describe('MUT-1296: the profile issues its invoices in another system', () => {
+  async function busy(h: AccountantHarness) {
+    const w = await invoicing(h);
+    await prefer(h, w, w.rami, 'TAX_INVOICE_FIRST');
+    const a = await income(h, w, 'owed', '3400.00', w.rami.id);
+    const b = await income(h, w, 'owed', '1200.00', w.rami.id);
+    const c = await income(h, w, 'received', '450.00', w.nour.id);
+    return { w, a, b, c };
+  }
+
+  it('T22: documents due is empty and its count zero while on', async () => {
+    const h = accountantHarness();
+    const { w } = await busy(h);
+    expect(await count(h, w)).toBe(3);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    expect(await due(h, w)).toEqual({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
+    expect(await count(h, w)).toBe(0);
+  });
+
+  it('T23: Issue all refuses each item NOT_DUE while on and issues nothing', async () => {
+    const h = accountantHarness();
+    const { w, a, b } = await busy(h);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    const result = await read(await issueAll(h, w, w.rami.id, [{ kind: 'owed', id: a.id }, { kind: 'owed', id: b.id }]));
+    expect(result.results.map((r: { status: string; reason: string }) => [r.status, r.reason])).toEqual([['refused', 'NOT_DUE'], ['refused', 'NOT_DUE']]);
+    expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items).toHaveLength(0);
+  });
+
+  it('T24/T19: turning it off brings the same items back, marks and preferences untouched', async () => {
+    const h = accountantHarness();
+    const { w } = await busy(h);
+    const before = items(await due(h, w)).map((i) => [i.entry.id, i.kind, i.amount]);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    await setIssuesElsewhere(h, w.owner, w.profileId, false);
+    expect(items(await due(h, w)).map((i) => [i.entry.id, i.kind, i.amount])).toEqual(before);
+    expect((await read(await h.app.request(`/v1/customers/${w.rami.id}`, { headers: w.on }))).documentsPreference).toBe('TAX_INVOICE_FIRST');
+  });
+
+  it('T25/T3: the not-for-invoice view still lists a marked entry while on', async () => {
+    const h = accountantHarness();
+    const { w, c } = await busy(h);
+    const mark = await h.app.request('/v1/documents-due/not-for-invoice', json({ items: [{ kind: 'received', id: c.id }], value: true }, { ...w.on, ...idem() }));
+    expect(mark.status, await mark.clone().text()).toBe(200);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    expect(items(await due(h, w, '?view=not-for-invoice')).map((i) => [i.kind, i.entry.id])).toEqual([[null, c.id]]);
+  });
+
+  it('T26: issuing a document from an Owed is not refused while on (decision 5)', async () => {
+    const h = accountantHarness();
+    const { w, a } = await busy(h);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    const body = { docType: 'TAX_INVOICE', documentDate: '2026-11-05', currency: 'ILS', language: 'he', customerId: w.rami.id, fromEntry: { kind: 'owed', id: a.id }, pricesIncludeVat: true, lines: [{ description: 'עבודה', kind: 'SERVICE', quantity: '1', unitPrice: '3400.00' }] };
+    const issued = await h.app.request('/v1/issued-documents', json(body, { ...w.on, ...idem() }));
+    expect(issued.status, await issued.clone().text()).toBe(201);
+  });
+
+  it('T30: the client statement shows no due tags while on; issued document tags stay', async () => {
+    const h = accountantHarness();
+    const { w, a, b } = await busy(h);
+    const body = { docType: 'TAX_INVOICE', documentDate: '2026-11-05', currency: 'ILS', language: 'he', customerId: w.rami.id, fromEntry: { kind: 'owed', id: b.id }, pricesIncludeVat: true, lines: [{ description: 'עבודה', kind: 'SERVICE', quantity: '1', unitPrice: '1200.00' }] };
+    expect((await h.app.request('/v1/issued-documents', json(body, { ...w.on, ...idem() }))).status).toBe(201);
+    type Line = { kind: string; receivableId: string | null; documents: unknown[]; due: unknown };
+    const lines = async () => (await read(await h.app.request(`/v1/customers/${w.rami.id}/statement?currency=ILS`, { headers: w.on }))).lines as Line[];
+    const before = await lines();
+    expect(before.some((l) => l.receivableId === a.id && l.due !== null)).toBe(true);
+    const documentedBefore = before.filter((l) => l.documents.length > 0).length;
+    expect(documentedBefore).toBeGreaterThan(0);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    const after = await lines();
+    expect(after.every((l) => l.due === null)).toBe(true);
+    expect(after.filter((l) => l.documents.length > 0).length).toBe(documentedBefore);
+  });
+});
+

@@ -428,3 +428,71 @@ describe('POST /v1/profiles business address and createdAt (MUT-788)', () => {
     expect((await read(res)).error.code).toBe('VALIDATION_FAILED');
   });
 });
+
+describe('MUT-1296: "We issue invoices in another system"', () => {
+  it('T12/T19: the creator turns it on and off; version +1 each time; /v1/me shows it; audited', async () => {
+    const { h, create, patch, me } = await setup();
+    const studio = await read(await create());
+    expect(studio.issuesInvoicesElsewhere).toBe(false);
+    const on = await patch(studio.id, { issuesInvoicesElsewhere: true }, 1);
+    expect(on.status, await on.clone().text()).toBe(200);
+    expect(await read(on)).toMatchObject({ profile: { id: studio.id, issuesInvoicesElsewhere: true, version: 2 }, typeChange: null });
+    expect((await me()).profiles.find((p: Loose) => p.id === studio.id)).toMatchObject({ issuesInvoicesElsewhere: true, version: 2 });
+    const off = await patch(studio.id, { issuesInvoicesElsewhere: false }, 2);
+    expect(await read(off)).toMatchObject({ profile: { issuesInvoicesElsewhere: false, version: 3 } });
+    const rows = (await h.store.audit.listByOrganization(studio.id, 50)).filter((e) => e.action === 'organization.issues_elsewhere_changed').map((e) => e.metadata);
+    expect(rows).toEqual(expect.arrayContaining([{ from: false, to: true, reason: 'owner' }, { from: true, to: false, reason: 'owner' }]));
+  });
+
+  it('T16: 409 NOT_BUSINESS on a PERSONAL profile, and with a change to PERSONAL in the same body', async () => {
+    const { u, create, patch } = await setup();
+    const personal = await patch(u.personalId, { issuesInvoicesElsewhere: true }, 1);
+    expect(personal.status).toBe(409);
+    expect((await read(personal)).error.details).toMatchObject({ reason: 'NOT_BUSINESS' });
+    const studio = await read(await create());
+    const both = await patch(studio.id, { type: 'PERSONAL', issuesInvoicesElsewhere: true }, 1);
+    expect(both.status).toBe(409);
+    expect((await read(both)).error.details).toMatchObject({ reason: 'NOT_BUSINESS' });
+  });
+
+  it('T17: changing the type to PERSONAL while on turns it off', async () => {
+    const { create, patch } = await setup();
+    const studio = await read(await create());
+    await patch(studio.id, { issuesInvoicesElsewhere: true }, 1);
+    const res = await patch(studio.id, { type: 'PERSONAL' }, 2);
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await read(res)).profile).toMatchObject({ type: 'PERSONAL', issuesInvoicesElsewhere: false, version: 3 });
+  });
+
+  it('T18: a stale or missing If-Match gets the existing answers', async () => {
+    const { h, u, create, patch } = await setup();
+    const studio = await read(await create());
+    const stale = await patch(studio.id, { issuesInvoicesElsewhere: true }, 5);
+    expect(stale.status).toBe(409);
+    expect((await read(stale)).error.details).toMatchObject({ reason: 'VERSION_MISMATCH', currentVersion: 1 });
+    const missing = await h.app.request(`/v1/profiles/${studio.id}`, json({ issuesInvoicesElsewhere: true }, u.me(), 'PATCH'));
+    expect(missing.status).toBe(422);
+  });
+
+  it('T20: POST creates a Business profile with it on; a PERSONAL one with it is 422 on issuesInvoicesElsewhere', async () => {
+    const { h, create } = await setup();
+    const res = await create({ ...STUDIO, issuesInvoicesElsewhere: true });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const made = await read(res);
+    expect(made.issuesInvoicesElsewhere).toBe(true);
+    const created = (await h.store.audit.listByOrganization(made.id, 10)).find((e) => e.action === 'organization.created');
+    expect(created?.metadata).toMatchObject({ issuesInvoicesElsewhere: true });
+    const personal = await create({ ...STUDIO, type: 'PERSONAL', issuesInvoicesElsewhere: true });
+    expect(personal.status).toBe(422);
+    expect(JSON.stringify((await read(personal)).error)).toContain('issuesInvoicesElsewhere');
+  });
+
+  it('T21: every profile on /v1/me carries the boolean, false on personal profiles and firms', async () => {
+    const h = harness();
+    const f = await firm(h);
+    const u = await person(h, { firmId: f.id });
+    const me = await read(await h.app.request('/v1/me', { headers: u.me() }));
+    expect(me.profiles.length).toBeGreaterThan(0);
+    for (const p of me.profiles) expect(p.issuesInvoicesElsewhere).toBe(false);
+  });
+});

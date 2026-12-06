@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { readInvoiceNumber } from '../issuing/external-reading.js';
 import type { OcrClient, OcrResult } from '../receipts/ocr-client.js';
-import { ADMIN, issuingHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
+import { ADMIN, issuingHarness, businessOf, idem, json, person, read, setIssuesElsewhere, shared, type AccountantHarness } from './helpers/accountants.js';
 import { scanAll } from '../attachments/__tests__/scan-support.js';
 
 /**
@@ -133,5 +133,20 @@ describe('invoices issued elsewhere (MUT-647)', () => {
     const on = accountant.on(w.profileId);
     expect((await w.h.app.request(`/v1/issuing/external-invoices?entryKind=OWED&entryIds=${w.owedId}`, { headers: on })).status).toBe(200);
     expect((await attach(w.h, on, { entryKind: 'OWED', entryId: w.owedId, number: '1', documentDate: '2026-11-15', filename: 'x.pdf' })).status).toBe(403);
+  });
+});
+
+describe('invoices issued elsewhere while the profile issues elsewhere (MUT-1296, AC7)', () => {
+  it('T27: attach, list, open and remove still work while on', async () => {
+    const w = await setup();
+    await setIssuesElsewhere(w.h, w.owner, w.profileId, true);
+    const res = await attach(w.h, w.on, { entryKind: 'OWED', entryId: w.owedId, number: '3381', documentDate: '2026-11-15', filename: 'invoice-3381.pdf' });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const attached = await read(res);
+    const list = await read(await w.h.app.request(`/v1/issuing/external-invoices?entryKind=OWED&entryIds=${w.owedId}`, { headers: w.on }));
+    expect(list.items.map((x: { id: string }) => x.id)).toEqual([attached.id]);
+    await scanAll(w.h.store, w.storage);
+    expect((await w.h.app.request(`/v1/issuing/external-invoices/${attached.id}/file`, { headers: w.on })).status).toBe(200);
+    expect((await w.h.app.request(`/v1/issuing/external-invoices/${attached.id}`, { method: 'DELETE', headers: w.on })).status).toBe(204);
   });
 });

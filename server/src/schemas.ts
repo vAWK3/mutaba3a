@@ -1586,6 +1586,13 @@ export const HostedProfileSchema = z
     /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
     hasLogo: z.boolean(),
     /**
+     * MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP). Always false off a BUSINESS
+     * profile. While true, documents due is empty (no To issue) and clients hide the Issue offers and actions; issuing
+     * itself is not refused. Every member and accountant view sees the same value; owners set it with PATCH
+     * /v1/profiles/{id}. Additive since 1.316.0-mut1296.
+     */
+    issuesInvoicesElsewhere: z.boolean(),
+    /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
      * omit it; read /v1/me. Nothing enforces it until MUT-361. Additive since 1.42.0-mut358; older servers omit it.
@@ -2136,16 +2143,25 @@ export const CreateProfileRequestSchema = z
     carriedOver: z.boolean().optional(),
     /** MUT-788: a BUSINESS profile's full address. Refused on a PERSONAL profile. */
     address: OrganizationAddressSchema.optional(),
+    /** MUT-1296: the business issues its invoices in another system. True only with `type: 'BUSINESS'`. Additive since 1.316.0-mut1296. */
+    issuesInvoicesElsewhere: z.boolean().optional(),
   })
   .strict()
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
+  .refine((body) => body.issuesInvoicesElsewhere !== true || body.type === 'BUSINESS', { message: 'only a BUSINESS profile issues its invoices in another system', path: ['issuesInvoicesElsewhere'] })
   .openapi('CreateProfileRequest');
 
 /** MUT-182: PATCH /v1/profiles/{id}. A changed `type` replaces the profile's expense categories (preview it first). */
 export const UpdateProfileRequestSchema = z
-  .object({ name: profileName.optional(), defaultCurrency: CurrencySchema.optional(), type: ProfileTypeSchema.optional() })
+  .object({
+    name: profileName.optional(),
+    defaultCurrency: CurrencySchema.optional(),
+    type: ProfileTypeSchema.optional(),
+    /** MUT-1296: the business issues its invoices in another system. BUSINESS profiles only (409 NOT_BUSINESS). Additive since 1.316.0-mut1296. */
+    issuesInvoicesElsewhere: z.boolean().optional(),
+  })
   .strict()
-  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type' })
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one of name, defaultCurrency, type, issuesInvoicesElsewhere' })
   .openapi('UpdateProfileRequest');
 
 export const ProfileIdParamSchema = z.object({ profileId: z.string().uuid().openapi({ param: { name: 'profileId', in: 'path' } }) });

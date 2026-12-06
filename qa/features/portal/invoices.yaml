@@ -180,3 +180,19 @@ features:
     expect:
       - The row says «Couldn't read» and counts under Needs attention
       - After filling in the number, the approval succeeds
+  - id: issues-elsewhere-first-tab
+    title: While the business issues its invoices elsewhere, Income opens on Invoices · N and Home shows Invoices to review (MUT-1296)
+    tier: secondary
+    tickets: [MUT-1296]
+    paths:
+      - src/hosted/pages/views/incomeTabs.ts
+      - src/hosted/shell/destinations.ts
+      - src/hosted/shell/HostedShell.tsx
+      - src/hosted/pages/home/InvoicesToReviewGroup.tsx
+      - src/hosted/pages/home/HomeTodo.tsx
+    steps:
+      - With the inbox granted and «We issue invoices in another system» on, open Home
+      - Choose Income in the sections
+    expect:
+      - Home shows «Invoices to review» with the inbox's count, no amounts, and its link opens Income › Invoices
+      - Income opens on Income › Invoices, whose tab «Invoices · N» comes first, before Owed

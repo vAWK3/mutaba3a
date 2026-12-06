@@ -1189,3 +1189,107 @@ test('on Solo the profile connects and a 6,000 invoice gets its allocation numbe
     await expect(page.getByText('100000001')).toBeVisible();
   });
 });
+
+/**
+ * MUT-1296 (ADR-457): «We issue invoices in another system». Two Owed due a tax invoice on a ready profile; the switch
+ * on the setup page hides every Issue offer and To issue, keeps Attach, and turning it off brings them back.
+ */
+const ELSEWHERE_TOGGLE = 'We issue invoices in another system';
+const owedOne = receivable(21, { customerId: C1, gross: '1180.00' });
+const owedTwo = receivable(22, { customerId: C2, gross: '2360.00' });
+const elsewhereWorld = (on: boolean) =>
+  new FakeApi({
+    profiles: [{ ...office(OFFICE_A, 'Nour Studio'), issuesInvoicesElsewhere: on }],
+    clients: 2,
+    clientPreference: 'TAX_INVOICE_FIRST',
+    invoicing: 'ready',
+    receivables: [owedOne, owedTwo],
+    documentsDue: [owedOne, owedTwo].map((r, i) => ({ kind: 'TAX_INVOICE' as const, entry: { kind: 'owed' as const, id: r.id, number: `CHG-2026-00${21 + i}` }, customerId: r.customerId, amount: r.gross, date: daysAgo(5) })),
+  });
+
+test('turning on «We issue invoices in another system» hides To issue and every Issue offer; Attach stays', { tag: '@portal.invoicing.issues-elsewhere-on' }, async ({ page, step }) => {
+  const api = elsewhereWorld(false);
+
+  await step('Open You › Profiles › Invoicing and turn on «We issue invoices in another system»', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await openYou(page, 'profiles');
+    await page.getByRole('link', { name: /^Invoicing/ }).click();
+    await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
+    const toggle = page.getByRole('switch', { name: ELSEWHERE_TOGGLE });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(toggle).not.toHaveAttribute('aria-busy', 'true');
+    const patch = api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`));
+    expect(patch?.body).toEqual({ issuesInvoicesElsewhere: true });
+    expect(patch?.headers['if-match']).toBe('1');
+  });
+
+  await step('Open Home: no To issue group', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home' }).click();
+    await expect(page.getByRole('region', { name: 'Add' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
+  });
+
+  await step('Open Owed: no Issue tax invoice and no Not for invoice on its rows; Attach invoice stays', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    for (const r of [owedOne, owedTwo]) {
+      await expect(page.getByTestId(`external-attach-${r.id}`)).toBeVisible();
+      await expect(page.getByTestId(`issue-from-${r.id}`)).toHaveCount(0);
+      await expect(page.getByTestId(`nfi-mark-${r.id}`)).toHaveCount(0);
+    }
+  });
+
+  await step('Open Documents: no To issue tab', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/issued`);
+    const tabs = page.getByRole('navigation', { name: 'Documents' });
+    await expect(tabs.getByRole('link', { name: 'Issued' })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'To issue' })).toHaveCount(0);
+  });
+});
+
+test('saving income while «We issue invoices in another system» is on offers no Issue and no setup hint', { tag: '@portal.invoicing.issues-elsewhere-no-offer' }, async ({ page, step }) => {
+  const api = elsewhereWorld(true);
+  const income = page.getByRole('dialog', { name: 'New income' });
+  const toast = page.getByTestId('toast-live');
+
+  await step('With the switch on, add an Owed of 1,000 for Client 1 and save', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    await page.locator('[data-income-add]').click();
+    await income.getByLabel('Amount').fill('1000');
+    await income.getByLabel('Client').fill('Client 1');
+    await income.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
+    await income.getByRole('button', { name: 'Save income' }).click();
+    await expect(income).toHaveCount(0);
+  });
+
+  await step('The save toast has no Issue action and no Finish setting up invoicing', async () => {
+    await expect(toast).toContainText('Saved');
+    await expect(toast.getByRole('button', { name: 'Issue a tax invoice' })).toHaveCount(0);
+    await expect(toast.getByText('Finish setting up invoicing', { exact: false })).toHaveCount(0);
+  });
+});
+
+test('turning «We issue invoices in another system» off brings To issue and Issue tax invoice back', { tag: '@portal.invoicing.issues-elsewhere-off' }, async ({ page, step }) => {
+  const api = elsewhereWorld(true);
+
+  await step('Open the invoicing setup and turn the switch off', async () => {
+    await api.open(page, setupPath);
+    const toggle = page.getByRole('switch', { name: ELSEWHERE_TOGGLE });
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(toggle).not.toHaveAttribute('aria-busy', 'true');
+    expect(api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`))?.body).toEqual({ issuesInvoicesElsewhere: false });
+  });
+
+  await step('Open Home: To issue · 2 is back', async () => {
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Home' }).click();
+    await expect(page.getByRole('region', { name: 'To issue' })).toContainText('2 documents to issue');
+  });
+
+  await step('Open Owed: Issue tax invoice is back on both rows', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    for (const r of [owedOne, owedTwo]) await expect(page.getByTestId(`issue-from-${r.id}`)).toBeVisible();
+  });
+});

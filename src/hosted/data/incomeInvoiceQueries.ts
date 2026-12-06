@@ -18,6 +18,7 @@ import {
 import { profileKey, useMeOrNull } from '../session/me';
 import { useIsLocalMode } from '../session/mode';
 import { BILLING_KEY } from './billingQueries';
+import { issuesElsewhere } from './issuingQueries';
 import { invalidateIncome } from './incomeQueries';
 import { invalidateReceipts } from './receiptQueries';
 import { useSignedFile } from './signedFile';
@@ -71,16 +72,33 @@ export function useIncomeInvoiceCounts(profileId: string, enabled: boolean) {
 
 export type InboxAvailability = 'checking' | 'on' | 'off';
 
-/** Whether Income shows the Invoices tab, with its To-review count (null when the count is unknown). */
-export function useInvoiceInboxAvailability(profile: HostedProfile): { availability: InboxAvailability; toReview: number | null } {
-  const mayShow = inboxMayShow(useMeOrNull(), profile, useIsLocalMode());
-  const counts = useIncomeInvoiceCounts(profile.id, mayShow);
+type InboxState = { availability: InboxAvailability; toReview: number | null };
+
+function inboxStateOf(mayShow: boolean, counts: ReturnType<typeof useIncomeInvoiceCounts>): InboxState {
   if (!mayShow) return { availability: 'off', toReview: null };
   // A refetch that says "off" wins over counts cached from before (the switch turned off mid-session).
   if (counts.isError && isInboxOff(counts.error)) return { availability: 'off', toReview: null };
   if (counts.data) return { availability: 'on', toReview: counts.data.toReview };
   if (counts.isError) return { availability: 'on', toReview: null };
   return { availability: 'checking', toReview: null };
+}
+
+/** Whether Income shows the Invoices tab, with its To-review count (null when the count is unknown). */
+export function useInvoiceInboxAvailability(profile: HostedProfile): InboxState {
+  const mayShow = inboxMayShow(useMeOrNull(), profile, useIsLocalMode());
+  return inboxStateOf(mayShow, useIncomeInvoiceCounts(profile.id, mayShow));
+}
+
+/**
+ * MUT-1296 (ADR-457): the inbox for the places that lead with it only while the profile issues its invoices in
+ * another system (the pill's Income, Home's group). Never asked otherwise, so they add no counts call; the same
+ * cached counts as Income's tabs.
+ */
+export function useInboxWhileElsewhere(profile: HostedProfile | null): InboxState {
+  const me = useMeOrNull();
+  const local = useIsLocalMode();
+  const mayShow = profile !== null && issuesElsewhere(profile) && inboxMayShow(me, profile, local);
+  return inboxStateOf(mayShow, useIncomeInvoiceCounts(profile?.id ?? '', mayShow));
 }
 
 /** While something is read or scanned the list looks again this often, then slower, and stops after five minutes. */
