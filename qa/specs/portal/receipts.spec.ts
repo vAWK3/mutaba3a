@@ -38,6 +38,7 @@ function world() {
 }
 
 test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MUT-1332)', { tag: '@portal.receipts.pdf-thumbnail' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     categories: [groceries],
