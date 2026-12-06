@@ -250,7 +250,7 @@ export class HttpTaxAuthorityClient implements TaxAuthorityClient {
         const put = await this.fetcher(location, {
           method: 'PUT',
           headers: { 'Content-Range': `bytes ${chunk.start}-${chunk.end}/${bytes.length}` },
-          body: bytes.subarray(chunk.start, chunk.end + 1),
+          body: bytes.slice(chunk.start, chunk.end + 1),
           signal: AbortSignal.timeout(patient),
         });
         // A finished chunk answers 308 (send the next); the last one answers 200 or 201.
