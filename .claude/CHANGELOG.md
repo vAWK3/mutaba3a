@@ -12937,3 +12937,7 @@ API version `1.1.0-m2`; everything additive, M1 untouched.
 | 0.0.10 | 2025-06 | Desktop (Tauri) |
 | 0.0.5 | 2025-05 | Core MVP |
 | 0.0.1 | 2025-04 | Initial release |
+
+## 2026-12-06 - MUT-1311: edit-rate tests know the `rules` source
+- What: the operator edit-rate route test and the store contract's "edit rate per field" expected a `bySource` without `rules`; both now list it (zero when unused). Product code, OpenAPI and `schema.d.ts` already carried `rules` (MUT-1074); memory and Prisma stores share `editRatesOf`, so both count it the same. No API change, no version bump.
+- Files: `server/src/__tests__/routes-receipts.test.ts`, `server/src/repositories/__tests__/store-contract-receipts.ts`.

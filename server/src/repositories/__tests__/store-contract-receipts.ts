@@ -478,7 +478,7 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
         fields: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } },
         amountAndDate: { suggested: 3, unedited: 1 },
         // MUT-1009: every suggested field here came from OCR, and nothing was re-checked by the AI.
-        bySource: { qr: none, 'pdf-text': none, ocr: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } }, vendor: none, ai: none, fingerprint: none },
+        bySource: { qr: none, 'pdf-text': none, ocr: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } }, vendor: none, ai: none, fingerprint: none, rules: none },
         recheck: { replaced: { suggested: 0, edited: 0 }, agreed: { suggested: 0, edited: 0 }, aiEmpty: 0 },
       });
     });
