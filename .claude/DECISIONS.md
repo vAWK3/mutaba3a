@@ -8940,3 +8940,14 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 2. **Overrides** the Hebrew-glossary line "the product name stays MTB3A in Latin letters" and `BrandName`'s "Hebrew pages keep the Latin name" (MUT-686). What replaces it: Hebrew copy writes מתאבעה.
 3. **Done now (docs only):** `docs/i18n/he-glossary.md`, `docs/operations/tax-authority/registration/form-511-draft.md`.
 4. **Not done: the product's Hebrew surfaces** (portal lockup via `BrandName`/`Logotype`, `he.json`, emails, phone, store and landing copy) still show MTB3A until a ticket changes them. The lockup is a design call (live text as in Arabic, or an outlined Hebrew logotype).
+
+## ADR-460: Sending the Unified Files to the Tax Authority: the Server Uploads Synchronously, the Status Is Read on Demand, Nothing but Metadata Is Kept (MUT-1321, epic MUT-566)
+**Status:** Accepted (Basel approved the brief and picked placement A, 2026-12-06). **Number:** the next after ADR-459; renumber at merge if another branch took it.
+1. **The server performs the upload.** Signed links are bearer secrets, so they never reach a client, a log, Sentry or the auth log; the portal only asks to send a range.
+2. **Synchronous upload, polled status.** The upload is bounded and the person is waiting; the Tax Authority's Uploaded to Approved/Rejected is not, so the status is read on demand (`POST …/{id}/refresh`, a POST because it calls out and stores) and by the portal about every 15 s while a send is Uploaded. No background job.
+3. **Metadata only.** Table `uniform_file_transmissions` (range, `uniqueId`, both file ids, both statuses, description, who, when). No bytes, no `signUrl`, no token.
+4. **Failure records nothing.** A failed or too-large upload leaves no row. A status item with an `errorCode` is Rejected with its message even though the API answers 200.
+5. **Owner only in v1.** Sending needs `issuing:write` and the profile's own store; accountants read, so they cannot send. Revisit with the desk.
+6. **Own base URL.** The file products live on `ita-api.taxes.gov.il/shaam/tsandbox`, not the invoice services' host: `TAX_AUTHORITY_FILES_BASE_URL`, sandbox default, production refuses it unset (the guide's production hosts disagree).
+7. **Chunks follow the byte counts (MiB)**; anything above `x-goog-content-length-range` is refused before a byte is sent.
+8. **Hebrew copy** says מתאבעה (ADR-459); the unified file's own A000 1007 stays Latin.

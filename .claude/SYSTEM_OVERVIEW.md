@@ -410,6 +410,7 @@ Signed in, Your data › Download my records writes the chosen profiles to the s
   refuse UPDATE, DELETE and TRUNCATE), numbered gap-free per type, kept 7 years after an account closes, and corrected
   only by a credit note. Behind the `invoicing` feature on business profiles; server only until MUT-570.
 - MUT-569 (ADR-272): the uniform file (מבנה אחיד 1.31) for the Tax Authority and auditors: You › Invoicing downloads
+- MUT-1321 (ADR-460): the same card sends the INI and BKM to the Tax Authority through its file-upload API (sandbox until production): the server uploads (links, empty POST for the session URL, chunked PUT), keeps one metadata row per send (`uniform_file_transmissions`), and reads Uploaded, Approved or Rejected on demand. Owner only, only when connected.
   the OPENFRMT zip for a date range (`GET /v1/issuing/uniform-file`; INI.TXT, BKMVDATA, a printable report). Documents
   only (C100/D110/D120), ISO-8859-8 with Arabic in Hebrew letters; the simulator fixture is in
   `docs/operations/tax-authority/uniform-file/`.
