@@ -15,7 +15,10 @@ Freelancers and small-firm owners on the portal (desktop for bulk work, phone wi
 ## Success (PostHog, portal, release-only per ADR-236)
 Today: no data. The portal sends no pageviews for this page and no receipts-library events exist (checked 2026-12-06: only `receipt_email_*`). New events: `receipts_filtered {filters: csv of kinds}`, `receipts_layout_changed {layout}`, `receipts_selected_downloaded {count, mode: ids|filter}`, `receipts_zip_refused {reason}`, `receipt_preview_opened {type: image|pdf, has_thumb}`. Success = zips downloaded per active profile at period end; share of PDF cards with a thumbnail ≥ 95%.
 
-## v1 scope
+## Basel's cut (2026-12-06)
+Dates only: invoice-date and upload-date ranges, "No date yet", sort by invoice date. No source, type, books-check or search filters; no layout toggle (list on desktop, grid on tablet/phone); no saved views. See ux.md.
+
+## v1 scope (original, superseded where it conflicts with the cut above)
 1. Server thumbnails (≈480 px WebP) for PDFs (page 1) and images (MUT-840), made after the clean scan, backfilled by the same sweep; cards load the thumbnail; fallback = today's behaviour.
 2. Server list filters: invoice-date range, upload-date range, "no invoice date yet", source (Upload / Email), file type (image / PDF), books-check flagged, search (vendor or file name), sort (upload date ↑↓, invoice date ↑↓, amount ↓), matching count; all in the URL.
 3. Selection zip: pick receipts (or "all N matching"), download one zip with originals + index.csv; cap 200 files / 500 MiB, said before anything is fetched.
