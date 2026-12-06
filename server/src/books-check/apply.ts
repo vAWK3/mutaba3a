@@ -42,7 +42,7 @@ async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFin
 }
 
 /** The finding's records as they are now give the fingerprint it was found at, or it is STALE (marked so). */
-async function assertFresh(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<void> {
+export async function assertFresh(ctx: Pick<ApplyContext, 'store' | 'organizationId'>, finding: BooksCheckFindingRecord): Promise<void> {
   const expenseIds = [...finding.refs.expenseIds, ...finding.refs.candidates.map((c) => c.expenseId)];
   const now = await ctx.store.booksCheck.versionsOf(ctx.organizationId, finding.refs.receiptIds, expenseIds);
   if (dataFingerprint(now) === finding.dataFingerprint) return;
@@ -200,9 +200,34 @@ async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fix
   return { finding: { ...finding, status: 'APPLIED', appliedAt: ctx.now, appliedByUserId: ctx.userId, fixAllId }, affected: affectedOf(steps) };
 }
 
-/** `POST /v1/books-check/findings/{id}/apply`. */
-export async function applyFinding(ctx: ApplyContext, findingId: string): Promise<Applied> {
-  return applyOne(ctx, await mustFinding(ctx, findingId), null);
+/** MUT-1219 (AC8): what the person picked instead of the top candidate. */
+export interface ApplyChoice {
+  expenseId?: string;
+}
+
+const notACandidate = (expenseId: string) => new ApiError('VALIDATION_FAILED', 'File onto one of this finding’s matches', { field: 'expenseId', reason: 'NOT_A_CANDIDATE', expenseId });
+
+/**
+ * The finding as it is applied with the person's pick: a SUGGESTED R5 files onto any of its stored candidates; an EXACT
+ * one only onto its own expense (the pick changes nothing); any other action takes no pick. Undo needs nothing more:
+ * the unfile step names the expense the receipt went onto.
+ */
+function withChoice(finding: BooksCheckFindingRecord, choice: ApplyChoice | undefined): BooksCheckFindingRecord {
+  const chosen = choice?.expenseId;
+  if (chosen === undefined) return finding;
+  if (finding.action !== 'FILE_ONTO') throw notACandidate(chosen);
+  if (chosen === finding.actionArgs.expenseId) return finding;
+  if (finding.confidence === 'EXACT' || !finding.refs.candidates.some((c) => c.expenseId === chosen)) throw notACandidate(chosen);
+  return { ...finding, actionArgs: { ...finding.actionArgs, expenseId: chosen } };
+}
+
+/** `POST /v1/books-check/findings/{id}/apply`, with MUT-1219's optional pick of another candidate. */
+export async function applyFinding(ctx: ApplyContext, findingId: string, choice?: ApplyChoice): Promise<Applied> {
+  const finding = await mustFinding(ctx, findingId);
+  if (finding.status !== 'OPEN') throw stale();
+  const applied = await applyOne(ctx, withChoice(finding, choice), null);
+  // The stored finding keeps its own arguments; `affected` names the expense the receipt went onto.
+  return { ...applied, finding: { ...applied.finding, actionArgs: finding.actionArgs } };
 }
 
 /** `POST /v1/books-check/findings/{id}/dismiss`: hidden until its records change (the fingerprint it was found at). */

@@ -34,7 +34,8 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   // Candidates: live expenses with no receipt that no bill posted (a receipt files to the bill, not its expense).
   const open = expenses.filter((e) => e.receiptIds.length === 0 && !e.billPosted);
   const conversions = [...snapshot.conversions].sort((a, b) => a.id.localeCompare(b.id));
-  const index = new ExpenseIndex(open, conversions, vendorById, snapshot.fxRates);
+  const filed = expenses.filter((e) => e.receiptIds.length > 0);
+  const index = new ExpenseIndex(open, conversions, vendorById, snapshot.fxRates, filed);
 
   const inputs: ProbeInput[] = [];
   const groupOf = new Map<ProbeInput, PaymentGroup>();

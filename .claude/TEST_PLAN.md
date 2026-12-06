@@ -5631,6 +5631,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/repositories/__tests__/store-contract-security.ts` (memory + Postgres): first/new/known, atomic counting under 12 parallel calls, unseen/seen/mailed, incident dedupe and close, coverage, prune.
 - `server/infrastructure/terraform/tests/security_alerts.tftest.hcl`, `auth_log.tftest.hcl` (sink enabled).
 
+## MUT-1219 — books check subjects, a chosen candidate, approve with the pair (2026-12-06, run: memory + Postgres)
+- `books-check/__tests__/subjects.test.ts`: receipt subject (`approved ?? suggested`, malformed → null, preview), document kind (12 file names / numbers in en/he/ar), expense subject (posted by bill, has receipt), ids once, roles, one batched store read.
+- `store-contract-books-check.ts` (memory + Postgres): `subjects` (profile-scoped, deleted absent, columns, accountant narrowing), 500 + 500 rows < 300 ms (AC4), `fileAsExpenseWithPair` (filed + APPLIED + inverse; too many / other already filed / finding not OPEN write nothing; the approved receipt's own refusals first).
+- `routes-books-check.test.ts`: report subjects and a deleted expense (AC1–3), counts access carries none, receipt checks in detail and library with roles (R1, R2, R5), apply with a picked candidate + Undo + 422 + idempotency over the body (AC8), approve with `fileWith` + Undo (AC10), NOT_IN_PAIR, STALE (nothing written), PLAN_REQUIRED, off. `routes-books-check-accountant.test.ts`: an accountant's subjects hold only expenses with a receipt.
+
 ## MUT-1094 — books check apply, Fix all, Undo (2026-12-03, run: memory + Postgres)
 - `server/src/books-check/__tests__/apply.test.ts`: the synthetic batch seeded into a store; Fix all (2 R1, 1 R2, 17 R5, nothing approved), Undo back to the same books; an edit after the check skips exactly that item (STALE); an edit after the fix leaves exactly that item not undone; UNDO_EXPIRED after 30 days; the prune keeps files inside the window, removes them after, and a purged copy can't come back; one finding: apply, re-apply STALE, Undo, dismiss holds on the next run; R6 delete-extra apply and Undo; OPEN_EXPENSE has no fix.
 - `store-contract-books-check.ts` (memory + Postgres): versioned delete/restore/unfile of receipts, delete/restore of an extra expense with its receipts relinked, applied findings' undo steps, Fix all rows, dismissal upserts.
@@ -5640,6 +5645,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/books-check/__tests__/batch.test.ts` (through the real reader): a batch of 3 with a failed read (one run after the last read; redelivered job runs nothing), a batch of 2 (never), two reads ending together (one run), an AI read pending (holds the batch; its end starts the run), the 30-minute give-up (the sweep fails the read and starts the run once), receipts with no batch, a dead queue (checked at once).
 - `store-contract-books-check.ts`: batch receipts and pending reads, a batch run beside a running one, settled batches without a run, findings of a run after a later run staled them.
 - `routes-books-check.test.ts`: `GET /v1/books-check/batches/{id}` (reading → done, 404), the job's OIDC, redelivery, 404 while off.
+
+## MUT-1306 — books check: sure without a vendor; one document on several payments (2026-12-06, run: unit + routes)
+- `server/src/books-check/__tests__/engine.test.ts`: four positive unknown-vendor cases (blank read vendor, expense without vendor, next day, day before) EXACT alone and together; a second receipt wanting the expense → nothing EXACT; six hostile unknown-vendor cases stay SUGGESTED (two same-amount candidates, a filed twin, a notes match, an exact + slip pair, no printed date, a differing vendor); the whole hostile set has no EXACT. R1: one file on three expenses → none; twice on one expense → SUGGESTED; plus a To-review copy → EXACT deleting only it; a bill and an expense → none.
+- Real-data check: `books-check-bench.ts run` on the 2026-12-06b pulls (outside the repo).
 
 ## MUT-1060 — books check: engine, rules, stored report (2026-12-03, run: memory + Postgres)
 - `server/src/books-check/__tests__/engine.test.ts`: the synthetic نال batch (19/19 expenses found: 17 EXACT R5 via notes and a recorded conversion, the 153.03 slip SUGGESTED, the invoice + receipt pair as one EXACT R2; 2 R1 copies; 1 R3; nothing else), determinism under shuffled input, the hostile set (two same-day receipts, a 1% slip, FX-only, blank vendor, bill-posted, two candidates, dismissed then edited: no EXACT), rule cases R1/R2/R4/R6/R7, 5,000 expenses + 500 receipts under 3 s.
@@ -5786,3 +5795,7 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 
 ## MUT-1080 (2026-12-06)
 ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approvalFacts, privacy section test, analytics 2.40.0 pin, terraform outcome_chart run; QA web.landing.just-forward, web.legal.privacy-receipts-by-email.
+
+## MUT-1307 — more shop order emails (2026-12-06)
+`email/inbound/__tests__/shop-orders-more.test.ts`: per shop (Decathlon, Microsoft, Apple, Trezor, government payments) classification, vendor, total, currency, order number, email date, dedupe hash, spoofed domain, missing and conflicting totals, a shipping or cancellation fixture that files nothing, refund keeps no amount; unknown shops and shops with no sample read nothing.
+

@@ -128,7 +128,19 @@ describe('MUT-1060 a paid plan: the full report', () => {
     ]);
 
     const detail = await read(await h.app.request(`/v1/receipts/${receiptId}`, { headers: p.as() }));
-    expect(detail.checks).toEqual([{ rule: 'R5', findingId: latest.findings[0].id, confidence: 'EXACT', action: 'FILE_ONTO', candidates: [expect.objectContaining({ expenseId, amountMatch: 'exact' })] }]);
+    expect(detail.checks).toEqual([
+      {
+        rule: 'R5',
+        findingId: latest.findings[0].id,
+        confidence: 'EXACT',
+        action: 'FILE_ONTO',
+        candidates: [expect.objectContaining({ expenseId, amountMatch: 'exact' })],
+        // MUT-1219: the finding's receipts, this receipt's role, and the other side.
+        receiptIds: [receiptId],
+        role: null,
+        subjects: { receipts: {}, expenses: { [expenseId]: expect.objectContaining({ id: expenseId }) } },
+      },
+    ]);
     const list = await read(await h.app.request('/v1/receipts?filingStatus=TO_REVIEW', { headers: p.as() }));
     expect(list.items[0].checks).toEqual(detail.checks);
 
@@ -279,5 +291,207 @@ describe('MUT-1094 fixes over HTTP', () => {
     const off = harness({ booksCheck: false });
     const q = await personOn(off, 'SOLO');
     expect((await post(off, q.as(), `/v1/books-check/findings/${done.id}/apply`)).status).toBe(404);
+  });
+});
+
+describe('MUT-1219 the report and receipt checks carry what the views draw', () => {
+  const post = (h: Harness, headers: Record<string, string>, path: string, body?: unknown, key = `key-mut1219-${++seq}`) =>
+    h.app.request(path, { method: 'POST', headers: { ...headers, 'idempotency-key': key, ...(body === undefined ? {} : { 'content-type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+  /** A To-review receipt with this file name and what was read. */
+  async function upload(h: Harness, p: Awaited<ReturnType<typeof personOn>>, filename: string, read: Record<string, string>) {
+    const field = (value: string) => ({ value, source: 'ocr', confidence: 0.9 });
+    const suggested = { readerVersion: 'phone-1.0', ...Object.fromEntries(Object.entries(read).map(([k, v]) => [k, field(v)])) };
+    const started = await (await h.app.request('/v1/receipts/uploads', json({ filename, mimeType: 'application/pdf', sizeBytes: 1000, suggested }, p.as(idem())))).json() as Loose;
+    h.storage.put(keyOf(started.upload.url), { sizeBytes: 1000, contentType: 'application/pdf' });
+    expect((await h.app.request(`/v1/receipts/${started.receipt.id}/complete`, { method: 'POST', headers: p.as() })).status).toBe(200);
+    return started.receipt.id as string;
+  }
+
+  /** Netlify's invoice and its receipt, one number, nothing typed for them: an R2 pair with no expense to file onto. */
+  async function seedPair(h: Harness, p: Awaited<ReturnType<typeof personOn>>) {
+    const read = { vendorName: 'Netlify', totalMinor: '1900', currency: 'USD', date: '2026-11-20', documentNumber: 'UESWCH-00020' };
+    const invoice = await upload(h, p, 'Invoice-UESWCH-00020.pdf', read);
+    const receipt = await upload(h, p, 'Receipt-2741-7744.pdf', read);
+    await run(h, p.as());
+    const latest = await read_(h, p, '/v1/books-check/latest');
+    const pair = latest.findings.find((f: Loose) => f.rule === 'R2');
+    expect(pair).toMatchObject({ action: 'FILE_TOGETHER', actionArgs: { expenseId: null } });
+    return { invoice, receipt, pair };
+  }
+
+  const read_ = async (h: Harness, p: Awaited<ReturnType<typeof personOn>>, path: string) => read(await h.app.request(path, { headers: p.as() }));
+  const approveBody = (extra: Record<string, unknown> = {}) => ({ occurredOn: '2026-11-20', amount: '19.00', currency: 'USD', vendor: 'Netlify', ...extra });
+
+  it('AC1–3: the report names every record once in `subjects`; a deleted expense leaves its finding and drops out', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    expect((await read_(h, p, '/v1/books-check/latest')).subjects).toBeUndefined();
+    const { expenseId, receiptId } = await seedMatch(h, p);
+    await run(h, p.as());
+    const latest = await read_(h, p, '/v1/books-check/latest');
+    expect(latest.subjects).toEqual({
+      receipts: {
+        [receiptId]: { id: receiptId, vendorName: VENDOR, totalMinor: '4200', currency: 'ILS', date: '2026-11-20', time: null, documentNumber: null, filingStatus: 'TO_REVIEW', expenseId: null, kind: null, mimeType: 'application/pdf', hasPreview: true },
+      },
+      expenses: {
+        [expenseId]: { id: expenseId, vendorName: VENDOR, amountMinor: '4200', currency: 'ILS', occurredOn: '2026-11-21', occurredTime: null, categoryId: null, hasReceipt: false, postedByBill: false },
+      },
+    });
+    const expense = (await h.store.expenses.getById(p.profileId, expenseId))!;
+    await h.store.expenses.softDelete(p.profileId, expense.id, h.clock.now, 'unlink');
+    const after = await read_(h, p, '/v1/books-check/latest');
+    expect(after.findings.map((f: Loose) => f.rule)).toContain('R5');
+    expect(after.subjects.expenses).toEqual({});
+    expect(Object.keys(after.subjects.receipts)).toEqual([receiptId]);
+  });
+
+  it('AC1: counts access never carries subjects, in the report or on a receipt', async () => {
+    const h = harness();
+    const p = await personOn(h, null);
+    const { receiptId } = await seedMatch(h, p);
+    await run(h, p.as());
+    expect((await read_(h, p, '/v1/books-check/latest')).subjects).toBeUndefined();
+    expect((await read_(h, p, `/v1/receipts/${receiptId}`)).checks).toEqual([{ rule: 'R5' }]);
+  });
+
+  it('AC7, AC9: a receipt’s checks carry its finding’s receipts, its role and the other side, in the detail and the library page', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { expenseId, receiptId } = await seedMatch(h, p);
+    const { invoice, receipt, pair } = await seedPair(h, p);
+    const r5 = (await read_(h, p, `/v1/receipts/${receiptId}`)).checks;
+    expect(r5).toEqual([expect.objectContaining({ rule: 'R5', receiptIds: [receiptId], role: null, subjects: { receipts: {}, expenses: { [expenseId]: expect.objectContaining({ id: expenseId, amountMinor: '4200' }) } } })]);
+    const ofInvoice = (await read_(h, p, `/v1/receipts/${invoice}`)).checks.find((c: Loose) => c.rule === 'R2');
+    expect(ofInvoice).toMatchObject({ findingId: pair.id, receiptIds: pair.receiptIds, role: 'invoice' });
+    expect(Object.keys(ofInvoice.subjects.receipts)).toEqual([receipt]);
+    expect(ofInvoice.subjects.receipts[receipt]).toMatchObject({ kind: 'receipt', documentNumber: 'UESWCH-00020', totalMinor: '1900', currency: 'USD' });
+    const page = await read_(h, p, '/v1/receipts?filingStatus=TO_REVIEW');
+    const ofReceipt = page.items.find((i: Loose) => i.id === receipt).checks.find((c: Loose) => c.rule === 'R2');
+    expect(ofReceipt).toMatchObject({ role: 'receipt', subjects: { receipts: { [invoice]: expect.objectContaining({ kind: 'invoice' }) } } });
+    expect(page.items.find((i: Loose) => i.id === receiptId).checks).toEqual(r5);
+  });
+
+  it('AC9: R1 copies: the kept file is the original, the other the copy', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const first = await upload(h, p, 'aws.pdf', { vendorName: 'AWS', totalMinor: '2999', currency: 'USD', date: '2026-11-02' });
+    const second = await upload(h, p, 'aws (1).pdf', { vendorName: 'AWS', totalMinor: '2999', currency: 'USD', date: '2026-11-02' });
+    for (const id of [first, second]) await h.store.expenseReceipts.setContentHash(id, 'a'.repeat(64));
+    await run(h, p.as());
+    const r1 = (await read_(h, p, '/v1/books-check/latest')).findings.find((f: Loose) => f.rule === 'R1');
+    const keep = r1.actionArgs.keepReceiptId as string;
+    const copy = keep === first ? second : first;
+    expect((await read_(h, p, `/v1/receipts/${keep}`)).checks.find((c: Loose) => c.rule === 'R1')).toMatchObject({ role: 'original', receiptIds: r1.receiptIds });
+    expect((await read_(h, p, `/v1/receipts/${copy}`)).checks.find((c: Loose) => c.rule === 'R1')).toMatchObject({ role: 'copy', subjects: { receipts: { [keep]: expect.objectContaining({ id: keep }) } } });
+  });
+
+  it('AC8: apply files a SUGGESTED match onto the candidate picked; Undo takes it back; a non-candidate is 422', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { receiptId } = await seedMatch(h, p);
+    const other = await read(await h.app.request('/v1/expenses', json({ occurredOn: '2026-11-19', amount: '42.00', currency: 'ILS', vendor: VENDOR }, p.as(idem()))));
+    await run(h, p.as());
+    const r5 = (await read_(h, p, '/v1/books-check/latest')).findings.find((f: Loose) => f.rule === 'R5');
+    expect(r5.confidence).toBe('SUGGESTED');
+    expect(r5.candidates.map((c: Loose) => c.expenseId)).toContain(other.id);
+    const second = r5.candidates.find((c: Loose) => c.expenseId !== r5.actionArgs.expenseId).expenseId as string;
+
+    const notOne = await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, { expenseId: '0b0e5c2a-1d47-4d8f-9a3e-2f6c1b7d9e10' });
+    expect(notOne.status).toBe(422);
+    expect((await read(notOne)).error).toMatchObject({ code: 'VALIDATION_FAILED', details: { reason: 'NOT_A_CANDIDATE' } });
+    expect((await read_(h, p, `/v1/receipts/${receiptId}`)).filingStatus).toBe('TO_REVIEW');
+
+    const applied = await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, { expenseId: second }, 'pick-second');
+    expect(applied.status).toBe(200);
+    const body = await read(applied);
+    expect(body).toEqual({ finding: expect.objectContaining({ id: r5.id, status: 'APPLIED', actionArgs: r5.actionArgs }), affected: { receipts: [receiptId], expenses: [second] } });
+    expect(await read_(h, p, `/v1/receipts/${receiptId}`)).toMatchObject({ filingStatus: 'FILED', expenseId: second });
+    // The key covers the body: the same key with another pick is refused, the same body replays.
+    expect((await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, { expenseId: r5.actionArgs.expenseId }, 'pick-second')).status).toBe(422);
+    expect(await read(await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, { expenseId: second }, 'pick-second'))).toEqual(body);
+
+    expect(await read(await post(h, p.as(), `/v1/books-check/findings/${r5.id}/undo`))).toEqual({ undone: true });
+    expect(await read_(h, p, `/v1/receipts/${receiptId}`)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null });
+  });
+
+  it('AC8: an EXACT match takes its own expense as the pick and nothing else; another action takes no pick', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { expenseId } = await seedMatch(h, p);
+    await run(h, p.as());
+    const findings = (await read_(h, p, '/v1/books-check/latest')).findings;
+    const r5 = findings.find((f: Loose) => f.rule === 'R5');
+    const r7 = findings.find((f: Loose) => f.rule === 'R7');
+    expect(r5.confidence).toBe('EXACT');
+    expect((await post(h, p.as(), `/v1/books-check/findings/${r7.id}/apply`, { expenseId })).status).toBe(422);
+    expect((await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, { expenseId: r7.actionArgs.expenseId === expenseId ? '0b0e5c2a-1d47-4d8f-9a3e-2f6c1b7d9e10' : r7.actionArgs.expenseId })).status).toBe(422);
+    const ok = await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, { expenseId });
+    expect(ok.status).toBe(200);
+    expect((await read(ok)).affected.expenses).toEqual([expenseId]);
+    expect((await post(h, p.as(), `/v1/books-check/findings/${r5.id}/apply`, { bogus: 1 })).status).toBe(422);
+  });
+
+  it('AC10: approve with fileWith files the pair onto the new expense in one step; Undo unfiles the other and keeps the approve', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { invoice, receipt, pair } = await seedPair(h, p);
+    const approved = await h.app.request(`/v1/receipts/${invoice}/approve`, json(approveBody({ fileWith: [receipt] }), p.as(idem())));
+    expect(approved.status).toBe(201);
+    const body = await read(approved);
+    expect(body.receipt).toMatchObject({ id: invoice, filingStatus: 'FILED', expenseId: body.expense.id });
+    expect(body.filedWith).toEqual([expect.objectContaining({ id: receipt, filingStatus: 'FILED', expenseId: body.expense.id, approved: null })]);
+    expect((await read_(h, p, `/v1/expenses/${body.expense.id}`)).receipts.map((r: Loose) => r.id).sort()).toEqual([invoice, receipt].sort());
+    expect((await read_(h, p, '/v1/books-check/latest')).findings.map((f: Loose) => f.id)).not.toContain(pair.id);
+    expect((await h.store.booksCheck.getFinding(p.profileId, pair.id))?.status).toBe('APPLIED');
+
+    expect(await read(await post(h, p.as(), `/v1/books-check/findings/${pair.id}/undo`))).toEqual({ undone: true });
+    expect(await read_(h, p, `/v1/receipts/${receipt}`)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null });
+    expect(await read_(h, p, `/v1/receipts/${invoice}`)).toMatchObject({ filingStatus: 'FILED', expenseId: body.expense.id });
+  });
+
+  it('AC10: receipts no open pair names together are 422 NOT_IN_PAIR; a record changed since the check is 409 STALE; neither writes', async () => {
+    const h = harness();
+    const p = await personOn(h, 'SOLO');
+    const { invoice, receipt, pair } = await seedPair(h, p);
+    const { receiptId: unrelated } = await seedMatch(h, p);
+    const approve = (id: string, fileWith: unknown) => h.app.request(`/v1/receipts/${id}/approve`, json(approveBody({ fileWith }), p.as(idem())));
+    for (const fileWith of [[unrelated], [invoice], [receipt, receipt]]) {
+      const refused = await approve(invoice, fileWith);
+      expect(refused.status).toBe(422);
+      expect((await read(refused)).error).toMatchObject({ code: 'VALIDATION_FAILED', details: { reason: 'NOT_IN_PAIR' } });
+    }
+    expect((await approve(unrelated, [receipt])).status).toBe(422);
+    expect((await approve(invoice, [])).status).toBe(422);
+    expect((await read_(h, p, `/v1/receipts/${invoice}`)).filingStatus).toBe('TO_REVIEW');
+
+    // The receipt was read again since the check: its version moved.
+    const r = (await h.store.expenseReceipts.getById(p.profileId, receipt))!;
+    await h.store.expenseReceipts.setSuggested(p.profileId, receipt, r.version, { readerVersion: 'phone-1.1', time: { value: '10:00', source: 'ocr', confidence: 0.9 } });
+    const stale = await approve(invoice, [receipt]);
+    expect(stale.status).toBe(409);
+    expect((await read(stale)).error.code).toBe('BOOKS_CHECK_STALE');
+    expect((await h.store.booksCheck.getFinding(p.profileId, pair.id))?.status).toBe('STALE');
+    expect((await read_(h, p, `/v1/receipts/${invoice}`)).filingStatus).toBe('TO_REVIEW');
+    expect((await read_(h, p, `/v1/receipts/${receipt}`)).filingStatus).toBe('TO_REVIEW');
+    // Without fileWith, approve is as it always was.
+    expect((await h.app.request(`/v1/receipts/${invoice}/approve`, json(approveBody(), p.as(idem())))).status).toBe(201);
+  });
+
+  it('AC10: counts access is 403 PLAN_REQUIRED; with BOOKS_CHECK off fileWith is 422', async () => {
+    const h = harness();
+    const p = await personOn(h, null);
+    const read = { vendorName: 'Netlify', totalMinor: '1900', currency: 'USD', date: '2026-11-20', documentNumber: 'UESWCH-00020' };
+    const invoice = await upload(h, p, 'Invoice-UESWCH-00020.pdf', read);
+    const receipt = await upload(h, p, 'Receipt-2741-7744.pdf', read);
+    await run(h, p.as());
+    const refused = await h.app.request(`/v1/receipts/${invoice}/approve`, json(approveBody({ fileWith: [receipt] }), p.as(idem())));
+    expect(refused.status).toBe(403);
+    expect((await refused.json() as Loose).error).toMatchObject({ code: 'PLAN_REQUIRED', details: { feature: 'booksCheck' } });
+    const off = harness({ booksCheck: false });
+    const q = await personOn(off, 'SOLO');
+    const a = await upload(off, q, 'a.pdf', read);
+    const b = await upload(off, q, 'b.pdf', read);
+    expect((await off.app.request(`/v1/receipts/${a}/approve`, json(approveBody({ fileWith: [b] }), q.as(idem())))).status).toBe(422);
   });
 });

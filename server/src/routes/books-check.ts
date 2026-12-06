@@ -10,7 +10,8 @@ import { ApiError } from '../errors.js';
 import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
-import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
+import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
+import { checkRole, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
 import { idempotent } from '../idempotency.js';
@@ -49,6 +50,8 @@ export interface BooksCheckRouteOptions {
   /** Historical FX beneath the guard (`fxDaily` is the server's own table); null = no FX candidates. */
   fx: { store: FxHistoryDeps['store']; url: string; timeoutMs: number } | null;
   logger: Logger;
+  /** MUT-56: false only where no scanner runs (a subject's `hasPreview`). */
+  scanning?: boolean;
 }
 
 const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.number().int()])) as Record<Rule, z.ZodNumber>).openapi('BooksCheckCountsByRule');
@@ -89,6 +92,7 @@ const LatestSchema = z
     run: BooksCheckRunSchema.nullable().openapi({ description: 'The latest finished run; null before the first.' }),
     running: z.boolean().openapi({ description: 'A run is going now.' }),
     findings: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'Open findings, by rule; only with full access.' }),
+    subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.310.0-mut1219.' }),
   })
   .openapi('BooksCheckLatest');
 
@@ -123,6 +127,10 @@ const FixAllUndoSchema = z
   .object({ undone: z.array(z.string().uuid()), notUndone: z.array(z.object({ findingId: z.string().uuid(), reason: z.string() })) })
   .openapi('BooksCheckFixAllUndo');
 const FindingParam = z.object({ findingId: z.string().uuid() });
+const ApplyBodySchema = z
+  .object({ expenseId: z.string().uuid().optional().openapi({ description: 'MUT-1219: one of the finding’s candidates (SUGGESTED R5).' }) })
+  .strict()
+  .openapi('BooksCheckApplyRequest');
 const planRequired = { 403: { description: 'PLAN_REQUIRED {feature: booksCheck, nextPlan} on a free or trial plan; ROLE_NOT_PERMITTED for a firm’s submitter; READ_ONLY_PROFILE for an accountant', content: { 'application/json': { schema: ErrorEnvelopeSchema } } } } as const;
 
 const forbidden = { 403: { description: 'ROLE_NOT_PERMITTED for a firm’s submitter', content: { 'application/json': { schema: z.object({ error: z.object({ code: z.string(), message: z.string() }) }) } } } } as const;
@@ -146,11 +154,28 @@ export function zeroCounts(): Record<Rule, number> {
   return Object.fromEntries(RULES.map((r) => [r, 0])) as Record<Rule, number>;
 }
 
-/** What a receipt shows of the latest report (MUT-1053/1054 read it): the finding with full access, its rule alone with counts. */
-export function receiptChecksOf(findings: readonly BooksCheckFindingRecord[], receiptId: string, access: 'full' | 'counts'): Array<z.infer<typeof ReceiptCheckSchema>> {
+/**
+ * What a receipt shows of the latest report (MUT-1053/1054 read it): the finding with full access, its rule alone with
+ * counts. MUT-1219: with full access also every receipt it names, this receipt's role, and the other side's subjects
+ * (`subjects`: loaded once for the whole page).
+ */
+export function receiptChecksOf(findings: readonly BooksCheckFindingRecord[], receiptId: string, access: 'full' | 'counts', subjects: Subjects = { receipts: {}, expenses: {} }): Array<z.infer<typeof ReceiptCheckSchema>> {
   return findings
     .filter((f) => f.refs.receiptIds.includes(receiptId))
-    .map((f) => (access === 'full' ? { rule: f.rule, findingId: f.id, confidence: f.confidence, action: f.action, candidates: f.refs.candidates } : { rule: f.rule }));
+    .map((f) =>
+      access === 'full'
+        ? {
+            rule: f.rule,
+            findingId: f.id,
+            confidence: f.confidence,
+            action: f.action,
+            candidates: f.refs.candidates,
+            receiptIds: f.refs.receiptIds,
+            role: checkRole(f, receiptId, subjects.receipts[receiptId]?.kind ?? null),
+            subjects: subjectsOfFinding(subjects, f, receiptId),
+          }
+        : { rule: f.rule },
+    );
 }
 
 export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOptions): OpenAPIHono<AppEnv> {
@@ -209,6 +234,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     async (c) => {
       const { organization, access } = await accessOf(c);
       const [latest, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
+      const subjects = access === 'full' && latest ? await loadSubjects(store, organization.id, latest.findings, options.scanning !== false) : null;
       return c.json(
         {
           access,
@@ -216,6 +242,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
           run: latest ? serializeRun(latest.run) : null,
           running: newest?.status === 'RUNNING',
           ...(access === 'full' ? { findings: (latest?.findings ?? []).map(serializeFinding) } : {}),
+          ...(subjects ? { subjects } : {}),
         },
         200,
       );
@@ -285,17 +312,20 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       responses: { 200: { description: 'Done', content: { 'application/json': { schema } } }, ...planRequired, ...conflictResponse, ...notFoundResponse, ...validationResponse, ...errorResponses },
     });
 
+  const applyRoute = fixRoute(
+    '/v1/books-check/findings/{findingId}/apply',
+    'Apply one finding’s fix (MUT-1094)',
+    'Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). ' +
+      'MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219.',
+    FindingParam,
+    AppliedSchema,
+    'books-check.apply',
+  );
   app.openapi(
-    fixRoute(
-      '/v1/books-check/findings/{findingId}/apply',
-      'Apply one finding’s fix (MUT-1094)',
-      'Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE).',
-      FindingParam,
-      AppliedSchema,
-      'books-check.apply',
-    ),
+    { ...applyRoute, request: { ...applyRoute.request, body: { required: false, content: { 'application/json': { schema: ApplyBodySchema } } } } },
     async (c) => {
-      const applied = await applyFinding(await writerOf(c), c.req.valid('param').findingId);
+      const body = (c.req.header('content-type')?.includes('application/json') ? c.req.valid('json') : undefined) as z.infer<typeof ApplyBodySchema> | undefined;
+      const applied = await applyFinding(await writerOf(c), c.req.valid('param').findingId, body?.expenseId ? { expenseId: body.expenseId } : undefined);
       return c.json({ finding: serializeFinding(applied.finding), affected: applied.affected }, 200);
     },
   );
