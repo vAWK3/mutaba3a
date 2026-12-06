@@ -8821,6 +8821,21 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 2. **Document kind is read, not stored.** `kind`/R2 `role` come from the file name and the printed document number (receipt words win: an invoice-receipt is the payment's proof); unknown is null / `document`. No column, no reader change.
 3. **A chosen candidate stays inside books check.** `apply {expenseId}` accepts a SUGGESTED R5's stored candidate only, so Undo (the `unfile` step names the expense) and the audit row are unchanged; EXACT accepts only its own expense.
 4. **Approve files a pair in one transaction.** `fileWith` must name exactly the other documents of an open R2 with no target (no partial pair is ever APPLIED). A separate store method (`fileAsExpenseWithPair`) does approve, the filings and the finding's APPLIED mark in one transaction, locking the receipts in id order; the finding's inverse unfiles only the others, so the approve stays the person's own, undone as any approve (plan D7: the books check never approves).
+
+
+## ADR-432 Amendment 2: Sure Without a Vendor, and One Document Filed Onto Several Payments (MUT-1306, 2026-12-06)
+
+**Status:** Accepted (MUT-1306 and Basel's comment 15829; builder's technical choices within them). Overrides decision 3's "the same vendor" and plan D3's "blank vendor → SUGGESTED", and plan D4's "R1 … EXACT always".
+
+**Context.** On Basel's real books no finding was EXACT, so Fix all would do nothing. Each of profile A's four exact-amount R5 matches had one candidate, a printed date, the same currency and the same day, and no other receipt wanting it; what held them was the vendor. In three the vendor could not be compared (the receipt's read vendor blank, or the expense typed with none, so the score is unknown), in one the read vendor and the expense's vendor differ. Separately, R1 proposed deleting 8 of 9 filings of one statement PDF that Basel had filed on purpose onto each monthly payment it covers.
+
+**Decision.**
+1. **EXACT without a vendor.** Still always: one candidate in the window (any kind), a printed date, and no other receipt wanting that expense. Then either the existing path (vendor equal, amount equal or a recorded conversion leg or the notes' original amount), or, when there is no vendor to compare on one side or both: the amount equal in the same currency (`exact`, not `conversion` or `notes`), at most 1 day apart (`UNKNOWN_VENDOR_MAX_DAYS`), and no expense that already has its receipt carrying that amount and currency in the window (it may be a second photo of that receipt).
+2. **Kept as they were.** Two same-amount candidates are never EXACT; slips and FX never are; a vendor read on both sides that differs (score below 0.9) stays SUGGESTED; no printed date stays SUGGESTED; R6 and R7 are always SUGGESTED.
+3. **R1: one document proving several payments is not a copy.** Receipts of one hash that are all FILED, each onto a different expense or bill, raise nothing. In a group whose FILED receipts are on different targets, all of them are kept and only the To-review ones are copies (EXACT, as before). The same file twice on one expense is still a SUGGESTED copy; a FILED receipt with no expense or bill counts as not apart.
+4. `ENGINE_VERSION` 2. API 1.311.0-mut1306 (no shape change; the candidate's description says the new rule).
+
+**Consequences.** On the read-only rerun of 2026-12-06, profile A has 3 EXACT R5 (each checked by hand) and no R1; the other four profiles have no R5 candidates. Fixtures: `__fixtures__/exact-unknown-vendor.ts` (positive cases and the statement); the hostile set gains six unknown-vendor cases that must stay SUGGESTED, and its old same-day blank-vendor case moves to the positive fixtures (the hostile one is now two days apart).
 ## ADR-449: A Shop's Order Email Is Read by That Shop's Rules, Only From Its Verified Domain; the Charged Total, the Email's Date (MUT-1074, epic MUT-1067)
 **Status:** Accepted (2026-12-06, Basel approved the brief `.claude/designs/mut-1074-shop-order-emails.md`). Extends ADR-390.
 1. Shop rules run on mail whose original sender domain is the shop's (`classify.shopOf`) and that passed the sender checks of ADR-390; the same words from another domain read nothing.
@@ -8830,3 +8845,10 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
 6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
 
+
+## ADR-451: More Shops by the Same Tables; a Shop With No Real Sample Reads Nothing (MUT-1307, epic MUT-1067; extends ADR-449)
+**Status:** Accepted (2026-12-06, builder, technical).
+1. Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (`ecom.gov.il`) are shops with tables; AliExpress, Next and ASOS stay known sender domains with no table until a real email exists (their mail files as today).
+2. A table may state a default currency for a shop that sells in one; a marker beside the amount (before or after) wins.
+3. Microsoft's invoice mail carries an amount and no attachment, so it is read from the body; Kiwi's booking and refund mails carry a PDF, so the attachment path files them and no table exists.
+4. An order still awaiting payment is not a purchase (Basel, 2026-12-06): kind `awaiting_payment`, `NOT_A_PURCHASE`; the payment-confirmed email files. A table may state the order date (`date`), used instead of the email's date when the mail comes after the order (Alibaba).

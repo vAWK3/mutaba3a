@@ -5412,7 +5412,7 @@ export const BooksCheckActionSchema = z
   .openapi('BooksCheckAction');
 export const BooksCheckCandidateSchema = z
   .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
-  .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT.' });
+  .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.311.0-mut1306).' });
 
 const subjectMinor = z.string().regex(/^\d{1,18}$/).openapi({ description: 'Minor units, digits only.' });
 
@@ -5451,7 +5451,7 @@ export const BooksCheckExpenseSubjectSchema = z
 
 export const BooksCheckSubjectsSchema = z
   .object({ receipts: z.record(z.string().uuid(), BooksCheckReceiptSubjectSchema), expenses: z.record(z.string().uuid(), BooksCheckExpenseSubjectSchema) })
-  .openapi('BooksCheckSubjects', { description: 'MUT-1219: the records the findings name, by id, each once. A record deleted since the check is absent; its finding stays (show it as changed). Since 1.307.0-mut1219.' });
+  .openapi('BooksCheckSubjects', { description: 'MUT-1219: the records the findings name, by id, each once. A record deleted since the check is absent; its finding stays (show it as changed). Since 1.310.0-mut1219.' });
 
 /** What a receipt carries of the latest report: the full finding with full access, the rule alone with counts access. */
 export const ReceiptCheckSchema = z
@@ -5461,11 +5461,11 @@ export const ReceiptCheckSchema = z
     confidence: z.enum(['EXACT', 'SUGGESTED']).optional(),
     action: BooksCheckActionSchema.optional(),
     candidates: z.array(BooksCheckCandidateSchema).optional(),
-    receiptIds: z.array(z.string().uuid()).optional().openapi({ description: 'MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.307.0-mut1219.' }),
+    receiptIds: z.array(z.string().uuid()).optional().openapi({ description: 'MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.310.0-mut1219.' }),
     role: z.enum(['copy', 'original', 'invoice', 'receipt', 'document']).nullable().optional().openapi({
-      description: "MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.307.0-mut1219.",
+      description: "MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.310.0-mut1219.",
     }),
-    subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: the other side: the candidates, the expenses and the other receipts of the finding (never this receipt). Full access only. Since 1.307.0-mut1219.' }),
+    subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: the other side: the candidates, the expenses and the other receipts of the finding (never this receipt). Full access only. Since 1.310.0-mut1219.' }),
   })
   .openapi('ReceiptCheck', { description: 'MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only.' });
 
@@ -5699,7 +5699,7 @@ export const ApproveReceiptRequestSchema = CreateExpenseRequestSchema.extend({
     .openapi({
       description:
         "MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). " +
-        '422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.307.0-mut1219.',
+        '422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.310.0-mut1219.',
     }),
 })
   .strict()
@@ -5710,7 +5710,7 @@ export const ApproveReceiptResponseSchema = z
     expense: ExpenseSchema,
     receipt: ExpenseReceiptSchema,
     firstEmailApproval: z.boolean().openapi({ description: 'MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141.' }),
-    filedWith: z.array(ExpenseReceiptSchema).optional().openapi({ description: 'MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.307.0-mut1219.' }),
+    filedWith: z.array(ExpenseReceiptSchema).optional().openapi({ description: 'MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.310.0-mut1219.' }),
   })
   .openapi('ApproveReceiptResponse');
 

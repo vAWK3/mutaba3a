@@ -94,7 +94,7 @@ const LatestSchema = z
     running: z.boolean().openapi({ description: 'A run is going now.' }),
     findings: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'Open findings, by rule; only with full access.' }),
     dismissed: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.312.0-mut1062.' }),
-    subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.307.0-mut1219.' }),
+    subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.310.0-mut1219.' }),
   })
   .openapi('BooksCheckLatest');
 
@@ -319,7 +319,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     '/v1/books-check/findings/{findingId}/apply',
     'Apply one finding’s fix (MUT-1094)',
     'Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). ' +
-      'MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.307.0-mut1219.',
+      'MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219.',
     FindingParam,
     AppliedSchema,
     'books-check.apply',

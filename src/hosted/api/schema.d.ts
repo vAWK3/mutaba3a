@@ -13416,7 +13416,7 @@ export interface paths {
         put?: never;
         /**
          * Apply one finding’s fix (MUT-1094)
-         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.307.0-mut1219. Since 1.288.0-mut1094.
+         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. Since 1.288.0-mut1094.
          */
         post: {
             parameters: {
@@ -50455,7 +50455,7 @@ export interface components {
         BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
         /** @enum {string} */
         BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE";
-        /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. */
+        /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.311.0-mut1306). */
         BooksCheckCandidate: {
             /** Format: uuid */
             expenseId: string;
@@ -50463,7 +50463,7 @@ export interface components {
             /** @enum {string} */
             amountMatch: "exact" | "conversion" | "notes" | "slip" | "fx";
         };
-        /** @description MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.307.0-mut1219. */
+        /** @description MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.310.0-mut1219. */
         BooksCheckSubjects: {
             receipts: {
                 [key: string]: components["schemas"]["BooksCheckReceiptSubject"];
@@ -54721,10 +54721,10 @@ export interface components {
             confidence?: "EXACT" | "SUGGESTED";
             action?: components["schemas"]["BooksCheckAction"];
             candidates?: components["schemas"]["BooksCheckCandidate"][];
-            /** @description MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.307.0-mut1219. */
+            /** @description MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.310.0-mut1219. */
             receiptIds?: string[];
             /**
-             * @description MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.307.0-mut1219.
+             * @description MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.310.0-mut1219.
              * @enum {string|null}
              */
             role?: "copy" | "original" | "invoice" | "receipt" | "document" | null;
@@ -54767,7 +54767,7 @@ export interface components {
             receipt: components["schemas"]["ExpenseReceipt"];
             /** @description MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141. */
             firstEmailApproval: boolean;
-            /** @description MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.307.0-mut1219. */
+            /** @description MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.310.0-mut1219. */
             filedWith?: components["schemas"]["ExpenseReceipt"][];
         };
         ApproveReceiptRequest: {
@@ -54809,7 +54809,7 @@ export interface components {
              */
             occurredTime?: string | null;
             suggested?: components["schemas"]["ReceiptSuggestion"] & unknown;
-            /** @description MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). 422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.307.0-mut1219. */
+            /** @description MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). 422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.310.0-mut1219. */
             fileWith?: string[];
         };
         /** @description The expense with its READY receipts (the filed one among them), and the filed receipt */
