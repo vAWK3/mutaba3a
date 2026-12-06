@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Invoice inbox: a per-person OFF switch that wins while INVOICE_INBOX_FOR_ALL is on (MUT-1339, epic MUT-1294, ADR-466), server + operator console
+**Why:** Basel opens the inbox to everyone at the next release and still wants to switch one person off in the operator panel.
+- New closed-set feature `invoice_inbox_off` (no migration). Held: `/v1/me` drops `invoice_inbox` and `invoice_copies`; `/v1/income-invoices*` and `/v1/invoice-copies*` answer 404 (grant or for-all); email intake refuses the denied owner's mail like an unknown address (550 at the Worker). Items stay stored; removing it restores everything.
+- Operator › account › Features gets one switch (ar/en/he).
+- Code: `features.ts`, `income-invoices/gate.ts` (`invoiceInboxDenied`), `routes/{income-invoices,invoice-copies,me}.ts`, `email/inbound/invoice-copies.ts`, `OperatorFeaturesSection` text in `i18n/{ar,en,he}.json`.
+- Tests: `routes-income-invoices.test.ts` (+4), `routes-invoice-copies.test.ts` (+1), `routes-invoice-copies-inbound.test.ts` (+1), feature-list pins. QA: `qa/features/portal/operator.yaml` `invoice-inbox-off`. No API version bump (no contract change).
+
 ## 2026-12-07 — Receipts page styles back on tokens, dir site classified (MUT-1341), portal
 **Why:** the MUT-1333/1334 merges left `brand.test.ts` (5) and `direction.test.ts` (1) red on mac-main.
 - `hosted.css`: the filter row's 2px and the list's 120px bottom padding use space tokens, the date popover shadow is `--shadow-3` (the old `--shadow-md` token never existed, so it used its literal fallback; now a touch softer), the date chip Done button and the checked select box use `--accent-solid` (7:1 with `--on-accent`; a slightly darker purple), the unchecked select box's text is `--text`.

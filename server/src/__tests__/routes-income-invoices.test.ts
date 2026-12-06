@@ -448,6 +448,51 @@ describe('the operator’s invoice_inbox grant (MUT-1294)', () => {
     expect((await get(t, on, '/v1/income-invoices')).status).toBe(200);
   });
 
+  describe('the operator’s invoice_inbox_off deny (MUT-1339)', () => {
+    const deny = (t: Harness, who: Person) => t.h.store.features.grant({ userId: who.userId, feature: 'invoice_inbox_off', grantedBy: 'test', at: t.h.now(), audit: [] });
+    const allow = (t: Harness, who: Person) => t.h.store.features.revoke({ userId: who.userId, feature: 'invoice_inbox_off', at: t.h.now(), audit: [] });
+
+    it('is a feature the operator can set', () => {
+      expect(isFeature('invoice_inbox_off')).toBe(true);
+    });
+
+    it('with INVOICE_INBOX_FOR_ALL, a denied person gets 404 and no invoice_inbox in /v1/me; removing the deny restores both; others are unaffected', async () => {
+      const t = harness({ forAll: true });
+      const { owner, on } = await owned(t.h);
+      const other = await owned(t.h);
+      await deny(t, owner);
+      expect((await get(t, on, '/v1/income-invoices')).status).toBe(404);
+      expect((await get(t, on, '/v1/income-invoices/counts')).status).toBe(404);
+      const named = await features(t, owner);
+      expect(named).not.toContain('invoice_inbox');
+      expect(named).not.toContain('invoice_copies');
+      expect(named).not.toContain('invoice_inbox_off');
+      expect((await get(t, other.on, '/v1/income-invoices')).status).toBe(200);
+      expect(await features(t, other.owner)).toContain('invoice_inbox');
+      await allow(t, owner);
+      expect((await get(t, on, '/v1/income-invoices')).status).toBe(200);
+      expect(await features(t, owner)).toContain('invoice_inbox');
+    });
+
+    it('wins over the invoice_inbox grant too', async () => {
+      const t = harness({ forAll: false });
+      const { owner, on } = await owned(t.h);
+      await grant(t, owner);
+      await deny(t, owner);
+      expect((await get(t, on, '/v1/income-invoices')).status).toBe(404);
+      expect(await features(t, owner)).not.toContain('invoice_inbox');
+    });
+
+    it('keeps stored items: they are there again when the deny is removed', async () => {
+      const t = harness({ forAll: true });
+      const { owner, on } = await owned(t.h);
+      const before = await read(await get(t, on, '/v1/income-invoices'));
+      await deny(t, owner);
+      await allow(t, owner);
+      expect(await read(await get(t, on, '/v1/income-invoices'))).toEqual(before);
+    });
+  });
+
   it('a grant does nothing while INVOICE_INBOX is off', async () => {
     const t = harness({ inbox: false });
     const { owner, on } = await owned(t.h);

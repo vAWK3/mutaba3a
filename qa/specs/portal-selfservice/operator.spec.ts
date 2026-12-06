@@ -528,6 +528,31 @@ test('Turn Connect Claude on for a person, then off with a confirm', { tag: '@po
   });
 });
 
+test('Switch one person\'s invoice inbox off, then back on', { tag: '@portal-selfservice.operator.invoice-inbox-off' }, async ({ page, step }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const person = await targetWithId('inboxoff');
+  const flag = () => page.getByRole('region', { name: 'Features' }).getByRole('switch', { name: /Invoice inbox off/ });
+  await step('Open their account: Features lists Invoice inbox off, off', async () => {
+    await openAccount(page, person.email);
+    await expect(flag()).toHaveAttribute('aria-checked', 'false');
+  });
+  await step('Turn it on, confirming with the passkey: it reads on, and the CLI lists them as a holder', async () => {
+    await flag().click();
+    await expect(flag()).toHaveAttribute('aria-checked', 'true');
+    expect(await featureHolders('invoice_inbox_off')).toContain(person.id);
+  });
+  await step('Turn it off: it asks first; confirm, and it reads off', async () => {
+    await flag().click();
+    await expect.poll(() => confirmText(page)).toContain(`${person.email} gets the invoice inbox back.`);
+    await expectNoHorizontalOverflow(page, 'the invoice inbox off confirm at 375 px');
+    await page.getByRole('button', { name: 'Turn off' }).click();
+    await expect(flag()).toHaveAttribute('aria-checked', 'false');
+    expect(await featureHolders('invoice_inbox_off')).not.toContain(person.id);
+  });
+});
+
 test('Approve a person to create client accounts, set a daily limit, then withdraw', { tag: '@portal-selfservice.operator.accountant-approval' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await chooseLanguage(page, 'en');

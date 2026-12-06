@@ -39,6 +39,17 @@ export function invoiceInboxProfileOf(c: Context<AppEnv>, write: boolean): Organ
 }
 
 /**
+ * MUT-1339 (override on ADR-448 decision 29): with the inbox open to everyone, a person the operator switched off
+ * (`invoice_inbox_off`) gets 404, as if the routes were not mounted. Read on every request, never cached.
+ */
+export function invoiceInboxDenied(store: LedgerStore): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    if (await hasFeature(store, sessionAuth(c).user.id, 'invoice_inbox_off')) throw new ApiError('NOT_FOUND', 'Not found');
+    await next();
+  };
+}
+
+/**
  * MUT-1294 (ADR-448 decision 29), lifted by MUT-1297 so the inbox and its copies address share one rule: while the inbox
  * is not for everyone, a person without the operator's `invoice_inbox` grant gets 404, as if the routes were not
  * mounted. Read on every request, never cached, so a revoke closes it on the next one (MUT-433 D6).

@@ -260,7 +260,10 @@ export async function buildMe(
   // MUT-1294 (ADR-448 decision 29): the grant alone never names it; it opens the inbox where the switch is 'granted'.
   const inboxGranted = features.includes('invoice_inbox');
   if (inboxGranted) features.splice(features.indexOf('invoice_inbox'), 1);
-  const inboxOpen = invoiceInbox === 'all' || (invoiceInbox === 'granted' && inboxGranted);
+  // MUT-1339: the operator's deny wins over the switch for everyone; never named to clients.
+  const inboxDenied = features.includes('invoice_inbox_off');
+  if (inboxDenied) features.splice(features.indexOf('invoice_inbox_off'), 1);
+  const inboxOpen = !inboxDenied && (invoiceInbox === 'all' || (invoiceInbox === 'granted' && inboxGranted));
   if (inboxOpen && loaded.some(({ organization, membership }) => invoiceInboxKindAllowed(organization) && ownsProfile(organization, user.id, membership.role))) {
     features.push('invoice_inbox');
     // MUT-1297 (ADR-458): the copies address opens wherever the inbox does.

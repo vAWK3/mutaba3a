@@ -68,6 +68,20 @@ describe('the switches (ADR-458 decision 8)', () => {
   });
 });
 
+describe('the operator’s invoice_inbox_off deny (MUT-1339)', () => {
+  it('with INVOICE_INBOX_FOR_ALL, a denied person gets 404 on the copies routes and no invoice_copies in /v1/me; removing the deny restores them', async () => {
+    const h = harness({ forAll: true });
+    const { owner, on } = await owned(h);
+    expect((await get(h, on)).status).toBe(200);
+    await h.store.features.grant({ userId: owner.userId, feature: 'invoice_inbox_off', grantedBy: 'test', at: h.now(), audit: [] });
+    expect((await get(h, on)).status).toBe(404);
+    expect(await features(h, owner)).not.toContain('invoice_copies');
+    await h.store.features.revoke({ userId: owner.userId, feature: 'invoice_inbox_off', at: h.now(), audit: [] });
+    expect((await get(h, on)).status).toBe(200);
+    expect(await features(h, owner)).toContain('invoice_copies');
+  });
+});
+
 describe('the address (ADR-458 decisions 1, 13, 14)', () => {
   it('the first read by a writer makes it, on, audited once; a second read and a co-owner see the same one', async () => {
     const h = harness();

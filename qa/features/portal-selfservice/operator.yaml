@@ -273,6 +273,20 @@ features:
       - Turning it on needs no confirm beyond the passkey, and the switch reads on
       - The CLI's holders of agent_access include the person
       - Turning it off says they lose Claude access and asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
+  - id: invoice-inbox-off
+    title: Switch one person's invoice inbox off, then back on
+    tickets: [MUT-1339]
+    paths:
+      - src/hosted/pages/operator/OperatorFeaturesSection.tsx
+      - server/src/income-invoices/gate.ts
+      - server/src/routes/me.ts
+    steps:
+      - On a 375 px phone, open their account; the Features group lists Invoice inbox off, off
+      - Turn it on (confirming with the passkey)
+      - Turn it off and confirm
+    expect:
+      - The switch reads on and the CLI's holders of invoice_inbox_off include the person
+      - Turning it off asks first, with no sideways scroll; after confirming the switch reads off and they are no longer a holder
   - id: accountant-approval
     title: Approve a person to create client accounts, set a daily limit, then withdraw
     tickets: [MUT-764]
