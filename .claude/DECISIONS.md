@@ -7077,7 +7077,7 @@ after it, but an unlearned one still wins). Basel landed it as is; the rest is M
 7. TOTP secrets are sealed with AES-256-GCM under `TWO_FACTOR_SEAL_KEY` (own key on production and staging); recovery codes are keyed digests from the same secret, so rotating the session pepper doesn't void them.
 8. Authentication events are `auth_event` stdout lines (never a code, token, password or unknown address) copied by a pinned sink into a Cloud Logging bucket kept 365 days (Google-managed AES-256 at rest); locking the bucket is an operator step after a month.
 
-**Consequences.** Old phone builds show the server's message for a two-step sign-in until the phone half ships (then the minimum build rises). Support load from lost factors is covered by recovery codes and the audited operator reset (`two-factor-reset`, plus `rotate --lock` for a suspected takeover).
+**Consequences.** Old phone builds show the server's message for a two-step sign-in until the phone half ships (then the minimum build rises). **Amended 2026-12-06 (MUT-850):** the floor is 27, the first build with the phone half; sign-in stays a public route below the floor, but a sign-in there that would answer 403 `TWO_FACTOR_REQUIRED` answers 426 `APP_UPDATE_REQUIRED` instead (`requireMinimumBuild`), so an old build shows its update screen. Support load from lost factors is covered by recovery codes and the audited operator reset (`two-factor-reset`, plus `rotate --lock` for a suspected takeover).
 
 ---
 

@@ -21,6 +21,13 @@
 - QA: `web.legal.privacy-ai-reading`, `web.legal.privacy-data-location`, `portal.receipts.ai-agreement` specs and features updated.
 **Files:** `server/src/receipts/ai/{claude-messages,anthropic-claude,provider,vertex-claude,model,consent}.ts`, `server/src/{config,index,app}.ts`, `server/src/consent/catalog.json`, tests under `server/src/{receipts/ai,consent,__tests__}/`, `scripts/__tests__/consent-catalog.test.ts`, `src/lib/i18n/translations/{en,ar}/landing.json`, `src/hosted/i18n/{ar,en,he}.json`, `docs/legal/drafts/privacy-policy-2026-11-25.{en,ar}.json`, `server/infrastructure/terraform/{receipt_ai,main,variables}.tf` + tests, `qa/`.
 
+## 2026-12-06 — Phone floor at the first build with two-step sign-in (MUT-850, MUT-710) — TESTED
+**Why:** builds before 0.3.0+27 can't finish a second step; MUT-710's last code item before the pen test.
+- `requireMinimumBuild` (`server/src/auth/minimum-build.ts`): public sign-in routes stay reachable below the floor, but a response of 403 `TWO_FACTOR_REQUIRED` there becomes 426 `APP_UPDATE_REQUIRED` (every build that sends `X-App-Platform`, Android 0.1.11+ and iOS 8+, shows its update screen on a 426 from any call). The challenge is still created first, so an emailed code may arrive and expire unused.
+- `production.tfvars` (git-ignored): `ios_min_build` and `android_min_build` 8/12 → 27. Ships with the next server release, `ALLOW_MIN_BUILD_CHANGE=IOS_MIN_BUILD,ANDROID_MIN_BUILD` (before-release.md, Stage 3).
+- OpenAPI description of the floor updated; DECISIONS ADR-274 consequences amended.
+- Tests: `routes-two-factor-sign-in.test.ts` (+3: 426 below the floor, the challenge at the floor and with no platform, a person without two-step still signs in).
+
 ## 2026-12-06 — Pre-pen-test hardening: dependency advisories, API headers, website CSP (MUT-710 gap 5, MUT-545, MUT-552 WX-4) — TESTED
 **Why:** Basel is booking the SHAAM penetration test (MUT-710); known advisories and missing headers would be its first findings.
 - Dependencies (production trees now `npm audit --omit=dev` clean): server `hono` 4.13.13→4.13.18, `@hono/node-server` 2.1.4→2.1.7 (backslash path parsing), `zod` 4.6.5→4.6.7 (oversized collections), override `fast-xml-parser` 5.12.1 (mailauth 8.2.0 pins 5.12.0), lockfile `cross-spawn`; root override `dompurify` 3.5.0 (posthog-js; SAFE_FOR_TEMPLATES bypass), lockfile `seroval` 1.6.12, `zod` 4.6.7. Versions picked at least two weeks old.

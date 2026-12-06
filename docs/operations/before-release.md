@@ -411,7 +411,7 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
   - The portal screens that turn two-step sign-in on. They are built on main but not in `web-v0.4.0`, so the next web release carries them.
   - The phone build that turns it on, live in both stores. The Flutter checkout has it; confirm that build is live.
   - Every person who issues (sader@, review@) has turned two-step sign-in on. Otherwise they get 403 `TWO_FACTOR_SETUP_REQUIRED`. `npm run two-factor:coverage -- --url "$URL"` (MUT-1151) lists every owner of an issuing profile who still has it off; it must print nobody.
-  - The phone floor at the first build with two-step sign-in, 0.3.0+27 (MUT-850): released with `ALLOW_MIN_BUILD_CHANGE=IOS_MIN_BUILD,ANDROID_MIN_BUILD` once 0.3.0 or later is live in both stores.
+  - The phone floor at the first build with two-step sign-in, 0.3.0+27 (MUT-850): **set** in `production.tfvars` on 2026-12-06 (`ios_min_build = 27`, `android_min_build = 27`; 0.3.0 is 100% in both stores). The gate is already on in production, so this is the remaining step: the next `make release server` needs `ALLOW_MIN_BUILD_CHANGE=IOS_MIN_BUILD,ANDROID_MIN_BUILD`. From then on a build below 27 that signs in to an account with two-step on gets 426 (the update screen) instead of a 403 it can't read. If it locks out more phones than expected (watch the `APP_UPDATE_REQUIRED` warn lines), use the kill switch in DEPLOYMENT.md "Undo a bad floor".
   - MUT-835 (a Malafat-only issuer can link with two-step sign-in on) and MUT-854 (the phone hides the password field for them).
 - **Operator steps:** none besides the checks above (see the MUT-710 item, point 2).
 - **tfvars:** `two_factor_issuing_gate_enabled = true`.
