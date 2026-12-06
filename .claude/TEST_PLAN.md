@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Drawer field names and the several-entries read (MUT-895, MUT-1032, 2026-12-06)
+
+- `src/hosted/__tests__/a11yNames.ts` `unnamedControls(root)`: every reachable input, select and textarea under `root` with an empty accessible name (`dom-accessibility-api`). Use it in any new drawer's test: `expect(unnamedControls()).toEqual([])`, then find fields with `getByLabelText`.
+- Covered: Expense (create), Income (received), Record payment, Record payment for several entries, Exchange drawers; `SearchInput` (named, clear button named); the receipts section is a named group (`ReceiptPickButton`, `ReceiptUploader`).
+- MUT-1032: `SettleClientDrawer.test.tsx` pages a 250-entry list in pages of 200 (cursor = next offset) and checks both reads, the order by due date and that the oldest entry from the second page is listed.
+- Release-QA: specs use `getByLabel` for drawer fields; `qa/specs` has no `getByPlaceholder`.
+
+---
+
 ## Website prerender and real 404 (MUT-691, 2026-12-02, written, not run)
 
 Built under a disk hold: only `npm run seo:test` ran. Needs `npm ci`, then through heavy: `npm run lint`, `npm run typecheck`, `npx vitest run scripts/__tests__/prerender-guard.test.ts scripts/__tests__/check-bundles.test.ts scripts/__tests__/vite-config.test.ts scripts/__tests__/i18n-keys.test.ts src/pages/landing src/lib/i18n --maxWorkers=3`, `npm run build:web`, `npx tsx scripts/check-bundles.ts --dist dist-web`.

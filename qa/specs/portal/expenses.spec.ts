@@ -111,7 +111,7 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   await step('Add a title, a vendor and Client 1, then save', async () => {
     await drawer.getByLabel('Title').fill('Printer paper');
     await drawer.getByLabel('Vendor').fill('Office Depot');
-    await drawer.getByPlaceholder('Search for a client').fill('Client 1');
+    await drawer.getByLabel('Client', { exact: true }).fill('Client 1');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
@@ -140,7 +140,7 @@ test('Record an expense: the drawer says what is missing, a currency’s own dec
   });
 
   const pickClient1AndAddMatter = async (name: string) => {
-    await drawer.getByPlaceholder('Search for a client').fill('Client 1');
+    await drawer.getByLabel('Client', { exact: true }).fill('Client 1');
     await drawer.getByRole('listbox').getByRole('option', { name: 'Client 1', exact: true }).click();
     await drawer.getByLabel('Matter').fill(name);
     await drawer.getByRole('option', { name: new RegExp(`Add matter.*${name}`) }).click();

@@ -1,5 +1,6 @@
 {
   "common": {
+    "clearSearch": "مسح البحث",
     "search": "بحث...",
     "save": "حفظ",
     "cancel": "إلغاء",
@@ -883,7 +884,6 @@
       "failed": "تعذّر الحفظ. حاول مجدداً.",
       "nothingOwed": "لا شيء مستحق على هذا العميل",
       "newTag": "جديد",
-      "capped": "نعرض أقدم 200",
       "applyTitle": "تخصيص مبلغ مستلم",
       "applyButton": "تخصيص",
       "apply": "تخصيص {amount}",
