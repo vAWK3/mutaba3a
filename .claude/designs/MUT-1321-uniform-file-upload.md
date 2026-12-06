@@ -1,6 +1,6 @@
 # MUT-1321: Send the unified-structure files (INI and BKM) to the Tax Authority through the SHAAM file-upload API
 
-Status: **Brief approved by Basel 2026-12-06; wireframes `.claude/designs/mut-1321-uniform-file-upload-wireframe.html` awaiting his pick (A one card, recommended, or B own card)** · Epic MUT-566 · Highest priority, next after the current release · ADR number reserved at build (next free)
+Status: **Brief approved by Basel 2026-12-06; wireframes `.claude/designs/mut-1321-uniform-file-upload-wireframe.html` picked: A, one card (2026-12-06)** · Epic MUT-566 · Highest priority, next after the current release · ADR number reserved at build (next free)
 
 ## Problem
 
