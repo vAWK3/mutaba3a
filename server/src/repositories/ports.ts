@@ -9286,7 +9286,7 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    * review, `source` EMAIL, untouched by a person (version 1, `edited` null): DISCARDED with `discardReason` DUPLICATE
    * and `duplicateOf`. False when nothing was written. The scan stays counted.
    */
-  closeAsDuplicate(id: string, duplicateOf: string, at: Date, purgeAfter: Date): Promise<boolean>;
+  closeAsDuplicate(id: string, duplicateOf: string | null, at: Date, purgeAfter: Date): Promise<boolean>;
   /** Creates one PENDING_UPLOAD item per file, in one write. */
   startUploads(input: StartIncomeInvoiceUploadsInput): Promise<IncomeInvoiceRecord[]>;
   /**

@@ -42,11 +42,13 @@ const PAGES: Record<string, string[]> = { tax: TAX_INVOICE };
 const PDF = (tag: string) => Buffer.from(`%PDF-1.4\n% invoice ${tag}\n${'%'.padEnd(3_000, ' ')}\n%%EOF`);
 
 class FakeOcr implements OcrClient {
+  readonly hold = new Map<string, Promise<void>>();
   reads = 0;
   async read(input: OcrReadInput): Promise<OcrResult> {
     this.reads += 1;
     const bytes = input.body instanceof Uint8Array ? input.body : new Uint8Array(await new Response(input.body).arrayBuffer());
     const tag = /invoice (\S+)/.exec(new TextDecoder().decode(bytes))?.[1] ?? '';
+    await this.hold.get(tag);
     return { engine: 'test', lines: receipt(PAGES[tag.replace(/-.*$/, '')] ?? ['?']), pages: 1 };
   }
 }
@@ -253,6 +255,46 @@ describe('duplicates (decision 6, first two layers)', () => {
     await devInbound(s.h, eml({ files: ['tax'], messageId: null }), address!);
     expect(await read(await devInbound(s.h, eml({ files: ['tax2'], messageId: null }), address!))).toMatchObject({ outcome: 'filed' });
     expect(await items(s, profileId)).toHaveLength(2);
+  });
+});
+
+describe('the same number twice (decision 6, third layer)', () => {
+  it('a later emailed copy with the same number is closed as a duplicate of the earlier item; the scan stays counted', async () => {
+    const s = setup();
+    const { owner, profileId, on, address } = await owned(s.h);
+    await devInbound(s.h, eml({ files: ['tax'] }), address!);
+    await s.idle();
+    s.h.setNow(new Date(s.h.now().getTime() + 60_000));
+    await devInbound(s.h, eml({ files: ['tax-again'] }), address!);
+    await s.idle();
+
+    const list = await items(s, profileId);
+    const first = list.find((i) => i.filename === 'tax.pdf')!;
+    const second = list.find((i) => i.filename === 'tax-again.pdf')!;
+    expect(first).toMatchObject({ status: 'TO_REVIEW' });
+    expect(second).toMatchObject({ status: 'DISCARDED', discardReason: 'DUPLICATE', duplicateOf: first.id });
+    expect(await scans(s, owner)).toBe(2);
+    const [latest] = await emails(s.h, on);
+    expect(latest).toMatchObject({ outcome: 'duplicate', items: [expect.objectContaining({ id: second.id, duplicateOf: first.id })] });
+    const audit = (await s.h.store.audit.list(profileId, {}, { limit: 100, cursor: null })).items.filter((e) => e.action === 'income_invoice.closed_duplicate');
+    expect(audit).toEqual([expect.objectContaining({ entityId: second.id, actorType: 'SYSTEM', metadata: { duplicateOf: first.id } })]);
+  });
+
+  it('reads ending in the other order still keep the older item', async () => {
+    const s = setup();
+    const { profileId, address } = await owned(s.h);
+    let release!: () => void;
+    s.ocr.hold.set('tax', new Promise<void>((r) => (release = r)));
+    await devInbound(s.h, eml({ files: ['tax'] }), address!);
+    s.h.setNow(new Date(s.h.now().getTime() + 60_000));
+    await devInbound(s.h, eml({ files: ['tax-again'] }), address!);
+    // The newer one's read ends first and finds nothing read yet; then the older one's read closes it.
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    await s.idle();
+    const list = await items(s, profileId);
+    expect(list.find((i) => i.filename === 'tax.pdf')).toMatchObject({ status: 'TO_REVIEW' });
+    expect(list.find((i) => i.filename === 'tax-again.pdf')).toMatchObject({ status: 'DISCARDED', discardReason: 'DUPLICATE' });
   });
 });
 

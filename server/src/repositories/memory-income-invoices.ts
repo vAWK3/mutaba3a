@@ -391,7 +391,7 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
       .map(copy);
   }
 
-  async closeAsDuplicate(id: string, duplicateOf: string, at: Date, purgeAfter: Date): Promise<boolean> {
+  async closeAsDuplicate(id: string, duplicateOf: string | null, at: Date, purgeAfter: Date): Promise<boolean> {
     const r = this.rows.get(id);
     if (!r || r.status !== 'TO_REVIEW' || r.source !== 'EMAIL' || r.version !== 1 || r.edited !== null) return false;
     Object.assign(r, { status: 'DISCARDED', discardReason: 'DUPLICATE', duplicateOf, discardedAt: at, purgeAfter });

@@ -6,6 +6,7 @@ import { OcrReadError, scrubbed, type OcrClient, type OcrReadErrorCode } from '.
 import type { ReadDispatcher } from '../../receipts/reading/dispatcher.js';
 import type { IncomeInvoiceCleanupBounds, IncomeInvoiceRecord, JsonObject, LedgerStore } from '../../repositories/ports.js';
 import { vatPackFor } from '../../vat-periods/pack.js';
+import { closeDuplicateNumber } from '../duplicate-number.js';
 import { suggestionFor as defaultSuggestionFor, type SuggestionFor } from '../suggest.js';
 import { createInvoiceAiReader } from './ai.js';
 import { readIssuedInvoice } from './read-issued-invoice.js';
@@ -122,8 +123,18 @@ export function createInvoiceReader(options: InvoiceReaderOptions): InvoiceReade
 
   /** Slice 6: the AI fallback's phase, on the same dispatcher; its saves store the suggestion again. */
   const ai = options.ai
-    ? createInvoiceAiReader({ store, storage, ocr, dispatcher, logger, now, model: options.ai.model, flagOn: true, saved: async (record) => suggest(record, await store.organizations.getById(record.organizationId)) })
+    ? createInvoiceAiReader({ store, storage, ocr, dispatcher, logger, now, model: options.ai.model, flagOn: true, saved: async (record) => (await duplicateClosed(record)) || suggest(record, await store.organizations.getById(record.organizationId)) })
     : null;
+
+  /** MUT-1297: an emailed item whose number the profile already holds is closed (never throws; a failure keeps it). */
+  async function duplicateClosed(record: IncomeInvoiceRecord): Promise<boolean> {
+    try {
+      return await closeDuplicateNumber(store, record, now());
+    } catch {
+      logger.warn({ invoiceId: record.id, code: 'duplicate_number_failed' }, 'invoice duplicate number not checked');
+      return false;
+    }
+  }
 
   /** The matcher's answer, stored on the item. A matcher failure never fails the read: the item is read, unsuggested. */
   async function suggest(record: IncomeInvoiceRecord, organization: Parameters<typeof todayFor>[0] | null): Promise<boolean> {
@@ -170,6 +181,8 @@ export function createInvoiceReader(options: InvoiceReaderOptions): InvoiceReade
         items.finishRead(record.id, { status: 'DONE', read: reading as unknown as JsonObject, docType: reading.docType?.value ?? 'UNKNOWN', billToYou: reading.billToYou, readerVersion }, now()),
       );
       if (ended.kind !== 'saved') return done(ended.kind === 'skipped' ? 'skipped' : 'none', { engine: result.engine });
+      // MUT-1297: a duplicate emailed copy is closed; nothing more is asked of it.
+      if (await duplicateClosed(ended.record)) return done('done', { engine: result.engine, lines: result.lines.length });
       const suggested = await suggest(ended.record, organization);
       // Slice 6: what OCR left empty goes to the AI read when the gate passes (never throws).
       const asked = ai ? await ai.afterOcr(ended.record) : false;
