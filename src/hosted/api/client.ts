@@ -1409,6 +1409,9 @@ export const api = {
     request<BooksCheckFixAll>('POST', `/v1/books-check/runs/${encodeURIComponent(runId)}/fix-all`, { profileId, idempotencyKey }),
   booksCheckFixAllUndo: (profileId: string, fixAllId: string, idempotencyKey: string) =>
     request<BooksCheckFixAllUndo>('POST', `/v1/books-check/fix-alls/${encodeURIComponent(fixAllId)}/undo`, { profileId, idempotencyKey }),
+  /** MUT-1328: onto another expense of this profile, or back to To review (null). The same place again is a no-op. */
+  refileReceipt: (profileId: string, receiptId: string, expenseId: string | null) =>
+    request<ReceiptDetail>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/refile`, { profileId, body: { expenseId } }),
   /** MUT-503: to another of the person's profiles; the attempt's Idempotency-Key, as approve. */
   moveReceipt: (profileId: string, receiptId: string, targetProfileId: string, idempotencyKey: string) =>
     request<MoveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/move`, { profileId, body: { profileId: targetProfileId }, idempotencyKey }),

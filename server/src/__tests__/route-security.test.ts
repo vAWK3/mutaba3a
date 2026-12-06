@@ -71,6 +71,8 @@ const EXPENSE_OPERATIONS = [
   'POST /v1/receipts/{receiptId}/approve',
   // MUT-389: filing onto an existing expense.
   'POST /v1/receipts/{receiptId}/file',
+  // MUT-1328: onto another expense of the profile, or back to To review.
+  'POST /v1/receipts/{receiptId}/refile',
   // MUT-503: to another of the person's profiles.
   'POST /v1/receipts/{receiptId}/move',
   'DELETE /v1/receipts/{receiptId}',

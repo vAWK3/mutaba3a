@@ -6222,6 +6222,17 @@ export type MoveReceiptResult =
 /** MUT-389: `fileAsExpense`'s refusals, plus the existing expense's own. */
 export type FileOntoExpenseResult = FileReceiptResult | { kind: 'expense_not_found' } | { kind: 'too_many_receipts' };
 
+/**
+ * MUT-1328 (ADR-461): moving a receipt onto another expense of its profile, or back to To review. `refiled` with the
+ * expense it sat on before (null: it was To review); the same place again is `refiled` with nothing written.
+ */
+export type RefileReceiptResult =
+  | { kind: 'refiled'; receipt: ExpenseReceiptRecord; fromExpenseId: string | null; changed: boolean }
+  | { kind: 'not_found' }
+  | { kind: 'not_ready' }
+  | { kind: 'expense_not_found' }
+  | { kind: 'too_many_receipts' };
+
 /** MUT-397: the outcome of completing a MUT-44 receipt on its expense under the expense lock. */
 export type CompleteOnExpenseResult =
   | { kind: 'completed'; receipt: ExpenseReceiptRecord }
@@ -6391,6 +6402,14 @@ export interface ExpenseReceiptRepository {
    * MUT-44 completion goes through here so it and `fileOntoExpense` serialise on the expense and can't overfill it.
    * Lock order for receipts that sit on an expense: expense first, then receipt (as `expenses.softDelete`).
    */
+  /**
+   * MUT-1328 (ADR-461), one transaction: a READY live receipt (filed or To review) onto `expenseId` (live, this
+   * profile), or back to To review for null. Lock order as `expenses.softDelete`: the organization row (the month
+   * close: PeriodClosed when the receipt's current expense or the target is in a closed month), the expenses in id
+   * order, then the receipt; refuses once the target holds `maxReceipts` READY receipts. The receipt keeps its id,
+   * file, suggestion and approval; `version` bumps when it moves.
+   */
+  refile(params: { organizationId: string; receiptId: string; expenseId: string | null; maxReceipts: number }): Promise<RefileReceiptResult>;
   /** MUT-735: with `usage`, a `completed` flip records the SCAN (EXPENSE) in the same transaction. */
   completeOnExpense(params: { organizationId: string; expenseId: string; receiptId: string; maxReceipts: number; usage?: UsageStamp | null; generation?: string | null }, at: Date): Promise<CompleteOnExpenseResult>;
   /** MUT-255 operator figure, across every profile: receipts approved in `[from, to)`. Counts only. */

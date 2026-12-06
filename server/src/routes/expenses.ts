@@ -9,6 +9,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { endOfMonth, monthOf } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { assertNotPostedByBill } from '../bills/posted.js';
+import { assertReceiptExpenseWritable } from '../expenses/receipt-lock.js';
 import { moveExpense, previewExpenseMove } from '../expenses/expense-move.js';
 import { completeExpenseReceipt, receiptAudit, startExpenseReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
 import { assertCategoryChoosable, expenseDate, expensePatch, learnedFromNew, learnedFromPatch, MAX_RECEIPTS_PER_EXPENSE, prepareExpenseCreate, requestedLinks, resolveLinks, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
@@ -434,16 +435,19 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/expenses/{expenseId}/receipts/{receiptId}',
       tags: ['Expenses'],
       summary: 'Delete a receipt (soft; the object is removed)',
+      description: "MUT-1327 (since 1.319.0-mut1328): refused as an edit of the expense is: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment's expense, 403 ROLE_NOT_PERMITTED for a submitter's approved expense.",
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ExpenseReceiptParamSchema },
-      responses: { ...noContent, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+      responses: { ...noContent, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses, ...notConfigured },
     }),
     async (c) => {
       const s = storage();
-      const { organization } = sessionAuth(c);
+      const { organization, membershipRole } = sessionAuth(c);
       const { expenseId, receiptId } = c.req.valid('param');
       const receipt = await mustGetReceipt(organization.id, expenseId, receiptId);
+      // MUT-1327 (ADR-461): refused as an edit of the expense is (bill payment, a submitter's approved row, closed month).
+      await assertReceiptExpenseWritable(store, organization, firmRoleOf(organization, membershipRole), expenseId);
       await store.expenseReceipts.softDelete(organization.id, receipt.id, c.get('now')());
       await s.remove(receipt.storageKey);
       await audit(c, 'expense_receipt.deleted', 'expense_receipt', receipt.id, { expenseId });

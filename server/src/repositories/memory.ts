@@ -6117,6 +6117,29 @@ export class MemoryLedgerStore implements LedgerStore {
       r.version += 1;
       return { kind: 'filed', expense, receipt: { ...r } };
     },
+    refile: async (params) => {
+      // No await between the checks and the write: the memory store's stand-in for the transaction's locks.
+      const r = this.expReceipts.get(params.receiptId);
+      if (!r || r.organizationId !== params.organizationId || r.deletedAt) return { kind: 'not_found' };
+      const target = params.expenseId ? this.exps.get(params.expenseId) : undefined;
+      if (params.expenseId && (!target || target.organizationId !== params.organizationId || target.deletedAt)) return { kind: 'expense_not_found' };
+      if (r.status !== 'READY') return { kind: 'not_ready' };
+      const fromExpenseId = r.expenseId;
+      if (fromExpenseId === params.expenseId) return { kind: 'refiled', receipt: { ...r }, fromExpenseId, changed: false };
+      const source = fromExpenseId ? this.exps.get(fromExpenseId) : undefined;
+      this.assertOpenMonths(params.organizationId, [source && !source.deletedAt ? source.occurredOn : null, target?.occurredOn]);
+      if (target) {
+        let held = 0;
+        for (const other of this.expReceipts.values()) {
+          if (other.organizationId === params.organizationId && other.expenseId === target.id && other.status === 'READY' && !other.deletedAt) held += 1;
+        }
+        if (held >= params.maxReceipts) return { kind: 'too_many_receipts' };
+      }
+      r.expenseId = target ? target.id : null;
+      r.filingStatus = target ? 'FILED' : 'TO_REVIEW';
+      r.version += 1;
+      return { kind: 'refiled', receipt: { ...r }, fromExpenseId, changed: true };
+    },
     moveToProfile: async (params) => {
       const r = this.expReceipts.get(params.receiptId);
       const refused = toReviewRefusal(r, params.organizationId);

@@ -5745,6 +5745,13 @@ export const FileReceiptResponseSchema = z
   .object({ expense: ExpenseDetailSchema, receipt: ExpenseReceiptSchema })
   .openapi('FileReceiptResponse', { description: 'The expense with its READY receipts (the filed one among them), and the filed receipt' });
 
+export const RefileReceiptRequestSchema = z
+  .object({
+    expenseId: z.string().uuid().nullable().openapi({ description: 'MUT-1328: the expense of this profile to file the receipt onto; null sends it back to To review.' }),
+  })
+  .strict()
+  .openapi('RefileReceiptRequest');
+
 export const MoveReceiptRequestSchema = z
   .object({ profileId: z.string().uuid().openapi({ description: 'Another profile of the person\'s, which they may write now' }) })
   .strict()

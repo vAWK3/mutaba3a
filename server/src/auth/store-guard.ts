@@ -461,6 +461,8 @@ export const STORE_ACCESS: StoreAccess = {
     fileAsExpenseWithPair: { write: 'expenses' },
     // MUT-389: onto an expense that already exists.
     fileOntoExpense: { write: 'expenses' },
+    // MUT-1328: onto another expense of the profile, or back to To review.
+    refile: { write: 'expenses' },
     // MUT-397: the MUT-44 completion under the expense lock.
     completeOnExpense: { write: 'expenses' },
     // MUT-503: to another of the person's profiles (the route checks they may write it).
