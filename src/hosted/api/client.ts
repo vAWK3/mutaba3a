@@ -246,6 +246,8 @@ export type ReceiptListItem = Schemas['ReceiptListItem'];
 export type ReceiptCounts = Schemas['ReceiptCounts'];
 export type ReceiptFilingStatus = Schemas['ReceiptFilingStatus'];
 export type ReceiptDisposition = 'attachment' | 'inline';
+/** MUT-1332: the original, or its server-made WebP thumbnail. */
+export type ReceiptVariant = 'original' | 'thumbnail';
 /** MUT-793 (epic MUT-790): a bank or card statement read into rows, reviewed here, confirmed once. */
 export type StatementRead = Schemas['StatementRead'];
 export type StatementList = Schemas['StatementList'];
@@ -1375,10 +1377,11 @@ export const api = {
   receiptCounts: (profileId: string) => request<ReceiptCounts>('GET', '/v1/receipts/counts', { profileId }),
   getReceipt: (profileId: string, receiptId: string) =>
     request<ReceiptDetail>('GET', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),
-  libraryReceiptDownload: (profileId: string, receiptId: string, disposition: ReceiptDisposition = 'attachment') =>
+  libraryReceiptDownload: (profileId: string, receiptId: string, disposition: ReceiptDisposition = 'attachment', variant: ReceiptVariant = 'original') =>
     request<Get<'/v1/receipts/{receiptId}/download'>>('GET', `/v1/receipts/${encodeURIComponent(receiptId)}/download`, {
       profileId,
-      query: disposition === 'inline' ? { disposition } : {},
+      // MUT-1332: the server-made thumbnail is always inline.
+      query: variant === 'thumbnail' ? { variant } : disposition === 'inline' ? { disposition } : {},
     }),
   /** MUT-1143: the original email behind a receipt that came by email, as a signed PDF. */
   libraryReceiptOriginalEmail: (profileId: string, receiptId: string) =>

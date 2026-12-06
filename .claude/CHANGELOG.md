@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+
+## 2026-12-06 — Receipt thumbnails made by the server: a PDF's first page and a small image on every card (MUT-1332, epic MUT-1331, ADR-462, closes MUT-840), server + portal card, API 1.321.0-mut1332 — TESTED (QA spec written, not run)
+**Why:** PDF cards showed a "PDF" tile and photo cards loaded the full original (MBs each).
+- Server: `receipts/thumbnails/` (`render.ts` pdfjs + @napi-rs/canvas + sharp, `worker.ts` + `sandbox.ts` worker thread 256 MB / 10 s, `thumbnailer.ts` the job, `keys.ts`), phase `thumb` of `POST /jobs/v1/receipts/read` and its sweep, `onClean` from the scan sweep, store `setThumbnail` / `listThumbnailBacklog`, `hasThumbnail` on list rows, `GET /v1/receipts/{id}/download?variant=thumbnail` (`ReceiptDownload` schema), thumbnails removed with their receipt and reset on a move, `RECEIPT_THUMBNAILS` (default on). Made only from CLEAN files: nothing while ATTACHMENT_SCAN is off.
+- Migration `20261206240000_mut1332_receipt_thumbnails` (three nullable columns, one partial index); restarts the main dev server when merged. Dockerfile: the runtime stage renders a PDF and a PNG (`scripts/thumbnail-smoke.mjs`).
+- Portal: `ReceiptCard` loads the thumbnail when `hasThumbnail` (PDFs too), else as before; `receipt_preview_opened {type, has_thumb}` (contract 2.43.0).
+- Tests: `render.test.ts`, `thumbnailer.test.ts`, `routes-receipt-thumbnails.test.ts`, `migration-mut1332.test.ts`, store contract (+2), `routes-receipt-reading.test.ts` (+1), `Receipts.test.tsx` (+1). QA: `portal.receipts.pdf-thumbnail`.
+
 ## 2026-12-06 — Receipt AI on Anthropic's own API (MUT-1319, epic MUT-1006, ADR-464; overrides ADR-371's Vertex EU) — built, targeted checks green, waiting for QA and Basel's wording review
 **Why:** Basel, 2026-12-06: AI reading is each person's own choice and needs their agreement, so it runs on Anthropic's own API, in whatever region Anthropic uses; the policy says AI features are off by default and names Anthropic. No API surface change (no version bump).
 - Server: `receipts/ai/claude-messages.ts` (the shared request, tiers, parsing, scrubbing; Sonnet 5.5 and other models that refuse a forced tool get `auto` + `between_tools`/low effort), `anthropic-claude.ts` (`@anthropic-ai/sdk`, 20 s, one retry), `provider.ts` (`receiptAiModelFrom`), `vertex-claude.ts` now a thin client builder. Config `RECEIPT_AI_PROVIDER` (default `anthropic`) and `RECEIPT_AI_ANTHROPIC_API_KEY` (`sk-ant-…`; refused start without it on the anthropic path; Vertex rules only for `vertex`).

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.320.0-mut1335
+  version: 1.321.0-mut1332
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -18148,7 +18148,7 @@ components:
             - retry
             - off
             - swept
-          description: "done: read, and the fields it found fill the suggestion's empty ones. skipped: nothing to read for (filed, deleted, every field present, no grant). failed: given up (unreadable, or exhausted). busy: another read holds it. none: not waiting to be read. retry (503): try again. off: SERVER_OCR is off. swept: the no-body sweep ran."
+          description: "done: read, and the fields it found fill the suggestion's empty ones. skipped: nothing to read for (filed, deleted, every field present, no grant). failed: given up (unreadable, or exhausted). busy: another read holds it. none: not waiting to be read. retry (503): try again. off: SERVER_OCR is off (for `thumb`: RECEIPT_THUMBNAILS). swept: the no-body sweep ran. A `thumb` task answers done, failed (final), skipped (unsupported or too large, final) or none."
         enqueued:
           type: integer
         failed:
@@ -18169,7 +18169,8 @@ components:
             - ocr
             - ai
             - hash
-          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read."
+            - thumb
+          description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); MUT-1332: 'thumb' makes the receipt's thumbnail from its CLEAN file (additive since 1.321.0-mut1332); absent or 'ocr' the OCR read."
       required:
         - receiptId
     BooksCheckJobResult:
@@ -20444,6 +20445,9 @@ components:
               description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
             expense:
               $ref: "#/components/schemas/LinkedExpenseSummary"
+            hasThumbnail:
+              type: boolean
+              description: "MUT-1332: a server-made preview exists (GET …/download?variant=thumbnail). Since 1.321.0-mut1332."
             invoiceOn:
               type: string
               nullable: true
@@ -20451,6 +20455,7 @@ components:
               description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335."
           required:
             - expense
+            - hasThumbnail
             - invoiceOn
     ReceiptCheck:
       type: object
@@ -20584,6 +20589,19 @@ components:
         - currency
         - vat
         - categoryId
+    ReceiptDownload:
+      allOf:
+        - $ref: "#/components/schemas/AttachmentDownload"
+        - type: object
+          properties:
+            mimeType:
+              type: string
+              enum:
+                - application/pdf
+                - image/jpeg
+                - image/png
+                - image/webp
+              description: The stored type; `image/webp` for `variant=thumbnail` (since 1.321.0-mut1332).
     ApproveReceiptResponse:
       type: object
       properties:
@@ -40940,6 +40958,17 @@ paths:
           description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
           name: disposition
           in: query
+        - schema:
+            type: string
+            enum:
+              - original
+              - thumbnail
+            default: original
+            description: "MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332."
+          required: false
+          description: "MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332."
+          name: variant
+          in: query
       responses:
         "200":
           description: Signed URL
@@ -47604,7 +47633,7 @@ paths:
       tags:
         - Receipts
       summary: Read one receipt (Cloud Tasks), or sweep the waiting ones (Cloud Scheduler) (MUT-441)
-      description: "With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: \"ai\"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it."
+      description: "With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: \"ai\"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With `{receiptId, phase: \"thumb\"}` (MUT-1332): make its WebP thumbnail, once, from its CLEAN file, in a sandboxed worker. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries; and ask for the thumbnails of CLEAN receipts that have none. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it."
       security:
         - googleOidc: []
       requestBody:
@@ -48625,6 +48654,17 @@ paths:
           required: false
           description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
           name: disposition
+          in: query
+        - schema:
+            type: string
+            enum:
+              - original
+              - thumbnail
+            default: original
+            description: "MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332."
+          required: false
+          description: "MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332."
+          name: variant
           in: query
       responses:
         "200":
@@ -50416,7 +50456,7 @@ paths:
     get:
       tags:
         - Receipts
-      summary: A short-lived signed download URL for a READY receipt
+      summary: A short-lived signed download URL for a READY receipt, or for its thumbnail
       description: "`disposition=inline` (MUT-260) signs a URL that displays the file instead of saving it, for the portal's preview. The response type is always the stored one: PDF, JPEG or PNG."
       security:
         - session: []
@@ -50440,13 +50480,24 @@ paths:
           description: "How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260."
           name: disposition
           in: query
+        - schema:
+            type: string
+            enum:
+              - original
+              - thumbnail
+            default: original
+            description: "MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332."
+          required: false
+          description: "MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332."
+          name: variant
+          in: query
       responses:
         "200":
           description: Signed URL
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AttachmentDownload"
+                $ref: "#/components/schemas/ReceiptDownload"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { checkFile, movedReceiptStorageKey, receiptStorageKey } from '../attachments/rules.js';
 import { agentWriteGate } from '../auth/billing-gate.js';
@@ -241,6 +242,8 @@ export async function moveLibraryReceipt(deps: ReceiptDeps, actor: ReceiptActor,
   await settle(() => receiptAudit(deps.store, { organizationId: target.id, userId: actor.userId, requestId: actor.requestId })('expense_receipt.moved_in', 'expense_receipt', receipt.id, { fromProfileId: organization.id }));
   // The old key was this receipt's alone and the row no longer names it (TD-190: the bucket keeps it 14 days).
   await settle(() => storage.remove(result.previousStorageKey));
+  // MUT-1332: the moved receipt gets its own thumbnail once its copy scans CLEAN; the old one goes with the old key.
+  await settle(() => removeThumbnail(storage, receipt));
   return { receipt: result.receipt, fromProfileId: organization.id };
 }
 

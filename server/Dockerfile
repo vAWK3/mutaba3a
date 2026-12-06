@@ -36,6 +36,10 @@ COPY --from=builder /app/dist ./dist
 # MUT-640: the issued-document PDF fonts (src/pdf/fonts.ts resolves /app/assets/fonts/pdf from dist/).
 COPY assets ./assets
 COPY dist-hosted ./portal
+# MUT-1332 (ADR-462): the receipt thumbnail renderers are native (sharp's libvips, @napi-rs/canvas, both musl builds
+# from npm): draw a PDF and a PNG in the worker sandbox here, so an image that can't render never ships.
+COPY scripts/thumbnail-smoke.mjs ./scripts/thumbnail-smoke.mjs
+RUN node scripts/thumbnail-smoke.mjs && rm -r scripts
 ENV PORTAL_DIST_DIR=/app/portal
 USER node
 EXPOSE 8787

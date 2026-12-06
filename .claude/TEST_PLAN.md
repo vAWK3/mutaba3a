@@ -5897,6 +5897,20 @@ Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): 
 - Portal: `ReceiptRefileMenu.test.tsx` (6: pick an expense, filter, Back to To review sends null, closed-month toast, hidden when read-only or without `canRefile`).
 - QA: `portal.expenses.receipt-refile`.
 
+
+## MUT-1332 — server-made receipt thumbnails (2026-12-06)
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `server/src/receipts/thumbnails/__tests__/render.test.ts` | PDF page 1 → WebP 480 px; EXIF upright; PNG; HEIC UNSUPPORTED; >25 MB TOO_LARGE; broken PDF/JPEG FAILED; a PDF in the worker; the 10 s limit → FAILED timeout |
+| Unit | `thumbnailer.test.ts` | CLEAN only; scan or switch off → nothing; once; final outcomes; written beside the original; a receipt deleted mid-render keeps no WebP; requested + sweep enqueue phase `thumb` |
+| Store contract (memory + test:db) | `store-contract-receipts.ts` "thumbnails (MUT-1332)" | backlog order and scope; an outcome recorded once; never on a deleted receipt |
+| Route | `routes-receipt-thumbnails.test.ts`, `routes-receipt-reading.test.ts` | scan CLEAN → thumbnail → `hasThumbnail`, `variant=thumbnail` signed inline WebP; failed → 404 THUMBNAIL_UNAVAILABLE; delete removes it; scan/switch off → none; `thumb` task answers off with no thumbnailer |
+| Migration | `migration-mut1332.test.ts` | additive, the partial index, after MUT-1335, model matches |
+| Portal | `Receipts.test.tsx` | with `hasThumbnail`, PDF and image cards load only the thumbnail variant |
+| Image | `server/scripts/thumbnail-smoke.mjs` (Dockerfile) | the musl native renderers draw a PDF and a PNG in the sandbox |
+| QA | `qa/specs/portal/receipts.spec.ts` `@portal.receipts.pdf-thumbnail` | the cards in a browser (written; QA runs it) |
+
 ## MUT-1314 / MUT-1299 / MUT-1300 — server and QA small fixes (2026-12-06)
 - MUT-1314: `routes-documents-due.test.ts` (with "We issue invoices in another system" on, documents due, its count, Issue all and the client statement never call `store.issuing.dueInputs` (spy); the not-for-invoice view still does), `routes-settle-and-issue.test.ts` (settle and issue answers not_due with no due-input read). T22–T26, T28, T30 unchanged and green.
 - MUT-1299: no unit test (QA launcher env); `qa/support/selfservice-live.mjs` and `billing-live.mjs` start their API with `?connection_limit=${QA_DB_POOL_SIZE:-5}`.
