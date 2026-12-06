@@ -6,7 +6,7 @@ import type { IsoDate } from '../dates.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
 
 export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'] as const;
 export type Rule = (typeof RULES)[number];
