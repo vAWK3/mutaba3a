@@ -197,6 +197,32 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
   });
 });
 
+test('the privacy policy says what receipts by email keeps, for how long, and that mail from an unconfirmed address is not kept (MUT-1079, MUT-1080)', { tag: '@web.legal.privacy-receipts-by-email' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: a "Receipts by email" section names the address on mtb3a.cloud and Cloudflare', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const part = section(privacy.en.receiptsByEmail.title);
+    await expect(part).toContainText('receipts@mtb3a.cloud');
+    await expect(part).toContainText('an email that added no receipt is kept for 30 days at most');
+    await expect(part).toContainText('Mail from an address you have not confirmed is not kept');
+    await expect(part).toContainText('Cloudflare');
+    await expect(page.locator('main')).not.toContainText('receipts@mtb3a.com');
+    await expect(page.getByText(privacy.en.updated)).toBeVisible();
+  });
+
+  await step('Open it in Arabic: the same, right to left, the address left to right', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const part = section(privacy.ar.receiptsByEmail.title);
+    await expect(part).toContainText('receipts@mtb3a.cloud');
+    await expect(part).toContainText('Cloudflare');
+    await expect(page.getByText(privacy.ar.updated)).toBeVisible();
+  });
+});
+
 test('the privacy policy says the website, our servers, the portal and the phone apps send error reports, and what they never hold', { tag: '@web.legal.privacy-error-reports' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 

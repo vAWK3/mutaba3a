@@ -637,6 +637,57 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
   });
 });
 
+/**
+ * MUT-1080 (epic MUT-1067, launch stage 3): "Just forward." appears only while the portal's door says receipts by email
+ * is open to every paid account, so shipping the website earlier advertises nothing.
+ */
+describe('LandingPage "Just forward." (MUT-1080)', () => {
+  const PORTAL = 'https://portal.test';
+  const doors = (body: Record<string, boolean>) =>
+    vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function renderWith(body: Record<string, boolean>, language: 'en' | 'ar' = 'en') {
+    vi.stubGlobal('__PORTAL_URL__', PORTAL);
+    const fetchFn = doors(body);
+    vi.stubGlobal('fetch', fetchFn);
+    renderLanding(language);
+    await waitFor(() => expect(fetchFn).toHaveBeenCalled());
+    await waitFor(() => expect(document.querySelector('.landing-page')).not.toBeNull());
+  }
+
+  it('shows the block right after receipts, with its address, once the door is open', async () => {
+    await renderWith({ signup: true, emailReceipts: true });
+    await waitFor(() => expect(pageParts()).toContain('chapter-forward'));
+    const parts = pageParts();
+    expect(parts[parts.indexOf('chapter-receipts') + 1]).toBe('chapter-forward');
+    const block = part('chapter-forward');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('Just forward.');
+    expect(block).toHaveTextContent('receipts@mtb3a.cloud');
+    expect(block.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('reads in Arabic with the signed-off line, the address kept left to right', async () => {
+    await renderWith({ signup: false, emailReceipts: true }, 'ar');
+    await waitFor(() => expect(pageParts()).toContain('chapter-forward'));
+    const block = part('chapter-forward');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('أعِد توجيهها، والباقي علينا.');
+    expect(block.querySelector('.landing-forward-address')).toHaveAttribute('dir', 'ltr');
+    expect(block.querySelector('svg')).toHaveAttribute('data-dir', 'rtl');
+  });
+
+  it.each([
+    ['the server has it off', { signup: true, emailReceipts: false }],
+    ['the server is older and says nothing', { signup: true }],
+  ])('shows nothing about it while %s', async (_case, body) => {
+    await renderWith(body);
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
+    expect(pageParts()).not.toContain('chapter-forward');
+    expect(document.querySelector('main')?.textContent).not.toMatch(/receipts@|Just forward/);
+  });
+});
+
 /** The 2026-11 refresh: receipts, invoices (Starter only), the accountant line, the Soon strip and the sign-in line. */
 describe('LandingPage refresh chapters (2026-11)', () => {
   it('reads receipts as a chapter with its own heading and the scan result mock', () => {

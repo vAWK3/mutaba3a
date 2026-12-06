@@ -46,6 +46,9 @@
         "title": "Snap the receipt. We read it.",
         "body": "Vendor, date, amount and currency, from a photo or a PDF."
       },
+      "forward": {
+        "title": "Just forward."
+      },
       "invoices": {
         "title": "Issue the invoice where you are.",
         "body": "Tax invoices, receipts, credit notes and payment requests — in Arabic, Hebrew or English, from your phone or your portal."
@@ -179,7 +182,7 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "updated": "Last updated December 5, 2026",
+      "updated": "Last updated December 6, 2026",
       "intro": "This policy covers MTB3A's website, its hosted web portal and its iPhone and Android apps. The portal and the apps work the same way: you sign in with an account, and what you enter is saved to MTB3A's servers. It does not cover any other product.",
       "backLink": "Back to the homepage",
       "scope": {
@@ -205,6 +208,10 @@
       "whatYouEnter": {
         "title": "What you enter",
         "body": "You control what goes into MTB3A: client names and contact details, projects, income records, optional expenses, notes, and any receipts you attach. It's sent to our servers so it can be stored with your account. On iPhone, you can share a photo or PDF of a receipt into MTB3A. It's uploaded to private cloud storage and attached to the expense. Receipts you upload may be read automatically on MTB3A's own servers, to suggest the amount, date, currency and vendor. By default the reading is done by software we run ourselves, and no other company sees your receipts. If you turn on AI reading (an option on paid plans, off until you turn it on), a receipt with missing fields is also read by an AI model run by Google Cloud (Vertex AI) in the EU, as described under \"Who else handles your data\". We don't keep the text read from a receipt, only the suggested fields, and you review them before you save the expense."
+      },
+      "receiptsByEmail": {
+        "title": "Receipts by email",
+        "body": "If you use receipts by email, we receive the emails that you, or an address you have confirmed, forward to receipts@mtb3a.cloud. We keep the email and its files for as long as a receipt made from it exists, and delete them with that receipt; an email that added no receipt is kept for 30 days at most, and an email held because the monthly limit was reached is kept until it is added or for 31 days. Mail from an address you have not confirmed is not kept: we do not store it, and our logs hold no address or content. Inbound mail passes through Cloudflare, our service provider for receiving email, which does not store it. If you have turned on AI reading, the text of an email with no attachment may be read by it, as an uploaded receipt is, and only then."
       },
       "network": {
         "title": "What reaches the network",

@@ -1,5 +1,5 @@
 {
-  "version": "2.39.0",
+  "version": "2.40.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -92,7 +92,10 @@
       "emitters": ["portal", "ios", "android"],
       "description": "An expense was saved. Phone: on the local save. Portal: when the server confirms the save.",
       "properties": {
-        "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." }
+        "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." },
+        "source": { "type": "enum", "values": ["email", "upload"], "description": "MUT-1080 (2.40.0): only when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy." },
+        "edited": { "type": "boolean", "description": "MUT-1080: only with source. True when the person changed a field the receipt had read before approving; filling a field it had not read is not an edit." },
+        "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." }
       }
     },
     "payment_recorded": {

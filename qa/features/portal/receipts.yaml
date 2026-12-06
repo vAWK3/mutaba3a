@@ -55,17 +55,18 @@ features:
       - POST /v1/receipts/{id}/approve gets the expense with an Idempotency-Key and no suggested field
       - The toast says "Filed" and the next To-review receipt opens; the last one returns to the gallery
   - id: first-email-approval
-    title: The first receipt a person approves that came by email says "Forwarded from your email", once (MUT-1142)
+    title: The first receipt a person approves that came by email gets an email icon on the Filed toast, once; hovering it says "Forwarded from your email" (MUT-1142, MUT-1080)
     tier: secondary
-    tickets: [MUT-1142]
+    tickets: [MUT-1142, MUT-1080]
     paths:
       - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/components/EmailSourceMark.tsx
     steps:
       - Open a To-review receipt that came by email and approve it
       - Open the next emailed receipt and approve that one too
     expect:
-      - The first approval's toast says "Forwarded from your email" (the server's firstEmailApproval flag)
-      - The second approval's toast says "Filed"
+      - The first approval's toast says "Filed" and carries the email icon (the server's firstEmailApproval flag); the sentence "Forwarded from your email" shows only while the icon is hovered, focused or tapped
+      - The second approval's toast says "Filed" and has no icon
   - id: filed
     title: A filed receipt opens read-only with its expense, also from a direct link (MUT-260 D10)
     tier: secondary
