@@ -10,7 +10,7 @@ books and the attachments must come from that run.
 
 | שדה | תשובה |
 |---|---|
-| שם התוכנה בעברית | ⚠ מתאבעה (or MTB3A if the Hebrew name stays Latin; MUT-1047..1051 glossary) |
+| שם התוכנה בעברית | מתאבעה (Basel, 2026-12-06, ADR-459) |
 | שם התוכנה בלועזית | MTB3A |
 | מהדורה | 1.0.0 (the issuing core's version, the same as A000 1008 in the uniform file; accountant Q1 decides how versions are counted) |
 | מספר לקוחות | ⚠ the number of businesses issuing documents on the date of filing |

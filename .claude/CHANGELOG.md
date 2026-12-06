@@ -13,6 +13,10 @@
 - Checks: root lint, typecheck, build pass; root suite passes after the three guard fixes (error-code copy, dir site, tabular figures); server typecheck, lint, openapi:check pass; server suite passes but for the known MUT-1311 edit-rate pair and sentry-reporter (store-guard fixed after the run).
 - Deviations: see ADR-458.
 
+## 2026-12-06 — The product's Hebrew name is מתאבעה (ADR-459; docs only, Basel's decision)
+
+Why: the Tax Authority's software registration form needs the Hebrew name in Hebrew letters. What: `docs/i18n/he-glossary.md` and the form 511 draft now say מתאבעה; DECISIONS ADR-459 overrides the MUT-686 "Hebrew keeps the Latin name" rule. The Hebrew product surfaces (lockup, he.json, emails, phone, store, landing) are not changed yet. Files: `docs/i18n/he-glossary.md`, `docs/operations/tax-authority/registration/form-511-draft.md`, `.claude/DECISIONS.md`.
+
 ## 2026-12-06 — Barmajiyat opens the AWS account for the Israeli backup (MUT-1211, ADR-453; docs only, Basel's decision)
 
 ---
