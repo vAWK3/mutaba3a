@@ -1,5 +1,3 @@
-import { SaveFeedbackIcon } from '../../../components/icons/SaveFeedbackIcon';
-import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +7,8 @@ import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useSavedFlashStore } from '../../../lib/savedFlashStore';
 import { trackPortal } from '../../analytics/portalAnalytics';
+import { EmailSourceMark } from '../../components/EmailSourceMark';
+import { approvalFacts } from '../../lib/approvalFacts';
 import { ApiError, apiErrorReason, type ExpenseReceipt, type HostedProfile, type ReceiptDetail } from '../../api/client';
 import { ReadOnlyFields } from '../../components/Drawer';
 import { Empty } from '../../components/QueryView';
@@ -142,7 +142,12 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
         )}
       </PageHeader>
       {/* MUT-1075: it came in by email; the day it arrived (the sender's address is not kept) */}
-      {receipt.data.source === 'email' && <p className="hp-receipt-from">{t('hosted.emailIn.fromLine', { date: formatDay(localDayOf(receipt.data.createdAt), language) })}</p>}
+      {/* MUT-1080: only the email icon; the words (with the day) show on hover, focus or tap */}
+      {receipt.data.source === 'email' && (
+        <p className="hp-receipt-from">
+          <EmailSourceMark interactive label={t('hosted.emailIn.fromLine', { date: formatDay(localDayOf(receipt.data.createdAt), language) })} />
+        </p>
+      )}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={receiptId} onClose={() => setSearch({ ...search, move: undefined })} onMoved={onMoved} />}
       <div className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
         <section className="hp-receipt-review-preview">
@@ -267,14 +272,12 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
     try {
       const result = await approve.mutateAsync({ receiptId: receipt.id, body, idempotencyKey: attempt.keyFor({ receiptId: receipt.id, body }) });
       attempt.succeeded();
-      // A14: the same opt-in count as the drawer's new expense, its currency and nothing else.
-      void trackPortal('expense_recorded', { currency: values.currency });
+      // A14: the same opt-in count as the drawer's new expense, its currency and nothing else. MUT-1080 (contract 2.40.0):
+      // plus how the receipt came, whether the person changed what it read and, for an email, the hours it waited.
+      void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });
       useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [result.expense.id], profileId: profile.id });
-      // MUT-1142: the first emailed receipt the person approves gets the save-confirmation moment, once (the server flags it).
-      showToast(
-        result.firstEmailApproval ? t('hosted.emailIn.firstApproved') : t('hosted.receipts.review.filed'),
-        result.firstEmailApproval ? { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> } : { tone: 'info' },
-      );
+      // MUT-1142 (Basel's rule): no toast, banner or sentence for a first emailed approval; the email icon on the receipt carries the words.
+      showToast(t('hosted.receipts.review.filed'), { tone: 'info' });
       goNext(next);
     } catch (error) {
       // A2: the server keeps a 4xx answer as final under its key, so the next try needs a new one; a network error or a

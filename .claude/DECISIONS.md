@@ -8844,6 +8844,14 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
 6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
 
+
+## ADR-452: Receipts by Email Launch: The Website Block Follows the Door, "From Email" Is an Icon, Approvals Carry Their Source (MUT-1080, epic MUT-1067)
+**Status:** Accepted (2026-12-06, Basel's UI rule of that day). Extends ADR-390.
+1. The website's "Just forward." block shows only while `GET /v1/self-service` says `emailReceipts: true` (stage 3), like the Starter copy follows `starterPlan`. Shipping the website earlier advertises nothing, and stage 3 needs no web release for it. It carries only signed-off copy (the deck's `emailInFeatureLine`) and the address; the marketing slots stay drafts until a native-briefed author and Basel sign them.
+2. That something came by email is never a sentence of its own: an email icon (`EmailSourceMark`) whose hover, focus or tap reveals the words. Receipt cards (inside a link: a labelled image with a native tooltip), the review's From line and the first-approval toast (the toast says Filed). No toasts or banners are added for the launch.
+3. Analytics contract 2.40.0: `expense_recorded` gains `source` (email, upload), `edited` and `hours_to_approval` when filed from a receipt in review, for the dashboard (time to approval, edit rate by source). No address or date.
+4. Outcomes are a Cloud Monitoring log metric and dashboard in `email_receipts.tf`, created only while `email_receipts` is on.
+
 ## ADR-451: More Shops by the Same Tables; a Shop With No Real Sample Reads Nothing (MUT-1307, epic MUT-1067; extends ADR-449)
 **Status:** Accepted (2026-12-06, builder, technical).
 1. Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (`ecom.gov.il`) are shops with tables; AliExpress, Next and ASOS stay known sender domains with no table until a real email exists (their mail files as today).

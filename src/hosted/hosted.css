@@ -2916,6 +2916,11 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-email-in-add-actions { display: flex; gap: var(--space-2); }
 .hp-email-in-gmail { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--m-lavender); color: var(--m-lavender-ink); margin-block-end: var(--space-4); }
 .hp-receipt-from { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
+/* MUT-1080: the email source is an icon; the words show on hover, focus or tap (EmailSourceMark) */
+.hp-email-mark { position: relative; display: inline-flex; align-items: center; color: var(--muted); }
+.hp-email-mark-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: calc(var(--space-2) * -1); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: var(--radius-md); }
+.hp-email-mark-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-email-mark-tip { position: absolute; inset-block-end: 100%; inset-inline-start: 0; z-index: 2; margin-block-end: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); background: var(--text); color: var(--surface); font-size: var(--text-label); white-space: nowrap; pointer-events: none; }
 
 /* MUT-1077: the first-run card carries the D1 art and a close (×) that dismisses it on every device. */
 .hp-email-strip-icon { flex: none; }
