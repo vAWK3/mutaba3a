@@ -6,6 +6,7 @@ import * as signInModule from '../auth/sign-in.js';
 import { stepOf, totpAt, generateTotpSecret } from '../auth/totp.js';
 import { generateRecoveryCodes, TwoFactorKeys } from '../auth/two-factor.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
+import type { MinimumBuildConfig } from '../auth/minimum-build.js';
 import { createMailer } from '../email/mailer.js';
 import { MemoryMailTransport } from '../email/transports/memory.js';
 import { CURRENT_TERMS } from '../legal.js';
@@ -30,7 +31,7 @@ const json = (body: unknown, headers: Record<string, string> = {}) => ({ method:
 const OK_ONLY: TurnstileVerifier = { mode: 'test', verify: async (token) => token === 'ok' };
 const generous = () => new SlidingWindowRateLimiter(100_000);
 
-function harness() {
+function harness(minimumBuild?: MinimumBuildConfig) {
   const clock = { now: START };
   const now = () => clock.now;
   const store = new MemoryLedgerStore();
@@ -51,6 +52,7 @@ function harness() {
     signInIpLimiter: generous(),
     sessions: { pepper: PEPPER, idleMinutes: 120, absoluteHours: 12, secureCookie: false, trustedProxyHops: 1, deviceIdleDays: 30, deviceAbsoluteDays: 180, portalOrigin: PORTAL },
     selfService: { signupEnabled: true, mailsLinks: true, turnstile: OK_ONLY, ipLimiter: generous(), addressMinuteLimiter: generous(), addressDayLimiter: generous(), floors: { signupMs: 0, recoveryMs: 0 } },
+    ...(minimumBuild ? { minimumBuild } : {}),
   });
   const advance = (seconds: number) => {
     clock.now = new Date(clock.now.getTime() + seconds * 1000);
@@ -387,5 +389,39 @@ describe('the authentication log (MUT-710 AC6, AC7, D12)', () => {
     const text = JSON.stringify(events);
     for (const secret of [code, challengeToken, 'nobody@studio.example', p.email, SETUP_TEST_PASSWORD]) expect(text).not.toContain(secret);
     expect(events.find((e) => e.kind === 'sign_in.succeeded')).toMatchObject({ userId: p.id, method: 'password', sessionKind: 'cookie', outcome: 'two_factor:totp' });
+  });
+});
+
+/**
+ * MUT-850: a phone build below the floor can't finish a second step. The floor is the first build that can (27), so
+ * a sign-in that needs one tells that build to update (426, which every build that sends its platform shows as the
+ * update screen) instead of the 403 it can't read. Everything else about public sign-in stays reachable.
+ */
+describe('a phone build below the floor (MUT-850)', () => {
+  const FLOOR: MinimumBuildConfig = { ios: { min: 27 }, android: { min: 27 }, disabled: false };
+  const phone = (build: number) => ({ 'x-app-platform': 'android', 'x-app-build': String(build) });
+  const signIn = (h: Harness, p: Person, headers: Record<string, string>) =>
+    h.app.request('/v1/device-sessions', json({ email: p.email, password: SETUP_TEST_PASSWORD }, headers));
+
+  it('is told to update when its sign-in needs the second step', async () => {
+    const h = harness(FLOOR);
+    const res = await signIn(h, await provision(h), phone(26));
+    expect(res.status).toBe(426);
+    const body = await read(res);
+    expect(body.error.code).toBe('APP_UPDATE_REQUIRED');
+    expect(body.error.details).toEqual({ platform: 'android', minimumBuild: 27 });
+  });
+
+  it('still gets the second step at the floor, and without a platform header', async () => {
+    const h = harness(FLOOR);
+    const p = await provision(h);
+    await challengeOf(await signIn(h, p, phone(27)));
+    await challengeOf(await signIn(h, p, {}));
+  });
+
+  it('still signs in when the person has no second step (public sign-in stays reachable)', async () => {
+    const h = harness(FLOOR);
+    const res = await signIn(h, await provision(h, null), phone(26));
+    expect(res.status).toBe(201);
   });
 });
