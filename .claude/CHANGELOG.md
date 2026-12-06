@@ -29,7 +29,7 @@
 - `GET /v1/books-check/latest`: `subjects` with full access once a run is done. Receipt `checks` (detail and library page): `receiptIds`, `role`, `subjects` (the other side), one batched lookup per page.
 - `POST /v1/books-check/findings/{id}/apply`: optional `{expenseId}` (a SUGGESTED R5's stored candidate; EXACT only its own; 422 NOT_A_CANDIDATE otherwise).
 - `POST /v1/receipts/{id}/approve`: optional `fileWith` (exactly the other documents of an open R2 with `expenseId: null`); 422 NOT_IN_PAIR, 409 BOOKS_CHECK_STALE (finding STALE), 403 PLAN_REQUIRED on counts; response `filedWith`. Undo of the finding unfiles the others and keeps the approve.
-- API 1.307.0-mut1219 (1.306.0 is MUT-509's on its branch); OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- API 1.310.0-mut1219; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
 
 ## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED
