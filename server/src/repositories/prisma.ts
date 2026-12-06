@@ -284,6 +284,7 @@ import type {
   ReceiptSource,
   ReceiptCursor,
   ReceiptSort,
+  ReceiptThumbnailStatus,
   ReceiptSuggestion,
   ExpenseRecord,
   ExpenseRepository,
@@ -5362,6 +5363,16 @@ export class PrismaLedgerStore implements LedgerStore {
       const nextCursor = rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id, ...(page.sort ? { sort: page.sort, invoiceOn: last.invoiceOn } : {}) } : null;
       return { items, nextCursor, ...(page.cursor ? {} : { matchingCount: await this.prisma.expenseReceipt.count({ where }) }) };
     },
+    setThumbnail: async (id, outcome, at) => {
+      const { count } = await this.prisma.expenseReceipt.updateMany({
+        where: { id, deletedAt: null, thumbnailStatus: null },
+        data: { thumbnailStatus: outcome.status, thumbnailKey: outcome.status === 'READY' ? outcome.key : null, thumbnailAt: at },
+      });
+      return count === 1;
+    },
+    // MUT-1332: served by the partial index of migration …_mut1332_receipt_thumbnails.
+    listThumbnailBacklog: async (limit) =>
+      (await this.prisma.expenseReceipt.findMany({ where: { status: 'READY', deletedAt: null, scanStatus: 'CLEAN', thumbnailStatus: null }, orderBy: [{ scannedAt: 'asc' }, { id: 'asc' }], take: limit })).map(toExpenseReceipt),
     countByFilingStatus: async (organizationId, scope) => {
       const groups = await this.prisma.expenseReceipt.groupBy({ by: ['filingStatus'], where: { organizationId, status: 'READY', deletedAt: null, ...uploadedWhere(scope) }, _count: { _all: true } });
       const of = (status: 'TO_REVIEW' | 'FILED') => groups.find((g) => g.filingStatus === status)?._count._all ?? 0;
@@ -7208,6 +7219,8 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
     ...rest,
     // MUT-1073: closed in code (UPLOAD | EMAIL).
     source: row.source as ReceiptSource,
+    // MUT-1332: closed in code (READY | FAILED | UNSUPPORTED | TOO_LARGE).
+    thumbnailStatus: row.thumbnailStatus as ReceiptThumbnailStatus | null,
     suggested: row.suggested as unknown as ReceiptSuggestion | null,
     approved: row.approved as unknown as ApprovedReceiptFields | null,
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,

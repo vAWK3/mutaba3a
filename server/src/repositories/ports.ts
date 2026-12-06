@@ -6103,7 +6103,15 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   createdAt: Date;
   completedAt: Date | null;
   deletedAt: Date | null;
+  /** MUT-1332 (ADR-462): the WebP thumbnail beside the original, set only when READY. Optional, as older fields. */
+  thumbnailKey?: string | null;
+  /** MUT-1332: null = not tried yet; every other value is final. */
+  thumbnailStatus?: ReceiptThumbnailStatus | null;
+  thumbnailAt?: Date | null;
 }
+
+/** MUT-1332 (ADR-462): how a receipt's thumbnail ended. Closed in code (a VARCHAR column). */
+export type ReceiptThumbnailStatus = 'READY' | 'FAILED' | 'UNSUPPORTED' | 'TOO_LARGE';
 
 export interface CreateExpenseReceiptInput {
   organizationId: string;
@@ -6377,6 +6385,13 @@ export interface ExpenseReceiptRepository {
    * first page (no cursor) also says how many match. The cursor must come from the same `sort`.
    */
   list(organizationId: string, filter: ReceiptLibraryFilter, page: { limit: number; cursor: ReceiptCursor | null; sort?: ReceiptSort }): Promise<ReceiptPage>;
+  /**
+   * MUT-1332 (ADR-462): record how a receipt's thumbnail ended, once: only while it is live and has no thumbnail status
+   * yet. `key` with READY only. False when it wrote nothing (deleted, or already settled).
+   */
+  setThumbnail(id: string, outcome: { status: ReceiptThumbnailStatus; key: string | null }, at: Date): Promise<boolean>;
+  /** MUT-1332: READY, live receipts scanned CLEAN with no thumbnail status yet, scanned longest ago first (the backfill). */
+  listThumbnailBacklog(limit: number): Promise<ExpenseReceiptRecord[]>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */

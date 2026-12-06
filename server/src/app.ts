@@ -198,6 +198,8 @@ import { afterReceiptSettled, BOOKS_CHECK_JOB_PATH, runBatchJob, sweepBatches, t
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
 import type { ReadJobVerifier } from './receipts/reading/oidc.js';
 import { createReceiptReader } from './receipts/reading/reader.js';
+import { createReceiptThumbnailer } from './receipts/thumbnails/thumbnailer.js';
+import type { RenderInWorker } from './receipts/thumbnails/sandbox.js';
 import { createReceiptAiReader } from './receipts/ai/ai-reader.js';
 import type { ReceiptAiModel } from './receipts/ai/model.js';
 import type { ReceiptAiEvents } from './receipts/ai/telemetry.js';
@@ -407,6 +409,12 @@ export interface AppDependencies {
    */
   receiptReading?: { ocr: OcrClient; dispatcher: ReadDispatcher } | null;
   /** MUT-441 (R8): checks the read job's Google OIDC token. Null or absent = POST /jobs/v1/receipts/read answers 503. */
+  /**
+   * MUT-1332 (ADR-462, RECEIPT_THUMBNAILS): receipt thumbnails, phase `thumb` of the read job, scheduled by `dispatcher`
+   * (an InlineDispatcher is bound here). Needs `attachments`; made only while `attachmentScan` is on. Null or absent =
+   * none made (existing ones are still served). `render` is index.ts's worker-thread sandbox (a fake in tests).
+   */
+  receiptThumbnails?: { dispatcher: ReadDispatcher; render: RenderInWorker } | null;
   receiptReadVerifier?: ReadJobVerifier | null;
   /**
    * MUT-791 (BANK_STATEMENTS): statements read on the receipts' OCR service (`receiptReading.ocr`), scheduled by their own
@@ -1166,7 +1174,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         })
       : null;
   if (receiptReader && deps.receiptReading?.dispatcher instanceof InlineDispatcher) deps.receiptReading.dispatcher.bind((id, phase) => (phase === 'ai' ? receiptReader.readAi(id) : phase === 'hash' ? receiptReader.readHash(id) : receiptReader.readOne(id)));
-  app.route('/', receiptReadingRoutes({ reader: receiptReader, verifier: deps.receiptReadVerifier ?? null }));
+  const receiptThumbnailer =
+    deps.receiptThumbnails && deps.attachments
+      ? createReceiptThumbnailer({ store: deps.store, storage: deps.attachments, dispatcher: deps.receiptThumbnails.dispatcher, render: deps.receiptThumbnails.render, logger: deps.logger, now, enabled: true, scanning: scanOn })
+      : null;
+  if (receiptThumbnailer && deps.receiptThumbnails?.dispatcher instanceof InlineDispatcher) deps.receiptThumbnails.dispatcher.bind((id) => receiptThumbnailer.make(id));
+  app.route('/', receiptReadingRoutes({ reader: receiptReader, thumbnails: receiptThumbnailer, verifier: deps.receiptReadVerifier ?? null }));
   // MUT-1061: the batch job, on the read queue's OIDC (404 while BOOKS_CHECK is off: the dark-launch table).
   app.route('/', booksCheckJobRoutes({ batch: booksCheckBatch, verifier: deps.receiptReadVerifier ?? null }));
   // MUT-1073 (epic MUT-1067, ADR-390): receipts@mtb3a.cloud's intake, on the unguarded store (a job acts for no principal).
@@ -1313,7 +1326,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', accountantSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.accountantProvisioning ?? false, push: deps.push ?? DISABLED_PUSH }));
   // MUT-780 (ADR-351): a signed-in phone's push token.
   app.route('/', pushDeviceRoutes({ store, enabled: (deps.push ?? DISABLED_PUSH).enabled }));
-  app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}) }));
+  app.route('/', attachmentScanJobRoutes({ store: deps.store, storage: deps.attachments ?? null, scanner: deps.attachmentScanner ?? null, enabled: scanOn, logger: deps.logger, ...(deps.attachmentScanTimeoutMs ? { timeoutMs: deps.attachmentScanTimeoutMs } : {}), ...(receiptThumbnailer ? { onClean: (t) => receiptThumbnailer.requested(t.id) } : {}) }));
   // MUT-1147: the payroll retention sweep (7 years after the end day), daily, on the unguarded store; PAYROLL off answers 404 after the job token.
   app.route('/', payrollJobRoutes({ store: deps.store, storage: deps.attachments ?? null, logger: deps.logger, enabled: Boolean(deps.payroll) }));
   // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.

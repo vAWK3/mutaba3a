@@ -5714,6 +5714,7 @@ export const LinkedExpenseSummarySchema = z
 export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
+  hasThumbnail: z.boolean().openapi({ description: 'MUT-1332: a server-made preview exists (GET …/download?variant=thumbnail). Since 1.321.0-mut1332.' }),
   invoiceOn: IsoDateSchema.nullable().openapi({ description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335." }),
 }).openapi('ReceiptListItem');
 
@@ -5728,7 +5729,13 @@ export const ReceiptPageSchema = z
 /** MUT-260 (D3): `inline` for the portal's PDF preview; the default `attachment` keeps every existing caller unchanged. */
 export const ReceiptDownloadQuerySchema = z.object({
   disposition: z.enum(['attachment', 'inline']).default('attachment').openapi({ description: 'How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal\'s PDF preview). Since 1.71.0-mut260.' }),
+  variant: z.enum(['original', 'thumbnail']).default('original').openapi({ description: 'MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332.' }),
 });
+
+/** MUT-1332: a receipt's download also serves its WebP thumbnail. */
+export const ReceiptDownloadSchema = AttachmentDownloadSchema.extend({
+  mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']).openapi({ description: 'The stored type; `image/webp` for `variant=thumbnail` (since 1.321.0-mut1332).' }),
+}).openapi('ReceiptDownload');
 export const ReceiptCountsSchema = z.object({ toReview: z.number().int(), filed: z.number().int() }).openapi('ReceiptCounts', { description: 'READY receipts in the library, per filing status' });
 
 export const ApproveReceiptRequestSchema = CreateExpenseRequestSchema.extend({

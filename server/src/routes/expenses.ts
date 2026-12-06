@@ -1,4 +1,5 @@
 import { requestUsage } from '../usage/request.js';
+import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
@@ -310,7 +311,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const deleted = await store.expenses.softDelete(organization.id, c.req.valid('param').expenseId, now, options.receiptsLibrary ? 'unlink' : 'remove');
       if (!deleted) throw new ApiError('NOT_FOUND', 'No such expense');
       if (deleted.changed) {
-        if (options.storage) for (const r of deleted.removedReceipts) if (r.storageKey) await options.storage.remove(r.storageKey);
+        if (options.storage) for (const r of deleted.removedReceipts) if (r.storageKey) await options.storage.remove(r.storageKey).then(() => removeThumbnail(options.storage!, r));
         await audit(c, 'expense.deleted', 'expense', deleted.record.id, { pendingReceiptsRemoved: deleted.removedReceipts.length });
       }
       return c.body(null, 204);
@@ -450,6 +451,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       await assertReceiptExpenseWritable(store, organization, firmRoleOf(organization, membershipRole), expenseId);
       await store.expenseReceipts.softDelete(organization.id, receipt.id, c.get('now')());
       await s.remove(receipt.storageKey);
+      await removeThumbnail(s, receipt);
       await audit(c, 'expense_receipt.deleted', 'expense_receipt', receipt.id, { expenseId });
       return c.body(null, 204);
     },

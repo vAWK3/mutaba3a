@@ -5,6 +5,7 @@ import { ApiError } from '../errors.js';
 import { RECEIPT_READ_JOB_PATH } from '../receipts/reading/cloud-tasks.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
 import type { ReceiptReader } from '../receipts/reading/reader.js';
+import type { ReceiptThumbnailer } from '../receipts/thumbnails/thumbnailer.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 
 /**
@@ -12,6 +13,7 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
  *
  *   POST /jobs/v1/receipts/read  {receiptId}   Cloud Tasks: read that receipt now
  *   POST /jobs/v1/receipts/read  {receiptId, phase: 'ai'}   MUT-1009: the AI fallback's read of it (its own task)
+ *   POST /jobs/v1/receipts/read  {receiptId, phase: 'thumb'}   MUT-1332: make its thumbnail (runs with SERVER_OCR off too)
  *   POST /jobs/v1/receipts/read  (no body)     Cloud Scheduler, every 5 min: ask again for PENDING receipts whose
  *                                              lease is free, and give up (FAILED `exhausted`) on the ones past
  *                                              3 attempts or 30 minutes. It never reads itself (R10 #7).
@@ -23,6 +25,8 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
 export interface ReceiptReadRouteOptions {
   /** Null: SERVER_OCR is off; an authenticated call answers 200 `off`, so a leftover task stops. */
   reader: ReceiptReader | null;
+  /** MUT-1332 (RECEIPT_THUMBNAILS): the thumbnail phase and its backfill. Null: a `thumb` task answers `off`. */
+  thumbnails?: ReceiptThumbnailer | null;
   /** Null: no audience or invoker is configured; the route answers 503 JOBS_NOT_CONFIGURED. */
   verifier: ReadJobVerifier | null;
 }
@@ -30,7 +34,7 @@ export interface ReceiptReadRouteOptions {
 const ReadJobRequestSchema = z
   .object({
     receiptId: z.string().uuid(),
-    phase: z.enum(['ocr', 'ai', 'hash']).optional().openapi({ description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read." }),
+    phase: z.enum(['ocr', 'ai', 'hash', 'thumb']).optional().openapi({ description: "MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); MUT-1332: 'thumb' makes the receipt's thumbnail from its CLEAN file (additive since 1.321.0-mut1332); absent or 'ocr' the OCR read." }),
   })
   .openapi('ReceiptReadJobRequest');
 const ReadJobResultSchema = z
@@ -39,7 +43,7 @@ const ReadJobResultSchema = z
       description:
         'done: read, and the fields it found fill the suggestion\'s empty ones. skipped: nothing to read for (filed, deleted, every field present, no grant). ' +
         'failed: given up (unreadable, or exhausted). busy: another read holds it. none: not waiting to be read. retry (503): try again. ' +
-        'off: SERVER_OCR is off. swept: the no-body sweep ran.',
+        'off: SERVER_OCR is off (for `thumb`: RECEIPT_THUMBNAILS). swept: the no-body sweep ran. A `thumb` task answers done, failed (final), skipped (unsupported or too large, final) or none.',
     }),
     enqueued: z.number().int().optional(),
     failed: z.number().int().optional(),
@@ -47,7 +51,7 @@ const ReadJobResultSchema = z
   })
   .openapi('ReceiptReadJobResult');
 
-const BODY_RULE = 'The body must be {"receiptId": "<uuid>", "phase"?: "ocr" | "ai" | "hash"} or empty';
+const BODY_RULE = 'The body must be {"receiptId": "<uuid>", "phase"?: "ocr" | "ai" | "hash" | "thumb"} or empty';
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
@@ -72,7 +76,8 @@ export function receiptReadingRoutes(options: ReceiptReadRouteOptions): OpenAPIH
       description:
         'With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion\'s empty fields. ' +
         'With `{receiptId, phase: "ai"}` (MUT-1009): the AI fallback\'s read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. ' +
-        'With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. ' +
+        'With `{receiptId, phase: "thumb"}` (MUT-1332): make its WebP thumbnail, once, from its CLEAN file, in a sandboxed worker. ' +
+        'With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries; and ask for the thumbnails of CLEAN receipts that have none. ' +
         'Google OIDC only (the queue\'s and the Scheduler\'s service accounts); the X-Job-Token does not open it.',
       security: [{ googleOidc: [] }],
       request: { body: { required: false, content: { 'application/json': { schema: ReadJobRequestSchema } } } },
@@ -85,8 +90,14 @@ export function receiptReadingRoutes(options: ReceiptReadRouteOptions): OpenAPIH
     }),
     async (c) => {
       const raw = (await c.req.text()).trim();
-      if (!options.reader) return c.json({ status: 'off' as const }, 200);
-      if (raw === '') return c.json({ status: 'swept' as const, ...(await options.reader.sweep()) }, 200);
+      const thumbnails = options.thumbnails ?? null;
+      if (!options.reader && !thumbnails) return c.json({ status: 'off' as const }, 200);
+      if (raw === '') {
+        const read = options.reader ? await options.reader.sweep() : { enqueued: 0, failed: 0, enqueueErrors: 0 };
+        // MUT-1332: the thumbnail backfill rides the same 5-minute sweep (no new scheduler).
+        const thumbs = thumbnails ? await thumbnails.sweep() : { enqueued: 0, enqueueErrors: 0 };
+        return c.json({ status: 'swept' as const, enqueued: read.enqueued + thumbs.enqueued, failed: read.failed, enqueueErrors: read.enqueueErrors + thumbs.enqueueErrors }, 200);
+      }
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);
@@ -95,6 +106,8 @@ export function receiptReadingRoutes(options: ReceiptReadRouteOptions): OpenAPIH
       }
       const body = ReadJobRequestSchema.safeParse(parsed);
       if (!body.success) throw new ApiError('VALIDATION_FAILED', BODY_RULE);
+      if (body.data.phase === 'thumb') return c.json({ status: thumbnails ? await thumbnails.make(body.data.receiptId) : ('off' as const) }, 200);
+      if (!options.reader) return c.json({ status: 'off' as const }, 200);
       const status = body.data.phase === 'ai' ? await options.reader.readAi(body.data.receiptId) : body.data.phase === 'hash' ? await options.reader.readHash(body.data.receiptId) : await options.reader.readOne(body.data.receiptId);
       return status === 'retry' ? c.json({ status }, 503) : c.json({ status }, 200);
     },

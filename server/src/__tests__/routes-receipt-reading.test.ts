@@ -247,6 +247,15 @@ describe('POST /jobs/v1/receipts/read: Google OIDC only (R8)', () => {
     expect(await read(res)).toEqual({ status: 'off' });
   });
 
+  it('MUT-1332: a thumb task with no thumbnailer configured answers 200 off, whatever SERVER_OCR is', async () => {
+    for (const reading of [true, false]) {
+      const { h } = await setup({ reading, dispatcher: 'recording' });
+      const res = await job(h, { receiptId: '0b6f3a52-1c1e-4a4e-9a52-5d1b8c0e2f11', phase: 'thumb' });
+      expect(res.status).toBe(200);
+      expect(await read(res)).toEqual({ status: 'off' });
+    }
+  });
+
   it('refuses a body that is not {receiptId}', async () => {
     const { h } = await setup({ dispatcher: 'recording' });
     expect((await job(h, { receiptId: 'nope' })).status).toBe(422);
