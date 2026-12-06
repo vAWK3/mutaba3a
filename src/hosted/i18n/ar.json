@@ -1596,7 +1596,31 @@
         "empty": {
           "noMatch": "لا إيصالات مطابقة"
         },
-        "filtersLabel": "الفلاتر"
+        "filtersLabel": "الفلاتر",
+        "select": "تحديد",
+        "selectOne": "حدّد {name}",
+        "selectLoaded": "حدّد الإيصالات المعروضة",
+        "cancel": "إلغاء",
+        "barLabel": "الإيصالات المحدّدة",
+        "selected": {
+          "zero": "{count} إيصال محدّد",
+          "one": "إيصال واحد محدّد",
+          "two": "إيصالان محدّدان",
+          "few": "{count} إيصالات محدّدة",
+          "many": "{count} إيصالًا محدّدًا",
+          "other": "{count} إيصال محدّد"
+        },
+        "selectAllMatching": "تحديد الكل · {count}",
+        "allSelected": "الكل محدّد · {count}",
+        "clearSelection": "إلغاء التحديد",
+        "zip": {
+          "download": "تحميل (zip)",
+          "preparing": "جارٍ التحضير…",
+          "overCount": "200 إيصال على الأكثر في الملف",
+          "overSize": "أكبر من 500 ميغابايت. حدّد أقل.",
+          "failed": "تعذّر تحضير الملف.",
+          "retry": "حاول مجددًا"
+        }
       }
     },
     "firm": {

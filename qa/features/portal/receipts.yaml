@@ -9,6 +9,9 @@ paths:
   - src/hosted/components/ReceiptDateChip.tsx
   - src/hosted/components/ReceiptFilterBar.tsx
   - src/hosted/components/ReceiptsTable.tsx
+  - src/hosted/components/ReceiptSelectionBar.tsx
+  - src/hosted/data/receiptSelection.ts
+  - src/hosted/data/receiptZip.ts
   - src/hosted/data/receiptFilters.ts
   - src/hosted/lib/receiptDatePresets.ts
   - src/hosted/components/ReceiptPreview.tsx
@@ -395,3 +398,68 @@ features:
       - Choose Last month, then press Done
     expect:
       - "The page has no horizontal scroll, the options open as a sheet from the bottom, the chip reads «تاريخ الفاتورة: …» with the Levantine month name, and the list is filtered"
+  - id: select-zip
+    title: "Select receipts and download them as one zip (MUT-1333 AC1, AC3, AC5)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open Expenses › Receipts on desktop and pick three receipts with their checkboxes
+      - Press Download zip in the bar
+      - Press Esc
+    expect:
+      - The bar rises with "3 selected", Clear and Download zip; the zip holds those three files and index.csv; no toast; Esc clears the selection and the bar goes back down
+  - id: select-range
+    title: "Click one receipt and Shift-click a later one to select the range (MUT-1333 AC1)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Pick the first receipt, then Shift-click the third
+      - Click a row link while receipts are selected
+    expect:
+      - The first three are selected ("3 selected"); with receipts selected a click on a row picks it instead of opening it
+  - id: select-all-matching
+    title: "Select the loaded receipts, then all that match the filters, and download them (MUT-1333 AC2, AC3, AC5)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open the page filtered to Invoice date Sep–Oct (30 receipts)
+      - Press the header checkbox, then Select all 30, then Download zip
+      - Unpick one receipt
+    expect:
+      - The header picks the 24 loaded and the bar offers Select all 30; it then says "All 30 selected" and the zip is asked for by the filter and holds 30; unpicking one falls back to the loaded receipts without it
+  - id: download-these
+    title: "With a date filter and nothing selected, Download these N saves all matching (MUT-1333 AC4)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open the page filtered to Sep–Oct and press Download these 30 in the count line
+      - Press Clear filters
+    expect:
+      - The zip holds 30 receipts, asked for by the filter; without a date filter there is no such button
+  - id: zip-over-cap
+    title: "More than 200 matching: Download is off and the limit is said before anything is asked (MUT-1333 AC6)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open the page filtered to a range of 201 receipts
+      - Select the loaded receipts, then Select all 201
+    expect:
+      - The count line says "Up to 200 per zip" instead of Download these; the bar says "All 201 selected" with Download zip off and the limit shown; no ticket is requested; unpicking under the cap turns Download on
+  - id: select-read-only
+    title: "A read-only viewer selects and downloads, with no write action (MUT-1333 AC7)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open Receipts on a read-only profile
+      - Pick two receipts and Download zip
+    expect:
+      - No Upload and no ⋯ menu; the checkboxes and the bar are there and the zip holds the two
+  - id: select-arabic-phone
+    title: "In Arabic at phone width, Select enters selection and the bar downloads (MUT-1333 AC1, AC8)"
+    tier: secondary
+    tickets: [MUT-1333]
+    steps:
+      - Open Receipts in Arabic at 390 px and press تحديد
+      - Tap two cards, then تحميل (zip)
+    expect:
+      - Cards show checkboxes and a tap picks without opening; the bar reads «إيصالان محدّدان» inside the screen with no sideways scroll; the zip holds the two

@@ -28,6 +28,15 @@ export interface ReceiptCardProps {
   leaving?: boolean;
   /** MUT-657: home shows no totals, so its cards keep the vendor and leave out a filed receipt's amount. */
   showAmount?: boolean;
+  /** MUT-1333: the Receipts page's selection; absent (home), the card is only a link. */
+  select?: CardSelection;
+}
+
+/** MUT-1333: `selecting` = a click picks instead of opening; `onPick` gets the modifier (Shift extends a range). */
+export interface CardSelection {
+  selecting: boolean;
+  selected: boolean;
+  onPick: (shift: boolean) => void;
 }
 
 /** True once the element has been in view (IntersectionObserver); at once where there is none to ask. */
@@ -74,7 +83,7 @@ export function ImageThumb({ profileId, item }: { profileId: string; item: Recei
   );
 }
 
-export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true }: ReceiptCardProps) {
+export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true, select }: ReceiptCardProps) {
   const { t, language } = useLanguage();
   const isPdf = item.mimeType === 'application/pdf';
   const hasThumb = item.hasThumbnail === true;
@@ -82,8 +91,27 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
   // MUT-1054: the books check's word for a receipt still to review (words, never colour alone); none for a filed one.
   const flag = status === 'to_review' ? libraryFlagOf(item.id, item.checks) : null;
   return (
-    <li className={`hp-receipt-card ${leaving ? 'hp-receipt-card-leaving' : ''}`} data-receipt-id={item.id} data-status={status} aria-hidden={leaving || undefined}>
-      <Link to={to} className="hp-receipt-card-link" onClick={() => trackReceiptPreviewOpened(isPdf ? 'pdf' : 'image', hasThumb)} aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}>
+    <li className={`hp-receipt-card ${leaving ? 'hp-receipt-card-leaving' : ''} ${select?.selected ? 'hp-receipt-card-selected' : ''} ${select?.selecting ? 'hp-receipt-card-selecting' : ''}`} data-receipt-id={item.id} data-status={status} aria-hidden={leaving || undefined}>
+      {select && (
+        <button type="button" role="checkbox" aria-checked={select.selected} aria-label={t('hosted.receipts.library.selectOne', { name: item.filename })} className="hp-receipt-select press" onClick={(event) => select.onPick(event.shiftKey)}>
+          <span className="hp-receipt-select-box" aria-hidden="true">
+            {select.selected ? '✓' : ''}
+          </span>
+        </button>
+      )}
+      <Link
+        to={to}
+        className="hp-receipt-card-link"
+        onClick={(event) => {
+          // MUT-1333: in selection mode, or with Cmd/Ctrl, a click picks the receipt instead of opening it.
+          if (select && (select.selecting || event.metaKey || event.ctrlKey)) {
+            event.preventDefault();
+            select.onPick(event.shiftKey);
+            return;
+          }
+          trackReceiptPreviewOpened(isPdf ? 'pdf' : 'image', hasThumb);
+        }}
+        aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}>
         {isPdf && !hasThumb ? (
           <span className="hp-receipt-thumb hp-receipt-thumb-pdf" aria-hidden="true">
             {t('hosted.receipts.pdf')}

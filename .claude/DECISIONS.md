@@ -9018,3 +9018,8 @@ Number: next after ADR-464; renumber at merge if another branch took it. Basel's
 3. **Sort by invoice date only** (`sort=invoice_desc|invoice_asc`; absent = newest added). Tabs keep their unfiltered counts; the count line shows the server's `matchingCount`.
 4. **The portal builds no dialog of its own** (Drawer.test): the chip's panel is a labelled group with menu items, not `role="dialog"`.
 
+### Addendum to ADR-465 (MUT-1333): selecting receipts and the zip
+1. **Selection is state, never the URL**, owned by one result: the key is the tab, filters and sort, so any change starts it empty (derived in render, not reset in an effect). "Select all N" keeps no ids: the zip is asked for by the filter (status and dates, never the sort); unpicking one then falls back to the loaded rows without it. A receipt that is no longer in the list is not in the selection (derived).
+2. **Caps**: the 200-file cap is checked on the client from the ids or `matchingCount` before any request; the byte cap is the server's answer (`SELECTION_TOO_LARGE` with `bytes > maxBytes`) and stays until the selection changes.
+3. **Download** reuses `submitDownload` and `takeRefusedDownload` (periodDownload.ts): a refused post comes back with `#download-error=`; the last request is kept in sessionStorage so Try again can repeat it.
+
