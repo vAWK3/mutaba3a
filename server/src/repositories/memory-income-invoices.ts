@@ -1,4 +1,5 @@
 import { CLIENT_NAME_SCAN_MAX } from '../income-invoices/match.js';
+import { readNumberOf } from '../income-invoices/read-number.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { usageMonthOf } from '../usage/month.js';
@@ -18,6 +19,7 @@ import type {
   IncomeInvoiceCleanupBounds,
   IncomeInvoiceCounts,
   IncomeInvoiceCursor,
+  IncomeInvoiceDocType,
   IncomeInvoiceMatchFacts,
   IncomeInvoiceMatchFactsQuery,
   IncomeInvoicePage,
@@ -56,6 +58,10 @@ const REPOSITORY_METHODS = [
   'listAiPendingForSweep',
   // MUT-509: the client approval would use, for a page.
   'approvalClients',
+  // MUT-1297: emailed copies' dedupe and the read-time duplicate.
+  'existingContentHashes',
+  'sameNumber',
+  'closeAsDuplicate',
 ] as const satisfies ReadonlyArray<keyof IncomeInvoiceRepository>;
 
 /** MUT-507: the usage key of an item's scan, so a retried complete never counts twice. */
@@ -63,6 +69,50 @@ export const incomeInvoiceUsageKey = (id: string): string => `income-invoice:${i
 
 /** MUT-507: an item whose file is live (the malware scan's third kind claims these). */
 export const INCOME_INVOICE_LIVE_STATUSES: readonly IncomeInvoiceStatus[] = ['TO_REVIEW', 'APPROVED'];
+/** MUT-1297: the bytes an emailed attachment is not filed again for (a moved bill's too). */
+export const INCOME_INVOICE_HELD_STATUSES: readonly IncomeInvoiceStatus[] = ['TO_REVIEW', 'APPROVED', 'MOVED'];
+
+/** MUT-1297: a new item's fields beyond what the caller gives (an upload's, or an emailed copy's). */
+export function freshIncomeInvoiceFields(): Omit<IncomeInvoiceRecord, 'id' | 'organizationId' | 'attachmentId' | 'storageKey' | 'filename' | 'mimeType' | 'sizeBytes' | 'contentSha256' | 'uploadBatchId' | 'source' | 'uploadedByUserId' | 'createdAt'> {
+  return {
+    status: 'PENDING_UPLOAD',
+    scanStatus: 'PENDING',
+    objectGeneration: null,
+    scanAttempts: 0,
+    scanLeaseUntil: null,
+    scanQueuedAt: null,
+    scannedAt: null,
+    scanEngine: null,
+    readStatus: 'NONE',
+    readAttempts: 0,
+    readLeaseUntil: null,
+    readRequestedAt: null,
+    readFirstClaimedAt: null,
+    readFailReason: null,
+    readerVersion: null,
+    read: null,
+    aiReadStatus: 'NONE',
+    aiReadAttempts: 0,
+    aiReadLeaseUntil: null,
+    aiReadRequestedAt: null,
+    aiReadFailReason: null,
+    docType: null,
+    billToYou: false,
+    edited: null,
+    suggestion: null,
+    outcome: null,
+    approvedAt: null,
+    approvedByUserId: null,
+    approvedNumber: null,
+    discardedAt: null,
+    purgeAfter: null,
+    version: 1,
+    duplicateOf: null,
+    copyEmailId: null,
+    readNumber: null,
+    discardReason: null,
+  };
+}
 
 const copy = (r: IncomeInvoiceRecord): IncomeInvoiceRecord => structuredClone(r);
 const newestFirst = (a: IncomeInvoiceRecord, b: IncomeInvoiceRecord) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1);
@@ -128,45 +178,13 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
 
   async startUploads(input: StartIncomeInvoiceUploadsInput): Promise<IncomeInvoiceRecord[]> {
     const made = input.files.map((f): IncomeInvoiceRecord => ({
+      ...freshIncomeInvoiceFields(),
       ...f,
       organizationId: input.organizationId,
       uploadBatchId: input.uploadBatchId,
       source: input.source ?? 'UPLOAD',
-      status: 'PENDING_UPLOAD',
       uploadedByUserId: input.uploadedByUserId,
       createdAt: input.at,
-      scanStatus: 'PENDING',
-      objectGeneration: null,
-      scanAttempts: 0,
-      scanLeaseUntil: null,
-      scanQueuedAt: null,
-      scannedAt: null,
-      scanEngine: null,
-      readStatus: 'NONE',
-      readAttempts: 0,
-      readLeaseUntil: null,
-      readRequestedAt: null,
-      readFirstClaimedAt: null,
-      readFailReason: null,
-      readerVersion: null,
-      read: null,
-      aiReadStatus: 'NONE',
-      aiReadAttempts: 0,
-      aiReadLeaseUntil: null,
-      aiReadRequestedAt: null,
-      aiReadFailReason: null,
-      docType: null,
-      billToYou: false,
-      edited: null,
-      suggestion: null,
-      outcome: null,
-      approvedAt: null,
-      approvedByUserId: null,
-      approvedNumber: null,
-      discardedAt: null,
-      purgeAfter: null,
-      version: 1,
-      duplicateOf: null,
     }));
     for (const r of made) if (this.rows.has(r.id)) throw new Error(`income invoice ${r.id} exists`);
     for (const r of made) this.rows.set(r.id, r);
@@ -259,7 +277,7 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
       return { kind: 'skipped', record: copy(r) };
     }
     if (outcome.status === 'FAILED') Object.assign(r, { readStatus: 'FAILED', readFailReason: outcome.failReason });
-    else Object.assign(r, { readStatus: 'DONE', readFailReason: null, read: structuredClone(outcome.read), docType: outcome.docType, billToYou: outcome.billToYou, readerVersion: outcome.readerVersion });
+    else Object.assign(r, { readStatus: 'DONE', readFailReason: null, read: structuredClone(outcome.read), docType: outcome.docType, billToYou: outcome.billToYou, readerVersion: outcome.readerVersion, readNumber: readNumberOf(outcome.read) });
     return { kind: 'saved', record: copy(r) };
   }
 
@@ -302,7 +320,7 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
       r.aiReadStatus = 'SKIPPED';
       return { kind: 'skipped', record: copy(r) };
     }
-    if (outcome.status === 'DONE') Object.assign(r, { aiReadStatus: 'DONE', aiReadFailReason: null, ...(outcome.read ? { read: structuredClone(outcome.read) } : {}) });
+    if (outcome.status === 'DONE') Object.assign(r, { aiReadStatus: 'DONE', aiReadFailReason: null, ...(outcome.read ? { read: structuredClone(outcome.read), readNumber: readNumberOf(outcome.read) } : {}) });
     else Object.assign(r, { aiReadStatus: outcome.status, aiReadFailReason: outcome.failReason ?? null });
     return { kind: 'saved', record: copy(r) };
   }
@@ -355,6 +373,40 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
       .filter((r) => r.organizationId === organizationId && r.status === 'APPROVED' && r.approvedNumber === number && r.outcome?.action === 'credit' && !excludeIds.includes(r.id))
       .sort((a, b) => (a.approvedAt?.getTime() ?? 0) - (b.approvedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))[0];
     return found ? { receivableId: found.outcome?.receivableId ?? null } : null;
+  }
+
+  // ---- MUT-1297 (ADR-458): emailed copies ----
+
+  async existingContentHashes(organizationId: string, hashes: readonly string[], since: Date): Promise<Set<string>> {
+    const wanted = new Set(hashes);
+    return new Set(
+      [...this.rows.values()].filter((r) => r.organizationId === organizationId && wanted.has(r.contentSha256) && INCOME_INVOICE_HELD_STATUSES.includes(r.status) && r.createdAt >= since).map((r) => r.contentSha256),
+    );
+  }
+
+  async sameNumber(organizationId: string, query: { docType: IncomeInvoiceDocType; readNumber: string; excludeId: string }): Promise<IncomeInvoiceRecord[]> {
+    return [...this.rows.values()]
+      .filter((r) => r.organizationId === organizationId && r.id !== query.excludeId && r.readNumber === query.readNumber && r.docType === query.docType && INCOME_INVOICE_LIVE_STATUSES.includes(r.status))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .map(copy);
+  }
+
+  async closeAsDuplicate(id: string, duplicateOf: string | null, at: Date, purgeAfter: Date): Promise<boolean> {
+    const r = this.rows.get(id);
+    if (!r || r.status !== 'TO_REVIEW' || r.source !== 'EMAIL' || r.version !== 1 || r.edited !== null) return false;
+    Object.assign(r, { status: 'DISCARDED', discardReason: 'DUPLICATE', duplicateOf, discardedAt: at, purgeAfter });
+    return true;
+  }
+
+  /** MUT-1297: the copies store files its items here, inside its own all-or-nothing step (not a repository method). */
+  insertRows(records: readonly IncomeInvoiceRecord[]): void {
+    for (const r of records) if (this.rows.has(r.id)) throw new Error(`income invoice ${r.id} exists`);
+    for (const r of records) this.rows.set(r.id, structuredClone(r));
+  }
+
+  /** MUT-1297: a copies row deleted (30 days) leaves its items naming none (SET NULL). */
+  forgetCopyEmails(ids: ReadonlySet<string>): void {
+    for (const r of this.rows.values()) if (r.copyEmailId && ids.has(r.copyEmailId)) r.copyEmailId = null;
   }
 
   async matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts> {

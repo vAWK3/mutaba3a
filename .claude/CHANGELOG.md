@@ -13,6 +13,57 @@
 - QA: `web.legal.privacy-ai-reading`, `web.legal.privacy-data-location`, `portal.receipts.ai-agreement` specs and features updated.
 **Files:** `server/src/receipts/ai/{claude-messages,anthropic-claude,provider,vertex-claude,model,consent}.ts`, `server/src/{config,index,app}.ts`, `server/src/consent/catalog.json`, tests under `server/src/{receipts/ai,consent,__tests__}/`, `scripts/__tests__/consent-catalog.test.ts`, `src/lib/i18n/translations/{en,ar}/landing.json`, `src/hosted/i18n/{ar,en,he}.json`, `docs/legal/drafts/privacy-policy-2026-11-25.{en,ar}.json`, `server/infrastructure/terraform/{receipt_ai,main,variables}.tf` + tests, `qa/`.
 
+## 2026-12-06 — Receipts library: filter by invoice date and upload date, sort by invoice date (MUT-1335, epic MUT-1331, ADR-463), server, API 1.320.0-mut1335 — TESTED (server-only; portal flows record under MUT-1334)
+**Why:** at month or VAT-period end the owner or accountant needs "the receipts of Sep–Oct" by the invoice's own date, not the day it was uploaded. Basel narrowed the epic to dates only.
+- Migration `20261206230000_mut1335_receipt_invoice_on`: `expense_receipts.invoiceOn`, kept by triggers on receipts, expenses and bills, backfilled by the receipt trigger; index `(organizationId, invoiceOn, createdAt)`. Restarts the main dev server when merged.
+- `GET /v1/receipts`: `invoiceFrom`, `invoiceTo`, `invoice=none`, `uploadedFrom`, `uploadedTo` (`from`/`to` deprecated aliases), `sort=invoice_desc|invoice_asc`; rows carry `invoiceOn`; the first page carries `matchingCount`. Cursors carry their sort.
+- Code: `receipts/facts.ts` (`receiptInvoiceOn`, the definition), `receipts/library-order.ts`, `receipts/library-filter.ts` (shared with MUT-1336), `receipts/cursor.ts`, memory and Prisma `expenseReceipts.list`, `schemas.ts` (`ReceiptListFilterSchema`, `ReceiptSortSchema`), OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- Tests: `facts.test.ts`, `library-cursor.test.ts`, `migration-mut1335.test.ts`, store contract (+6, memory and Prisma), `routes-receipts.test.ts` (+1).
+
+## 2026-12-06 — Receipt card ⋯ menu no longer cut off (MUT-1329); Download on a receipt's page (MUT-1330) — TESTED, QA specs pass
+**Why:** Basel: the card's ⋯ menu was clipped by the card, and a receipt's page had no way to save the file.
+- `hosted.css`: `.hp-receipt-card` no longer has `overflow: hidden` (that clipped its 220px menu inside a ~160px card); the link and the thumbnail round their own corners; `.hp-receipt-menu` is as wide as its card (`inset-inline`), so it stays on screen in either column at 375px. Home's receipt cards share the fix.
+- `ReceiptPreview`: a Download button beside Open full size. It asks for an `attachment` URL when pressed (never the cached one, which may have expired, nor re-signing the URL the image shows from) and saves through `downloadNavigator` (signed-out portal included). Income › Invoices' preview gets it too. i18n `hosted.receipts.preview.{download,preparing,downloadFailed}` (ar/en/he).
+- QA: `portal.receipts.menu-whole` (fails on the old CSS), `portal.receipts.download`; the fake bucket now names a library file by its filename, as the real signed URL does.
+- Tests: `Receipts.test.tsx` (+2: Download asks once when pressed and saves under the filename; a failure says so).
+- Epic MUT-1331 (PDF previews MUT-1332, select + zip MUT-1333, filters MUT-1334) filed; design brief next.
+
+## 2026-12-06 — Portal times always 24-hour; the security alert's "It was me" is its button (MUT-1152 follow-up) — TESTED
+**Why:** Basel: the new sign-in alert showed "08:03 م" and its two actions ran into one line ("تغيير كلمة المروركنت أنا"). Times are always 24-hour (2026-11-28); "It was me" is the usual answer, so it leads.
+- `format/dates.ts` exports `CLOCK_24H` (`hourCycle: 'h23'`); `formatInstantTime`, `operator/time.ts`, the accountant send list and `SecurityAlertNotice` use it. These were the only portal time formats still on the locale's 12-hour clock.
+- `SecurityAlertNotice`: the alert line, then an actions row (`hp-lapse-banner` layout): "It was me" as a small primary button, then "Change password" as a link.
+- Tests: `SecurityAlertNotice.test.tsx` (24-hour in ar/en, action order and style), `format.test.tsx` (01:30, 20:40, no period).
+
+## 2026-12-06 — Receipt delete guard and refile (MUT-1327 server, MUT-1328 server + portal, ADR-461), API 1.319.0-mut1328 — TESTED
+**Why:** a receipt filed on the wrong expense could only be deleted and uploaded again, and the API let a receipt on a locked expense be deleted (only the portal hid the button).
+- Server: both receipt DELETE routes refuse a receipt whose expense is locked, with an expense edit's codes (409 PERIOD_CLOSED, 409 CONFLICT POSTED_BY_BILL, 403 ROLE_NOT_PERMITTED) via `expenses/receipt-lock.ts`. New `POST /v1/receipts/{id}/refile` `{ expenseId | null }` (store `expenseReceipts.refile`, memory and Prisma; store guard and submitter own-writes; audit `expense_receipt.refiled`). OpenAPI regenerated; no migration.
+- Portal: Move beside Delete on each receipt in the expense drawer (`ReceiptRefileMenu`), Back to To review or another expense; only while the receipts library is on and the expense may change. ar/en/he.
+- QA: `portal.expenses.receipt-refile` (FakeApi answers refile).
+- No restore route (the phone's Undo delays its DELETE). Phone side is a separate branch in the Flutter repo.
+- Files: `server/src/expenses/receipt-lock.ts`, `server/src/routes/{receipts,expenses}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `src/hosted/components/{ReceiptRefileMenu,ReceiptUploader,ExpenseDrawer}.tsx`, `src/hosted/data/receiptQueries.ts`, `src/hosted/api/client.ts`, i18n, `qa/`.
+
+## 2026-12-06 — Send the unified files (INI and BKM) to the Tax Authority (MUT-1321, epic MUT-566, ADR-460), server and portal, API 1.318.0-mut1321 — TESTED, QA recorded (2 flows)
+**Why:** the Tax Authority's guide (Instruction 36, Appendix E §1.31) makes direct upload of the unified-structure files a condition of software registration (date given to Basel: 2027-01-01). Sandbox only until the Tax Authority announces production.
+- Server: `tax-authority/upload-plan.ts` (chunk sizes: one request to 32 MiB, 32 MiB to 250 MiB, 64 MiB to 1 GiB, 128 MiB above), three `TaxAuthorityClient` methods (`uploadLinks`, `uploadFile`, `fileStatus`) and `transmit.ts` (`transmitUniformFile`, `refreshTransmission`; a failed or too-large upload records nothing; a status item with an `errorCode` reads Rejected with its message, never success). Routes `POST/GET /v1/issuing/uniform-file/transmissions` and `POST …/{id}/refresh` (owner; `issuing:write`, two-step sign-in and plan for the send). Migration `20261206220000_mut1321_uniform_file_transmissions` (metadata only, no bytes, no signed link, no token; applied cleanly to Postgres in the QA environment). Config `TAX_AUTHORITY_FILES_BASE_URL` (sandbox default wired in `index.ts`, production refuses it unset). Reviewed route lists and the store guard updated.
+- Portal: `UniformFileSend` beside Download (placement A, wireframe `mut-1321-…-wireframe.html`): shown only to the owner of a connected profile; one tap; one chip per send (Uploaded, Approved, Rejected with the reason); answers read on open and about every 15 s while one is Uploaded; its own sentence for too large, no permission, no requirement and a ended connection; two-step prompt on refusal. Arabic, English, Hebrew (מתאבעה, ADR-459).
+- QA: `portal.invoicing.uniform-file-send`, `uniform-file-send-refused` (fake Tax Authority sends in `qa/support/portalApi.ts`).
+- Not in v1: accountants sending (their store is read-only), resend after Rejected, any production switch-on, a reconnect link in the notice.
+- Open (Basel, to APIsupport): the sandbox accepts only a PDF up to 1 MB (a real INI/BKM smoke test needs them); `caseNumber` for a company; scope for status; MiB vs MB; BKM raw or zipped; whether registration needs a sandbox send first.
+
+## 2026-12-06 — Invoice copies by email (MUT-1297, epic MUT-1294, ADR-458), server and portal, API 1.317.0-mut1297, dark — TESTED (QA not recorded)
+**Why:** a business whose POS or ERP issues its invoices can BCC every copy to one address and review them in the invoice inbox, instead of dropping files by hand.
+- Server: migration `20261206210000_mut1297_invoice_copies` (`invoice_copy_addresses`, `invoice_copy_emails`, `income_invoices.copyEmailId`, `readNumber`, `discardReason`); `/v1/invoice-copies` (GET makes it lazily, PUT enabled, POST replace 5 a day, GET emails); the shared inbound door routed by RCPT TO (webhook 410 `ADDRESS_NOT_ACCEPTING`, `processInvoiceCopy`, sender check honouring DMARC, flood guard, Message-ID / bytes / read-number duplicates, the scan cap all or nothing with a 31-day hold and the `invoice-copies-held` notice, body-only mail as one unread item); `invoiceCopiesUpkeep` in the invoice sweep; `INVOICE_COPIES` (needs `INVOICE_INBOX`); `/v1/me` `invoice_copies`; audits `invoice_copies.*`, `income_invoice.emailed`, `income_invoice.closed_duplicate`.
+- Worker `inbound-mail.js`: forwards only `receipts@` and `inv-…`, refuses the rest with 550, turns the API's 410 into 550. Terraform `invoice_copies` (default false, mounts `INBOUND_HMAC_SECRET`, precondition on the inbox and OCR). `docs/operations/before-release.md` › MUT-1297, with the order against MUT-1080's Cloudflare steps (skip its catch-all Drop).
+- Portal: `InvoiceCopiesRow` and `InvoiceCopiesDrawer` on Income › Invoices (`?copies=1`), the setup page's link under MUT-1296's switch, the email mark on emailed items, «لا مرفق في الرسالة»; i18n ar/en/he; analytics contract 2.42.0 (`invoice_copies_address_copied {place}`, `invoice_copies_switched {on}`).
+- MUT-507 doc: Basel's decision that the receipts AI consent covers invoices (ADR-448 decision 30).
+- QA: `portal.invoices.copies-row`, `copies-drawer`, `copies-arrive` (not recorded). Phone: not in this ticket.
+- Checks: root lint, typecheck, build pass; root suite passes after the three guard fixes (error-code copy, dir site, tabular figures); server typecheck, lint, openapi:check pass; server suite passes but for the known MUT-1311 edit-rate pair and sentry-reporter (store-guard fixed after the run).
+- Deviations: see ADR-458.
+
+## 2026-12-06 — The product's Hebrew name is מתאבעה (ADR-459; docs only, Basel's decision)
+
+Why: the Tax Authority's software registration form needs the Hebrew name in Hebrew letters. What: `docs/i18n/he-glossary.md` and the form 511 draft now say מתאבעה; DECISIONS ADR-459 overrides the MUT-686 "Hebrew keeps the Latin name" rule. The Hebrew product surfaces (lockup, he.json, emails, phone, store, landing) are not changed yet. Files: `docs/i18n/he-glossary.md`, `docs/operations/tax-authority/registration/form-511-draft.md`, `.claude/DECISIONS.md`.
+
 ## 2026-12-06 — Barmajiyat opens the AWS account for the Israeli backup (MUT-1211, ADR-453; docs only, Basel's decision)
 
 ---

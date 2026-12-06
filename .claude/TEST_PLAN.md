@@ -5850,3 +5850,37 @@ Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 - Terraform: `receipt_ai.tftest.hcl` (default anthropic, enum, off keeps the empty secret, anthropic wires the secret env and no Vertex, vertex wires Vertex and no key), `region_me_west1.tftest.hcl` (no Vertex location; the key's secret in me-west1).
 - Release-QA: `web.legal.privacy-ai-reading`, `web.legal.privacy-data-location`, `portal.receipts.ai-agreement` (version 2).
 
+
+## MUT-1297 — invoice copies by email (2026-12-06, ADR-458)
+- Server: `routes-invoice-copies.test.ts` (switches, lazy address, Personal and accountant refusals, on/off audits, replace idempotent and 429, Recent emails' outcomes); `routes-invoice-copies-inbound.test.ts` (webhook 410, copies off, receipts refused when only copies is on, filing with audits, signed fixtures and a DMARC-reject spoof, body-only and empty mail, Message-ID and bytes duplicates, door closed and the co-owner fallback, flood, cap hold, notice and release, expiry, stuck refile, the sweep's upkeep, two same-number reads in either order); `income-invoices/__tests__/duplicate-number.test.ts`; the copies store contract on both stores (Prisma over `test:db`); config, mail templates (ar/en/he), route-security, writability and the accountant matrix know the routes. Worker: `inbound-mail.test.mjs` (recipient filter, 410 → 550). Terraform: `tests/invoice_copies.tftest.hcl`.
+- Portal: `pages/__tests__/InvoiceCopies.test.tsx` (the row on/off/absent, Copy, the drawer's switch, replace with confirm and 429, Recent emails' titles, chips and +N, a row opening its item, read-only inert, the no-attachment label and the email mark, `?copies=1` parsing, chip tones); `IssuesElsewhereSection.test.tsx` (the copies link under the switch); `format.test.tsx` (`formatInstantTime`); analytics taxonomy 2.42.0.
+- QA (not recorded; a QA agent runs them): `portal.invoices.copies-row`, `copies-drawer`, `copies-arrive` over `qa/support/incomeInvoicesApi.ts` (`copies: 'on' | 'emailed'`).
+
+
+## MUT-1321 — Send the unified files to the Tax Authority (2026-12-06)
+- Server: `upload-plan.test.ts` (chunk sizes at 0, 1, 32 MiB ±1, 250 MiB ±1, 1 GiB ±1), `client-upload.test.ts` (links, upload, status answers and errors), `transmit.test.ts` (sent, not connected, unauthorized, too large, no requirement, no permission, refused, unavailable; a failed send records nothing; an item with an errorCode is Rejected), `routes-uniform-file-transmissions.test.ts` (7), reviewed route lists in `route-security`, `accountant-route-matrix`, `writability-routes`.
+- Portal: `UniformFileSend.test.tsx` (nothing unless connected and owner, send, refresh to Approved, Rejected reason, one sentence per refusal, retry, Hebrew), `UniformFileExport.test.tsx` wrapped for the query client.
+- QA: `portal.invoicing.uniform-file-send`, `portal.invoicing.uniform-file-send-refused`.
+- Manual, once: a real sandbox send with test user 199999996 (a PDF pair of 1 MB or less), recorded in the changelog.
+
+## MUT-1329 / MUT-1330 — receipt card menu and Download (2026-12-06)
+| Layer | Where | What it guards |
+|---|---|---|
+| Portal pages | `pages/__tests__/Receipts.test.tsx` | Download asks for an attachment URL only when pressed and saves under the filename; a failure toasts and the button is ready again |
+| QA (Playwright) | `qa/specs/portal/receipts.spec.ts` `@portal.receipts.menu-whole`, `@portal.receipts.download` | every menu item hit-tests whole (en desktop, ar 375px), thumbnail corners rounded, no sideways scroll; Download saves `invoice-1182.pdf` and the page stays |
+
+## MUT-1335 — receipts library date filters and invoice-date sort (2026-12-06)
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `server/src/receipts/__tests__/facts.test.ts` | the invoice date: bill, expense, the date read, none; a deleted link counts as none; a read value that is no day is left out |
+| Unit | `server/src/receipts/__tests__/library-cursor.test.ts` | cursors round-trip each sort; another sort's cursor is refused (`CURSOR_SORT_MISMATCH`); a forged sort or day is refused |
+| Migration | `server/src/repositories/__tests__/migration-mut1335.test.ts` | additive; triggers on the three tables; backfill through the trigger; the trigger's day pattern equals `ISO_DAY`; the Prisma model matches |
+| Store contract (memory + test:db) | `store-contract-receipts.ts` "invoice date filters and sort (MUT-1335)" | ranges (nulls out), `invoiceNone`, combined with upload day and status; `matchingCount` on the first page only; both invoice orders at page sizes 1–5 with no gaps or repeats; the date follows an expense edit, delete, file-onto, approve and a new read; the submitter scope narrows list and count |
+| Route | `server/src/__tests__/routes-receipts.test.ts` (MUT-1335) | the query params end to end, `invoiceOn` and `matchingCount` on the wire, 422s naming `cursor`, `invoice`, `invoiceTo`, `from`, bad enums |
+
+Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): the receipts contract (38) and nine related Prisma store files pass; CI `test:db` is the real check. No release-qa feature: server-only, user-visible flows record under MUT-1334.
+## MUT-1327 / MUT-1328 — Receipt delete guard and refile (2026-12-06, ADR-461)
+- Server: `routes-receipts-refile.test.ts` (12: move filed → other expense, unfile, file a To-review one, same place no-op, audit, 404 receipt/foreign/deleted expense, 422 not ready, 409 PERIOD_CLOSED source and target, 409 POSTED_BY_BILL source and target; both DELETE routes refuse closed month and bill payment, To-review and open-month deletes still 204). Store contract `refile` (4) in `store-contract-receipts.ts` on both stores (Prisma over `test:db`, not run locally).
+- Portal: `ReceiptRefileMenu.test.tsx` (6: pick an expense, filter, Back to To review sends null, closed-month toast, hidden when read-only or without `canRefile`).
+- QA: `portal.expenses.receipt-refile`.

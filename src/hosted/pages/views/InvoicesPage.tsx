@@ -26,7 +26,7 @@ import '../../components/invoices/invoices.css';
 /**
  * MUT-509: Income › Invoices. Drop invoices issued elsewhere, review them in the sheet or one at a time beside the
  * original, approve. Shown only where the inbox serves the profile; a direct link elsewhere goes back to Owed.
- * `top` is the slot MUT-1297's copies address will fill; nothing renders in it yet.
+ * `top` holds MUT-1297's copies address row (passed in by the router), above the drop strip in every view.
  */
 export interface InvoicesPageProps {
   search: InvoicesPageSearch;

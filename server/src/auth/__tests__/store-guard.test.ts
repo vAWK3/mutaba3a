@@ -82,7 +82,7 @@ describe('STORE_ACCESS', () => {
   });
 
   it('MUT-507: the invoice inbox is the payments domain for people; its jobs are the operator\'s', () => {
-    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup', 'markAiPending', 'claimAiRead', 'releaseAiRead', 'finishAiRead', 'listAiPendingForSweep']);
+    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup', 'markAiPending', 'claimAiRead', 'releaseAiRead', 'finishAiRead', 'listAiPendingForSweep', 'closeAsDuplicate', 'existingContentHashes', 'sameNumber']);
     const methods = entries.filter(([repo]) => repo === 'incomeInvoices');
     expect(methods.length).toBeGreaterThan(jobs.size);
     for (const [, method, access] of methods) {
@@ -241,6 +241,9 @@ describe('STORE_ACCESS', () => {
       // MUT-507: the invoice inbox's read job (and its AI phase, slice 6), its stored suggestion and the cleanup sweep, across every profile.
       'incomeInvoices.claimAiRead',
       'incomeInvoices.claimRead',
+      // MUT-1297: the read job's duplicate-number close and the copies intake's bytes check, on the unguarded store.
+      'incomeInvoices.closeAsDuplicate',
+      'incomeInvoices.existingContentHashes',
       'incomeInvoices.finishAiRead',
       'incomeInvoices.finishRead',
       'incomeInvoices.listAiPendingForSweep',
@@ -250,8 +253,21 @@ describe('STORE_ACCESS', () => {
       'incomeInvoices.releaseAiRead',
       'incomeInvoices.releaseRead',
       'incomeInvoices.removeForCleanup',
+      'incomeInvoices.sameNumber',
       'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
+      // MUT-1297: the copies intake (the webhook, the job) and its upkeep in the invoice sweep, across every profile.
+      'invoiceCopies.addressByLocalPart',
+      'invoiceCopies.countSince',
+      'invoiceCopies.deleteRowsBefore',
+      'invoiceCopies.file',
+      'invoiceCopies.fileUnread',
+      'invoiceCopies.getEmail',
+      'invoiceCopies.listHeld',
+      'invoiceCopies.listHeldExpired',
+      'invoiceCopies.listStuck',
+      'invoiceCopies.settle',
+      'invoiceCopies.startEmail',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
       // MUT-644: closed profiles' issued documents: the hourly purge job and /admin only.

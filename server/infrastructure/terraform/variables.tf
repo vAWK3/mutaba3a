@@ -421,6 +421,13 @@ variable "invoice_inbox_for_all" {
   default     = false
 }
 
+# MUT-1297: invoice copies by email (income_invoices.tf).
+variable "invoice_copies" {
+  description = "MUT-1297 (ADR-458): sets INVOICE_COPIES=true and mounts INBOUND_HMAC_SECRET (email_receipts.tf): each Business profile gets an inv-…@mtb3a.cloud address whose mail becomes invoice-inbox items. Needs invoice_inbox_enabled. Turn on only after the Worker and the receipts domain's catch-all change are live (docs/operations/before-release.md, MUT-1297). false (default) = the settings routes answer 404 and every copies address is refused."
+  type        = bool
+  default     = false
+}
+
 # MUT-1014: the receipt AI fallback (receipt_ai.tf).
 variable "receipt_ai_enabled" {
   description = "MUT-1014: the API may call Claude to fill a receipt's date, total and vendor, on receipt_ai_provider (MUT-1319): sets RECEIPT_AI=true, RECEIPT_AI_PROVIDER, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API, plus the Anthropic key as a secret env (anthropic) or VERTEX_PROJECT, VERTEX_LOCATION=eu, aiplatform.googleapis.com and roles/aiplatform.user (vertex). Needs server_ocr_enabled; false = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy names the provider (MUT-1008, MUT-1319) and its prerequisites are done (docs/operations/before-release.md)."

@@ -601,7 +601,18 @@
           "remove": "הסרה",
           "retry": "העלאה מחדש",
           "willUpload": "הקבלות יתווספו בעת השמירה.",
-          "queuedAtCap": "להוצאה יכולות להיות עד 10 קבלות. לא נוספו: {names}."
+          "queuedAtCap": "להוצאה יכולות להיות עד 10 קבלות. לא נוספו: {names}.",
+          "move": "העברה",
+          "refile": {
+            "menu": "העברת קבלה",
+            "toReview": "החזרה לבדיקה",
+            "search": "חיפוש הוצאה",
+            "none": "אין הוצאות אחרות",
+            "moved": "הקבלה הועברה",
+            "failed": "העברת הקבלה נכשלה. נסו שוב.",
+            "closed": "{month} סגור",
+            "locked": "לא ניתן לשנות את ההוצאה הזו"
+          }
         },
         "addedByClaude": "נוסף על ידי {claude}",
         "deleteConfirm": "למחוק את ההוצאה ({amount})? פעולה זו אינה הפיכה.",
@@ -1486,7 +1497,10 @@
         "fit": "התאמה למסך",
         "actual": "גודל אמיתי",
         "openFull": "פתיחה בגודל מלא",
-        "pdfTitle": "הקבלה {name} (PDF)"
+        "pdfTitle": "הקבלה {name} (PDF)",
+        "download": "הורדה",
+        "preparing": "מכינים…",
+        "downloadFailed": "לא ניתן להכין את ההורדה. נסו שוב."
       },
       "moreActions": "פעולות נוספות עבור {name}",
       "move": {
@@ -3837,7 +3851,19 @@
         "counts": "מסמכים: {documents} · רשומות: {records}",
         "emptyTitle": "אין מסמכים בתאריכים האלה.",
         "failed": "לא הצלחנו להכין את הקובץ.",
-        "retry": "נסו שוב"
+        "retry": "נסו שוב",
+        "send": {
+          "action": "שליחה לרשות המסים",
+          "sending": "שולחים…",
+          "uploaded": "הועלה",
+          "approved": "אושר",
+          "rejected": "נדחה",
+          "tooLarge": "הקובץ גדול מדי לשליחה.",
+          "noPermission": "אין הרשאה לעסק הזה.",
+          "noRequirement": "לא נדרש קובץ לעסק הזה.",
+          "reconnect": "החיבור לרשות המסים הסתיים.",
+          "failed": "השליחה נכשלה."
+        }
       },
       "entryRow": "הפקת מסמכים",
       "entrySub": "הגדרת הפקה של חשבוניות מס וקבלות",
@@ -6450,7 +6476,8 @@
         "reading": "בקריאה…",
         "failed": "הקריאה נכשלה",
         "checking": "בודק את הקובץ…",
-        "notApproved": "לא אושרה"
+        "notApproved": "לא אושרה",
+        "noAttachment": "בהודעה לא היה קובץ מצורף"
       },
       "daily": {
         "title": "סיכום {date}",
@@ -6610,6 +6637,32 @@
           "two": "{count} חשבוניות לבדיקה"
         }
       }
+    },
+    "invoiceCopies": {
+      "title": "כתובת להעתקים",
+      "off": "כתובת להעתקים · כבויה",
+      "switch": "פעילה",
+      "replace": "החלפת כתובת",
+      "replaceConfirm": "הכתובת הנוכחית תפסיק לקבל דואר.",
+      "replaceGo": "החלפה",
+      "cancel": "ביטול",
+      "replaceLimited": "הכתובת הוחלפה פעמים רבות מדי היום. נסו מאוחר יותר.",
+      "failed": "לא ניתן לשמור. נסו שוב.",
+      "recent": "הודעות אחרונות",
+      "empty": "אין הודעות עדיין",
+      "loadFailed": "לא ניתן לטעון את ההודעות",
+      "more": "+{n}",
+      "notAddedCount": "{n} לא נוספו",
+      "outcome": {
+        "reading": "בקריאה…",
+        "to_review": "לבדיקה",
+        "duplicate": "כפולה",
+        "no_attachment": "ללא קובץ מצורף",
+        "held": "ממתינה עד {date}",
+        "not_added": "לא נוספה",
+        "not_accepted": "לא התקבלה"
+      },
+      "item": "חשבונית {number}"
     }
   }
 }

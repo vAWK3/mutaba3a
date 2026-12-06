@@ -67,6 +67,8 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/gaps',
   // MUT-569: the uniform file.
   'GET /v1/issuing/uniform-file',
+  // MUT-1321: the sends of the uniform files to the Tax Authority (a read; sending is an owner write).
+  'GET /v1/issuing/uniform-file/transmissions',
   'GET /v1/issuing/settings',
   'GET /v1/payments',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
@@ -144,7 +146,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');

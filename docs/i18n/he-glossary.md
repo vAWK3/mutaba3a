@@ -1,6 +1,6 @@
 # Hebrew glossary (MUT-683)
 
-The one Hebrew vocabulary for the portal, the phone app, the server and the emails (epic MUT-682). Formal Hebrew. The product name stays **MTB3A** in Latin letters; never "Israel" in marketing copy.
+The one Hebrew vocabulary for the portal, the phone app, the server and the emails (epic MUT-682). Formal Hebrew. The product's Hebrew name is **מתאבעה** (Basel, 2026-12-06, ADR-459; it was MTB3A in Latin letters under MUT-686). The Latin MTB3A stays the English name and the one in the unified file; never "Israel" in marketing copy.
 
 Rules
 - Terms marked "Existing" come from the documents and statements Basel has seen (`server/src/issuing/labels.ts`, `server/src/issuing/pdf/labels.ts`, `server/src/statements/pdf/labels.ts`, `src/hosted/pages/statement-link/statementLinkCopy.ts`) and are kept as they are.

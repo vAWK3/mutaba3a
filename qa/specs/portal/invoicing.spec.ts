@@ -595,6 +595,53 @@ test('a range with no documents still downloads a valid file, and the card says 
   });
 });
 
+test('MUT-1321: a connected profile sends the period to the Tax Authority and reads its answer; unconnected profiles see no Send', { tag: '@portal.invoicing.uniform-file-send' }, async ({ page, step }) => {
+  const card = page.getByRole('region', { name: 'Uniform file (מבנה אחיד)' });
+  const send = card.getByRole('button', { name: 'Send to the Tax Authority' });
+
+  await step('Not connected: the card has Download and no Send', async () => {
+    const plain = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo' } });
+    await plain.open(page, setupPath);
+    await expect(card.getByRole('button', { name: 'Download the file' })).toBeVisible();
+    await expect(send).toHaveCount(0);
+    expect(plain.last('POST', /uniform-file\/transmissions/)).toBeFalsy();
+  });
+
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo', connected: true } });
+  await step('Connected: Send sits beside Download; one tap sends last year and lists it as Uploaded', async () => {
+    await api.open(page, setupPath);
+    await expect(send).toBeVisible();
+    await send.click();
+    const call = api.last('POST', /^\/v1\/issuing\/uniform-file\/transmissions$/);
+    expect(call?.body).toMatchObject({ from: expect.stringMatching(/-01-01$/), to: expect.stringMatching(/-12-31$/) });
+    await expect(card.getByText('Uploaded')).toBeVisible();
+    expect(await page.content()).not.toMatch(/signUrl|access_token|Bearer /);
+  });
+
+  await step('After the Tax Authority approves, the list reads Approved', async () => {
+    api.approveSends(OFFICE_A);
+    await api.open(page, setupPath);
+    await expect(card.getByText('Approved')).toBeVisible();
+  });
+});
+
+test('MUT-1321: a send the Tax Authority refuses shows its own reason in place', { tag: '@portal.invoicing.uniform-file-send-refused' }, async ({ page, step }) => {
+  const card = page.getByRole('region', { name: 'Uniform file (מבנה אחיד)' });
+  const cases = [
+    ['UNIFORM_FILE_TOO_LARGE', 'The file is too large to send.'],
+    ['UNIFORM_FILE_NO_PERMISSION', 'No permission for this business.'],
+    ['UNIFORM_FILE_NO_REQUIREMENT', 'No file is required for this business.'],
+  ] as const;
+  for (const [reason, message] of cases) {
+    await step(`${reason}: the card says "${message}"`, async () => {
+      const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, invoicing: 'ready', taxAuthority: { plan: 'solo', connected: true, sendRefusal: reason } });
+      await api.open(page, setupPath);
+      await card.getByRole('button', { name: 'Send to the Tax Authority' }).click();
+      await expect(card.getByRole('status')).toContainText(message);
+    });
+  }
+});
+
 // ---- MUT-660: documents due (To issue), Issue all, not for invoice, a client's documents preference ----
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);

@@ -16,6 +16,7 @@ import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { approvedCreditNoteTx, claimIncomeInvoiceForApprovalTx, incomeInvoiceScanStateTx, prismaIncomeInvoices, setIncomeInvoiceOutcomeTx, toIncomeInvoice } from './prisma-income-invoices.js';
+import { prismaInvoiceCopies } from './prisma-invoice-copies.js';
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalCustomer, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
@@ -281,6 +282,8 @@ import type {
   ExpenseReceiptRepository,
   ReadIdentifiers,
   ReceiptSource,
+  ReceiptCursor,
+  ReceiptSort,
   ReceiptSuggestion,
   ExpenseRecord,
   ExpenseRepository,
@@ -2090,6 +2093,13 @@ export class PrismaLedgerStore implements LedgerStore {
         },
         { timeout: 30_000, maxWait: 30_000 },
       ),
+    addUniformFileTransmission: (record) => this.prisma.uniformFileTransmission.create({ data: record }),
+    listUniformFileTransmissions: (organizationId, limit) => this.prisma.uniformFileTransmission.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' }, take: limit }),
+    getUniformFileTransmission: (organizationId, id) => this.prisma.uniformFileTransmission.findFirst({ where: { id, organizationId } }),
+    updateUniformFileTransmission: async (organizationId, id, patch) => {
+      const { count } = await this.prisma.uniformFileTransmission.updateMany({ where: { id, organizationId }, data: patch });
+      return count > 0 ? this.prisma.uniformFileTransmission.findFirst({ where: { id, organizationId } }) : null;
+    },
     counters: (organizationId) => this.prisma.issuedDocumentCounter.findMany({ where: { organizationId }, orderBy: { docType: 'asc' } }),
     setStartingNumber: (organizationId, docType, start) =>
       this.prisma.$transaction(async (tx) => {
@@ -5322,17 +5332,20 @@ export class PrismaLedgerStore implements LedgerStore {
       return new Map(groups.flatMap((g) => (g.expenseId ? [[g.expenseId, g._count._all] as const] : [])));
     },
     list: async (organizationId, filter, page) => {
+      const where: Prisma.ExpenseReceiptWhereInput = {
+        organizationId,
+        status: 'READY',
+        deletedAt: null,
+        ...(filter.filingStatus ? { filingStatus: filter.filingStatus } : {}),
+        ...uploadedWhere(filter),
+        ...(filter.from || filter.to ? { receivedOn: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) } } : {}),
+        // MUT-1335: the stored invoice date (kept by the migration's triggers); a range leaves out receipts with none.
+        ...(filter.invoiceNone ? { invoiceOn: null } : {}),
+        ...(filter.invoiceFrom || filter.invoiceTo ? { invoiceOn: { not: null, ...(filter.invoiceFrom ? { gte: filter.invoiceFrom } : {}), ...(filter.invoiceTo ? { lte: filter.invoiceTo } : {}) } } : {}),
+      };
       const rows = await this.prisma.expenseReceipt.findMany({
-        where: {
-          organizationId,
-          status: 'READY',
-          deletedAt: null,
-          ...(filter.filingStatus ? { filingStatus: filter.filingStatus } : {}),
-          ...uploadedWhere(filter),
-          ...(filter.from || filter.to ? { receivedOn: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) } } : {}),
-          ...(page.cursor ? { OR: [{ createdAt: { lt: page.cursor.createdAt } }, { createdAt: page.cursor.createdAt, id: { lt: page.cursor.id } }] } : {}),
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        where: page.cursor ? { AND: [where, receiptCursorWhere(page.sort, page.cursor)] } : where,
+        orderBy: receiptOrderBy(page.sort),
         take: page.limit + 1,
         // MUT-258: the FILED row's expense in the same query (no N+1); a soft-deleted one shows as none.
         include: { expense: { select: { vendor: true, title: true, amountMinor: true, currency: true, occurredOn: true, categoryId: true, deletedAt: true, organizationId: true } } },
@@ -5343,9 +5356,11 @@ export class PrismaLedgerStore implements LedgerStore {
           expense && !expense.deletedAt && expense.organizationId === organizationId
             ? { vendor: expense.vendor, title: expense.title, amountMinor: expense.amountMinor, currency: expense.currency, occurredOn: expense.occurredOn, categoryId: expense.categoryId }
             : null,
+        invoiceOn: row.invoiceOn,
       }));
       const last = items[items.length - 1];
-      return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id } : null };
+      const nextCursor = rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id, ...(page.sort ? { sort: page.sort, invoiceOn: last.invoiceOn } : {}) } : null;
+      return { items, nextCursor, ...(page.cursor ? {} : { matchingCount: await this.prisma.expenseReceipt.count({ where }) }) };
     },
     countByFilingStatus: async (organizationId, scope) => {
       const groups = await this.prisma.expenseReceipt.groupBy({ by: ['filingStatus'], where: { organizationId, status: 'READY', deletedAt: null, ...uploadedWhere(scope) }, _count: { _all: true } });
@@ -5445,6 +5460,31 @@ export class PrismaLedgerStore implements LedgerStore {
         const expense = await tx.expense.findUniqueOrThrow({ where: { id: params.expenseId } });
         return { kind: 'filed' as const, expense, receipt };
       }, RECEIPT_TX_OPTIONS),
+    refile: (params) =>
+      this.prisma.$transaction(async (tx) => {
+        const { organizationId, receiptId, expenseId: targetId } = params;
+        // Plain reads first: where the receipt sits now, and the dates the close check needs.
+        const seen = await tx.expenseReceipt.findFirst({ where: { id: receiptId, organizationId, deletedAt: null }, select: { expenseId: true } });
+        if (!seen) return { kind: 'not_found' as const };
+        const ids = [...new Set([seen.expenseId, targetId].filter((id): id is string => id !== null))].sort();
+        const dated = await tx.expense.findMany({ where: { id: { in: ids }, organizationId, deletedAt: null }, select: { occurredOn: true } });
+        // Lock order (as expenses.softDelete): the organization row, the expenses in id order, then the receipt.
+        await lockOpenPeriod(tx, organizationId, dated.map((e) => e.occurredOn));
+        const live = new Set<string>();
+        for (const id of ids) if (await lockLiveExpense(tx, organizationId, id)) live.add(id);
+        if (targetId && !live.has(targetId)) return { kind: 'expense_not_found' as const };
+        const [locked] = await tx.$queryRaw<Array<{ status: string; expenseId: string | null; deletedAt: Date | null }>>`SELECT "status", "expenseId"::text AS "expenseId", "deletedAt" FROM "expense_receipts" WHERE "id" = ${receiptId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        if (!locked || locked.deletedAt) return { kind: 'not_found' as const };
+        // Moved by someone else between the read and the lock: its new expense is not locked here, so refuse rather than guess.
+        if (locked.expenseId !== seen.expenseId) throw new Error(`receipt ${receiptId} moved while being refiled`);
+        if (locked.status !== 'READY') return { kind: 'not_ready' as const };
+        if (locked.expenseId === targetId) return { kind: 'refiled' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: receiptId } })), fromExpenseId: locked.expenseId, changed: false };
+        if (targetId && (await countReadyOnExpense(tx, organizationId, targetId)) >= params.maxReceipts) return { kind: 'too_many_receipts' as const };
+        const receipt = toExpenseReceipt(
+          await tx.expenseReceipt.update({ where: { id: receiptId }, data: { expenseId: targetId, filingStatus: targetId ? 'FILED' : 'TO_REVIEW', version: { increment: 1 } } }),
+        );
+        return { kind: 'refiled' as const, receipt, fromExpenseId: locked.expenseId, changed: true };
+      }, RECEIPT_TX_OPTIONS),
     moveToProfile: (params) =>
       this.prisma.$transaction(async (tx) => {
         const refused = await lockToReviewReceipt(tx, params.organizationId, params.receiptId);
@@ -5509,6 +5549,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
   /** MUT-507 (epic MUT-1294): the invoice inbox. */
   readonly incomeInvoices = prismaIncomeInvoices(() => this.prisma);
+  /** MUT-1297 (ADR-458): invoice copies by email. */
+  readonly invoiceCopies = prismaInvoiceCopies(() => this.prisma);
   /**
    * MUT-507 slice 5: approval, one transaction per item or daily total. A payment number taken by a concurrent write
    * retries once (paymentWrite, as `fileAsIncome` does); a whole link that lost its race to another approval is
@@ -7159,8 +7201,11 @@ async function replaceCategories(tx: Tx, organizationId: string, preset: readonl
  */
 /** The row as the port types it: the two JSON columns carry `ReceiptSuggestion` / `ApprovedReceiptFields` (validated on the way in). */
 export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): ExpenseReceiptRecord {
+  // MUT-1335: the stored invoice date is the library list's only (ReceiptLibraryItem), not every record's.
+  const rest: Omit<typeof row, 'invoiceOn'> & { invoiceOn?: unknown } = { ...row };
+  delete rest.invoiceOn;
   return {
-    ...row,
+    ...rest,
     // MUT-1073: closed in code (UPLOAD | EMAIL).
     source: row.source as ReceiptSource,
     suggested: row.suggested as unknown as ReceiptSuggestion | null,
@@ -7314,6 +7359,23 @@ function ownWhere(own: OwnRows | undefined): { createdByUserId?: string } {
 }
 
 /** MUT-305 (O7): an uploaded-by scope as a where fragment (absent = any receipt). */
+/** MUT-1335: the library's order (see receipts/library-order.ts, the same rule): invoice dates nulls last, ties by upload. */
+function receiptOrderBy(sort: ReceiptSort | undefined): Prisma.ExpenseReceiptOrderByWithRelationInput[] {
+  if (!sort) return [{ createdAt: 'desc' }, { id: 'desc' }];
+  const dir = sort === 'invoice_asc' ? 'asc' : 'desc';
+  return [{ invoiceOn: { sort: dir, nulls: 'last' } }, { createdAt: dir }, { id: dir }];
+}
+
+/** MUT-1335: the rows after `cursor` in `receiptOrderBy(sort)`. */
+function receiptCursorWhere(sort: ReceiptSort | undefined, cursor: ReceiptCursor): Prisma.ExpenseReceiptWhereInput {
+  const beyond = sort === 'invoice_asc' ? 'gt' : 'lt';
+  const tie: Prisma.ExpenseReceiptWhereInput = { OR: [{ createdAt: { [beyond]: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { [beyond]: cursor.id } }] };
+  if (!sort) return tie;
+  const day = cursor.invoiceOn ?? null;
+  if (day === null) return { AND: [{ invoiceOn: null }, tie] };
+  return { OR: [{ invoiceOn: { [beyond]: day } }, { AND: [{ invoiceOn: day }, tie] }, { invoiceOn: null }] };
+}
+
 function uploadedWhere(scope: UploadedRows | undefined): { uploadedByUserId?: string } {
   return scope?.uploadedByUserId ? { uploadedByUserId: scope.uploadedByUserId } : {};
 }

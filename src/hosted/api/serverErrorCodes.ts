@@ -103,6 +103,9 @@ export const SERVER_ERROR_CODES = [
   'CLAIM_CODE_LOCKED',
   'CUSTOMER_CLAIMED',
   'VAT_PERIOD_STATE',
+  // MUT-1297: the copies address not made yet (409); the inbound webhook's refusal of a closed copies address (410).
+  'NO_ADDRESS',
+  'ADDRESS_NOT_ACCEPTING',
 ] as const;
 
 export type ServerErrorCode = (typeof SERVER_ERROR_CODES)[number];

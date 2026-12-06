@@ -183,8 +183,16 @@ export const ERROR_CODES = {
   AI_AGREEMENT_REQUIRED: 409,
   /** MUT-1233: the product-news month was already sent; its text can no longer be changed. */
   PRODUCT_NEWS_SENT: 409,
+  /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
+  NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
+  /**
+   * MUT-1297 (ADR-458 decision 5): the inbound webhook, for mail to a copies address that is unknown, turned off or
+   * replaced (or INVOICE_COPIES off). Nothing is stored; the Worker refuses the mail at SMTP (550), so the sending system
+   * tells its user.
+   */
+  ADDRESS_NOT_ACCEPTING: 410,
   VALIDATION_FAILED: 422,
   /** MUT-1233: a product-news draft needs a subject and a body in Arabic and English before it can be approved; `details.problems` names the languages. */
   PRODUCT_NEWS_INCOMPLETE: 422,

@@ -194,6 +194,8 @@ const taxAuthority = config.TAX_AUTHORITY_ENV
       client: new HttpTaxAuthorityClient({
         environment: config.TAX_AUTHORITY_ENV,
         baseUrl: config.TAX_AUTHORITY_BASE_URL ?? 'https://openapi.taxes.gov.il/shaam/tsandbox',
+        // MUT-1321: the guide's sandbox host for the file services; production has no default (config refuses it unset).
+        filesBaseUrl: config.TAX_AUTHORITY_FILES_BASE_URL ?? 'https://ita-api.taxes.gov.il/shaam/tsandbox',
         clientId: config.TAX_AUTHORITY_CLIENT_ID!,
         clientSecret: config.TAX_AUTHORITY_CLIENT_SECRET!,
         redirectUri: config.TAX_AUTHORITY_REDIRECT_URI!,
@@ -304,6 +306,7 @@ const app = createApp({
   receiptAiModel,
   bankStatements,
   invoiceInbox,
+  invoiceCopies: config.INVOICE_COPIES,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,

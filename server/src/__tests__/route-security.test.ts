@@ -71,6 +71,8 @@ const EXPENSE_OPERATIONS = [
   'POST /v1/receipts/{receiptId}/approve',
   // MUT-389: filing onto an existing expense.
   'POST /v1/receipts/{receiptId}/file',
+  // MUT-1328: onto another expense of the profile, or back to To review.
+  'POST /v1/receipts/{receiptId}/refile',
   // MUT-503: to another of the person's profiles.
   'POST /v1/receipts/{receiptId}/move',
   'DELETE /v1/receipts/{receiptId}',
@@ -109,6 +111,11 @@ const INCOME_INVOICE_OPERATIONS = [
   // Slice 5: approve, and a supplier's bill to receipts.
   'POST /v1/income-invoices/approve',
   'POST /v1/income-invoices/{invoiceId}/move-to-receipts',
+  // MUT-1297 (ADR-458): the copies address, beside the inbox under the same rule.
+  'GET /v1/invoice-copies',
+  'PUT /v1/invoice-copies/enabled',
+  'POST /v1/invoice-copies/replace',
+  'GET /v1/invoice-copies/emails',
 ];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
@@ -161,6 +168,10 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issuing/gaps',
   // MUT-569: the uniform file.
   'GET /v1/issuing/uniform-file',
+  // MUT-1321: sending the uniform files to the Tax Authority.
+  'POST /v1/issuing/uniform-file/transmissions',
+  'GET /v1/issuing/uniform-file/transmissions',
+  'POST /v1/issuing/uniform-file/transmissions/{id}/refresh',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',
@@ -739,6 +750,7 @@ beforeAll(async () => {
     bankStatements: { dispatcher: { enqueue: async () => undefined } },
     // MUT-507: and the invoice inbox (INVOICE_INBOX), mounted the same way.
     invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true },
+    invoiceCopies: true,
   });
   const doc = (await (await app.request('/openapi.json')).json()) as { paths: Record<string, Record<string, Loose>> };
   openapiDoc = doc;

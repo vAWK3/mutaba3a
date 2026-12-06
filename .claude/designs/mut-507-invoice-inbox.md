@@ -249,5 +249,5 @@ Deviations from the plan:
   - Fix 4: the claim pins `version`, `readStatus` and `aiReadStatus` (`STALE`); reading still never moves the version.
   - Fix 8: a daily total mixing VAT rates is refused `MIXED_VAT_RATES` (credits derive VAT from the Owed's one rate).
   - Also: credit-note numbers are found again by `income_invoices.approvedNumber`; the number and the client are rechecked under the organization's lock; settle takes the payment number before the Owed's lock; a lock conflict is retried once, then `BUSY`; `removeExternal` locks the file row before counting; only To-review items are OCR-read.
-- **Open for Basel:** whether the AI opt-in consent needs a new version before the fallback runs on invoices.
+- **AI consent, decided:** Basel, 2026-12-06: invoices reuse the receipts AI consent wording, with no new consent version and no new privacy text; the existing `receipt_ai` agreement and its `RECEIPT_AI_CONSENT_VERSION` opt-in cover the AI fallback on invoices.
 

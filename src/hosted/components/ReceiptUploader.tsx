@@ -10,6 +10,7 @@ import { useStarterUsage } from '../data/useStarterUsage';
 import { scanNote } from '../lib/scanState';
 import { PlanLimitNotice } from './PlanLimitNotice';
 import { MAX_RECEIPTS_PER_EXPENSE, ReceiptPickButton } from './ReceiptPickButton';
+import { ReceiptRefileMenu } from './ReceiptRefileMenu';
 
 /**
  * Receipt attachment on an existing expense (MUT-44 §3/§4): start → PUT the
@@ -41,9 +42,11 @@ export interface ReceiptUploaderProps {
   incoming?: File[];
   /** Called once, when every `incoming` file has landed or failed, with the names of those that failed. */
   onIncomingSettled?: (failed: string[]) => void;
+  /** MUT-1328: each receipt offers Move (another expense, or back to To review); only where the receipts library is on. */
+  canRefile?: boolean;
 }
 
-export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = false, incoming, onIncomingSettled }: ReceiptUploaderProps) {
+export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = false, incoming, onIncomingSettled, canRefile = false }: ReceiptUploaderProps) {
   const { t } = useLanguage();
   const showToast = useToast();
   const [preparing, setPreparing] = useState<string | null>(null);
@@ -109,6 +112,7 @@ export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = fal
                   {t(preparing === receipt.id ? 'hosted.expenses.drawer.receipts.preparing' : 'hosted.expenses.drawer.receipts.download')}
                 </Button>
               )}
+              {!readOnly && canRefile && <ReceiptRefileMenu profileId={profileId} expenseId={expenseId} receiptId={receipt.id} filename={receipt.filename} />}
               {!readOnly && (
                 <Button
                   type="button"

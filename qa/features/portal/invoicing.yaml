@@ -209,6 +209,33 @@ features:
       - On a profile with no documents, open You › Invoicing and Download the file for last year
     expect:
       - The file downloads, and the card says there are no documents in these dates and the file is still valid (opening and closing records only)
+  - id: uniform-file-send
+    title: Send the uniform file's INI and BKM to the Tax Authority from the uniform-file card, only when connected; its answer reads Uploaded, then Approved (MUT-1321)
+    tier: secondary
+    tickets: [MUT-1321]
+    paths:
+      - src/hosted/pages/invoicing/UniformFileSend.tsx
+      - src/hosted/pages/invoicing/UniformFileExport.tsx
+      - src/hosted/pages/invoicing/uniform-file.css
+    steps:
+      - Open You › Invoicing on a profile not connected to the Tax Authority
+      - Open it on a connected profile and tap Send to the Tax Authority
+      - Open it again after the Tax Authority approved
+    expect:
+      - Not connected: Download only, no Send and no call to the Tax Authority
+      - Connected: Send sits beside Download; one tap sends the range and lists it as Uploaded; no token or signed link appears in the page
+      - After approval the list reads Approved
+  - id: uniform-file-send-refused
+    title: A send the Tax Authority refuses (too large, no permission, no requirement) says so in place (MUT-1321)
+    tier: secondary
+    tickets: [MUT-1321]
+    paths:
+      - src/hosted/pages/invoicing/UniformFileSend.tsx
+    steps:
+      - Tap Send to the Tax Authority when the Tax Authority refuses as too large
+      - The same when it refuses for no permission, and when no file is required
+    expect:
+      - Each refusal shows its own sentence in the card and nothing is listed as sent
   - id: to-issue-issue-all
     title: Home's To issue count opens the documents due by client; Issue all issues one client's documents
     tier: secondary

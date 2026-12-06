@@ -1,6 +1,7 @@
 import { getLocale } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 import { waitingOf } from '../data/signupReviews';
+import { CLOCK_24H } from '../format/dates';
 
 /**
  * MUT-460/461: the operator console's times, with Western digits in both languages, as the rest of the portal's
@@ -10,9 +11,6 @@ export function agoText(iso: string, now: Date, language: Language): string {
   const since = waitingOf(iso, now);
   return new Intl.RelativeTimeFormat(getLocale(language), { numeric: 'always' }).format(-since.count, since.unit);
 }
-
-/** Always 24-hour (Basel, 2026-11-28): never an am/pm period, in either language. */
-const CLOCK_24H = { hourCycle: 'h23' } as const;
 
 export function instantText(iso: string, language: Language): string {
   return new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeStyle: 'short', ...CLOCK_24H }).format(new Date(iso));

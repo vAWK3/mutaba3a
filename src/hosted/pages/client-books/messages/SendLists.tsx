@@ -9,9 +9,10 @@ import { InPlaceConfirm } from '../../../components/InPlaceConfirm';
 import { QueryView, Skeleton } from '../../../components/QueryView';
 import { Scene } from '../../../components/Scene';
 import { useCancelMessageSend, useMessageSend, useMessageSends, useRetryMessage } from '../../../data/accountantMessageQueries';
+import { CLOCK_24H } from '../../../format/dates';
 
 /** A send's time as the accountant reads it: the day (Levantine months) and the hour, Jerusalem time. */
-const whenOf = (iso: string, language: Language): string => new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem' }).format(new Date(iso));
+const whenOf = (iso: string, language: Language): string => new Intl.DateTimeFormat(getLocale(language), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jerusalem', ...CLOCK_24H }).format(new Date(iso));
 
 const snippetOf = (bodies: MessageBodies, language: Language): string => bodies[language as keyof MessageBodies] ?? bodies.ar ?? bodies.en ?? bodies.he ?? '';
 

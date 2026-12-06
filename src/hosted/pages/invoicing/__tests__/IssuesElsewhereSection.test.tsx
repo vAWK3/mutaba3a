@@ -158,3 +158,22 @@ describe('MUT-1296: Arabic (P19)', () => {
     expect(document.documentElement.dir).toBe('rtl');
   });
 });
+
+describe('MUT-1297: the copies address under the switch', () => {
+  const COPIES = 'Copies address';
+  const withCopies = ['invoicing', 'invoice_inbox', 'invoice_copies'];
+
+  it('links to Income › Invoices with its drawer open while the switch is on', async () => {
+    portal(SETUP_PATH, shop({ issuesInvoicesElsewhere: true }), {}, withCopies);
+    expect(await screen.findByRole('link', { name: COPIES })).toHaveAttribute('href', `/p/${ORG_A}/owed/invoices?copies=1`);
+  });
+
+  it.each<[string, Partial<HostedProfile>, string[]]>([
+    ['the switch off', { issuesInvoicesElsewhere: false }, withCopies],
+    ['no invoice_copies in /v1/me', { issuesInvoicesElsewhere: true }, ['invoicing', 'invoice_inbox']],
+  ])('is not there with %s', async (_name, over, features) => {
+    portal(SETUP_PATH, shop(over), {}, features);
+    await screen.findByRole('switch', { name: TOGGLE });
+    expect(screen.queryByRole('link', { name: COPIES })).toBeNull();
+  });
+});

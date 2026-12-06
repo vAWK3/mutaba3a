@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PeriodClosed } from '../../close/period.js';
 import type { ApprovedReceiptFields, CreateExpenseInput, CreateExpenseReceiptInput, LedgerStore, Organization, ReceiptSuggestion } from '../ports.js';
 
 /** MUT-255 storage contract: the receipts library — To-review receipts, the library list, approval into an expense, the edit-rate figure. */
@@ -374,6 +375,69 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       }
     });
 
+    describe('refile (MUT-1328): a receipt onto another expense of its profile, or back to To review', () => {
+      const refile = (store: LedgerStore, organizationId: string, receiptId: string, expenseId: string | null, maxReceipts = 10) => store.expenseReceipts.refile({ organizationId, receiptId, expenseId, maxReceipts });
+
+      it('moves a filed receipt to another expense, keeps its suggestion and approval, and bumps its version once', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const r = await w.ready({ suggested: suggestion }, 1);
+        const filed = await store.expenseReceipts.fileAsExpense({ organizationId: w.a.id, receiptId: r.id, userId: w.user.id, expense: w.expense(), approved: w.approved() }, at(2));
+        if (filed.kind !== 'filed') throw new Error(filed.kind);
+        const other = await store.expenses.create(w.expense({ vendor: 'Bakery' }), at(3));
+        const result = await refile(store, w.a.id, r.id, other.id);
+        expect(result).toMatchObject({ kind: 'refiled', fromExpenseId: filed.expense.id, changed: true });
+        if (result.kind !== 'refiled') return;
+        expect(result.receipt).toMatchObject({ expenseId: other.id, filingStatus: 'FILED', suggested: suggestion, approved: w.approved(), version: filed.receipt.version + 1 });
+        expect(await store.expenseReceipts.listByExpense(w.a.id, filed.expense.id)).toEqual([]);
+        expect((await store.expenseReceipts.listByExpense(w.a.id, other.id)).map((x) => x.id)).toEqual([r.id]);
+        // The same place again writes nothing.
+        const again = await refile(store, w.a.id, r.id, other.id);
+        expect(again).toMatchObject({ kind: 'refiled', changed: false, receipt: { version: result.receipt.version } });
+      });
+
+      it('null sends it back to To review; a To-review receipt can be filed onto an expense', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const e = await store.expenses.create(w.expense(), at(1));
+        const r = await w.ready({}, 2);
+        expect(await refile(store, w.a.id, r.id, e.id)).toMatchObject({ kind: 'refiled', fromExpenseId: null, receipt: { expenseId: e.id, filingStatus: 'FILED' } });
+        expect(await refile(store, w.a.id, r.id, null)).toMatchObject({ kind: 'refiled', fromExpenseId: e.id, receipt: { expenseId: null, filingStatus: 'TO_REVIEW' } });
+        expect(await store.expenseReceipts.countByFilingStatus(w.a.id)).toEqual({ toReview: 1, filed: 0 });
+      });
+
+      it("refuses another profile's receipt or expense, a deleted expense, an unfinished upload, and a full target", async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const r = await w.ready({}, 1);
+        const theirs = await store.expenses.create(w.expense({ organizationId: w.b.id }), at(2));
+        expect(await refile(store, w.b.id, r.id, null)).toEqual({ kind: 'not_found' });
+        expect(await refile(store, w.a.id, r.id, theirs.id)).toEqual({ kind: 'expense_not_found' });
+        const gone = await store.expenses.create(w.expense(), at(3));
+        await store.expenses.softDelete(w.a.id, gone.id, at(4), 'unlink');
+        expect(await refile(store, w.a.id, r.id, gone.id)).toEqual({ kind: 'expense_not_found' });
+        const pending = await store.expenseReceipts.create(w.upload(), at(5));
+        const e = await store.expenses.create(w.expense(), at(6));
+        expect(await refile(store, w.a.id, pending.id, e.id)).toEqual({ kind: 'not_ready' });
+        const held = await w.ready({}, 7);
+        await refile(store, w.a.id, held.id, e.id);
+        expect(await refile(store, w.a.id, r.id, e.id, 1)).toEqual({ kind: 'too_many_receipts' });
+        expect((await store.expenseReceipts.getById(w.a.id, r.id))!.filingStatus).toBe('TO_REVIEW');
+      });
+
+      it('throws PeriodClosed when the current expense or the target is in a closed month, and writes nothing', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const september = await store.expenses.create(w.expense({ occurredOn: '2026-09-10' }), at(1));
+        const october = await store.expenses.create(w.expense({ occurredOn: '2026-10-21' }), at(2));
+        const r = await w.ready({}, 3);
+        await refile(store, w.a.id, r.id, october.id);
+        expect((await store.organizations.closeMonth(w.a.id, '2026-09', null, at(4), { actorId: null, requestId: null })).kind).toBe('closed');
+        await expect(refile(store, w.a.id, r.id, september.id)).rejects.toBeInstanceOf(PeriodClosed);
+        expect((await store.expenseReceipts.getById(w.a.id, r.id))!.expenseId).toBe(october.id);
+      });
+    });
+
     describe('completeOnExpense (MUT-397): a MUT-44 receipt turns READY under the expense lock', () => {
       const MAX = 10;
       /** An expense and a receipt started on it (PENDING_UPLOAD), as POST /v1/expenses/{id}/receipts leaves it. */
@@ -481,6 +545,123 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
         bySource: { qr: none, 'pdf-text': none, ocr: { date: { suggested: 3, edited: 0 }, amount: { suggested: 3, edited: 2 }, currency: { suggested: 3, edited: 1 }, vendor: { suggested: 0, edited: 0 } }, vendor: none, ai: none, fingerprint: none, rules: none },
         recheck: { replaced: { suggested: 0, edited: 0 }, agreed: { suggested: 0, edited: 0 }, aiEmpty: 0 },
       });
+    });
+  });
+
+  describe(`${name} LedgerStore receipts library: invoice date filters and sort (MUT-1335)`, () => {
+    const read = (day: string): ReceiptSuggestion => ({ readerVersion: 'server-ocr-1', date: { value: day, source: 'ocr', confidence: 0.9 } });
+    const ids = (page: { items: Array<{ id: string }> }) => page.items.map((r) => r.id);
+    const all = async (store: LedgerStore, orgId: string, filter: Parameters<LedgerStore['expenseReceipts']['list']>[1], sort: 'invoice_desc' | 'invoice_asc' | undefined, limit = 2) => {
+      const seen: string[] = [];
+      let cursor = null;
+      for (let guard = 0; guard < 20; guard += 1) {
+        const page: Awaited<ReturnType<LedgerStore['expenseReceipts']['list']>> = await store.expenseReceipts.list(orgId, filter, { limit, cursor, ...(sort ? { sort } : {}) });
+        seen.push(...ids(page));
+        if (!page.nextCursor) break;
+        cursor = page.nextCursor;
+      }
+      return seen;
+    };
+
+    async function library(store: LedgerStore) {
+      const w = await world(store);
+      const e = await store.expenses.create(w.expense({ occurredOn: '2026-10-05' }), at(1));
+      const filed = await w.ready({ expenseId: e.id, suggested: read('2026-01-01'), receivedOn: '2026-10-22' }, 2);
+      const sep = await w.ready({ suggested: read('2026-09-14'), receivedOn: '2026-10-20' }, 3);
+      const sepTie = await w.ready({ suggested: read('2026-09-14'), receivedOn: '2026-10-21' }, 4);
+      const none = await w.ready({ receivedOn: '2026-10-21' }, 5);
+      const bad = await w.ready({ suggested: read('14/09/2026'), receivedOn: '2026-10-22' }, 6);
+      const aug = await w.ready({ suggested: read('2026-08-01'), receivedOn: '2026-10-22' }, 7);
+      return { w, e, filed, sep, sepTie, none, bad, aug };
+    }
+
+    it('lists the invoice date: the filed expense\'s, else the date read, else none', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      const items = (await store.expenseReceipts.list(l.w.a.id, {}, { limit: 10, cursor: null })).items;
+      const dayOf = (id: string) => items.find((r) => r.id === id)!.invoiceOn;
+      expect([dayOf(l.filed.id), dayOf(l.sep.id), dayOf(l.none.id), dayOf(l.bad.id), dayOf(l.aug.id)]).toEqual(['2026-10-05', '2026-09-14', null, null, '2026-08-01']);
+    });
+
+    it('filters by an inclusive invoice range (leaving out receipts with none), by invoice=none, and by upload day, together', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      const list = (filter: Parameters<LedgerStore['expenseReceipts']['list']>[1]) => store.expenseReceipts.list(l.w.a.id, filter, { limit: 10, cursor: null });
+      expect(ids(await list({ invoiceFrom: '2026-09-01', invoiceTo: '2026-10-31' }))).toEqual([l.sepTie.id, l.sep.id, l.filed.id]);
+      expect(ids(await list({ invoiceFrom: '2026-09-14', invoiceTo: '2026-09-14' }))).toEqual([l.sepTie.id, l.sep.id]);
+      expect(ids(await list({ invoiceTo: '2026-09-13' }))).toEqual([l.aug.id]);
+      expect(ids(await list({ invoiceNone: true }))).toEqual([l.bad.id, l.none.id]);
+      expect(ids(await list({ invoiceNone: true, from: '2026-10-22' }))).toEqual([l.bad.id]);
+      expect(ids(await list({ invoiceFrom: '2026-09-01', from: '2026-10-21', to: '2026-10-21' }))).toEqual([l.sepTie.id]);
+      expect(ids(await list({ invoiceFrom: '2026-09-01', filingStatus: 'TO_REVIEW' }))).toEqual([l.sepTie.id, l.sep.id]);
+    });
+
+    it('says how many match on the first page only', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      const first = await store.expenseReceipts.list(l.w.a.id, { invoiceFrom: '2026-01-01' }, { limit: 2, cursor: null, sort: 'invoice_desc' });
+      expect(first.matchingCount).toBe(4);
+      const second = await store.expenseReceipts.list(l.w.a.id, { invoiceFrom: '2026-01-01' }, { limit: 2, cursor: first.nextCursor, sort: 'invoice_desc' });
+      expect(second.matchingCount).toBeUndefined();
+      expect((await store.expenseReceipts.list(l.w.a.id, {}, { limit: 1, cursor: null })).matchingCount).toBe(6);
+      expect((await store.expenseReceipts.list(l.w.b.id, {}, { limit: 1, cursor: null })).matchingCount).toBe(0);
+    });
+
+    it('sorts by invoice date both ways, receipts with none last, ties by upload, paged without gaps or repeats', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      expect(await all(store, l.w.a.id, {}, 'invoice_desc')).toEqual([l.filed.id, l.sepTie.id, l.sep.id, l.aug.id, l.bad.id, l.none.id]);
+      expect(await all(store, l.w.a.id, {}, 'invoice_asc')).toEqual([l.aug.id, l.sep.id, l.sepTie.id, l.filed.id, l.none.id, l.bad.id]);
+      for (const limit of [1, 3, 5]) {
+        expect(await all(store, l.w.a.id, {}, 'invoice_desc', limit)).toEqual([l.filed.id, l.sepTie.id, l.sep.id, l.aug.id, l.bad.id, l.none.id]);
+        expect(await all(store, l.w.a.id, {}, 'invoice_asc', limit)).toEqual([l.aug.id, l.sep.id, l.sepTie.id, l.filed.id, l.none.id, l.bad.id]);
+      }
+      expect(await all(store, l.w.a.id, {}, undefined, 4)).toEqual([l.aug.id, l.bad.id, l.none.id, l.sepTie.id, l.sep.id, l.filed.id]);
+    });
+
+    it('keeps the invoice date in step: an expense date edit, a delete (back to the date read), filing onto an expense, a new read', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      const dayOf = async (id: string) => (await store.expenseReceipts.list(l.w.a.id, {}, { limit: 20, cursor: null })).items.find((r) => r.id === id)!.invoiceOn;
+
+      const edited = await store.expenses.update(l.w.a.id, l.e.id, l.e.version, { occurredOn: '2026-11-02' }, at(20));
+      expect(edited.kind).toBe('updated');
+      expect(await dayOf(l.filed.id)).toBe('2026-11-02');
+      expect(ids(await store.expenseReceipts.list(l.w.a.id, { invoiceFrom: '2026-11-01' }, { limit: 10, cursor: null }))).toEqual([l.filed.id]);
+
+      await store.expenses.softDelete(l.w.a.id, l.e.id, at(21), 'unlink');
+      expect(await dayOf(l.filed.id)).toBe('2026-01-01');
+
+      const target = await store.expenses.create(l.w.expense({ occurredOn: '2026-07-07' }), at(22));
+      expect((await store.expenseReceipts.fileOntoExpense({ organizationId: l.w.a.id, receiptId: l.none.id, expenseId: target.id, maxReceipts: 10 })).kind).toBe('filed');
+      expect(await dayOf(l.none.id)).toBe('2026-07-07');
+
+      // MUT-1328: refiling onto another expense, or back To review (the date read: none for this one).
+      expect((await store.expenseReceipts.refile({ organizationId: l.w.a.id, receiptId: l.sep.id, expenseId: target.id, maxReceipts: 10 })).kind).toBe('refiled');
+      expect(await dayOf(l.sep.id)).toBe('2026-07-07');
+      expect((await store.expenseReceipts.refile({ organizationId: l.w.a.id, receiptId: l.none.id, expenseId: null, maxReceipts: 10 })).kind).toBe('refiled');
+      expect(await dayOf(l.none.id)).toBeNull();
+      expect((await store.expenseReceipts.refile({ organizationId: l.w.a.id, receiptId: l.sep.id, expenseId: null, maxReceipts: 10 })).kind).toBe('refiled');
+      expect(await dayOf(l.sep.id)).toBe('2026-09-14');
+
+      const filedNew = await store.expenseReceipts.fileAsExpense({ organizationId: l.w.a.id, receiptId: l.aug.id, userId: l.w.user.id, expense: l.w.expense({ occurredOn: '2026-06-06' }), approved: l.w.approved({ occurredOn: '2026-06-06' }) }, at(23));
+      expect(filedNew.kind).toBe('filed');
+      expect(await dayOf(l.aug.id)).toBe('2026-06-06');
+
+      const bad = (await store.expenseReceipts.getById(l.w.a.id, l.bad.id))!;
+      // The stored read had a date that is no day; a fill-absent merge keeps it, so read a receipt with no date at all.
+      const fresh = await l.w.ready({ suggested: { readerVersion: 'x' } }, 30);
+      expect(await dayOf(fresh.id)).toBeNull();
+      expect((await store.expenseReceipts.setSuggested(l.w.a.id, fresh.id, fresh.version, read('2026-05-05'))).kind).toBe('updated');
+      expect(await dayOf(fresh.id)).toBe('2026-05-05');
+      expect(await dayOf(bad.id)).toBeNull();
+    });
+
+    it('a submitter\'s scope still narrows the filtered list and its count (MUT-305)', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      const page = await store.expenseReceipts.list(l.w.a.id, { invoiceFrom: '2026-01-01', uploadedByUserId: '00000000-0000-4000-8000-0000000000ff' }, { limit: 10, cursor: null, sort: 'invoice_asc' });
+      expect(page).toMatchObject({ items: [], matchingCount: 0, nextCursor: null });
     });
   });
 

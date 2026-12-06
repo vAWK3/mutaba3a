@@ -3076,3 +3076,10 @@ An `Organization` field the local snapshot must carry is optional in `ports.ts`,
 
 ## A lead-in that asks only while its flag is on (MUT-1296)
 Where a shared query would add a call on a busy page (Home, the shell), wrap it in a hook that turns the query on only while the flag says it matters (`useInboxWhileElsewhere`: `useIncomeInvoiceCounts` enabled only while the profile issues elsewhere) and share the state reducer with the full hook (`inboxStateOf`), so both read the same cached answer the same way.
+
+## One inbound door, routed by the recipient (MUT-1297)
+A second mail channel reuses the first one's Worker, signed webhook, quarantine and Cloud Task, and branches on the envelope's RCPT TO in the job (`runStored`: `copiesLocalPartOf(env.to)`), never by parsing the message. The Worker filters recipients itself (a catch-all to the Worker with an allow pattern beats one Email Routing rule per address), and the webhook refuses a known-bad recipient with 410, which the Worker turns into an SMTP 550 so the sending system tells its user. Each channel keeps its own tables, door, outcomes and upkeep; the dark-launch table mounts the shared endpoints while either channel is on.
+
+## A contract bump on a branch behind main (MUT-1297)
+When main has already taken the next analytics contract version, take main's `events.json` and its sha pin as they are, then bump on top, so the coming merge of main is clean and both pins hold.
+

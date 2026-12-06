@@ -184,6 +184,8 @@ export type ExternalInvoice = Schemas['ExternalInvoice'];
 export type ExternalInvoiceReading = Schemas['ExternalInvoiceReading'];
 export type ExternalEntryKind = Schemas['ExternalEntryKind'];
 export type TaxAuthorityStatus = Schemas['TaxAuthorityStatus'];
+/** MUT-1321: one send of a period's unified files to the Tax Authority. */
+export type UniformFileTransmission = Schemas['UniformFileTransmission'];
 export type CreateProjectRequest = Schemas['CreateProjectRequest'];
 export type Project = Schemas['Project'];
 export type Receivable = Schemas['Receivable'];
@@ -271,6 +273,11 @@ export type IncomeInvoiceSuggestion = NonNullable<Schemas['IncomeInvoiceSuggesti
 export type IncomeInvoiceDailyGroup = Schemas['IncomeInvoiceDailyGroup'];
 export type IncomeInvoicePage = Schemas['IncomeInvoicePage'];
 export type IncomeInvoiceCounts = Schemas['IncomeInvoiceCounts'];
+/** MUT-1297 (ADR-458): the profile's address for invoice copies and what its recent emails became. */
+export type InvoiceCopies = Schemas['InvoiceCopies'];
+export type InvoiceCopyEmail = Schemas['InvoiceCopyEmail'];
+export type InvoiceCopyEmails = Schemas['InvoiceCopyEmails'];
+export type InvoiceCopyOutcome = InvoiceCopyEmail['outcome'];
 export type IncomeInvoiceListStatus = NonNullable<Query<'/v1/income-invoices'>['status']>;
 export type UpdateIncomeInvoiceRequest = Schemas['UpdateIncomeInvoiceRequest'];
 export type StartIncomeInvoiceUploadsRequest = Schemas['StartIncomeInvoiceUploadsRequest'];
@@ -1186,6 +1193,11 @@ export const api = {
   /** The Tax Authority's sign-in address for this profile (state signed, 10 minutes). */
   taxAuthorityConnect: (profileId: string) => request<Schemas['TaxAuthorityConnect']>('POST', '/v1/issuing/tax-authority/connect', { profileId }),
   taxAuthorityDisconnect: (profileId: string) => request<void>('DELETE', '/v1/issuing/tax-authority', { profileId }),
+  /** MUT-1321: send a period's unified files to the Tax Authority (owner; 409/422/502 carry a `reason`). */
+  uniformFileSend: (profileId: string, body: { from: string; to: string }) => request<UniformFileTransmission>('POST', '/v1/issuing/uniform-file/transmissions', { profileId, body }),
+  uniformFileTransmissions: (profileId: string, signal?: AbortSignal) => request<Schemas['UniformFileTransmissionList']>('GET', '/v1/issuing/uniform-file/transmissions', { profileId, signal }),
+  /** Reads the Tax Authority's answer for one send now and stores it. */
+  uniformFileRefresh: (profileId: string, id: string) => request<UniformFileTransmission>('POST', `/v1/issuing/uniform-file/transmissions/${id}/refresh`, { profileId, body: {} }),
   /** MUT-647: invoices issued elsewhere, attached to an Owed or a Received (404 where issuing is off). */
   externalInvoices: (profileId: string, entryKind: ExternalEntryKind, entryIds: readonly string[], signal?: AbortSignal) =>
     request<Schemas['ExternalInvoiceList']>('GET', '/v1/issuing/external-invoices', { profileId, query: { entryKind, entryIds: entryIds.join(',') }, signal }),
@@ -1397,6 +1409,9 @@ export const api = {
     request<BooksCheckFixAll>('POST', `/v1/books-check/runs/${encodeURIComponent(runId)}/fix-all`, { profileId, idempotencyKey }),
   booksCheckFixAllUndo: (profileId: string, fixAllId: string, idempotencyKey: string) =>
     request<BooksCheckFixAllUndo>('POST', `/v1/books-check/fix-alls/${encodeURIComponent(fixAllId)}/undo`, { profileId, idempotencyKey }),
+  /** MUT-1328: onto another expense of this profile, or back to To review (null). The same place again is a no-op. */
+  refileReceipt: (profileId: string, receiptId: string, expenseId: string | null) =>
+    request<ReceiptDetail>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/refile`, { profileId, body: { expenseId } }),
   /** MUT-503: to another of the person's profiles; the attempt's Idempotency-Key, as approve. */
   moveReceipt: (profileId: string, receiptId: string, targetProfileId: string, idempotencyKey: string) =>
     request<MoveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/move`, { profileId, body: { profileId: targetProfileId }, idempotencyKey }),
@@ -1421,6 +1436,11 @@ export const api = {
     request<IncomeInvoice>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/discard`, { profileId, idempotencyKey }),
   moveIncomeInvoiceToReceipts: (profileId: string, id: string, idempotencyKey: string) =>
     request<MoveIncomeInvoiceToReceiptsResponse>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/move-to-receipts`, { profileId, idempotencyKey }),
+  // MUT-1297: the copies address (hosted only, behind INVOICE_COPIES; a 404 or 403 is how the portal learns it isn't here).
+  invoiceCopies: (profileId: string) => request<InvoiceCopies>('GET', '/v1/invoice-copies', { profileId }),
+  setInvoiceCopiesEnabled: (profileId: string, enabled: boolean) => request<InvoiceCopies>('PUT', '/v1/invoice-copies/enabled', { profileId, body: { enabled } }),
+  replaceInvoiceCopiesAddress: (profileId: string, idempotencyKey: string) => request<InvoiceCopies>('POST', '/v1/invoice-copies/replace', { profileId, idempotencyKey }),
+  invoiceCopyEmails: (profileId: string) => request<InvoiceCopyEmails>('GET', '/v1/invoice-copies/emails', { profileId }),
 
   // Bank statements (MUT-793 over MUT-791/792/1135): a 404 on the list is the server with BANK_STATEMENTS off, which is how the portal learns it is off.
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),

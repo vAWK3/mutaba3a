@@ -687,7 +687,7 @@ export interface FakeApiSeed {
   /**
    * MUT-679 AC3c: `ended` is a connection whose 90 days have run out: the status reads `expired` until the person connects again.
    */
-  taxAuthority?: { plan: 'starter' | 'solo'; connected?: boolean; ended?: boolean };
+  taxAuthority?: { plan: 'starter' | 'solo'; connected?: boolean; ended?: boolean; /** MUT-1321: the send is refused with this reason (422). */ sendRefusal?: 'UNIFORM_FILE_TOO_LARGE' | 'UNIFORM_FILE_NO_PERMISSION' | 'UNIFORM_FILE_NO_REQUIREMENT' };
 }
 
 /** MUT-660: one due document as the server lists it. `hasTaxDocument` makes marking it answer 409 HAS_TAX_DOCUMENT. */
@@ -1110,7 +1110,10 @@ export class FakeApi {
   private readonly offerAfterSave: boolean;
   private readonly manualAllocation: boolean;
   /** MUT-736: the Tax Authority here, per the payer's plan; `connected` per profile. */
-  private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean } | null;
+  private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean; sendRefusal: string | null } | null;
+  /** MUT-1321: the uniform-file sends per profile, newest first (the Tax Authority's stand-in). */
+  private readonly uniformSends = new Map<string, Json[]>();
+  private readonly approvedSends = new Set<string>();
   /** MUT-660: what is due, and what was marked not for invoice. */
   private readonly due: { items: DueSeed[]; marked: DueSeed[] };
   private readonly invoiceSplit: FakeApiSeed['invoiceSplit'] | null;
@@ -1231,7 +1234,7 @@ export class FakeApi {
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
     this.manualAllocation = seed.manualAllocation ?? false;
-    this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false } : null;
+    this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false, sendRefusal: seed.taxAuthority.sendRefusal ?? null } : null;
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
     this.shareLinks = seed.shareLinks ? new Map(Object.entries(seed.shareLinks).map(([id, links]) => [id, [...links]])) : null;
@@ -1785,13 +1788,14 @@ export class FakeApi {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, GET', 'Access-Control-Allow-Headers': '*' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (request.method() === 'PUT') return route.fulfill({ status: 200, headers: cors, body: '' });
-    // MUT-260 (A8): a library receipt's original, by its type, served the way its signed URL asked (inline or attachment).
+    // MUT-260 (A8): a library receipt's original, by its type, served the way its signed URL asked (inline or attachment),
+    // under its own name as the real signed URL's response-content-disposition does (MUT-1330).
     const url = new URL(request.url());
     if (url.pathname.includes('/library/')) {
       const mime = url.searchParams.get('mime') ?? 'application/pdf';
       const disposition = url.searchParams.get('disposition') === 'inline' ? 'inline' : 'attachment';
       const body = mime === 'image/png' ? PNG_1PX : mime === 'image/jpeg' ? JPEG_1PX : Buffer.from('%PDF-1.4 qa');
-      return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': mime, 'Content-Disposition': `${disposition}; filename="receipt"` }, body });
+      return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': mime, 'Content-Disposition': `${disposition}; filename="${url.searchParams.get('name') ?? 'receipt'}"` }, body });
     }
     return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="file.pdf"' }, body: '%PDF-1.4 qa' });
   }
@@ -2243,6 +2247,7 @@ export class FakeApi {
       library.unshift(made);
       return json({ receipt: made, upload: { url: `${STORAGE}/upload/${made.id}`, method: 'PUT', headers: { 'Content-Type': b.mimeType }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);
     }
+    if (e.method === 'POST' && sub === 'refile' && id) return this.refileAnswer(id, (e.body as { expenseId: string | null }).expenseId);
     const found = library.find((r) => r.id === id && mine(r));
     if (!found) return notFound();
     if (e.method === 'GET' && !sub) return json({ ...found, ...(this.booksCheck?.checksFor(found.id) ? { checks: this.booksCheck.checksFor(found.id) } : {}), vendorDefaults: this.receiptVendorDefaults(found, here) });
@@ -2259,7 +2264,7 @@ export class FakeApi {
     if (e.method === 'GET' && sub === 'download') {
       if (found.status !== 'READY') return json({ error: { code: 'VALIDATION_FAILED', message: 'Not ready', details: { reason: 'ATTACHMENT_NOT_READY' } } }, 422);
       const disposition = q('disposition') === 'inline' ? 'inline' : 'attachment';
-      return json({ url: `${STORAGE}/library/${found.id}?mime=${encodeURIComponent(found.mimeType)}&disposition=${disposition}`, expiresAt: '2099-01-01T00:00:00Z', filename: found.filename, mimeType: found.mimeType });
+      return json({ url: `${STORAGE}/library/${found.id}?mime=${encodeURIComponent(found.mimeType)}&disposition=${disposition}&name=${encodeURIComponent(found.filename)}`, expiresAt: '2099-01-01T00:00:00Z', filename: found.filename, mimeType: found.mimeType });
     }
     if (e.method === 'POST' && sub === 'approve') {
       if (found.filingStatus === 'FILED') return json({ error: { code: 'CONFLICT', message: 'Already filed', details: { reason: 'RECEIPT_ALREADY_FILED', expenseId: found.expenseId } } }, 409);
@@ -2308,6 +2313,31 @@ export class FakeApi {
     Object.assign(found, { profileId: to, version: found.version + 1 });
     for (const r of filed) Object.assign(r, { profileId: to, version: r.version + 1 });
     return json({ expense: found, fromProfileId: from, changes });
+  }
+
+  /**
+   * MUT-1328: POST /v1/receipts/{id}/refile, as the server answers it: a receipt on an expense (or in the library) moves
+   * onto another expense, or back to To review for null; an unknown receipt or expense is 404. Answers the receipt.
+   */
+  private refileAnswer(receiptId: string, to: string | null) {
+    const target = to ? this.expenses.find((x) => x.id === to) : null;
+    if (to && !target) return json({ error: { code: 'NOT_FOUND', message: 'No such expense', details: { reason: 'EXPENSE_NOT_FOUND' } } }, 404);
+    const source = this.expenses.find((x) => x.receipts.some((r) => r.id === receiptId));
+    const onExpense = source?.receipts.find((r) => r.id === receiptId);
+    if (source && onExpense) {
+      source.receipts.splice(source.receipts.indexOf(onExpense), 1);
+      if (target) {
+        target.receipts.push({ ...onExpense, expenseId: target.id });
+        return json({ ...onExpense, expenseId: target.id, filingStatus: 'FILED' });
+      }
+      const back = libraryReceipt(0, { id: onExpense.id, filename: onExpense.filename, mimeType: onExpense.mimeType as StubLibraryReceipt['mimeType'], sizeBytes: onExpense.sizeBytes, receivedOn: this.today });
+      (this.libraryReceipts ?? []).unshift(back);
+      return json(back);
+    }
+    const inLibrary = (this.libraryReceipts ?? []).find((r) => r.id === receiptId);
+    if (!inLibrary) return json({ error: { code: 'NOT_FOUND', message: 'No such receipt', details: { reason: 'RECEIPT_NOT_FOUND' } } }, 404);
+    Object.assign(inLibrary, { expenseId: to, filingStatus: to ? 'FILED' : 'TO_REVIEW', version: inLibrary.version + 1 });
+    return json(inLibrary);
   }
 
   /** MUT-503: POST /v1/receipts/{id}/move, as the server answers it: filed 409, a lapsed target 402, else moved. */
@@ -2466,6 +2496,7 @@ export class FakeApi {
         return setup();
       }
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
+      if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.
       if (id === 'uniform-file' && method === 'GET') {
         const from = e.query.get('from') ?? '';
@@ -2648,6 +2679,32 @@ export class FakeApi {
 
   private isConnected(profileId: string): boolean {
     return !!this.taxAuthority && (this.taxAuthority.connected.has(profileId) || this.taxAuthority.initiallyConnected);
+  }
+
+  /** MUT-1321: send the unified files (a stand-in that keeps one row per send), list the sends, read one's answer. */
+  private uniformSendsAnswer(e: Logged, profileId: string, sendId: string | undefined) {
+    const rows = this.uniformSends.get(profileId) ?? [];
+    if (!sendId && e.method === 'GET') return json({ transmissions: rows });
+    if (!sendId && e.method === 'POST') {
+      if (!this.isConnected(profileId)) return json({ error: { code: 'CONFLICT', message: 'Connect this profile to the Tax Authority first', details: { reason: 'TAX_AUTHORITY_NOT_CONNECTED' } } }, 409);
+      if (this.taxAuthority?.sendRefusal) return json({ error: { code: 'VALIDATION_FAILED', message: 'Refused', details: { reason: this.taxAuthority.sendRefusal } } }, 422);
+      const body = (e.body ?? {}) as { from?: string; to?: string };
+      const row = { id: uid(0xf1, rows.length + 1), from: String(body.from), to: String(body.to), ini: 'Uploaded', bkm: 'Uploaded', description: null, createdAt: '2026-12-06T10:00:00.000Z', updatedAt: '2026-12-06T10:00:00.000Z' };
+      this.uniformSends.set(profileId, [row, ...rows]);
+      return json(row, 201);
+    }
+    if (sendId && e.method === 'POST' && e.path.endsWith('/refresh')) {
+      const row = rows.find((r) => r.id === sendId);
+      if (!row) return notFound();
+      if (this.approvedSends.has(profileId)) Object.assign(row, { ini: 'Approved', bkm: 'Approved' });
+      return json(row);
+    }
+    return notFound();
+  }
+
+  /** MUT-1321: from now on the Tax Authority's stand-in answers Approved for this profile's sends (the next read). */
+  approveSends(profileId: string): void {
+    this.approvedSends.add(profileId);
   }
 
   /** MUT-571 + MUT-736: the Tax Authority step's routes. 404 where the Tax Authority isn't on here (no seed). */

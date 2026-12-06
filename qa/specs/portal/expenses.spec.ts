@@ -207,6 +207,57 @@ test('An expense\'s receipts read Checking, Blocked or Couldn\'t check instead o
   });
 });
 
+test('Move a receipt to another expense, then back to To review (MUT-1328)', { tag: '@portal.expenses.receipt-refile' }, async ({ page, step }) => {
+  const wrong = expense(1, { amount: '45.00', title: 'Taxi to court', categoryId: travel.id });
+  const right = expense(2, { amount: '80.00', title: 'Client lunch', categoryId: travel.id, occurredOn: '2026-10-02' });
+  const other = expense(3, { amount: '15.00', title: 'Parking', categoryId: travel.id, occurredOn: '2026-10-01' });
+  const receiptId = '00000000-0000-4000-8000-000000000a10';
+  wrong.receipts.push({ id: receiptId, expenseId: wrong.id, filename: 'lunch-receipt.pdf', mimeType: 'application/pdf', sizeBytes: 2048, status: 'READY', scanStatus: 'CLEAN', uploadedByUserId: '00000000-0000-4000-8000-000000000001', createdAt: '2026-10-03T10:00:00.000Z', completedAt: '2026-10-03T10:00:01.000Z' } as (typeof wrong.receipts)[number]);
+  // An empty library turns it on, as the server's RECEIPTS_LIBRARY does: Move needs it.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [travel], expenses: [wrong, right, other], receipts: [] });
+  const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+  const table = page.getByRole('table', { name: 'Expenses' });
+
+  await step('Open the taxi expense; its receipt is there', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await table.getByRole('button', { name: /Oct 3, 2026/ }).click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByText('lunch-receipt.pdf')).toBeVisible();
+  });
+
+  await step('Move lists the other expenses; typing narrows them', async () => {
+    await drawer.getByRole('button', { name: 'Move receipt: lunch-receipt.pdf' }).click();
+    const menu = drawer.getByRole('menu', { name: 'Move receipt' });
+    await expect(menu.getByRole('menuitem', { name: /Client lunch/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Parking/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Taxi to court/ })).toHaveCount(0);
+    await menu.getByRole('searchbox', { name: 'Find an expense' }).fill('lunch');
+    await expect(menu.getByRole('menuitem', { name: /Parking/ })).toHaveCount(0);
+  });
+
+  await step('Pick Client lunch: the receipt leaves the taxi expense', async () => {
+    await drawer.getByRole('menu', { name: 'Move receipt' }).getByRole('menuitem', { name: /Client lunch/ }).click();
+    await expect(page.getByText('Receipt moved')).toBeVisible();
+    expect(api.last('POST', /\/refile$/)?.body).toEqual({ expenseId: right.id });
+    await expect(drawer.getByText('lunch-receipt.pdf')).toHaveCount(0);
+  });
+
+  await step('Open Client lunch: the receipt is on it', async () => {
+    await drawer.getByRole('button', { name: 'Close' }).first().click();
+    await expect(drawer).toHaveCount(0);
+    await table.getByRole('button', { name: /Oct 2, 2026/ }).click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByText('lunch-receipt.pdf')).toBeVisible();
+  });
+
+  await step('Back to To review: it leaves this expense too', async () => {
+    await drawer.getByRole('button', { name: 'Move receipt: lunch-receipt.pdf' }).click();
+    await drawer.getByRole('menuitem', { name: 'Back to To review' }).click();
+    await expect(drawer.getByText('lunch-receipt.pdf')).toHaveCount(0);
+    expect(api.last('POST', /\/refile$/)?.body).toEqual({ expenseId: null });
+  });
+});
+
 test('Edit an expense: attach a receipt, download and remove it, and save a change at the version read', { tag: '@portal.expenses.edit-receipts' }, async ({ page, step }) => {
   const taxi = expense(1, { amount: '45.00', title: 'Taxi to court', categoryId: travel.id });
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 1, categories: [office_, travel], expenses: [taxi] });

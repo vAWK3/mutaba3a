@@ -221,6 +221,8 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   const msg = splitMessage(toBinary(task.raw));
   // MUT-1140: a header block past the caps is refused before anything is read from it (counted, never stored).
   if (msg.refused) return log(deps, 'REFUSED', { reason: msg.refused.toLowerCase() });
+  // MUT-1297: the intake may be on for invoice copies alone; receipts@ mail then files nothing (counted).
+  if (!deps.config.on) return log(deps, 'REFUSED', { reason: 'off' });
   const access = { accountantAccess: deps.accountantAccess };
   // MUT-1304: no sender row holds the address: it may be an account's own verified sign-in email (made on the spot).
   const liveSender = async (key: string, address?: string) =>

@@ -461,6 +461,8 @@ export const STORE_ACCESS: StoreAccess = {
     fileAsExpenseWithPair: { write: 'expenses' },
     // MUT-389: onto an expense that already exists.
     fileOntoExpense: { write: 'expenses' },
+    // MUT-1328: onto another expense of the profile, or back to To review.
+    refile: { write: 'expenses' },
     // MUT-397: the MUT-44 completion under the expense lock.
     completeOnExpense: { write: 'expenses' },
     // MUT-503: to another of the person's profiles (the route checks they may write it).
@@ -551,6 +553,11 @@ export const STORE_ACCESS: StoreAccess = {
     withTaxConnectionLock: { write: 'issuing' },
     // MUT-571 AC3: across profiles, for the reminder job only (the unguarded store).
     taxConnectionsEndingBetween: 'operator',
+    // MUT-1321: sends of the unified files (an issuing write; the list and status read are issuing reads).
+    addUniformFileTransmission: { write: 'issuing' },
+    listUniformFileTransmissions: { read: 'issuing' },
+    getUniformFileTransmission: { read: 'issuing' },
+    updateUniformFileTransmission: { write: 'issuing' },
     counters: { read: 'issuing' },
     setStartingNumber: { write: 'issuing' },
     issue: { write: 'issuing' },
@@ -1083,6 +1090,31 @@ export const STORE_ACCESS: StoreAccess = {
     releaseAiRead: 'operator',
     finishAiRead: 'operator',
     listAiPendingForSweep: 'operator',
+    // MUT-1297: the copies intake's dedupe and the read job's duplicate close act for no principal.
+    existingContentHashes: 'operator',
+    sameNumber: 'operator',
+    closeAsDuplicate: 'operator',
+  },
+  // MUT-1297 (ADR-458): the profile's copies address is the inbox's (payments domain): its owner reads and changes it
+  // through the settings routes; the intake, its holds and its upkeep run beneath the guard (a job, no principal).
+  invoiceCopies: {
+    liveAddress: { read: 'payments' },
+    ensureAddress: { write: 'payments' },
+    setEnabled: { write: 'payments' },
+    replace: { write: 'payments' },
+    replacedSince: { read: 'payments' },
+    recent: { read: 'payments' },
+    addressByLocalPart: 'operator',
+    startEmail: 'operator',
+    getEmail: 'operator',
+    file: 'operator',
+    fileUnread: 'operator',
+    settle: 'operator',
+    countSince: 'operator',
+    listHeld: 'operator',
+    listHeldExpired: 'operator',
+    listStuck: 'operator',
+    deleteRowsBefore: 'operator',
   },
   // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
   incomeInvoiceApprovals: {

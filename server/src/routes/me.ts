@@ -69,7 +69,7 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     }),
     async (c) => {
       const { user, via } = c.get('identity');
-      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'));
+      const me = await buildMe(store, user, terms, billing ? c.get('now')() : null, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'));
       return c.json(via ? delegatedMe(me, via) : me, 200);
     },
   );
@@ -189,6 +189,8 @@ export async function buildMe(
    * MUT-1294: with 'granted', only while the person holds the operator's `invoice_inbox` grant.
    */
   invoiceInbox: InvoiceInboxDoor = 'off',
+  /** MUT-1297 (INVOICE_COPIES): `invoice_copies` in features exactly where `invoice_inbox` is. */
+  invoiceCopiesOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -261,6 +263,8 @@ export async function buildMe(
   const inboxOpen = invoiceInbox === 'all' || (invoiceInbox === 'granted' && inboxGranted);
   if (inboxOpen && loaded.some(({ organization, membership }) => invoiceInboxKindAllowed(organization) && ownsProfile(organization, user.id, membership.role))) {
     features.push('invoice_inbox');
+    // MUT-1297 (ADR-458): the copies address opens wherever the inbox does.
+    if (invoiceCopiesOn) features.push('invoice_copies');
   }
   // MUT-731 (ADR-284): the person's plan from the same billing read; Starter publishes its one business as the cap.
   const ownEntitlements = billingRead ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).map(({ organization }) => billingRead.entitlements.get(organization.id)!) : [];
@@ -397,7 +401,7 @@ function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia)
   const { operator, ...person } = me.user;
   void operator;
   // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
-  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox') };
+  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };
 }
 

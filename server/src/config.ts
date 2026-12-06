@@ -104,6 +104,8 @@ const envSchema = z.object({
    */
   TAX_AUTHORITY_ENV: z.enum(['sandbox', 'production']).optional(),
   TAX_AUTHORITY_BASE_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
+  /** MUT-1321: the unified-file services (upload links, file status) are on another host than the invoice services. */
+  TAX_AUTHORITY_FILES_BASE_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
   TAX_AUTHORITY_CLIENT_ID: z.string().min(1).optional(),
   TAX_AUTHORITY_CLIENT_SECRET: z.string().min(1).optional(),
   TAX_AUTHORITY_REDIRECT_URI: z.string().url().optional(),
@@ -337,6 +339,12 @@ const envSchema = z.object({
    * needed). Off (the default): only for people the operator granted it to.
    */
   INVOICE_INBOX_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1297 (ADR-458): invoice copies by email, a per-profile address whose mail becomes invoice-inbox items. Needs
+   * INVOICE_INBOX (the items are the inbox's) and the inbound intake (INBOUND_HMAC_SECRET, the Worker's). Ships dark:
+   * only "true" turns it on.
+   */
+  INVOICE_COPIES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1014 (epic MUT-1006): the deploy-level switch for the receipt AI fallback, Claude on Vertex AI filling a
    * receipt's date, total and vendor when OCR can't. It runs inside the receipt reads, so it needs SERVER_OCR, and
@@ -856,6 +864,8 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
   if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
   if (config.INVOICE_INBOX && !config.SERVER_OCR) refuse('INVOICE_INBOX', 'the inbox reads invoices on the OCR service: turn SERVER_OCR on');
+  // MUT-1297: copies become inbox items.
+  if (config.INVOICE_COPIES && !config.INVOICE_INBOX) refuse('INVOICE_COPIES', 'copies become invoice-inbox items: turn INVOICE_INBOX on');
   // MUT-1014: the receipt AI fallback runs inside the receipt reads. MUT-1319 (ADR-459): it calls Anthropic's own API
   // with its key (the default), or Vertex AI in the EU with the project.
   const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
@@ -879,7 +889,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.TAX_AUTHORITY_ENV) {
     for (const name of ['TAX_AUTHORITY_CLIENT_ID', 'TAX_AUTHORITY_CLIENT_SECRET', 'TAX_AUTHORITY_REDIRECT_URI'] as const) if (!config[name]) refuse(name, 'TAX_AUTHORITY_ENV needs it');
     if (config.TAX_AUTHORITY_ENV === 'production') {
-      for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
+      for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_FILES_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
     }
     if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TAX_AUTHORITY_TOKEN_KEY) refuse('TAX_AUTHORITY_TOKEN_KEY', `stored tokens need their own key on ${config.NODE_ENV}`);
   }

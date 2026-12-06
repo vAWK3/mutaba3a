@@ -600,7 +600,18 @@
           "remove": "Remove",
           "retry": "Upload again",
           "willUpload": "They're added when you save.",
-          "queuedAtCap": "An expense holds at most 10 receipts. Not added: {names}."
+          "queuedAtCap": "An expense holds at most 10 receipts. Not added: {names}.",
+          "move": "Move",
+          "refile": {
+            "menu": "Move receipt",
+            "toReview": "Back to To review",
+            "search": "Find an expense",
+            "none": "No other expenses",
+            "moved": "Receipt moved",
+            "failed": "Couldn't move the receipt. Try again.",
+            "closed": "{month} is closed",
+            "locked": "That expense can't change"
+          }
         },
         "addedByClaude": "Added by {claude}",
         "deleteConfirm": "Delete this expense ({amount})? This can't be undone.",
@@ -1447,7 +1458,10 @@
         "fit": "Fit to screen",
         "actual": "Actual size",
         "openFull": "Open full size",
-        "pdfTitle": "Receipt {name} (PDF)"
+        "pdfTitle": "Receipt {name} (PDF)",
+        "download": "Download",
+        "preparing": "Preparing…",
+        "downloadFailed": "Couldn't prepare the download. Try again."
       },
       "moreActions": "More actions for {name}",
       "move": {
@@ -3741,7 +3755,19 @@
         "counts": "Documents: {documents} · Records: {records}",
         "emptyTitle": "No documents in these dates.",
         "failed": "Couldn’t prepare the file.",
-        "retry": "Try again"
+        "retry": "Try again",
+        "send": {
+          "action": "Send to the Tax Authority",
+          "sending": "Sending…",
+          "uploaded": "Uploaded",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "tooLarge": "The file is too large to send.",
+          "noPermission": "No permission for this business.",
+          "noRequirement": "No file is required for this business.",
+          "reconnect": "The Tax Authority connection ended.",
+          "failed": "Couldn’t send."
+        }
       },
       "entryRow": "Invoicing",
       "entrySub": "Set up issuing tax invoices and receipts",
@@ -6326,7 +6352,8 @@
         "reading": "Reading…",
         "failed": "Couldn't read",
         "checking": "Checking the file…",
-        "notApproved": "Not approved"
+        "notApproved": "Not approved",
+        "noAttachment": "The email had no attachment"
       },
       "daily": {
         "title": "{date} total",
@@ -6483,6 +6510,32 @@
           "other": "{count} invoices to review"
         }
       }
+    },
+    "invoiceCopies": {
+      "title": "Copies address",
+      "off": "Copies address · Off",
+      "switch": "On",
+      "replace": "Replace address",
+      "replaceConfirm": "The current address stops accepting mail.",
+      "replaceGo": "Replace",
+      "cancel": "Cancel",
+      "replaceLimited": "Replaced too many times today. Try later.",
+      "failed": "Couldn't save. Try again.",
+      "recent": "Recent emails",
+      "empty": "No emails yet",
+      "loadFailed": "Couldn't load the emails",
+      "more": "+{n}",
+      "notAddedCount": "{n} not added",
+      "outcome": {
+        "reading": "Reading…",
+        "to_review": "To review",
+        "duplicate": "Duplicate",
+        "no_attachment": "No attachment",
+        "held": "Waiting until {date}",
+        "not_added": "Not added",
+        "not_accepted": "Not accepted"
+      },
+      "item": "Invoice {number}"
     }
   }
 }

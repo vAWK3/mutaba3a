@@ -241,6 +241,39 @@ describe('the review page (AC3, D7, D8)', () => {
     expect(await screen.findByTitle('Receipt inv.pdf (PDF)')).toHaveAttribute('src', `${STORAGE}/${R1}?d=inline`);
   });
 
+  it('MUT-1330: Download asks for an attachment URL when pressed and saves the original under its name', async () => {
+    const { downloadNavigator } = await import('../../data/download');
+    const original = downloadNavigator.open;
+    const open = vi.fn(async () => undefined);
+    downloadNavigator.open = open;
+    try {
+      const { user, api } = portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { mimeType: 'application/pdf', filename: 'inv.pdf' })] });
+      await screen.findByTitle('Receipt inv.pdf (PDF)');
+      const attachmentAsks = () => api.calls.filter((c) => c.url.pathname === `/v1/receipts/${R1}/download` && !c.url.searchParams.has('disposition')).length;
+      expect(attachmentAsks()).toBe(0);
+      await user.click(screen.getByRole('button', { name: 'Download' }));
+      await waitFor(() => expect(open).toHaveBeenCalledWith(`${STORAGE}/${R1}?d=attachment`, 'inv.pdf'));
+      expect(attachmentAsks()).toBe(1);
+      expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+    } finally {
+      downloadNavigator.open = original;
+    }
+  });
+
+  it('MUT-1330: a Download that fails says so and can be pressed again', async () => {
+    const { user } = portal(`${BASE}/${R1}`, {
+      receipts: [receipt(R1, { mimeType: 'application/pdf', filename: 'inv.pdf' })],
+      routes: {
+        [`GET /v1/receipts/${R1}/download`]: ({ url }) =>
+          url.searchParams.get('disposition') === 'inline' ? ok({ url: `${STORAGE}/${R1}?d=inline`, expiresAt: '2099-01-01T00:00:00Z', filename: 'inv.pdf', mimeType: 'application/pdf' }) : fail(500, 'INTERNAL'),
+      },
+    });
+    await screen.findByTitle('Receipt inv.pdf (PDF)');
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    expect(await screen.findByText("Couldn't prepare the download. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled();
+  });
+
   it('Approve files it without the suggestion (A1), keyed, then opens the next receipt', async () => {
     let approved: { body: unknown; key: string | null } | null = null;
     const { user, router } = portal(`${BASE}/${R1}`, {

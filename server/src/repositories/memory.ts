@@ -16,6 +16,7 @@ import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } f
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
+import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
@@ -32,6 +33,8 @@ import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { KeyedQueue } from './keyed-queue.js';
 import { handsOverArchive, retentionDateOf, retentionSweepMetadata } from '../issuing/retention.js';
 import { editRatesOf } from '../receipts/edit-rates.js';
+import { receiptInvoiceOn } from '../receipts/facts.js';
+import { compareInLibrary } from '../receipts/library-order.js';
 import { fillAbsent, isCompleteSuggestion } from '../receipts/extract/merge.js';
 import { applyMalafatChange } from '../malafat-suggestions.js';
 import { applyTrialPromptAction } from '../billing/trial-prompt.js';
@@ -89,6 +92,7 @@ import type {
   IssuedOriginalPdfRecord,
   IssuingSetupRecord,
   TaxAuthorityConnectionRecord,
+  UniformFileTransmissionRecord,
   AccountClosureRecord,
   AccountPurgeRepository,
   BillingAccountRecord,
@@ -570,6 +574,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-571 */
   private readonly taxConnectionMap = new Map<string, TaxAuthorityConnectionRecord>();
   private readonly taxConnectionLocks = new Map<string, Promise<unknown>>();
+  private readonly uniformFileTransmissionMap = new Map<string, UniformFileTransmissionRecord>();
   private readonly issuedDocMap = new Map<string, IssuedDocumentRecord>();
   /** MUT-643: refunds written by credit notes, with their sources. */
   private readonly refundMap = new Map<string, RefundRecord>();
@@ -2165,6 +2170,27 @@ export class MemoryLedgerStore implements LedgerStore {
       });
       this.taxConnectionLocks.set(organizationId, run.catch(() => undefined));
       return run;
+    },
+    addUniformFileTransmission: async (record) => {
+      this.uniformFileTransmissionMap.set(record.id, { ...record });
+      return { ...record };
+    },
+    listUniformFileTransmissions: async (organizationId, limit) =>
+      [...this.uniformFileTransmissionMap.values()]
+        .filter((r) => r.organizationId === organizationId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
+    getUniformFileTransmission: async (organizationId, id) => {
+      const r = this.uniformFileTransmissionMap.get(id);
+      return r && r.organizationId === organizationId ? { ...r } : null;
+    },
+    updateUniformFileTransmission: async (organizationId, id, patch) => {
+      const r = this.uniformFileTransmissionMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      const next = { ...r, ...patch };
+      this.uniformFileTransmissionMap.set(id, next);
+      return { ...next };
     },
     counters: async (organizationId) =>
       [...this.issuedCounterMap.values()].filter((c) => c.organizationId === organizationId).sort((a, b) => (a.docType < b.docType ? -1 : 1)).map((c) => ({ ...c })),
@@ -5997,7 +6023,13 @@ export class MemoryLedgerStore implements LedgerStore {
       return counts;
     },
     list: async (organizationId, filter, page) => {
-      const rows = [...this.expReceipts.values()]
+      // MUT-1335 (ADR-463): the invoice date, derived on read with the rule Postgres's trigger keeps stored.
+      const withDate = (r: ExpenseReceiptRecord) => ({
+        ...r,
+        invoiceOn: receiptInvoiceOn(r, { bill: r.billId ? this.billMap.get(r.billId) ?? null : null, expense: r.expenseId ? this.exps.get(r.expenseId) ?? null : null }),
+      });
+      const cursor = page.cursor ? { createdAt: page.cursor.createdAt, id: page.cursor.id, invoiceOn: page.cursor.invoiceOn ?? null } : null;
+      const matching = [...this.expReceipts.values()]
         .filter(
           (r) =>
             r.organizationId === organizationId &&
@@ -6006,10 +6038,15 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.filingStatus || r.filingStatus === filter.filingStatus) &&
             uploadedBy(r, filter) &&
             (!filter.from || r.receivedOn >= filter.from) &&
-            (!filter.to || r.receivedOn <= filter.to) &&
-            (!page.cursor || r.createdAt < page.cursor.createdAt || (r.createdAt.getTime() === page.cursor.createdAt.getTime() && r.id < page.cursor.id)),
+            (!filter.to || r.receivedOn <= filter.to),
         )
-        .sort((a, b) => -compareByCreatedAtThenId(a, b));
+        .map(withDate)
+        .filter(
+          (r) =>
+            (!filter.invoiceNone || r.invoiceOn === null) &&
+            (!(filter.invoiceFrom || filter.invoiceTo) || (r.invoiceOn !== null && (!filter.invoiceFrom || r.invoiceOn >= filter.invoiceFrom) && (!filter.invoiceTo || r.invoiceOn <= filter.invoiceTo))),
+        );
+      const rows = matching.filter((r) => !cursor || compareInLibrary(page.sort, r, cursor) > 0).sort((a, b) => compareInLibrary(page.sort, a, b));
       // MUT-258: a FILED row carries its live expense's summary, as Prisma's include does.
       const items = rows.slice(0, page.limit).map((r) => {
         const e = r.expenseId ? this.exps.get(r.expenseId) : undefined;
@@ -6017,7 +6054,8 @@ export class MemoryLedgerStore implements LedgerStore {
         return { ...r, expense };
       });
       const last = items[items.length - 1];
-      return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id } : null };
+      const nextCursor = rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id, ...(page.sort ? { sort: page.sort, invoiceOn: last.invoiceOn } : {}) } : null;
+      return { items, nextCursor, ...(page.cursor ? {} : { matchingCount: matching.length }) };
     },
     countByFilingStatus: async (organizationId, scope) => {
       const counts = { toReview: 0, filed: 0 };
@@ -6092,6 +6130,29 @@ export class MemoryLedgerStore implements LedgerStore {
       if (params.suggested && !r.approved) r.suggested = fillAbsent(r.suggested, params.suggested).merged;
       r.version += 1;
       return { kind: 'filed', expense, receipt: { ...r } };
+    },
+    refile: async (params) => {
+      // No await between the checks and the write: the memory store's stand-in for the transaction's locks.
+      const r = this.expReceipts.get(params.receiptId);
+      if (!r || r.organizationId !== params.organizationId || r.deletedAt) return { kind: 'not_found' };
+      const target = params.expenseId ? this.exps.get(params.expenseId) : undefined;
+      if (params.expenseId && (!target || target.organizationId !== params.organizationId || target.deletedAt)) return { kind: 'expense_not_found' };
+      if (r.status !== 'READY') return { kind: 'not_ready' };
+      const fromExpenseId = r.expenseId;
+      if (fromExpenseId === params.expenseId) return { kind: 'refiled', receipt: { ...r }, fromExpenseId, changed: false };
+      const source = fromExpenseId ? this.exps.get(fromExpenseId) : undefined;
+      this.assertOpenMonths(params.organizationId, [source && !source.deletedAt ? source.occurredOn : null, target?.occurredOn]);
+      if (target) {
+        let held = 0;
+        for (const other of this.expReceipts.values()) {
+          if (other.organizationId === params.organizationId && other.expenseId === target.id && other.status === 'READY' && !other.deletedAt) held += 1;
+        }
+        if (held >= params.maxReceipts) return { kind: 'too_many_receipts' };
+      }
+      r.expenseId = target ? target.id : null;
+      r.filingStatus = target ? 'FILED' : 'TO_REVIEW';
+      r.version += 1;
+      return { kind: 'refiled', receipt: { ...r }, fromExpenseId, changed: true };
     },
     moveToProfile: async (params) => {
       const r = this.expReceipts.get(params.receiptId);
@@ -6395,6 +6456,9 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     receipts: () => this.expReceipts.values(),
   });
+
+  // ---- MUT-1297 (ADR-458): invoice copies by email ----
+  readonly invoiceCopies: MemoryInvoiceCopies = new MemoryInvoiceCopies({ incomeInvoices: this.incomeInvoices, usage: this.usage, organizationExists: (organizationId) => this.orgs.has(organizationId) });
 
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = new MemoryBillingInvoices();
@@ -6884,6 +6948,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.payroll.forgetUser(userId);
       // MUT-507: who uploaded or approved an inbox item, on profiles that survive (SET NULL).
       this.incomeInvoices.forgetUser(userId);
+      // MUT-1297: the copies addresses they own, on profiles that survive (SET NULL).
+      this.invoiceCopies.forgetUser(userId);
       // MUT-1073: their forwarded emails, and every one in a deleted profile.
       this.inboundEmails.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
@@ -7062,6 +7128,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.payroll.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).
     this.incomeInvoices.dropProfiles(deleted);
+    // MUT-1297: the deleted profiles' copies addresses and emails (ON DELETE CASCADE).
+    this.invoiceCopies.dropProfiles(deleted);
     // MUT-507 slice 5: the walk-in client marker (ON DELETE CASCADE).
     for (const organizationId of deleted) this.walkInCustomers.delete(organizationId);
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);

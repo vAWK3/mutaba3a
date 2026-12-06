@@ -5674,11 +5674,28 @@ export const CreateLibraryReceiptUploadRequestSchema = CreateReceiptUploadReques
   .strict()
   .openapi('CreateLibraryReceiptUploadRequest');
 
+/** MUT-1335: the library's orders; absent = newest upload first. */
+export const ReceiptSortSchema = z.enum(['invoice_desc', 'invoice_asc']).openapi('ReceiptSort');
+
+/**
+ * MUT-1335 (ADR-463): the library's filter, shared by the list and the zip of "all matching" (MUT-1336). Every field
+ * optional and combinable. The invoice date is the filed expense's or bill's date, else the date read from the receipt.
+ */
+export const ReceiptListFilterSchema = z.object({
+  filingStatus: ReceiptFilingStatusSchema.optional(),
+  uploadedFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335.' }),
+  uploadedTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335.' }),
+  from: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom.', deprecated: true }),
+  to: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo.', deprecated: true }),
+  invoiceFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335.' }),
+  invoiceTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335.' }),
+  invoice: z.literal('none').optional().openapi({ description: 'MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335.' }),
+});
+
 export const ListReceiptsQuerySchema = z.object({
   ...pageQuery,
-  filingStatus: ReceiptFilingStatusSchema.optional(),
-  from: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn)' }),
-  to: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn)' }),
+  ...ReceiptListFilterSchema.shape,
+  sort: ReceiptSortSchema.optional().openapi({ description: 'MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335.' }),
 });
 
 /** MUT-258: what a library row shows of the expense a FILED receipt sits on. */
@@ -5697,9 +5714,16 @@ export const LinkedExpenseSummarySchema = z
 export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
+  invoiceOn: IsoDateSchema.nullable().openapi({ description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335." }),
 }).openapi('ReceiptListItem');
 
-export const ReceiptPageSchema = z.object({ items: z.array(ReceiptListItemSchema), nextCursor: z.string().nullable() }).openapi('ReceiptPage');
+export const ReceiptPageSchema = z
+  .object({
+    items: z.array(ReceiptListItemSchema),
+    nextCursor: z.string().nullable(),
+    matchingCount: z.number().int().min(0).optional().openapi({ description: 'MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.320.0-mut1335.' }),
+  })
+  .openapi('ReceiptPage');
 
 /** MUT-260 (D3): `inline` for the portal's PDF preview; the default `attachment` keeps every existing caller unchanged. */
 export const ReceiptDownloadQuerySchema = z.object({
@@ -5744,6 +5768,13 @@ export const FileReceiptRequestSchema = z
 export const FileReceiptResponseSchema = z
   .object({ expense: ExpenseDetailSchema, receipt: ExpenseReceiptSchema })
   .openapi('FileReceiptResponse', { description: 'The expense with its READY receipts (the filed one among them), and the filed receipt' });
+
+export const RefileReceiptRequestSchema = z
+  .object({
+    expenseId: z.string().uuid().nullable().openapi({ description: 'MUT-1328: the expense of this profile to file the receipt onto; null sends it back to To review.' }),
+  })
+  .strict()
+  .openapi('RefileReceiptRequest');
 
 export const MoveReceiptRequestSchema = z
   .object({ profileId: z.string().uuid().openapi({ description: 'Another profile of the person\'s, which they may write now' }) })
@@ -6640,6 +6671,31 @@ export const TaxAuthorityReminderRunSchema = z
     ),
   })
   .openapi('TaxAuthorityReminderRun');
+
+/** MUT-1321: a period's send of the unified files to the Tax Authority. */
+export const UniformFileTransmissionRequestSchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'from is a date, YYYY-MM-DD').openapi({ example: '2025-01-01' }),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'to is a date, YYYY-MM-DD').openapi({ example: '2025-12-31' }),
+  })
+  .openapi('UniformFileTransmissionRequest');
+
+const UniformFileStateSchema = z.enum(['Uploaded', 'Approved', 'Rejected']).nullable();
+
+export const UniformFileTransmissionSchema = z
+  .object({
+    id: z.string().uuid(),
+    from: z.string(),
+    to: z.string(),
+    ini: UniformFileStateSchema.openapi({ description: 'The INI file: Uploaded, then the Tax Authority’s answer (Approved or Rejected); null until it answers' }),
+    bkm: UniformFileStateSchema.openapi({ description: 'The BKM file, as `ini`' }),
+    description: z.string().nullable().openapi({ description: 'The Tax Authority’s reason when a file is rejected or its status could not be read' }),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('UniformFileTransmission', { description: 'MUT-1321: one send of a period’s unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link. Additive since 1.318.0-mut1321.' });
+
+export const UniformFileTransmissionListSchema = z.object({ transmissions: z.array(UniformFileTransmissionSchema) }).openapi('UniformFileTransmissionList');
 
 export const TaxAuthorityStatusSchema = z
   .object({
@@ -8760,3 +8816,44 @@ export const IncomeInvoiceReadJobResultSchema = z
     cleaned: z.number().int().optional(),
   })
   .openapi('IncomeInvoiceReadJobResult');
+
+// ---- MUT-1297 (epic MUT-1294, ADR-458): invoice copies by email ------------------------------------------------
+
+export const InvoiceCopiesSchema = z
+  .object({
+    address: z.string().nullable().openapi({ description: 'The profile\'s address for invoice copies (`inv-…@mtb3a.cloud`); null for a reader who can\'t write, until a writer opens it.', example: 'inv-7k2m9q4xwd3p@mtb3a.cloud' }),
+    enabled: z.boolean().openapi({ description: 'On: mail to the address becomes To-review items. Off: it is refused.' }),
+    lastReceivedAt: z.string().datetime().nullable().openapi({ description: 'When the newest email to this profile\'s copies address arrived (last 30 days), or null.' }),
+  })
+  .openapi('InvoiceCopies');
+
+export const SetInvoiceCopiesEnabledRequestSchema = z.object({ enabled: z.boolean() }).strict().openapi('SetInvoiceCopiesEnabledRequest');
+
+export const INVOICE_COPY_EMAIL_WIRE_OUTCOMES = ['reading', 'to_review', 'duplicate', 'no_attachment', 'held', 'not_added', 'not_accepted'] as const;
+
+export const InvoiceCopyEmailSchema = z
+  .object({
+    id: uuid,
+    receivedAt: z.string().datetime(),
+    subject: z.string().nullable().openapi({ description: 'One line, at most 80 characters; null when the email was not accepted.' }),
+    outcome: z.enum(INVOICE_COPY_EMAIL_WIRE_OUTCOMES).openapi({
+      description:
+        'reading: being filed. to_review: its attachments are To review. duplicate: the same email or file again, or every item closed as a duplicate. ' +
+        'no_attachment: nothing to read (its body is one unreadable item, if it had text). held: over the month\'s scans, waiting until `heldUntil`. ' +
+        'not_added: held past 31 days. not_accepted: the sender check refused it.',
+    }),
+    items: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']),
+        number: z.string().nullable(),
+        client: z.string().nullable().openapi({ description: 'Who the document is billed to, as read or corrected.' }),
+        duplicateOf: uuid.nullable().openapi({ description: 'The earlier item it duplicates (closed as a duplicate, or the same file).' }),
+      }),
+    ),
+    notAdded: z.number().int().openapi({ description: 'Attachments not filed: not PDF/JPEG/PNG, logos, over 10 MB, or past 10 per email.' }),
+    heldUntil: z.string().datetime().nullable(),
+  })
+  .openapi('InvoiceCopyEmail');
+
+export const InvoiceCopyEmailsSchema = z.object({ emails: z.array(InvoiceCopyEmailSchema) }).openapi('InvoiceCopyEmails');

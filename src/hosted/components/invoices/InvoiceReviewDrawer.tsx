@@ -302,6 +302,10 @@ function ReviewOf({ item, queue, onNavigate, onClose }: InvoiceReviewDrawerProps
                 <p className="hp-muted" role="status">
                   {t('hosted.invoices.review.reading')}
                 </p>
+              ) : item.reading === 'failed' && item.readFailReason === 'no_attachment' ? (
+                <p className="hp-muted" role="note">
+                  {t('hosted.invoices.state.noAttachment')}
+                </p>
               ) : null}
               {!item.billToYou && (
                 <>

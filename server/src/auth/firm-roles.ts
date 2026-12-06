@@ -118,6 +118,7 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.setSuggested',
   'expenseReceipts.fileAsExpense',
   'expenseReceipts.fileOntoExpense',
+  'expenseReceipts.refile',
   'expenseReceipts.completeOnExpense',
   'inboxEntries.fileAsExpense',
 ]);

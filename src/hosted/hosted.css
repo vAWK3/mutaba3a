@@ -581,6 +581,12 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-receipt-list { list-style: none; margin: 0 0 var(--space-2-5); padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .hp-receipt-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1-5) 0; }
 .hp-receipt-row bdi { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* MUT-1328: Move on a receipt row, a menu of the profile's other expenses */
+.hp-refile { position: relative; }
+.hp-refile-menu { inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; width: 280px; max-width: calc(100vw - 2 * var(--space-4)); }
+.hp-refile-search { width: 100%; margin-block: var(--space-1); }
+.hp-refile-list { max-height: 280px; overflow-y: auto; }
+.hp-refile-list bdi { flex: initial; }
 /* MUT-491: a receipt that didn't upload stays in the list, its line in the error ink (DESIGN.md › Error / danger). */
 .hp-receipt-failed { color: var(--error); font-size: var(--text-label); }
 
@@ -588,11 +594,12 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
    Arabic mirrors the whole layout and the preview moves to the right (D12). ---------- */
 .hp-receipts-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-4); }
 .hp-receipts-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--space-3); }
-.hp-receipt-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; min-width: 0; }
-.hp-receipt-card-link { display: flex; flex-direction: column; gap: var(--space-1); padding-block-end: var(--space-2); color: var(--text); text-decoration: none; height: 100%; }
+/* MUT-1329: the card never clips (its ⋯ menu opens past it); the link and the thumbnail round their own corners. */
+.hp-receipt-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-width: 0; }
+.hp-receipt-card-link { display: flex; flex-direction: column; gap: var(--space-1); padding-block-end: var(--space-2); color: var(--text); text-decoration: none; height: 100%; border-radius: inherit; }
 .hp-receipt-card-link:hover { background: var(--surface-hover); }
 .hp-receipt-card-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.hp-receipt-thumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; background: var(--surface-2); overflow: hidden; }
+.hp-receipt-thumb { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; background: var(--surface-2); overflow: hidden; border-start-start-radius: inherit; border-start-end-radius: inherit; }
 .hp-receipt-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .hp-receipt-thumb-pdf { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); letter-spacing: 0.04em; }
 .hp-receipt-card-meta, .hp-receipt-card-expense { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1-5); padding-inline: var(--space-2); font-size: var(--text-label); min-width: 0; }
@@ -609,7 +616,8 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-receipt-more-chip { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-pill); font-weight: var(--weight-bold); }
 .hp-receipt-more:focus-visible { outline: none; }
 .hp-receipt-more:focus-visible .hp-receipt-more-chip { box-shadow: var(--focus-ring); }
-.hp-receipt-menu { inset-block-start: calc(var(--space-1) + 44px); inset-inline-end: var(--space-1); width: 220px; }
+/* MUT-1329: as wide as its card, so it stays on screen in either column at phone width. */
+.hp-receipt-menu { inset-block-start: calc(var(--space-1) + 44px); inset-inline: var(--space-1); }
 /* DR4: a moved card leaves (a fade under reduced motion: the motion tokens zero themselves). */
 .hp-receipt-card-leaving { opacity: 0; transform: scale(0.92); transition: opacity var(--duration-toggle) var(--ease-spring), transform var(--duration-toggle) var(--ease-spring); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .hp-receipt-card-leaving { transform: none; transition: opacity 150ms linear; } }

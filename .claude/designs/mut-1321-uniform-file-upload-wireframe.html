@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1321 · Send the uniform files</title>
+<style>
+  :root {
+    --bg:#FCF6ED; --surface:#FFFCF7; --field:#F4F2FB; --text:#392F4B; --muted:#564E68; --line:#E6E2ED;
+    --accent-solid:#5E439E; --on-accent:#FCF6ED; --lav:#E0D7FF; --lav-ink:#4D387E;
+    --mint:#BAEBD4; --mint-ink:#00513E; --rose:#FFCED5; --rose-ink:#742B35; --butter:#F6E8B3; --butter-ink:#67450A;
+    --stage:#EFE8DC;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#221B2D; --surface:#2E273C; --field:#3B334C; --text:#F4EEE4; --muted:#BAB3C8; --line:#4B435A;
+      --accent-solid:#C8B7FF; --on-accent:#221B2D; --lav:#453A64; --lav-ink:#DBCEFF;
+      --mint:#134E39; --mint-ink:#A5E9CA; --rose:#62313A; --rose-ink:#FFC2CB; --butter:#4E3F12; --butter-ink:#F6E8B3;
+      --stage:#17121F;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--stage); color:var(--text); font:16px/1.5 "Thmanyah Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .controls { position:sticky; top:0; z-index:5; background:var(--surface); border-block-end:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:12px 28px; align-items:center; }
+  .group { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .group h2 { font-size:13px; margin:0; color:var(--muted); font-weight:500; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; flex-wrap:wrap; }
+  .seg button { border:0; background:transparent; color:var(--text); padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; min-height:32px; }
+  .seg button[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); }
+  .stage { padding:24px 16px 48px; display:flex; justify-content:center; }
+  .desktop { width:min(980px,100%); background:var(--bg); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+  .bar { height:32px; background:var(--field); border-block-end:1px solid var(--line); display:flex; align-items:center; padding-inline:12px; gap:6px; }
+  .bar i { width:10px; height:10px; border-radius:50%; background:var(--line); }
+  .bar span { margin-inline-start:12px; font-size:12px; color:var(--muted); direction:ltr; }
+  .page { max-width:720px; margin:0 auto; padding:24px 24px 48px; }
+  .crumb { color:var(--muted); font-size:13px; margin:0 0 4px; }
+  h1 { font-family:"Thmanyah Serif Display", Georgia, serif; font-size:32px; margin:0 0 20px; }
+  .placeholder { border:1.5px dashed var(--line); border-radius:24px; padding:22px; text-align:center; color:var(--muted); font-size:13px; margin-block-end:24px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:24px; padding:24px; display:flex; flex-direction:column; gap:16px; align-items:flex-start; margin-block-end:24px; position:relative; }
+  .card.new { outline:2px solid var(--accent-solid); outline-offset:4px; }
+  .tag { position:absolute; inset-block-start:-12px; inset-inline-end:20px; background:var(--accent-solid); color:var(--on-accent); font-size:11px; font-weight:500; padding:2px 10px; border-radius:999px; }
+  .card h2 { font-size:20px; font-weight:500; margin:0; }
+  .lead { margin:0; color:var(--muted); font-size:13px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--line); background:transparent; color:var(--text); border-radius:999px; padding:8px 14px; font:inherit; font-size:13px; min-height:44px; }
+  .chip[aria-pressed="true"] { background:var(--lav); color:var(--lav-ink); border-color:transparent; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .btn { border:0; border-radius:12px; padding:10px 18px; min-height:44px; font:inherit; font-weight:600; cursor:pointer; }
+  .btn.primary { background:var(--accent-solid); color:var(--on-accent); }
+  .btn.secondary { background:transparent; color:var(--accent-solid); border:1px solid var(--line); }
+  .btn[disabled] { opacity:.6; cursor:default; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-inline-end-color:transparent; border-radius:50%; animation:s .8s linear infinite; vertical-align:-2px; margin-inline-end:6px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
+  .notice { inline-size:100%; border-radius:14px; padding:12px 14px; display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+  .notice.bad { background:var(--rose); color:var(--rose-ink); }
+  .notice.info { background:var(--lav); color:var(--lav-ink); }
+  .notice a { color:inherit; font-weight:600; }
+  ul.list { list-style:none; margin:0; padding:0; inline-size:100%; display:flex; flex-direction:column; gap:8px; }
+  .row { display:flex; gap:12px; justify-content:space-between; align-items:center; flex-wrap:wrap; background:var(--field); border-radius:14px; padding:10px 14px; }
+  .row .r { direction:ltr; unicode-bidi:isolate; font-size:13px; color:var(--muted); }
+  .row .why { inline-size:100%; font-size:13px; color:var(--rose-ink); }
+  .status { border-radius:999px; padding:2px 12px; font-size:13px; font-weight:500; display:inline-flex; gap:6px; align-items:center; }
+  .status.up { background:var(--butter); color:var(--butter-ink); }
+  .status.ok { background:var(--mint); color:var(--mint-ink); }
+  .status.no { background:var(--rose); color:var(--rose-ink); }
+  .notes { max-width:720px; margin:0 auto 32px; padding-inline:24px; color:var(--muted); font-size:13px; }
+  .notes li { margin-block-end:4px; }
+  .sr { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  @media (max-width:480px){ .page { padding-inline:12px; } }
+</style>
+</head>
+<body>
+<div class="controls">
+  <div class="group"><h2>Language</h2><div class="seg" id="lang"></div></div>
+  <div class="group"><h2>Placement</h2><div class="seg" id="opt"></div></div>
+  <div class="group"><h2>State</h2><div class="seg" id="state"></div></div>
+</div>
+
+<div class="stage">
+  <div class="desktop">
+    <div class="bar"><i></i><i></i><i></i><span>app.mtb3a.com/p/…/you/invoicing</span></div>
+    <div class="page" id="page"></div>
+  </div>
+</div>
+
+<ul class="notes" id="notes"></ul>
+
+<script>
+/* Draft copy: minimal, Levantine Arabic, formal gender-neutral Hebrew (glossary rules). Final strings go through i18n keys. */
+const L = {
+  ar: { dir:'rtl', t:'الملف الموحّد (מבנה אחיד)', lead:'كل مستند صدر بين تاريخين.', last:'السنة الماضية', this:'هذه السنة', other:'تواريخ أخرى',
+    dl:'تنزيل الملف', send:'إرسال إلى سلطة الضرائب', sending:'جارٍ الإرسال…', sendTitle:'الإرسال إلى سلطة الضرائب',
+    up:'تم الرفع', ok:'تمت الموافقة', no:'مرفوض', crumb:'أنت › الفوترة',
+    big:'الملف كبير جدًا للإرسال.', perm:'لا صلاحية لهذا العمل.', none:'لا يلزم ملف لهذا العمل.', down:'تعذّر الإرسال.', retry:'أعد المحاولة',
+    recon:'انتهى الربط بسلطة الضرائب.', reconA:'أعد الربط', refresh:'تحديث', rejected:'السبب: الملف لا يطابق المبنى الموحّد.', h1:'الفوترة' },
+  en: { dir:'ltr', t:'Uniform file (מבנה אחיד)', lead:'Every document issued between two dates.', last:'Last year', this:'This year', other:'Other dates',
+    dl:'Download the file', send:'Send to the Tax Authority', sending:'Sending…', sendTitle:'Send to the Tax Authority',
+    up:'Uploaded', ok:'Approved', no:'Rejected', crumb:'You › Invoicing',
+    big:'The file is too large to send.', perm:'No permission for this business.', none:'No file is required for this business.', down:'Couldn’t send.', retry:'Try again',
+    recon:'The Tax Authority connection ended.', reconA:'Reconnect', refresh:'Refresh', rejected:'Reason: the file doesn’t match the uniform structure.', h1:'Invoicing' },
+  he: { dir:'rtl', t:'מבנה אחיד', lead:'כל מסמך שהונפק בין שני תאריכים.', last:'שנה שעברה', this:'השנה', other:'תאריכים אחרים',
+    dl:'הורדת הקובץ', send:'שליחה לרשות המסים', sending:'שולחים…', sendTitle:'שליחה לרשות המסים',
+    up:'הועלה', ok:'אושר', no:'נדחה', crumb:'אתם › הפקת חשבוניות',
+    big:'הקובץ גדול מדי לשליחה.', perm:'אין הרשאה לעסק הזה.', none:'לא נדרש קובץ לעסק הזה.', down:'השליחה נכשלה.', retry:'נסו שוב',
+    recon:'החיבור לרשות המסים הסתיים.', reconA:'חיבור מחדש', refresh:'רענון', rejected:'סיבה: הקובץ אינו תואם את המבנה האחיד.', h1:'הפקת חשבוניות' }
+};
+const STATES = {
+  notconnected:'Not connected', idle:'Connected, idle', sending:'Sending', uploaded:'Uploaded', approved:'Approved', rejected:'Rejected',
+  toobig:'Too large', noperm:'No permission (406)', nonreq:'No requirement (400)', down:'Service down (502)', recon:'Connection expired (401)'
+};
+const NOTES = {
+  A:'A (recommended): one card. Download stays the filled button; Send is the outlined one beside it, only when connected. The result list sits under the buttons, newest first. Same range for both, so there is nothing new to learn.',
+  B:'B: Send gets its own card under the export card, with its own range and list. Clearer separation of “file for me” and “report to the Tax Authority”, at the cost of choosing the dates twice.'
+};
+let lang='ar', opt='A', state='idle';
+const $ = (id)=>document.getElementById(id);
+function seg(id, items, get, set){
+  $(id).innerHTML = items.map(([k,v])=>`<button type="button" aria-pressed="${get()===k}" data-k="${k}">${v}</button>`).join('');
+  $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{ set(b.dataset.k); render(); });
+}
+const range = '2025-01-01 – 2025-12-31';
+function row(s, c){
+  const cls = {up:'up',ok:'ok',no:'no'}[s];
+  return `<li class="row"><span class="r">${range}</span><span class="status ${cls}">${c[s]}</span>${s==='no'?`<span class="why">${c.rejected}</span>`:''}</li>`;
+}
+function notice(c){
+  const m = {toobig:[c.big,'bad'], noperm:[c.perm,'bad'], nonreq:[c.none,'info'], down:[c.down,'bad']}[state];
+  if (state==='recon') return `<div class="notice info" role="status"><span>${c.recon}</span><a href="#" onclick="return false">${c.reconA}</a></div>`;
+  if (!m) return '';
+  return `<div class="notice ${m[1]}" role="status"><span>${m[0]}</span>${state==='down'?`<a href="#" onclick="return false">${c.retry}</a>`:''}</div>`;
+}
+function list(c){
+  const rows = state==='uploaded'?[row('up',c)]:state==='approved'?[row('ok',c)]:state==='rejected'?[row('no',c)]:state==='idle'||state==='sending'?[]:[];
+  const prior = (state==='uploaded'||state==='approved'||state==='rejected') ? '' : '';
+  return rows.length?`<ul class="list">${rows.join('')}</ul>`:'';
+}
+function exportCard(c, withSend){
+  const connected = state!=='notconnected';
+  const busy = state==='sending';
+  return `<section class="card ${withSend?'new':''}">${withSend?'<span class="tag">new</span>':''}
+    <h2>${c.t}</h2><p class="lead">${c.lead}</p>
+    <div class="chips"><span class="chip" aria-pressed="true">${c.last}</span><span class="chip">${c.this}</span><span class="chip">${c.other}</span></div>
+    <div class="actions">
+      <button class="btn primary" type="button">${c.dl}</button>
+      ${withSend&&connected?`<button class="btn secondary" type="button" ${busy?'disabled aria-busy="true"':''}>${busy?`<span class="spin"></span>${c.sending}`:c.send}</button>`:''}
+    </div>
+    ${withSend&&connected?notice(c)+list(c):''}
+  </section>`;
+}
+function sendCard(c){
+  const busy = state==='sending';
+  return `<section class="card new"><span class="tag">new</span>
+    <h2>${c.sendTitle}</h2>
+    <div class="chips"><span class="chip" aria-pressed="true">${c.last}</span><span class="chip">${c.this}</span><span class="chip">${c.other}</span></div>
+    <div class="actions"><button class="btn primary" type="button" ${busy?'disabled aria-busy="true"':''}>${busy?`<span class="spin"></span>${c.sending}`:c.send}</button></div>
+    ${notice(c)}${list(c)}
+  </section>`;
+}
+function render(){
+  const c = L[lang]; document.documentElement.lang = lang; document.documentElement.dir = c.dir;
+  seg('lang',[['ar','العربية'],['en','English'],['he','עברית']],()=>lang,v=>lang=v);
+  seg('opt',[['A','A · one card'],['B','B · own card']],()=>opt,v=>opt=v);
+  seg('state',Object.entries(STATES),()=>state,v=>state=v);
+  const connected = state!=='notconnected';
+  $('page').innerHTML = `<p class="crumb">${c.crumb}</p><h1>${c.h1}</h1>
+    <div class="placeholder">…</div>
+    ${opt==='A'?exportCard(c,true):exportCard(c,false)+(connected?sendCard(c):'')}`;
+  $('notes').innerHTML = `<li>${NOTES[opt]}</li>
+    <li>${state==='notconnected'?'Not connected: no Send button and no second card; the page is exactly as today.':'Status chips: Uploaded, Approved, Rejected with the Tax Authority’s reason. The list refreshes while the page is open; a Refresh link is not needed.'}</li>
+    <li>Phone: none (no export there). Accountant desk: the same card, sends for the client business.</li>`;
+}
+render();
+</script>
+</body>
+</html>

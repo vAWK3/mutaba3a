@@ -1942,6 +1942,31 @@ const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
   }),
 };
 
+/** MUT-1297 (ADR-458 decision 10): emailed invoice copies wait over this month's scans. */
+const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
+  ar: ({ held, until, plansLink }) => ({
+    subject: 'نسخ فواتير تنتظر',
+    preheader: `${held} بانتظار ${mailDay(until, 'ar')}`,
+    headline: 'نسخ فواتير تنتظر',
+    intro: [[`${held} بانتظار ${mailDay(until, 'ar')}`]],
+    action: { label: 'الخطط', href: plansLink },
+  }),
+  en: ({ held, until, plansLink }) => ({
+    subject: 'Invoice copies waiting',
+    preheader: `${held} until ${mailDay(until, 'en')}`,
+    headline: 'Invoice copies waiting',
+    intro: [[`${held} until ${mailDay(until, 'en')}`]],
+    action: { label: 'Plans', href: plansLink },
+  }),
+  he: ({ held, until, plansLink }) => ({
+    subject: 'העתקי חשבוניות ממתינים',
+    preheader: `${held} עד ${mailDay(until, 'he')}`,
+    headline: 'העתקי חשבוניות ממתינים',
+    intro: [[`${held} עד ${mailDay(until, 'he')}`]],
+    action: { label: 'תוכניות', href: plansLink },
+  }),
+};
+
 /** MUT-1144 (copy deck §9.6): the welcome of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
 const paidTrialWelcome: Copy<'paid-trial-welcome'> = {
   ar: ({ address }) => ({
@@ -2146,6 +2171,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'receipt-sender-verify': receiptSenderVerify,
   'daily-checkin': dailyCheckin,
   'receipt-email-cap-reached': receiptEmailCapReached,
+  'invoice-copies-held': invoiceCopiesHeld,
   'receipt-email-no-plan': receiptEmailNoPlan,
   'paid-trial-welcome': paidTrialWelcome,
   'upgrade-confirmed': upgradeConfirmed,

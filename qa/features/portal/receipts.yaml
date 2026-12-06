@@ -104,6 +104,28 @@ features:
       - The drawer lists the person's other profiles; Move is off until one is picked, then names it
       - The card leaves this profile's To review and the count drops; POST …/move carries the profile and an Idempotency-Key
       - The toast says "Moved to <name>"; Open shows the receipt on that profile
+  - id: menu-whole
+    title: A receipt card's ⋯ menu opens whole past the card's edge, in English and in Arabic on a 375 px phone (MUT-1329)
+    tier: secondary
+    tickets: [MUT-1329]
+    paths:
+      - src/hosted/hosted.css
+      - src/hosted/components/MoreActionsMenu.tsx
+    steps:
+      - On Receipts, open a card's ⋯ menu
+      - Switch to Arabic on a 375 px wide screen and open the first card's ⋯ menu
+    expect:
+      - Every menu item shows whole (nothing cut off by the card); the thumbnail keeps its rounded corners
+      - In Arabic at 375 px the menu shows whole, on screen, and the page doesn't scroll sideways
+  - id: download
+    title: Download on a receipt's page saves the original under its own name (MUT-1330)
+    tier: secondary
+    tickets: [MUT-1330]
+    steps:
+      - Open a PDF receipt's page
+      - Press Download
+    expect:
+      - The file is saved as the receipt's filename (invoice-1182.pdf); the page stays where it is and Download is ready again
   - id: move-review
     title: Move from a receipt's review page, then go on to the next receipt (MUT-503 DR1)
     tier: secondary
