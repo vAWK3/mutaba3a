@@ -1374,6 +1374,8 @@ export const api = {
   // library off, which is how the portal learns it is off, D4). Upload start and approve carry Idempotency-Keys.
   listReceipts: (profileId: string, query: Query<'/v1/receipts'> = {}) =>
     request<Get<'/v1/receipts'>>('GET', '/v1/receipts', { profileId, query }),
+  /** MUT-1333 over MUT-1336: a ticket for a zip of chosen receipts (`ids`) or of every receipt a filter matches; posted to the period downloads' stream. */
+  mintReceiptsZip: (profileId: string, body: Schemas['ReceiptZipTicketRequest']) => request<Schemas['ReceiptZipTicket']>('POST', '/v1/receipts/zip-ticket', { profileId, body }),
   receiptCounts: (profileId: string) => request<ReceiptCounts>('GET', '/v1/receipts/counts', { profileId }),
   getReceipt: (profileId: string, receiptId: string) =>
     request<ReceiptDetail>('GET', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),

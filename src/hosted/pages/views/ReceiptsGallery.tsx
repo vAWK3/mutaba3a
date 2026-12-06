@@ -9,8 +9,11 @@ import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReceiptCard } from '../../components/ReceiptCard';
 import { ReceiptCountLine, ReceiptFilterBar } from '../../components/ReceiptFilterBar';
 import { ReceiptsTable } from '../../components/ReceiptsTable';
+import { ReceiptSelectionBar } from '../../components/ReceiptSelectionBar';
+import { useReceiptSelection } from '../../data/receiptSelection';
+import { overCount, useReceiptsZip, zipFilterOf } from '../../data/receiptZip';
 import { trackReceipts } from '../../analytics/portalAnalytics';
-import { filterKinds, hasAnyFilter, receiptListFilters, WIDE_QUERY, withoutFilters } from '../../data/receiptFilters';
+import { filterKinds, hasAnyFilter, hasDateFilter, receiptListFilters, WIDE_QUERY, withoutFilters } from '../../data/receiptFilters';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { todayInZone } from '../../format/dates';
 import type { VatRhythm } from '../../lib/receiptDatePresets';
@@ -19,7 +22,7 @@ import { DEFAULT_RECEIPT_STATUS, type ReceiptStatusFilter, type ReceiptsPageSear
 import { mayMoveExpensesFrom } from '../../data/profileRules';
 import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { RECEIPT_MIME_TYPES } from '../../data/receiptFileRules';
-import { useReceiptCounts, useReceiptsAvailability, useReceiptsPage, type PendingUpload } from '../../data/receiptQueries';
+import { filingStatusOf, useReceiptCounts, useReceiptsAvailability, useReceiptsPage, type PendingUpload } from '../../data/receiptQueries';
 import { useReceiptFiles } from '../../data/useReceiptFiles';
 import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
 import { BooksCheckBatchBanner } from '../../components/BooksCheckBatchBanner';
@@ -94,6 +97,31 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
     const timer = window.setTimeout(() => trackReceipts('receipts_filtered', { filters: kinds }), FILTER_EVENT_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [kinds]);
+
+  // MUT-1333: the selection belongs to this result (tab, filters, sort); anything else starts it over. What is picked is
+  // only what is still in the list, so a receipt refiled or deleted (MUT-1327/1328) drops out by itself.
+  const loadedIds = useMemo(() => rows?.map((item) => item.id) ?? [], [rows]);
+  const selection = useReceiptSelection(`${status}|${JSON.stringify(filters)}`, loadedIds);
+  const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
+  const matching = list.data?.matchingCount ?? null;
+  const selectedCount = selection.state.allMatching ? (matching ?? 0) : pickedIds.length;
+  const zip = useReceiptsZip(profile.id, `${selection.state.key}|${selection.state.allMatching ? 'all' : pickedIds.join(',')}`);
+  const zipFilter = zipFilterOf(filters, filingStatusOf(status));
+  const downloadSelected = () => void zip.download(selection.state.allMatching ? { filter: zipFilter } : { ids: pickedIds }, selectedCount);
+  const downloadMatching = () => void zip.download({ filter: zipFilter }, matching ?? 0);
+  const pickOne = (id: string, shift: boolean) => (shift ? selection.range(id, loadedIds) : selection.toggle(id));
+  const allLoadedPicked = selection.state.allMatching || (loadedIds.length > 0 && pickedIds.length === loadedIds.length);
+  const pickLoaded = () => (allLoadedPicked ? selection.clear() : selection.selectLoaded(loadedIds));
+  // Esc clears the selection (the bar's own words say how to leave it).
+  useEffect(() => {
+    if (!selection.active) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') selection.clear();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selection]);
+  const barOpen = selection.active || zip.phase === 'failed';
   const counts = useReceiptCounts(profile.id);
   const me = useMe();
   const navigate = useNavigate();
@@ -199,10 +227,33 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
           value={status}
           onChange={(next) => setSearch({ ...search, status: next === 'to_review' ? undefined : next })}
         />
-        {uploadButton}
+        <span className="hp-receipts-bar-actions">
+          {!wide && (rows?.length ?? 0) > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => (selection.active ? selection.clear() : selection.enter())}>
+              {t(selection.active ? 'hosted.receipts.library.cancel' : 'hosted.receipts.library.select')}
+            </Button>
+          )}
+          {uploadButton}
+        </span>
       </div>
       <ReceiptFilterBar search={search} setSearch={setSearch} today={today} vat={vat} />
-      <ReceiptCountLine count={list.data?.matchingCount ?? null} search={search} onClear={() => setSearch(withoutFilters(search))} />
+      <ReceiptCountLine
+        count={matching}
+        search={search}
+        onClear={() => setSearch(withoutFilters(search))}
+        trailing={
+          hasDateFilter(search) && !selection.active && matching !== null && matching > 0 ? (
+            overCount(matching) ? (
+              <span className="hp-selbar-note-notice">{t('hosted.receipts.library.zip.overCount')}</span>
+            ) : (
+              <button type="button" className="hp-link-button press" onClick={downloadMatching} disabled={zip.phase === 'busy'}>
+                {t('hosted.receipts.library.downloadThese', { count: matching })}
+              </button>
+            )
+          ) : undefined
+        }
+      />
+      <div className={barOpen ? 'hp-receipts-padded' : undefined}>
       <QueryView
         queries={[list]}
         data={rows}
@@ -221,7 +272,15 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
             {wide ? (
               <>
                 {status !== 'filed' && uploads.pending.length > 0 && <ul className="hp-receipts-grid hp-receipts-pending">{uploads.pending.map((p) => <UploadingCard key={p.key} pending={p} />)}</ul>}
-                <ReceiptsTable profileId={profile.id} items={items} pathOf={(item) => reviewPath(item.id)} actionsFor={actionsFor} sort={search.sort} onSort={(next) => setSearch({ ...search, sort: next })} onOpen={(item) => void navigate({ to: reviewPath(item.id) })} leavingId={leavingId} />
+                <ReceiptsTable profileId={profile.id} items={items} pathOf={(item) => reviewPath(item.id)} actionsFor={actionsFor} sort={search.sort} onSort={(next) => setSearch({ ...search, sort: next })} onOpen={(item) => void navigate({ to: reviewPath(item.id) })} leavingId={leavingId}
+                  select={{
+                    selecting: selection.active,
+                    isSelected: (id) => selection.state.allMatching || pickedIds.includes(id),
+                    onPick: pickOne,
+                    loaded: allLoadedPicked ? 'all' : pickedIds.length > 0 ? 'some' : 'none',
+                    onPickLoaded: pickLoaded,
+                  }}
+                />
               </>
             ) : (
             <ul className="hp-receipts-grid" aria-label={t('hosted.receipts.listLabel')}>
@@ -234,6 +293,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
                   to={reviewPath(item.id)}
                   leaving={item.id === leavingId}
                   actions={actionsFor(item)}
+                  select={{ selecting: selection.active, selected: selection.isSelected(item.id) && (selection.state.allMatching || pickedIds.includes(item.id)), onPick: (shift) => pickOne(item.id, shift) }}
                 />
               ))}
             </ul>
@@ -242,6 +302,21 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
           </>
         )}
       </QueryView>
+      </div>
+      <ReceiptSelectionBar
+        open={barOpen}
+        noteOnly={!selection.active}
+        count={selectedCount}
+        allMatching={selection.state.allMatching}
+        selectAllCount={allLoadedPicked && !selection.state.allMatching && matching !== null && matching > loadedIds.length ? matching : null}
+        overCount={overCount(selectedCount)}
+        phase={zip.phase}
+        canRetry={zip.canRetry}
+        onClear={selection.clear}
+        onSelectAll={selection.selectAllMatching}
+        onDownload={downloadSelected}
+        onRetry={() => void zip.retry()}
+      />
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={search.move} onClose={closeMove} onMoved={onMoved} />}
       {search.moveExpense && canMoveExpense && <MoveExpenseDrawer profile={profile} expenseId={search.moveExpense} onClose={closeExpenseMove} onMoved={onExpenseMoved} />}
     </>

@@ -1576,7 +1576,28 @@
         "empty": {
           "noMatch": "אין קבלות מתאימות"
         },
-        "filtersLabel": "מסננים"
+        "filtersLabel": "מסננים",
+        "select": "בחירה",
+        "selectOne": "בחירת {name}",
+        "selectLoaded": "בחירת הקבלות המוצגות",
+        "cancel": "ביטול",
+        "barLabel": "קבלות שנבחרו",
+        "selected": {
+          "one": "נבחרה קבלה אחת",
+          "two": "נבחרו שתי קבלות",
+          "other": "נבחרו {count}"
+        },
+        "selectAllMatching": "בחירת כל ה־{count}",
+        "allSelected": "כל ה־{count} נבחרו",
+        "clearSelection": "ביטול הבחירה",
+        "zip": {
+          "download": "הורדה (zip)",
+          "preparing": "בהכנה…",
+          "overCount": "עד 200 קבלות בקובץ",
+          "overSize": "מעל 500MB. בחרו פחות.",
+          "failed": "הכנת הקובץ נכשלה.",
+          "retry": "ניסיון חוזר"
+        }
       }
     },
     "firm": {
