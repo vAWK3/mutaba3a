@@ -225,6 +225,106 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       expect(await store.booksCheck.dismissals(organizationId)).toEqual([{ subjectKey: 'R5:b', dataFingerprint: 'b'.repeat(64) }]);
     });
 
+    it('MUT-1219: subjects are the live records of this profile among the ids, one row each, with only what the views draw', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const withReceipt = await store.expenses.create(expenseInput(organizationId, userId, { vendor: 'Bezeq', amountMinor: 11990n, occurredOn: '2032-01-04' }), T0);
+      const bare = await store.expenses.create(expenseInput(organizationId, userId, { vendor: null }), T0);
+      const gone = await store.expenses.create(expenseInput(organizationId, userId), T0);
+      await store.expenses.softDelete(organizationId, gone.id, T0, 'unlink');
+      const filed = await readyReceipt(store, organizationId, userId, withReceipt.id, T0);
+      const loose = await readyReceipt(store, organizationId, userId, null, T0);
+      const suggested = { readerVersion: 't', vendorName: { value: 'Netlify', source: 'ocr' as const, confidence: 0.9 }, documentNumber: { value: 'UESWCH-00020', source: 'pdf-text' as const, confidence: 1 } };
+      await store.expenseReceipts.setSuggested(organizationId, loose.id, loose.version, suggested);
+      const other = await profile(store);
+      const theirs = await store.expenses.create(expenseInput(other.organizationId, other.userId), T0);
+
+      const rows = await store.booksCheck.subjects(organizationId, [filed.id, loose.id, filed.id, 'f0f0f0f0-0000-4000-8000-000000000000'], [withReceipt.id, bare.id, gone.id, theirs.id]);
+      expect(rows.receipts.map((r) => r.id).sort()).toEqual([filed.id, loose.id].sort());
+      expect(rows.receipts.find((r) => r.id === loose.id)).toMatchObject({ filename: 'r.pdf', mimeType: 'application/pdf', status: 'READY', filingStatus: 'TO_REVIEW', expenseId: null, suggested, approved: null });
+      expect(rows.receipts.find((r) => r.id === filed.id)).toMatchObject({ filingStatus: 'FILED', expenseId: withReceipt.id });
+      expect(rows.expenses.map((e) => e.id).sort()).toEqual([withReceipt.id, bare.id].sort());
+      expect(rows.expenses.find((e) => e.id === withReceipt.id)).toEqual({
+        id: withReceipt.id,
+        vendor: 'Bezeq',
+        amountMinor: 11990n,
+        currency: 'ILS',
+        occurredOn: '2032-01-04',
+        occurredTime: null,
+        categoryId: null,
+        billId: null,
+        billPaymentId: null,
+        readyReceipts: 1,
+      });
+      expect(rows.expenses.find((e) => e.id === bare.id)?.readyReceipts).toBe(0);
+      // An accountant's view: only the expenses with a receipt.
+      expect((await store.booksCheck.subjects(organizationId, [], [withReceipt.id, bare.id], { expensesWithReceipt: true })).expenses.map((e) => e.id)).toEqual([withReceipt.id]);
+      expect(await store.booksCheck.subjects(organizationId, [], [])).toEqual({ receipts: [], expenses: [] });
+    });
+
+    it('MUT-1219 (AC4): 500 receipts and 500 expenses come back in one read per table, well under 300 ms', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const expenses = [];
+      const receipts = [];
+      for (let i = 0; i < 500; i += 1) {
+        const e = await store.expenses.create(expenseInput(organizationId, userId, { amountMinor: BigInt(100 + i) }), T0);
+        expenses.push(e.id);
+        receipts.push((await readyReceipt(store, organizationId, userId, i % 2 === 0 ? e.id : null, T0)).id);
+      }
+      await store.booksCheck.subjects(organizationId, receipts.slice(0, 5), expenses.slice(0, 5));
+      const started = performance.now();
+      const rows = await store.booksCheck.subjects(organizationId, receipts, expenses);
+      const ms = performance.now() - started;
+      expect(rows.receipts).toHaveLength(500);
+      expect(rows.expenses).toHaveLength(500);
+      expect(rows.expenses.filter((e) => e.readyReceipts === 1)).toHaveLength(250);
+      expect(ms).toBeLessThan(300);
+    }, 60_000);
+
+    it('MUT-1219: approve with the pair files both onto the new expense and applies the finding, all or nothing', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const pairFinding = (ids: string[]): Finding => ({ ...finding(`R2:${ids.join(',')}`, ids), rule: 'R2', confidence: 'SUGGESTED', action: 'FILE_TOGETHER', actionArgs: { receiptIds: ids, expenseId: null } });
+      const approved = { occurredOn: '2032-01-05', amountMinor: '1500', currency: 'ILS', vendor: null, categoryId: null };
+      const approve = (receiptId: string, others: string[], findingId: string, maxReceipts = 10) =>
+        store.expenseReceipts.fileAsExpenseWithPair({ organizationId, receiptId, userId, expense: expenseInput(organizationId, userId), approved, fileWith: { receiptIds: others, findingId, maxReceipts } }, plus(2));
+      const expenseCount = async () => (await store.booksCheck.snapshot(organizationId, { expensesFrom: '2000-01-01', conversionsFrom: '2000-01-01', receiptsCreatedSince: new Date(0) })).expenses.length;
+
+      const invoice = await readyReceipt(store, organizationId, userId, null, T0);
+      const receipt = await readyReceipt(store, organizationId, userId, null, T0);
+      const run = await start(store, organizationId, T0);
+      await store.booksCheck.finishRun(run.run.id, [pairFinding([invoice.id, receipt.id])], counts, plus(1));
+      const [pair] = (await store.booksCheck.latest(organizationId))!.findings;
+
+      // Too many for one expense: nothing written.
+      expect(await approve(invoice.id, [receipt.id], pair!.id, 1)).toEqual({ kind: 'pair_refused', receiptId: receipt.id, reason: 'too_many_receipts' });
+      expect(await expenseCount()).toBe(0);
+
+      const done = await approve(invoice.id, [receipt.id], pair!.id);
+      if (done.kind !== 'filed') throw new Error(done.kind);
+      expect(done.receipt).toMatchObject({ id: invoice.id, filingStatus: 'FILED', expenseId: done.expense.id, approved });
+      expect(done.others).toEqual([expect.objectContaining({ id: receipt.id, filingStatus: 'FILED', expenseId: done.expense.id, approved: null, version: receipt.version + 1 })]);
+      expect(await store.booksCheck.getFinding(organizationId, pair!.id)).toMatchObject({ status: 'APPLIED', appliedByUserId: userId, appliedAt: plus(2) });
+      expect(await store.booksCheck.inverseOf(pair!.id)).toEqual([{ op: 'unfile', receiptId: receipt.id, expenseId: done.expense.id, version: receipt.version + 1 }]);
+      expect(await expenseCount()).toBe(1);
+
+      // A second pair: the other one already filed elsewhere, or the finding no longer OPEN: nothing written.
+      const [c, d, e] = [await readyReceipt(store, organizationId, userId, null, T0), await readyReceipt(store, organizationId, userId, null, T0), await readyReceipt(store, organizationId, userId, null, T0)];
+      const run2 = await start(store, organizationId, plus(3));
+      await store.booksCheck.finishRun(run2.run.id, [pairFinding([c.id, d.id]), pairFinding([c.id, e.id])], counts, plus(4));
+      const [cd, ce] = (await store.booksCheck.latest(organizationId))!.findings;
+      await store.expenseReceipts.fileOntoExpense({ organizationId, receiptId: d.id, expenseId: done.expense.id, maxReceipts: 10 });
+      expect(await approve(c.id, [d.id], cd!.id)).toEqual({ kind: 'pair_refused', receiptId: d.id, reason: 'already_filed' });
+      await store.booksCheck.setFindingStatus(ce!.id, 'OPEN', 'STALE');
+      expect(await approve(c.id, [e.id], ce!.id)).toEqual({ kind: 'finding_stale' });
+      expect(await store.expenseReceipts.getById(organizationId, c.id)).toMatchObject({ filingStatus: 'TO_REVIEW', expenseId: null, version: c.version });
+      expect(await store.expenseReceipts.getById(organizationId, e.id)).toMatchObject({ filingStatus: 'TO_REVIEW', version: e.version });
+      expect(await expenseCount()).toBe(1);
+      // The approved receipt's own refusals come first, as fileAsExpense's.
+      expect(await approve(invoice.id, [c.id], cd!.id)).toEqual({ kind: 'already_filed' });
+    });
+
     it("a receipt's open findings come from the newest DONE run only", async () => {
       const store = await makeStore();
       const { organizationId } = await profile(store);
