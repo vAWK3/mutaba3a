@@ -1,5 +1,3 @@
-import { SaveFeedbackIcon } from '../../../components/icons/SaveFeedbackIcon';
-import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -278,22 +276,8 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
       // plus how the receipt came, whether the person changed what it read and, for an email, the hours it waited.
       void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });
       useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [result.expense.id], profileId: profile.id });
-      // MUT-1142: the first emailed receipt the person approves gets the save-confirmation moment, once (the server flags
-      // it). MUT-1080: the toast still says Filed; "Forwarded from your email" is only the icon's words on hover or tap.
-      showToast(
-        t('hosted.receipts.review.filed'),
-        result.firstEmailApproval
-          ? {
-              tone: 'info',
-              icon: (
-                <>
-                  <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} />
-                  <EmailSourceMark interactive label={t('hosted.emailIn.firstApproved')} />
-                </>
-              ),
-            }
-          : { tone: 'info' },
-      );
+      // MUT-1142 (Basel's rule): no toast, banner or sentence for a first emailed approval; the email icon on the receipt carries the words.
+      showToast(t('hosted.receipts.review.filed'), { tone: 'info' });
       goNext(next);
     } catch (error) {
       // A2: the server keeps a 4xx answer as final under its key, so the next try needs a new one; a network error or a

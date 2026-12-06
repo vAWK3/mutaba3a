@@ -118,7 +118,7 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
   });
 });
 
-test('The first emailed receipt a person approves says Filed with an email icon that says where it came from on hover, the second just says Filed', { tag: '@portal.receipts.first-email-approval' }, async ({ page, step }) => {
+test('An emailed receipt is marked by a small email icon whose words show only on hover; approving it just says Filed, the first time too', { tag: '@portal.receipts.first-email-approval' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     categories: [groceries],
@@ -128,28 +128,27 @@ test('The first emailed receipt a person approves says Filed with an email icon 
     ],
   });
   const toast = page.getByTestId('toast-live');
+  const mark = page.locator('.hp-receipt-from').getByRole('button');
 
-  await step('Approve the first emailed receipt: the toast says Filed and carries the email icon', async () => {
+  await step('Open an emailed receipt: only the email icon shows, no sentence', async () => {
     await api.open(page, `${BASE}/receipts/${libraryReceipt(1).id}`);
-    await page.getByLabel('Category').selectOption(groceries.id);
-    await page.getByRole('button', { name: 'Approve and file' }).click();
-    await expect(page).toHaveURL(new RegExp(`/receipts/${libraryReceipt(2).id}$`));
-    await expect(toast).toHaveText('Filed');
+    await expect(mark).toBeVisible();
     await expect(page.getByRole('tooltip')).toHaveCount(0);
   });
 
   await step('Hover the email icon: its words appear, and go when the pointer leaves', async () => {
-    const mark = toast.getByRole('button', { name: 'Forwarded from your email' });
     await mark.hover();
-    await expect(page.getByRole('tooltip')).toHaveText('Forwarded from your email');
+    await expect(page.getByRole('tooltip')).toContainText('email');
     await page.mouse.move(0, 0);
     await expect(page.getByRole('tooltip')).toHaveCount(0);
   });
 
-  await step('Approve the second: the toast just says Filed', async () => {
+  await step('Approve the first emailed receipt: the toast just says Filed, with no icon', async () => {
     await page.getByLabel('Category').selectOption(groceries.id);
     await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect(page).toHaveURL(new RegExp(`/receipts/${libraryReceipt(2).id}$`));
     await expect(toast).toHaveText('Filed');
+    await expect(toast.getByRole('button')).toHaveCount(0);
   });
 });
 
