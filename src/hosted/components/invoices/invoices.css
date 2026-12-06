@@ -79,7 +79,7 @@
 .hp-invoice-copies-open { display: inline-flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: 44px; min-inline-size: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-label); text-align: start; cursor: pointer; border-radius: var(--radius-md); }
 .hp-invoice-copies-open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-invoice-copies-label { color: var(--text-secondary); font-weight: var(--weight-medium); }
-.hp-invoice-copies-address { min-inline-size: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.hp-invoice-copies-address { min-inline-size: 0; overflow-wrap: anywhere; }
 .hp-invoice-copies-off .hp-invoice-copies-label { color: var(--muted); }
 .hp-invoice-copies-email { inline-size: 100%; font: inherit; color: var(--text); text-align: start; cursor: pointer; }
 .hp-invoice-copies-email:focus-visible { outline: none; box-shadow: var(--focus-ring); }
