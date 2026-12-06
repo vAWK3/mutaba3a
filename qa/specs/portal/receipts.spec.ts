@@ -657,7 +657,7 @@ test('AI reading: Not now hides the offer, and You › App has the switch with t
 /** MUT-1253: the AI reading agreement (consent engine, `receipt_ai`) comes before AI reading turns on. */
 const AGREEMENT = 'Read receipts with AI?';
 const AGREEMENT_POINTS = [
-  "Receipts our reader can't finish go to Google Cloud's AI in the EU.",
+  "Receipts and invoices our reader can't finish go to Anthropic's AI, in whatever region Anthropic uses.",
   'AI can make mistakes. Check each receipt before you approve it.',
   "We're responsible for MTB3A and your data on our servers, not for what the AI reads.",
 ];
@@ -685,7 +685,7 @@ test('AI reading: turning it on asks the agreement first; Agree and turn on reco
   });
 
   await step('The yes is recorded with the account, then AI reading is on', async () => {
-    expect(api.last('PUT', /^\/v1\/me\/consents\/receipt_ai$/)?.body).toEqual({ version: 1, choice: 'yes', source: 'settings', surface: 'portal' });
+    expect(api.last('PUT', /^\/v1\/me\/consents\/receipt_ai$/)?.body).toEqual({ version: 2, choice: 'yes', source: 'settings', surface: 'portal' });
     expect(api.last('PUT', /^\/v1\/me\/receipt-ai$/)?.body).toEqual({ on: true });
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
   });

@@ -827,7 +827,7 @@ describe('AI reading in the review (MUT-1011)', () => {
   const ocr = <T,>(value: T, confidence = 0.95) => ({ value, source: 'ocr' as const, confidence });
   const aiState = (over: Record<string, unknown> = {}) => ({ on: false, available: true, offer: true, cap: { used: 0, limit: 100, level: 'ok', resetsOn: '2027-01-01' }, ...over });
   /** MUT-1253: the `receipt_ai` agreement, said yes to unless a test says otherwise. */
-  const AGREED = { id: 'receipt_ai', version: 1, answer: { version: 1, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
+  const AGREED = { id: 'receipt_ai', version: 2, answer: { version: 2, choice: 'yes', answeredAt: '2026-12-04T09:00:00.000Z' }, ask: false };
   const aiMe =
     (receiptAi: unknown, agreed = true) =>
     () =>
@@ -882,7 +882,7 @@ describe('AI reading in the review (MUT-1011)', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Agree and turn on' }));
     await waitFor(() =>
       expect(sent).toEqual([
-        ['agreement', { version: 1, choice: 'yes', source: 'prompt', surface: 'portal' }],
+        ['agreement', { version: 2, choice: 'yes', source: 'prompt', surface: 'portal' }],
         ['ai', { on: true, readFirst: R1 }],
       ]),
     );
