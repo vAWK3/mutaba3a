@@ -7,6 +7,10 @@
 **Why:** `receipts_filtered`, `receipts_selected_downloaded` and `receipts_zip_refused` were sent without contract entries, `receipts_filtered` carried a free csv string, and 2.43.0 had no pinned hash (the taxonomy test failed on main).
 - `docs/analytics/events.json` 2.43.0 adds the three events (portal only); `receipts_filtered` is booleans per filter (`invoice_date`, `no_invoice_date`, `added_date`) plus `sort` (none | invoice_desc | invoice_asc); `receipts_zip_refused.reason` is `too_many | too_large | other`. Hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`.
 - Code: `data/receiptFilters.ts` (`filterProps` replaces `filterKinds`), `ReceiptsGallery.tsx`, `data/receiptZip.ts`, `trackReceipts`. Portal-only events: the Flutter app sends none of them.
+## 2026-12-07 — Receipts page styles back on tokens, dir site classified (MUT-1341), portal
+**Why:** the MUT-1333/1334 merges left `brand.test.ts` (5) and `direction.test.ts` (1) red on mac-main.
+- `hosted.css`: the filter row's 2px and the list's 120px bottom padding use space tokens, the date popover shadow is `--shadow-3` (the old `--shadow-md` token never existed, so it used its literal fallback; now a touch softer), the date chip Done button and the checked select box use `--accent-solid` (7:1 with `--on-accent`; a slightly darker purple), the unchecked select box's text is `--text`.
+- `direction.test.ts`: `ReceiptsTable.tsx` `dir="auto"` (the vendor or file name) classified, as MUT-1328 did for the refile filter.
 
 ## 2026-12-06 — Receipts page: select receipts, or all matching, and download one zip (MUT-1333, epic MUT-1331, ADR-465 addendum), portal
 **Why:** hand over "the receipts of Sep–Oct" in one go. Basel's cut: selection and a floating Download zip bar at every width.
