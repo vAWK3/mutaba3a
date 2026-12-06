@@ -12954,10 +12954,10 @@ API version `1.1.0-m2`; everything additive, M1 untouched.
 - Files: `server/src/__tests__/routes-receipts.test.ts`, `server/src/repositories/__tests__/store-contract-receipts.ts`.
 
 ---
-## 2026-12-06 — MUT-1064: Books check launch prepared (landing block behind `booksCheck`, `BOOKS_CHECK_PUBLIC`, API 1.315.0-mut1064, ADR-456), nothing applied — BUILT, recording pending the release-qa fix
+## 2026-12-06 — MUT-1064: Books check launch prepared (landing block behind `booksCheck`, `BOOKS_CHECK_PUBLIC`, API 1.315.0-mut1064, ADR-456), nothing applied — TESTED (root 7179, server 13845, tftest 202), QA recorded 2026-12-06 (web.landing.books-check and web.landing 29/29; API version pins in 11 contract tests updated by QA at merge) fix
 **Why:** the books check must ship complete, launch included. Prepared like MUT-1080: Basel applies, in two stages (`docs/operations/before-release.md`, "MUT-1064").
 - Server: `BOOKS_CHECK_PUBLIC` (config, `.env.example`), `booksCheck` on `GET /v1/self-service` (schema, OpenAPI, portal types), Terraform `books_check` and `books_check_public` with `tests/books_check.tftest.hcl` (4 runs).
 - Website: `BooksCheckSection` (headline, promise line, four finds, plan chip, hero art with rtl and dark twins), `signupDoor` reads `booksCheck`, copy ar and en from the signed deck (MUT-1056), CSS in `LandingRefresh.css`; hidden until published.
 - Docs: `docs/marketing/books-check-launch.md` (store and marketing slots, help, release notes ar/en/he, what the housekeeper publishes), `docs/analytics/books-check-dashboard.md` (funnel spec, emission check), `docs/operations/books-check-usability-test.md`, before-release section with the rollout, turn-off steps and the MUT-1092 backfill noted done (2026-12-06); help guide draft `src/content/guide-drafts/books-check-after-upload.json` with its art brief.
-- QA: `web.landing.books-check` (feature and spec written; not recorded, recording is on hold).
+- QA: `web.landing.books-check` recorded and passing.
 - Not changed: analytics contract (2.40.0), the phone repo, Confluence, PostHog, Terraform state.
