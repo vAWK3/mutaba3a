@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.317.0-mut1297
+  version: 1.318.0-mut1321
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15096,6 +15096,77 @@ components:
       required:
         - heldKey
         - choice
+    UniformFileTransmission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        from:
+          type: string
+        to:
+          type: string
+        ini:
+          type: string
+          nullable: true
+          enum:
+            - Uploaded
+            - Approved
+            - Rejected
+            - null
+          description: "The INI file: Uploaded, then the Tax Authority’s answer (Approved or Rejected); null until it answers"
+        bkm:
+          type: string
+          nullable: true
+          enum:
+            - Uploaded
+            - Approved
+            - Rejected
+            - null
+          description: The BKM file, as `ini`
+        description:
+          type: string
+          nullable: true
+          description: The Tax Authority’s reason when a file is rejected or its status could not be read
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - from
+        - to
+        - ini
+        - bkm
+        - description
+        - createdAt
+        - updatedAt
+      description: "MUT-1321: one send of a period’s unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link. Additive since 1.318.0-mut1321."
+    UniformFileTransmissionRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2025-01-01
+        to:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          example: 2025-12-31
+      required:
+        - from
+        - to
+    UniformFileTransmissionList:
+      type: object
+      properties:
+        transmissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/UniformFileTransmission"
+      required:
+        - transmissions
     IssuingGaps:
       type: object
       properties:
@@ -44075,6 +44146,159 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/uniform-file/transmissions:
+    post:
+      tags:
+        - Issuing
+      summary: Send the uniform files for a date range to the Tax Authority
+      description: "MUT-1321: builds the same INI and BKMVDATA as the download for `from`…`to`, asks the Tax Authority for upload links for the issuer’s case number, and uploads both files. Answers 201 with the send, both files `Uploaded`; read the Tax Authority’s answer with the refresh POST. 409 TAX_AUTHORITY_NOT_CONNECTED / TAX_AUTHORITY_RECONNECT, 422 UNIFORM_FILE_TOO_LARGE / UNIFORM_FILE_NO_REQUIREMENT / UNIFORM_FILE_NO_PERMISSION / UNIFORM_FILE_REJECTED, 502 TAX_AUTHORITY_UNAVAILABLE (nothing was recorded; send again). A paid plan, as the connection. The owner only."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UniformFileTransmissionRequest"
+      responses:
+        "201":
+          description: The send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UniformFileTransmission"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Issuing
+      summary: The sends of the uniform files to the Tax Authority, newest first
+      description: "MUT-1321: the last 20, as stored (no call to the Tax Authority; the refresh POST reads one)."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      responses:
+        "200":
+          description: The sends
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UniformFileTransmissionList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/uniform-file/transmissions/{id}/refresh:
+    post:
+      tags:
+        - Issuing
+      summary: Read the Tax Authority’s answer for one send now
+      description: "MUT-1321: asks the Tax Authority for each file’s status (Uploaded, Approved or Rejected with its reason) and stores it. When it cannot be read the stored status is returned unchanged. 409 TAX_AUTHORITY_RECONNECT when the connection ended. The owner only."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UniformFileTransmission"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:

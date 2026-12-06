@@ -6662,7 +6662,7 @@ export const UniformFileTransmissionSchema = z
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
   })
-  .openapi('UniformFileTransmission', { description: 'MUT-1321: one send of a period’s unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link. Additive since 1.317.0-mut1321 (version set at build).' });
+  .openapi('UniformFileTransmission', { description: 'MUT-1321: one send of a period’s unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link. Additive since 1.318.0-mut1321.' });
 
 export const UniformFileTransmissionListSchema = z.object({ transmissions: z.array(UniformFileTransmissionSchema) }).openapi('UniformFileTransmissionList');
 

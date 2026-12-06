@@ -666,7 +666,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.317.0-mut1297';
+export const API_VERSION = '1.318.0-mut1321';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
