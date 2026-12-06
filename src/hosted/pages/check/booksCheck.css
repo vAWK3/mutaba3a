@@ -19,7 +19,7 @@
 
 .hp-bc-list { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .hp-bc-group-title { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); }
-.hp-bc-group-count { font-weight: var(--weight-regular); }
+.hp-bc-group-count { font-weight: var(--weight-normal); }
 .hp-bc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--divider); border-radius: var(--radius-lg); overflow: hidden; }
 .hp-bc-rows > li + li { border-block-start: 1px solid var(--divider); }
 
@@ -83,7 +83,7 @@
 .hp-bc-kinds { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 420px; border: 1px solid var(--divider); border-radius: var(--radius-lg); }
 .hp-bc-kinds li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
 .hp-bc-kinds li + li { border-block-start: 1px solid var(--divider); }
-.hp-bc-kind-count { font-variant-numeric: tabular-nums; }
+.hp-bc-kind-count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
 /* The batch banner on Receipts (AC5). It enters on its own, so no overshoot: a critically damped fade. */
 .hp-bc-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-lg); background: var(--m-lavender); color: var(--m-lavender-ink); animation: hp-bc-pane-in 200ms linear; }
