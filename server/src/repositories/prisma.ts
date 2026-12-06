@@ -5460,6 +5460,31 @@ export class PrismaLedgerStore implements LedgerStore {
         const expense = await tx.expense.findUniqueOrThrow({ where: { id: params.expenseId } });
         return { kind: 'filed' as const, expense, receipt };
       }, RECEIPT_TX_OPTIONS),
+    refile: (params) =>
+      this.prisma.$transaction(async (tx) => {
+        const { organizationId, receiptId, expenseId: targetId } = params;
+        // Plain reads first: where the receipt sits now, and the dates the close check needs.
+        const seen = await tx.expenseReceipt.findFirst({ where: { id: receiptId, organizationId, deletedAt: null }, select: { expenseId: true } });
+        if (!seen) return { kind: 'not_found' as const };
+        const ids = [...new Set([seen.expenseId, targetId].filter((id): id is string => id !== null))].sort();
+        const dated = await tx.expense.findMany({ where: { id: { in: ids }, organizationId, deletedAt: null }, select: { occurredOn: true } });
+        // Lock order (as expenses.softDelete): the organization row, the expenses in id order, then the receipt.
+        await lockOpenPeriod(tx, organizationId, dated.map((e) => e.occurredOn));
+        const live = new Set<string>();
+        for (const id of ids) if (await lockLiveExpense(tx, organizationId, id)) live.add(id);
+        if (targetId && !live.has(targetId)) return { kind: 'expense_not_found' as const };
+        const [locked] = await tx.$queryRaw<Array<{ status: string; expenseId: string | null; deletedAt: Date | null }>>`SELECT "status", "expenseId"::text AS "expenseId", "deletedAt" FROM "expense_receipts" WHERE "id" = ${receiptId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        if (!locked || locked.deletedAt) return { kind: 'not_found' as const };
+        // Moved by someone else between the read and the lock: its new expense is not locked here, so refuse rather than guess.
+        if (locked.expenseId !== seen.expenseId) throw new Error(`receipt ${receiptId} moved while being refiled`);
+        if (locked.status !== 'READY') return { kind: 'not_ready' as const };
+        if (locked.expenseId === targetId) return { kind: 'refiled' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: receiptId } })), fromExpenseId: locked.expenseId, changed: false };
+        if (targetId && (await countReadyOnExpense(tx, organizationId, targetId)) >= params.maxReceipts) return { kind: 'too_many_receipts' as const };
+        const receipt = toExpenseReceipt(
+          await tx.expenseReceipt.update({ where: { id: receiptId }, data: { expenseId: targetId, filingStatus: targetId ? 'FILED' : 'TO_REVIEW', version: { increment: 1 } } }),
+        );
+        return { kind: 'refiled' as const, receipt, fromExpenseId: locked.expenseId, changed: true };
+      }, RECEIPT_TX_OPTIONS),
     moveToProfile: (params) =>
       this.prisma.$transaction(async (tx) => {
         const refused = await lockToReviewReceipt(tx, params.organizationId, params.receiptId);

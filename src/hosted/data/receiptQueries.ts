@@ -181,6 +181,22 @@ export function useDeleteReceipt(profileId: string, expenseId: string) {
   });
 }
 
+/**
+ * MUT-1328: a receipt on `expenseId` onto another expense of the profile, or back to To review (`to: null`). Both
+ * expenses, the expense list (its receipt marks) and the library refresh.
+ */
+export function useRefileReceipt(profileId: string, expenseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ receiptId, to }: { receiptId: string; to: string | null }) => api.refileReceipt(profileId, receiptId, to),
+    onSuccess: (_receipt, { to }) => {
+      refreshExpenseReceipts(queryClient, profileId, expenseId);
+      if (to) void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, to) });
+      void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'expenses') });
+    },
+  });
+}
+
 function refreshExpenseReceipts(queryClient: QueryClient, profileId: string, expenseId: string) {
   void queryClient.invalidateQueries({ queryKey: expenseKey(profileId, expenseId) });
   invalidateReceipts(queryClient, profileId);

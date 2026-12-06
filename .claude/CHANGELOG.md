@@ -3,7 +3,7 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-06 — Receipts library: filter by invoice date and upload date, sort by invoice date (MUT-1335, epic MUT-1331, ADR-463), server, API 1.319.0-mut1335 — TESTED (server-only; portal flows record under MUT-1334)
+## 2026-12-06 — Receipts library: filter by invoice date and upload date, sort by invoice date (MUT-1335, epic MUT-1331, ADR-463), server, API 1.320.0-mut1335 — TESTED (server-only; portal flows record under MUT-1334)
 **Why:** at month or VAT-period end the owner or accountant needs "the receipts of Sep–Oct" by the invoice's own date, not the day it was uploaded. Basel narrowed the epic to dates only.
 - Migration `20261206230000_mut1335_receipt_invoice_on`: `expense_receipts.invoiceOn`, kept by triggers on receipts, expenses and bills, backfilled by the receipt trigger; index `(organizationId, invoiceOn, createdAt)`. Restarts the main dev server when merged.
 - `GET /v1/receipts`: `invoiceFrom`, `invoiceTo`, `invoice=none`, `uploadedFrom`, `uploadedTo` (`from`/`to` deprecated aliases), `sort=invoice_desc|invoice_asc`; rows carry `invoiceOn`; the first page carries `matchingCount`. Cursors carry their sort.
@@ -23,6 +23,14 @@
 - `format/dates.ts` exports `CLOCK_24H` (`hourCycle: 'h23'`); `formatInstantTime`, `operator/time.ts`, the accountant send list and `SecurityAlertNotice` use it. These were the only portal time formats still on the locale's 12-hour clock.
 - `SecurityAlertNotice`: the alert line, then an actions row (`hp-lapse-banner` layout): "It was me" as a small primary button, then "Change password" as a link.
 - Tests: `SecurityAlertNotice.test.tsx` (24-hour in ar/en, action order and style), `format.test.tsx` (01:30, 20:40, no period).
+
+## 2026-12-06 — Receipt delete guard and refile (MUT-1327 server, MUT-1328 server + portal, ADR-461), API 1.319.0-mut1328 — TESTED
+**Why:** a receipt filed on the wrong expense could only be deleted and uploaded again, and the API let a receipt on a locked expense be deleted (only the portal hid the button).
+- Server: both receipt DELETE routes refuse a receipt whose expense is locked, with an expense edit's codes (409 PERIOD_CLOSED, 409 CONFLICT POSTED_BY_BILL, 403 ROLE_NOT_PERMITTED) via `expenses/receipt-lock.ts`. New `POST /v1/receipts/{id}/refile` `{ expenseId | null }` (store `expenseReceipts.refile`, memory and Prisma; store guard and submitter own-writes; audit `expense_receipt.refiled`). OpenAPI regenerated; no migration.
+- Portal: Move beside Delete on each receipt in the expense drawer (`ReceiptRefileMenu`), Back to To review or another expense; only while the receipts library is on and the expense may change. ar/en/he.
+- QA: `portal.expenses.receipt-refile` (FakeApi answers refile).
+- No restore route (the phone's Undo delays its DELETE). Phone side is a separate branch in the Flutter repo.
+- Files: `server/src/expenses/receipt-lock.ts`, `server/src/routes/{receipts,expenses}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `src/hosted/components/{ReceiptRefileMenu,ReceiptUploader,ExpenseDrawer}.tsx`, `src/hosted/data/receiptQueries.ts`, `src/hosted/api/client.ts`, i18n, `qa/`.
 
 ## 2026-12-06 — Send the unified files (INI and BKM) to the Tax Authority (MUT-1321, epic MUT-566, ADR-460), server and portal, API 1.318.0-mut1321 — TESTED, QA recorded (2 flows)
 **Why:** the Tax Authority's guide (Instruction 36, Appendix E §1.31) makes direct upload of the unified-structure files a condition of software registration (date given to Basel: 2027-01-01). Sandbox only until the Tax Authority announces production.

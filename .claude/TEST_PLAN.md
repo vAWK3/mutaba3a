@@ -5870,3 +5870,7 @@ Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 | Route | `server/src/__tests__/routes-receipts.test.ts` (MUT-1335) | the query params end to end, `invoiceOn` and `matchingCount` on the wire, 422s naming `cursor`, `invoice`, `invoiceTo`, `from`, bad enums |
 
 Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): the receipts contract (38) and nine related Prisma store files pass; CI `test:db` is the real check. No release-qa feature: server-only, user-visible flows record under MUT-1334.
+## MUT-1327 / MUT-1328 — Receipt delete guard and refile (2026-12-06, ADR-461)
+- Server: `routes-receipts-refile.test.ts` (12: move filed → other expense, unfile, file a To-review one, same place no-op, audit, 404 receipt/foreign/deleted expense, 422 not ready, 409 PERIOD_CLOSED source and target, 409 POSTED_BY_BILL source and target; both DELETE routes refuse closed month and bill payment, To-review and open-month deletes still 204). Store contract `refile` (4) in `store-contract-receipts.ts` on both stores (Prisma over `test:db`, not run locally).
+- Portal: `ReceiptRefileMenu.test.tsx` (6: pick an expense, filter, Back to To review sends null, closed-month toast, hidden when read-only or without `canRefile`).
+- QA: `portal.expenses.receipt-refile`.

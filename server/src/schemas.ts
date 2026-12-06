@@ -5683,19 +5683,19 @@ export const ReceiptSortSchema = z.enum(['invoice_desc', 'invoice_asc']).openapi
  */
 export const ReceiptListFilterSchema = z.object({
   filingStatus: ReceiptFilingStatusSchema.optional(),
-  uploadedFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.319.0-mut1335.' }),
-  uploadedTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.319.0-mut1335.' }),
+  uploadedFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335.' }),
+  uploadedTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335.' }),
   from: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom.', deprecated: true }),
   to: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo.', deprecated: true }),
-  invoiceFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.319.0-mut1335.' }),
-  invoiceTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.319.0-mut1335.' }),
-  invoice: z.literal('none').optional().openapi({ description: 'MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.319.0-mut1335.' }),
+  invoiceFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335.' }),
+  invoiceTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335.' }),
+  invoice: z.literal('none').optional().openapi({ description: 'MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335.' }),
 });
 
 export const ListReceiptsQuerySchema = z.object({
   ...pageQuery,
   ...ReceiptListFilterSchema.shape,
-  sort: ReceiptSortSchema.optional().openapi({ description: 'MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.319.0-mut1335.' }),
+  sort: ReceiptSortSchema.optional().openapi({ description: 'MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335.' }),
 });
 
 /** MUT-258: what a library row shows of the expense a FILED receipt sits on. */
@@ -5714,14 +5714,14 @@ export const LinkedExpenseSummarySchema = z
 export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
-  invoiceOn: IsoDateSchema.nullable().openapi({ description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.319.0-mut1335." }),
+  invoiceOn: IsoDateSchema.nullable().openapi({ description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335." }),
 }).openapi('ReceiptListItem');
 
 export const ReceiptPageSchema = z
   .object({
     items: z.array(ReceiptListItemSchema),
     nextCursor: z.string().nullable(),
-    matchingCount: z.number().int().min(0).optional().openapi({ description: 'MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.319.0-mut1335.' }),
+    matchingCount: z.number().int().min(0).optional().openapi({ description: 'MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.320.0-mut1335.' }),
   })
   .openapi('ReceiptPage');
 
@@ -5768,6 +5768,13 @@ export const FileReceiptRequestSchema = z
 export const FileReceiptResponseSchema = z
   .object({ expense: ExpenseDetailSchema, receipt: ExpenseReceiptSchema })
   .openapi('FileReceiptResponse', { description: 'The expense with its READY receipts (the filed one among them), and the filed receipt' });
+
+export const RefileReceiptRequestSchema = z
+  .object({
+    expenseId: z.string().uuid().nullable().openapi({ description: 'MUT-1328: the expense of this profile to file the receipt onto; null sends it back to To review.' }),
+  })
+  .strict()
+  .openapi('RefileReceiptRequest');
 
 export const MoveReceiptRequestSchema = z
   .object({ profileId: z.string().uuid().openapi({ description: 'Another profile of the person\'s, which they may write now' }) })

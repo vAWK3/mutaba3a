@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.319.0-mut1335
+  version: 1.320.0-mut1335
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20428,7 +20428,7 @@ components:
         matchingCount:
           type: integer
           minimum: 0
-          description: "MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.319.0-mut1335."
+          description: "MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.320.0-mut1335."
       required:
         - items
         - nextCursor
@@ -20448,7 +20448,7 @@ components:
               type: string
               nullable: true
               pattern: ^\d{4}-\d{2}-\d{2}$
-              description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.319.0-mut1335."
+              description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335."
           required:
             - expense
             - invoiceOn
@@ -20532,7 +20532,7 @@ components:
       enum:
         - invoice_desc
         - invoice_asc
-      description: "MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.319.0-mut1335."
+      description: "MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335."
     ReceiptCounts:
       type: object
       properties:
@@ -20734,6 +20734,17 @@ components:
           description: Another profile of the person's, which they may write now
       required:
         - profileId
+      additionalProperties: false
+    RefileReceiptRequest:
+      type: object
+      properties:
+        expenseId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1328: the expense of this profile to file the receipt onto; null sends it back to To review."
+      required:
+        - expenseId
       additionalProperties: false
     PublicFxRatesResponse:
       type: object
@@ -40977,6 +40988,7 @@ paths:
       tags:
         - Expenses
       summary: Delete a receipt (soft; the object is removed)
+      description: "MUT-1327 (since 1.319.0-mut1328): refused as an edit of the expense is: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment's expense, 403 ROLE_NOT_PERMITTED for a submitter's approved expense."
       security:
         - session: []
         - deviceSession: []
@@ -41011,6 +41023,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -50135,17 +50153,17 @@ paths:
         - schema:
             type: string
             pattern: ^\d{4}-\d{2}-\d{2}$
-            description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.319.0-mut1335."
+            description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
           required: false
-          description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.319.0-mut1335."
+          description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
           name: uploadedFrom
           in: query
         - schema:
             type: string
             pattern: ^\d{4}-\d{2}-\d{2}$
-            description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.319.0-mut1335."
+            description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
           required: false
-          description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.319.0-mut1335."
+          description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
           name: uploadedTo
           in: query
         - schema:
@@ -50169,32 +50187,32 @@ paths:
         - schema:
             type: string
             pattern: ^\d{4}-\d{2}-\d{2}$
-            description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.319.0-mut1335."
+            description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
           required: false
-          description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.319.0-mut1335."
+          description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
           name: invoiceFrom
           in: query
         - schema:
             type: string
             pattern: ^\d{4}-\d{2}-\d{2}$
-            description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.319.0-mut1335."
+            description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
           required: false
-          description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.319.0-mut1335."
+          description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
           name: invoiceTo
           in: query
         - schema:
             type: string
             enum:
               - none
-            description: "MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.319.0-mut1335."
+            description: "MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335."
           required: false
-          description: "MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.319.0-mut1335."
+          description: "MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335."
           name: invoice
           in: query
         - schema:
             $ref: "#/components/schemas/ReceiptSort"
           required: false
-          description: "MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.319.0-mut1335."
+          description: "MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335."
           name: sort
           in: query
       responses:
@@ -50337,7 +50355,7 @@ paths:
       tags:
         - Receipts
       summary: Delete a receipt (soft; the object is removed)
-      description: "Any filing status: a filed receipt leaves its expense. 204 again for a receipt already deleted; 404 for an id this profile never had."
+      description: "Any filing status: a filed receipt leaves its expense. 204 again for a receipt already deleted; 404 for an id this profile never had. MUT-1327 (since 1.319.0-mut1328): a receipt on an expense that may not change is refused as an edit of that expense is: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment's expense, 403 ROLE_NOT_PERMITTED for a submitter's approved expense."
       security:
         - session: []
         - deviceSession: []
@@ -50366,6 +50384,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -50798,6 +50822,78 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MoveReceiptResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receipts/{receiptId}/refile:
+    post:
+      tags:
+        - Receipts
+      summary: Move a receipt onto another expense of this profile, or back to To review (MUT-1328)
+      description: "`expenseId` files the receipt (filed or To review) onto that expense; null sends it back to To review. The receipt keeps its id, file, suggestion and approval; no expense field changes. Answers the receipt as GET /v1/receipts/{receiptId} does. The same place again changes nothing (200). 404 NOT_FOUND with details.reason RECEIPT_NOT_FOUND or EXPENSE_NOT_FOUND (an expense of another profile is not found here); the receipt's current expense and the target are each checked as an edit of that expense: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment's expense, 403 ROLE_NOT_PERMITTED for a submitter's approved expense; 422 ATTACHMENT_NOT_READY before the upload completes; 422 TOO_MANY_RECEIPTS once the target holds 10. Audited as expense_receipt.refiled. Since 1.319.0-mut1328."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: receiptId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefileReceiptRequest"
+      responses:
+        "200":
+          description: Refiled (or already there)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptDetail"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

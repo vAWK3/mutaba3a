@@ -28,6 +28,7 @@ import { PostedByBillNote } from './bills/PostedByBillNote';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
 import { useOptionalProfile } from '../session/me';
+import { useReceiptsAvailability } from '../data/receiptQueries';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -252,6 +253,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const approvedLock = submitter && approvalOn && approval === 'APPROVED' && mode === 'edit';
   const resubmit = submitter && approval === 'REJECTED';
   const locked = readOnly || postedBy !== null || approvedLock;
+  // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
+  const receiptsLibrary = useReceiptsAvailability(profileId).availability;
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
 
   if (isLoading) {
@@ -349,6 +352,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           expenseId={existingExpense.id}
           receipts={existingExpense.receipts}
           readOnly={locked}
+          canRefile={receiptsLibrary === 'on'}
           incoming={handOff?.expenseId === existingExpense.id ? handOff.files : undefined}
           onIncomingSettled={handleHandOffSettled}
         />
