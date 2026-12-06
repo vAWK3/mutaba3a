@@ -199,8 +199,12 @@ describe('MUT-1094 one finding at a time', () => {
     expect(await undoFinding(h.ctx(), r6.id)).toEqual({ undone: true });
     expect(await h.store.expenses.getById(h.org, extra.id)).not.toBeNull();
 
-    const category = findings.find((f) => f.rule === 'R7' && f.action === 'OPEN_EXPENSE')!;
-    await expect(applyFinding(h.ctx(), category.id)).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    // MUT-1292: pick R7 by its expense, not by list position. Findings sort by subjectKey, which holds the expense's
+    // random id, so "the first R7" was sometimes the one on `extra`, whose version the R6 apply and undo just moved:
+    // that one is stale (409) before its action is even looked at.
+    const r7On = (expenseId: string) => findings.find((f) => f.rule === 'R7' && f.action === 'OPEN_EXPENSE' && f.actionArgs.expenseId === expenseId)!;
+    await expect(applyFinding(h.ctx(), r7On(keep.id).id)).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    await expect(applyFinding(h.ctx(), r7On(extra.id).id)).rejects.toMatchObject({ code: 'BOOKS_CHECK_STALE' });
     expect(new ApiError('BOOKS_CHECK_STALE', 'x').status).toBe(409);
   });
 });

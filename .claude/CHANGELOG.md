@@ -10,6 +10,15 @@
 - Code: `receipts/facts.ts` (`receiptInvoiceOn`, the definition), `receipts/library-order.ts`, `receipts/library-filter.ts` (shared with MUT-1336), `receipts/cursor.ts`, memory and Prisma `expenseReceipts.list`, `schemas.ts` (`ReceiptListFilterSchema`, `ReceiptSortSchema`), OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Tests: `facts.test.ts`, `library-cursor.test.ts`, `migration-mut1335.test.ts`, store contract (+6, memory and Prisma), `routes-receipts.test.ts` (+1).
 
+## 2026-12-06 — Server test flakes: books-check R7 pick (MUT-1292), Sentry event order (MUT-1254), ticket tampering and strict signature (MUT-955); MUT-1127 already green — TESTED
+**Why:** three server tests failed now and then in the full suite; each had a deterministic cause, fixed at the cause rather than retried.
+- MUT-1292 (`books-check/__tests__/apply.test.ts`): the test took the first R7 OPEN_EXPENSE finding. Findings sort by subjectKey, which holds the expense's random UUID, so about 1 run in 21 that was the finding on `extra`, whose version the R6 apply and undo had just moved, and it answered BOOKS_CHECK_STALE before VALIDATION_FAILED. The test now picks R7 by expense (`keep` gives VALIDATION_FAILED, `extra` gives BOOKS_CHECK_STALE). Not load- or clock-related.
+- MUT-1254 (`__tests__/sentry-reporter.test.ts`): the SDK runs each event's processors (context lines read the source file) asynchronously, so two events captured back to back can reach the transport in either order. The test compares fingerprints as a sorted set and finds the KMS event by fingerprint.
+- MUT-955 (`period-pack/ticket.ts`, its test): the tampered signature was `sig.slice(0, -2) + 'aa'`, unchanged whenever the hex HMAC already ended in `aa` (1 in 256). The test now flips hex digits at the start, middle and end to a value they cannot already have. Also a real laxness: `Buffer.from(sig, 'hex')` accepted uppercase and dropped a trailing extra character, so non-canonical spellings of a valid signature verified. `verifyTicket` now requires `/^[0-9a-f]{64}$/` (tests for uppercase, `sig0`, `sigz`). Not a forgery path (a valid HMAC was still needed).
+- MUT-1127: `issuing/pdf/__tests__/gate.test.ts` passes on mac-1 (Node 22.23.1, `npm ci` with scripts) on mac-main 838ee7499; no change. The mac-2 failure ran on Node 24 with `--ignore-scripts`.
+- Checks: server typecheck and lint clean; `npm --prefix server test` 655 files passed, 121 skipped (Postgres-only), 13,979 tests passed; the three fixed files 20/20 consecutive runs green.
+- TEST_PLAN: three "Don't" lines on these patterns.
+
 ## 2026-12-06 — Receipt card ⋯ menu no longer cut off (MUT-1329); Download on a receipt's page (MUT-1330) — TESTED, QA specs pass
 **Why:** Basel: the card's ⋯ menu was clipped by the card, and a receipt's page had no way to save the file.
 - `hosted.css`: `.hp-receipt-card` no longer has `overflow: hidden` (that clipped its 220px menu inside a ~160px card); the link and the thumbnail round their own corners; `.hp-receipt-menu` is as wide as its card (`inset-inline`), so it stays on screen in either column at 375px. Home's receipt cards share the fix.

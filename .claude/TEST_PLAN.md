@@ -1194,6 +1194,9 @@ export function createTransactions(count: number): Transaction[] {
 - Don't mock React Query internals
 - Don't write flaky async tests
 - Don't depend on test order
+- Don't pick a record by list position when the list sorts by a random id (`findings.find(...)` on the first R7); select it by the id you mean (MUT-1292)
+- Don't assert the order of events an async pipeline emits (Sentry processors run per event); compare them as a set (MUT-1254)
+- Don't tamper with a fixed replacement that may equal what is there; change a value to one it can never already have (MUT-955)
 - Don't test third-party libraries
 
 ### MUT-28 — OAuth client for Malafat workspaces
