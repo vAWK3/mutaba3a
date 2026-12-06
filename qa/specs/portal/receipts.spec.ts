@@ -759,6 +759,7 @@ async function expectMenuWhole(page: import('@playwright/test').Page) {
 }
 
 test("A card's ⋯ menu opens whole, past the card's edge, in English and in Arabic on a 375 px phone", { tag: '@portal.receipts.menu-whole' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
   const grid = page.getByRole('list', { name: 'Receipts' });
 
