@@ -8883,3 +8883,9 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 2. `VITE_PRIVACY_HOSTING=israel` shows the staged text in a build without changing the constant. The QA web server sets it, so `web.legal.privacy-data-location` records the new text; unit tests cover both states.
 3. After the move and the 14-day wait (MUT-1214): delete the `europe` branch, the live `hostedAccounts` body and the env override, so no user-facing text names europe-west1.
 4. Basel's wording rule holds: text is drafted, never published, until he approves it.
+
+## ADR-455: The Receipt Review Asks First When the Books Check Matched It; Events Name the Place With `place`, Not `surface` (MUT-1053/1054, epic MUT-1055; follows the layout pick C)
+**Status:** Accepted for the build (2026-12-06). Number taken as the next free one; QA renumbers at merge if it clashes.
+1. A receipt with an R5, R1 or R2 finding opens on one question: a match asks «Is it this expense?» (Yes files, No opens today's form), a copy offers delete or dismiss, a pair offers record as one expense. Asking first is the warning, so Approve never interrupts and has no confirm. Nothing applies without the person's tap, EXACT included. After No the finding stays open for the report.
+2. The view rebuilds the finding from the receipt's `checks` and reuses the report's `rowOf`; it never matches. A kept original (R1 role `original`) and R3 ask nothing; a free or trial plan (`checks` = rule only) sees the kind and the paid-plan note, never a record.
+3. Events: the optional `place: review` joins `books_check_finding_applied`, `_dismissed`, `_teaser_seen` and `_upgrade_clicked` (contract 2.41.0). `surface` stays the shared where-from property, as ADR-236 and the other portal events (`place`) have it; the tickets' `surface: portal_review` is not used.

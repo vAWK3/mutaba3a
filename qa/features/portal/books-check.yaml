@@ -16,6 +16,9 @@ paths:
   - src/hosted/data/booksCheckBatch.ts
   - src/hosted/data/booksCheckQueries.ts
   - src/hosted/data/booksCheckRules.ts
+  - src/hosted/pages/check/ReviewMatch.tsx
+  - src/hosted/pages/check/reviewMatch.css
+  - src/hosted/lib/booksCheckView.ts
 features:
   - id: report
     title: A batch of receipts is checked; the banner opens the report, Fix all and one-tap fixes each have an Undo, and Not a match can be restored
@@ -76,3 +79,47 @@ features:
     expect:
       - Expenses shows no Books check tab and no request goes to the books check
       - The address leads back to Expenses
+  - id: review-match
+    title: A receipt the check matched asks "Is it this expense?" first; Yes files it with Undo, a possible one pages through its candidates, No opens the form
+    tier: secondary
+    tickets: [MUT-1053]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Open a receipt the check matched exactly to an expense
+      - Press Yes, file onto it, then Undo
+      - Open a possible match with two candidates, page to the second and press Yes
+      - Open the exact one again and press No, new expense, then Approve
+    expect:
+      - The question, the exact chip and the cause show before any form field
+      - Yes sends one keyed apply, opens the next receipt and the toast says Filed with Undo; Undo calls the server and the receipt returns with its question
+      - The pager says 1 of 2 then 2 of 2, and Yes sends the second candidate's expenseId
+      - No shows the form with a recall line; Approve files a new expense and sends no apply
+  - id: review-flags
+    title: Copies and invoice + receipt pairs are flagged on the library cards and in review, and fixed in one tap with Undo
+    tier: secondary
+    tickets: [MUT-1054]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/components/ReceiptCard.tsx
+    steps:
+      - Open Expenses › Receipts
+      - Open the copy, press Delete copy, then Undo
+      - Open the invoice of the pair, press Record as one expense, fill the form and Approve, then Undo
+    expect:
+      - The copy's card says Copy, both documents of the pair say Same payment, and no other card is flagged
+      - The copy shows the original beside it; Delete copy sends one apply, its card leaves the library, and Undo brings it back
+      - Approve sends fileWith with the other document, the toast says Recorded as one expense, and Undo undoes the finding
+  - id: review-states
+    title: A match changed since the check says so and offers Check again; a free plan sees the kind and See plans
+    tier: secondary
+    tickets: [MUT-1053, MUT-1054]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+    steps:
+      - Press Yes on a match whose records changed, then Check again
+      - Open a receipt on a free plan, then press See plans
+    expect:
+      - The chip says Changed since the check, Yes is gone and Check again asks for a new check
+      - The review shows Matching expense found and On paid plans above today's form, with no expense and no question
+      - See plans opens Billing
