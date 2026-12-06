@@ -2063,6 +2063,12 @@ model ExpenseReceipt {
   /// the date read from the receipt, else null. Written only by the database triggers of migration
   /// 20261206230000_mut1335_receipt_invoice_on (the rule of src/receipts/facts.ts); the code never sets it.
   invoiceOn          String?             @db.VarChar(10)
+  /// MUT-1332 (ADR-462): the WebP thumbnail beside the original (`<storageKey>.thumb.webp`), set only when READY.
+  thumbnailKey       String?
+  /// MUT-1332: READY | FAILED | UNSUPPORTED | TOO_LARGE (closed in code); null = not tried yet. Every value is final.
+  /// The backfill's partial index WHERE scanStatus = CLEAN AND thumbnailStatus IS NULL is raw SQL in the migration.
+  thumbnailStatus    String?             @db.VarChar(12)
+  thumbnailAt        DateTime?
 
   @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.

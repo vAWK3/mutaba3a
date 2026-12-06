@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import type { ReceiptListItem } from '../api/client';
-import { useReceiptDownload } from '../data/receiptQueries';
+import { useReceiptDownload, useReceiptThumbnail } from '../data/receiptQueries';
+import { trackReceiptPreviewOpened } from '../analytics/portalAnalytics';
 import { DecimalAmount } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
 import { EmailSourceMark } from './EmailSourceMark';
@@ -13,8 +14,9 @@ import '../pages/check/reviewMatch.css';
 
 /**
  * One receipt in the Receipts gallery (MUT-260 D5, layout B): a thumbnail, its status, when it came in, and for a
- * filed receipt its expense's vendor and amount. An image card asks for its signed original only once it scrolls
- * into view, then lets the browser load it lazily; a PDF card shows a PDF tile and fetches nothing.
+ * filed receipt its expense's vendor and amount. A card asks for its picture only once it scrolls into view, then lets
+ * the browser load it lazily. MUT-1332 (ADR-462): the server-made thumbnail when the receipt has one (PDFs too);
+ * without one, an image shows its original and a PDF its tile.
  */
 export interface ReceiptCardProps {
   profileId: string;
@@ -45,7 +47,10 @@ function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
 
 function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListItem }) {
   const [ref, seen] = useSeen<HTMLSpanElement>();
-  const download = useReceiptDownload(profileId, item.id, 'attachment', seen);
+  const thumbnail = item.hasThumbnail === true;
+  const original = useReceiptDownload(profileId, item.id, 'attachment', seen && !thumbnail);
+  const small = useReceiptThumbnail(profileId, item.id, seen && thumbnail);
+  const download = thumbnail ? small : original;
   const retried = useRef(false);
   return (
     <span ref={ref} className="hp-receipt-thumb">
@@ -72,13 +77,14 @@ function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListI
 export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true }: ReceiptCardProps) {
   const { t, language } = useLanguage();
   const isPdf = item.mimeType === 'application/pdf';
+  const hasThumb = item.hasThumbnail === true;
   const status = item.filingStatus === 'FILED' ? 'filed' : 'to_review';
   // MUT-1054: the books check's word for a receipt still to review (words, never colour alone); none for a filed one.
   const flag = status === 'to_review' ? libraryFlagOf(item.id, item.checks) : null;
   return (
     <li className={`hp-receipt-card ${leaving ? 'hp-receipt-card-leaving' : ''}`} data-receipt-id={item.id} data-status={status} aria-hidden={leaving || undefined}>
-      <Link to={to} className="hp-receipt-card-link" aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}>
-        {isPdf ? (
+      <Link to={to} className="hp-receipt-card-link" onClick={() => trackReceiptPreviewOpened(isPdf ? 'pdf' : 'image', hasThumb)} aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}>
+        {isPdf && !hasThumb ? (
           <span className="hp-receipt-thumb hp-receipt-thumb-pdf" aria-hidden="true">
             {t('hosted.receipts.pdf')}
           </span>

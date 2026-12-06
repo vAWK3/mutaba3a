@@ -3,12 +3,20 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-06 — Receipts library: zip of selected receipts or of all matching a filter (MUT-1336, epic MUT-1331, ADR-248 addendum), server, API 1.321.0-mut1336 — TESTED (server-only; portal flows record under MUT-1333)
+## 2026-12-06 — Receipts library: zip of selected receipts or of all matching a filter (MUT-1336, epic MUT-1331, ADR-248 addendum), server, API 1.322.0-mut1336 — TESTED (server-only; portal flows record under MUT-1333)
 **Why:** at month or VAT-period end the owner or accountant hands over "the receipts of Sep–Oct" in one download.
 - `POST /v1/receipts/zip-ticket` (`{ids}` 1–200 or `{filter}`) mints a 120 s `receipts-selection` ticket; `POST /v1/period-downloads/stream` streams `mtb3a-receipts-…zip` through the period download's writer: `receipts/<date>-<vendor>-<n>.<ext>` and index.csv last. Caps 200 files / 500 MiB refused before any read (422 `SELECTION_TOO_LARGE`); foreign or deleted ids 404 `RECEIPT_NOT_FOUND`; none downloadable 422 `NOTHING_TO_DOWNLOAD`. Files not scanned clean are skipped and listed `missing`, as in the period zip.
 - Read-only viewers (accountants) and lapsed profiles download; a firm submitter only their own uploads (mint and stream); shares the mint budget and the stream slots; PERIOD_DOWNLOADS off = 404.
 - Code: `period-pack/selection.ts` (rows, caps, paths, file name, index line), `period-pack/ticket.ts` (claims), `period-pack/receipts-zip.ts` (`selectionZip`), `period-pack/index.ts` (`mintSelection`), `period-pack/access.ts` (`uploadsOnlyBy`), `period-pack/columns.ts`, `routes/receipts.ts`, `routes/period-downloads.ts`, `auth/writability.ts`, `billing/gate.ts`, store filter `ids` (memory, Prisma, ports), `schemas.ts` (ticket limit 16 KB), OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Tests: `routes-receipts-zip.test.ts` (21), `period-pack/__tests__/selection.test.ts`, `ticket.test.ts` (+3), store contract (+1).
+
+
+## 2026-12-06 — Receipt thumbnails made by the server: a PDF's first page and a small image on every card (MUT-1332, epic MUT-1331, ADR-462, closes MUT-840), server + portal card, API 1.321.0-mut1332 — TESTED (QA spec written, not run)
+**Why:** PDF cards showed a "PDF" tile and photo cards loaded the full original (MBs each).
+- Server: `receipts/thumbnails/` (`render.ts` pdfjs + @napi-rs/canvas + sharp, `worker.ts` + `sandbox.ts` worker thread 256 MB / 10 s, `thumbnailer.ts` the job, `keys.ts`), phase `thumb` of `POST /jobs/v1/receipts/read` and its sweep, `onClean` from the scan sweep, store `setThumbnail` / `listThumbnailBacklog`, `hasThumbnail` on list rows, `GET /v1/receipts/{id}/download?variant=thumbnail` (`ReceiptDownload` schema), thumbnails removed with their receipt and reset on a move, `RECEIPT_THUMBNAILS` (default on). Made only from CLEAN files: nothing while ATTACHMENT_SCAN is off.
+- Migration `20261206240000_mut1332_receipt_thumbnails` (three nullable columns, one partial index); restarts the main dev server when merged. Dockerfile: the runtime stage renders a PDF and a PNG (`scripts/thumbnail-smoke.mjs`).
+- Portal: `ReceiptCard` loads the thumbnail when `hasThumbnail` (PDFs too), else as before; `receipt_preview_opened {type, has_thumb}` (contract 2.43.0).
+- Tests: `render.test.ts`, `thumbnailer.test.ts`, `routes-receipt-thumbnails.test.ts`, `migration-mut1332.test.ts`, store contract (+2), `routes-receipt-reading.test.ts` (+1), `Receipts.test.tsx` (+1). QA: `portal.receipts.pdf-thumbnail`.
 
 ## 2026-12-06 — Receipt AI on Anthropic's own API (MUT-1319, epic MUT-1006, ADR-464; overrides ADR-371's Vertex EU) — built, targeted checks green, waiting for QA and Basel's wording review
 **Why:** Basel, 2026-12-06: AI reading is each person's own choice and needs their agreement, so it runs on Anthropic's own API, in whatever region Anthropic uses; the policy says AI features are off by default and names Anthropic. No API surface change (no version bump).

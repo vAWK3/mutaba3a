@@ -548,6 +548,40 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
     });
   });
 
+  describe(`${name} LedgerStore receipts: thumbnails (MUT-1332)`, () => {
+    const clean = async (store: LedgerStore, r: { id: string; organizationId: string; storageKey: string; filename: string }, scannedAt: Date) =>
+      store.scans.applyVerdict({ kind: 'expense_receipt', id: r.id, organizationId: r.organizationId, storageKey: r.storageKey, objectGeneration: null, scanAttempts: 1, scanQueuedAt: scannedAt, filename: r.filename }, 'g1', { verdict: 'CLEAN', engine: 'test', signatures: [] }, scannedAt);
+
+    it('the backfill lists CLEAN receipts with no thumbnail yet, scanned longest ago first; a settled one leaves it', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const later = await w.ready({}, 1);
+      const earlier = await w.ready({}, 2);
+      const unscanned = await w.ready({}, 3);
+      expect(await clean(store, later, new Date('2040-01-02T00:00:00Z'))).toBe(true);
+      expect(await clean(store, earlier, new Date('2040-01-01T00:00:00Z'))).toBe(true);
+      const mine = (rows: Array<{ id: string }>) => rows.map((r) => r.id).filter((id) => [later.id, earlier.id, unscanned.id].includes(id));
+      // Other tests' rows share a Prisma database: look at this test's own, in a page long enough to hold them.
+      expect(mine(await store.expenseReceipts.listThumbnailBacklog(10_000))).toEqual([earlier.id, later.id]);
+
+      expect(await store.expenseReceipts.setThumbnail(earlier.id, { status: 'READY', key: `${earlier.storageKey}.thumb.webp` }, at(9))).toBe(true);
+      expect(await store.expenseReceipts.getById(w.a.id, earlier.id)).toMatchObject({ thumbnailStatus: 'READY', thumbnailKey: `${earlier.storageKey}.thumb.webp`, thumbnailAt: at(9) });
+      expect(mine(await store.expenseReceipts.listThumbnailBacklog(10_000))).toEqual([later.id]);
+    });
+
+    it('records an outcome once: a second, or one on a deleted receipt, writes nothing; a failure keeps no key', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const r = await w.ready({}, 1);
+      expect(await store.expenseReceipts.setThumbnail(r.id, { status: 'FAILED', key: null }, at(5))).toBe(true);
+      expect(await store.expenseReceipts.setThumbnail(r.id, { status: 'READY', key: 'x' }, at(6))).toBe(false);
+      expect(await store.expenseReceipts.getById(w.a.id, r.id)).toMatchObject({ thumbnailStatus: 'FAILED', thumbnailKey: null });
+      const gone = await w.ready({}, 2);
+      await store.expenseReceipts.softDelete(w.a.id, gone.id, at(3));
+      expect(await store.expenseReceipts.setThumbnail(gone.id, { status: 'READY', key: 'y' }, at(7))).toBe(false);
+    });
+  });
+
   describe(`${name} LedgerStore receipts library: invoice date filters and sort (MUT-1335)`, () => {
     const read = (day: string): ReceiptSuggestion => ({ readerVersion: 'server-ocr-1', date: { value: day, source: 'ocr', confidence: 0.9 } });
     const ids = (page: { items: Array<{ id: string }> }) => page.items.map((r) => r.id);

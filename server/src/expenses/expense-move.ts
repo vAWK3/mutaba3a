@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { assertNotPostedByBill } from '../bills/posted.js';
 import { validationError } from '../agreements/compose.js';
 import { movedReceiptStorageKey } from '../attachments/rules.js';
@@ -183,6 +184,8 @@ export async function moveExpense(deps: ReceiptDeps, actor: ReceiptActor, expens
 
   // After the commit, never a throw (ADR-228 D8): the expense is on the target whatever happens below.
   if (storage) for (const key of result.previousStorageKeys) await storage.remove(key).catch(options.reportError);
+  // MUT-1332: each moved receipt gets its own thumbnail once its copy scans CLEAN; the old ones go with the old keys.
+  if (storage) for (const r of receipts) await removeThumbnail(storage, r);
   // TD-309: an abandoned upload's object may never have been written; a missing one is not worth a report.
   for (const key of result.abandonedStorageKeys) await deps.storage?.remove(key).catch(() => undefined);
   await touchExpenseVendor(deps.store, result.expense, actor.now, learnedFromNew(result.expense));

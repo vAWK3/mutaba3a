@@ -1,4 +1,5 @@
 import { initialApprovalOf } from '../expenses/approval.js';
+import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { requestUsage } from '../usage/request.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -40,6 +41,7 @@ import {
   ReceiptZipTicketRequestSchema,
   ReceiptZipTicketSchema,
   ReceiptDownloadQuerySchema,
+  ReceiptDownloadSchema,
   ReceiptIdParamSchema,
   ReceiptPageSchema,
   ReceiptSuggestionSchema,
@@ -273,7 +275,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       tags: ['Receipts'],
       summary: 'Start a zip of chosen receipts, or of every receipt matching the library filters',
       description:
-        'MUT-1336 (ADR-248 addendum). `{ ids }` (1–200, no repeats) or `{ filter }` (the list\'s filters): a 120-second ticket for POST /v1/period-downloads/stream, which streams `mtb3a-receipts-<date>-<count>.zip` (one date range in the filter: `mtb3a-receipts-<from>_<to>.zip`): `receipts/<date>-<vendor or file name>-<n>.<ext>` and index.csv last. Checked here, before any file is read: an id the profile does not have 404 NOT_FOUND (details.reason RECEIPT_NOT_FOUND); over 200 files or the period download\'s byte cap 422 VALIDATION_FAILED (details.reason SELECTION_TOO_LARGE, { count, bytes, maxCount, maxBytes }); nothing downloadable 422 (NOTHING_TO_DOWNLOAD). Receipts not scanned clean are left out and counted in `skipped`. Needs `expenses:read` only, as GET /v1/receipts/{id}/download does (a firm submitter has no `attachments` scope). Read-only viewers and lapsed profiles download; a firm submitter zips only their own uploads. Shares the period downloads\' 30 starts an hour. Since 1.321.0-mut1336.',
+        'MUT-1336 (ADR-248 addendum). `{ ids }` (1–200, no repeats) or `{ filter }` (the list\'s filters): a 120-second ticket for POST /v1/period-downloads/stream, which streams `mtb3a-receipts-<date>-<count>.zip` (one date range in the filter: `mtb3a-receipts-<from>_<to>.zip`): `receipts/<date>-<vendor or file name>-<n>.<ext>` and index.csv last. Checked here, before any file is read: an id the profile does not have 404 NOT_FOUND (details.reason RECEIPT_NOT_FOUND); over 200 files or the period download\'s byte cap 422 VALIDATION_FAILED (details.reason SELECTION_TOO_LARGE, { count, bytes, maxCount, maxBytes }); nothing downloadable 422 (NOTHING_TO_DOWNLOAD). Receipts not scanned clean are left out and counted in `skipped`. Needs `expenses:read` only, as GET /v1/receipts/{id}/download does (a firm submitter has no `attachments` scope). Read-only viewers and lapsed profiles download; a firm submitter zips only their own uploads. Shares the period downloads\' 30 starts an hour. Since 1.322.0-mut1336.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
       request: { body: jsonBody(ReceiptZipTicketRequestSchema) },
@@ -347,12 +349,12 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       method: 'get',
       path: '/v1/receipts/{receiptId}/download',
       tags: ['Receipts'],
-      summary: 'A short-lived signed download URL for a READY receipt',
+      summary: 'A short-lived signed download URL for a READY receipt, or for its thumbnail',
       description: '`disposition=inline` (MUT-260) signs a URL that displays the file instead of saving it, for the portal\'s preview. The response type is always the stored one: PDF, JPEG or PNG.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ReceiptIdParamSchema, query: ReceiptDownloadQuerySchema },
-      responses: { 200: { description: 'Signed URL', content: { 'application/json': { schema: AttachmentDownloadSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+      responses: { 200: { description: 'Signed URL', content: { 'application/json': { schema: ReceiptDownloadSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
     }),
     async (c) => {
       const s = storage();
@@ -360,7 +362,14 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
       // MUT-56: served only when uploaded (READY) and scanned clean; the link is pinned to the scanned version.
       if (!isDownloadable(receipt, options.scanning !== false)) throw validationError('ATTACHMENT_NOT_READY', receipt.status === 'READY' ? 'The file has not been checked yet' : 'The upload has not been completed', receipt.status === 'READY' ? { scanStatus: receipt.scanStatus ?? 'PENDING' } : undefined);
-      const { disposition } = c.req.valid('query');
+      const { disposition, variant } = c.req.valid('query');
+      if (variant === 'thumbnail') {
+        // MUT-1332: the server-made preview, always inline; a WebP the API wrote itself, beside the scanned original.
+        if (receipt.thumbnailStatus !== 'READY' || !receipt.thumbnailKey) throw new ApiError('NOT_FOUND', 'This receipt has no preview', { reason: 'THUMBNAIL_UNAVAILABLE' });
+        const filename = `${receipt.filename.replace(/\.[^.]*$/, '')}.webp`;
+        const thumb = await s.signDownload(receipt.thumbnailKey, { filename, mimeType: 'image/webp', ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition: 'inline' });
+        return c.json({ url: thumb.url, expiresAt: thumb.expiresAt.toISOString(), filename, mimeType: 'image/webp' as const }, 200);
+      }
       const signed = await s.signDownload(receipt.storageKey, { filename: receipt.filename, mimeType: receipt.mimeType, ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition, generation: receipt.objectGeneration ?? null });
       return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename: receipt.filename, mimeType: receipt.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
     },
@@ -560,6 +569,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       await assertExpenseWritable(c, receipt.expenseId);
       await store.expenseReceipts.softDelete(organization.id, receipt.id, now);
       await s.remove(receipt.storageKey);
+      await removeThumbnail(s, receipt);
       await audit(c, 'expense_receipt.deleted', 'expense_receipt', receipt.id, { expenseId: receipt.expenseId });
       return c.body(null, 204);
     },

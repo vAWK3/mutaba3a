@@ -325,6 +325,12 @@ const envSchema = z.object({
    */
   SERVER_OCR: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1332 (ADR-462): the kill switch for server-made receipt thumbnails (default on). Off: no thumbnail is asked for or
+   * made; those already made are still served. They are made only from files scanned CLEAN, so nothing happens while
+   * ATTACHMENT_SCAN is off.
+   */
+  RECEIPT_THUMBNAILS: z.enum(['on', 'off']).default('on').transform((v) => v === 'on'),
+  /**
    * MUT-791: reading bank and card statements into transactions (epic MUT-790). Reads on the receipts' OCR service and
    * queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
    */

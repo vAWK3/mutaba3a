@@ -1,5 +1,5 @@
 {
-  "version": "2.42.0",
+  "version": "2.43.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -796,6 +796,14 @@
     "payroll_payslip_shared": {
       "emitters": ["ios", "android"],
       "description": "MUT-999: the owner shared a payslip file from the phone's share sheet. Never the month, the employee or the file."
+    },
+    "receipt_preview_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1332 (epic MUT-1331, contract 2.43.0): a receipt was opened from the Receipts gallery. Never the file, its name or its amount.",
+      "properties": {
+        "type": { "type": "enum", "values": ["image", "pdf"], "description": "The receipt's kind." },
+        "has_thumb": { "type": "boolean", "description": "Its card showed a server-made thumbnail." }
+      }
     },
     "books_check_run": {
       "emitters": ["portal", "ios", "android"],
