@@ -324,7 +324,7 @@ import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameK
 import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
-import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { issuesElsewhereWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -648,8 +648,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
       const count = this.ownedCount(ownerUserId);
       if (count >= cap) return { kind: 'limit', count };
-      const { at, address, ...fields } = input;
-      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), personalOwnerUserId: null, ownerUserId, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, createdAt: at };
+      const { at, address, issuesInvoicesElsewhere, ...fields } = input;
+      // MUT-1296: written only when on (the requireApproval precedent), so the local snapshot's shape and version stay.
+      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), personalOwnerUserId: null, ownerUserId, version: 1, firmEnabledAt: null, firmRequestedAt: null, firmRequestedByUserId: null, memberSyncAt: null, createdAt: at };
       const membership: MembershipRecord = { userId: ownerUserId, organizationId: organization.id, role: 'OWNER', createdAt: at };
       this.orgs.set(organization.id, organization);
       this.members.set(membershipKey(ownerUserId, organization.id), membership);
@@ -672,14 +673,18 @@ export class MemoryLedgerStore implements LedgerStore {
       if (retype && patch.profileType === 'PERSONAL' && [...this.members.values()].filter((m) => m.organizationId === id && m.role === 'OWNER').length > 1) {
         return { kind: 'co_owned' };
       }
+      // MUT-1296: Postgres' organizations_issues_elsewhere_business_check, checked before any write.
+      const elsewhere = issuesElsewhereWrite(org, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
+      if (elsewhere === 'refuse') return { kind: 'not_business' };
       const typeChange = retype ? this.replaceCategories(id, preset ?? [], at) : null;
       // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
       if (org.ownerUserId === null) Object.assign(org, { ownerUserId, profileType: from });
       if (patch.name !== undefined) org.name = patch.name;
       if (patch.defaultCurrency !== undefined) org.defaultCurrency = patch.defaultCurrency;
       if (patch.profileType !== undefined) org.profileType = patch.profileType;
+      if (elsewhere.value !== undefined) org.issuesInvoicesElsewhere = elsewhere.value;
       org.version += 1;
-      const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 });
+      const events = ownedProfileUpdatedAudit(id, { from, to: org.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
       for (const event of events) await this.audit.append(event);
       return { kind: 'updated', record: { ...org }, typeChange: typeChange?.impact ?? null };
     },
@@ -2272,7 +2277,9 @@ export class MemoryLedgerStore implements LedgerStore {
           externalInvoice: this.hasLiveExternal(organizationId, 'RECEIVED', p.id),
           allocations: this.liveAllocations(p.id),
         }));
-      return { dealerType: issuer?.dealerType ?? null, defaultPreference: issuer?.defaultDocumentsPreference ?? DEFAULT_DOCUMENTS_PREFERENCE, preferences: this.preferencesOf(organizationId), receivables, payments };
+      // MUT-1296: the switch rides along; documentsDue answers nothing while it is on.
+      const issuesElsewhere = this.orgs.get(organizationId)?.issuesInvoicesElsewhere === true;
+      return { dealerType: issuer?.dealerType ?? null, defaultPreference: issuer?.defaultDocumentsPreference ?? DEFAULT_DOCUMENTS_PREFERENCE, preferences: this.preferencesOf(organizationId), receivables, payments, issuesElsewhere };
     },
     incomeContext: async (organizationId, paymentIds) => {
       const payments: IncomeContextRecord['payments'] = new Map();

@@ -56,7 +56,7 @@ import { applyPromptAnswer } from '../prompts/policy.js';
 import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
-import { ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { issuesElsewhereWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, teamRefusal } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -401,8 +401,8 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, address, ...fields } = input;
-          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), ownerUserId, createdAt: at } });
+          const { at, address, issuesInvoicesElsewhere, ...fields } = input;
+          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
           // qa-reconcile D3: committed with the profile, so a failed audit can never leave a profile behind for a retry to duplicate.
           await tx.auditEvent.createMany({ data: auditRows(ownedProfileCreatedAudit(organization, audit), at) });
@@ -428,6 +428,9 @@ export class PrismaLedgerStore implements LedgerStore {
           if (retype && patch.profileType === 'PERSONAL' && (await tx.membership.count({ where: { organizationId: id, role: 'OWNER' } })) > 1) {
             return { kind: 'co_owned' as const };
           }
+          // MUT-1296: refused before any write (the CHECK would refuse it anyway); a change to PERSONAL clears it.
+          const elsewhere = issuesElsewhereWrite(current, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
+          if (elsewhere === 'refuse') return { kind: 'not_business' as const };
           const typeChange = retype ? await replaceCategories(tx, id, preset ?? [], at) : null;
           const data: Prisma.OrganizationUncheckedUpdateInput = { version: { increment: 1 } };
           // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
@@ -435,8 +438,9 @@ export class PrismaLedgerStore implements LedgerStore {
           if (patch.name !== undefined) data.name = patch.name;
           if (patch.defaultCurrency !== undefined) data.defaultCurrency = patch.defaultCurrency;
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
+          if (elsewhere.value !== undefined) data.issuesInvoicesElsewhere = elsewhere.value;
           const record = await tx.organization.update({ where: { id }, data });
-          const events = ownedProfileUpdatedAudit(id, { from, to: record.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 });
+          const events = ownedProfileUpdatedAudit(id, { from, to: record.profileType }, audit, typeChange && { ...typeChange, seeded: preset?.length ?? 0 }, elsewhere.change);
           await tx.auditEvent.createMany({ data: auditRows(events, at) });
           return { kind: 'updated' as const, record, typeChange: typeChange?.impact ?? null };
         }),
@@ -2204,7 +2208,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     dueInputs: async (organizationId) => {
-      const [issuer, preferences, payments] = await Promise.all([
+      const [issuer, preferences, payments, organization] = await Promise.all([
         this.prisma.issuerDetails.findUnique({ where: { organizationId }, select: { dealerType: true, defaultDocumentsPreference: true } }),
         preferencesOf(this.prisma, organizationId),
         this.prisma.$queryRaw<DuePaymentRow[]>`
@@ -2216,6 +2220,8 @@ export class PrismaLedgerStore implements LedgerStore {
             AND NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."id" AND d."shareReceivableId" IS NULL)
             AND (p."replacesPaymentId" IS NULL OR NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."replacesPaymentId" AND d."shareReceivableId" IS NULL))
           ORDER BY p."createdAt", p."id"`,
+        // MUT-1296: the switch rides along; documentsDue answers nothing while it is on.
+        this.prisma.organization.findUnique({ where: { id: organizationId }, select: { issuesInvoicesElsewhere: true } }),
       ]);
       const [allocations, shares] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id))]);
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
@@ -2240,6 +2246,7 @@ export class PrismaLedgerStore implements LedgerStore {
         preferences,
         receivables: receivables.map((r) => ({ ...r, origin: r.origin as DueReceivableInput['origin'] })),
         payments: payments.map((p) => ({ ...p, origin: p.origin as DuePaymentInput['origin'], status: p.status as DuePaymentInput['status'], documented: false, documentedShares: shares.get(p.id) ?? [], allocations: allocations.get(p.id) ?? [] })),
+        issuesElsewhere: organization?.issuesInvoicesElsewhere === true,
       };
     },
     incomeContext: async (organizationId, paymentIds) => {

@@ -179,6 +179,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       if (result.kind === 'co_owned') throw coOwned();
+      if (result.kind === 'not_business') throw notBusinessForElsewhere();
       // MUT-787 (ADR-363): turning a profile into a business gives its owner the business role, as creating one does.
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
       const typeChange = result.typeChange && target ? { ...result.typeChange, preset: target.preset } : null;
@@ -295,6 +296,11 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 /** MUT-373 (outside voice OV3): a profile with more than one owner stays BUSINESS; PATCH checks this under its row lock too. */
 function coOwned(): ApiError {
   return new ApiError('CONFLICT', 'A profile you share with other owners stays Business', { reason: 'CO_OWNED' });
+}
+
+/** MUT-1296 (ADR-455): "We issue invoices in another system" belongs to a Business profile (firm-request's reason). */
+function notBusinessForElsewhere(): ApiError {
+  return new ApiError('CONFLICT', 'Only a Business profile issues its invoices in another system', { reason: 'NOT_BUSINESS' });
 }
 
 /** MUT-594 (ADR-254 D2, AC6): what MTB3A says on a Malafat firm's settings and members. */

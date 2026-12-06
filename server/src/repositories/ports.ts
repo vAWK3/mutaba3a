@@ -82,6 +82,11 @@ export interface Organization {
   city: string | null;
   postalCode: string | null;
   addressCountry: string | null;
+  /**
+   * MUT-1296 (ADR-455): the business issues its invoices in another system. Only ever true on a BUSINESS profile (CHECK).
+   * Optional: absent reads false (an older local snapshot never carries it), so read it `=== true`.
+   */
+  issuesInvoicesElsewhere?: boolean;
   createdAt: Date;
 }
 
@@ -211,6 +216,8 @@ export interface CreateOwnedOrganizationInput {
   profileType: ProfileType;
   /** MUT-788: a BUSINESS profile's address, from signup; absent or null leaves the columns null. */
   address?: OrganizationAddress | null;
+  /** MUT-1296: "We issue invoices in another system", chosen at signup; BUSINESS only (the route refuses it elsewhere). */
+  issuesInvoicesElsewhere?: boolean;
   at: Date;
 }
 
@@ -242,6 +249,8 @@ export interface UpdateOwnedOrganizationPatch {
   name?: string;
   defaultCurrency?: string;
   profileType?: ProfileType;
+  /** MUT-1296: true only on a profile that is (or becomes) BUSINESS (`not_business` otherwise). A change to PERSONAL writes false. */
+  issuesInvoicesElsewhere?: boolean;
 }
 
 /** What a type change does to a profile's expenses and categories (MUT-182: it replaces the categories). */
@@ -287,6 +296,8 @@ export type UpdateOwnedOrganizationResult =
   | { kind: 'stale'; record: Organization }
   /** MUT-373: a profile with more than one owner stays BUSINESS (checked under the row lock, outside voice OV3). */
   | { kind: 'co_owned' }
+  /** MUT-1296: `issuesInvoicesElsewhere: true` on a profile that is not, or would not stay, BUSINESS; nothing was written. */
+  | { kind: 'not_business' }
   /** No such profile, or not owned by this user (an operator firm included). */
   | { kind: 'not_found' };
 

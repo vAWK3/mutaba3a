@@ -73,6 +73,11 @@ export interface DocumentsDueInput {
   preferences: ReadonlyMap<string, DocumentsPreference | null>;
   receivables: readonly DueReceivableInput[];
   payments: readonly DuePaymentInput[];
+  /**
+   * MUT-1296 (ADR-455): the business issues its invoices in another system, so every entry counts as documented there
+   * and nothing is due. The rows still come (the not-for-invoice view and the allocation check read them).
+   */
+  issuesElsewhere?: boolean;
 }
 
 export interface DueItem {
