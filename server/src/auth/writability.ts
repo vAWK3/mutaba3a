@@ -201,9 +201,10 @@ export function accountantScopes(): readonly Scope[] {
  */
 /**
  * MUT-665: reads that are a POST only because they carry a body (the statement's note and layout; nothing is stored).
+ * MUT-1336: the receipts library's zip ticket is one too (the ids or filter ride in the body; a ticket is minted, nothing stored).
  * They pass the accountant's method gate, then the same scope check a GET gets, and the store guard still refuses any write.
  */
-export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf']);
+export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket']);
 
 /**
  * MUT-507 (ADR-448 decision 2): the invoice inbox is not offered to accountants in v1; tagged payments:read, its reads

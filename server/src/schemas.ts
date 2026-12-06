@@ -5692,6 +5692,30 @@ export const ReceiptListFilterSchema = z.object({
   invoice: z.literal('none').optional().openapi({ description: 'MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335.' }),
 });
 
+const receiptZipIds = z
+  .array(uuid)
+  .min(1)
+  .max(200)
+  .refine((ids) => new Set(ids).size === ids.length, { message: 'ids must be unique' })
+  .openapi({ description: 'MUT-1336: the receipts to zip: 1–200 ids, no repeats.' });
+
+export const ReceiptZipTicketRequestSchema = z
+  .union([
+    z.object({ ids: receiptZipIds }).strict(),
+    z.object({ filter: ReceiptListFilterSchema.strict().openapi({ description: 'MUT-1336: every receipt the library lists under these filters (the same fields as GET /v1/receipts, minus paging and sort).' }) }).strict(),
+  ])
+  .openapi('ReceiptZipTicketRequest');
+
+export const ReceiptZipTicketSchema = z
+  .object({
+    ticket: z.string(),
+    expiresAt: z.string().datetime(),
+    count: z.number().int().openapi({ description: 'Files the zip will hold.' }),
+    skipped: z.number().int().openapi({ description: 'Matching receipts left out because they are not scanned clean yet.' }),
+    bytes: z.number().int(),
+  })
+  .openapi('ReceiptZipTicket');
+
 export const ListReceiptsQuerySchema = z.object({
   ...pageQuery,
   ...ReceiptListFilterSchema.shape,
@@ -6588,7 +6612,8 @@ export const PeriodDownloadTicketSchema = z
 
 export const PeriodDownloadStreamRequestSchema = z
   .object({
-    ticket: z.string().max(2048),
+    // MUT-1336: a selection of 200 ids is about 11 KB of base64url.
+    ticket: z.string().max(16_384),
     viewerToken: z.string().max(256).optional().openapi({ description: 'A share link’s download: the viewer token its ticket was minted with.' }),
     returnTo: z.string().max(512).optional().openapi({ description: 'Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path.' }),
   })

@@ -596,6 +596,17 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       expect(ids(await list({ invoiceFrom: '2026-09-01', filingStatus: 'TO_REVIEW' }))).toEqual([l.sepTie.id, l.sep.id]);
     });
 
+    it('narrows to the given ids (MUT-1336): only READY, live receipts of the profile; none of another profile; with the other filters', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      const list = (orgId: string, filter: Parameters<LedgerStore['expenseReceipts']['list']>[1]) => store.expenseReceipts.list(orgId, filter, { limit: 10, cursor: null });
+      expect(ids(await list(l.w.a.id, { ids: [l.sep.id, l.aug.id] })).sort()).toEqual([l.sep.id, l.aug.id].sort());
+      expect((await list(l.w.a.id, { ids: [l.sep.id, l.aug.id] })).matchingCount).toBe(2);
+      expect(ids(await list(l.w.b.id, { ids: [l.sep.id] }))).toEqual([]);
+      expect(ids(await list(l.w.a.id, { ids: [l.sep.id, l.aug.id], invoiceFrom: '2026-09-01' }))).toEqual([l.sep.id]);
+      expect(ids(await list(l.w.a.id, { ids: [] }))).toEqual([]);
+    });
+
     it('says how many match on the first page only', async () => {
       const store = await makeStore();
       const l = await library(store);

@@ -17,6 +17,9 @@ import { ifMatch } from '../if-match.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js';
 import { receiptLibraryFilter } from '../receipts/library-filter.js';
+import { todayIn } from '../dates.js';
+import { mintSelection, type SelectionFilterClaim } from '../period-pack/index.js';
+import { checkMintBudget, type PeriodDownloadServices } from './period-downloads.js';
 import type { ApprovedReceiptFields, ExpenseReceiptRecord, FileReceiptResult, FileWithPairResult, JsonObject, LedgerStore } from '../repositories/ports.js';
 import {
   ApproveReceiptRequestSchema,
@@ -34,6 +37,8 @@ import {
   MoveReceiptRequestSchema,
   MoveReceiptResponseSchema,
   ReceiptCountsSchema,
+  ReceiptZipTicketRequestSchema,
+  ReceiptZipTicketSchema,
   ReceiptDownloadQuerySchema,
   ReceiptIdParamSchema,
   ReceiptPageSchema,
@@ -70,6 +75,8 @@ export interface ReceiptRouteOptions {
   reading?: ReceiptReadTrigger | null;
   /** MUT-1060 (BOOKS_CHECK): receipts carry the latest books check's open findings (`checks`). */
   booksCheck?: boolean;
+  /** MUT-1336: the selection zip's mint (the period download's services and ticket pepper); absent = the route answers 404. */
+  zip?: { services: PeriodDownloadServices; pepper: string };
   /** MUT-1143: test seam; default draws the PDF with pdfmake (original-view.ts). */
   renderOriginal?: (raw: Buffer) => Promise<Buffer>;
 }
@@ -256,6 +263,46 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
         },
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receipts/zip-ticket',
+      tags: ['Receipts'],
+      summary: 'Start a zip of chosen receipts, or of every receipt matching the library filters',
+      description:
+        'MUT-1336 (ADR-248 addendum). `{ ids }` (1–200, no repeats) or `{ filter }` (the list\'s filters): a 120-second ticket for POST /v1/period-downloads/stream, which streams `mtb3a-receipts-<date>-<count>.zip` (one date range in the filter: `mtb3a-receipts-<from>_<to>.zip`): `receipts/<date>-<vendor or file name>-<n>.<ext>` and index.csv last. Checked here, before any file is read: an id the profile does not have 404 NOT_FOUND (details.reason RECEIPT_NOT_FOUND); over 200 files or the period download\'s byte cap 422 VALIDATION_FAILED (details.reason SELECTION_TOO_LARGE, { count, bytes, maxCount, maxBytes }); nothing downloadable 422 (NOTHING_TO_DOWNLOAD). Receipts not scanned clean are left out and counted in `skipped`. Needs `expenses:read` only, as GET /v1/receipts/{id}/download does (a firm submitter has no `attachments` scope). Read-only viewers and lapsed profiles download; a firm submitter zips only their own uploads. Shares the period downloads\' 30 starts an hour. Since 1.321.0-mut1336.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { body: jsonBody(ReceiptZipTicketRequestSchema) },
+      responses: { 200: { description: 'The ticket', content: { 'application/json': { schema: ReceiptZipTicketSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      storage();
+      const zip = options.zip;
+      if (!zip) throw new ApiError('NOT_FOUND', 'Not found');
+      const auth = sessionAuth(c);
+      const body = c.req.valid('json');
+      const now = c.get('now')();
+      await checkMintBudget(c, zip.services.mintLimiter, `user:${auth.user.id}`);
+      const request = 'ids' in body ? { ids: body.ids } : { filter: receiptLibraryFilter(body.filter) as SelectionFilterClaim };
+      const minted = await mintSelection(store, {
+        pepper: zip.pepper,
+        request,
+        kind: auth.access === 'accountant' ? 'accountant' : 'member',
+        organization: auth.organization,
+        sub: auth.user.id,
+        sid: auth.session?.id ?? null,
+        gid: auth.via?.grantId ?? null,
+        lang: auth.user.locale,
+        now,
+        today: todayIn(auth.organization.timezone, now),
+        scanning: options.scanning !== false,
+        limits: zip.services.limits,
+      });
+      return c.json(minted, 200);
     },
   );
 

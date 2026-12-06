@@ -58,16 +58,20 @@ function withIdle<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, idle]).finally(() => clearTimeout(timer));
 }
 
-interface PlannedReceipt {
+/** What the writer needs of a receipt file: where it is, and whether it went in. */
+interface PlannedFile {
   kind: 'receipt';
   receipt: PeriodReceipt;
+  status: 'ok' | 'missing';
+}
+
+interface PlannedReceipt extends PlannedFile {
   ref: string;
   date: string;
   vendor: string | null;
   currency: string;
   amount: string;
   rowId: string;
-  status: 'ok' | 'missing';
 }
 
 interface PlannedIssued {
@@ -78,7 +82,7 @@ interface PlannedIssued {
   print: IssuedPdfFile['print'] | null;
 }
 
-type Planned = PlannedReceipt | PlannedIssued;
+type Planned = PlannedFile | PlannedIssued;
 
 function plannedReceipts(rows: PeriodRows): PlannedReceipt[] {
   return rows.expenses.flatMap((line) =>
@@ -105,6 +109,26 @@ export function receiptsZip(rows: PeriodRows, options: ReceiptsZipOptions): Asyn
       headersOf(columns, rows.lang),
       ...planned.map((p): CsvCell[] => [{ text: p.receipt.path }, { text: p.ref }, { raw: p.date }, { text: p.vendor ?? '' }, { raw: p.currency }, { raw: p.amount }, { raw: p.status }, ...(rows.forLink ? [] : [{ raw: p.rowId }])]),
     ];
+    const missing = planned.filter((p) => p.status === 'missing').length;
+    if (missing > 0) options.onMissing(missing);
+    return lines;
+  });
+}
+
+/** MUT-1336: one file of a selection zip, and its index.csv line once its status is known. */
+export interface SelectionFile {
+  receipt: PeriodReceipt;
+  cells(status: 'ok' | 'missing'): CsvCell[];
+}
+
+/**
+ * MUT-1336: the receipts library's selection zip: `receipts/` in the order given, then index.csv. The same writer as the
+ * period's receipts zip: files not scanned clean are never read and are listed `missing`, as there.
+ */
+export function selectionZip(files: readonly SelectionFile[], header: string[], options: ReceiptsZipOptions): AsyncIterator<Uint8Array> {
+  const planned: PlannedFile[] = files.map((f) => ({ kind: 'receipt' as const, receipt: f.receipt, status: 'ok' as const }));
+  return streamZip(planned, options, null, () => {
+    const lines: CsvCell[][] = [header, ...files.map((f, i) => f.cells(planned[i]!.status))];
     const missing = planned.filter((p) => p.status === 'missing').length;
     if (missing > 0) options.onMissing(missing);
     return lines;
@@ -171,7 +195,7 @@ function streamZip(planned: Planned[], options: Pick<ReceiptsZipOptions, 'storag
   }
 
   /** Opens the next receipt; a missing one is marked and skipped. The entry starts only with its first chunk. */
-  async function openReceipt(item: PlannedReceipt): Promise<void> {
+  async function openReceipt(item: PlannedFile): Promise<void> {
     try {
       // MUT-56: an unscanned, infected or unchecked file is never streamed; it is marked missing, like a file that is gone.
       if (options.scanning !== false && item.receipt.scanStatus !== 'CLEAN') throw new Error('not scanned clean');

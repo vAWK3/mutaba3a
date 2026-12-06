@@ -6134,6 +6134,8 @@ export interface ReceiptLibraryFilter {
   invoiceTo?: string;
   /** MUT-1335: only receipts with no invoice date yet (never with an invoice range). */
   invoiceNone?: boolean;
+  /** MUT-1336: only these receipts (the selection zip's ids); an empty list matches none. */
+  ids?: readonly string[];
 }
 
 /**

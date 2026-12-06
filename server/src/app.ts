@@ -666,7 +666,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.320.0-mut1335';
+export const API_VERSION = '1.321.0-mut1336';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1274,6 +1274,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         uploadLimiter: receiptUploadLimiter,
         reading: receiptReader,
         booksCheck: Boolean(deps.booksCheck),
+        // MUT-1336: the selection zip's mint shares the period downloads' limits, budget and ticket.
+        zip: { services: downloadServices, pepper: sessions.pepper },
       }),
     );
   }

@@ -32194,6 +32194,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipts/zip-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a zip of chosen receipts, or of every receipt matching the library filters
+         * @description MUT-1336 (ADR-248 addendum). `{ ids }` (1–200, no repeats) or `{ filter }` (the list's filters): a 120-second ticket for POST /v1/period-downloads/stream, which streams `mtb3a-receipts-<date>-<count>.zip` (one date range in the filter: `mtb3a-receipts-<from>_<to>.zip`): `receipts/<date>-<vendor or file name>-<n>.<ext>` and index.csv last. Checked here, before any file is read: an id the profile does not have 404 NOT_FOUND (details.reason RECEIPT_NOT_FOUND); over 200 files or the period download's byte cap 422 VALIDATION_FAILED (details.reason SELECTION_TOO_LARGE, { count, bytes, maxCount, maxBytes }); nothing downloadable 422 (NOTHING_TO_DOWNLOAD). Receipts not scanned clean are left out and counted in `skipped`. Needs `expenses:read` only, as GET /v1/receipts/{id}/download does (a firm submitter has no `attachments` scope). Read-only viewers and lapsed profiles download; a firm submitter zips only their own uploads. Shares the period downloads' 30 starts an hour. Since 1.321.0-mut1336.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReceiptZipTicketRequest"];
+                };
+            };
+            responses: {
+                /** @description The ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptZipTicket"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No attachments bucket is configured for this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipts/counts": {
         parameters: {
             query?: never;
@@ -55668,6 +55765,48 @@ export interface components {
          * @enum {string}
          */
         ReceiptSort: "invoice_desc" | "invoice_asc";
+        ReceiptZipTicket: {
+            ticket: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Files the zip will hold. */
+            count: number;
+            /** @description Matching receipts left out because they are not scanned clean yet. */
+            skipped: number;
+            bytes: number;
+        };
+        ReceiptZipTicketRequest: {
+            /** @description MUT-1336: the receipts to zip: 1–200 ids, no repeats. */
+            ids: string[];
+        } | {
+            /** @description MUT-1336: every receipt the library lists under these filters (the same fields as GET /v1/receipts, minus paging and sort). */
+            filter: {
+                filingStatus?: components["schemas"]["ReceiptFilingStatus"];
+                /** @description MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335. */
+                uploadedFrom?: string;
+                /** @description MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335. */
+                uploadedTo?: string;
+                /**
+                 * @deprecated
+                 * @description Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom.
+                 */
+                from?: string;
+                /**
+                 * @deprecated
+                 * @description Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo.
+                 */
+                to?: string;
+                /** @description MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335. */
+                invoiceFrom?: string;
+                /** @description MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335. */
+                invoiceTo?: string;
+                /**
+                 * @description MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335.
+                 * @enum {string}
+                 */
+                invoice?: "none";
+            };
+        };
         /** @description READY receipts in the library, per filing status */
         ReceiptCounts: {
             toReview: number;
