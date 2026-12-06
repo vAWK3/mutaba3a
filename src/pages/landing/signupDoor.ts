@@ -18,13 +18,14 @@ export const SIGNUP_DOOR_TIMEOUT_MS = 3000;
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
-/** What the landing reads from the portal's doors: signup (MUT-369) and the free Starter plan (MUT-731). */
+/** What the landing reads from the portal's doors: signup (MUT-369), the free Starter plan (MUT-731) and receipts by email for every paid account (MUT-1080, launch stage 3). */
 export interface LandingDoors {
   signup: boolean;
   starterPlan: boolean;
+  emailReceipts: boolean;
 }
 
-const CLOSED: LandingDoors = { signup: false, starterPlan: false };
+const CLOSED: LandingDoors = { signup: false, starterPlan: false, emailReceipts: false };
 
 /**
  * Asks the portal which doors are open. Each is open only on a clear `true`; anything else reads as today's page.
@@ -40,8 +41,8 @@ export async function fetchDoors(portalUrl: string, fetchFn: FetchLike = fetch):
     if (!res.ok) return CLOSED;
     const body: unknown = await res.json();
     if (typeof body !== 'object' || body === null) return CLOSED;
-    const doors = body as { signup?: unknown; starterPlan?: unknown };
-    return { signup: doors.signup === true, starterPlan: doors.starterPlan === true };
+    const doors = body as { signup?: unknown; starterPlan?: unknown; emailReceipts?: unknown };
+    return { signup: doors.signup === true, starterPlan: doors.starterPlan === true, emailReceipts: doors.emailReceipts === true };
   } catch {
     return CLOSED;
   } finally {
@@ -68,10 +69,11 @@ export function signupHref(portalUrl: string, language: Language): string {
 }
 
 /**
- * The signup link while signup is open, else null (today's page); and whether the page describes the free Starter
- * plan, which it does only while someone could sign up for it.
+ * The signup link while signup is open, else null (today's page); whether the page describes the free Starter
+ * plan, which it does only while someone could sign up for it; and whether it shows the receipts-by-email block,
+ * which it does only once the server opens that feature to every paid account (stage 3), signup open or not.
  */
-export function useLandingDoors(language: Language): { signupUrl: string | null; starter: boolean } {
+export function useLandingDoors(language: Language): { signupUrl: string | null; starter: boolean; emailReceipts: boolean } {
   const portalUrl = hostedPortalUrl();
   const [doors, setDoors] = useState<LandingDoors>(CLOSED);
 
@@ -79,7 +81,7 @@ export function useLandingDoors(language: Language): { signupUrl: string | null;
     if (!portalUrl) return;
     let live = true;
     void doorsOnce(portalUrl).then((answer) => {
-      if (live && answer.signup) setDoors(answer);
+      if (live && (answer.signup || answer.emailReceipts)) setDoors(answer);
     });
     return () => {
       live = false;
@@ -87,5 +89,5 @@ export function useLandingDoors(language: Language): { signupUrl: string | null;
   }, [portalUrl]);
 
   const signupUrl = doors.signup && portalUrl ? signupHref(portalUrl, language) : null;
-  return { signupUrl, starter: signupUrl !== null && doors.starterPlan };
+  return { signupUrl, starter: signupUrl !== null && doors.starterPlan, emailReceipts: doors.emailReceipts };
 }

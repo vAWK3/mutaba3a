@@ -17,6 +17,8 @@ const SECTION_KEYS = [
   'createAccount',
   'email',
   'whatYouEnter',
+  // MUT-1079 (approved by Basel 2026-12-03): receipts forwarded by email, Cloudflare named
+  'receiptsByEmail',
   'network',
   'sharing',
   // MUT-382 (epic MUT-558): accountant access (MUT-559), share links (MUT-560) and their downloads (MUT-314)

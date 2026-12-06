@@ -203,6 +203,21 @@ features:
       - The hero says «برنامج البداية مجاني.», then "Starter is free." and its button says Start free
       - The invoices chapter sits right after receipts; Get it leads with "Start on Starter, free…" and a Start free option; the free-plan answer starts "Yes, Starter: one business" and the invoicing answer lists the documents
       - No price, checkout or trial appears; with the free plan off nothing names Starter or invoicing and there is no invoices chapter
+  - id: just-forward
+    title: '"Just forward." with its address and art shows right after receipts only while the portal says receipts by email is open to every paid account (MUT-1080, epic MUT-1067)'
+    tier: secondary
+    tickets: [MUT-1080]
+    paths:
+      - src/pages/landing/components/ForwardSection.tsx
+      - src/pages/landing/components/ForwardScene.tsx
+      - src/lib/receiptsAddress.ts
+    steps:
+      - With receipts by email not open, open the landing page
+      - With it open, open it in English, then in Arabic, then at 375 px, then with reduced motion
+    expect:
+      - Not open: nothing on the page names the feature or its address
+      - Open: the block sits right after receipts with the line, receipts@mtb3a.cloud (left to right in Arabic too) and the art, composed right to left in Arabic and square at phone width
+      - Nothing scrolls sideways at 375 px; with reduced motion no animation runs and the still shows
   - id: faq-month
     title: The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)
     tier: secondary

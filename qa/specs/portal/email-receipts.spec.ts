@@ -24,8 +24,9 @@ test('A paid person sees the strip on Receipts and opens the drawer with the add
   });
 
   await step('The receipt that came by email says so on its card', async () => {
-    await expect(page.getByRole('link', { name: 'Open invoice-1182.pdf' })).toContainText('From email');
-    await expect(page.getByRole('link', { name: 'Open scan.pdf' })).not.toContainText('From email');
+    await expect(page.getByRole('link', { name: 'Open invoice-1182.pdf' }).getByTitle('From email')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open invoice-1182.pdf' })).not.toContainText('From email');
+    await expect(page.getByRole('link', { name: 'Open scan.pdf' }).getByTitle('From email')).toHaveCount(0);
   });
 
   await step('Press the strip: the drawer opens on the address', async () => {
@@ -287,8 +288,9 @@ test('A receipt from email carries one icon that says where it came from and ope
     const icon = page.getByTestId('receipt-original-email-open');
     await expect(icon).toBeVisible();
     await expect(icon).toHaveAttribute('aria-label', 'Filed from your email');
-    await expect(icon).toHaveAttribute('title', 'Filed from your email');
     await expect(page.getByText('Filed from your email', { exact: true })).toHaveCount(0);
+    await icon.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Filed from your email');
   });
 
   await step('Press the icon: the original email takes the preview pane', async () => {

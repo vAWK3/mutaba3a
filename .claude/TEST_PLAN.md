@@ -5801,6 +5801,9 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - QA: `portal.email-receipts.original-email`. Phone flow not recorded (see handoff).
 - Not covered: Postgres path of `keptOriginal` (a one-line `findFirst`), a real browser's PDF in the iframe.
 
+## MUT-1080 (2026-12-06)
+ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approvalFacts, privacy section test, analytics 2.40.0 pin, terraform outcome_chart run; QA web.landing.just-forward, web.legal.privacy-receipts-by-email.
+
 ## MUT-1307 — more shop order emails (2026-12-06)
 `email/inbound/__tests__/shop-orders-more.test.ts`: per shop (Decathlon, Microsoft, Apple, Trezor, government payments) classification, vendor, total, currency, order number, email date, dedupe hash, spoofed domain, missing and conflicting totals, a shipping or cancellation fixture that files nothing, refund keeps no amount; unknown shops and shops with no sample read nothing.
 

@@ -766,6 +766,61 @@ test('While the free Starter plan is on, the landing says it is free and the FAQ
   });
 });
 
+/**
+ * MUT-1080 (epic MUT-1067, D4 art, D5 motion): "Just forward." shows only once the portal's doors say receipts by email
+ * is open to every paid account (launch stage 3); until then the page says nothing about it.
+ */
+test('"Just forward." with its address and art shows only while receipts by email is open to every paid account (MUT-1080)', { tag: '@web.landing.just-forward' }, async ({ page, step, signupDoor }) => {
+  const block = page.locator('[data-part="chapter-forward"]');
+
+  await step('With receipts by email not open, open the landing page: nothing names it', async () => {
+    signupDoor!.set('open');
+    await openLanding(page, 'en');
+    await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
+    await expect(block).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/receipts@|Just forward/);
+  });
+
+  await step('With it open, the block sits right after receipts, in English: the line, the address and the art', async () => {
+    signupDoor!.set('receipts');
+    await openLanding(page, 'en');
+    await expect(block).toBeVisible();
+    await expect(page.locator('main > [data-part]:nth-child(4)')).toHaveAttribute('data-part', 'chapter-receipts');
+    await expect(page.locator('main > [data-part]:nth-child(5)')).toHaveAttribute('data-part', 'chapter-forward');
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.forward.title);
+    await expect(block.locator('.landing-forward-address')).toHaveText('receipts@mtb3a.cloud');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('svg[data-dir="ltr"]')).toBeVisible();
+    await attachScreenshot(page, 'just-forward-en');
+  });
+
+  await step('In Arabic the art is composed right to left and the address stays left to right', async () => {
+    await openLanding(page, 'ar');
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(ar.landing.chapters.forward.title);
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('svg[data-dir="rtl"]')).toBeVisible();
+    await expect(block.locator('.landing-forward-address')).toHaveAttribute('dir', 'ltr');
+    await attachScreenshot(page, 'just-forward-ar');
+  });
+
+  await step('At phone width the square art shows and nothing scrolls sideways', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openLanding(page, 'ar');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('svg')).toHaveAttribute('viewBox', '0 0 800 800');
+    await expectNoHorizontalOverflow(page);
+    await attachScreenshot(page, 'just-forward-ar-375');
+  });
+
+  await step('With reduced motion the art holds its still: no animation runs', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openLanding(page, 'en');
+    await block.scrollIntoViewIfNeeded();
+    const running = await block.locator('svg').evaluate((svg) => svg.getAnimations({ subtree: true }).length);
+    expect(running).toBe(0);
+  });
+});
+
 test('The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)', { tag: '@web.landing.faq-month' }, async ({ page, step }) => {
   const faq = page.locator('[data-part="faq"]');
   const open = async (question: string) => {
