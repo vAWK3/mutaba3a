@@ -9,8 +9,7 @@ import { customerBalances } from '../statements/balances.js';
 import { ledgerEntries } from '../statements/lines.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { StatementLine } from '../statements/build.js';
-import { documentsDue } from '../issuing/documents-due.js';
-import { issuerPackOf } from '../issuing/issuer-pack.js';
+import { documentsDueOf } from '../issuing/issuer-pack.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { ApiError } from '../errors.js';
 import { defaultPack } from '../jurisdictions/index.js';
@@ -329,12 +328,12 @@ export async function tagsFor(store: LedgerStore, organization: Organization, cu
   } while (cursor);
   const owedIds = lines.filter((l) => l.kind === 'CHARGE').map((l) => l.receivableId!);
   const paymentIds = lines.filter((l) => l.kind === 'PAYMENT').map((l) => l.paymentId!);
-  const [owed, received, inputs] = await Promise.all([
+  const [owed, received, all] = await Promise.all([
     owedIds.length ? store.issuing.liveExternal(organization.id, 'OWED', owedIds) : [],
     paymentIds.length ? store.issuing.liveExternal(organization.id, 'RECEIVED', paymentIds) : [],
-    store.issuing.dueInputs(organization.id),
+    documentsDueOf(store, organization),
   ]);
-  const due = documentsDue(inputs, await issuerPackOf(store, organization.id)).filter((i) => i.customerId === customerId);
+  const due = all.filter((i) => i.customerId === customerId);
   return statementTags(lines, { issued, external: [...owed, ...received], due });
 }
 

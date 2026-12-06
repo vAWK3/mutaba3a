@@ -35,7 +35,17 @@ describe('ticket (MUT-314)', () => {
     const [payload, sig] = ticket.split('.') as [string, string];
     const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, 'base64url').toString()), type: 'receipts' })).toString('base64url');
     expect(verifyTicket(PEPPER, `${forged}.${sig}`, now)).toBeNull();
-    expect(verifyTicket(PEPPER, `${payload}.${sig.slice(0, -2)}aa`, now)).toBeNull();
+    // MUT-955: a fixed suffix ('aa') left the signature unchanged whenever it already ended so (1 in 256). Flip one hex
+    // digit to a value it can never already have, at the start, middle and end.
+    const flip = (at: number) => `${sig.slice(0, at)}${((parseInt(sig[at]!, 16) + 1) % 16).toString(16)}${sig.slice(at + 1)}`;
+    for (const at of [0, sig.length >> 1, sig.length - 1]) {
+      expect(flip(at)).not.toBe(sig);
+      expect(verifyTicket(PEPPER, `${payload}.${flip(at)}`, now)).toBeNull();
+    }
+    // Only the canonical spelling verifies: not uppercase, not with a trailing extra character Buffer's hex reader drops.
+    expect(verifyTicket(PEPPER, `${payload}.${sig.toUpperCase()}`, now)).toBeNull();
+    expect(verifyTicket(PEPPER, `${payload}.${sig}0`, now)).toBeNull();
+    expect(verifyTicket(PEPPER, `${payload}.${sig}z`, now)).toBeNull();
     expect(verifyTicket('another-pepper-with-at-least-32-chars!!', ticket, now)).toBeNull();
     for (const bad of ['', 'abc', 'a.b.c', `${payload}.`, `.${sig}`]) expect(verifyTicket(PEPPER, bad, now)).toBeNull();
   });

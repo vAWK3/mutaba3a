@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Drawer field names and the several-entries read (MUT-895, MUT-1032, 2026-12-06)
+
+- `src/hosted/__tests__/a11yNames.ts` `unnamedControls(root)`: every reachable input, select and textarea under `root` with an empty accessible name (`dom-accessibility-api`). Use it in any new drawer's test: `expect(unnamedControls()).toEqual([])`, then find fields with `getByLabelText`.
+- Covered: Expense (create), Income (received), Record payment, Record payment for several entries, Exchange drawers; `SearchInput` (named, clear button named); the receipts section is a named group (`ReceiptPickButton`, `ReceiptUploader`).
+- MUT-1032: `SettleClientDrawer.test.tsx` pages a 250-entry list in pages of 200 (cursor = next offset) and checks both reads, the order by due date and that the oldest entry from the second page is listed.
+- Release-QA: specs use `getByLabel` for drawer fields; `qa/specs` has no `getByPlaceholder`.
+
+---
+
 ## Website prerender and real 404 (MUT-691, 2026-12-02, written, not run)
 
 Built under a disk hold: only `npm run seo:test` ran. Needs `npm ci`, then through heavy: `npm run lint`, `npm run typecheck`, `npx vitest run scripts/__tests__/prerender-guard.test.ts scripts/__tests__/check-bundles.test.ts scripts/__tests__/vite-config.test.ts scripts/__tests__/i18n-keys.test.ts src/pages/landing src/lib/i18n --maxWorkers=3`, `npm run build:web`, `npx tsx scripts/check-bundles.ts --dist dist-web`.
@@ -1194,6 +1203,9 @@ export function createTransactions(count: number): Transaction[] {
 - Don't mock React Query internals
 - Don't write flaky async tests
 - Don't depend on test order
+- Don't pick a record by list position when the list sorts by a random id (`findings.find(...)` on the first R7); select it by the id you mean (MUT-1292)
+- Don't assert the order of events an async pipeline emits (Sentry processors run per event); compare them as a set (MUT-1254)
+- Don't tamper with a fixed replacement that may equal what is there; change a value to one it can never already have (MUT-955)
 - Don't test third-party libraries
 
 ### MUT-28 — OAuth client for Malafat workspaces
@@ -5884,3 +5896,8 @@ Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): 
 - Server: `routes-receipts-refile.test.ts` (12: move filed → other expense, unfile, file a To-review one, same place no-op, audit, 404 receipt/foreign/deleted expense, 422 not ready, 409 PERIOD_CLOSED source and target, 409 POSTED_BY_BILL source and target; both DELETE routes refuse closed month and bill payment, To-review and open-month deletes still 204). Store contract `refile` (4) in `store-contract-receipts.ts` on both stores (Prisma over `test:db`, not run locally).
 - Portal: `ReceiptRefileMenu.test.tsx` (6: pick an expense, filter, Back to To review sends null, closed-month toast, hidden when read-only or without `canRefile`).
 - QA: `portal.expenses.receipt-refile`.
+
+## MUT-1314 / MUT-1299 / MUT-1300 — server and QA small fixes (2026-12-06)
+- MUT-1314: `routes-documents-due.test.ts` (with "We issue invoices in another system" on, documents due, its count, Issue all and the client statement never call `store.issuing.dueInputs` (spy); the not-for-invoice view still does), `routes-settle-and-issue.test.ts` (settle and issue answers not_due with no due-input read). T22–T26, T28, T30 unchanged and green.
+- MUT-1299: no unit test (QA launcher env); `qa/support/selfservice-live.mjs` and `billing-live.mjs` start their API with `?connection_limit=${QA_DB_POOL_SIZE:-5}`.
+- MUT-1300: `@portal-selfservice.operator.product-news-approve-send` expects the Levantine name of the month it wrote (`newsMonthNameAr(month)` in `qa/support/selfService.ts`), so it passes whatever month `newsMonth()` draws.

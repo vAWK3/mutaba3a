@@ -1,5 +1,6 @@
 {
   "common": {
+    "clearSearch": "Clear search",
     "search": "Search...",
     "save": "Save",
     "cancel": "Cancel",
@@ -863,7 +864,6 @@
       "failed": "Couldn't save. Try again.",
       "nothingOwed": "Nothing owed by this client",
       "newTag": "New",
-      "capped": "Showing the oldest 200",
       "applyTitle": "Apply received money",
       "applyButton": "Apply",
       "apply": "Apply {amount}",

@@ -266,7 +266,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
 
   await step('Fill an amount and a category, then save', async () => {
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
-    await drawer.getByPlaceholder('0.00').fill('12.50');
+    await drawer.getByLabel('Amount').fill('12.50');
     await drawer.getByLabel('Category').selectOption({ label: 'Food' });
     await drawer.getByRole('button', { name: 'Save' }).click();
   });

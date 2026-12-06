@@ -1,5 +1,6 @@
 {
   "common": {
+    "clearSearch": "مسح البحث",
     "search": "بحث...",
     "client": "عميل",
     "pageTitle": "متابعة — {page}",

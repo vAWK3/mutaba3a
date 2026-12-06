@@ -14,6 +14,7 @@ describe('SearchInput', () => {
   const mockT = vi.fn((key: string) => {
     const translations: Record<string, string> = {
       'common.search': 'Search...',
+      'common.clearSearch': 'Clear search',
     };
     return translations[key] || key;
   });
@@ -26,6 +27,13 @@ describe('SearchInput', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('MUT-895: the field is named by its placeholder text and the clear button has a name', () => {
+    render(<SearchInput value="" onChange={mockOnChange} placeholder="Search clients" />);
+    const field = screen.getByLabelText('Search clients');
+    fireEvent.change(field, { target: { value: 'Haddad' } });
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
   });
 
   it('should render with default placeholder', () => {
