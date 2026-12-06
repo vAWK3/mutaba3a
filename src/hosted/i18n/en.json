@@ -5549,7 +5549,6 @@
     },
     "emailIn": {
       "title": "Receipts by email",
-      "firstApproved": "Forwarded from your email",
       "switch": "Receive by email",
       "off": "Off",
       "featureLine": "Just forward.",

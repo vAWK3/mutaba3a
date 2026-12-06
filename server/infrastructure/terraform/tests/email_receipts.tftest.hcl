@@ -53,6 +53,11 @@ run "off_by_default" {
   }
 
   assert {
+    condition     = length(google_logging_metric.receipt_email_received) == 0 && length(google_monitoring_dashboard.receipt_email) == 0
+    error_message = "Off, there is no outcome metric and no dashboard (merging adds nothing)."
+  }
+
+  assert {
     condition     = google_secret_manager_secret.inbound_hmac_secret.secret_id == "mutaba3a-api-inbound-hmac-secret"
     error_message = "The HMAC key always exists, under the name the go-live steps read (production has no suffix)."
   }
@@ -104,6 +109,29 @@ run "on" {
       google_cloud_scheduler_job.receipt_email_maintenance[0].http_target[0].headers["X-Job-Token"] == random_password.job_token.result
     )
     error_message = "The upkeep job POSTs /jobs/v1/receipt-email/maintenance daily at 00:10 Jerusalem with the job token."
+  }
+}
+
+run "outcome_chart" {
+  command = plan
+
+  variables {
+    email_receipts = true
+  }
+
+  assert {
+    condition = (
+      google_logging_metric.receipt_email_received[0].name == "receipt_email_received" &&
+      strcontains(google_logging_metric.receipt_email_received[0].filter, "resource.labels.service_name=\"mutaba3a-api\"") &&
+      strcontains(google_logging_metric.receipt_email_received[0].filter, "jsonPayload.event=\"receipt_email_received\"") &&
+      google_logging_metric.receipt_email_received[0].label_extractors["outcome"] == "EXTRACT(jsonPayload.outcome)"
+    )
+    error_message = "The metric counts the API's receipt_email_received lines by outcome."
+  }
+
+  assert {
+    condition     = length(google_monitoring_dashboard.receipt_email) == 1
+    error_message = "On, the outcome dashboard exists."
   }
 }
 

@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Receipts by email: launch prep, nothing applied (MUT-1080, epic MUT-1067, ADR-452)
+**Why:** Basel asked for the launch to be ready to run in three stages. Branch `feature/mut-1080-launch`.
+- Privacy paragraph restored (en, ar) with receipts@mtb3a.cloud, Last updated 6 December 2026. Landing block `ForwardSection` + `ForwardScene` (D4/D5), shown only on the `emailReceipts` door. `EmailSourceMark` icon on cards, From line and first-approval toast (the toast says Filed). Analytics 2.40.0 (`approvalFacts`). Terraform outcome metric and dashboard. Docs: before-release checklist, usability script, dashboard spec, launch copy.
+- Files: src/pages/landing/**, src/hosted/components/EmailSourceMark.tsx, src/hosted/lib/approvalFacts.ts, docs/analytics/*, docs/operations/*, docs/marketing/*, server/infrastructure/terraform/email_receipts.tf, qa/**.
+
 ## 2026-12-06 — Order emails from Decathlon Israel, Microsoft, Apple, Trezor, Alibaba, Netaqe and the government payments service (MUT-1307, no API bump)
 **Why:** Basel's second sample set held five more body-only shops; each filed a receipt with empty fields.
 - Server: five tables in `receipts/extract/shops/index.ts` (ILS and trailing currency markers, a table-level default currency, amounts with no decimals), five sender domains in `email/inbound/classify.ts` (`decathlon`, `microsoft`, `apple`, `trezor`, `govpay` = `ecom.gov.il`), "payment accepted" counts as a payment email.

@@ -311,7 +311,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 5, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 6, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -363,7 +363,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 5 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 6 كانون الأول 2026');
   });
 });
 
@@ -496,11 +496,17 @@ describe('PrivacyPolicyPage consent answers and push tokens (MUT-1116, epic MUT-
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('Firebase Cloud Messaging');
   });
 
-  // Web 0.9.0 (2026-12-03): receipts by email waits for the next release, so the policy names no intake address. The
-  // approved paragraph is kept in docs/legal/drafts/privacy-receipts-by-email.md; drop this test when it comes back.
-  it.each(['en', 'ar'] as const)('names no receipts-by-email address while the feature is off (%s)', (language) => {
+  // MUT-1079 / MUT-1080: the approved receipts-by-email paragraph is back, on the intake domain mtb3a.cloud (the apex
+  // domain is Microsoft 365's and is never the receipts address).
+  it.each([
+    ['en', 'Receipts by email'],
+    ['ar', 'الإيصالات بالبريد'],
+  ] as const)('names the receipts address on mtb3a.cloud and Cloudflare (%s)', (language, title) => {
     const { container } = renderPage(language);
-    expect(container.textContent).not.toMatch(/receipts@/);
+    const section = screen.getByRole('heading', { level: 2, name: title }).parentElement?.textContent ?? '';
+    expect(section).toContain('receipts@mtb3a.cloud');
+    expect(section).toContain('Cloudflare');
+    expect(container.textContent).not.toMatch(/receipts@mtb3a\.com/);
   });
 });
 
