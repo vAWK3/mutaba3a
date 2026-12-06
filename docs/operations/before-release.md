@@ -59,6 +59,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       then `npm run billing:uncovered -- --url "$URL"` and Operator › Usage: who moves to Starter and who must pick a business (step 7).
 - [ ] Stages 1–5 together in one switch release (Basel, 2026-11-28), once "Before flipping 1–5" in "Switch rollout" is all ticked. Stage 6 later.
 - [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing on the domain `mtb3a.cloud` with its own MX/SPF; `mtb3a.com`'s MX/SPF are Microsoft 365's and stay untouched), then `email_receipts = true`.
+- [ ] Books check, stage 1: the MUT-1064 item below (migrations live, `books_check = true`, PostHog dashboard, usability test), then stage 2 (`books_check_public = true`, the website block, store, notes). The MUT-1092 hash backfill is done (2026-12-06).
 
 ### The me-west1 move (MUT-1212, server/DEPLOYMENT.md §6i), in order
 
@@ -604,6 +605,73 @@ Outside production, before step 3. On a local API with `EMAIL_RECEIPTS=true` (`N
   ```
   Expect `200` with `status: "done"` and the attachments filed; the API process's peak memory stays under 400 MiB (budget ~300 MiB per 25 MiB message; production has 1 GiB, MUT-1148). A body over 25 MiB answers `VALIDATION_FAILED`.
 
+## MUT-1064: Books check goes live (Basel's checklist, stage 1 and 2)
+
+Prepared by epic-ops on 2026-12-06; **nothing here is applied**: every step below is Basel's, on his command, in this
+order. The Books check ships dark (`BOOKS_CHECK` unset) and opens in two stages. It is one global switch, not a grant
+per account, because the only people on the product today are Basel and the testers; plan gating does the rest (paid
+plans get the report and the fixes, Starter and trials get counts and the teaser). The website block has its own switch,
+so the feature can run for the testers while the website says nothing. Everything the checklist points at is in the repo:
+Terraform (`books_check`, `books_check_public` in `variables.tf`, tested by `tests/books_check.tftest.hcl`), the
+dashboard spec (`docs/analytics/books-check-dashboard.md`), the usability script
+(`docs/operations/books-check-usability-test.md`) and the copy (`docs/marketing/books-check-launch.md`).
+
+### Before stage 1: what must already be true
+
+- [x] **MUT-1092 hash backfill, run on production by Basel on 2026-12-06** (`npm --prefix server run receipts:hash-backfill`,
+  see the MUT-1092 item). No rerun: the read job hashes every receipt uploaded since, so the copies rule sees all of them.
+- [ ] **A1. The migrations are live.** The API image that goes out carries MUT-1092 (hash and batch columns), MUT-1093
+  (`fx_daily_rates`), MUT-1060 (the four `books_check_*` tables) and MUT-1094 (`purgeAfter`); check
+  `npm --prefix server run db:migrate:status` against the production database shows none pending (their items are above, each
+  additive and `IF NOT EXISTS`).
+- [ ] **A2. The API can reach the FX provider** (`FX_RATES_URL`, the same Frankfurter host as `/v1/fx-rates`): past rates feed
+  the dollar-against-shekel matches. A failed provider only drops those suggestions.
+- [ ] **A3. The real-data check, once, read-only** (epic AC1, the MUT-1060 item): the bench pulls the نال profile and prints
+  counts per rule; the expected shape is the 2026-12-02 batch (copies, the invoice and receipt pair, the conversions, one
+  unmatched, 153.00 against 153.03). Nothing is written.
+- [ ] **A4. The phone.** The phone's Books check merged after `v0.6.0+31` (MUT-1063 is not in that tag): until a phone
+  release carries it, the portal is the whole product. The stages below do not wait for it; the store lines do.
+
+### Stage 1: Basel and the testers, the website quiet
+
+- [ ] **1. `books_check = true` in `production.tfvars`, apply** (with the web and API release that carries the portal
+  views, MUT-1062). `books_check_public` stays false. Check the plan shows only `google_cloud_run_v2_service.api` (image,
+  env `BOOKS_CHECK`). `/v1/me` now has `booksCheck` and the portal shows the Books check tab, the batch bar and, on Starter,
+  the teaser.
+- [ ] **2. Check it works:** upload a batch of 3 or more receipts on Basel's own profile; the bar appears; View opens the
+  report; Cloud Logging `jsonPayload.code="books_check_run"` shows a run and `books_check_failed` is absent.
+- [ ] **3. Build the dashboard** from `docs/analytics/books-check-dashboard.md` in the Mutaba3a PostHog project (304889); link
+  it on MUT-1055 and MUT-1064.
+- [ ] **4. Run the usability test** with at least 5 people (`docs/operations/books-check-usability-test.md`): 4 of 5 finish
+  a batch review without help; every problem is fixed or filed.
+- [ ] **5. A clean week.** Blocking = a wrong fix applied that Undo cannot reverse, a record deleted that was not a copy,
+  `books_check_failed` above zero, or anyone seeing another account's findings. Watch the Fix all undo rate (tile 3) and the
+  dismiss rate by rule (tile 5).
+
+### Stage 2: everyone, the website says it
+
+- [ ] **Gate:** stage 1's week is clean and the usability bar is met with its findings fixed or filed.
+- [ ] **6. `books_check_public = true`, apply.** `/v1/self-service` says `booksCheck: true`; the website's Books check block
+  appears by itself (the block is already in the web release: no Netlify deploy for it).
+- [ ] **7. Landing and store, on Basel's command:** the marketing lines still waiting on a native-briefed author and his yes
+  (`docs/marketing/books-check-launch.md` §2), the store screenshot slide and "What's new" with the first phone release that
+  carries the Books check. Netlify and the stores change only then.
+- [ ] **8. Help centre:** the housekeeper publishes the Confluence guide (§4 of the marketing doc); after Basel signs it and
+  Claude Design delivers the art, promote `src/content/guide-drafts/books-check-after-upload.json` (steps in that doc).
+- [ ] **9. Release notes** through the release scribe (the draft lines are in the marketing doc, §5).
+- [ ] **10. The 30-day review:** post it on MUT-1055 against the epic's success measures (the dashboard and the logs).
+
+### Turning it off
+
+- **The website block only:** `books_check_public = false`, apply. The block disappears at the next page load; the feature
+  keeps working.
+- **Everything:** `books_check = false`, apply: every `/v1/books-check/*` route answers 404, `/v1/me` has no `booksCheck`,
+  receipts carry no `checks`, the portal and the phone hide every entry point. Nothing is deleted: runs and findings stay
+  (pruned after 90 days), copies the check deleted stay recoverable for 30 days, but **Undo is unavailable while it is off**,
+  so turn it off only after telling a tester who just pressed Fix exact.
+- A bad fix that already happened is repaired from the report's Undo while the switch is on; with it off, from the 30-day
+  soft delete by a database restore of the receipt's `deletedAt` (ask for it, do not improvise).
+
 ## MUT-1139, MUT-1140: inbound mail hardening, and the Cloud Task budget (before `EMAIL_RECEIPTS` goes on)
 - **No migration, no env.** Merge order: MUT-1129, MUT-1088, then this branch (stacked on both). `htmlToText` is now one linear pass (a 280 KB hostile body took 8.7 s); a header block over 300 fields or 128 KiB is refused before anything is read (`REFUSED`, reason `headers_too_many` / `headers_too_large`, counted in the log line, nothing stored).
 - **Release step (Basel, before `EMAIL_RECEIPTS` is turned on in production): size the inbound task's budget.** One 25 MiB message needs about 300 MiB of instance memory (spike §5: the stored bytes, their latin1 copy, the decoded parts). Check, and set on the API service in `main.tf`, before the flag:
@@ -667,7 +735,7 @@ Outside production, before step 3. On a local API with `EMAIL_RECEIPTS=true` (`N
 
 ## MUT-1092: receipt content hash and upload batch id (API 1.245.0-mut1092, epic MUT-1055)
 - **Migration** `20261203090000_mut1092_receipt_hash_batch` (additive: `expense_receipts.contentSha256` CHAR(64), `uploadBatchId` UUID, two indexes; `IF NOT EXISTS`). It shares `contentSha256` with MUT-1067: whichever lands second keeps the other's column and drops that line. Deploys with the API; an old revision ignores both columns.
-- **Backfill, once after the deploy** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
+- **Backfill (DONE on production by Basel, 2026-12-06; kept for dev or a restored copy)** (hashes receipts uploaded before it; the books check's copies rule needs it): `DATABASE_URL=… ATTACHMENTS_BUCKET=… npm --prefix server run receipts:hash-backfill -- --dry-run`, then without `--dry-run` (add `--limit 500` to go in steps). Idempotent; logs counts only.
 - **Read job:** a new `phase: 'hash'` on `/jobs/v1/receipts/read` (the same Cloud Tasks queue and invoker, nothing to configure). Receipts no OCR read is coming for are hashed by it. With `SERVER_OCR` off (dev/QA only) nothing hashes new uploads: run the backfill.
 - **Clients:** `batchId` (uuid) is optional on `POST /v1/receipts/uploads`; receipts carry `uploadBatchId`.
 

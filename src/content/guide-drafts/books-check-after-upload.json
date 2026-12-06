@@ -1,0 +1,30 @@
+{
+  "id": "books-check-after-upload",
+  "surfaces": ["portal", "phone", "web"],
+  "title": { "ar": "افحص دفاترك بعد رفع دفعة", "en": "Check your books after a batch upload" },
+  "lead": { "ar": "بعد رفع دفعة من الإيصالات، يجد «فحص الدفاتر» النسخ المكررة والإيصالات التي تخص مصاريف مسجّلة، وتصحّحها من قائمة واحدة.", "en": "After a batch of receipts, Books check finds copies and receipts for expenses you already recorded, and you fix them from one list." },
+  "hero": "guide-bookscheck-hero",
+  "steps": [
+    {
+      "text": { "ar": "ارفع دفعة من الإيصالات. حين تنتهي قراءتها يظهر شريط في «الإيصالات» فاضغط «اعرض».", "en": "Upload a batch of receipts. When they have been read, a bar appears on Receipts: press View." },
+      "scene": "guide-bookscheck-1"
+    },
+    {
+      "text": { "ar": "اضغط «صحّح التامة» لتصحيح كل المطابقات التامة معًا.", "en": "Press Fix exact to apply every exact match at once." },
+      "scene": "guide-bookscheck-2"
+    },
+    {
+      "text": { "ar": "في كل صف من «تحتاج إليك» اختر الإجراء المعروض، أو اضغط «تجاهل».", "en": "On each row under Need you, choose the action shown, or press Dismiss." },
+      "scene": "guide-bookscheck-3"
+    },
+    {
+      "text": { "ar": "لم يعجبك ما تغيّر؟ اضغط «تراجع» في الإشعار.", "en": "Not what you wanted? Press Undo in the notice." },
+      "scene": "guide-bookscheck-4"
+    }
+  ],
+  "note": { "ar": "ما تجاهلته تجده في «المتجاهَلة» أسفل القائمة، ومنها «استعِد».", "en": "What you dismissed is under Dismissed at the bottom, with Restore." },
+  "ifStuck": {
+    "ar": "إن لم يظهر الشريط فاضغط «افحص الآن» في «فحص الدفاتر». وفي برنامج «البداية» ترى الأعداد فقط.",
+    "en": "If the bar does not appear, press Check now in Books check. On the free plan you see counts only."
+  }
+}

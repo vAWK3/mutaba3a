@@ -2880,3 +2880,5 @@ Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, e
 - `EmailSourceMark` (src/hosted/components): email icon, words on hover/focus/tap; `interactive` = button, else labelled image for use inside links. `ForwardScene` (landing): the D4/D5 art.
 
 Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay, MUT-1307: Decathlon, Microsoft, Apple, Trezor, government payments): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
+
+- `BooksCheckSection` (src/pages/landing/components, MUT-1064): the website's Books check block; shows only while `useLandingDoors().booksCheck`; plain-file hero art with light, dark and rtl twins chosen by CSS (`prefers-color-scheme`).

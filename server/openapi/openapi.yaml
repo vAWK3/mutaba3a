@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.313.0-mut1143
+  version: 1.315.0-mut1064
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2081,6 +2081,8 @@ components:
         openSignup:
           type: boolean
         emailReceipts:
+          type: boolean
+        booksCheck:
           type: boolean
         deviceSignupCaptcha:
           type: boolean

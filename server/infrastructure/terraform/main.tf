@@ -937,6 +937,17 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1060/1064 (ADR-432): the books check, and the website's block for it; off = every books-check route answers 404.
+        dynamic "env" {
+          for_each = merge(
+            var.books_check ? { BOOKS_CHECK = "true" } : {},
+            var.books_check && var.books_check_public ? { BOOKS_CHECK_PUBLIC = "true" } : {},
+          )
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-782 (ADR-343): VAT period reminders and "all receipts sent"; off = those routes and the daily job answer 404.
         dynamic "env" {
           for_each = var.vat_period_reminders ? { VAT_PERIOD_REMINDERS = "true" } : {}

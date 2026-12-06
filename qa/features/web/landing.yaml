@@ -218,6 +218,20 @@ features:
       - Not open: nothing on the page names the feature or its address
       - Open: the block sits right after receipts with the line, receipts@mtb3a.cloud (left to right in Arabic too) and the art, composed right to left in Arabic and square at phone width
       - Nothing scrolls sideways at 375 px; with reduced motion no animation runs and the still shows
+  - id: books-check
+    title: 'The Books check block with its promise line and art shows only while the portal says the books check is published (MUT-1064, epic MUT-1055)'
+    tier: secondary
+    tickets: [MUT-1064]
+    paths:
+      - src/pages/landing/components/BooksCheckSection.tsx
+    steps:
+      - With the books check not published, open the landing page
+      - With it published, open it in English, then in Arabic, then in dark mode, then at 375 px
+    expect:
+      - Not published: nothing on the page names the Books check
+      - Published: the block sits after the receipts chapters with «Accountant-ready the first time», the promise line, the four finds and the plan chip, and no button
+      - In Arabic the copy and the art read right to left; in dark mode the dark art shows
+      - Nothing scrolls sideways at 375 px
   - id: faq-month
     title: The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)
     tier: secondary
