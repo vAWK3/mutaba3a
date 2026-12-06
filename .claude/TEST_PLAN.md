@@ -5823,3 +5823,6 @@ ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approval
 - `src/pages/landing/__tests__/PrivacyPolicyPage.test.tsx`: live text names europe-west1 and the 6 December date; staged text (`VITE_PRIVACY_HOSTING=israel`) names me-west1, the weekly AWS il-central-1 copy and the EU receipt AI that keeps nothing, never europe-west1, en and ar.
 - `src/content/legal/__tests__/hostingPlace.test.ts`: the live switch is `europe`; only the exact override `israel` stages the text.
 - Release-QA `web.legal.privacy-data-location`, passed on the QA web build (15/15 of `legal.spec.ts`).
+
+## MUT-1064 (2026-12-06)
+Server `routes-self-service` (booksCheck door true, false, absent), `books_check.tftest.hcl` (off by default, on for testers keeps the website quiet, public sets the switch, public alone does nothing); landing `signupDoor` (fetchDoors, hook), `LandingPage` Books check block (copy en and ar, art twins, order, hidden when off or older server), guide-drafts parse; QA web.landing.books-check (spec written, not yet recorded). Not covered: a real browser's dark-scheme swap beyond the QA spec.

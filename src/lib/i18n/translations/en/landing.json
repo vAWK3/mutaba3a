@@ -49,6 +49,18 @@
       "forward": {
         "title": "Just forward."
       },
+      "booksCheck": {
+        "kicker": "Books check",
+        "title": "Accountant-ready the first time",
+        "line": "Every receipt on its expense. Nothing twice.",
+        "chip": "On paid plans",
+        "finds": {
+          "copies": "Copies",
+          "match": "Receipts for recorded expenses",
+          "noReceipt": "Expenses with no receipt",
+          "small": "Small differences"
+        }
+      },
       "invoices": {
         "title": "Issue the invoice where you are.",
         "body": "Tax invoices, receipts, credit notes and payment requests — in Arabic, Hebrew or English, from your phone or your portal."

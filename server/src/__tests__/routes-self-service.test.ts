@@ -34,6 +34,7 @@ interface HarnessOptions {
   mailsLinks?: boolean;
   /** STARTER_PLAN, published on the doors for the landing; absent = the default, off. */
   starterPlan?: boolean;
+  booksCheck?: boolean;
   /** MUT-737: OPEN_SIGNUP, published on the doors; absent = off. */
   openSignup?: boolean;
   turnstile?: TurnstileVerifier;
@@ -64,6 +65,7 @@ function harness(options: HarnessOptions = {}) {
       signupEnabled: options.signupEnabled ?? true,
       ...(options.mailsLinks === undefined ? {} : { mailsLinks: options.mailsLinks }),
       ...(options.starterPlan === undefined ? {} : { starterPlan: options.starterPlan }),
+      ...(options.booksCheck === undefined ? {} : { booksCheck: options.booksCheck }),
       ...(options.openSignup === undefined ? {} : { openSignup: options.openSignup }),
       turnstile: options.turnstile ?? OK_ONLY,
       ipLimiter: options.ipLimiter ?? generous(),
@@ -460,24 +462,30 @@ describe('GET /v1/self-service (MUT-368, D1)', () => {
   };
 
   it('names which doors this server really opens: signup by its switch, recovery only when it mails links', async () => {
-    expect(await doors(harness({ signupEnabled: true, mailsLinks: true }))).toEqual({ status: 200, body: { signup: true, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
-    expect(await doors(harness({ signupEnabled: false, mailsLinks: true }))).toEqual({ status: 200, body: { signup: false, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
-    expect(await doors(harness({ signupEnabled: false, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
+    expect(await doors(harness({ signupEnabled: true, mailsLinks: true }))).toEqual({ status: 200, body: { signup: true, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false, booksCheck: false } });
+    expect(await doors(harness({ signupEnabled: false, mailsLinks: true }))).toEqual({ status: 200, body: { signup: false, recovery: true, malafatSignIn: false, signInCode: true, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false, booksCheck: false } });
+    expect(await doors(harness({ signupEnabled: false, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false, booksCheck: false } });
   });
 
   it('a server that mails no links offers neither door, whatever the switch says', async () => {
-    expect(await doors(harness({ signupEnabled: true, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false } });
+    expect(await doors(harness({ signupEnabled: true, mailsLinks: false }))).toEqual({ status: 200, body: { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false, booksCheck: false } });
   });
 
   it('defaults to both doors closed (absent options are a server with mail off)', async () => {
     const h = harness({ signupEnabled: false });
-    expect((await doors(h)).body).toEqual({ signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false });
+    expect((await doors(h)).body).toEqual({ signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false, deviceSignupCaptcha: false, emailReceipts: false, booksCheck: false });
   });
 
   it('says whether the free Starter plan is on (STARTER_PLAN), so the landing describes it only once it is', async () => {
     expect((await doors(harness({ mailsLinks: true, starterPlan: true }))).body).toMatchObject({ signup: true, starterPlan: true });
     expect((await doors(harness({ mailsLinks: true, starterPlan: false }))).body).toMatchObject({ starterPlan: false });
     expect((await doors(harness({ mailsLinks: true }))).body).toMatchObject({ starterPlan: false });
+  });
+
+  it('MUT-1064: says whether the Books check is published (BOOKS_CHECK with BOOKS_CHECK_PUBLIC), so the website shows its block only then', async () => {
+    expect((await doors(harness({ mailsLinks: true, booksCheck: true }))).body).toMatchObject({ booksCheck: true });
+    expect((await doors(harness({ mailsLinks: true, booksCheck: false }))).body).toMatchObject({ booksCheck: false });
+    expect((await doors(harness({ mailsLinks: true }))).body).toMatchObject({ booksCheck: false });
   });
 
   it('MUT-737: says whether sign-ups open at once (OPEN_SIGNUP), so the operator console drops the review actions', async () => {

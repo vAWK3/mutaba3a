@@ -9,8 +9,8 @@ import type { BrowserContext } from '@playwright/test';
  * the spec can check where the button led without loading production.
  */
 
-/** `starter`: signup open and the free Starter plan on (MUT-731). `receipts`: signup open and receipts by email open to every paid account (MUT-1080, launch stage 3). */
-export type DoorState = 'open' | 'starter' | 'receipts' | 'closed' | 'unreachable';
+/** `starter`: signup open and the free Starter plan on (MUT-731). `receipts`: signup open and receipts by email open to every paid account (MUT-1080, launch stage 3). `books`: signup open and the Books check published (MUT-1064). */
+export type DoorState = 'open' | 'starter' | 'receipts' | 'books' | 'closed' | 'unreachable';
 
 export interface SignupDoor {
   set(state: DoorState): void;
@@ -35,7 +35,7 @@ export async function answerSignupDoor(context: BrowserContext, ownOrigin: strin
         status: 200,
         contentType: 'application/json',
         headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' },
-        body: JSON.stringify({ signup: state === 'open' || state === 'starter' || state === 'receipts', recovery: true, starterPlan: state === 'starter', emailReceipts: state === 'receipts' }),
+        body: JSON.stringify({ signup: state === 'open' || state === 'starter' || state === 'receipts' || state === 'books', recovery: true, starterPlan: state === 'starter', emailReceipts: state === 'receipts', booksCheck: state === 'books' }),
       });
     },
   );

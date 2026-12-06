@@ -23,9 +23,11 @@ export interface LandingDoors {
   signup: boolean;
   starterPlan: boolean;
   emailReceipts: boolean;
+  /** MUT-1064: the books check is published (BOOKS_CHECK with BOOKS_CHECK_PUBLIC). */
+  booksCheck: boolean;
 }
 
-const CLOSED: LandingDoors = { signup: false, starterPlan: false, emailReceipts: false };
+const CLOSED: LandingDoors = { signup: false, starterPlan: false, emailReceipts: false, booksCheck: false };
 
 /**
  * Asks the portal which doors are open. Each is open only on a clear `true`; anything else reads as today's page.
@@ -41,8 +43,8 @@ export async function fetchDoors(portalUrl: string, fetchFn: FetchLike = fetch):
     if (!res.ok) return CLOSED;
     const body: unknown = await res.json();
     if (typeof body !== 'object' || body === null) return CLOSED;
-    const doors = body as { signup?: unknown; starterPlan?: unknown; emailReceipts?: unknown };
-    return { signup: doors.signup === true, starterPlan: doors.starterPlan === true, emailReceipts: doors.emailReceipts === true };
+    const doors = body as { signup?: unknown; starterPlan?: unknown; emailReceipts?: unknown; booksCheck?: unknown };
+    return { signup: doors.signup === true, starterPlan: doors.starterPlan === true, emailReceipts: doors.emailReceipts === true, booksCheck: doors.booksCheck === true };
   } catch {
     return CLOSED;
   } finally {
@@ -73,7 +75,7 @@ export function signupHref(portalUrl: string, language: Language): string {
  * plan, which it does only while someone could sign up for it; and whether it shows the receipts-by-email block,
  * which it does only once the server opens that feature to every paid account (stage 3), signup open or not.
  */
-export function useLandingDoors(language: Language): { signupUrl: string | null; starter: boolean; emailReceipts: boolean } {
+export function useLandingDoors(language: Language): { signupUrl: string | null; starter: boolean; emailReceipts: boolean; booksCheck: boolean } {
   const portalUrl = hostedPortalUrl();
   const [doors, setDoors] = useState<LandingDoors>(CLOSED);
 
@@ -81,7 +83,7 @@ export function useLandingDoors(language: Language): { signupUrl: string | null;
     if (!portalUrl) return;
     let live = true;
     void doorsOnce(portalUrl).then((answer) => {
-      if (live && (answer.signup || answer.emailReceipts)) setDoors(answer);
+      if (live && (answer.signup || answer.emailReceipts || answer.booksCheck)) setDoors(answer);
     });
     return () => {
       live = false;
@@ -89,5 +91,5 @@ export function useLandingDoors(language: Language): { signupUrl: string | null;
   }, [portalUrl]);
 
   const signupUrl = doors.signup && portalUrl ? signupHref(portalUrl, language) : null;
-  return { signupUrl, starter: signupUrl !== null && doors.starterPlan, emailReceipts: doors.emailReceipts };
+  return { signupUrl, starter: signupUrl !== null && doors.starterPlan, emailReceipts: doors.emailReceipts, booksCheck: doors.booksCheck };
 }

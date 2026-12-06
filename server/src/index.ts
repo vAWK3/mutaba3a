@@ -142,6 +142,8 @@ const selfService = {
   openSignup: config.OPEN_SIGNUP,
   // MUT-1072: the doors say receipts by email is open to every paid account (stage 3).
   emailReceipts: config.EMAIL_RECEIPTS && config.EMAIL_RECEIPTS_ALL_PAID,
+  // MUT-1064: the website's Books check block shows only while the books check is on and published (BOOKS_CHECK_PUBLIC).
+  booksCheck: config.BOOKS_CHECK && config.BOOKS_CHECK_PUBLIC,
   // MUT-1044 (ADR-378): the phone's Create an account; its per-day limiters are built here so the timer below prunes them.
   deviceSignup: config.DEVICE_SIGNUP,
   // MUT-1045 (ADR-378 §9): the create ask's Turnstile check; config refuses it without DEVICE_SIGNUP and a secret.
