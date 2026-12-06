@@ -36,6 +36,9 @@ export function zipProblemOf(error: unknown): 'count' | 'size' | 'error' {
   return 'error';
 }
 
+/** The contract's closed `reason` values (2.43.0) for what the server refused with. */
+const ZIP_REFUSAL_REASON = { count: 'too_many', size: 'too_large', error: 'other' } as const;
+
 function remember(request: ZipRequest): void {
   try {
     sessionStorage.setItem(LAST_KEY, JSON.stringify(request));
@@ -85,7 +88,7 @@ export function useReceiptsZip(profileId: string, signature: string): ReceiptZip
         setPhase('idle');
       } catch (error) {
         const problem = zipProblemOf(error);
-        trackReceipts('receipts_zip_refused', { reason: problem });
+        trackReceipts('receipts_zip_refused', { reason: ZIP_REFUSAL_REASON[problem] });
         setPhase(problem === 'error' ? 'failed' : problem);
       }
     },

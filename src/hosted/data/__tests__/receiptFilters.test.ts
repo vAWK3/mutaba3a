@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseReceiptsPage } from '../filters';
-import { filterKinds, hasAnyFilter, hasDateFilter, receiptListFilters, withoutFilters } from '../receiptFilters';
+import { anyFilterProps, filterProps, hasAnyFilter, hasDateFilter, receiptListFilters, withoutFilters } from '../receiptFilters';
 
 /** MUT-1334: the Receipts page's URL model and its mapping to GET /v1/receipts' filters. */
 describe('parseReceiptsPage', () => {
@@ -38,9 +38,9 @@ describe('receiptListFilters', () => {
 
 describe('filter state helpers', () => {
   it('names the kinds on, never their values; a sort alone is a filter for Clear but not a date filter', () => {
-    expect(filterKinds({ inv: 'none', added: 'thisMonth', sort: 'invoice_asc' })).toEqual(['inv_none', 'added', 'sort']);
-    expect(filterKinds({ invFrom: '2026-09-01' })).toEqual(['inv']);
-    expect(filterKinds({ status: 'filed' })).toEqual([]);
+    expect(filterProps({ inv: 'none', added: 'thisMonth', sort: 'invoice_asc' })).toEqual({ invoice_date: false, no_invoice_date: true, added_date: true, sort: 'invoice_asc' });
+    expect(filterProps({ invFrom: '2026-09-01' })).toEqual({ invoice_date: true, no_invoice_date: false, added_date: false, sort: 'none' });
+    expect(anyFilterProps(filterProps({ status: 'filed' }))).toBe(false);
     expect(hasDateFilter({ sort: 'invoice_asc' })).toBe(false);
     expect(hasAnyFilter({ sort: 'invoice_asc' })).toBe(true);
     expect(hasDateFilter({ addedTo: '2026-10-01' })).toBe(true);

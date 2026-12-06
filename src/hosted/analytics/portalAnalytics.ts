@@ -29,11 +29,11 @@ export type UsagePrompt = 'first_run' | 'settings';
 export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent;
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
 /**
- * MUT-1334 (epic MUT-1331): the Receipts page. `receipts_filtered` (`filters`: csv of inv, inv_none, added, sort; never a
- * value), and MUT-1333's `receipts_selected_downloaded` (`count`, `mode`: ids|filter) and `receipts_zip_refused` (`reason`).
+ * MUT-1334 (epic MUT-1331): the Receipts page. `receipts_filtered` (booleans per filter and the sort; never a
+ * date), and MUT-1333's `receipts_selected_downloaded` (`count`, `mode`: ids|filter) and `receipts_zip_refused` (`reason`: too_many | too_large | other).
  */
 export type ReceiptsLibraryEvent = 'receipts_filtered' | 'receipts_selected_downloaded' | 'receipts_zip_refused';
-export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<string, string | number> = {}): void {
+export function trackReceipts(event: ReceiptsLibraryEvent, properties: Record<string, string | number | boolean> = {}): void {
   void trackPortal(event, properties);
 }
 export type BooksCheckEvent =
