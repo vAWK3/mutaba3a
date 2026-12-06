@@ -1481,7 +1481,7 @@ const { q, sort, dir } = useMemo(() => resolveClientsSearch(search), [search]);
 
 ### SearchInput
 **Location**: `src/components/filters/SearchInput.tsx`
-**Purpose**: Debounced search input.
+**Purpose**: Debounced search input. MUT-895: named by its placeholder text (`aria-label`), so tests and specs find it with `getByLabel`; the clear button is named `common.clearSearch`.
 
 ```tsx
 <SearchInput
@@ -1910,7 +1910,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `pages/views/IssuedDocuments.tsx` (MUT-570) | Documents › Issued list and the document page; `docTypeIcons.tsx` maps each type to its M icon | router `/p/:id/documents/issued[/:documentId]`, `ClientDetailPage` |
 | `components/ReceiptUploader.tsx` (MUT-44) | `ReceiptUploader` (start → PUT the signed URL → complete; PDF/JPEG/PNG, 10 MB, 10-receipt cap counting only READY). Signed out (MUT-287) the server signs `local-blob:` and the file goes to this device (`localFiles.put`); download passes the filename. MUT-491: uploads one at a time, each listed until it lands (failed: Upload again, Remove, no toast); `incoming` files from a new expense, `onIncomingSettled(failedNames)` once. MUT-1328: `canRefile` shows `ReceiptRefileMenu` beside Delete | `ExpenseDrawer` (edit mode) |
 | `components/ReceiptRefileMenu.tsx` (MUT-1328) | `ReceiptRefileMenu`: Move on a receipt row, a `usePopover` menu with Back to To review, a filter and the profile's other expenses (first page of `useExpenses`); `useRefileReceipt` (receiptQueries) refreshes both expenses, the list and the library | `ReceiptUploader` |
-| `components/ReceiptPickButton.tsx` (MUT-491) | `ReceiptPickButton` (hidden multi-file input, `checkReceiptFile` per file, first problem toasted, files past `room` named with FSI isolates), `QueuedReceipts` (a new expense's picks with Remove, controlled), `MAX_RECEIPTS_PER_EXPENSE` | `ReceiptUploader`, `ExpenseDrawer` (create) |
+| `components/ReceiptPickButton.tsx` (MUT-491) | `ReceiptPickButton` (hidden multi-file input, `checkReceiptFile` per file, first problem toasted, files past `room` named with FSI isolates), `QueuedReceipts` (a new expense's picks with Remove, controlled; MUT-895: a `role="group"` named by its Receipts heading, as is `ReceiptUploader`'s section), `MAX_RECEIPTS_PER_EXPENSE` | `ReceiptUploader`, `ExpenseDrawer` (create) |
 | `data/receiptUpload.ts` (MUT-491) | `uploadReceiptFile({ start, complete, remove }, file)` (one cleanup rule: delete after a failed PUT or a 4xx complete), `uploadExpenseReceipt`, `uploadLibraryReceipt`, `putToSignedUrl` (moved from expenseQueries) | `receiptQueries.ts` |
 | `data/download.ts` (MUT-287) | `downloadNavigator.open(url, filename)` (signed URL: top-level navigation; `local-blob:`: object URL + `<a download>`), `localFiles.put`/`read` (the local backend's receipt files) | `ReceiptUploader`, `DocumentsList`, `expenseQueries.putToSignedUrl` |
 | `components/expenseApiErrors.ts` (MUT-44) | `applyExpenseApiError` (MUT-42's `VALIDATION_FAILED`/`CONFLICT` reasons → `setError(..., {type:'manual'})` or a toast) | `ExpenseDrawer` |

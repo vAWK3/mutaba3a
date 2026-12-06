@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { useAddReceipt, useDeleteReceipt } from '../data/receiptQueries';
@@ -48,6 +48,7 @@ export interface ReceiptUploaderProps {
 
 export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = false, incoming, onIncomingSettled, canRefile = false }: ReceiptUploaderProps) {
   const { t } = useLanguage();
+  const titleId = useId();
   const showToast = useToast();
   const [preparing, setPreparing] = useState<string | null>(null);
 
@@ -89,8 +90,11 @@ export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = fal
   const shown = uploads.rows.filter((row) => !landedAfterAll(row, ready));
 
   return (
-    <div className="form-group">
-      <label className="form-label">{t('hosted.expenses.drawer.receipts.title')}</label>
+    // MUT-895: a group named by its heading; the label had no control to name.
+    <div className="form-group" role="group" aria-labelledby={titleId}>
+      <span className="form-label" id={titleId}>
+        {t('hosted.expenses.drawer.receipts.title')}
+      </span>
       {(ready.length > 0 || shown.length > 0) && (
         <ul className="hp-receipt-list">
           {ready.map((receipt) => (

@@ -56,16 +56,16 @@ test('Clients suggests Malafat to someone with two business profiles, never whil
   });
 
   await step('Search the list: the suggestion steps aside', async () => {
-    await page.getByPlaceholder('Search clients').fill('Client 1');
+    await page.getByLabel('Search clients').fill('Client 1');
     await expect(card).toHaveCount(0);
-    await page.getByPlaceholder('Search clients').fill('');
+    await page.getByLabel('Search clients').fill('');
     await expect(card).toBeVisible();
   });
 
   await step("Choose Don't show this again: the card goes and the choice is saved for the account", async () => {
     await card.getByRole('button', { name: EN.dismiss }).click();
     await expect(card).toHaveCount(0);
-    await expect(page.getByPlaceholder('Search clients')).toBeFocused();
+    await expect(page.getByLabel('Search clients')).toBeFocused();
     expect(stub.malafatChanges).toEqual([{ dismiss: ['business-profile', 'second-business'] }]);
   });
 
@@ -126,7 +126,7 @@ test('a new business profile opens with a one-line Malafat note', { tag: '@porta
 
   await step('Go to Clients and back to the overview: the note is not shown again, and Clients adds no second suggestion', async () => {
     await page.getByRole('link', { name: 'Clients' }).first().click();
-    await expect(page.getByPlaceholder('Search clients')).toBeVisible();
+    await expect(page.getByLabel('Search clients')).toBeVisible();
     await expect(page.getByRole('group', { name: EN.label })).toHaveCount(0);
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

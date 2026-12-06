@@ -8,6 +8,7 @@ import { ToastProvider } from '../Toast';
 import { ExpenseDrawer } from '../ExpenseDrawer';
 import en from '../../i18n/en.json';
 import ar from '../../i18n/ar.json';
+import { unnamedControls } from '../../__tests__/a11yNames';
 
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../analytics/portalAnalytics', () => ({ trackPortal }));
@@ -108,6 +109,14 @@ describe('ExpenseDrawer vendor field (MUT-254)', () => {
 });
 
 describe('ExpenseDrawer (hosted)', () => {
+  it('MUT-895: names every field by its label, so each one is found by getByLabelText', async () => {
+    renderDrawer();
+    await screen.findByText('Record expense');
+    await screen.findByLabelText(/^Category/);
+    expect(unnamedControls()).toEqual([]);
+    for (const name of [/^Amount/, /^Currency/, /^Date/, /^Title/, 'Vendor', 'Client', 'Matter', /^Category/, /^Notes/]) expect(screen.getByLabelText(name)).toBeInTheDocument();
+  });
+
   it('renders the create form once categories load, with the amount input in decimal-text mode', async () => {
     renderDrawer();
     await screen.findByText('Record expense');

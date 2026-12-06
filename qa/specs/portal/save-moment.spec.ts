@@ -27,7 +27,7 @@ async function startExpense(page: Page, step: Step, profile: StubProfile = offic
 
 async function fillAndSave(page: Page, step: Step, drawer: ReturnType<Page['getByRole']>, language: 'en' | 'ar' = 'en') {
   await step('Fill an amount and a category, then save', async () => {
-    await drawer.getByPlaceholder('0.00').fill('12.50');
+    await drawer.getByLabel(language === 'en' ? 'Amount' : 'المبلغ').fill('12.50');
     await drawer.getByLabel(language === 'en' ? 'Category' : 'الفئة').selectOption({ label: 'Office supplies' });
     await drawer.getByRole('button', { name: language === 'en' ? 'Save' : 'حفظ' }).click();
   });
@@ -77,7 +77,7 @@ test('Undo and Escape send nothing and leave the drawer filled; saving again sti
     await page.getByTestId('save-moment-undo').click();
     await expect(page.getByTestId('save-moment')).toHaveCount(0);
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByPlaceholder('0.00')).toHaveValue('12.50');
+    await expect(drawer.getByLabel('Amount')).toHaveValue('12.50');
     expect(api.calls('POST', EXPENSES)).toHaveLength(0);
   });
 
