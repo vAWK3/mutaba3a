@@ -1503,7 +1503,10 @@
         "fit": "ملاءمة الشاشة",
         "actual": "الحجم الفعلي",
         "openFull": "افتح بالحجم الكامل",
-        "pdfTitle": "الإيصال {name} (PDF)"
+        "pdfTitle": "الإيصال {name} (PDF)",
+        "download": "تحميل",
+        "preparing": "جارٍ التحضير…",
+        "downloadFailed": "تعذّر تحضير التحميل. حاول مجدداً."
       },
       "moreActions": "إجراءات أخرى لـ {name}",
       "move": {

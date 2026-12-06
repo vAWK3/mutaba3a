@@ -738,3 +738,61 @@ test('AI reading: turning it off never asks and saves at once', { tag: '@portal.
     expect(api.calls('PUT', /^\/v1\/me\/consents\/receipt_ai$/)).toHaveLength(0);
   });
 });
+
+/** MUT-1329: every point near both ends of each item lands on that item, so nothing of the menu is clipped or covered. */
+async function expectMenuWhole(page: import('@playwright/test').Page) {
+  const whole = await page.getByRole('menu').evaluate((menu) => {
+    const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    return items.every((item) => {
+      const box = item.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      return [box.left + 3, box.right - 3].every((x) => x >= 0 && x <= window.innerWidth && item.contains(document.elementFromPoint(x, y)));
+    });
+  });
+  expect(whole).toBe(true);
+}
+
+test("A card's ⋯ menu opens whole, past the card's edge, in English and in Arabic on a 375 px phone", { tag: '@portal.receipts.menu-whole' }, async ({ page, step }) => {
+  const api = moveWorld();
+  const grid = page.getByRole('list', { name: 'Receipts' });
+
+  await step("Open Receipts and taxi.pdf's ⋯ menu", async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await grid.getByRole('button', { name: 'More actions for taxi.pdf' }).click();
+  });
+
+  await step('Both items show whole, and the thumbnail keeps its rounded corners', async () => {
+    await expect(page.getByRole('menuitem', { name: 'Move to profile…' })).toBeVisible();
+    await expectMenuWhole(page);
+    const radius = await grid.locator('.hp-receipt-thumb').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+    expect(parseFloat(radius)).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+  });
+
+  await step('In Arabic on a 375 px screen, the first card’s menu shows whole and stays on screen', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await api.open(page, `${BASE}/receipts`, 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.getByRole('button', { name: /^إجراءات أخرى لـ/ }).first().click();
+    await expect(page.getByRole('menuitem', { name: 'نقل إلى ملف آخر…' })).toBeVisible();
+    await expectMenuWhole(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+});
+
+test("Download on a receipt's page saves the original under its own name", { tag: '@portal.receipts.download' }, async ({ page, step }) => {
+  const api = world();
+
+  await step('Open the PDF receipt invoice-1182.pdf', async () => {
+    await api.open(page, `${BASE}/receipts/${libraryReceipt(2).id}`);
+    await expect(page.getByTitle('Receipt invoice-1182.pdf (PDF)')).toBeVisible();
+  });
+
+  await step('Press Download: the file is saved as invoice-1182.pdf, and the page stays', async () => {
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download' }).click();
+    expect((await saved).suggestedFilename()).toBe('invoice-1182.pdf');
+    await expect(page).toHaveURL(new RegExp(`/expenses/receipts/${libraryReceipt(2).id}$`));
+    await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+  });
+});

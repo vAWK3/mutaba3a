@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Receipt card ⋯ menu no longer cut off (MUT-1329); Download on a receipt's page (MUT-1330) — TESTED, QA specs pass
+**Why:** Basel: the card's ⋯ menu was clipped by the card, and a receipt's page had no way to save the file.
+- `hosted.css`: `.hp-receipt-card` no longer has `overflow: hidden` (that clipped its 220px menu inside a ~160px card); the link and the thumbnail round their own corners; `.hp-receipt-menu` is as wide as its card (`inset-inline`), so it stays on screen in either column at 375px. Home's receipt cards share the fix.
+- `ReceiptPreview`: a Download button beside Open full size. It asks for an `attachment` URL when pressed (never the cached one, which may have expired, nor re-signing the URL the image shows from) and saves through `downloadNavigator` (signed-out portal included). Income › Invoices' preview gets it too. i18n `hosted.receipts.preview.{download,preparing,downloadFailed}` (ar/en/he).
+- QA: `portal.receipts.menu-whole` (fails on the old CSS), `portal.receipts.download`; the fake bucket now names a library file by its filename, as the real signed URL does.
+- Tests: `Receipts.test.tsx` (+2: Download asks once when pressed and saves under the filename; a failure says so).
+- Epic MUT-1331 (PDF previews MUT-1332, select + zip MUT-1333, filters MUT-1334) filed; design brief next.
+
 ## 2026-12-06 — Portal times always 24-hour; the security alert's "It was me" is its button (MUT-1152 follow-up) — TESTED
 **Why:** Basel: the new sign-in alert showed "08:03 م" and its two actions ran into one line ("تغيير كلمة المروركنت أنا"). Times are always 24-hour (2026-11-28); "It was me" is the usual answer, so it leads.
 - `format/dates.ts` exports `CLOCK_24H` (`hourCycle: 'h23'`); `formatInstantTime`, `operator/time.ts`, the accountant send list and `SecurityAlertNotice` use it. These were the only portal time formats still on the locale's 12-hour clock.
