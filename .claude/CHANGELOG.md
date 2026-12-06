@@ -3,14 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-06 — Books check on receipt review and in the receipts library (MUT-1053, MUT-1054, epic MUT-1055, ADR-455), built on layout C — TESTED (targeted); QA recording pending the release-qa fix
+## 2026-12-06 — Books check on receipt review and in the receipts library (MUT-1053, MUT-1054, epic MUT-1055, ADR-455), built on layout C — TESTED (root suite 7170 passed), QA recorded 2026-12-06 (portal.books-check.* 8/8, receipts specs 24/24)
 **Why:** a receipt the brain matched to an expense, a copy, or half of one payment should say so where the person decides, and fix it in one tap with Undo. Portal only; no API change (reads `checks` and `subjects`, apply takes `{expenseId}`, approve takes `fileWith`).
 - `src/hosted/lib/booksCheckView.ts` (pure, tested): `reviewMatchOf(receiptId, checks)` → none / teaser / question (match, copy, pair) rebuilt through the report's `rowOf`; `libraryFlagOf` → the chip kind. The kept original and R3 ask nothing.
 - `src/hosted/pages/check/ReviewMatch.tsx` + `reviewMatch.css`: `ReviewMatchGate` mounted in `ReceiptReview.tsx` around the form. Yes (apply, `{expenseId}` for a candidate past the first), No (form + recall line), pager for 2 to 3 candidates (buttons, dots, arrow keys), copy («احذف النسخة», «تجاهل» with restore), pair («سجّلهما مصروفًا واحدًا» approves with `fileWith`; one already filed → apply), stale (`Changed since the check` → Check again), offline, read-only, free plan line.
 - `ReceiptCard.tsx`: the chip with the kind's words (exact, possible, copy, same payment; free plan: kind words), in the card's link label.
 - i18n ar/en/he `hosted.booksCheck.review.*` and `lib.*` (copy deck §4, layout C keys only).
 - Contract 2.41.0: the four books-check events gain the optional `place` (`review`); the tickets said `surface: portal_review`, but `surface` is the shared where-from property, so it is `place` like the other portal events.
-- QA: features `portal.books-check.review-match`, `review-flags`, `review-states`; the stub API serves `checks` per receipt and moves the library on apply, Undo and `fileWith`. Specs written, not yet run (recording is on hold).
+- QA: features `portal.books-check.review-match`, `review-flags`, `review-states`; the stub API serves `checks` per receipt and moves the library on apply, Undo and `fileWith`. Specs run and recorded 2026-12-06; QA fixed review-flags' navigation (the review has no Expenses tabs; its back link returns to the library).
 - Deviations: layout is Basel's pick C (tickets' AC wording was layout A); the component lives in `pages/check/` beside the report, not a new folder; the library chip also shows exact and possible matches (ux §13), not only copy and pair.
 
 ---

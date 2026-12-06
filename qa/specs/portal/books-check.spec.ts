@@ -215,7 +215,6 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
   const api = reviewWorld([lib(5, { filename: 'aws (1).pdf' }), lib(6, { filename: 'aws.pdf', filingStatus: 'FILED', expenseId: BC.e(6) }), lib(7, { filename: 'invoice.pdf' }), lib(8, { filename: 'receipt.pdf' })]);
   const flag = (n: number) => page.locator(`[data-receipt-id="${BC.r(n)}"] [data-books-check-flag]`);
   const question = page.getByTestId('review-match');
-  const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
 
   await step('Open Receipts: the copy says Copy, the pair says Same payment, nothing else is flagged', async () => {
     await api.open(page, `${BASE}/expenses/receipts`);
@@ -233,14 +232,17 @@ test('Copies and invoice + receipt pairs are flagged in the library and in revie
     await question.getByRole('button', { name: 'Delete copy' }).click();
     await expect.poll(() => applyCalls(api, BC.copy)).toHaveLength(1);
     await expect(page.getByTestId('toast-live')).toHaveText(/Copy deleted/);
-    await tabs.getByRole('link', { name: /Receipts/ }).click();
+    // The review moved on to the next receipt and has no Expenses tabs: its back link returns to the library.
+    await page.getByRole('link', { name: /^\W*Receipts$/ }).click();
     await expect(flag(5)).toHaveCount(0);
   });
 
   await step('Undo brings the copy back', async () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.copy}/undo$`))).toHaveLength(1);
-    await tabs.getByRole('link', { name: /Receipts/ }).click();
+    // Undo returns to the copy's own review, with its question again.
+    await expect(question.getByRole('heading', { name: 'This file was uploaded before' })).toBeVisible();
+    await page.getByRole('link', { name: /^\W*Receipts$/ }).click();
     await expect(flag(5)).toHaveText('Copy');
   });
 
