@@ -7,6 +7,7 @@ import { api, type HostedProfile } from '../../api/client';
 import { useToast } from '../../components/Toast';
 import { saveBlobAs } from '../../data/download';
 import { todayInZone } from '../../format/dates';
+import { UniformFileSend } from './UniformFileSend';
 import { rangeOf, type Preset } from './uniformFileRange';
 import './uniform-file.css';
 
@@ -89,9 +90,12 @@ export function UniformFileExport({ profile }: { profile: HostedProfile }) {
           {...(reversed ? { error: t('hosted.invoicing.uniformFile.toBeforeFrom') } : {})}
         />
       </div>
-      <Button onClick={() => void download()} disabled={busy || reversed || !range.from || !range.to} aria-busy={busy}>
-        {busy ? t('hosted.invoicing.uniformFile.preparing') : t('hosted.invoicing.uniformFile.download')}
-      </Button>
+      <div className="hp-uniform-actions">
+        <Button onClick={() => void download()} disabled={busy || reversed || !range.from || !range.to} aria-busy={busy}>
+          {busy ? t('hosted.invoicing.uniformFile.preparing') : t('hosted.invoicing.uniformFile.download')}
+        </Button>
+        {!reversed && range.from && range.to && <UniformFileSend profile={profile} range={range} />}
+      </div>
       {outcome && (
         <p className={`hp-uniform-file-status ${outcome.documents ? 'is-done' : 'is-empty'}`} role="status">
           {outcome.documents ? (

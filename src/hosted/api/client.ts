@@ -184,6 +184,8 @@ export type ExternalInvoice = Schemas['ExternalInvoice'];
 export type ExternalInvoiceReading = Schemas['ExternalInvoiceReading'];
 export type ExternalEntryKind = Schemas['ExternalEntryKind'];
 export type TaxAuthorityStatus = Schemas['TaxAuthorityStatus'];
+/** MUT-1321: one send of a period's unified files to the Tax Authority. */
+export type UniformFileTransmission = Schemas['UniformFileTransmission'];
 export type CreateProjectRequest = Schemas['CreateProjectRequest'];
 export type Project = Schemas['Project'];
 export type Receivable = Schemas['Receivable'];
@@ -1191,6 +1193,11 @@ export const api = {
   /** The Tax Authority's sign-in address for this profile (state signed, 10 minutes). */
   taxAuthorityConnect: (profileId: string) => request<Schemas['TaxAuthorityConnect']>('POST', '/v1/issuing/tax-authority/connect', { profileId }),
   taxAuthorityDisconnect: (profileId: string) => request<void>('DELETE', '/v1/issuing/tax-authority', { profileId }),
+  /** MUT-1321: send a period's unified files to the Tax Authority (owner; 409/422/502 carry a `reason`). */
+  uniformFileSend: (profileId: string, body: { from: string; to: string }) => request<UniformFileTransmission>('POST', '/v1/issuing/uniform-file/transmissions', { profileId, body }),
+  uniformFileTransmissions: (profileId: string, signal?: AbortSignal) => request<Schemas['UniformFileTransmissionList']>('GET', '/v1/issuing/uniform-file/transmissions', { profileId, signal }),
+  /** Reads the Tax Authority's answer for one send now and stores it. */
+  uniformFileRefresh: (profileId: string, id: string) => request<UniformFileTransmission>('POST', `/v1/issuing/uniform-file/transmissions/${id}/refresh`, { profileId, body: {} }),
   /** MUT-647: invoices issued elsewhere, attached to an Owed or a Received (404 where issuing is off). */
   externalInvoices: (profileId: string, entryKind: ExternalEntryKind, entryIds: readonly string[], signal?: AbortSignal) =>
     request<Schemas['ExternalInvoiceList']>('GET', '/v1/issuing/external-invoices', { profileId, query: { entryKind, entryIds: entryIds.join(',') }, signal }),

@@ -3741,7 +3741,19 @@
         "counts": "Documents: {documents} · Records: {records}",
         "emptyTitle": "No documents in these dates.",
         "failed": "Couldn’t prepare the file.",
-        "retry": "Try again"
+        "retry": "Try again",
+        "send": {
+          "action": "Send to the Tax Authority",
+          "sending": "Sending…",
+          "uploaded": "Uploaded",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "tooLarge": "The file is too large to send.",
+          "noPermission": "No permission for this business.",
+          "noRequirement": "No file is required for this business.",
+          "reconnect": "The Tax Authority connection ended.",
+          "failed": "Couldn’t send."
+        }
       },
       "entryRow": "Invoicing",
       "entrySub": "Set up issuing tax invoices and receipts",
