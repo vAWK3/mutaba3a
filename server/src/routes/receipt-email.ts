@@ -14,6 +14,7 @@ import type { Logger } from '../logger.js';
 import { ownedProfilesOf, ownsProfile } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { reconcileSender, targetAccessOf } from '../receipt-email/access.js';
+import { ensureAccountEmailSender } from '../receipt-email/account-sender.js';
 import { gmailConfirmationViews, type GmailConfirmationBox } from '../receipt-email/gmail-confirmations.js';
 import {
   displaySenderEmail,
@@ -84,6 +85,8 @@ export const RECEIPT_EMAIL_ENDPOINTS: ReadonlySet<string> = new Set([
   'DELETE /v1/receipt-email/gmail-confirmations/:confirmationId',
   // MUT-1077: the first-run card dismissed.
   'POST /v1/receipt-email/intro-seen',
+  // MUT-1143: the original email behind a receipt.
+  'GET /v1/receipts/:receiptId/original-email',
   // MUT-1141: the account's switch.
   'PUT /v1/receipt-email/enabled',
 ]);
@@ -99,8 +102,8 @@ export const RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> 
   'PUT /v1/receipt-email/enabled',
 ]);
 
-/** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer, Malafat and no plan don't. */
-export const EMAIL_RECEIPT_PLANS: ReadonlySet<UsagePlan> = new Set<UsagePlan>(['solo', 'business', 'firm']);
+/** The plans that receive emailed receipts (Basel, 2026-12-02): Starter, legacy Freelancer and no plan don't. Malafat does (Basel, 2026-12-06), capped as Business (usage/caps.ts meterPlanOf). */
+export const EMAIL_RECEIPT_PLANS: ReadonlySet<UsagePlan> = new Set<UsagePlan>(['solo', 'business', 'firm', 'malafat']);
 
 export interface EmailReceiptsConfig {
   /** EMAIL_RECEIPTS: the deploy flag. */
@@ -192,21 +195,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
    * receives from that address.
    */
   async function ensureAccountEmail(user: UserRecord, own: readonly ReceiptEmailSenderRecord[], profile: Organization | null, now: Date): Promise<void> {
-    if (!user.emailVerifiedAt || !profile || own.some((s) => s.isAccountEmail)) return;
-    const result = await store.receiptEmailSenders.add({
-      userId: user.id,
-      organizationId: profile.id,
-      email: displaySenderEmail(user.email),
-      emailKey: senderEmailKey(user.email),
-      locale: user.locale,
-      verified: true,
-      tokenDigest: null,
-      tokenExpiresAt: null,
-      isAccountEmail: true,
-      at: now,
-      max: Number.MAX_SAFE_INTEGER,
-    });
-    if (result.kind === 'created') logger.info({ event: 'receipt_email_sender_added', verified: true }, 'receipt_email_sender_added');
+    if ((await ensureAccountEmailSender(store, user, own, profile, now)) === 'created') logger.info({ event: 'receipt_email_sender_added', verified: true }, 'receipt_email_sender_added');
   }
 
   /** A sender of the caller's, or 404 (another account's, or none). */

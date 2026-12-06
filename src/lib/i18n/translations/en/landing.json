@@ -46,6 +46,9 @@
         "title": "Snap the receipt. We read it.",
         "body": "Vendor, date, amount and currency, from a photo or a PDF."
       },
+      "forward": {
+        "title": "Just forward."
+      },
       "invoices": {
         "title": "Issue the invoice where you are.",
         "body": "Tax invoices, receipts, credit notes and payment requests — in Arabic, Hebrew or English, from your phone or your portal."
@@ -179,7 +182,8 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "updated": "Last updated December 5, 2026",
+      "updated": "Last updated December 6, 2026",
+      "updatedIsrael": "Last updated December 6, 2026",
       "intro": "This policy covers MTB3A's website, its hosted web portal and its iPhone and Android apps. The portal and the apps work the same way: you sign in with an account, and what you enter is saved to MTB3A's servers. It does not cover any other product.",
       "backLink": "Back to the homepage",
       "scope": {
@@ -194,6 +198,10 @@
         "title": "Where your records live",
         "body": "Your account (the web portal, and the iPhone and Android apps when you're signed in) keeps your records on MTB3A's servers in Google Cloud's europe-west1 region (Belgium), and our daily backups stay there too. We keep each backup for 14 days, and we can restore your records to any moment in the last 7 days. Google Cloud encrypts your records, receipts and backups where they are stored, and our servers reach the database only over encrypted connections. Our servers' technical logs are kept by Google Cloud for 30 days, and may be stored outside the europe-west1 region. With your account we also keep, for each place you're signed in, a shortened description of your browser or app (never your IP address); for each passkey you add, its public key and identifier, never your fingerprint or face; and for each email we send you, a scrambled form of your address and whether it arrived, for 30 days. MTB3A is run by a small team, and the people who run it can technically reach your data. We look at your records only when you ask us to help, to fix a fault, or when the law requires it, and changes made with our admin tools are logged. Error reports go to Sentry in the EU, as described under \"Error reports\". Usage counts from the portal and the apps go to PostHog in the EU only if you agree; our website counts visits anonymously, as described under \"Anonymous usage counts\". What happens when you close your account is described under \"Deleting your account and data\". Accounts are also covered by our terms of service."
       },
+      "hostedAccountsIsrael": {
+        "title": "Where your records live",
+        "body": "Your account (the web portal, and the iPhone and Android apps when you're signed in) keeps your records on MTB3A's servers in Google Cloud's me-west1 region (Tel Aviv, Israel), and our daily backups stay there too. Once a week we also store an encrypted copy of your records with Amazon Web Services in its il-central-1 region (Tel Aviv, Israel); it is encrypted before it leaves Google Cloud, with a key only MTB3A holds. We keep each backup for 14 days, and we can restore your records to any moment in the last 7 days. Google Cloud encrypts your records, receipts and backups where they are stored, and our servers reach the database only over encrypted connections. Our servers' technical logs are kept by Google Cloud for 30 days, and may be stored outside the me-west1 region. With your account we also keep, for each place you're signed in, a shortened description of your browser or app (never your IP address); for each passkey you add, its public key and identifier, never your fingerprint or face; and for each email we send you, a scrambled form of your address and whether it arrived, for 30 days. MTB3A is run by a small team, and the people who run it can technically reach your data. We look at your records only when you ask us to help, to fix a fault, or when the law requires it, and changes made with our admin tools are logged. Error reports go to Sentry in the EU, as described under \"Error reports\". If you turn on AI reading, a receipt with missing fields is processed by Google's AI service in the EU, which does not keep it. Usage counts from the portal and the apps go to PostHog in the EU only if you agree; our website counts visits anonymously, as described under \"Anonymous usage counts\". What happens when you close your account is described under \"Deleting your account and data\". Accounts are also covered by our terms of service."
+      },
       "createAccount": {
         "title": "When you create an account",
         "body": "While sign-up is open, you can create an account yourself on the hosted portal. You type your email address and we email you a link that works for 24 hours; your account is created only when you open that link and set a password. Until then we keep only your address and the page's language with the link, and we delete them about a week after the link expires. The sign-up and password-recovery forms first run a check with Cloudflare Turnstile to tell people from bots. Turnstile receives your IP address and details about your browser and device, and never what you type into the form. To check that your address can receive email, our servers look up its domain (the part after the @) in public DNS records, and ask the domain's registry, through its public registration records (RDAP), when the domain was registered. Only the domain name is sent in these lookups, never the rest of your address. We don't accept addresses from disposable email services or at domains that can't receive email. Sign-ups from personal email providers or email-forwarding services, and from domains these lookups can't confirm (for example, one registered in the last 90 days), are reviewed by our team before the account opens; we keep the domain and the reason for the review with it, and we email you the outcome."
@@ -205,6 +213,10 @@
       "whatYouEnter": {
         "title": "What you enter",
         "body": "You control what goes into MTB3A: client names and contact details, projects, income records, optional expenses, notes, and any receipts you attach. It's sent to our servers so it can be stored with your account. On iPhone, you can share a photo or PDF of a receipt into MTB3A. It's uploaded to private cloud storage and attached to the expense. Receipts you upload may be read automatically on MTB3A's own servers, to suggest the amount, date, currency and vendor. By default the reading is done by software we run ourselves, and no other company sees your receipts. If you turn on AI reading (an option on paid plans, off until you turn it on), a receipt with missing fields is also read by an AI model run by Google Cloud (Vertex AI) in the EU, as described under \"Who else handles your data\". We don't keep the text read from a receipt, only the suggested fields, and you review them before you save the expense."
+      },
+      "receiptsByEmail": {
+        "title": "Receipts by email",
+        "body": "If you use receipts by email, we receive the emails that you, or an address you have confirmed, forward to receipts@mtb3a.cloud. We keep the email and its files for as long as a receipt made from it exists, and delete them with that receipt; an email that added no receipt is kept for 30 days at most, and an email held because the monthly limit was reached is kept until it is added or for 31 days. Mail from an address you have not confirmed is not kept: we do not store it, and our logs hold no address or content. Inbound mail passes through Cloudflare, our service provider for receiving email, which does not store it. If you have turned on AI reading, the text of an email with no attachment may be read by it, as an uploaded receipt is, and only then."
       },
       "network": {
         "title": "What reaches the network",

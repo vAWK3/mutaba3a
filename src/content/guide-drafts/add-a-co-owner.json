@@ -1,0 +1,23 @@
+{
+  "id": "add-a-co-owner",
+  "surfaces": ["portal", "web"],
+  "title": { "ar": "إضافة شريك مالك", "en": "Add a co-owner" },
+  "lead": { "ar": "يرى شريكك الملف ويديره معك.", "en": "A partner sees the profile and manages it with you." },
+  "hero": "guide-coowner-hero",
+  "steps": [
+    {
+      "text": { "ar": "افتح ملفك من «أنت» ثم «الملفات» وابحث عن «المالكون».", "en": "Open your profile from You, then Profiles, and find Owners." },
+      "scene": "guide-coowner-1"
+    },
+    {
+      "text": { "ar": "اضغط «دعوة شريك»، واكتب البريد الإلكتروني لشريكك، ثم اضغط «إرسال الدعوة».", "en": "Press Invite a partner, type the Partner's email and press Send invitation." },
+      "scene": "guide-coowner-2"
+    },
+    {
+      "text": { "ar": "يفتح الشريك الدعوة من بريده ويضغط «قبول»، أو «إنشاء الحساب والانضمام» إن لم يكن لديه حساب.", "en": "They open the invitation from their email and press Accept, or Create account and join if they have no account." },
+      "scene": "guide-coowner-3"
+    }
+  ],
+  "note": { "ar": "وحده المالك الرئيسي يدعو ويزيل وينقل الملكية.", "en": "Only the main owner can invite, remove or hand over." },
+  "ifStuck": { "ar": "تنتهي الدعوة في التاريخ المعروض. اضغط «دعوة مجددًا» لإرسال دعوة جديدة.", "en": "An invitation ends on the date shown. Press Invite again to send a new one." }
+}

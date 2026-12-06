@@ -104,6 +104,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.38.0': 'f32bf018b203dce2ec482ceeb19619d4f04ef98eccc832aa3c6d7b1dbba5f023',
   // MUT-1248 (epic MUT-1222): tips_level_changed, from the portal and both apps.
   '2.39.0': 'f885eff8c7088b57a895da8d45d3715c790068e5ae0d58cd1776192095efd3fa',
+  // MUT-1080: expense_recorded gains source, edited and hours_to_approval (the receipts-by-email dashboard).
+  '2.40.0': '2a66bd968de3784a89b93993890e42c2820099bc6ac12901c3d88949ae809a83',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;

@@ -16,7 +16,7 @@ const OUT_DIR = join(ROOT, 'src/components/illustrations/generated');
 
 function main() {
   const filenames = readdirSync(SOURCE_DIR)
-    .filter((name) => name.endsWith('.svg'))
+    .filter((name) => name.endsWith('.svg') && !name.startsWith('books-check-hero')) // landing and store art (MUT-1058) is not a scene
     .sort();
   if (filenames.length === 0) {
     console.error(`No source scenes found in ${SOURCE_DIR}`);

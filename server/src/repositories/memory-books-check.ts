@@ -210,6 +210,24 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     this.putDismissal(organizationId, subjectKey, dataFingerprint, at, userId);
   };
 
+  undismiss: BooksCheckRepository['undismiss'] = async (organizationId, subjectKey) => {
+    this.#dismissals.delete(`${organizationId}\n${subjectKey}`);
+  };
+
+  dismissedFindings: BooksCheckRepository['dismissedFindings'] = async (organizationId) => {
+    const held = new Map<string, string>();
+    for (const d of this.#dismissals.values()) if (d.organizationId === organizationId) held.set(d.subjectKey, d.dataFingerprint);
+    const started = (runId: string) => this.#runs.get(runId)?.startedAt.getTime() ?? 0;
+    const newestFirst = [...this.#findings.values()]
+      .filter((f) => f.organizationId === organizationId && f.status === 'DISMISSED' && held.get(f.subjectKey) === f.dataFingerprint)
+      .sort((a, b) => started(b.runId) - started(a.runId));
+    const seen = new Set<string>();
+    return newestFirst
+      .filter((f) => !seen.has(f.subjectKey) && seen.add(f.subjectKey))
+      .sort(byRuleThenKey)
+      .map((f) => structuredClone(f));
+  };
+
   inverseOf: BooksCheckRepository['inverseOf'] = async (id) => structuredClone(this.#inverse.get(id) ?? null);
 
   createFixAll: BooksCheckRepository['createFixAll'] = async (input) => {
@@ -284,6 +302,21 @@ export class MemoryBooksCheck implements BooksCheckRepository {
       if (r && !r.deletedAt && r.filingStatus === 'TO_REVIEW' && r.version === version) Object.assign(r, { expenseId, filingStatus: 'FILED', version: r.version + 1 });
     }
     return { kind: 'done', version: e.version };
+  };
+
+  subjects: BooksCheckRepository['subjects'] = async (organizationId, receiptIds, expenseIds, options) => {
+    const rs = new Set(receiptIds);
+    const es = new Set(expenseIds);
+    const ready = new Map<string, number>();
+    if (es.size > 0) for (const r of this.sources.receipts()) if (r.expenseId && es.has(r.expenseId) && r.status === 'READY' && r.deletedAt === null) ready.set(r.expenseId, (ready.get(r.expenseId) ?? 0) + 1);
+    const receipts = rs.size === 0 ? [] : [...this.sources.receipts()]
+      .filter((r) => r.organizationId === organizationId && rs.has(r.id) && r.deletedAt === null)
+      .map(({ id, filename, mimeType, status, scanStatus, filingStatus, expenseId, suggested, approved }) => structuredClone({ id, filename, mimeType, status, ...(scanStatus ? { scanStatus } : {}), filingStatus, expenseId, suggested, approved }));
+    const expenses = es.size === 0 ? [] : [...this.sources.expenses()]
+      .filter((e) => e.organizationId === organizationId && es.has(e.id) && e.deletedAt === null)
+      .map((e) => ({ id: e.id, vendor: e.vendor, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, categoryId: e.categoryId, billId: e.billId ?? null, billPaymentId: e.billPaymentId ?? null, readyReceipts: ready.get(e.id) ?? 0 }))
+      .filter((e) => !options?.expensesWithReceipt || e.readyReceipts > 0);
+    return { receipts, expenses };
   };
 
   receiptsDuePurge: BooksCheckRepository['receiptsDuePurge'] = async (now, limit) =>

@@ -101,6 +101,13 @@ run "every_location_is_me_west1" {
     vat_period_reminders            = true
     daily_checkin                   = true
     alert_email                     = "ops@example.com"
+    # MUT-1211: the weekly Israeli backup job (its S3 side is il-central-1, in its own stack).
+    israel_backup_enabled        = true
+    israel_backup_image_tag      = "test"
+    israel_backup_age_recipients = ["age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", "age1zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"]
+    israel_backup_aws_role_arn   = "arn:aws:iam::123456789012:role/mtb3a-israel-backup-writer"
+    israel_backup_weekly_bucket  = "mtb3a-il-backup-weekly-123456789012"
+    israel_backup_quarter_bucket = "mtb3a-il-backup-quarter-123456789012"
   }
 
   # The database and its backups (§25(ו): the backups are in Israel too).
@@ -179,6 +186,7 @@ run "every_location_is_me_west1" {
         google_cloud_scheduler_job.statement_read_sweep,
         google_cloud_scheduler_job.receipt_email_maintenance,
         google_cloud_scheduler_job.payroll_retention_sweep,
+        google_cloud_scheduler_job.israel_backup,
       ) : j.region == "me-west1"
     ])
     error_message = "Every Scheduler job is in me-west1."
@@ -193,8 +201,10 @@ run "every_location_is_me_west1" {
       && google_cloud_run_v2_service_iam_binding.scanner_invokers.location == "me-west1"
       && google_cloud_run_v2_service_iam_binding.api_invokes_ocr[0].location == "me-west1"
       && google_compute_subnetwork.receipt_ocr[0].region == "me-west1"
+      && google_cloud_run_v2_job.israel_backup[0].location == "me-west1"
+      && google_cloud_run_v2_job_iam_member.israel_backup_invoker_runs_job[0].location == "me-west1"
     )
-    error_message = "The API, OCR and scanner services and their bindings are in me-west1."
+    error_message = "The API, OCR and scanner services, the Israeli backup job and their bindings are in me-west1."
   }
 
   # Cloud Tasks, Artifact Registry, the auth-log bucket (MUT-710, 365 days) and the signing key ring.

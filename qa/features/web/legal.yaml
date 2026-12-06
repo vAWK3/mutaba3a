@@ -78,6 +78,36 @@ features:
       - '"What you enter" says the reading is done by our own software by default and names AI reading as an option on paid plans, off until turned on, run by Google Cloud (Vertex AI) in the EU; it no longer says no AI language model reads receipts'
       - '"Who else handles your data" says only a person who turned AI reading on has receipts with missing fields sent to Vertex AI in the EU, names Claude by Anthropic, says Google does not train on it, that only the suggested fields are kept, and that turning it off stops it'
       - The Arabic page says the same, right to left
+  - id: privacy-data-location
+    title: 'The privacy policy says the records and daily backups are in Google Cloud me-west1 (Tel Aviv, Israel), a weekly encrypted copy is at AWS il-central-1 (Tel Aviv, Israel), and receipt AI runs on Google''s EU service that keeps nothing (MUT-1213, ADR-433, epic MUT-566)'
+    tier: secondary
+    tickets: [MUT-1213]
+    paths:
+      - src/pages/landing/PrivacyPolicyPage.tsx
+      - src/content/legal/hostingPlace.ts
+      - src/lib/i18n/translations/en/landing.json
+      - src/lib/i18n/translations/ar/landing.json
+    steps:
+      - Open the privacy policy in English and read "Where your records live"
+      - Open it in Arabic
+    expect:
+      - 'The section names me-west1 (Tel Aviv, Israel) for the records and daily backups, the weekly encrypted copy at Amazon Web Services il-central-1 (Tel Aviv, Israel), and says an AI-read receipt is processed by Google''s AI service in the EU, which does not keep it; it never names europe-west1 or Belgium'
+      - The Arabic page says the same, right to left
+      - 'Until the cutover release flips the switch, the live site still shows europe-west1 (the QA web server sets VITE_PRIVACY_HOSTING=israel to show the staged text)'
+  - id: privacy-receipts-by-email
+    title: 'The privacy policy has a "Receipts by email" section: the address on mtb3a.cloud, what is kept and for how long, mail from an unconfirmed address not kept, Cloudflare as the inbound provider (MUT-1079, MUT-1080, epic MUT-1067)'
+    tier: secondary
+    tickets: [MUT-1079, MUT-1080]
+    paths:
+      - src/pages/landing/PrivacyPolicyPage.tsx
+      - src/lib/i18n/translations/en/landing.json
+      - src/lib/i18n/translations/ar/landing.json
+    steps:
+      - Open the privacy policy in English, then in Arabic
+    expect:
+      - 'A "Receipts by email" section names receipts@mtb3a.cloud (never the apex), says an email that added no receipt is kept 30 days at most, that mail from an unconfirmed address is not kept, and that it passes through Cloudflare'
+      - The "Last updated" line shows 6 December 2026 (6 كانون الأول 2026 in Arabic)
+      - The Arabic page says the same, right to left
   - id: privacy-usage-answers
     title: The privacy policy says the usage-sharing answer is kept with the account (version, choice, where, when) and asked again only by the stated rules, that answers are counted without the account, and what a push token is (MUT-1116, epic MUT-1110)
     tier: secondary
@@ -121,7 +151,7 @@ features:
     expect:
       - The footer links Terms to /terms
       - The request form's notice links the terms of service
-      - The privacy policy has a hosted-accounts section naming europe-west1 (Belgium), 14-day backups with recovery to any moment in the last 7 days, Sentry and PostHog in the EU, and deletion after 30 days
+      - The privacy policy has a hosted-accounts section naming me-west1 (Tel Aviv, Israel) in the QA build (europe-west1 on the live site until the cutover release), 14-day backups with recovery to any moment in the last 7 days, Sentry and PostHog in the EU, and deletion after 30 days
   - id: terms-manifest
     title: The website publishes /legal/terms-versions.json, the list the server release checks before naming a new version (MUT-324 D11)
     tier: secondary

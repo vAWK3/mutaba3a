@@ -1,6 +1,7 @@
 # shellcheck shell=bash
-# Read-only database helpers shared by scripts/restore-drill.sh (MUT-327) and scripts/project-move.sh
-# (MUT-487). Sourced, never run. Bash 3.2 compatible (macOS /bin/bash).
+# Read-only database helpers shared by scripts/restore-drill.sh (MUT-327), scripts/project-move.sh (MUT-487),
+# scripts/israel-backup.sh and scripts/israel-backup-restore-drill.sh (MUT-1211). Sourced, never run. Bash 3.2
+# compatible (macOS /bin/bash).
 #
 # The caller defines die and warn, and sets PG* (PGHOST, PGPORT, PGUSER, PGDATABASE, PGPASSWORD) before
 # db_sql or db_table_counts.
@@ -16,6 +17,27 @@ db_table_counts() {
   for t in ${tables}; do query+="${query:+ UNION ALL }SELECT '${t}', count(*) FROM \"${t}\""; done
   [[ -n "${query}" ]] || die "no tables in the public schema"
   db_sql -F '|' -c "${query} ORDER BY 1" >"${out}"
+}
+
+# db_table_sums_query: the query behind db_table_sums: "table|rows|md5 of the rows' md5s, sorted" for every table in
+# public, sorted by table name. MUT-1211: israel-backup.sh runs it inside the dump's snapshot. Prints nothing (and
+# returns 1) when the table list can't be read.
+db_table_sums_query() {
+  local tables query t
+  tables="$(db_sql -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")" || return 1
+  query=""
+  for t in ${tables}; do
+    query+="${query:+ UNION ALL }SELECT '${t}', count(*), coalesce(md5(string_agg(md5(x::text), '' ORDER BY md5(x::text))), '-') FROM \"${t}\" x"
+  done
+  [[ -n "${query}" ]] || die "no tables in the public schema"
+  printf '%s ORDER BY 1' "${query}"
+}
+
+# db_table_sums <file>: db_table_sums_query's rows (MUT-487's verify, MUT-1211's backup manifest and restore drill).
+db_table_sums() {
+  local query
+  query="$(db_table_sums_query)" || return 1
+  db_sql -F '|' -c "${query}" >"$1"
 }
 
 # db_write_counters: "inserted,updated,deleted" rows since the stats were last reset, for the whole database.

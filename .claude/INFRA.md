@@ -141,6 +141,7 @@ terraform apply -var image_tag ────▶  Cloud Run service  mutaba3a-api 
 | Prisma pool per instance | `db_pool_size`: 10 today; **5 in `mtb3a-production`** (MUT-511), as `connection_limit` in the DATABASE_URL secret Terraform writes (MUT-270) |
 | Cloud SQL `max_connections` | `db_max_connections`: 50 today (db-g1-small's default); **25 in `mtb3a-production`** (db-f1-micro's default) (MUT-270, MUT-511) |
 | Terraform state | `gs://<project>-terraform-state/mutaba3a-api/production` (Sentry and frontdoor stacks under their own prefixes; moved to the new bucket at C1) |
+| Israeli backup (MUT-1211, ADR-433 decision 3, ADR-453) | **Built, not applied** (`israel_backup_enabled = false` in both stacks). Weekly Cloud Run job `mutaba3a-israel-backup` (Sundays 03:00 Asia/Jerusalem, the stack's region) → AWS S3 **il-central-1**: `pg_dump -Fc` + every stored object, each `age`-encrypted to two offline keys (`docs/operations/israel-backup-keys.md`), manifest last. Buckets `mtb3a-il-backup-weekly-<account>` (Object Lock governance 35 days, deleted at 36) and `mtb3a-il-backup-quarter-<account>` (first week of the quarter, Object Lock **compliance 7 years**). Web identity only (Google ID token → role `mtb3a-israel-backup-writer`, `s3:PutObject` only); no AWS key. AWS side: its own stack `server/infrastructure/israel-backup` (state prefix `mutaba3a-israel-backup/<env>`). Failed run → mail (`alert_email`). AWS account owner: Basel's decision (MUT-1174). DEPLOYMENT.md §6j |
 
 > **Connection budget (MUT-270, 2026-10-18).** `GET /v1/entries` runs 4 queries per profile in parallel, so the API's pool is now chosen instead of inherited: Prisma's default is derived from the CPU count it sees, which inside a container can be the host's. Rule, enforced by a Terraform precondition: `2 × db_pool_size × max_instances + 10 ≤ db_max_connections` (× 2 because the old and new revisions both hold a pool while a deploy rolls; the 10 cover `prisma migrate deploy`, the operator's proxy session and Cloud SQL's reserved connections). Raise `db_max_connections` with a bigger tier or when `max_instances` grows (TD-017).
 >
@@ -198,6 +199,7 @@ Money M8.
 | Cloud SQL | ~₪184/mo today (REGIONAL `db-g1-small`, billing export); **~₪26/mo** ZONAL `db-f1-micro` measured in me-west1 (MUT-511); **≈ £7/mo** estimated in europe-west1 (MUT-523, below) |
 | Cloud Run | ~₪19/mo today (min 1, 512Mi, cpu idle); at min 0 in `mtb3a-production` ≈ £0 within the new billing account's own free tier (ADR-233, MUT-523) |
 | Tel Aviv stack (MUT-1119, ADR-433) | `mtb3a-production-il` in me-west1, same shape: ZONAL `db-f1-micro` ≈ ₪26/mo measured there (MUT-511, ≈ £6.5), Cloud Run min 0 ≈ £0, the rest ≈ £1–2: **≈ £8–10/mo**, about +£1–2 over europe-west1 (me-west1 roughly 10–25% higher on SQL and storage; unverified against the price list). The 14-day overlap with `mtb3a-production` ≈ ₪30–50 once (ADR-433). Under the same £25 budget, on the same billing account. Not applied yet (MUT-1212) |
+| Israeli backup (MUT-1211, ADR-453), once applied | S3 il-central-1: a few GB Standard, a new dump each week kept 5 weeks plus one per quarter kept 7 years (cents to ~$1/mo at pilot size, growing with the quarter copies); PUTs about $0.005 per 1,000 objects a week; GCP egress to AWS at internet rates for each weekly copy (cents at pilot size); the job's run at 1 vCPU/2 GiB (cents); 1 more Scheduler job ($0.10/mo past the 3 free); 2 log-match alerts. The quarterly drill: a scratch `db-f1-micro` in me-west1 for about an hour |
 | The move's overlap (MUT-487) | the old instance, bucket and secrets for 14 days after the cutover, about ₪6/day, until MUT-520 deletes them; the forwarder at min 0 ≈ ₪0 |
 
 **MTB3A's monthly total.** Before: billing export `malafat-production.malafat_billing_bq_export`, `MUT-487-COSTS.md`, 2026-10-29, in ILS (3.07 ILS = $1). After (MUT-523): in GBP, the currency of Barmajiyat Ltd's billing account `01E433-999491-75ECBD`, in europe-west1. **Every "after" figure is an estimate** until that account's own billing export (EU dataset, DEPLOYMENT.md §6d C0) shows a full month (MUT-511 AC6). GBP conversions assume about ₪4.0 = £1 ($1.30 = £1); not a quote.
@@ -222,3 +224,11 @@ One-off, at the move: inter-region egress for the database restore, the receipts
 ADR-005's "zero server costs" still holds for the desktop/PWA; the hosted API
 is the first paid infrastructure and exists only for firms that connect from
 Malafat (ADR-024).
+
+## Israeli backup drills (MUT-1211)
+
+`npm run backup:restore-drill` prints the row; paste it here (pilot runbook §8, quarterly, alternating the two age keys).
+
+| Drilled (UTC) | Export | Kind | Tables | Objects | Sample | Result | Key used |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |

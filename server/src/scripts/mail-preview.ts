@@ -83,6 +83,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 1, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/capture`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off#tok` },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
+  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
+  'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/expenses/receipts` },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['مرحبا سامر،', 'أرسل إيصالات الفترة من فضلك.'], link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/messages/0d8f`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-messages#tok` },

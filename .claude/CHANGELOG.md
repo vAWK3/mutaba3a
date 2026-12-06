@@ -3,6 +3,130 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — The Israeli backup at a second place in Israel, AWS S3 il-central-1 (MUT-1211, epic MUT-566, ADR-453), built, nothing applied — TESTED (targeted)
+**Why:** §25(ו) of the bookkeeping instructions: a backup at a notified place in Israel other than where the books are (ADR-433 decision 3). No API bump.
+- Terraform, GCP (`server/infrastructure/terraform/israel_backup.tf`, 6 variables, 2 outputs): weekly Cloud Run job in `var.region`, Scheduler Sundays 03:00 Asia/Jerusalem, read-only service account, two alerts by mail. AWS: new stack `server/infrastructure/israel-backup` (weekly and quarter buckets, Object Lock, lifecycle, the writer role). Both behind `israel_backup_enabled = false`; CI's terraform matrix runs the new stack.
+- Scripts: `server/scripts/israel-backup.sh` (the job), `server/scripts/israel-backup-restore-drill.sh` (`npm run backup:restore-drill`), image `server/israel-backup/Dockerfile`. `scripts/lib/db-checks.sh` gains `db_table_sums[_query]` (moved from `project-move.sh`'s `table_sums`, which now calls it).
+- Docs: DEPLOYMENT.md §6j, `docs/operations/israel-backup-keys.md` (AC4, holders are Basel's to fill in), before-release item, pilot runbook §8 quarterly drill, INFRA.md rows and "Israeli backup drills" log.
+- Deviations from plan §6: two buckets and `s3:PutObject` only (no `PutObjectRetention`); the AWS side is its own stack; Google is IAM's built-in provider (no OIDC provider resource); the image is the operator's to build. ADR-453.
+
+---
+## 2026-12-06 — MUT-1213: the privacy policy, Tax Authority forms and a notice letter name Israel (me-west1 + AWS il-central-1), staged until the cutover — BUILT (targeted checks; wording awaits Basel)
+**Why:** ADR-433 moves production to me-west1 with a weekly encrypted copy at AWS il-central-1; every document that says where the books are has to say that after the move, and the live policy must not change before it.
+- Staging (ADR-454): `src/content/legal/hostingPlace.ts` (`LIVE_HOSTING_PLACE = 'europe'`, `VITE_PRIVACY_HOSTING=israel` override), `PrivacyPolicyPage.tsx` swaps the hosted-accounts section and the date, `landing.json` (en, ar) gains `hostedAccountsIsrael` and `updatedIsrael`. The live text is untouched.
+- Drafts (MUT-732): the privacy drafts carry the same facts; the "Information stored outside Israel" section is rewritten (note 11 answered) and gains lawyer Q9, the EU receipt AI.
+- Registration package: `form-511-draft.md` gains system location, backup location, backup frequency and processing outside Israel; `legal-prompt.md` no longer says backups are outside Israel (Q5 rewritten, Q9 added).
+- `docs/operations/tax-authority/registration/notice-letter-{he,ar,en}.md`: the business's notice to its assessing officer (Hebrew main, Arabic and English reference), for SONDOK-12.
+- QA: `web.legal.privacy-data-location` (qa/features/web/legal.yaml, spec in qa/specs/web/legal.spec.ts); the QA web server sets `VITE_PRIVACY_HOSTING=israel`, `web.legal.links` now expects me-west1.
+- Tests: `PrivacyPolicyPage.test.tsx` (live europe, staged en and ar), `hostingPlace.test.ts`.
+**Files:** the above plus `src/vite-env.d.ts`, `qa/qa.config.mjs`.
+
+## 2026-12-06 — Original email viewer (MUT-1143) and receipts by email in the welcome and upgrade mails (MUT-1144), API 1.313.0-mut1143 — TESTED (targeted)
+**Why:** a receipt that came by email had no way to open its email; and the two mails a paid person gets anyway (paid-trial welcome, upgrade confirmed) did not say where to forward receipts. The D3 band (Claude Design, 2026-12-03) had no place in the mail frame.
+- Server (MUT-1143): `GET /v1/receipts/{receiptId}/original-email` → a signed URL of a **text-only PDF** drawn from the kept .eml (`email/inbound/original-view.ts`: the original's subject, sender and date, body flattened by `htmlToText`; nothing fetched, no link, no script), cached at `org/{org}/inbound-emails/{id}.view.pdf`. 404 for an upload, another profile's email, a deleted .eml, and while EMAIL_RECEIPTS is off (dark-launch table). New store read `inboundEmails.keptOriginal(organizationId, id)` (classified `read`; scoped to the profile in the query). ADR-450.
+- Portal: a receipt from email carries one small email icon (`EmailInIcon`) beside the From line: aria-label and hover title «Filed from your email» (copy approved for MUT-1142), a press opens the original email in the preview pane (`OriginalEmailPreview`), Back returns. i18n `hosted.emailIn.filedFrom|originalEmail|originalBack` ar/en/he.
+- Phone: the same icon in the viewer's app bar (and the iPad pane): long-press shows the words, a tap opens `OriginalEmailScreen` (the PDF through the existing cache under `email-<receiptId>`), Back returns to the receipt. `receiptFiledFromEmail`, `receiptOriginalEmail`.
+- Mail (MUT-1144): the layout draws a wide band (`Look.header: 'receipts-band'`, 560 px, `<picture>` with the dark file); four files rendered **unchanged** from the Claude Design Scene component (`d3-band`, light and dark, ltr and rtl, transparent background like the rest of the v2 art) into `src/hosted/public/mail/v2/mail-band-receipts[-dark][-rtl]-2x.png`. The four receipts mails (verify, cap reached, not on your plan, Gmail confirm) take it. New templates `paid-trial-welcome` and `upgrade-confirmed` (ar/en/he, copy deck §9.6) carry the address as left-to-right text. Triggers: the Stripe sync tells `onSubscriptionChanged` what changed (`SubscriptionChange`): a new trialing subscription from a webhook = welcome; a new active one or an applied UPGRADE plan change = confirmation; paid tiers only, behind EMAIL_RECEIPTS, once per subscription and tier (send-log key).
+- After merging MUT-1080 (EmailSourceMark): the portal's icon is that one component (`onPress` opens the original email; hover or keyboard focus shows «Filed from your email»); my own button and its CSS and the inline From-email sentence are gone.
+- Deviations: the deck's address `receipts@mtb3a.com` is stale; the mails use `RECEIPTS_ADDRESS` (`.cloud`, MUT-1257). The two new mails' subject and headline are not in the deck (minimal: «Welcome to MTB3A», «Your plan is active» and their ar/he) and wait for Basel's eye.
+- Tests: `email/inbound/__tests__/original-view.test.ts`; `routes-receipt-email-inbound.test.ts` (original email: owner, other person, upload, deleted .eml, switch off); `email/__tests__/receipts-address-mail.test.ts`; templates tests; QA feature `portal.email-receipts.original-email`; Flutter `receipts_tab_test.dart` group MUT-1143.
+
+---
+
+## 2026-12-06 — Receipts by email: launch prep, nothing applied (MUT-1080, epic MUT-1067, ADR-452)
+**Why:** Basel asked for the launch to be ready to run in three stages. Branch `feature/mut-1080-launch`.
+- Privacy paragraph restored (en, ar) with receipts@mtb3a.cloud, Last updated 6 December 2026. Landing block `ForwardSection` + `ForwardScene` (D4/D5), shown only on the `emailReceipts` door. `EmailSourceMark` icon on cards, From line and first-approval toast (the toast says Filed). Analytics 2.40.0 (`approvalFacts`). Terraform outcome metric and dashboard. Docs: before-release checklist, usability script, dashboard spec, launch copy.
+- Files: src/pages/landing/**, src/hosted/components/EmailSourceMark.tsx, src/hosted/lib/approvalFacts.ts, docs/analytics/*, docs/operations/*, docs/marketing/*, server/infrastructure/terraform/email_receipts.tf, qa/**.
+
+## 2026-12-06 — Order emails from Decathlon Israel, Microsoft, Apple, Trezor, Alibaba, Netaqe and the government payments service (MUT-1307, no API bump)
+**Why:** Basel's second sample set held five more body-only shops; each filed a receipt with empty fields.
+- Server: five tables in `receipts/extract/shops/index.ts` (ILS and trailing currency markers, a table-level default currency, amounts with no decimals), five sender domains in `email/inbound/classify.ts` (`decathlon`, `microsoft`, `apple`, `trezor`, `govpay` = `ecom.gov.il`), "payment accepted" counts as a payment email.
+- Tests: `email/inbound/__tests__/shop-orders-more.test.ts` with synthetic fixtures (one positive and one shipping or cancellation fixture per shop). An unknown shop, AliExpress, Next and ASOS (no sample) read nothing.
+- Not built: AliExpress, Next, ASOS (no sample), Kiwi booking and refund (their PDF is the receipt, the attachment path files it), Amazon (MUT-1074). Alibaba's order-completed mail (total, and its own order date) and Netaqe's domain renewal (price) are read; a Trezor order awaiting payment is not a purchase (Basel, 2026-12-06): new kind `awaiting_payment`, nothing filed, the payment-confirmed mail is the receipt.
+- Release-QA: server-only, no screen; no flow re-recorded.
+
+## 2026-12-06 — Amazon and eBay order emails: per-shop rules from real mail (MUT-1074, API 1.307.0-mut1074) — TESTED
+**Why:** the first real shop emails (Basel's, anonymised) showed the generic reader fills no total, no date and a wrong vendor, and that an eBay "order update: shipped" mail classified as an order and would have filed as a receipt.
+- Server: `receipts/extract/shops/index.ts` (`readShopOrder`: a table per shop, one matcher; Amazon `Order Total` / `Order #`, eBay `Total charged to x -NNNN` / `Order number`; two different orders or two different totals read nothing); `readBody(original, body, dateOn)` tries schema.org markup, then the shop's rules, and uses the email's own date (profile day) as the order date; `classify.ts` reads "is being shipped" as shipping, so eBay order updates file nothing (`NOT_A_PURCHASE`).
+- Branch brought up to date: merged `mac-main` (402 commits); suggestion sources keep `fingerprint` (MUT-1078) and `rules`; openapi and `schema.d.ts` regenerated.
+- Tests: `email/inbound/__tests__/shop-orders.test.ts` (fixtures in `__tests__/fixtures/shop-mail/`), and three end-to-end cases through dev-inbound in `routes-receipt-email-inbound.test.ts`.
+- Not built: SHEIN, AliExpress, ASOS, Next (no samples yet), Amazon shipped/delivered/refund and eBay refund samples, Arabic and Hebrew mail, the 90% accuracy gate, the WeasyPrint renderer, the AI fallback.
+- Release-QA: no catalog feature watches these server files and there is no new screen (the arrivals row is MUT-1076), so no flow re-recorded.
+
+---
+
+## 2026-12-06 — Books check on the portal: report, tab, batch banner, teaser, Home count (MUT-1062, epic MUT-1055)
+**Why:** the books-check brain (MUT-1060/1061/1094/1219) had no portal view. Layout A is Basel's pick, the copy is the signed MUT-1056 deck (ar, en, he).
+- Portal: `pages/check/` (`BooksCheck`, `BooksCheckParts`, `BooksCheckPage`, `booksCheck.css`): Spent › Books check, a tab after Receipts with the D4 icon and the count that needs the person (nothing at 0), route `/p/:id/check` (a submitter or the switch off → Receipts); groups in severity order, needs-you rows first, exact rows folded after three, a detail pane with both sides, the cause label and the fix, a candidate picker for a possible match, Dismiss or Not a match, the Dismissed list with Restore, Fix all (hidden at zero exact findings, MUT-1306), Undo in the 6 s toast (apply, dismiss, Fix all with a partial-undo line), the first run (D3), running (D5 loop, the settled still under reduced motion), empty (D2), error, offline, read-only, and the free/trial teaser (counts per kind, See plans → Billing). 409 `BOOKS_CHECK_STALE` `CHANGED` marks the row and offers Check again; `NOT_OPEN` removes it silently.
+- Accountant: `/client-books/:profileId/check`, read-only, no See plans; a link on the client book.
+- Receipts: `components/BooksCheckBatchBanner.tsx`; uploads of three or more carry one `batchId` (`data/booksCheckBatch.ts`, `uploadLibraryReceipt`), the banner replaces that batch's upload toast, polls `GET /v1/books-check/batches/{id}` while reading, and goes when opened or when the batch has nothing to say. Home's Waiting lane gains `BooksCheckGroup` (a count, never an amount).
+- Data: `data/booksCheckRules.ts` (pure grouping and wording, no matching), `data/booksCheckQueries.ts`; events `books_check_*` (surface portal) through `trackBooksCheck`.
+- Server (needed by AC2/AC3, API 1.312.0-mut1062): `GET /v1/books-check/latest` gains `dismissed` (the dismissals that still hold, with their records in `subjects`), new `POST /v1/books-check/findings/{id}/restore` (a dismissal of the latest report is OPEN again at once, an older one comes back through a new check), store `undismiss` and `dismissedFindings`, and `BOOKS_CHECK_STALE` now carries `details.reason` `CHANGED` (records moved) or `NOT_OPEN` (applied or dismissed already). Undo of a fix marks the finding UNDONE, so the portal asks for a new check after it (under 3 s) and the row returns.
+- Art: the MUT-1058 mirror commit (8e3d918c0) is carried on this branch so the scenes and the icon exist; it merges clean beside MUT-1058's own.
+- QA: `qa/features/portal/books-check.yaml` (report, changed-since, teaser, empty, role), `qa/specs/portal/books-check.spec.ts`, `qa/support/booksCheckStub.ts` (the routes in memory, wired into FakeApi).
+- Files: `src/hosted/**` as above, `server/src/books-check/apply.ts`, `server/src/routes/books-check.ts`, `server/src/repositories/{ports,memory-books-check,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/openapi/openapi.yaml`, `src/hosted/i18n/{ar,en,he}.json`.
+
+## 2026-12-06 — Books check: sure matches without a vendor; a statement filed onto several payments is not a copy (MUT-1306, epic MUT-1055) — TESTED (books-check unit + route suites; read-only rerun on 5 real profiles, outside the repo)
+**Why:** on real books no finding was EXACT, so Fix all would do nothing: every exact-amount R5 was held back by a vendor that couldn't be compared. R1 proposed deleting a statement PDF filed on purpose onto each payment it covers.
+- `rules/r5-receipt-expense.ts`: `isExact` (ADR-432 Amendment 2): with no vendor to compare, one `exact` candidate at most 1 day apart and no filed twin is EXACT; everything else as before.
+- `match.ts`: `UNKNOWN_VENDOR_MAX_DAYS`, `ExpenseIndex.hasFiledTwin` (expenses that already have a receipt, passed by `engine.ts`).
+- `rules/r1-copies.ts`: FILED receipts of one hash on different expenses or bills are all kept; only To-review ones are copies; none → no finding.
+- `ENGINE_VERSION` 2; API 1.311.0-mut1306 (candidate description only); OpenAPI and `src/hosted/api/schema.d.ts` regenerated (this also restores MUT-509's OpenAPI and `invoiceInbox` wiring lost in the branch's mac-main merge).
+- Fixtures: `__fixtures__/exact-unknown-vendor.ts` (new); `hostile.ts` gains six unknown-vendor cases; tests in `__tests__/engine.test.ts`.
+- Real data (read-only rows, never committed): profile A 0 → 3 EXACT R5, each checked by hand; R1 1 → 0. Other profiles: no R5 candidates, 0 EXACT.
+
+## 2026-12-06 — Books check: the report and receipt checks carry what the views draw; pick a candidate; approve files a pair (MUT-1219, epic MUT-1055) — TESTED (memory + Postgres contract, route, unit)
+**Why:** findings carried ids only, so the portal and phone views (MUT-1062/1063) would need a call per record; apply could only use the top candidate; a pair with nothing filed had no way to be filed together.
+- `books-check/subjects.ts` (new): `ReceiptSubject` (`approved ?? suggested` via `snapshot.ts receiptFieldsOf`, extracted from `snapReceipt`), `ExpenseSubject`, `documentKindOf` (invoice/receipt from the file name or printed number), `checkRole` (R1 copy/original, R2 invoice/receipt/document), `loadSubjects` (one store read for every finding).
+- Store: `booksCheck.subjects(org, receiptIds, expenseIds, {expensesWithReceipt})` (memory + Prisma, one query per table, only the listed columns; the accountant guard narrows to expenses with a receipt); `expenseReceipts.fileAsExpenseWithPair` (approve + the pair's other documents filed + the R2 finding APPLIED with `unfile` inverse, one transaction; receipts locked in id order; any refusal or a finding no longer OPEN writes nothing).
+- `GET /v1/books-check/latest`: `subjects` with full access once a run is done. Receipt `checks` (detail and library page): `receiptIds`, `role`, `subjects` (the other side), one batched lookup per page.
+- `POST /v1/books-check/findings/{id}/apply`: optional `{expenseId}` (a SUGGESTED R5's stored candidate; EXACT only its own; 422 NOT_A_CANDIDATE otherwise).
+- `POST /v1/receipts/{id}/approve`: optional `fileWith` (exactly the other documents of an open R2 with `expenseId: null`); 422 NOT_IN_PAIR, 409 BOOKS_CHECK_STALE (finding STALE), 403 PLAN_REQUIRED on counts; response `filedWith`. Undo of the finding unfiles the others and keeps the approve.
+- API 1.310.0-mut1219; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
+
+
+## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED
+**Why:** AliExpress, Amazon, SHEIN, ASOS, eBay and Next put the total only in the HTML body (epic MUT-1067).
+- Server: `email/inbound/classify.ts` (shop from the original sender; kind in en, ar, he); `receipts/extract/schema-order.ts` (JSON-LD `Order`: total, currency, date, vendor, order number; two orders = marked, never read); body-only mail suggests those fields with source `rules`; a known shop's shipping, delivery or cancellation email files nothing (`NOT_A_PURCHASE`); the same shop and order number files once per profile (`inbound_emails.shop` / `orderRefHash`, `orderSeen`); a refund keeps its amount empty.
+- Not built (needs the real, anonymised emails of MUT-1068, or its own story): per-shop rules and the 90% accuracy gate, the WeasyPrint renderer in the OCR sidecar, the AI text variant (`source = email_body`), "File anyway".
+- Tests: `email/inbound/__tests__/body-read.test.ts`.
+## 2026-12-06 — Guides: rollout plan, live-guide wording, phone surfaces, Arabic polish (MUT-672, MUT-677) — TESTED (`src/content` 65 tests)
+**Why:** Basel wants features introduced one by one on a plan, on the portal and the phone. The engine ships guides by merge, so the plan is gate-based (copy deck MUT-673, art, feature live on the surface, Hebrew MUT-689).
+- `.claude/designs/guides-and-help/guide-rollout-plan.md` (new): gates A to D, 12 guides with phone decisions, order of work.
+- `src/content/guides/`: `tax-authority` lead reworded; `accountant-access` and `issue-first-invoice` gain `phone`; Arabic note in `accountant-access` polished.
+- `src/content/guide-drafts/`: nine drafts (scan, bank text, Claude, record, owed, receipts by email, partner link, co-owner, phone sign-up) with a parse test and README; Arabic polished in five. Drafts never reach the portal registry or the public site.
+- Housekeeper may write drafts there (`docs.step_guides`). Phone bundle build (MUT-677) not started.
+
+## 2026-12-06 — QA: owner seats per plan on the portal (MUT-704, AC 2) — TESTED (release-qa, 1 passed)
+**Why:** MUT-704's server was merged but no recorded flow showed the portal honouring the plan's partner seats.
+- `qa/features/portal/profiles.yaml` + `qa/specs/portal/profiles.spec.ts`: `portal.profiles.co-owner-seats` (Solo: no Invite a partner, "1 of 1 owners"; Business: two invitations, then "3 of 3 owners" and no button).
+- `qa/support/portal.ts`: `StubProfile.ownerLimit` (default 3).
+
+## 2026-12-06 — Receipts by email: the account's own sign-in email is a sender at intake (MUT-1304) — TESTED (inbound and sender suites on the memory store)
+**Why:** production test 2026-12-05: forwards from the account owner's address were `unknown_sender` because the implicit account-email sender (ADR-389 D1, AC10) was only made when the person opened Receipts by email (`GET /v1/receipt-email`).
+- `receipt-email/account-sender.ts` (new): `ensureAccountEmailSender` (the creation the route used to hold) and `accountEmailSenderFor`, the intake's fallback: no VERIFIED row for the address, so the active person whose verified sign-in email it is, and who has the door (feature or ALL_PAID), gets the sender made on their personal profile, then the usual live check. Unverified or disabled accounts, people without the door and any other address stay unknown (nothing is created).
+- `email/inbound/attribute.ts`: `liveSender(key, address?)`; the From, the Gmail confirmation's requester and the `+caf_` forwarder pass the address. `pipeline.ts` composes the fallback after `liveSenderFor`. Existing rows (another account's verified sender included) still win. The DMARC and To/Cc rules are untouched.
+- `routes/receipt-email.ts`: `ensureAccountEmail` calls the shared helper (same behaviour and log).
+- Not covered: the Postgres path (shared code over the same store port).
+- Files: `server/src/receipt-email/account-sender.ts`, `server/src/email/inbound/{attribute,pipeline}.ts`, `server/src/routes/receipt-email.ts`, `server/src/__tests__/routes-receipt-email-inbound.test.ts`.
+
+## 2026-12-06 — Receipts by email: a Malafat-covered profile counts as Business; a signature image is never the receipt (MUT-1304 neighbours) — TESTED (usage, split, route and inbound suites)
+**Why:** Basel, 2026-12-05/06, testing in production. (1) A Malafat-connected firm got 403 PLAN_REQUIRED adding a sender: `payerPlanOf` answers `malafat`, which was outside `EMAIL_RECEIPT_PLANS`. Malafat bills this itself, so it now counts as Business for this meter (ADR-389 Amendment 1). (2) Two forwards filed the sender's signature (`image<timestamp>`, 129 KB inline JPEG shown by cid) as the receipt: the inline-logo rule stopped at 100 KB, so a 129 KB signature passed as a "pasted photo", and one email with a real PDF filed beside it only because the same bytes were already filed.
+- `usage/caps.ts`: `meterPlanOf(plan, meter)` (Malafat is Business for `EMAIL_RECEIPTS` only), used by `capOf` (so `hardCapOf`, the usage stamp and the screen's cap follow, from the operator-editable Business row). Other meters for Malafat stay uncapped.
+- `routes/receipt-email.ts`: `EMAIL_RECEIPT_PLANS` gains `malafat` (sender add, the screen's `available`, the intake's plan gate and held-mail release all read it).
+- `email/inbound/split.ts`: an inline image the HTML body shows by cid is skipped, at any size, when the email has a real attachment or the body has 300+ characters of text; with a short note it still counts (a receipt photo pasted into the body). With no receipt left, `documentsOf` renders the body as the receipt.
+- Known limit: a receipt photo pasted into a long email thread is read as decoration and the body is filed instead. The phone upload or attaching the file avoids it.
+- Not changed: MUT-1304 (the account email as an implicit sender at intake) is still open; MUT-1074's body rules (own branch) touch `pipeline.ts`, not `split.ts`.
+- Files: `server/src/usage/caps.ts`, `server/src/routes/receipt-email.ts`, `server/src/email/inbound/split.ts`, tests in `usage/__tests__/pure.test.ts`, `__tests__/routes-receipt-email.test.ts`, `__tests__/routes-receipt-email-inbound.test.ts`, `email/inbound/__tests__/parse.test.ts`.
+- Server `typecheck` shows only `repositories/prisma*.ts` errors from a stale generated Prisma client in the shared `node_modules` (income invoices, walk-in customers); none in the changed files.
+
+## 2026-12-05 — The monthly product-news email is for owners, not accountants (MUT-1233, epic MUT-1222) — TESTED (product-news send test on the memory store)
+**Why:** Basel, 2026-12-05: accountants have their own pipeline of news and features; the owners' issue advertises owner features. Everyone else stays on by default (opt-out only), so the send shows who opens the app or comes back.
+- `productNews.recipientsPage` skips accountants: anyone who accepted an accountant grant (ended or not) or holds the provisioning approval. Memory (`memory-product-news.ts`, fed by `memory.ts`) and Postgres (`prisma-product-news.ts`) agree. No migration, no env.
+- Files: `server/src/repositories/{memory-product-news,memory,prisma-product-news}.ts`, `server/src/__tests__/product-news.test.ts`.
+- Not covered by a test: the Postgres filter (the `test:db` suite has no product-news contract); its `none: {}` relation filter type-checks.
+
 ---
 
 ## 2026-12-06 — The invoice inbox opens per person from the operator console (epic MUT-1294, ADR-448 decision 29, API 1.309.0-mut1294) — TESTED (income-invoice route tests incl. 5 grant tests, user-features and operator account tests, server tsc, eslint, openapi:check, terraform test invoice_inbox_for_all)

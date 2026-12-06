@@ -1,5 +1,6 @@
 import { useTIn } from '../../lib/i18n';
 import { legalLanguageOf } from '../../content/legal/language';
+import { hostingPlaceOf } from '../../content/legal/hostingPlace';
 import { LegalPage } from './LegalPage';
 
 /*
@@ -17,6 +18,8 @@ const SECTION_KEYS = [
   'createAccount',
   'email',
   'whatYouEnter',
+  // MUT-1079 (approved by Basel 2026-12-03): receipts forwarded by email, Cloudflare named
+  'receiptsByEmail',
   'network',
   'sharing',
   // MUT-382 (epic MUT-558): accountant access (MUT-559), share links (MUT-560) and their downloads (MUT-314)
@@ -46,13 +49,16 @@ const SECTION_KEYS = [
 export function PrivacyPolicyPage({ search = '' }: { search?: string }) {
   const linked = legalLanguageOf(search);
   const t = useTIn(linked);
+  // MUT-1213: the hosted-accounts section and the date follow the staged hosting place (src/content/legal/hostingPlace.ts)
+  const israel = hostingPlaceOf() === 'israel';
+  const keyOf = (key: string) => (israel && key === 'hostedAccounts' ? 'hostedAccountsIsrael' : key);
   return (
     <LegalPage
       textLanguage={linked ?? undefined}
       title={t('landing.privacyPolicy.title')}
-      updated={t('landing.privacyPolicy.updated')}
+      updated={t(israel ? 'landing.privacyPolicy.updatedIsrael' : 'landing.privacyPolicy.updated')}
       intro={t('landing.privacyPolicy.intro')}
-      sections={SECTION_KEYS.map((key) => ({ title: t(`landing.privacyPolicy.${key}.title`), paragraphs: [t(`landing.privacyPolicy.${key}.body`)] }))}
+      sections={SECTION_KEYS.map((key) => ({ title: t(`landing.privacyPolicy.${keyOf(key)}.title`), paragraphs: [t(`landing.privacyPolicy.${keyOf(key)}.body`)] }))}
     />
   );
 }

@@ -5,6 +5,11 @@ import { checkReceiptFile } from './receiptFileRules';
 import { planLimitOf } from './planUsage';
 import { uploadErrorOf, useUploadReceipts } from './receiptQueries';
 import { useScanAllowance } from './useScanAllowance';
+import { BATCH_MIN_FILES, watchBatch } from './booksCheckBatch';
+import { useBooksCheckAccess } from './booksCheckQueries';
+import { isSubmitter } from './roleAccess';
+import { useOptionalProfile } from '../session/me';
+import { useIsLocalMode } from '../session/mode';
 
 /**
  * Files picked or dropped into the receipts library (MUT-260 D9), wherever they come from: the gallery's Upload and
@@ -21,6 +26,9 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
   const uploads = useUploadReceipts(profileId);
   // MUT-731/733 (MUT-509 extracted it): Starter at its cap, the gift held until Continue, the server's refusal.
   const allowance = useScanAllowance<File>(profileId);
+  const profile = useOptionalProfile();
+  const local = useIsLocalMode();
+  const booksCheckOn = useBooksCheckAccess() !== null && !local && !(profile && isSubmitter(profile));
 
   // `giftTaken`: Continue was just recorded, and the usage this render holds still says the gift is open (the refetch has not landed), so the files go up without asking again.
   const onFiles = async (files: File[], giftTaken = false) => {
@@ -33,7 +41,7 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
     });
     if (problems.length > 0) showToast(problems[0]);
     if (accepted.length === 0) return;
-    const outcomes = await uploads.upload(accepted);
+    const { outcomes, batchId } = await uploads.upload(accepted);
     const failed = outcomes.find((o) => o.error !== null);
     const landed = outcomes.filter((o) => o.error === null).length;
     const limit = failed ? planLimitOf(failed.error) : null;
@@ -46,7 +54,9 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
       const { key, seconds } = uploadErrorOf(failed.error);
       showToast(t(`hosted.receipts.errors.${key}`, { name: failed.file.name, seconds: seconds ?? 0 }));
     } else if (problems.length === 0 && landed > 0) {
-      showToast(tp('hosted.receipts.uploaded', landed), { tone: 'info' });
+      // MUT-1062 (AC5): a batch of three or more is answered by the books check's banner on Receipts, not by this toast.
+      if (batchId && landed >= BATCH_MIN_FILES && booksCheckOn) watchBatch(profileId, batchId);
+      else showToast(tp('hosted.receipts.uploaded', landed), { tone: 'info' });
     }
     if (landed > 0) onLanded?.(landed);
   };

@@ -825,3 +825,49 @@ variable "auth_log_archive" {
   type        = bool
   default     = false
 }
+
+# MUT-1211 (ADR-433 decision 3, ADR-453): the weekly encrypted copy of the books in a second place in Israel, AWS S3
+# il-central-1. The GCP side is here (israel_backup.tf); the AWS side is its own stack, server/infrastructure/israel-backup.
+variable "israel_backup_enabled" {
+  description = "MUT-1211: the weekly Cloud Run job that exports the database and the stored files, age-encrypted, to AWS S3 in il-central-1. false (default) creates nothing. On, it needs every israel_backup_* value below and alert_email (DEPLOYMENT.md §6j)."
+  type        = bool
+  default     = false
+}
+
+variable "israel_backup_image_tag" {
+  description = "MUT-1211: tag of the mutaba3a-israel-backup image (server/israel-backup/Dockerfile) in this stack's registry. Built and pushed by the operator (DEPLOYMENT.md §6j), not by deploy.sh: the job doesn't follow the API's commits."
+  type        = string
+  default     = null
+}
+
+variable "israel_backup_age_recipients" {
+  description = "MUT-1211: the age public keys (age1…) every object is encrypted to, at least two: Basel's offline key and the offline recovery key. Public keys only; the private keys are in no GCP or AWS resource (docs/operations/israel-backup-keys.md)."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for r in var.israel_backup_age_recipients : can(regex("^age1[02-9ac-hj-np-z]{58}$", r))])
+    error_message = "israel_backup_age_recipients holds age X25519 public keys (age1 followed by 58 bech32 characters), never a private key."
+  }
+}
+
+variable "israel_backup_aws_role_arn" {
+  description = "MUT-1211: the AWS role the job assumes by web identity (the israel-backup stack's backup_role_arn output). It is also the audience of the job's Google ID token, which the role's trust policy checks."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.israel_backup_aws_role_arn == "" || can(regex("^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_-]+$", var.israel_backup_aws_role_arn))
+    error_message = "israel_backup_aws_role_arn is an IAM role ARN, arn:aws:iam::<12-digit account>:role/<name>."
+  }
+}
+
+variable "israel_backup_weekly_bucket" {
+  description = "MUT-1211: the S3 bucket for the weekly exports (the israel-backup stack's weekly_bucket output)."
+  type        = string
+  default     = ""
+}
+
+variable "israel_backup_quarter_bucket" {
+  description = "MUT-1211: the S3 bucket for the first-week-of-quarter exports, Object Lock compliance 7 years (the israel-backup stack's quarter_bucket output)."
+  type        = string
+  default     = ""
+}

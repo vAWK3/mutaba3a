@@ -127,6 +127,42 @@ describe('the send (MUT-1233)', () => {
     expect(list.issues[0]).toMatchObject({ status: 'SENT', recipients: before });
   });
 
+  it('is for owners: an accountant (a grant they accepted, or an approved provisioner) gets the accountants’ own news, not this one', async () => {
+    const h = harness({ productNews: ON });
+    const stamp = new Date('2026-10-01T00:00:00Z');
+    const make = async (label: string) => {
+      const email = `${label}-news@books.example`;
+      const created = await h.store.users.create({
+        email,
+        displayName: label,
+        passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA',
+        locale: 'en',
+        personal: { name: 'Personal', slug: `personal-${label}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+        at: stamp,
+      });
+      return { email, userId: created.user.id, orgId: created.personalOrganization.id };
+    };
+    const owner = await make('owner');
+    const withGrant = await make('grant');
+    const provisioner = await make('provisioner');
+    const ended = await make('ended');
+    const accept = async (who: { userId: string }, email: string, digest: string) => {
+      const created = await h.store.accountantGrants.invite({ organizationId: owner.orgId, inviteEmail: email, locale: 'en', invitedByUserId: owner.userId, tokenDigest: digest, at: stamp, expiresAt: new Date(stamp.getTime() + 14 * 86_400_000), max: 5, auditFor: () => [] });
+      if (created.kind !== 'created') throw new Error('invite failed');
+      expect(await h.store.accountantGrants.accept({ tokenDigest: digest, accountantUserId: who.userId, at: stamp, auditFor: () => [] })).not.toBeNull();
+    };
+    await accept(withGrant, withGrant.email, 'digest-grant');
+    await accept(ended, ended.email, 'digest-ended');
+    expect(await h.store.accountantGrants.leave({ organizationId: owner.orgId, accountantUserId: ended.userId, at: stamp, auditFor: () => [] })).not.toBeNull();
+    await h.store.provision.setApproval({ userId: provisioner.userId, enabled: true, createLimitPerDay: null, lookupLimitPerDay: null, at: stamp });
+    const op = await approved(h);
+    expect(await read(await sendFromConsole(h, op.token))).toMatchObject({ status: 'sent', failed: 0 });
+    const to = newsMail(h).map((m) => m.to);
+    expect(to).toContain(owner.email);
+    expect(to).toContain(op.email);
+    for (const accountant of [withGrant, provisioner, ended]) expect(to).not.toContain(accountant.email);
+  });
+
   it('carries the advertisement label, the sender, the unsubscribe link and the one-click headers; no tracking', async () => {
     const h = harness({ productNews: ON });
     const p = await person(h);

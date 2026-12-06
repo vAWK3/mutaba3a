@@ -1,0 +1,5 @@
+# For `terraform init -backend-config=backend.production.hcl` (server/DEPLOYMENT.md §6j).
+# Same private bucket as the API stack, its own prefix. The state holds no secret: bucket names, the role, the trusted
+# service account's unique id.
+bucket = "mtb3a-production-il-terraform-state"
+prefix = "mutaba3a-israel-backup/production"

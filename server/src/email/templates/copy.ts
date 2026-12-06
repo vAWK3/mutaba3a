@@ -1942,6 +1942,49 @@ const receiptEmailNoPlan: Copy<'receipt-email-no-plan'> = {
   }),
 };
 
+/** MUT-1144 (copy deck §9.6): the welcome of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
+const paidTrialWelcome: Copy<'paid-trial-welcome'> = {
+  ar: ({ address }) => ({
+    subject: 'أهلًا بك في متابعة',
+    preheader: `أعِد توجيه الإيصالات إلى ${address}`,
+    headline: 'أهلًا بك في متابعة',
+    intro: [['أعِد توجيه الإيصالات إلى ', { ltr: address }]],
+  }),
+  en: ({ address }) => ({
+    subject: 'Welcome to MTB3A',
+    preheader: `Forward receipts to ${address}`,
+    headline: 'Welcome to MTB3A',
+    intro: [['Forward receipts to ', { ltr: address }]],
+  }),
+  he: ({ address }) => ({
+    subject: 'ברוכים הבאים ל-MTB3A',
+    preheader: `אפשר להעביר קבלות אל ${address}`,
+    headline: 'ברוכים הבאים ל-MTB3A',
+    intro: [['אפשר להעביר קבלות אל ', { ltr: address }]],
+  }),
+};
+
+const upgradeConfirmed: Copy<'upgrade-confirmed'> = {
+  ar: ({ address }) => ({
+    subject: 'خطتك فعّالة',
+    preheader: `أعِد توجيهها، والباقي علينا. ${address}`,
+    headline: 'خطتك فعّالة',
+    intro: [['أعِد توجيهها، والباقي علينا. ', { ltr: address }]],
+  }),
+  en: ({ address }) => ({
+    subject: 'Your plan is active',
+    preheader: `Just forward. ${address}`,
+    headline: 'Your plan is active',
+    intro: [['Just forward. ', { ltr: address }]],
+  }),
+  he: ({ address }) => ({
+    subject: 'המסלול שלכם פעיל',
+    preheader: `פשוט מעבירים. ${address}`,
+    headline: 'המסלול שלכם פעיל',
+    intro: [['פשוט מעבירים. ', { ltr: address }]],
+  }),
+};
+
 /**
  * MUT-1088 (copy deck §8 `emailInGmailAsk`, §9.3 button): Gmail asks to confirm forwarding from one of the person's
  * addresses. The Google link and code wait in the app only, so the link never travels by mail twice.
@@ -2104,6 +2147,8 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'daily-checkin': dailyCheckin,
   'receipt-email-cap-reached': receiptEmailCapReached,
   'receipt-email-no-plan': receiptEmailNoPlan,
+  'paid-trial-welcome': paidTrialWelcome,
+  'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
   // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).

@@ -8800,3 +8800,86 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 
 ## MUT-609: the invite offer is a discovery moment the server decides (2026-12-05)
 `ask.invite_accountant` moves from `commercial` (client-named) to `discovery` (catalog 1.5.0): it takes the Tips level and the discovery spacing like a tip, and the server detects it (`inviteAccountantEligible`). It keeps no "Fewer like this" (its I don't have an accountant is the way out; planner comment 2026-12-04). `inviteAccountant` gets `ignoredSpendsShow`: an unanswered close spends one of the 3 offers (hide 30 days) instead of the generic 3-day hide. Overrides the catalog's earlier class for this id; ADR-441's class order is unchanged.
+
+## ADR-389 Amendment 1: Malafat Counts as Business for Receipts by Email (Basel, 2026-12-06)
+
+**Override log:**
+- **What changes:** ADR-389 D5 ("only Solo, Business and Firm payers may add senders") and the 2026-12-02 rule that Malafat is not a receiving plan.
+- **Why:** a Malafat-connected firm answered PLAN_REQUIRED in production on 2026-12-05. Malafat will bill emailed receipts separately, so the firm needs no plan of ours (Basel, 2026-12-06).
+- **What replaces it:** a profile whose plan is `malafat` receives emailed receipts and is capped as Business (200 a month, the operator-editable Business row, always a hard cap). `usage/caps.ts meterPlanOf` maps it for the `EMAIL_RECEIPTS` meter only; Malafat's other meters stay uncapped. Starter, legacy Freelancer and no plan still don't.
+- **Date / who:** 2026-12-06, Basel.
+
+**Also (split rule):** an inline image the HTML body shows by cid is never the receipt when the email has a real attachment or the body has 300+ characters of text; a big inline image under a short note still is (`email/inbound/split.ts`).
+
+## ADR-389 Amendment 2: The Account Email Is Made a Sender at Intake, Not Only on the Screen's First Read (MUT-1304, 2026-12-06)
+ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made on the first read". The intake never made it, so a person who switched the feature on and forwarded before opening Receipts by email was `unknown_sender`. Now the intake makes it too (`receipt-email/account-sender.ts accountEmailSenderFor`), only for an active person with a verified sign-in email and the door, on their personal profile, after the rows lookup finds nothing. No override: this is D1 as written.
+
+## ADR-432 Amendment 1: What the Views Draw, a Chosen Candidate, and Approve Filing a Pair (MUT-1219, 2026-12-06)
+
+**Status:** Accepted (builder's technical choices within the ticket's ACs).
+1. **Subjects, not N calls.** The report (`subjects`) and each receipt check (`subjects`, the other side only) carry small summaries of every record the findings name, read in one query per table. Receipt fields are `approved ?? suggested` through the engine's own reader (`receiptFieldsOf`), so the view and the engine never disagree. A deleted record is simply absent; its finding stays. An accountant's subjects follow `accountantExpenseView` (only expenses with a receipt).
+2. **Document kind is read, not stored.** `kind`/R2 `role` come from the file name and the printed document number (receipt words win: an invoice-receipt is the payment's proof); unknown is null / `document`. No column, no reader change.
+3. **A chosen candidate stays inside books check.** `apply {expenseId}` accepts a SUGGESTED R5's stored candidate only, so Undo (the `unfile` step names the expense) and the audit row are unchanged; EXACT accepts only its own expense.
+4. **Approve files a pair in one transaction.** `fileWith` must name exactly the other documents of an open R2 with no target (no partial pair is ever APPLIED). A separate store method (`fileAsExpenseWithPair`) does approve, the filings and the finding's APPLIED mark in one transaction, locking the receipts in id order; the finding's inverse unfiles only the others, so the approve stays the person's own, undone as any approve (plan D7: the books check never approves).
+
+
+## ADR-432 Amendment 2: Sure Without a Vendor, and One Document Filed Onto Several Payments (MUT-1306, 2026-12-06)
+
+**Status:** Accepted (MUT-1306 and Basel's comment 15829; builder's technical choices within them). Overrides decision 3's "the same vendor" and plan D3's "blank vendor → SUGGESTED", and plan D4's "R1 … EXACT always".
+
+**Context.** On Basel's real books no finding was EXACT, so Fix all would do nothing. Each of profile A's four exact-amount R5 matches had one candidate, a printed date, the same currency and the same day, and no other receipt wanting it; what held them was the vendor. In three the vendor could not be compared (the receipt's read vendor blank, or the expense typed with none, so the score is unknown), in one the read vendor and the expense's vendor differ. Separately, R1 proposed deleting 8 of 9 filings of one statement PDF that Basel had filed on purpose onto each monthly payment it covers.
+
+**Decision.**
+1. **EXACT without a vendor.** Still always: one candidate in the window (any kind), a printed date, and no other receipt wanting that expense. Then either the existing path (vendor equal, amount equal or a recorded conversion leg or the notes' original amount), or, when there is no vendor to compare on one side or both: the amount equal in the same currency (`exact`, not `conversion` or `notes`), at most 1 day apart (`UNKNOWN_VENDOR_MAX_DAYS`), and no expense that already has its receipt carrying that amount and currency in the window (it may be a second photo of that receipt).
+2. **Kept as they were.** Two same-amount candidates are never EXACT; slips and FX never are; a vendor read on both sides that differs (score below 0.9) stays SUGGESTED; no printed date stays SUGGESTED; R6 and R7 are always SUGGESTED.
+3. **R1: one document proving several payments is not a copy.** Receipts of one hash that are all FILED, each onto a different expense or bill, raise nothing. In a group whose FILED receipts are on different targets, all of them are kept and only the To-review ones are copies (EXACT, as before). The same file twice on one expense is still a SUGGESTED copy; a FILED receipt with no expense or bill counts as not apart.
+4. `ENGINE_VERSION` 2. API 1.311.0-mut1306 (no shape change; the candidate's description says the new rule).
+
+**Consequences.** On the read-only rerun of 2026-12-06, profile A has 3 EXACT R5 (each checked by hand) and no R1; the other four profiles have no R5 candidates. Fixtures: `__fixtures__/exact-unknown-vendor.ts` (positive cases and the statement); the hostile set gains six unknown-vendor cases that must stay SUGGESTED, and its old same-day blank-vendor case moves to the positive fixtures (the hostile one is now two days apart).
+## ADR-449: A Shop's Order Email Is Read by That Shop's Rules, Only From Its Verified Domain; the Charged Total, the Email's Date (MUT-1074, epic MUT-1067)
+**Status:** Accepted (2026-12-06, Basel approved the brief `.claude/designs/mut-1074-shop-order-emails.md`). Extends ADR-390.
+1. Shop rules run on mail whose original sender domain is the shop's (`classify.shopOf`) and that passed the sender checks of ADR-390; the same words from another domain read nothing.
+2. Only a confirmation or payment email files. Shipping, delivery and cancellation mail of a known shop files nothing (`NOT_A_PURCHASE`, "File anyway"); a refund files with its amount empty.
+3. The total is what the shop states as charged or as the order total (eBay: item plus shipping, not the item price; Amazon: `Order Total`, order time, import fees may follow). A page with two different orders or two different totals reads nothing.
+4. The vendor is the shop's name from its table, never a line of the body; a marketplace's seller is not the vendor.
+5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
+6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
+
+
+## ADR-452: Receipts by Email Launch: The Website Block Follows the Door, "From Email" Is an Icon, Approvals Carry Their Source (MUT-1080, epic MUT-1067)
+**Status:** Accepted (2026-12-06, Basel's UI rule of that day). Extends ADR-390.
+1. The website's "Just forward." block shows only while `GET /v1/self-service` says `emailReceipts: true` (stage 3), like the Starter copy follows `starterPlan`. Shipping the website earlier advertises nothing, and stage 3 needs no web release for it. It carries only signed-off copy (the deck's `emailInFeatureLine`) and the address; the marketing slots stay drafts until a native-briefed author and Basel sign them.
+2. That something came by email is never a sentence of its own: an email icon (`EmailSourceMark`) whose hover, focus or tap reveals the words. Receipt cards (inside a link: a labelled image with a native tooltip), the review's From line and the first-approval toast (the toast says Filed). No toasts or banners are added for the launch.
+3. Analytics contract 2.40.0: `expense_recorded` gains `source` (email, upload), `edited` and `hours_to_approval` when filed from a receipt in review, for the dashboard (time to approval, edit rate by source). No address or date.
+4. Outcomes are a Cloud Monitoring log metric and dashboard in `email_receipts.tf`, created only while `email_receipts` is on.
+
+
+## ADR-450: The Original Email Is Served as a Text-Only PDF Drawn on the Server, Never as the .eml or HTML (MUT-1143, epic MUT-1067; refines ADR-390 D5)
+**Decision.** "Original email" on a receipt that came by email opens a PDF the server draws from the kept .eml: the original's subject, its sender and date when known, and its body flattened to text. Nothing in the message is fetched, followed or run (no remote image, link, script or style), so portal and phone only open a signed PDF URL and need no HTML sanitiser or sandbox. The PDF is cached beside the .eml (`org/{org}/inbound-emails/{id}.view.pdf`). The route is the receipt's own (`/v1/receipts/{id}/original-email`), with the receipt download's access; the email is read through a store method scoped to the profile (`keptOriginal`).
+**Why.** Rendering untrusted email HTML is the risky part (remote loads track the reader, scripts, CSS exfiltration); drawing text server-side removes the class. The cost: no images and no layout of the original; the signed .eml (the other option) stays off the table because it would hand the raw message to every client.
+**Revisit** when the WeasyPrint renderer (MUT-1074's sidecar) can draw the HTML offline with network off; the same route would serve it.
+
+## ADR-451: More Shops by the Same Tables; a Shop With No Real Sample Reads Nothing (MUT-1307, epic MUT-1067; extends ADR-449)
+**Status:** Accepted (2026-12-06, builder, technical).
+1. Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (`ecom.gov.il`) are shops with tables; AliExpress, Next and ASOS stay known sender domains with no table until a real email exists (their mail files as today).
+2. A table may state a default currency for a shop that sells in one; a marker beside the amount (before or after) wins.
+3. Microsoft's invoice mail carries an amount and no attachment, so it is read from the body; Kiwi's booking and refund mails carry a PDF, so the attachment path files them and no table exists.
+4. An order still awaiting payment is not a purchase (Basel, 2026-12-06): kind `awaiting_payment`, `NOT_A_PURCHASE`; the payment-confirmed email files. A table may state the order date (`date`), used instead of the email's date when the mail comes after the order (Alibaba).
+
+## ADR-453: The Israeli Backup Copy: Two Object-Locked Buckets in il-central-1, a Separate AWS Stack, Google Web Identity, age to Two Offline Keys (MUT-1211, epic MUT-566; implements ADR-433 decision 3)
+**Status:** Accepted (2026-12-06, epic-ops builder, technical; nothing applied). **Number:** the next after main's ADR-452; QA renumbers if another branch took it.
+1. **Two buckets, not one with per-object retention.** The weekly bucket's default retention is Object Lock governance 35 days (the lifecycle deletes at 36); the quarter bucket's is compliance 7 years. The job picks the bucket by date (days 1–7 of January, April, July, October) and tags every object `mtb3a-copy=quarter|weekly` in its S3 metadata. A bucket default applies to every PutObject, so the writer role needs **only `s3:PutObject`** (MUT-1211 AC2); per-object retention headers (the plan's `s3:PutObjectRetention`) and object tags (`s3:PutObjectTagging`) would each have added a permission. Overrides plan §6's single bucket.
+2. **The AWS side is its own Terraform stack** (`server/infrastructure/israel-backup`, like `frontdoor` and `sentry`), state in the same GCS bucket under `mutaba3a-israel-backup/<env>`. An AWS provider in the API stack must be configured on every plan even with nothing to create, so every release would need AWS credentials. The GCP side stays in the API stack (`israel_backup.tf`). Both behind `israel_backup_enabled = false`.
+3. **Google as IAM's built-in web identity provider** (`Federated: accounts.google.com`), no `aws_iam_openid_connect_provider`. The trust policy requires `sub` and `aud` (Google's `azp`) = the job's service-account unique id and `oaud` = the role's own ARN, which the job requests as the ID token's audience. The AWS CLI does the exchange from `AWS_WEB_IDENTITY_TOKEN_FILE`, refreshed before every upload.
+4. **One snapshot.** The job exports a REPEATABLE READ snapshot from a held session; `pg_dump --snapshot` and the manifest's per-table sums read it, so the drill's comparison is exact while production keeps writing.
+5. **Streams only.** Every object is `source | age -r … | aws s3 cp -`; the stored files are read through the GCS JSON API with the metadata server's token (curl, jq), not gcloud, which keeps the image small and a per-object call cheap. The manifest (counts, checksums, object names, sizes, GCS md5) is encrypted too and uploaded last: an export without it is unfinished.
+6. **The image is not built by deploy.sh.** `israel_backup_image_tag` is the operator's (DEPLOYMENT.md §6j): the job doesn't follow the API's commits, and a release shouldn't build an image nothing runs while the flag is off.
+7. **The drill compares with the manifest**, which is production's rows and checksums in the dump's own snapshot; comparing with live production would differ by every write since Sunday.
+**Open (Basel):** which company opens the AWS account (MUT-1174; Narabnd recommended); who holds the recovery key (`docs/operations/israel-backup-keys.md`).
+
+## ADR-454: The Privacy Policy's Israel Wording Is Staged Behind a One-Line Switch, Flipped by the Release Right Before the Cutover (MUT-1213, epic MUT-566; implements ADR-433 decisions 4 and 8)
+**Status:** Accepted for the build (2026-12-06); the wording itself waits for Basel's approval. Number taken as the next free one beside MUT-1211's; QA renumbers at merge if it clashes.
+1. The live policy must not change before the move (AC 2), and MUT-524's way (merge the text, release just before) leaves no guard if a web release goes out earlier. So the new "Where your records live" wording sits beside the live one (`landing.privacyPolicy.hostedAccountsIsrael`, `updatedIsrael`, en and ar), and `LIVE_HOSTING_PLACE` in `src/content/legal/hostingPlace.ts` picks which one the page shows. It stays `'europe'` until the web release that goes out right before the cutover flips it to `'israel'` and sets `updatedIsrael` to that release's date.
+2. `VITE_PRIVACY_HOSTING=israel` shows the staged text in a build without changing the constant. The QA web server sets it, so `web.legal.privacy-data-location` records the new text; unit tests cover both states.
+3. After the move and the 14-day wait (MUT-1214): delete the `europe` branch, the live `hostedAccounts` body and the env override, so no user-facing text names europe-west1.
+4. Basel's wording rule holds: text is drafted, never published, until he approves it.

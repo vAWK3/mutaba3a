@@ -347,18 +347,6 @@ with_db() {
     PGDATABASE="${BASH_REMATCH[3]}" PGOPTIONS='-c default_transaction_read_only=on' "$@"
 }
 
-# table_sums <file>: "table|rows|md5 of the rows' md5s, sorted" for every table in public.
-table_sums() {
-  local out="$1" tables query t
-  tables="$(db_sql -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")" || return 1
-  query=""
-  for t in ${tables}; do
-    query+="${query:+ UNION ALL }SELECT '${t}', count(*), coalesce(md5(string_agg(md5(x::text), '' ORDER BY md5(x::text))), '-') FROM \"${t}\" x"
-  done
-  [[ -n "${query}" ]] || die "no tables in the public schema"
-  db_sql -F '|' -c "${query} ORDER BY 1" >"${out}"
-}
-
 # writes_of <project> <url> <port> <var>: db_write_counters on that database.
 writes_of() {
   open_proxy "$(connection_of "$1")" "$3"
@@ -616,8 +604,8 @@ step_verify() {
   printf '+ psql (read-only, both): every table'"'"'s row count and checksum\n'
   if [[ "${DRY_RUN}" != 1 ]]; then
     # AM2: connecting as mutaba3a_api with the target's own password is the check that the reset took.
-    with_db "${to_url}" "${PORT_TO}" table_sums "${WORK}/to.sums" || die "could not read ${TO} as ${DB_USER} (is its password set? copy sets it)"
-    with_db "${from_url}" "${PORT_FROM}" table_sums "${WORK}/from.sums" || die "could not read ${FROM}"
+    with_db "${to_url}" "${PORT_TO}" db_table_sums "${WORK}/to.sums" || die "could not read ${TO} as ${DB_USER} (is its password set? copy sets it)"
+    with_db "${from_url}" "${PORT_FROM}" db_table_sums "${WORK}/from.sums" || die "could not read ${FROM}"
     if ! diff "${WORK}/from.sums" "${WORK}/to.sums" >"${WORK}/sums.diff"; then
       mismatch=1
       warn "tables differ (< ${FROM}, > ${TO}):"

@@ -486,6 +486,51 @@ test('The main owner invites a partner in Owners; the pending row and the seats 
   });
 });
 
+// MUT-704 (AC 2): the plan sets the owner seats: Solo has none to give, Business has room for two partners.
+test('Solo offers no partner invitation; Business invites two partners and not a third', { tag: '@portal.profiles.co-owner-seats' }, async ({ page, step }) => {
+  const solo: StubProfile = { ...office(OFFICE_A, 'Solo Studio'), ownerInvites: [], ownerLimit: 1 };
+  const business: StubProfile = { ...office(OFFICE_B, 'Business Office'), ownerInvites: [], ownerLimit: 3 };
+  const api = new FakeApi({ profiles: [solo, business] });
+  const owners = (name: string) => page.getByRole('dialog', { name }).getByRole('region', { name: 'Owners' });
+
+  await step('Open the Solo profile in Manage profiles: no Invite a partner, one seat of one', async () => {
+    await api.open(page, `/p/${OFFICE_B}/clients?editProfile=${OFFICE_A}`);
+    const section = owners('Solo Studio');
+    await expect(section.getByText('1 of 1 owners')).toBeVisible();
+    await expect(section.getByText('Only you own this profile.')).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
+  });
+
+  await step('Open the Business profile: Invite a partner is offered', async () => {
+    await page.goto(`/p/${OFFICE_B}/clients?editProfile=${OFFICE_B}`);
+    await expect(owners('Business Office').getByRole('button', { name: 'Invite a partner' })).toBeVisible();
+  });
+
+  await step('Invite the first partner, reem@studio.ps', async () => {
+    const section = owners('Business Office');
+    await section.getByRole('button', { name: 'Invite a partner' }).click();
+    await section.getByLabel("Partner's email").fill('reem@studio.ps');
+    await section.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText('Invitation sent to reem@studio.ps');
+    await expect(section.getByRole('button', { name: 'Invite a partner' })).toBeVisible();
+  });
+
+  await step('Invite the second partner, omar@studio.ps', async () => {
+    const section = owners('Business Office');
+    await section.getByRole('button', { name: 'Invite a partner' }).click();
+    await section.getByLabel("Partner's email").fill('omar@studio.ps');
+    await section.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(section.getByRole('listitem').filter({ hasText: 'omar@studio.ps' })).toContainText(/Pending · ends/);
+  });
+
+  await step('A third partner is not offered: "3 of 3 owners" replaces Invite a partner', async () => {
+    const section = owners('Business Office');
+    await expect(section.getByText('3 of 3 owners')).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Invite a partner' })).toHaveCount(0);
+    expect(api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_B}/owner-invites$`))).toHaveLength(2);
+  });
+});
+
 test('The main owner cancels a pending invitation and dismisses a declined one', { tag: '@portal.profiles.co-owner-invite-cancel' }, async ({ page, step }) => {
   const declined = { ...PENDING, id: 'f2222222-2222-4222-8222-222222222222', email: 'omar@studio.ps', state: 'declined' as const };
   const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [PENDING, declined] }, personal] });

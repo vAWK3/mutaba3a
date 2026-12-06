@@ -6047,6 +6047,31 @@ export class MemoryLedgerStore implements LedgerStore {
       r.version += 1;
       return { kind: 'filed', expense, receipt: { ...r } };
     },
+    fileAsExpenseWithPair: async (params, at) => {
+      // Every refusal is decided before anything is written (the memory store's stand-in for the one transaction).
+      const r = this.expReceipts.get(params.receiptId);
+      const refused = toReviewRefusal(r, params.organizationId);
+      if (refused || !r) return refused ?? { kind: 'not_found' };
+      const others: ExpenseReceiptRecord[] = [];
+      for (const id of [...params.fileWith.receiptIds].sort()) {
+        const other = this.expReceipts.get(id);
+        const otherRefused = toReviewRefusal(other, params.organizationId);
+        if (otherRefused || !other) return { kind: 'pair_refused', receiptId: id, reason: otherRefused?.kind ?? 'not_found' };
+        others.push(other);
+      }
+      if (1 + others.length > params.fileWith.maxReceipts) return { kind: 'pair_refused', receiptId: others[others.length - 1]!.id, reason: 'too_many_receipts' };
+      if ((await this.booksCheck.getFinding(params.organizationId, params.fileWith.findingId))?.status !== 'OPEN') return { kind: 'finding_stale' };
+      const filed = await this.expenseReceipts.fileAsExpense(params, at);
+      if (filed.kind !== 'filed') return filed;
+      for (const other of others) {
+        other.expenseId = filed.expense.id;
+        other.filingStatus = 'FILED';
+        other.version += 1;
+      }
+      const inverse = others.map((o) => ({ op: 'unfile' as const, receiptId: o.id, expenseId: filed.expense.id, version: o.version }));
+      await this.booksCheck.markApplied(params.fileWith.findingId, { at, userId: params.userId, inverse });
+      return { ...filed, others: others.map((o) => ({ ...o })) };
+    },
     fileOntoExpense: async (params) => {
       const r = this.expReceipts.get(params.receiptId);
       const refused = toReviewRefusal(r, params.organizationId);
@@ -6404,7 +6429,10 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1230 (ADR-445): the learned profile per person and when it was computed, with the job's batch pick. */
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
   /** MUT-1233: the monthly product-news issues. */
-  readonly productNews = new MemoryProductNews(() => this.people.values());
+  readonly productNews = new MemoryProductNews(
+    () => this.people.values(),
+    () => new Set([...this.accountantGrantMap.values()].flatMap((g) => (g.accountantUserId ? [g.accountantUserId] : [])).concat([...this.provisionApprovals].filter(([, a]) => a.enabled).map(([id]) => id))),
+  );
   readonly momentProfiles: MomentProfileRepository = {
     of: async (userId) => {
       const stored = this.momentProfileMap.get(userId);

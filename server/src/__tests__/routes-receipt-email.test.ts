@@ -264,6 +264,17 @@ describe('MUT-1072 adding and confirming', () => {
     expect(await h.store.receiptEmailSenders.listForUser(p.id)).toEqual([]);
   });
 
+  it('a Malafat-connected profile counts as Business: the address is added and the screen shows the Business cap', async () => {
+    const h = harness({ emailReceipts: ON });
+    const p = await signedIn(h, null);
+    await h.store.integrations.connect({ organizationId: p.organizationId, provider: 'MALAFAT', externalTenantId: 't-malafat-1', displayName: 'Firm', connectedByApiKeyId: null, at: h.clock.now } as Loose);
+    const res = await add(h, p.token, { email: 'rana@studio.ps', profileId: p.organizationId });
+    expect(res.status).toBe(201);
+    const shown = await view(h, p.token, `?profileId=${p.organizationId}`);
+    expect(shown.available).toBe(true);
+    expect(shown.month.cap).toBe(200);
+  });
+
   it('a profile that isn’t yours is 404, as if it didn’t exist', async () => {
     const h = harness({ emailReceipts: ON });
     const [p, other] = [await signedIn(h), await signedIn(h)];

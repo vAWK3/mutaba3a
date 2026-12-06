@@ -5631,6 +5631,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/repositories/__tests__/store-contract-security.ts` (memory + Postgres): first/new/known, atomic counting under 12 parallel calls, unseen/seen/mailed, incident dedupe and close, coverage, prune.
 - `server/infrastructure/terraform/tests/security_alerts.tftest.hcl`, `auth_log.tftest.hcl` (sink enabled).
 
+## MUT-1219 — books check subjects, a chosen candidate, approve with the pair (2026-12-06, run: memory + Postgres)
+- `books-check/__tests__/subjects.test.ts`: receipt subject (`approved ?? suggested`, malformed → null, preview), document kind (12 file names / numbers in en/he/ar), expense subject (posted by bill, has receipt), ids once, roles, one batched store read.
+- `store-contract-books-check.ts` (memory + Postgres): `subjects` (profile-scoped, deleted absent, columns, accountant narrowing), 500 + 500 rows < 300 ms (AC4), `fileAsExpenseWithPair` (filed + APPLIED + inverse; too many / other already filed / finding not OPEN write nothing; the approved receipt's own refusals first).
+- `routes-books-check.test.ts`: report subjects and a deleted expense (AC1–3), counts access carries none, receipt checks in detail and library with roles (R1, R2, R5), apply with a picked candidate + Undo + 422 + idempotency over the body (AC8), approve with `fileWith` + Undo (AC10), NOT_IN_PAIR, STALE (nothing written), PLAN_REQUIRED, off. `routes-books-check-accountant.test.ts`: an accountant's subjects hold only expenses with a receipt.
+
 ## MUT-1094 — books check apply, Fix all, Undo (2026-12-03, run: memory + Postgres)
 - `server/src/books-check/__tests__/apply.test.ts`: the synthetic batch seeded into a store; Fix all (2 R1, 1 R2, 17 R5, nothing approved), Undo back to the same books; an edit after the check skips exactly that item (STALE); an edit after the fix leaves exactly that item not undone; UNDO_EXPIRED after 30 days; the prune keeps files inside the window, removes them after, and a purged copy can't come back; one finding: apply, re-apply STALE, Undo, dismiss holds on the next run; R6 delete-extra apply and Undo; OPEN_EXPENSE has no fix.
 - `store-contract-books-check.ts` (memory + Postgres): versioned delete/restore/unfile of receipts, delete/restore of an extra expense with its receipts relinked, applied findings' undo steps, Fix all rows, dismissal upserts.
@@ -5640,6 +5645,10 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `server/src/books-check/__tests__/batch.test.ts` (through the real reader): a batch of 3 with a failed read (one run after the last read; redelivered job runs nothing), a batch of 2 (never), two reads ending together (one run), an AI read pending (holds the batch; its end starts the run), the 30-minute give-up (the sweep fails the read and starts the run once), receipts with no batch, a dead queue (checked at once).
 - `store-contract-books-check.ts`: batch receipts and pending reads, a batch run beside a running one, settled batches without a run, findings of a run after a later run staled them.
 - `routes-books-check.test.ts`: `GET /v1/books-check/batches/{id}` (reading → done, 404), the job's OIDC, redelivery, 404 while off.
+
+## MUT-1306 — books check: sure without a vendor; one document on several payments (2026-12-06, run: unit + routes)
+- `server/src/books-check/__tests__/engine.test.ts`: four positive unknown-vendor cases (blank read vendor, expense without vendor, next day, day before) EXACT alone and together; a second receipt wanting the expense → nothing EXACT; six hostile unknown-vendor cases stay SUGGESTED (two same-amount candidates, a filed twin, a notes match, an exact + slip pair, no printed date, a differing vendor); the whole hostile set has no EXACT. R1: one file on three expenses → none; twice on one expense → SUGGESTED; plus a To-review copy → EXACT deleting only it; a bill and an expense → none.
+- Real-data check: `books-check-bench.ts run` on the 2026-12-06b pulls (outside the repo).
 
 ## MUT-1060 — books check: engine, rules, stored report (2026-12-03, run: memory + Postgres)
 - `server/src/books-check/__tests__/engine.test.ts`: the synthetic نال batch (19/19 expenses found: 17 EXACT R5 via notes and a recorded conversion, the 153.03 slip SUGGESTED, the invoice + receipt pair as one EXACT R2; 2 R1 copies; 1 R3; nothing else), determinism under shuffled input, the hostile set (two same-day receipts, a 1% slip, FX-only, blank vendor, bill-posted, two candidates, dismissed then edited: no EXACT), rule cases R1/R2/R4/R6/R7, 5,000 expenses + 500 receipts under 3 s.
@@ -5768,3 +5777,49 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - Server: `moments/__tests__/invite-accountant.test.ts` (catalog entry; every eligibility condition: 20 entries, owned Business only, a live grant, the 7-day rule, the last-5-days and first-10-days windows, the download window); `__tests__/routes-moments-invite-accountant.test.ts` (through `moments/next` and `moments/events` over the memory store: offered at a period end with the profile in its payload, not with 19 entries, mid-period, a shared profile, the personal profile, first 7 days, after-download window; Not now hidden until the next period, stop ends it and period-status keeps `lastAnswer`, three offers ever, ignored spends one).
 - Portal: `moments/__tests__/inviteOffer.test.tsx` (the card and the idle notice, plain title without a period, Arabic and the RTL art, the three answers and their ledger rows with the profile, ✕), `portalMoments.test.ts` (renderable places, never a candidate), `pages/sharing/__tests__/SharingPage.test.tsx` (the quiet row: after stop only, one row, gone once invited, not on a failed read).
 - QA (spec written, not run): `portal.accountant-invite.invite-offer`. Not re-recorded, by analysis: `portal.home.moment-slot` (shared body moved to `TipFrame`, markup and classes unchanged; `tipCard.test.tsx` green) is the one to re-record if QA wants the card checked again; `moment-fewer-like-this` and `moment-tips-off` run the same body and the unchanged tip path.
+
+## Receipts by email: Malafat as Business, signature never the receipt (2026-12-06, run: memory store)
+- `usage/__tests__/pure.test.ts`: Malafat's `EMAIL_RECEIPTS` cap and hard cap equal Business's; its other meters stay null; `none` and `freelancer` stay null.
+- `__tests__/routes-receipt-email.test.ts`: a Malafat-connected profile with no plan adds a sender (201) and the screen shows `available` and cap 200.
+- `__tests__/routes-receipt-email-inbound.test.ts`: a verified sender on a Malafat-connected profile (payer's plan lapsed) files the forward, no no-plan notice.
+- `email/inbound/__tests__/parse.test.ts`: a 129 KB cid signature beside a real PDF is skipped; the same under a 500-character body is skipped (body becomes the receipt); under a short note it is kept; an image attached as a file beside a long body is kept.
+- Not covered: Postgres path for the Malafat plan (the logic is shared code); QA recording (see changelog).
+
+## MUT-1304 — the account email as a sender at intake (2026-12-06, run: memory store)
+- `routes-receipt-email-inbound.test.ts`: a forward from the sign-in email files with no sender row beforehand and leaves one `isAccountEmail` VERIFIED row; an unverified email, a person without the door (stage 2, no grant) and an address that is nobody's sign-in email stay unknown with nothing created; another account's verified sender for the address still wins.
+- Existing `routes-receipt-email.test.ts` (the screen's account-email cases) still pass through the shared helper.
+
+## MUT-1062 — Books check on the portal (2026-12-06, run: memory store, jsdom, release-qa on the stubbed portal)
+- `data/__tests__/booksCheckRules.test.ts`: grouping, row wording per rule, Fix all counts, MUT-1306 (no exact finding), page state, buckets, banner silence.
+- `pages/__tests__/BooksCheck.test.tsx`: tab and route (switch off, submitter, 404), report, apply with an Idempotency-Key and Undo, picked candidate, 409 CHANGED and NOT_OPEN, Fix all and a partial Undo, dismiss and Restore, every state, the free-plan teaser, the batch banner, Home's count.
+- Server: `apply.test.ts` (Restore at once and through a new check, CHANGED vs NOT_OPEN), `routes-books-check.test.ts` (dismissed and restore over HTTP), `route-security.test.ts`.
+- Recorded flows: `portal.books-check.{report,changed-since,teaser,empty,role}`.
+## MUT-1074 — shop order emails (2026-12-06)
+`email/inbound/__tests__/shop-orders.test.ts`: classifier on real Amazon and eBay mail; Amazon and eBay readers (total, currency, vendor, order number, date, hashed order ref); spoofed domain, missing total, two totals, refund. `routes-receipt-email-inbound.test.ts`: eBay confirmation files once, eBay shipped files nothing, Amazon confirmation files. Fixtures are anonymised real mail. Plan: `.claude/designs/mut-1074-shop-order-emails-tests.md`.
+
+
+## MUT-1143 / MUT-1144 — original email viewer, receipts address in the welcome and upgrade mails (2026-12-06)
+- `email/inbound/__tests__/original-view.test.ts`: an HTML body becomes text (no tag, script, style, link target or remote image survives), a forward keeps the original sender and date, an enclosed message/rfc822 shows its own body, a PDF is drawn (Arabic included).
+- `routes-receipt-email-inbound.test.ts` (MUT-1143): the owner gets a signed PDF URL, drawn once and cached; another person 404 and signed-out 401; an uploaded receipt 404; the .eml gone 404; EMAIL_RECEIPTS off 404.
+- `email/__tests__/receipts-address-mail.test.ts`: which change calls for which mail (trial, first purchase, applied upgrade; not a plain change, downgrade, reconcile, lapsed status, other tier); sent once with the payer's language and a stable key; nothing while off; both templates in ar/en/he with the address as ltr text and the D3 band with its dark `<picture>` source. Existing template and look tests cover the four band PNGs (RGBA, under 40 KB, transparent corners).
+- Flutter `receipts_tab_test.dart` (MUT-1143): one icon on an emailed receipt (tooltip is the words, words not on screen), tap opens the PDF, Back returns; none on an upload; gone message; Arabic.
+- QA: `portal.email-receipts.original-email`. Phone flow not recorded (see handoff).
+- Not covered: Postgres path of `keptOriginal` (a one-line `findFirst`), a real browser's PDF in the iframe.
+
+## MUT-1080 (2026-12-06)
+ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approvalFacts, privacy section test, analytics 2.40.0 pin, terraform outcome_chart run; QA web.landing.just-forward, web.legal.privacy-receipts-by-email.
+
+## MUT-1307 — more shop order emails (2026-12-06)
+`email/inbound/__tests__/shop-orders-more.test.ts`: per shop (Decathlon, Microsoft, Apple, Trezor, government payments) classification, vendor, total, currency, order number, email date, dedupe hash, spoofed domain, missing and conflicting totals, a shipping or cancellation fixture that files nothing, refund keeps no amount; unknown shops and shops with no sample read nothing.
+
+
+## MUT-1211 — the Israeli backup (2026-12-06)
+- `server/infrastructure/terraform/tests/israel_backup.tftest.hcl`: off creates nothing; on, the job and its trigger are in `var.region`, Sundays 03:00 Asia/Jerusalem, the image, Cloud SQL, its exact environment (no AWS key), read-only on the stored files, two alerts; preconditions refuse fewer than two recipients and no `alert_email`; the variable refuses an age private key. `region_me_west1.tftest.hcl` now includes the job, its trigger and the invoker binding.
+- `server/infrastructure/israel-backup/tests/israel_backup.tftest.hcl` (AWS mocked): off creates nothing; both buckets il-central-1, versioned, Object Lock (quarter compliance 7 years, weekly 35 days), lifecycle 36 days / 7 years, public access blocked; the role's policy is one statement, `s3:PutObject` on the buckets' objects; trust is web identity from `accounts.google.com` for the service account's unique id with the role ARN as audience. CI runs it in the terraform matrix.
+- `server/src/scripts/__tests__/israel-backup.test.ts` (fakes for curl, psql, pg_dump, age, aws): every uploaded object age-encrypted to both recipients, the manifest last; pg_dump reads the snapshot the sums used; Google ID token for the role, no access key, il-central-1; quarter dates → quarter bucket and tag; a failed upload, dump or object read exits non-zero with no manifest; the temp dir empty after success and failure and never holding plaintext during uploads; refuses an AWS key and a non-age recipient.
+- `server/src/scripts/__tests__/israel-backup-restore-drill.test.ts`: usage without the identity; dry run calls nothing and creates in me-west1; picks the latest finished export across both buckets (or `--date`); decrypted restore streamed into pg_restore; tables and a sample of objects compared with the manifest; a differing table or a missing object fails and still deletes the scratch instance; nothing left in the temp dir; refuses a world-readable identity.
+- Not covered: a real run against AWS and Cloud SQL (Basel's §6j steps 6–7; the drill output goes on MUT-1211), the image build.
+## Privacy policy hosting place (MUT-1213, 2026-12-06)
+- `src/pages/landing/__tests__/PrivacyPolicyPage.test.tsx`: live text names europe-west1 and the 6 December date; staged text (`VITE_PRIVACY_HOSTING=israel`) names me-west1, the weekly AWS il-central-1 copy and the EU receipt AI that keeps nothing, never europe-west1, en and ar.
+- `src/content/legal/__tests__/hostingPlace.test.ts`: the live switch is `europe`; only the exact override `israel` stages the text.
+- Release-QA `web.legal.privacy-data-location`, passed on the QA web build (15/15 of `legal.spec.ts`).
