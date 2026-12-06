@@ -62,7 +62,11 @@ describe('dates', () => {
   });
 
   it('MUT-1297: formats an instant with its time in the viewer zone; nothing for nothing', () => {
-    expect(formatInstantTime('2026-10-10T22:30:00Z', 'en')).toMatch(/^Oct 11, 2026,? (at )?1:30\sAM$/);
+    expect(formatInstantTime('2026-10-10T22:30:00Z', 'en')).toMatch(/^Oct 11, 2026,? (at )?01:30$/);
+    // Always 24-hour (Basel, 2026-11-28): an evening time, no am/pm period in any language.
+    expect(formatInstantTime('2026-10-10T17:40:00Z', 'en')).toMatch(/20:40$/);
+    expect(formatInstantTime('2026-10-10T17:40:00Z', 'ar')).toMatch(/20:40/);
+    expect(formatInstantTime('2026-10-10T17:40:00Z', 'ar')).not.toMatch(/[صم]$/);
     expect(formatInstantTime(null, 'en')).toBe('—');
     expect(formatInstantTime('2026-10-10T22:30:00Z', 'ar')).not.toMatch(/[٠-٩]/);
   });
