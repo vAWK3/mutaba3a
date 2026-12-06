@@ -66,7 +66,7 @@ features:
       - '"Who else handles your data" names Sentry, hosted in the EU'
       - The Arabic page says the same, right to left
   - id: privacy-ai-reading
-    title: The privacy policy says receipts are read by our own software by default, AI reading is off by default, and only if the person turns it on and agrees are receipts and invoices also read by Anthropic, in whatever region it uses (MUT-1008, ADR-371, MUT-1319, ADR-459)
+    title: The privacy policy says receipts are read by our own software by default, AI reading is off by default, and only if the person turns it on and agrees are receipts and invoices also read by Anthropic, in whatever region it uses (MUT-1008, ADR-371, MUT-1319, ADR-464)
     tickets: [MUT-1319]
     tier: secondary
     paths:

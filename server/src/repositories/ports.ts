@@ -5923,7 +5923,7 @@ export interface ExpenseCategoryRepository {
 export type ReceiptFilingStatus = 'TO_REVIEW' | 'FILED';
 
 /** Firm-books brief §6.1: one field a device's reader suggests, with where it came from and how sure it is. */
-/** MUT-1009: `ai`, a field the AI fallback read (Claude, for an opted-in person; ADR-459). */
+/** MUT-1009: `ai`, a field the AI fallback read (Claude, for an opted-in person; ADR-464). */
 /** MUT-1078: `fingerprint` is a field filled from the profile's last approved receipt of the same sender and layout. */
 export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'fingerprint' | 'rules';
 export interface SuggestedField<T> {

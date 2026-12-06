@@ -7,7 +7,7 @@ import { FakeReceiptAiModel } from '../fake-model.js';
 import { VertexClaudeModel } from '../vertex-claude.js';
 
 /**
- * MUT-1319 (ADR-459): receipt AI on Anthropic's own API. No network: a stand-in client takes the place of the SDK, and
+ * MUT-1319 (ADR-464): receipt AI on Anthropic's own API. No network: a stand-in client takes the place of the SDK, and
  * the SDK's constructor is only checked for the options it gets.
  */
 const CATEGORY = '5b3f6c1e-2a4d-4e8f-9a1b-0c2d3e4f5a6b';

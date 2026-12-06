@@ -24,7 +24,7 @@ describe('the consent catalog', () => {
       reask: { accepted: 'never', declinedOlderVersion: 'never' },
     });
     // MUT-1253: the AI reading agreement, person scope, plain points rather than the two lists, no art. MUT-1319
-    // (ADR-459): v2 names Anthropic and its regions instead of Google Cloud in the EU; a yes under v1 no longer counts.
+    // (ADR-464): v2 names Anthropic and its regions instead of Google Cloud in the EU; a yes under v1 no longer counts.
     expect(consentEntry('receipt_ai')).toEqual({
       id: 'receipt_ai',
       version: 2,

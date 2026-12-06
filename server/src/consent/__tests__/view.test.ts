@@ -95,7 +95,7 @@ describe('acceptedCurrent (MUT-1253)', () => {
   });
 
   it('a yes under an older version is not enough once the agreement changes', () => {
-    // MUT-1319 (ADR-459): a yes to v1 (Google Cloud's AI in the EU) doesn't count for v2 (Anthropic, its regions).
+    // MUT-1319 (ADR-464): a yes to v1 (Google Cloud's AI in the EU) doesn't count for v2 (Anthropic, its regions).
     expect(acceptedCurrent([yes(1)], 'receipt_ai')).toBe(false);
     expect(acceptedCurrent([yes(2)], 'receipt_ai', bumped)).toBe(false);
     expect(acceptedCurrent([yes(3)], 'receipt_ai', bumped)).toBe(true);

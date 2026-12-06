@@ -932,7 +932,7 @@ describe('loadConfig — the receipt AI fallback (MUT-1014)', () => {
   });
 });
 
-describe('loadConfig — receipt AI on Anthropic\'s own API (MUT-1319, ADR-459)', () => {
+describe('loadConfig — receipt AI on Anthropic\'s own API (MUT-1319, ADR-464)', () => {
   const queue = 'projects/p/locations/me-west1/queues/receipt-reads';
   const ocr = { SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790' };
   const key = 'sk-ant-api03-ZZSECRETKEYZZ';

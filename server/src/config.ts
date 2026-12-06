@@ -353,7 +353,7 @@ const envSchema = z.object({
    */
   RECEIPT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1319 (ADR-459): who runs the model. `anthropic` (the default): Anthropic's own API, in whatever region Anthropic
+   * MUT-1319 (ADR-464): who runs the model. `anthropic` (the default): Anthropic's own API, in whatever region Anthropic
    * uses, with RECEIPT_AI_ANTHROPIC_API_KEY. `vertex`: Claude on Vertex AI in the EU (MUT-1014), with VERTEX_PROJECT.
    */
   RECEIPT_AI_PROVIDER: z.enum(['anthropic', 'vertex']).default('anthropic'),
@@ -866,7 +866,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.INVOICE_INBOX && !config.SERVER_OCR) refuse('INVOICE_INBOX', 'the inbox reads invoices on the OCR service: turn SERVER_OCR on');
   // MUT-1297: copies become inbox items.
   if (config.INVOICE_COPIES && !config.INVOICE_INBOX) refuse('INVOICE_COPIES', 'copies become invoice-inbox items: turn INVOICE_INBOX on');
-  // MUT-1014: the receipt AI fallback runs inside the receipt reads. MUT-1319 (ADR-459): it calls Anthropic's own API
+  // MUT-1014: the receipt AI fallback runs inside the receipt reads. MUT-1319 (ADR-464): it calls Anthropic's own API
   // with its key (the default), or Vertex AI in the EU with the project.
   const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
   const callsModel = config.RECEIPT_AI && !config.RECEIPT_AI_FAKE;

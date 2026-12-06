@@ -436,7 +436,7 @@ variable "receipt_ai_enabled" {
 }
 
 variable "receipt_ai_provider" {
-  description = "MUT-1319 (ADR-459): who runs receipt AI. anthropic (default): Anthropic's own API, in whatever region Anthropic uses, with the key from Secret Manager (mutaba3a-api-anthropic-api-key, created empty whatever receipt_ai_enabled says; add the version before turning receipt AI on). vertex: Claude on Vertex AI in the eu multi-region (MUT-1014), with roles/aiplatform.user for the API's service account."
+  description = "MUT-1319 (ADR-464): who runs receipt AI. anthropic (default): Anthropic's own API, in whatever region Anthropic uses, with the key from Secret Manager (mutaba3a-api-anthropic-api-key, created empty whatever receipt_ai_enabled says; add the version before turning receipt AI on). vertex: Claude on Vertex AI in the eu multi-region (MUT-1014), with roles/aiplatform.user for the API's service account."
   type        = string
   default     = "anthropic"
 

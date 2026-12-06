@@ -2,7 +2,7 @@
 # once both server_ocr_enabled and receipt_ai_enabled, so the API otherwise gets RECEIPT_AI=false. Which person's
 # receipts may go is decided in the API (opt-in agreement, paid plan, monthly cap), never here.
 #
-# MUT-1319 (ADR-459, Basel 2026-12-06): receipt_ai_provider picks who runs the model.
+# MUT-1319 (ADR-464, Basel 2026-12-06): receipt_ai_provider picks who runs the model.
 #   anthropic (default): the API's job route ──► Anthropic's own API, in whatever region Anthropic uses, with the key
 #     in Secret Manager (mutaba3a-api-anthropic-api-key, created empty: Basel adds the version, before-release.md).
 #   vertex: the API's job route ──► Vertex AI (eu), as the API's service account (roles/aiplatform.user).

@@ -7,7 +7,7 @@ export type { MessagesClient } from './claude-messages.js';
 /**
  * MUT-1009 (ADR-371): Claude on Vertex AI, `RECEIPT_AI_PROVIDER=vertex`, in the `eu` multi-region (config refuses any
  * other location in production and staging). The API's runtime service account authenticates (`roles/aiplatform.user`,
- * MUT-1014); no key. MUT-1319 (ADR-459): no longer the default provider; the request itself is claude-messages.ts.
+ * MUT-1014); no key. MUT-1319 (ADR-464): no longer the default provider; the request itself is claude-messages.ts.
  */
 
 export interface VertexClaudeOptions {

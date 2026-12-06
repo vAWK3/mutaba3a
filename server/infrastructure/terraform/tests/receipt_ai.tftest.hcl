@@ -1,5 +1,5 @@
 # MUT-1014 (epic MUT-1006): the API may call Claude (receipt_ai.tf). Off: no API enabled, no role, and the API gets
-# RECEIPT_AI=false. MUT-1319 (ADR-459): on the anthropic provider (the default), the key's secret (no version: Basel adds
+# RECEIPT_AI=false. MUT-1319 (ADR-464): on the anthropic provider (the default), the key's secret (no version: Basel adds
 # it) and the API's read access to it, and the key as a secret env; on vertex, aiplatform.googleapis.com, one role for the
 # API's service account, and the Vertex env names config.ts reads. The receipt-ocr egress lock is untouched
 # (receipt_ocr.tftest.hcl keeps asserting it). Providers are mocked:
@@ -77,7 +77,7 @@ run "provider_defaults_to_anthropic" {
 
   assert {
     condition     = var.receipt_ai_provider == "anthropic"
-    error_message = "MUT-1319 (ADR-459): receipt AI runs on Anthropic's own API by default."
+    error_message = "MUT-1319 (ADR-464): receipt AI runs on Anthropic's own API by default."
   }
 }
 

@@ -264,7 +264,7 @@ const invoiceInbox =
         forAll: config.INVOICE_INBOX_FOR_ALL,
       }
     : null;
-// MUT-1009 / MUT-1319 (ADR-459): Claude on Anthropic's own API (the default) or on Vertex AI, or QA's fake.
+// MUT-1009 / MUT-1319 (ADR-464): Claude on Anthropic's own API (the default) or on Vertex AI, or QA's fake.
 const receiptAiModel = receiptAiModelFrom(config);
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;

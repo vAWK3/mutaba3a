@@ -5841,7 +5841,7 @@ Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 - Release-QA (written, `release-qa lint` clean, not recorded): `portal.invoicing.issues-elsewhere-on`, `-no-offer`, `-off`; `portal.invoices.issues-elsewhere-first-tab`; `portal-selfservice.signup-path.signup-issues-elsewhere` (live local API with this migration).
 - Not covered: the phone part (not built); `test:db` beyond `store-prisma-profiles` was run against the epic QA DB only.
 
-## MUT-1319 — receipt AI on Anthropic's own API (2026-12-06, ADR-459)
+## MUT-1319 — receipt AI on Anthropic's own API (2026-12-06, ADR-464)
 - `server/src/receipts/ai/__tests__/anthropic-claude.test.ts`: the Haiku request (forced tool, thinking off, 600 tokens, image then instructions); the Sonnet 5.5 escalation (`between_tools`, `auto` with one call, no `disabled`); the text-only category pick; refusal / text answer → null, a non-object tool input → `invalid`; SDK errors (401 quoting the key, 429, 529, timeout) → fixed codes with no key, no receipt text, no cause; the SDK client built with the key, 20 s and one retry, the key unreadable on the model (SDK mocked); `toolCallFields` per model id; `receiptAiModelFrom` both ways, off, and the fake winning. No network anywhere.
 - `server/src/receipts/ai/__tests__/vertex-claude.test.ts`: unchanged, green over the shared `ClaudeMessagesModel`.
 - `server/src/__tests__/config.test.ts` "receipt AI on Anthropic's own API": provider default and enum; no key → refused start with the named message; a malformed key refused without quoting it; with the key no Vertex project or EU rule; vertex unchanged; off and fake need no key.

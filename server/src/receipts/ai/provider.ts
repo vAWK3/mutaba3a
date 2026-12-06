@@ -16,7 +16,7 @@ export interface ReceiptAiProviderConfig {
 }
 
 /**
- * MUT-1319 (ADR-459): the receipt AI model for this deploy. Off: none. QA's fake (RECEIPT_AI_FAKE, refused on production
+ * MUT-1319 (ADR-464): the receipt AI model for this deploy. Off: none. QA's fake (RECEIPT_AI_FAKE, refused on production
  * and staging) wins over either provider. Otherwise Anthropic's own API (the default) or Claude on Vertex AI.
  */
 export function receiptAiModelFrom(config: ReceiptAiProviderConfig): ReceiptAiModel | null {

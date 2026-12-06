@@ -4,7 +4,7 @@ import { AI_CATEGORY_SYSTEM_PROMPT, AI_SYSTEM_PROMPT, categoryUserContent, userC
 import { parsePickCategory, parseRecordReceipt, PICK_CATEGORY_INPUT_SCHEMA, PICK_CATEGORY_TOOL, RECORD_RECEIPT_INPUT_SCHEMA, RECORD_RECEIPT_TOOL, type AiRead } from './schema.js';
 
 /**
- * MUT-1009 / MUT-1319 (ADR-459): the one Claude Messages call behind both providers. Vertex AI (vertex-claude.ts) and
+ * MUT-1009 / MUT-1319 (ADR-464): the one Claude Messages call behind both providers. Vertex AI (vertex-claude.ts) and
  * Anthropic's own API (anthropic-claude.ts) differ only in the client they build; the request, the Haiku-first and
  * Sonnet-escalation tiers, the answer's parsing and the error scrubbing are here. At most 600 output tokens, 20 s per
  * call and one retry on 429 or 5xx (the SDK's own retry), and a single tool, so the answer is structured. Every failure
