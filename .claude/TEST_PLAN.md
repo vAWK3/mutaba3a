@@ -5852,3 +5852,9 @@ Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 - Portal: `UniformFileSend.test.tsx` (nothing unless connected and owner, send, refresh to Approved, Rejected reason, one sentence per refusal, retry, Hebrew), `UniformFileExport.test.tsx` wrapped for the query client.
 - QA: `portal.invoicing.uniform-file-send`, `portal.invoicing.uniform-file-send-refused`.
 - Manual, once: a real sandbox send with test user 199999996 (a PDF pair of 1 MB or less), recorded in the changelog.
+
+## MUT-1329 / MUT-1330 — receipt card menu and Download (2026-12-06)
+| Layer | Where | What it guards |
+|---|---|---|
+| Portal pages | `pages/__tests__/Receipts.test.tsx` | Download asks for an attachment URL only when pressed and saves under the filename; a failure toasts and the button is ready again |
+| QA (Playwright) | `qa/specs/portal/receipts.spec.ts` `@portal.receipts.menu-whole`, `@portal.receipts.download` | every menu item hit-tests whole (en desktop, ar 375px), thumbnail corners rounded, no sideways scroll; Download saves `invoice-1182.pdf` and the page stays |

@@ -1486,7 +1486,10 @@
         "fit": "התאמה למסך",
         "actual": "גודל אמיתי",
         "openFull": "פתיחה בגודל מלא",
-        "pdfTitle": "הקבלה {name} (PDF)"
+        "pdfTitle": "הקבלה {name} (PDF)",
+        "download": "הורדה",
+        "preparing": "מכינים…",
+        "downloadFailed": "לא ניתן להכין את ההורדה. נסו שוב."
       },
       "moreActions": "פעולות נוספות עבור {name}",
       "move": {

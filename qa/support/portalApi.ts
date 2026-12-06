@@ -1788,13 +1788,14 @@ export class FakeApi {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, GET', 'Access-Control-Allow-Headers': '*' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (request.method() === 'PUT') return route.fulfill({ status: 200, headers: cors, body: '' });
-    // MUT-260 (A8): a library receipt's original, by its type, served the way its signed URL asked (inline or attachment).
+    // MUT-260 (A8): a library receipt's original, by its type, served the way its signed URL asked (inline or attachment),
+    // under its own name as the real signed URL's response-content-disposition does (MUT-1330).
     const url = new URL(request.url());
     if (url.pathname.includes('/library/')) {
       const mime = url.searchParams.get('mime') ?? 'application/pdf';
       const disposition = url.searchParams.get('disposition') === 'inline' ? 'inline' : 'attachment';
       const body = mime === 'image/png' ? PNG_1PX : mime === 'image/jpeg' ? JPEG_1PX : Buffer.from('%PDF-1.4 qa');
-      return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': mime, 'Content-Disposition': `${disposition}; filename="receipt"` }, body });
+      return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': mime, 'Content-Disposition': `${disposition}; filename="${url.searchParams.get('name') ?? 'receipt'}"` }, body });
     }
     return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="file.pdf"' }, body: '%PDF-1.4 qa' });
   }
@@ -2262,7 +2263,7 @@ export class FakeApi {
     if (e.method === 'GET' && sub === 'download') {
       if (found.status !== 'READY') return json({ error: { code: 'VALIDATION_FAILED', message: 'Not ready', details: { reason: 'ATTACHMENT_NOT_READY' } } }, 422);
       const disposition = q('disposition') === 'inline' ? 'inline' : 'attachment';
-      return json({ url: `${STORAGE}/library/${found.id}?mime=${encodeURIComponent(found.mimeType)}&disposition=${disposition}`, expiresAt: '2099-01-01T00:00:00Z', filename: found.filename, mimeType: found.mimeType });
+      return json({ url: `${STORAGE}/library/${found.id}?mime=${encodeURIComponent(found.mimeType)}&disposition=${disposition}&name=${encodeURIComponent(found.filename)}`, expiresAt: '2099-01-01T00:00:00Z', filename: found.filename, mimeType: found.mimeType });
     }
     if (e.method === 'POST' && sub === 'approve') {
       if (found.filingStatus === 'FILED') return json({ error: { code: 'CONFLICT', message: 'Already filed', details: { reason: 'RECEIPT_ALREADY_FILED', expenseId: found.expenseId } } }, 409);

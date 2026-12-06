@@ -1447,7 +1447,10 @@
         "fit": "Fit to screen",
         "actual": "Actual size",
         "openFull": "Open full size",
-        "pdfTitle": "Receipt {name} (PDF)"
+        "pdfTitle": "Receipt {name} (PDF)",
+        "download": "Download",
+        "preparing": "Preparing…",
+        "downloadFailed": "Couldn't prepare the download. Try again."
       },
       "moreActions": "More actions for {name}",
       "move": {
