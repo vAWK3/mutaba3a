@@ -1239,8 +1239,8 @@ test('In Arabic at phone width, Select enters selection and the bar downloads', 
   });
 
   await step('AC1, AC3: a tap on a card picks it (it does not open); the bar says how many in Arabic, and fits the screen', async () => {
-    await page.getByRole('link', { name: 'Open r001.jpg' }).click();
-    await page.getByRole('link', { name: 'Open r002.jpg' }).click();
+    await page.getByRole('link', { name: /r001\.jpg/ }).click();
+    await page.getByRole('link', { name: /r002\.jpg/ }).click();
     await expect(page).toHaveURL(/expenses\/receipts(\?|$)/);
     const arBar = page.getByRole('region', { name: 'الإيصالات المحدّدة' });
     await expect(arBar.getByRole('status')).toHaveText('إيصالان محدّدان');

@@ -2876,7 +2876,7 @@ export class FakeApi {
   private periodDownloadAnswer(e: Logged, id: string | undefined, q: (key: string) => string | undefined) {
     // MUT-1333: the receipts library's zip is a ticket of its own on the same stream.
     if (e.method === 'POST' && id === 'stream') {
-      const zipTicket = new URLSearchParams(String(e.body ?? '')).get('ticket') ?? '';
+      const zipTicket = new URLSearchParams(e.raw?.toString() ?? '').get('ticket') ?? '';
       if (zipTicket.startsWith('qa-zip-')) return this.zipStreamAnswer(zipTicket);
     }
     if (!this.periodDownloads) return notFound();
