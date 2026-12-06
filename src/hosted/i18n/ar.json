@@ -2916,6 +2916,11 @@
           "label": "وصول المحاسب",
           "sub": "يمكنه دعوة محاسب وإنشاء روابط مشاركة.",
           "confirmOff": "لن يستطيع {email} دعوة محاسبين أو إنشاء روابط جديدة."
+        },
+        "invoice_inbox": {
+          "label": "صندوق الفواتير",
+          "sub": "يمكنه تسجيل فواتير أصدرها في نظام آخر كدخل.",
+          "confirmOff": "لن يستطيع {email} إضافة فواتير من نظام آخر."
         }
       },
       "firms": {
@@ -6682,6 +6687,263 @@
       "sales": "المبيعات",
       "purchases": "المشتريات",
       "noVatTab": "دون ضريبة مسجّلة"
+    },
+    "invoices": {
+      "tabs": {
+        "label": "أقسام الدخل",
+        "owed": "المستحق",
+        "invoices": "الفواتير",
+        "invoicesCount": "الفواتير · {count}"
+      },
+      "view": {
+        "label": "عرض",
+        "toReview": "للمراجعة",
+        "registered": "مسجّلة",
+        "all": "الكل"
+      },
+      "filter": {
+        "label": "تصفية",
+        "all": "الكل",
+        "attention": "تحتاج انتباهك",
+        "matched": "مطابقة",
+        "new": "جديدة",
+        "duplicates": "مكرّرة"
+      },
+      "drop": {
+        "label": "أفلِت الفواتير هنا",
+        "choose": "اختر ملفات",
+        "input": "ملفات الفواتير"
+      },
+      "upload": {
+        "list": "الملفات المرفوعة",
+        "waiting": "بالانتظار",
+        "uploading": "جارٍ الرفع… {percent}%",
+        "checking": "جارٍ الفحص…",
+        "reading": "جارٍ القراءة…",
+        "read": "مقروءة",
+        "failed": "تعذّر الرفع",
+        "retry": "حاول مجددًا",
+        "duplicate": "مكرّرة",
+        "planLimit": "لم تُرفع: اكتمل حدّ المسح",
+        "added": {
+          "zero": "لم تُضف أي فاتورة",
+          "one": "أُضيفت فاتورة واحدة",
+          "two": "أُضيفت فاتورتان",
+          "few": "أُضيفت {count} فواتير",
+          "many": "أُضيفت {count} فاتورة",
+          "other": "أُضيفت {count} فاتورة"
+        }
+      },
+      "errors": {
+        "invalidType": "{name}: اختر ملف PDF أو JPEG أو PNG.",
+        "empty": "{name}: الملف فارغ.",
+        "tooLarge": "{name}: حجم الملف أكبر من 10 ميغابايت.",
+        "badName": "{name}: لا يمكن استخدام اسم هذا الملف. غيّر اسمه.",
+        "tooManyPending": "ملفات كثيرة لم يكتمل رفعها. حاول لاحقًا.",
+        "rateLimited": "ملفات كثيرة دفعة واحدة. حاول بعد {seconds} ث.",
+        "storage": "تخزين الملفات غير متاح الآن. حاول لاحقًا.",
+        "uploadFailed": "تعذّر رفع {name}. حاول مجددًا."
+      },
+      "columns": {
+        "select": "تحديد",
+        "document": "المستند",
+        "client": "العميل",
+        "date": "التاريخ",
+        "total": "المجموع",
+        "vat": "الضريبة",
+        "as": "يُسجَّل",
+        "action": "الإجراء"
+      },
+      "docType": {
+        "TAX_INVOICE": "فاتورة ضريبية",
+        "INVOICE_RECEIPT": "فاتورة/إيصال",
+        "RECEIPT": "إيصال",
+        "CREDIT_NOTE": "إشعار دائن",
+        "DAILY_SUMMARY": "تقرير Z",
+        "unknown": "مستند"
+      },
+      "as": {
+        "owed": "مستحق",
+        "received": "المستلَم",
+        "expense": "مصروف",
+        "daily": "إجمالي يومي"
+      },
+      "action": {
+        "label": "الإجراء لـ {name}",
+        "attach": "إرفاق بالقيد",
+        "settle": "تسديد المستحق",
+        "credit": "قيد دائن على المستحق",
+        "addOwed": "إضافة كمستحق",
+        "addReceived": "إضافة كمستلَم",
+        "daily": "إلى الإجمالي اليومي",
+        "skip": "تخطٍّ",
+        "registerAnyway": "سجّلها على أي حال",
+        "attachExisting": "إرفاق بهذا القيد",
+        "move": "نقل إلى الإيصالات",
+        "include": "ضمن الإجمالي",
+        "leaveOut": "استبعاد"
+      },
+      "state": {
+        "reading": "جارٍ القراءة…",
+        "failed": "تعذّرت القراءة",
+        "checking": "جارٍ فحص الملف…",
+        "notApproved": "لم تُعتمد"
+      },
+      "daily": {
+        "title": "إجمالي {date}",
+        "count": {
+          "zero": "لا إيصالات",
+          "one": "إيصال واحد",
+          "two": "إيصالان",
+          "few": "{count} إيصالات",
+          "many": "{count} إيصالًا",
+          "other": "{count} إيصال"
+        },
+        "partOf": "{n} من {count}",
+        "rate": "ضريبة {rate}%",
+        "expand": "إيصالات {date}",
+        "incomplete": "الإجمالي ناقص"
+      },
+      "approveBar": {
+        "selected": {
+          "zero": "لا شيء محدَّد",
+          "one": "واحدة محدَّدة",
+          "two": "اثنتان محدَّدتان",
+          "few": "{count} محدَّدة",
+          "many": "{count} محدَّدة",
+          "other": "{count} محدَّدة"
+        },
+        "approve": "اعتمِد المحدَّد · {count}",
+        "progress": "جارٍ الاعتماد… {done} من {total}",
+        "move": "تنقّل",
+        "check": "تحديد",
+        "open": "فتح"
+      },
+      "summary": {
+        "linked": "أُرفقت {count}",
+        "added": "أُضيفت {count}",
+        "daily": "إجمالي يومي {count}",
+        "skipped": "تُخطّيت {count}",
+        "moved": "نُقلت {count}",
+        "refused": "لم تُعتمد {count}"
+      },
+      "review": {
+        "title": "فاتورة صادرة من جهة أخرى",
+        "billTitle": "فاتورة مورّد",
+        "pager": "{n} من {total}",
+        "previous": "الفاتورة السابقة",
+        "next": "الفاتورة التالية",
+        "kind": "يُسجَّل كـ",
+        "matches": "يطابق",
+        "addNew": "إضافة كقيد جديد",
+        "noInvoice": "بلا فاتورة",
+        "matchOwed": "المستحق · {client} · {amount}",
+        "matchReceived": "المستلَم · {client} · {amount}",
+        "fromInvoice": "من الفاتورة",
+        "newClient": "جديد",
+        "addClient": "أضف العميل «{name}»",
+        "client": "العميل",
+        "number": "رقم الفاتورة",
+        "date": "التاريخ",
+        "due": "تاريخ الاستحقاق",
+        "currency": "العملة",
+        "net": "قبل الضريبة",
+        "vat": "الضريبة",
+        "gross": "المجموع",
+        "rate": "نسبة الضريبة (%)",
+        "attachNext": "إرفاق والتالي",
+        "approveNext": "اعتمِد والتالي",
+        "discard": "تجاهُل",
+        "discardConfirm": "تُحذف هذه الفاتورة من القائمة.",
+        "reading": "جارٍ قراءة الفاتورة…",
+        "openEntry": "فتح القيد",
+        "next2": "التالي"
+      },
+      "banner": {
+        "duplicate": "الفاتورة {number} موجودة",
+        "bill": "فاتورة عليك من {issuer}",
+        "billNoIssuer": "فاتورة عليك"
+      },
+      "refusal": {
+        "FIELD_MISSING": "املأ هذا الحقل.",
+        "AMOUNTS_DONT_ADD_UP": "المبلغ قبل الضريبة مع الضريبة يجب أن يساوي المجموع.",
+        "RATE_UNCONFIRMED": "أكّد نسبة الضريبة.",
+        "AMOUNT_INVALID": "أدخل مبلغًا.",
+        "DATE_INVALID": "أدخل تاريخًا ضمن المدى المسموح.",
+        "WRONG_DOC_TYPE": "لا يمكن إضافة هذا المستند بهذه الطريقة.",
+        "CUSTOMER_REQUIRED_FOR_OWED": "اختر عميلًا.",
+        "CUSTOMER_NOT_FOUND": "اختر عميلًا.",
+        "TAX_ID_INVALID": "رقم تسجيل العميل غير صالح.",
+        "ENTRY_NOT_FOUND": "هذا القيد لم يعد موجودًا.",
+        "ENTRY_NOT_OPEN": "هذا القيد لم يعد مفتوحًا.",
+        "RECEIVABLE_NOT_OPEN": "هذا القيد لم يعد مفتوحًا.",
+        "EXTERNAL_INVOICE_EXISTS": "لهذا القيد فاتورة بالفعل.",
+        "ISSUED_HERE": "أصدرت متابعة مستند هذا القيد.",
+        "HAS_DOCUMENT": "لهذا القيد مستند بالفعل.",
+        "CURRENCY_MISMATCH": "هذا القيد بعملة أخرى.",
+        "EXCEEDS_OUTSTANDING": "المبلغ أكبر من المفتوح على هذا القيد.",
+        "CREDIT_EXCEEDS_OUTSTANDING": "المبلغ أكبر من المفتوح على هذا القيد.",
+        "NOT_SCANNED": "ما زال الملف قيد الفحص. حاول بعد قليل.",
+        "STALE": "تغيّرت هذه الفاتورة. راجِعها واعتمِدها مجددًا.",
+        "BUSY": "تعذّر الاعتماد الآن. حاول مجددًا.",
+        "NOT_REVIEWABLE": "لم تعد هذه الفاتورة للمراجعة.",
+        "NOT_FOUND": "لم تعد هذه الفاتورة للمراجعة.",
+        "BILL_TO_YOU": "هذه فاتورة عليك.",
+        "MIXED_DAILY_GROUP": "لا يمكن جمع هذه في إجمالي يومي واحد.",
+        "MIXED_VAT_RATES": "اعتمِد كل نسبة ضريبة كإجمالي منفصل.",
+        "FILE_INFECTED": "لم يجتز الملف فحص الأمان.",
+        "NOT_BILL_TO_YOU": "هذه ليست فاتورة عليك.",
+        "general": "تعذّر الاعتماد. حاول مجددًا.",
+        "discardFailed": "تعذّر التجاهل. حاول مجددًا.",
+        "moveFailed": "تعذّر النقل. حاول مجددًا."
+      },
+      "toast": {
+        "addedOwed": "أُضيفت كمستحق",
+        "addedReceived": "أُضيفت كمستلَم",
+        "attached": "أُرفقت بالقيد",
+        "settled": "سُدّد المستحق",
+        "credited": "سُجّل قيد دائن",
+        "daily": "أُضيف إجمالي يومي",
+        "moved": "نُقلت إلى الإيصالات",
+        "discarded": "تُجوهلت",
+        "show": "عرض",
+        "stale": "تغيّرت هذه الفاتورة. راجِعها مجددًا.",
+        "cellFailed": "تعذّر الحفظ. حاول مجددًا."
+      },
+      "outcome": {
+        "addedOwed": "أُضيفت كمستحق",
+        "addedReceived": "أُضيفت كمستلَم",
+        "attached": "أُرفقت",
+        "settled": "سُدّدت",
+        "credited": "قيد دائن",
+        "daily": "إجمالي يومي",
+        "moved": "نُقلت إلى الإيصالات",
+        "discarded": "تُجوهلت"
+      },
+      "empty": {
+        "toReview": "لا فواتير للمراجعة",
+        "registered": "لا فواتير مسجّلة",
+        "all": "لا فواتير",
+        "filter": "لا شيء هنا"
+      },
+      "preview": {
+        "label": "معاينة {name}",
+        "checking": "جارٍ فحص الملف…",
+        "removed": "الملف لم يعد متاحًا",
+        "failed": "تعذّر عرض الملف"
+      },
+      "more": "عرض المزيد",
+      "cell": {
+        "edit": "تعديل {field}: {name}",
+        "empty": "أضف"
+      },
+      "select": {
+        "row": "تحديد {name}",
+        "all": "تحديد الكل"
+      },
+      "external": {
+        "daily": "إجمالي يومي · {count}"
+      }
     }
   }
 }

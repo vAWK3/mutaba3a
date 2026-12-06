@@ -6,6 +6,7 @@ import { useCursorList } from './queries';
 import { expenseKey, invalidateExpenses } from './expenseQueries';
 import { uploadExpenseReceipt, uploadLibraryReceipt } from './receiptUpload';
 import { BILLING_KEY } from './billingQueries';
+import { useSignedFile } from './signedFile';
 import type { ReceiptStatusFilter } from './filters';
 import { batchIdFor } from './booksCheckBatch';
 
@@ -18,8 +19,6 @@ import { batchIdFor } from './booksCheckBatch';
 export const RECEIPT_PAGE_LIMIT = 24;
 const COUNTS_STALE_MS = 60_000;
 const RECEIPT_STALE_MS = 30_000;
-/** A signed URL is used until a minute before it expires (D5). */
-const URL_MARGIN_MS = 60_000;
 
 export const receiptsKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'receipts', ...rest);
 export const receiptKey = (profileId: string, receiptId: string) => receiptsKey(profileId, 'one', receiptId);
@@ -140,16 +139,7 @@ export function cachedListItem(queryClient: QueryClient, profileId: string, rece
  * minute before it expires; the disposition is part of the key, since an inline URL and an attachment URL differ.
  */
 export function useReceiptDownload(profileId: string, receiptId: string, disposition: ReceiptDisposition, enabled = true) {
-  return useQuery({
-    queryKey: receiptsKey(profileId, 'download', receiptId, disposition),
-    queryFn: () => api.libraryReceiptDownload(profileId, receiptId, disposition),
-    enabled,
-    staleTime: (query) => {
-      const expiresAt = query.state.data?.expiresAt;
-      return expiresAt ? Math.max(0, new Date(expiresAt).getTime() - Date.now() - URL_MARGIN_MS) : 0;
-    },
-    gcTime: RECEIPT_STALE_MS,
-  });
+  return useSignedFile(receiptsKey(profileId, 'download', receiptId, disposition), () => api.libraryReceiptDownload(profileId, receiptId, disposition), enabled);
 }
 
 /** The lists, the counts and single receipts; never the signed URLs, which stay valid (re-signing would reload every thumbnail). */

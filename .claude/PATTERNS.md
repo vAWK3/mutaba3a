@@ -3060,3 +3060,13 @@ A request that acts on many items answers 200 with `results: [{id, status, reaso
 
 ## A moment with a server detector (MUT-609)
 A catalog `prompt` moment without `needsCandidate` is decided by the server: ADR-383 says whether it is due, and a pure detector in `eligibility.ts` (`PROMPT_DETECTORS`, keyed by prompt key) says whether now is the time, from facts a loader reads (`invite-accountant-facts.ts`: counts, periods, grants, audit rows; never an amount or a name). The client never names it; it only asks with the profile it is under. A tip-shaped card that is not a tip draws in `TipFrame` (offers/…).
+
+## Deferred create in a picker (MUT-509)
+When a record is created by the save that uses it (an invoice approval creates its client), the picker does not create it on pick: `ClientPicker onCreateDeferred` hands the typed name back and the caller sends it with its own save. Nothing is half-saved when the save is refused.
+
+## One allowance for every scan upload (MUT-509)
+`useScanAllowance<T>` holds the Starter cap and the gift for any upload that spends scans (receipts, the invoice inbox): `admit` before sending, `refuse` with what the server held back, `continueWithGift` sends those again. A caller keeps its own orchestration (per file for receipts; start in chunks, PUT three at a time, complete per chunk for the inbox).
+
+## Per-shop rule table for an order email (MUT-1074)
+`SHOP_RULES` in `receipts/extract/shops/index.ts`: per shop a vendor name and the regexes for its order total and order number; `readShopOrder(shop, text)` is the one matcher (every occurrence must agree, two orders read nothing). Keywords for kinds live in `email/inbound/classify.ts`. A new shop adds data, not code, and arrives with anonymised real fixtures under `email/inbound/__tests__/fixtures/shop-mail/`.
+

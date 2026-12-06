@@ -736,7 +736,7 @@ beforeAll(async () => {
     receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
     bankStatements: { dispatcher: { enqueue: async () => undefined } },
     // MUT-507: and the invoice inbox (INVOICE_INBOX), mounted the same way.
-    invoiceInbox: { dispatcher: { enqueue: async () => undefined } },
+    invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true },
   });
   const doc = (await (await app.request('/openapi.json')).json()) as { paths: Record<string, Record<string, Loose>> };
   openapiDoc = doc;

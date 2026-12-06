@@ -5278,7 +5278,7 @@ export const ReceiptFilingStatusSchema = z
   .openapi('ReceiptFilingStatus', { description: 'MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense.' });
 
 /** MUT-1009: `ai`, a field the AI fallback read (additive since 1.233.0-mut1009). */
-const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai', 'fingerprint']);
+const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai', 'fingerprint', 'rules']);
 const suggestedField = <T extends z.ZodTypeAny>(value: T) => z.object({ value, source: suggestionSource, confidence: z.number().min(0).max(1) });
 const minorUnits = z.string().regex(/^(0|[1-9]\d{0,17})$/, 'minor units, digits only, no leading zeros');
 
@@ -5783,7 +5783,7 @@ export const ReceiptEditRatesSchema = z
     fields: fieldEditRates,
     amountAndDate: z.object({ suggested: z.number().int(), unedited: z.number().int() }),
     bySource: z
-      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates, fingerprint: fieldEditRates })
+      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates, fingerprint: fieldEditRates, rules: fieldEditRates })
       .openapi({ description: 'MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009).' }),
     recheck: z
       .object({ replaced: fieldEditRate, agreed: fieldEditRate, aiEmpty: z.number().int() })
@@ -8582,6 +8582,14 @@ export const IncomeInvoiceSchema = z
     billToYou: z.boolean().openapi({ description: 'Issued to this business by someone else: a supplier’s bill, never income.' }),
     rateUnusual: z.boolean().openapi({ description: 'The VAT rate read is neither 0 nor the standard rate: confirm it.' }),
     suggestion: IncomeInvoiceSuggestionSchema.nullable(),
+    matchedCustomer: z
+      .object({ id: uuid, name: z.string() })
+      .nullable()
+      .openapi({
+        description:
+          'MUT-509: the client approve would use when no client is sent: the profile’s oldest active client with the billed-to registration number, else its one active client with the billed-to name (case, diacritics and punctuation folded). Null when approve would create a new client, when nothing billed-to was read, for a supplier’s bill, and once the item is no longer To review.',
+      }),
+    duplicateOf: uuid.nullable().openapi({ description: 'MUT-509: the profile’s earlier live item with the same file when this one was uploaded (as `uploads/complete` answered); null when none, and on items uploaded before 1.306.0.' }),
     dailyGroup: z.string().nullable().openapi({ description: '`daily:<date>:<currency>` for a To-review walk-in sale (no named client; a receipt, invoice-receipt or Z report), approved together as the day’s one entry. The list carries each group’s total.' }),
     outcome: IncomeInvoiceOutcomeSchema.nullable(),
     approvedAt: z.string().datetime().nullable(),
@@ -8602,7 +8610,10 @@ export const IncomeInvoiceDailyGroupSchema = z
 
 export const ListIncomeInvoicesQuerySchema = z.object({
   ...pageQuery,
-  status: z.enum(['TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']).default('TO_REVIEW'),
+  status: z
+    .enum(['TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED', 'ALL'])
+    .default('TO_REVIEW')
+    .openapi({ description: 'One status, or ALL (MUT-509): To review, Approved and Moved together, never Discarded.' }),
 });
 export const IncomeInvoicePageSchema = z
   .object({

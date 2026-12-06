@@ -1,3 +1,4 @@
+import { CLIENT_NAME_SCAN_MAX } from '../income-invoices/match.js';
 import { hardCapOf } from '../usage/caps.js';
 import { usageEvent } from '../usage/event.js';
 import { usageMonthOf } from '../usage/month.js';
@@ -8,10 +9,12 @@ import type {
   ClaimIncomeInvoiceReadResult,
   CompleteIncomeInvoiceInput,
   CompleteIncomeInvoiceResult,
+  CustomerRecord,
   FinishIncomeInvoiceReadOutcome,
   FinishIncomeInvoiceAiReadOutcome,
   FinishIncomeInvoiceReadResult,
   InboxApprovalExpected,
+  IncomeInvoiceApprovalClients,
   IncomeInvoiceCleanupBounds,
   IncomeInvoiceCounts,
   IncomeInvoiceCursor,
@@ -51,6 +54,8 @@ const REPOSITORY_METHODS = [
   'releaseAiRead',
   'finishAiRead',
   'listAiPendingForSweep',
+  // MUT-509: the client approval would use, for a page.
+  'approvalClients',
 ] as const satisfies ReadonlyArray<keyof IncomeInvoiceRepository>;
 
 /** MUT-507: the usage key of an item's scan, so a retried complete never counts twice. */
@@ -85,12 +90,16 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
 
   /** Reads the store's links, documents and customers, which live outside this repository (private: not a method the guard wraps). */
   readonly #matchFactsOf: (organizationId: string, query: IncomeInvoiceMatchFactsQuery) => IncomeInvoiceMatchFacts;
+  /** MUT-509: the store's customers (private, as above). */
+  readonly #customers: () => Iterable<CustomerRecord>;
 
   constructor(
     private readonly usage: MemoryUsage,
     matchFactsOf: (organizationId: string, query: IncomeInvoiceMatchFactsQuery) => IncomeInvoiceMatchFacts,
+    customers: () => Iterable<CustomerRecord> = () => [],
   ) {
     this.#matchFactsOf = matchFactsOf;
+    this.#customers = customers;
     // Own, enumerable methods: the store guard wraps every method it finds on the repository.
     for (const name of REPOSITORY_METHODS) Object.defineProperty(this, name, { value: (this[name] as (...args: never[]) => unknown).bind(this), enumerable: true, writable: true, configurable: true });
   }
@@ -157,6 +166,7 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
       discardedAt: null,
       purgeAfter: null,
       version: 1,
+      duplicateOf: null,
     }));
     for (const r of made) if (this.rows.has(r.id)) throw new Error(`income invoice ${r.id} exists`);
     for (const r of made) this.rows.set(r.id, r);
@@ -178,7 +188,9 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
     const duplicate = [...this.rows.values()]
       .filter((o) => o.id !== r.id && o.organizationId === r.organizationId && o.contentSha256 === r.contentSha256 && INCOME_INVOICE_LIVE_STATUSES.includes(o.status))
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))[0];
-    return { kind: 'ready', record: copy(r), duplicateOf: duplicate?.id ?? null };
+    // MUT-509: stored on the item, so every later read of it says so.
+    r.duplicateOf = duplicate?.id ?? null;
+    return { kind: 'ready', record: copy(r), duplicateOf: r.duplicateOf };
   }
 
   async getById(organizationId: string, id: string): Promise<IncomeInvoiceRecord | null> {
@@ -186,9 +198,9 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
     return r && r.organizationId === organizationId ? copy(r) : null;
   }
 
-  async list(organizationId: string, filter: { status?: IncomeInvoiceStatus }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage> {
-    const status = filter.status ?? 'TO_REVIEW';
-    const rows = [...this.rows.values()].filter((r) => r.organizationId === organizationId && r.status === status && (!page.cursor || before(r, page.cursor))).sort(newestFirst);
+  async list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage> {
+    const statuses: readonly IncomeInvoiceStatus[] = typeof filter.status === 'string' ? [filter.status] : (filter.status ?? ['TO_REVIEW']);
+    const rows = [...this.rows.values()].filter((r) => r.organizationId === organizationId && statuses.includes(r.status) && (!page.cursor || before(r, page.cursor))).sort(newestFirst);
     const items = rows.slice(0, page.limit).map(copy);
     const last = items.at(-1);
     return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id } : null };
@@ -347,6 +359,16 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
 
   async matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts> {
     return this.#matchFactsOf(organizationId, query);
+  }
+
+  async approvalClients(organizationId: string, query: { taxIds: readonly string[]; byName: boolean }): Promise<IncomeInvoiceApprovalClients> {
+    if (query.taxIds.length === 0 && !query.byName) return { withTaxId: [], active: [] };
+    const taxIds = new Set(query.taxIds);
+    const active = [...this.#customers()]
+      .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE')
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .map((c) => ({ id: c.id, name: c.name, taxId: c.taxId ?? null }));
+    return { withTaxId: active.filter((c) => c.taxId !== null && taxIds.has(c.taxId)), active: query.byName ? active.slice(0, CLIENT_NAME_SCAN_MAX) : [] };
   }
 
   /** A person's write on a TO_REVIEW item of the profile. */

@@ -11,7 +11,7 @@ import { profileKey } from '../session/me';
  * Nothing is written into the cache ahead of the server.
  */
 
-function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
+export function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
   for (const key of ['receivables', 'payments', 'receivable', 'payment', 'paymentsForEntry', 'credits', 'summary'] as const) {
     void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
   }

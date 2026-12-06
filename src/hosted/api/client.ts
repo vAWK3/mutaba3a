@@ -262,6 +262,25 @@ export type ExpenseMovePreview = Schemas['ExpenseMovePreview'];
 export type ExpenseMoveChange = Schemas['ExpenseMoveChange'];
 export type MoveExpenseResponse = Schemas['MoveExpenseResponse'];
 export type CreateLibraryReceiptUploadRequest = Schemas['CreateLibraryReceiptUploadRequest'];
+/** MUT-509 (MUT-507's inbox, ADR-448): invoices issued elsewhere, read and approved into Owed / Received. */
+export type IncomeInvoice = Schemas['IncomeInvoice'];
+export type IncomeInvoiceFields = Schemas['IncomeInvoiceFields'];
+export type IncomeInvoiceDocType = NonNullable<Schemas['IncomeInvoiceDocType']>;
+export type IncomeInvoiceSuggestion = NonNullable<Schemas['IncomeInvoiceSuggestion']>;
+export type IncomeInvoiceDailyGroup = Schemas['IncomeInvoiceDailyGroup'];
+export type IncomeInvoicePage = Schemas['IncomeInvoicePage'];
+export type IncomeInvoiceCounts = Schemas['IncomeInvoiceCounts'];
+export type IncomeInvoiceListStatus = NonNullable<Query<'/v1/income-invoices'>['status']>;
+export type UpdateIncomeInvoiceRequest = Schemas['UpdateIncomeInvoiceRequest'];
+export type StartIncomeInvoiceUploadsRequest = Schemas['StartIncomeInvoiceUploadsRequest'];
+export type StartIncomeInvoiceUploadsResponse = Schemas['StartIncomeInvoiceUploadsResponse'];
+export type CompleteIncomeInvoiceUploadsResponse = Schemas['CompleteIncomeInvoiceUploadsResponse'];
+export type ApproveIncomeInvoicesRequest = Schemas['ApproveIncomeInvoicesRequest'];
+export type ApproveIncomeInvoiceItem = Schemas['ApproveIncomeInvoiceItem'];
+export type ApproveIncomeInvoiceDailyTotal = Schemas['ApproveIncomeInvoiceDailyTotal'];
+export type ApproveIncomeInvoicesResponse = Schemas['ApproveIncomeInvoicesResponse'];
+export type ApproveIncomeInvoiceResult = Schemas['ApproveIncomeInvoiceResult'];
+export type MoveIncomeInvoiceToReceiptsResponse = Schemas['MoveIncomeInvoiceToReceiptsResponse'];
 export type Conversion = Schemas['Conversion'];
 export type CreateConversionRequest = Schemas['CreateConversionRequest'];
 export type UpdateConversionRequest = Schemas['UpdateConversionRequest'];
@@ -1377,6 +1396,27 @@ export const api = {
   /** MUT-503: to another of the person's profiles; the attempt's Idempotency-Key, as approve. */
   moveReceipt: (profileId: string, receiptId: string, targetProfileId: string, idempotencyKey: string) =>
     request<MoveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/move`, { profileId, body: { profileId: targetProfileId }, idempotencyKey }),
+
+  // The invoice inbox (MUT-509 over MUT-507's /v1/income-invoices): session-only, hosted only; a 404 (the switch off,
+  // or signed out) or a 403 (not an owner's Business profile) is how the portal learns it isn't here.
+  incomeInvoiceCounts: (profileId: string) => request<IncomeInvoiceCounts>('GET', '/v1/income-invoices/counts', { profileId }),
+  incomeInvoices: (profileId: string, query: Query<'/v1/income-invoices'> = {}) =>
+    request<IncomeInvoicePage>('GET', '/v1/income-invoices', { profileId, query }),
+  incomeInvoice: (profileId: string, id: string) => request<IncomeInvoice>('GET', `/v1/income-invoices/${encodeURIComponent(id)}`, { profileId }),
+  incomeInvoiceFile: (profileId: string, id: string, disposition: ReceiptDisposition = 'attachment') =>
+    request<Schemas['AttachmentDownload']>('GET', `/v1/income-invoices/${encodeURIComponent(id)}/file`, { profileId, query: disposition === 'inline' ? { disposition } : {} }),
+  startIncomeInvoiceUploads: (profileId: string, body: StartIncomeInvoiceUploadsRequest, idempotencyKey: string) =>
+    request<StartIncomeInvoiceUploadsResponse>('POST', '/v1/income-invoices/uploads', { profileId, body, idempotencyKey }),
+  completeIncomeInvoiceUploads: (profileId: string, ids: string[], idempotencyKey: string) =>
+    request<CompleteIncomeInvoiceUploadsResponse>('POST', '/v1/income-invoices/uploads/complete', { profileId, body: { ids }, idempotencyKey }),
+  updateIncomeInvoice: (profileId: string, id: string, body: UpdateIncomeInvoiceRequest, version: number) =>
+    request<IncomeInvoice>('PATCH', `/v1/income-invoices/${encodeURIComponent(id)}`, { profileId, body, ifMatchVersion: String(version) }),
+  approveIncomeInvoices: (profileId: string, body: ApproveIncomeInvoicesRequest, idempotencyKey: string) =>
+    request<ApproveIncomeInvoicesResponse>('POST', '/v1/income-invoices/approve', { profileId, body, idempotencyKey }),
+  discardIncomeInvoice: (profileId: string, id: string, idempotencyKey: string) =>
+    request<IncomeInvoice>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/discard`, { profileId, idempotencyKey }),
+  moveIncomeInvoiceToReceipts: (profileId: string, id: string, idempotencyKey: string) =>
+    request<MoveIncomeInvoiceToReceiptsResponse>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/move-to-receipts`, { profileId, idempotencyKey }),
 
   // Bank statements (MUT-793 over MUT-791/792/1135): a 404 on the list is the server with BANK_STATEMENTS off, which is how the portal learns it is off.
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),

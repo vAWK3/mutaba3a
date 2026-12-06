@@ -15,6 +15,11 @@ function refusedKindOf(organization: Organization): RefusedProfileKind | null {
   return type === 'PERSONAL' ? 'PERSONAL' : 'FIRM';
 }
 
+/** MUT-509: whether the inbox opens on this kind of profile (a Business profile, not a firm, not one Malafat syncs). */
+export function invoiceInboxKindAllowed(organization: Organization): boolean {
+  return refusedKindOf(organization) === null;
+}
+
 /**
  * MUT-507 (ADR-448 decision 2): the invoice inbox's gate, not the invoicing one (a business that issues elsewhere has
  * no reason to turn MTB3A invoicing on). The selected profile is a Business profile (not a Personal one, not a firm,

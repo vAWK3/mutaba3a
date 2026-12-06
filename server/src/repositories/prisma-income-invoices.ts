@@ -1,4 +1,5 @@
 import { Prisma, type IncomeInvoice as IncomeInvoiceRow, type PrismaClient } from '@prisma/client';
+import { CLIENT_NAME_SCAN_MAX } from '../income-invoices/match.js';
 import { hardCapOf } from '../usage/caps.js';
 import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
@@ -93,7 +94,10 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             select: { id: true },
           });
-          return { kind: 'ready' as const, record: toIncomeInvoice(row), duplicateOf: duplicate?.id ?? null };
+          if (!duplicate) return { kind: 'ready' as const, record: toIncomeInvoice(row), duplicateOf: null };
+          // MUT-509: stored on the item, so every later read of it says so.
+          const flagged = await tx.incomeInvoice.update({ where: { id }, data: { duplicateOf: duplicate.id } });
+          return { kind: 'ready' as const, record: toIncomeInvoice(flagged), duplicateOf: duplicate.id };
         });
       } catch (err) {
         if (err instanceof UsageCapReached) return { kind: 'plan_limit', used: err.used, cap: err.cap };
@@ -111,7 +115,7 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
       const rows = await db().incomeInvoice.findMany({
         where: {
           organizationId,
-          status: filter.status ?? 'TO_REVIEW',
+          status: typeof filter.status === 'string' ? filter.status : { in: [...(filter.status ?? ['TO_REVIEW'])] },
           ...(cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {}),
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -304,6 +308,16 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
         documentedPaymentIds: receipted.flatMap((d) => (d.paymentId ? [d.paymentId] : [])),
         customers,
       };
+    },
+
+    approvalClients: async (organizationId, query) => {
+      const select = { id: true, name: true, taxId: true } as const;
+      const orderBy = [{ createdAt: 'asc' as const }, { id: 'asc' as const }];
+      const [withTaxId, active] = await Promise.all([
+        query.taxIds.length === 0 ? [] : db().customer.findMany({ where: { organizationId, status: 'ACTIVE', taxId: { in: [...query.taxIds] } }, orderBy, select }),
+        query.byName ? db().customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy, take: CLIENT_NAME_SCAN_MAX, select }) : [],
+      ]);
+      return { withTaxId, active };
     },
   };
 }

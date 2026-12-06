@@ -32,6 +32,8 @@ function toRecord(row: InboundEmail): InboundEmailRecord {
     rawStorageKey: row.rawStorageKey,
     heldUntil: row.heldUntil,
     filedAt: row.filedAt,
+    shop: row.shop,
+    orderRefHash: row.orderRefHash,
     receivedAt: row.receivedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -70,6 +72,8 @@ export function prismaInboundEmails(prisma: () => PrismaClient): InboundEmailRep
             originalDate: input.originalDate,
             ignoredCount: input.ignoredCount,
             rawStorageKey: input.rawStorageKey,
+            shop: input.shop ?? null,
+            orderRefHash: input.orderRefHash ?? null,
             receivedAt: input.receivedAt,
             createdAt: at,
             updatedAt: at,
@@ -86,6 +90,9 @@ export function prismaInboundEmails(prisma: () => PrismaClient): InboundEmailRep
         return { kind: 'exists', email: toRecord(held) };
       }
     },
+
+    orderSeen: async (organizationId, shop, orderRefHash, exceptId) =>
+      (await prisma().inboundEmail.count({ where: { organizationId, shop, orderRefHash, id: { not: exceptId }, outcome: { in: ['RECEIVED', 'FILED', 'OVER_CAP'] } } })) > 0,
 
     getById: async (id) => {
       const row = await prisma().inboundEmail.findUnique({ where: { id } });

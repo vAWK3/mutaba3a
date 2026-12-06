@@ -19,8 +19,9 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseInvoicesPage, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
 import { OverviewPage } from './pages/views/OverviewPage';
+import { InvoicesPage } from './pages/views/InvoicesPage';
 import { HomePage } from './pages/views/HomePage';
 import { ReportsPage } from './pages/views/ReportsPage';
 import { GlancePage } from './pages/views/GlancePage';
@@ -263,6 +264,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseOverview,
     component: function Overview() {
       return <OverviewPage filters={omitShellOverlay(overviewRoute.useSearch())} setFilters={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-509: Income › Invoices, the second tab of Income where the person's Business profile has the invoice inbox. */
+  const invoicesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/owed/invoices',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseInvoicesPage(raw) }),
+    component: function Invoices() {
+      return <InvoicesPage search={omitShellOverlay(invoicesRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -874,6 +886,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       profileRoute.addChildren([
         homeRoute,
         overviewRoute,
+        invoicesRoute,
         reportsRoute,
         clientsRoute,
         clientRoute,

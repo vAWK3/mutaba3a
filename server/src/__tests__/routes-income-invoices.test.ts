@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isFeature } from '../features.js';
 import { describe, expect, it, vi } from 'vitest';
 import { markAllClean } from '../attachments/__tests__/scan-support.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
@@ -40,7 +41,7 @@ class FakeOcr implements OcrClient {
   }
 }
 
-function harness(options: { store?: MemoryLedgerStore; inbox?: boolean } = {}) {
+function harness(options: { store?: MemoryLedgerStore; inbox?: boolean; forAll?: boolean } = {}) {
   const storage = new MemoryAttachmentStorage();
   const dispatcher = new InlineDispatcher();
   const ocr = new FakeOcr();
@@ -53,7 +54,7 @@ function harness(options: { store?: MemoryLedgerStore; inbox?: boolean } = {}) {
     receiptReadVerifier: { verify: async (authorization) => authorization === 'Bearer google-oidc' },
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     planCheckout: true,
-    ...(options.inbox === false ? {} : { invoiceInbox: { dispatcher } }),
+    ...(options.inbox === false ? {} : { invoiceInbox: { dispatcher, forAll: options.forAll ?? true } }),
   };
   const h = issuingHarness(deps);
   return { h, storage, dispatcher, ocr };
@@ -405,5 +406,84 @@ describe('discard and cleanup', () => {
     expect((await t.h.app.request('/jobs/v1/income-invoices/read', json({ invoiceId: id, phase: 'other' }, auth))).status).toBe(422);
     release();
     await t.dispatcher.idle();
+  });
+});
+
+describe('the operator’s invoice_inbox grant (MUT-1294)', () => {
+  const features = async (t: Harness, who: Person): Promise<string[]> => (await read(await t.h.app.request('/v1/me', { headers: who.auth }))).user.features;
+  const grant = (t: Harness, who: Person) => t.h.store.features.grant({ userId: who.userId, feature: 'invoice_inbox', grantedBy: 'test', at: t.h.now(), audit: [] });
+  const revoke = (t: Harness, who: Person) => t.h.store.features.revoke({ userId: who.userId, feature: 'invoice_inbox', at: t.h.now(), audit: [] });
+
+  it('is a feature the operator can grant', () => {
+    expect(isFeature('invoice_inbox')).toBe(true);
+  });
+
+  it('without INVOICE_INBOX_FOR_ALL, only a person holding the grant has the routes; a revoke closes them on the next request', async () => {
+    const t = harness({ forAll: false });
+    const { owner, on } = await owned(t.h);
+    expect((await get(t, on, '/v1/income-invoices')).status).toBe(404);
+    expect((await get(t, on, '/v1/income-invoices/counts')).status).toBe(404);
+    await grant(t, owner);
+    expect((await get(t, on, '/v1/income-invoices')).status).toBe(200);
+    expect((await get(t, on, '/v1/income-invoices/counts')).status).toBe(200);
+    await revoke(t, owner);
+    expect((await get(t, on, '/v1/income-invoices')).status).toBe(404);
+  });
+
+  it('without INVOICE_INBOX_FOR_ALL, /v1/me names invoice_inbox only for a granted owner of a Business profile', async () => {
+    const t = harness({ forAll: false });
+    const { owner } = await owned(t.h);
+    expect(await features(t, owner)).not.toContain('invoice_inbox');
+    await grant(t, owner);
+    expect(await features(t, owner)).toContain('invoice_inbox');
+    const personalOnly = await person(t.h);
+    await grant(t, personalOnly);
+    expect(await features(t, personalOnly)).not.toContain('invoice_inbox');
+  });
+
+  it('with INVOICE_INBOX_FOR_ALL, every owner of a Business profile has it without a grant', async () => {
+    const t = harness({ forAll: true });
+    const { owner, on } = await owned(t.h);
+    expect(await features(t, owner)).toContain('invoice_inbox');
+    expect((await get(t, on, '/v1/income-invoices')).status).toBe(200);
+  });
+
+  it('a grant does nothing while INVOICE_INBOX is off', async () => {
+    const t = harness({ inbox: false });
+    const { owner, on } = await owned(t.h);
+    await grant(t, owner);
+    expect(await features(t, owner)).not.toContain('invoice_inbox');
+    expect((await get(t, on, '/v1/income-invoices')).status).toBe(404);
+  });
+});
+
+describe('/v1/me names the inbox (MUT-509)', () => {
+  const features = async (t: Harness, who: Person): Promise<string[]> => (await read(await t.h.app.request('/v1/me', { headers: who.auth }))).user.features;
+
+  it('names invoice_inbox for the owner or co-owner of a Business profile, while INVOICE_INBOX is on', async () => {
+    const t = harness();
+    const { owner, profileId } = await owned(t.h);
+    expect(await features(t, owner)).toContain('invoice_inbox');
+    const coOwner = await person(t.h);
+    await t.h.store.memberships.grant(coOwner.userId, profileId, t.h.now());
+    expect(await features(t, coOwner)).toContain('invoice_inbox');
+  });
+
+  it('not for a Personal profile alone, a member who is not an owner, or an accountant’s client books', async () => {
+    const t = harness();
+    const { owner, profileId } = await owned(t.h);
+    expect(await features(t, await person(t.h))).not.toContain('invoice_inbox');
+    const bookkeeper = await person(t.h);
+    await t.h.store.memberships.grant(bookkeeper.userId, profileId, t.h.now());
+    await reroleMember(t.h.store as MemoryLedgerStore, bookkeeper.userId, profileId, 'BOOKKEEPER');
+    expect(await features(t, bookkeeper)).not.toContain('invoice_inbox');
+    const accountant = await shared(t.h, owner, profileId);
+    expect(await features(t, accountant)).not.toContain('invoice_inbox');
+  });
+
+  it('not while INVOICE_INBOX is off', async () => {
+    const t = harness({ inbox: false });
+    const { owner } = await owned(t.h);
+    expect(await features(t, owner)).not.toContain('invoice_inbox');
   });
 });
