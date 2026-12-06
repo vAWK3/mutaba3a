@@ -2870,3 +2870,5 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 ## shops/index.ts — readShopOrder (MUT-1074)
 Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
+
+- `EmailSourceMark` (src/hosted/components): email icon, words on hover/focus/tap; `interactive` = button, else labelled image for use inside links. `ForwardScene` (landing): the D4/D5 art.

@@ -5783,3 +5783,6 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-1074 — shop order emails (2026-12-06)
 `email/inbound/__tests__/shop-orders.test.ts`: classifier on real Amazon and eBay mail; Amazon and eBay readers (total, currency, vendor, order number, date, hashed order ref); spoofed domain, missing total, two totals, refund. `routes-receipt-email-inbound.test.ts`: eBay confirmation files once, eBay shipped files nothing, Amazon confirmation files. Fixtures are anonymised real mail. Plan: `.claude/designs/mut-1074-shop-order-emails-tests.md`.
 
+
+## MUT-1080 (2026-12-06)
+ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approvalFacts, privacy section test, analytics 2.40.0 pin, terraform outcome_chart run; QA web.landing.just-forward, web.legal.privacy-receipts-by-email.
