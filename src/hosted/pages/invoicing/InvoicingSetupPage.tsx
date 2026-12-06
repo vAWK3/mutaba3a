@@ -4,13 +4,15 @@ import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { ApiError, type HostedProfile, type IssuerDetails, type IssuingSetup } from '../../api/client';
 import { Skeleton } from '../../components/QueryView';
-import { useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
+import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
+import { issuesElsewhere, useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
 import { useWritableFor } from '../../session/me';
 import { youPath } from '../../shell/youRoutes';
 import { isolate } from '../sharing/sharingRules';
 import { DefaultsStep, DetailsStep, LogoStep, NumberingStep, TaxAuthorityStep } from './InvoicingSteps';
 import { IntroArt, ReadyArt } from './InvoicingArt';
 import { GuideButton } from '../../components/GuideButton';
+import { IssuesElsewhereSection } from './IssuesElsewhereSection';
 import { Letterhead } from './Letterhead';
 import { UniformFileExport } from './UniformFileExport';
 import { DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupStep } from './setupSteps';
@@ -20,15 +22,21 @@ import { DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, type PaperModel, type SetupSt
  * setup: the letterhead at full size, its numbered regions the five steps, the current step's fields beside it. Each
  * step saves on its own; the progress is the server's (GET /v1/issuing/setup), which also decides whether issuing is
  * open. A profile without issuing (the owner's feature off, signed out) has no such page: back to Profiles.
+ * MUT-1296: a Business profile's page opens on «We issue invoices in another system». While it is on, the intro and
+ * the letterhead steps go; the uniform file stays once business details exist. Without issuing but with the invoice
+ * inbox, the page is that switch alone; with neither, back to Profiles.
  */
 export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep }) {
   const t = useT();
   const setup = useIssuingSetup(profile.id);
   const issuer = useIssuer(profile.id);
-  if (setup.error instanceof ApiError && setup.error.status === 404) return <Navigate to={youPath(profile.id, 'profiles')} replace />;
+  const inbox = useInvoiceInboxAvailability(profile).availability;
+  const noIssuing = setup.error instanceof ApiError && setup.error.status === 404;
+  if (noIssuing && inbox === 'off') return <Navigate to={youPath(profile.id, 'profiles')} replace />;
+  const elsewhere = issuesElsewhere(profile);
   const ready = setup.data && issuer.data !== undefined;
   // Review fix: a failed read says so and offers a retry, never an endless skeleton.
-  const failed = (setup.error && !(setup.error instanceof ApiError && setup.error.status === 404)) || issuer.error;
+  const failed = (setup.error && !noIssuing) || issuer.error;
   // Only an owner changes the setup (the server refuses anyone else); a reader sees the letterhead, never the intro.
   const owner = profile.owned === true;
 
@@ -41,7 +49,10 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
         {t('hosted.sharing.back')}
       </Link>
       <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
-      {failed ? (
+      {profile.type === 'BUSINESS' && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}
+      {noIssuing ? (
+        inbox === 'checking' && <Skeleton />
+      ) : failed ? (
         <div className="hp-setup-failed" role="alert">
           <p>{t('hosted.invoicing.loadFailed')}</p>
           <Button
@@ -56,6 +67,9 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
         </div>
       ) : !ready ? (
         <Skeleton />
+      ) : elsewhere ? (
+        // MUT-1296: nothing is issued here, so no intro or steps; the uniform file still exports what was issued.
+        issuer.data && <UniformFileExport profile={profile} />
       ) : owner && !setup.data.introSeen ? (
         <Intro profileId={profile.id} />
       ) : (

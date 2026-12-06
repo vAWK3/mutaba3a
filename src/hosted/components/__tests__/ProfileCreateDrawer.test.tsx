@@ -256,3 +256,34 @@ describe('New profile drawer (MUT-183)', () => {
     expect(locationOf(router)).toBe(`/p/${ORG_A}/you`);
   });
 });
+
+describe('MUT-1296: «We issue invoices in another system» in the New profile drawer (P18)', () => {
+  const TOGGLE = 'We issue invoices in another system';
+
+  it('shows for Business only, off by default, and is sent when on', async () => {
+    const { user, api } = portal(`/p/${ORG_A}?newProfile=true`, { 'POST /v1/profiles': () => ok(created('Shop'), 201) });
+    const dialog = await screen.findByRole('dialog', { name: 'New profile' });
+    expect(within(dialog).queryByRole('switch', { name: TOGGLE })).toBeNull();
+    await fill(user, 'Shop', 'Personal');
+    expect(within(dialog).queryByRole('switch', { name: TOGGLE })).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: /^Business/ }));
+    const toggle = within(dialog).getByRole('switch', { name: TOGGLE });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await user.click(screen.getByRole('button', { name: 'Create profile' }));
+    await waitFor(() => expect(posts(api.calls)).toHaveLength(1));
+    expect(posts(api.calls)[0].body).toMatchObject({ type: 'BUSINESS', issuesInvoicesElsewhere: true });
+  });
+
+  it('is not sent when off, nor for a Personal profile after turning it on as Business', async () => {
+    const { user, api } = portal(`/p/${ORG_A}?newProfile=true`, { 'POST /v1/profiles': () => ok(created('Home'), 201) });
+    const dialog = await screen.findByRole('dialog', { name: 'New profile' });
+    await fill(user, 'Home');
+    await user.click(within(dialog).getByRole('switch', { name: TOGGLE }));
+    await user.click(within(dialog).getByRole('radio', { name: /^Personal/ }));
+    await user.click(screen.getByRole('button', { name: 'Create profile' }));
+    await waitFor(() => expect(posts(api.calls)).toHaveLength(1));
+    expect(posts(api.calls)[0].body).not.toHaveProperty('issuesInvoicesElsewhere');
+  });
+});
