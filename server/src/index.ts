@@ -14,6 +14,7 @@ import { InlineDispatcher } from './receipts/reading/dispatcher.js';
 import { FakeReceiptAiModel } from './receipts/ai/fake-model.js';
 import { VertexClaudeModel } from './receipts/ai/vertex-claude.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
+import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
 import { BOOKS_CHECK_JOB_PATH } from './books-check/batch.js';
 import { INBOUND_JOB_PATH, InlineInboundDispatcher, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { googleIdTokenHeaders } from './receipts/reading/id-token.js';
@@ -249,6 +250,17 @@ const bankStatements =
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
       }
     : null;
+// MUT-507: the invoice inbox, read on the same OCR service and queue, on its own job route.
+const invoiceInbox =
+  config.INVOICE_INBOX && receiptReading
+    ? {
+        dispatcher:
+          config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+            ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: INCOME_INVOICE_READ_JOB_PATH, idField: 'invoiceId' })
+            : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
+        forAll: config.INVOICE_INBOX_FOR_ALL,
+      }
+    : null;
 // MUT-1009: Claude on Vertex AI in the EU, or QA's fake (RECEIPT_AI_FAKE, refused on production and staging).
 const receiptAiModel = !config.RECEIPT_AI
   ? null
@@ -294,6 +306,7 @@ const app = createApp({
   receiptAi: config.RECEIPT_AI,
   receiptAiModel,
   bankStatements,
+  invoiceInbox,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,
@@ -324,8 +337,9 @@ const app = createApp({
     dailyCheckin: config.DAILY_CHECKIN_ENABLED,
   },
   // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
-  moments: momentsSettingsFrom(config),
-  // MUT-1073: receipts@inbox.mtb3a.com's intake; the task rides the read queue, on its own job route.
+  moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
+  productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
+  // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,
     dispatcher:

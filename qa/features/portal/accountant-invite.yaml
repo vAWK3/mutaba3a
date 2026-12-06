@@ -67,3 +67,34 @@ features:
       - The card says the free client books are used, with the price per month and "Not now (the invite stays open until …)"
       - Checkout is asked with plan accountant, monthly, back to /accountant-invite
       - /v1/me is asked again until the plan covers, then the invite is accepted and the client book opens
+  # MUT-609 (epic MUT-1222, Basel's pick "Inside the pause"): the invite-your-accountant offer, a moment the server decides.
+  - id: invite-offer
+    title: At a period end the invite offer shows on Home; Not now hides it, and I don't have an accountant ends it and leaves one quiet row in Sharing (AC1, AC2, AC4)
+    tier: secondary
+    tickets: [MUT-609]
+    paths:
+      - src/hosted/moments/offers/InviteAccountantOffer.tsx
+      - src/hosted/moments/TipFrame.tsx
+      - src/hosted/moments/TipCard.tsx
+      - src/hosted/moments/portalMoments.ts
+      - src/hosted/moments/MomentsProvider.tsx
+      - src/hosted/moments/momentLedger.ts
+      - src/hosted/moments/useMoment.ts
+      - src/hosted/pages/sharing/SharingPage.tsx
+      - src/hosted/data/sharingQueries.ts
+      - src/components/illustrations/generated/TipInviteAccountantScene.tsx
+      - src/components/illustrations/generated/TipInviteAccountantRtlScene.tsx
+      - server/src/moments/eligibility.ts
+      - server/src/moments/invite-accountant-facts.ts
+    steps:
+      - Open Home on a Business profile with 20 entries at the end of a period
+      - Press Not now
+      - Open Home on a second such profile and press I don't have an accountant
+      - Open Sharing
+      - Open Home in Arabic
+    expect:
+      - After a moment the offer shows with the accountant art, "Let your accountant see Sep – Oct 2026" and three answers (Invite, Not now, I don't have an accountant), no other line and no Fewer like this; the portal writes shown for the profile
+      - Not now writes the answer later and the offer is gone
+      - I don't have an accountant writes stop and the offer is gone; Sharing shows one row, "Have an accountant now?", with Invite
+      - In Arabic the offer reads right to left with the right-to-left art
+

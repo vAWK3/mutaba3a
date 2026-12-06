@@ -17,6 +17,8 @@ const SECTION_KEYS = [
   'createAccount',
   'email',
   'whatYouEnter',
+  // MUT-1079 (approved by Basel 2026-12-03): receipts forwarded by email, Cloudflare named
+  'receiptsByEmail',
   'network',
   'sharing',
   // MUT-382 (epic MUT-558): accountant access (MUT-559), share links (MUT-560) and their downloads (MUT-314)
@@ -28,6 +30,8 @@ const SECTION_KEYS = [
   // MUT-616 (epic MUT-601): reminders, the reporting rhythm, push tokens for reminders, the daily check-in. Basel approves the wording.
   'reminders',
   'errorReports',
+  // MUT-1234 (epic MUT-1222): the moments ledger and what times tips. Wording pending Basel's approval; MUT-1230 and MUT-1233 stay off until then.
+  'moments',
   'mobileDeletion',
   'children',
   'changes',

@@ -948,3 +948,27 @@ describe('loadConfig — the malware scanner (MUT-56)', () => {
     expect(loadConfig({ ...base, ATTACHMENTS_BUCKET: 'proj-attachments' }).SCANNER_URL).toBeUndefined();
   });
 });
+
+describe('loadConfig — moments holdout (MUT-1232, ADR-444)', () => {
+  it('holds out 10% with a default salt', () => {
+    const config = loadConfig(base);
+    expect(config.MOMENTS_HOLDOUT_PCT).toBe(10);
+    expect(config.MOMENTS_HOLDOUT_SALT.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('takes a percentage from 0 to 50 and a salt of at least 8 characters, and refuses the rest', () => {
+    expect(loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '0', MOMENTS_HOLDOUT_SALT: 'a-long-enough-salt' })).toMatchObject({ MOMENTS_HOLDOUT_PCT: 0, MOMENTS_HOLDOUT_SALT: 'a-long-enough-salt' });
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '51' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '-1' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_PCT: '2.5' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...base, MOMENTS_HOLDOUT_SALT: 'short' })).toThrow(ConfigError);
+  });
+});
+
+describe('loadConfig — moments learning (MUT-1230, ADR-445)', () => {
+  it('is off by default and takes true or false only', () => {
+    expect(loadConfig(base).MOMENTS_LEARNING).toBe(false);
+    expect(loadConfig({ ...base, MOMENTS_LEARNING: 'true' }).MOMENTS_LEARNING).toBe(true);
+    expect(() => loadConfig({ ...base, MOMENTS_LEARNING: 'yes' })).toThrow(ConfigError);
+  });
+});

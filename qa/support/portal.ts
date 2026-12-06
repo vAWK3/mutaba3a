@@ -56,6 +56,8 @@ export interface StubProfile {
   owners?: StubOwner[];
   /** MUT-1099: the profile's owner invitations (OWNER_INVITES on); absent = off (`ownerInvites: null`). */
   ownerInvites?: StubOwnerInvite[];
+  /** MUT-704: the plan's owner seats, creator included (Solo 1, Business and Firm 3); default 3. */
+  ownerLimit?: number;
   /** MUT-373: the person's built-in personal profile. */
   personalDefault?: boolean;
   /** MUT-358/362: the profile's billing entitlement as /v1/me reports it; absent = the field is left out. */
@@ -113,7 +115,7 @@ export function hostedProfile(p: StubProfile) {
     firmRequestedBy: null,
     // MUT-1099: owner invites are off in the stub unless a spec seeds them (an array, even empty, turns them on).
     ownerInvites: p.ownerInvites ?? null,
-    ownerLimit: 3,
+    ownerLimit: p.ownerLimit ?? 3,
     type: p.type,
     version: 1,
     firm: p.firm ?? false,

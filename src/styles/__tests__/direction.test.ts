@@ -47,6 +47,9 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/shell/YouIsland.tsx': { auto: 1 },
   'src/hosted/pages/home/HomeInOut.tsx': { auto: 1 }, // MUT-657: a category's name (D)
   'src/hosted/pages/home/OverdueGroup.tsx': { auto: 1 }, // MUT-657: a client's name (D)
+  'src/hosted/pages/check/BooksCheck.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/BooksCheckPage.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 2 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   // MUT-562: the Client books desk, the accept-invite page and a share link's page (names, emails, months, PINs)
   'src/hosted/components/EntriesTable.tsx': { auto: 2 }, // an entry's title and category (D)
   'src/hosted/components/PinBoxes.tsx': { ltr: 1 }, // a PIN's digits run left to right in both languages (B)
@@ -83,6 +86,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/statement-link/StatementLinkPage.tsx': { rtl: 1, ltr: 1 }, // MUT-665: the live statement reads in the link's language, whatever the portal's
   'src/hosted/pages/client-books/PartnerLinkBar.tsx': { ltr: 1 }, // MUT-583: the partner link reads left to right in any language
   'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
+  'src/hosted/pages/operator/OperatorMomentsPage.tsx': { auto: 1 }, // MUT-1230: the search field takes an email or a name, in any script (D)
+  'src/hosted/pages/operator/OperatorProductNews.tsx': { ltr: 1, rtl: 1 }, // MUT-1233: InLocale, a language's own text (preview, subject and body fields): English left to right, Arabic and Hebrew right to left
   'src/hosted/pages/operator/OperatorPartnerDrawer.tsx': { ltr: 3 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/operator/OperatorPartnersPage.tsx': { ltr: 4 }, // MUT-1020: codes, links and amounts read left to right
   'src/hosted/pages/owner-invite/OwnerInvitePage.tsx': { auto: 1, ltr: 2 }, // MUT-1099: the inviter's name; the email and code
@@ -115,6 +120,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/StatementGroups.tsx': { auto: 1 }, // MUT-794: a statement's name
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
   'src/hosted/pages/statements/StatementPage.tsx': { auto: 3 }, // MUT-793: a row's description, vendor and file name
+  'src/hosted/components/invoices/InvoiceSheet.tsx': { ltr: 1 }, // MUT-509: an invoice number, as issued (B)
+  'src/hosted/components/invoices/InvoiceCell.tsx': { ltr: 1 }, // MUT-509: the invoice number's input (B)
   'src/hosted/pages/home/ToIssueGroup.tsx': { auto: 1 }, // MUT-660: a client's name
   'src/hosted/pages/home/VatPeriodGroup.tsx': { auto: 1 }, // MUT-783: a client's name
   'src/hosted/pages/client-books/VatPeriodDrawer.tsx': { auto: 3 }, // MUT-783: the owner's note, and a client's name; MUT-614: the accountant's own note typed in the Ask pane and its preview
@@ -150,6 +157,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/twoFactor/TwoFactorDrawer.tsx': { ltr: 4 }, // MUT-710: the password, the app's key, the code fields, the recovery codes
   'src/hosted/twoFactor/TwoFactorFields.tsx': { ltr: 2 }, // MUT-710: the code and the recovery code
   'src/hosted/components/CloseAccountDrawer.tsx': { ltr: 2 }, // the password, and the address being closed inside the sentence (MUT-333)
+  'src/pages/landing/components/ForwardSection.tsx': { ltr: 1 }, // the receipts address
   'src/pages/landing/components/HostedRequestForm.tsx': { ltr: 2 }, // email, phone
   // A′: Expenses' "coming up" amounts, left to right before MUT-109 and kept so (brief D2)
   // C: amount inputs and their currency groups

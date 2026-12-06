@@ -1,4 +1,4 @@
-import type { MomentEventRecord, MomentsRepository, MomentSwitchChangeRecord, MomentSwitchRecord } from './ports.js';
+import type { MomentAggregateRecord, MomentEventRecord, MomentsRepository, MomentSwitchChangeRecord, MomentSwitchRecord } from './ports.js';
 
 const copy = (e: MomentEventRecord): MomentEventRecord => ({ ...e, at: new Date(e.at), meta: e.meta ? { ...e.meta } : null });
 
@@ -66,6 +66,40 @@ export class MemoryMoments implements MomentsRepository {
       counts.set(key, row);
     }
     return [...counts.values()].sort((a, b) => a.momentId.localeCompare(b.momentId) || a.kind.localeCompare(b.kind));
+  };
+
+  rowsSince: MomentsRepository['rowsSince'] = async (since, kinds) =>
+    this.#events
+      .filter((e) => e.at.getTime() > since.getTime() && kinds.includes(e.kind))
+      .sort((a, b) => a.at.getTime() - b.at.getTime())
+      .map(copy);
+
+  rowsOfUsers: MomentsRepository['rowsOfUsers'] = async (userIds, since) => {
+    const wanted = new Set(userIds);
+    return this.#events
+      .filter((e) => wanted.has(e.userId) && e.at.getTime() > since.getTime())
+      .sort((x, y) => x.at.getTime() - y.at.getTime())
+      .map(copy);
+  };
+
+  aggregatesSince: MomentsRepository['aggregatesSince'] = async (since30, since90) => {
+    const groups = new Map<string, { row: MomentAggregateRecord; people30: Set<string>; people90: Set<string> }>();
+    for (const e of this.#events) {
+      if (e.at.getTime() <= since90.getTime()) continue;
+      const tag = e.kind === 'goal' ? String(e.meta?.['group'] ?? '') : e.kind === 'suppressed' ? String(e.meta?.['reason'] ?? '') : '';
+      const key = `${e.momentId}\n${e.kind}\n${e.answer ?? ''}\n${e.answer === null ? 'null' : 'set'}\n${tag}`;
+      const group = groups.get(key) ?? { row: { momentId: e.momentId, kind: e.kind, answer: e.answer, tag, events30: 0, people30: 0, events90: 0, people90: 0 }, people30: new Set<string>(), people90: new Set<string>() };
+      group.row.events90 += 1;
+      group.people90.add(e.userId);
+      if (e.at.getTime() > since30.getTime()) {
+        group.row.events30 += 1;
+        group.people30.add(e.userId);
+      }
+      groups.set(key, group);
+    }
+    return [...groups.values()]
+      .map(({ row, people30, people90 }) => ({ ...row, people30: people30.size, people90: people90.size }))
+      .sort((a, b) => a.momentId.localeCompare(b.momentId) || a.kind.localeCompare(b.kind) || (a.answer ?? '').localeCompare(b.answer ?? '') || a.tag.localeCompare(b.tag));
   };
 
   prune: MomentsRepository['prune'] = async (before) => {

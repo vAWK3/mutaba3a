@@ -1,0 +1,23 @@
+{
+  "id": "share-a-bank-text",
+  "surfaces": ["phone", "web"],
+  "title": { "ar": "مشاركة رسالة البنك", "en": "Share a bank text" },
+  "lead": { "ar": "ابدأ مصروفًا من رسالة وصلتك من البنك أو من تطبيق دفع، دون أن تكتب المبلغ.", "en": "Start an expense from a message from your bank or a payment app, without typing the amount." },
+  "hero": "guide-banktext-hero",
+  "steps": [
+    {
+      "text": { "ar": "افتح رسالة البنك أو تطبيق الدفع وحدّد نصها.", "en": "Open the message from your bank or payment app and select its text." },
+      "scene": "guide-banktext-1"
+    },
+    {
+      "text": { "ar": "اضغط «مشاركة» ثم اختر «متابعة».", "en": "Press Share and choose MTB3A." },
+      "scene": "guide-banktext-2"
+    },
+    {
+      "text": { "ar": "راجع المبلغ والتفاصيل ثم احفظ.", "en": "Check the amount and details, then save." },
+      "scene": "guide-banktext-3"
+    }
+  ],
+  "note": { "ar": "إن شاركت أكثر من رسالة فتُراجَع واحدة بعد الأخرى. «تخطّي» لا يحفظ شيئًا من الرسالة.", "en": "Share several messages and you review them one by one. Skip saves nothing from that one." },
+  "ifStuck": { "ar": "إن ظهرت عبارة «لم يُعثر على مبلغ في النص المشارَك. اكتبه» فاكتب المبلغ بنفسك ثم احفظ.", "en": "If it says No amount found in the shared text, type the amount yourself, then save." }
+}

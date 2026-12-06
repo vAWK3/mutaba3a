@@ -19,8 +19,9 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
+import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseInvoicesPage, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
 import { OverviewPage } from './pages/views/OverviewPage';
+import { InvoicesPage } from './pages/views/InvoicesPage';
 import { HomePage } from './pages/views/HomePage';
 import { ReportsPage } from './pages/views/ReportsPage';
 import { GlancePage } from './pages/views/GlancePage';
@@ -35,6 +36,7 @@ import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
+import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { NeedsReceiptPage } from './pages/statements/NeedsReceiptPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
@@ -85,6 +87,8 @@ import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
+import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
+import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 
 /** MUT-757: Accounts' address: the search text and the Pilot filter. */
 function operatorAccountsSearch(q: string, pilot: boolean): { q?: string; pilot?: 1 } {
@@ -263,6 +267,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-509: Income › Invoices, the second tab of Income where the person's Business profile has the invoice inbox. */
+  const invoicesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/owed/invoices',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseInvoicesPage(raw) }),
+    component: function Invoices() {
+      return <InvoicesPage search={omitShellOverlay(invoicesRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
   /** MUT-175: Reports — period, day and the All-profiles switch in the URL (DS4). */
   const reportsRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -400,6 +415,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Receipts() {
       return <ReceiptsGallery search={omitShellOverlay(receiptsRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
+  });
+
+  /** MUT-1062 (epic MUT-1055): Spent › Books check, a tab after Receipts. The page sends the person to Receipts when the check isn't theirs. */
+  const booksCheckRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/check',
+    component: BooksCheckPage,
   });
 
   const receiptRoute = createRoute({
@@ -598,6 +621,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-1062: an accountant reads a client's books check, under the Client books breadcrumb. */
+  const clientBooksCheckRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/$profileId/check',
+    component: function ClientBooksCheck() {
+      const { profileId } = clientBooksCheckRoute.useParams();
+      return (
+        <Desk>
+          <ClientBooksCheckPage key={profileId} profileId={profileId} />
+        </Desk>
+      );
+    },
+  });
+
   /**
    * MUT-561 (D1): one profile's Sharing page, a child of the profile (not a You tab), so the You island stays lit and
    * no destination is added. `?invite=true` opens the invite drawer; the shell's own keys pass through untouched.
@@ -787,6 +825,22 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorPilotEndingPage />}</OperatorPage>,
   });
 
+  /** MUT-1232 (epic MUT-1222): every moment with its switch, shown, answers, goal rate and the holdout's, after Usage. */
+  const operatorMomentsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/moments',
+    component: () => <OperatorPage>{() => <OperatorMomentsPage />}</OperatorPage>,
+  });
+
+  /** MUT-1233 (epic MUT-1222): the monthly product-news issues: draft, preview per language, Approve, Send. */
+  const operatorProductNewsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/product-news',
+    component: () => <OperatorPage>{() => <OperatorProductNews />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
@@ -814,12 +868,15 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       glanceRoute,
       clientBooksRoute,
       clientBookRoute,
+      clientBooksCheckRoute,
       messagesRoute,
       messageRoute,
       operatorRoute,
       operatorUsageRoute,
       operatorPartnersRoute,
       operatorPilotEndingRoute,
+      operatorMomentsRoute,
+      operatorProductNewsRoute,
       operatorSignupsRoute,
       operatorAccountsRoute,
       operatorAccountRoute,
@@ -829,6 +886,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       profileRoute.addChildren([
         homeRoute,
         overviewRoute,
+        invoicesRoute,
         reportsRoute,
         clientsRoute,
         clientRoute,
@@ -842,6 +900,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         groupsRoute,
         groupRoute,
         receiptsRoute,
+        booksCheckRoute,
         receiptRoute,
         billsRoute,
         statementsRoute,

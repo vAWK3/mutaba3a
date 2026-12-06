@@ -48,6 +48,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'offer-renewing-soon': { renewsOn: { year: 2027, month: 11, day: 12 }, listAmount: 29000, currency: 'ILS', manageLink: 'https://portal.example.test/?billing=true' },
   'card-failed': { updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
   'card-failed-reminder': { daysLeft: 5, readOnlyAfter: true, starterAfter: false, updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
+  'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'החודש', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok' },
   'comeback-offer': {
     stage: 'day-30', firstMonth: 1900, listMonth: 2900, firstYear: null, listYear: null, currency: 'ILS',
     subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t',
@@ -88,6 +89,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: LINK },
   'receipt-email-no-plan': { plansLink: LINK },
+  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
+  'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: LINK },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['שלום סאמר,', 'נא לשלוח את הקבלות של התקופה.'], link: LINK, offLink: LINK },
 };

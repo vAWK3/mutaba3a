@@ -5,6 +5,11 @@
 
 ---
 
+> **2026-12-05 (MUT-1230), Learned values behind a flag and a freshness window:** a derived per-person value is computed by a pure function (`learnProfile`) and stored by a nightly, idempotent, stalest-first job; the reader (`learnedOf`) returns the neutral value (multiplier 1) when the flag is off, nothing usable is stored, or it is older than the nightly run should leave behind, and a job that finds the flag off writes nothing. Vectors live in a JSON fixture the next client can run.
+> **2026-12-05 (MUT-1232), Holdout as a hash:** a control group is a pure function of the person and a salt (`inHoldout`), never a stored flag, so every surface and every run agrees. Hash four bytes, not one, when the share must be exact. The control group's marker row is written only when the treatment would have happened, once per person and moment, so the two cohorts are like for like. A goal the control group could not reach without the treatment is `comparable: false` and gets no control rate.
+> **2026-12-05 (MUT-1226), Moment gate:** an ask that competes for attention never decides alone: it renders `null` unless `useMomentGate(id)` says it is the chosen moment (always true with `features.moments` off), reports `useMomentRendered`, and answers through `answerMoment`. A client names what it cannot draw with `exclude` on `next`; it never filters the server's choice after the fact.
+> **2026-12-05 (MUT-628), Held create:** a create that must be undoable is not sent until the person confirms. A module-level store (`SaveMoment/saveMomentStore.ts`) owns the one open moment so it outlives the drawer; the drawer stays open underneath (Undo = nothing sent, form intact; refusal = inline error). `pagehide` sends it by `fetch` keepalive with the same Idempotency-Key.
+
 ## Pattern Index
 
 | Category | Patterns |
@@ -3038,4 +3043,30 @@ A drawer's starting choice that should follow the person (the Statement drawer's
 
 ### Pattern: the API calls a private Cloud Run service with an ID token, and a verdict is never assumed (MUT-56, ADR-381)
 `attachments/scan/scanner-client.ts`: `google-auth-library`'s `getIdTokenClient(<service origin>)` gives the API's own service account's ID token; the call carries it as `Authorization: Bearer`. The service's Cloud Run IAM (`run.invoker`, never `allUsers`) is the only gate; its ingress is ALL because the API has no VPC egress. The client treats anything other than a well-formed `{verdict: CLEAN|INFECTED}` as an error, never as clean: a worker that fails closed returns to the caller's state machine (leave PENDING, retry, FAILED after the limits), it never writes a result. Every route that serves bytes asks `isDownloadable` (`attachments/rules.ts`), never `status === 'READY'`, and signed URLs and reads are pinned to the scanned object generation.
+
+### Pattern: a moment that rides a pause, with no timer and no focus grab (MUT-1248, ux.md F3)
+A card that appears after something the person did (a save) is a non-modal region after `main`: labelled by its own title and read once politely, never focused, closed only by its own buttons, ✕ or Esc from inside (which hands focus back to where it was), hidden (not answered) while a drawer is open, ended by a route change, and counted shown only after a second fully on screen. Height opens and closes by animating a grid row 0fr to 1fr with the `settle` curve; content fades after the box starts to open. A collapsing component keeps its last value for the length of the collapse (`useCollapse`) and is `inert` and `aria-hidden` meanwhile. "Fewer like this" is an answer with an Undo toast, never a dialog.
+**Instances**: `src/hosted/moments/TipCard.tsx`, `useTipAnswers.ts`.
+
+### Pattern: a monthly operator-written mail, approved then sent by hand, idempotent per recipient (MUT-1233, ADR-446)
+A table of issues keyed by month with a DRAFT, APPROVED, SENT lifecycle, each transition a conditional `updateMany` so two operators cannot both win. The send (`product-news/run.ts`) is a function the console route and a job route both call: flag off, no issue, not approved or already sent each answer `skipped` with a reason and send nothing; otherwise it pages the recipients (200), sends through the mailer with the key `<kind>:<month>:<user>` (so a stopped run resumes without repeats), writes one ledger row per delivery, and marks the issue SENT only when everyone was reached. An opt-out category, its one-click headers and a mail-off link go with it.
+**Instances**: `server/src/product-news/run.ts`, `server/src/routes/operator-product-news.ts`, `server/src/routes/product-news-send.ts`.
+
+### Pattern: the AI read is a shared phase over a port (MUT-507, ADR-448 decision 16; ADR-371)
+`receipts/ai/ai-phase.ts` holds the AI read once: claim, gate, meter, model call, save, release, sweep. A kind of document supplies an `AiReadPort`: `markAiPending`, `claimAiRead`, `releaseAiRead`, `endAiRead`, `listAiPendingForSweep`, plus `askable`, `closed`, `needsAi`, `content`, `modelInput` and `save`. Receipts use `receipts/ai/ai-reader.ts`; the invoice inbox uses `income-invoices/reading/ai.ts`. A new kind adds a port, never a second phase. The job runs it as `phase: 'ai'`.
+
+### Pattern: a batch answers per item (MUT-507, ADR-448 decision 13; as `POST /v1/documents-due/issue`)
+A request that acts on many items answers 200 with `results: [{id, status, reason?, ...}]`, in request order. Each item is its own transaction and starts with a conditional claim, so two requests cannot do one item twice and a replay answers finished items with their stored outcome. The idempotency key is derived per item from the batch key. A refusal never fails the batch.
+
+## A moment with a server detector (MUT-609)
+A catalog `prompt` moment without `needsCandidate` is decided by the server: ADR-383 says whether it is due, and a pure detector in `eligibility.ts` (`PROMPT_DETECTORS`, keyed by prompt key) says whether now is the time, from facts a loader reads (`invite-accountant-facts.ts`: counts, periods, grants, audit rows; never an amount or a name). The client never names it; it only asks with the profile it is under. A tip-shaped card that is not a tip draws in `TipFrame` (offers/…).
+
+## Deferred create in a picker (MUT-509)
+When a record is created by the save that uses it (an invoice approval creates its client), the picker does not create it on pick: `ClientPicker onCreateDeferred` hands the typed name back and the caller sends it with its own save. Nothing is half-saved when the save is refused.
+
+## One allowance for every scan upload (MUT-509)
+`useScanAllowance<T>` holds the Starter cap and the gift for any upload that spends scans (receipts, the invoice inbox): `admit` before sending, `refuse` with what the server held back, `continueWithGift` sends those again. A caller keeps its own orchestration (per file for receipts; start in chunks, PUT three at a time, complete per chunk for the inbox).
+
+## Per-shop rule table for an order email (MUT-1074)
+`SHOP_RULES` in `receipts/extract/shops/index.ts`: per shop a vendor name and the regexes for its order total and order number; `readShopOrder(shop, text)` is the one matcher (every occurrence must agree, two orders read nothing). Keywords for kinds live in `email/inbound/classify.ts`. A new shop adds data, not code, and arrives with anonymised real fixtures under `email/inbound/__tests__/fixtures/shop-mail/`.
 

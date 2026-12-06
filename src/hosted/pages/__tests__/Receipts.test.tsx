@@ -271,16 +271,20 @@ describe('the review page (AC3, D7, D8)', () => {
     await user.selectOptions(screen.getByLabelText(/Category/), GROCERIES);
     await user.click(screen.getByRole('button', { name: 'Approve and file' }));
     await waitFor(() => expect(locationOf(router)).toBe(BASE));
+    return { user };
   }
 
-  it('MUT-1142: the first approved emailed receipt says so (the server flags it once)', async () => {
+  it('MUT-1142, MUT-1080: the first approved emailed receipt just says Filed (the server flags it once; the icon on the receipt carries the words)', async () => {
     await approveWith(true);
-    await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Forwarded from your email$/));
+    const toast = await screen.findByTestId('toast-live');
+    await waitFor(() => expect(toast).toHaveTextContent(/^Filed$/));
+    expect(within(toast).queryByRole('button')).toBeNull();
   });
 
-  it('MUT-1142: an ordinary approval says Filed', async () => {
+  it('MUT-1142: an ordinary approval says Filed, with no email icon', async () => {
     await approveWith(false);
     await waitFor(() => expect(screen.getByTestId('toast-live')).toHaveTextContent(/^Filed$/));
+    expect(within(screen.getByTestId('toast-live')).queryByRole('button')).toBeNull();
   });
 
   it('the last receipt goes back to the gallery', async () => {

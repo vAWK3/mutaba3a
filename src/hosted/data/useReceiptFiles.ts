@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { useToast } from '../components/Toast';
 import { checkReceiptFile } from './receiptFileRules';
-import { limitFromUsage, planLimitOf, type PlanLimit } from './planUsage';
+import { planLimitOf } from './planUsage';
 import { uploadErrorOf, useUploadReceipts } from './receiptQueries';
-import { useStarterUsage } from './useStarterUsage';
-import { giftBeforeTyping, useAcceptGift, usePlanUsage } from './usePlanUsage';
+import { useScanAllowance } from './useScanAllowance';
+import { BATCH_MIN_FILES, watchBatch } from './booksCheckBatch';
+import { useBooksCheckAccess } from './booksCheckQueries';
+import { isSubmitter } from './roleAccess';
+import { useOptionalProfile } from '../session/me';
+import { useIsLocalMode } from '../session/mode';
 
 /**
  * Files picked or dropped into the receipts library (MUT-260 D9), wherever they come from: the gallery's Upload and
@@ -22,30 +24,15 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
   const tp = useTp();
   const showToast = useToast();
   const uploads = useUploadReceipts(profileId);
-  const starter = useStarterUsage();
-  const navigate = useNavigate();
-  const [planLimit, setPlanLimit] = useState<PlanLimit | null>(null);
-  // MUT-733: the files the gift holds until Continue (the first refusal on a paid plan, or known before the upload).
-  const [held, setHeld] = useState<File[]>([]);
-  const paid = usePlanUsage();
-  const acceptGift = useAcceptGift(profileId);
-  const byHand = () => {
-    setPlanLimit(null);
-    void navigate({ to: `/p/${profileId}/expenses`, search: { newExpense: '1' } } as never);
-  };
+  // MUT-731/733 (MUT-509 extracted it): Starter at its cap, the gift held until Continue, the server's refusal.
+  const allowance = useScanAllowance<File>(profileId);
+  const profile = useOptionalProfile();
+  const local = useIsLocalMode();
+  const booksCheckOn = useBooksCheckAccess() !== null && !local && !(profile && isSubmitter(profile));
 
   // `giftTaken`: Continue was just recorded, and the usage this render holds still says the gift is open (the refetch has not landed), so the files go up without asking again.
   const onFiles = async (files: File[], giftTaken = false) => {
-    if (starter.usage && starter.billing && starter.usage.scans.level === 'at_cap') {
-      setPlanLimit(limitFromUsage(starter.usage, 'scans', starter.billing));
-      return;
-    }
-    const gift = giftTaken ? null : giftBeforeTyping(paid.usage, 'scans');
-    if (gift) {
-      setHeld(files);
-      setPlanLimit(gift);
-      return;
-    }
+    if (!allowance.admit(files, giftTaken)) return;
     const problems: string[] = [];
     const accepted = files.filter((file) => {
       const problem = checkReceiptFile(file);
@@ -54,32 +41,37 @@ export function useReceiptFiles(profileId: string, { onLanded }: { onLanded?: (c
     });
     if (problems.length > 0) showToast(problems[0]);
     if (accepted.length === 0) return;
-    const outcomes = await uploads.upload(accepted);
+    const { outcomes, batchId } = await uploads.upload(accepted);
     const failed = outcomes.find((o) => o.error !== null);
     const landed = outcomes.filter((o) => o.error === null).length;
     const limit = failed ? planLimitOf(failed.error) : null;
     if (limit) {
-      setPlanLimit(limit);
-      if (limit.gift) setHeld(outcomes.filter((o) => planLimitOf(o.error)).map((o) => o.file));
+      allowance.refuse(
+        limit,
+        outcomes.filter((o) => planLimitOf(o.error)).map((o) => o.file),
+      );
     } else if (failed) {
       const { key, seconds } = uploadErrorOf(failed.error);
       showToast(t(`hosted.receipts.errors.${key}`, { name: failed.file.name, seconds: seconds ?? 0 }));
     } else if (problems.length === 0 && landed > 0) {
-      showToast(tp('hosted.receipts.uploaded', landed), { tone: 'info' });
+      // MUT-1062 (AC5): a batch of three or more is answered by the books check's banner on Receipts, not by this toast.
+      if (batchId && landed >= BATCH_MIN_FILES && booksCheckOn) watchBatch(profileId, batchId);
+      else showToast(tp('hosted.receipts.uploaded', landed), { tone: 'info' });
     }
     if (landed > 0) onLanded?.(landed);
   };
 
   /** MUT-733: Continue on the gift: record it, then upload the held files again. */
-  const continueWithGift = () =>
-    acceptGift.mutate('scans', {
-      onSuccess: () => {
-        const again = held;
-        setHeld([]);
-        setPlanLimit(null);
-        if (again.length > 0) void onFiles(again, true);
-      },
-    });
+  const continueWithGift = () => allowance.continueWithGift((again) => void onFiles(again, true));
 
-  return { onFiles, uploading: uploads.uploading, pending: uploads.pending, planLimit, byHand, dismissLimit: () => setPlanLimit(null), continueWithGift, acceptingGift: acceptGift.isPending };
+  return {
+    onFiles,
+    uploading: uploads.uploading,
+    pending: uploads.pending,
+    planLimit: allowance.planLimit,
+    byHand: allowance.byHand,
+    dismissLimit: allowance.dismiss,
+    continueWithGift,
+    acceptingGift: allowance.acceptingGift,
+  };
 }

@@ -1,0 +1,78 @@
+app: portal
+area: books-check
+title: Books check (Spent › Books check, the batch banner, Home's count)
+tier: secondary
+# MUT-1062 (epic MUT-1055, layout A): the report on the portal, reading only the server's books-check routes.
+paths:
+  - src/hosted/pages/check/BooksCheck.tsx
+  - src/hosted/pages/check/BooksCheckPage.tsx
+  - src/hosted/pages/check/BooksCheckParts.tsx
+  - src/hosted/pages/check/booksCheckFormat.ts
+  - src/hosted/pages/check/reducedMotion.ts
+  - src/hosted/pages/check/useCauseText.ts
+  - src/hosted/pages/check/booksCheck.css
+  - src/hosted/components/BooksCheckBatchBanner.tsx
+  - src/hosted/pages/home/BooksCheckGroup.tsx
+  - src/hosted/data/booksCheckBatch.ts
+  - src/hosted/data/booksCheckQueries.ts
+  - src/hosted/data/booksCheckRules.ts
+features:
+  - id: report
+    title: A batch of receipts is checked; the banner opens the report, Fix all and one-tap fixes each have an Undo, and Not a match can be restored
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Expenses › Receipts and upload three receipts at once
+      - Read the banner and open the report from it
+      - Check the counts, then Fix the exact ones, and Undo
+      - File the possible match onto the second candidate, and Undo
+      - Mark the possible match Not a match, open Dismissed and Restore it
+      - Open Home
+    expect:
+      - The three uploads carry one batch id, the upload toast is replaced by "2 matched · 1 need you", and View opens Books check
+      - The report shows "2 exact" and "2 need you", the matches under "Receipts for recorded expenses" with the possible one first, and Fix 2 exact
+      - Fix all sends one call with an Idempotency-Key, the rows leave, "2 fixed" has Undo, and Undo calls the server and checks again so both rows return
+      - The possible match files onto the candidate picked (expenseId in the body), the row leaves, "Filed" has Undo, and Undo brings it back
+      - Not a match moves it to "Dismissed · 1"; Restore lists it again
+      - Home's Needs you shows Books check with the count of what needs the person
+  - id: changed-since
+    title: A fix refused because the records changed says so on the row and offers Check again
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Books check, whose first exact match changed since the check
+      - File it onto its expense
+      - Press Check again
+    expect:
+      - The row shows "Changed since the check" and its button is Check again; nothing else changes
+      - Check again asks for a new check
+  - id: teaser
+    title: A free or trial plan sees the counts and See plans, never a row
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Books check on a free plan
+      - Press See plans
+    expect:
+      - The page shows "15 to fix", "On paid plans" and the count per kind, with no row, no Fix all and no detail
+      - See plans opens Billing
+  - id: empty
+    title: First run, then nothing to fix
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Books check on a profile that was never checked
+      - Press Check now
+    expect:
+      - The first-run page offers Check now
+      - After the check the page says "Nothing to fix" with the time of the check and Check again
+  - id: role
+    title: A firm's submitter has no Books check tab and the page sends them away
+    tier: secondary
+    tickets: [MUT-1062]
+    steps:
+      - Open Expenses as a firm's submitter
+      - Open the Books check address
+    expect:
+      - Expenses shows no Books check tab and no request goes to the books check
+      - The address leads back to Expenses

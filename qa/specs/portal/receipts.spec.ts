@@ -118,7 +118,7 @@ test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.
   });
 });
 
-test('The first emailed receipt a person approves says so, the second just says Filed', { tag: '@portal.receipts.first-email-approval' }, async ({ page, step }) => {
+test('An emailed receipt is marked by a small email icon whose words show only on hover; approving it just says Filed, the first time too', { tag: '@portal.receipts.first-email-approval' }, async ({ page, step }) => {
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     categories: [groceries],
@@ -128,19 +128,27 @@ test('The first emailed receipt a person approves says so, the second just says 
     ],
   });
   const toast = page.getByTestId('toast-live');
+  const mark = page.locator('.hp-receipt-from').getByRole('button');
 
-  await step('Approve the first emailed receipt: the toast says it came from the email', async () => {
+  await step('Open an emailed receipt: only the email icon shows, no sentence', async () => {
     await api.open(page, `${BASE}/receipts/${libraryReceipt(1).id}`);
+    await expect(mark).toBeVisible();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
+
+  await step('Hover the email icon: its words appear, and go when the pointer leaves', async () => {
+    await mark.hover();
+    await expect(page.getByRole('tooltip')).toContainText('email');
+    await page.mouse.move(0, 0);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+  });
+
+  await step('Approve the first emailed receipt: the toast just says Filed, with no icon', async () => {
     await page.getByLabel('Category').selectOption(groceries.id);
     await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(page).toHaveURL(new RegExp(`/receipts/${libraryReceipt(2).id}$`));
-    await expect(toast).toHaveText('Forwarded from your email');
-  });
-
-  await step('Approve the second: the toast just says Filed', async () => {
-    await page.getByLabel('Category').selectOption(groceries.id);
-    await page.getByRole('button', { name: 'Approve and file' }).click();
     await expect(toast).toHaveText('Filed');
+    await expect(toast.getByRole('button')).toHaveCount(0);
   });
 });
 

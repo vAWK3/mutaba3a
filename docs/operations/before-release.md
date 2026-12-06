@@ -58,7 +58,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] After that API is live (they read MUT-731's fields), from `server/`: `npm run billing:reconcile -- --url "$URL"` (Stage 1, step 6),
       then `npm run billing:uncovered -- --url "$URL"` and Operator › Usage: who moves to Starter and who must pick a business (step 7).
 - [ ] Stages 1–5 together in one switch release (Basel, 2026-11-28), once "Before flipping 1–5" in "Switch rollout" is all ticked. Stage 6 later.
-- [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing on the `inbox` subdomain with its own MX/SPF; the apex `mtb3a.com` MX/SPF are Microsoft 365's and stay untouched), then `email_receipts = true`.
+- [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing on the domain `mtb3a.cloud` with its own MX/SPF; `mtb3a.com`'s MX/SPF are Microsoft 365's and stay untouched), then `email_receipts = true`.
 
 ### The me-west1 move (MUT-1212, server/DEPLOYMENT.md §6i), in order
 
@@ -82,6 +82,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] The signing certificate, three releases (the MUT-641 item).
 - [ ] Malafat's MAL-1539 and MAL-1541, then Stage 6.
 - [ ] MUT-780's server push values (FCM_PROJECT_ID = mtb3a-barmajiyat, and the API's access to it): the exact steps come with MUT-780's merge.
+- [ ] Decide before the AI fallback runs on invoices (MUT-507): the AI opt-in consent and the privacy wording cover receipts only, and an issued invoice names the business's clients. Is a new consent version needed? Until decided, leave `INVOICE_INBOX` off or the person's AI opt-in off for invoices. The MUT-507 item under "server" has the detail.
 
 ### Later, by date
 
@@ -99,11 +100,26 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] The hand checks: the MCP connectors in Claude.ai and Claude Code (MUT-434/436), the mail preview across clients
       (MUT-484/468), the attachments-bucket CORS (portal receipt uploads), and a real-iPhone accountant invite (MUT-558).
 
+## MUT-1234: privacy policy for the moments ledger and the product-news email (epic MUT-1222)
+
+Wording draft in `landing.privacyPolicy.moments` and `landing.privacyPolicy.email` (en, ar): Basel approves it
+before `MOMENTS_LEARNING` (MUT-1230) or `PRODUCT_NEWS_MAIL` (MUT-1233) is turned on. The website policy has no Hebrew source.
+
 ## server
 
+- **MUT-507 (API 1.305.0-mut507, ADR-448, epic MUT-1294): the invoice inbox, dark.** Hosted only; nothing writes until `INVOICE_INBOX` is on.
+  1. **Migrations**, in order, before the API: `20261206150000_mut507_income_invoices` (table `income_invoices`, columns `part` and `docType` on `external_invoices`, the one-live-per-entry index narrowed to `part = false`, a number index, a `customers` tax-id index), `20261206160000_mut507_walk_in_customers` (table `walk_in_customers`), `20261206170000_mut507_ai_read_pending_idx` (partial index for the AI sweep), `20261206180000_mut507_approved_number` (column `income_invoices.approvedNumber` and its index), and MUT-509's `20261206190000_mut509_income_invoice_duplicate_of` (nullable column `income_invoices.duplicateOf`; API 1.306.0-mut509). All additive. Merging them restarts the main dev server.
+  2. **Terraform**, from `server/infrastructure/terraform`: with `server_ocr_enabled = true` already, set `invoice_inbox_enabled = true`, run `terraform plan` and read it. It must show only the Cloud Scheduler job `invoice-read-sweep` (`POST /jobs/v1/income-invoices/read`, every 5 minutes, OIDC as `receipt-sweep-invoker`) and the API's `INVOICE_INBOX` env going from `false` to `true`. It reuses the `receipt-reads` queue and the OCR service. Without `server_ocr_enabled` the variable does nothing.
+  3. **Env:** `INVOICE_INBOX=true` needs `SERVER_OCR=true`; the API refuses to start otherwise. Terraform sets it from the variable.
+  3a. **Who gets it (API 1.309.0-mut1294, ADR-448 decision 29):** with `invoice_inbox_for_all` false (default), only people granted `invoice_inbox` in Operator › account › Features see the inbox. Grant it there per person. To open it to every Business owner, set `invoice_inbox_for_all = true` and plan: only the API's `INVOICE_INBOX_FOR_ALL=true` should change.
+  4. **Open item for Basel:** the AI opt-in consent (`RECEIPT_AI_CONSENT_VERSION`) and the privacy wording cover receipts only. An issued invoice names the business's clients, so the AI fallback sends third parties' names to the model. Decide whether a new consent version is needed before it runs on invoices. If yes, the fallback stays off for invoices until the new version ships.
+- **MUT-1233 (API 1.304.0-mut1233, ADR-446, epic MUT-1222): the monthly product-news email, dark.** Apply migration `20261206140000_mut1233_product_news` first (additive: enum `ProductNewsStatus` and table `product_news_issues`; merging it restarts the main dev server). New env `PRODUCT_NEWS_MAIL` and `PRODUCT_NEWS_HEBREW`, both default `false`. Terraform: variable `product_news_mail` (default false, `moments.tf`) sets `PRODUCT_NEWS_MAIL`; `PRODUCT_NEWS_HEBREW` has no variable and stays off. MUT-1234's privacy text is approved (Basel, 2026-12-05), so Basel turns `product_news_mail` on at the release (MUT-1222), with the migration applied; each month's issue still needs his Approve. The send skips accountants (anyone with an accepted accountant grant or the provisioning approval): the issue is written for owners. There is no scheduler job: Basel sends each month from Operator > Product news (Approve, then Send); the release scribe pastes that month's draft (Arabic and English required, Hebrew optional) into the console first. The phone's `assets/moments/catalog.json` needs the re-sync with catalog 1.4.0 (`newsHoldDays`).
+- **MUT-1230 (API 1.303.0-mut1230, ADR-445, epic MUT-1222): the learned moments rhythm and budget multiplier, dark.** Apply migration `20261206130000_mut1230_moment_profile` first (additive: two nullable columns `users.momentProfile` and `users.momentProfileAt` and an index; merging it restarts the shared dev API). Terraform apply creates the Cloud Scheduler job `moments_learn` (`POST /jobs/v1/moments/learn`, daily 04:40 Asia/Jerusalem, job token, paused with the other jobs until Basel resumes them). `MOMENTS_LEARNING` defaults to false: while off the job answers `enabled: false` and writes nothing, no profile is read, and the multiplier is 1. Terraform: variable `moments_learning` (default false, `moments.tf`) sets it. MUT-1234's privacy text is approved (Basel, 2026-12-05); Basel turns `moments_learning` on at the release (MUT-1222), with the migration applied and the job resumed. It acts only with `moments_engine` on.
+- **MUT-1232 (API 1.302.0-mut1232, ADR-444, epic MUT-1222): the moments holdout, goal events and Operator > Moments, dark.** No migration. Terraform apply creates the Cloud Scheduler job `moments_goals` (`POST /jobs/v1/moments/goals`, daily 04:10 Asia/Jerusalem, job token, paused with the other jobs until Basel resumes them). Optional env `MOMENTS_HOLDOUT_PCT` (default 10) and `MOMENTS_HOLDOUT_SALT`: Terraform generates the salt once (`random_password.moments_holdout_salt` in `moments.tf`, Secret Manager `mutaba3a-api-moments-holdout-salt`, `prevent_destroy`) and always mounts it, so it is set before the engine goes on and never changes (changing it would reshuffle who is held out). Both act only with `MOMENTS_ENGINE` on. Catalog is 1.3.0: re-sync the phone's `assets/moments/catalog.json` before the next iPhone release. The portal tab appears for operators at once.
 - **MUT-1212 (ADR-433): the me-west1 move's tooling, code only.** Nothing to apply for a normal release; every move step is Basel's (server/DEPLOYMENT.md §6i, the checklist above). New: `project-move.sh` steps `pre-check`, `auth-log`, `signing`, `malafat-url`, `secrets` also carries the two-step seal key, payroll PII key, inbound HMAC and the previous project's forwarder token; `scripts/move-config.sh` (the config commits); `npm run move:notice` (draft words, refuses to send until approved); `npm run signing:check`; Terraform `previous_stack` and `auth_log_archive` (both default false: a release plans no change). `scripts/prod-env.sh` now reads its project from `config/gcp.json`.
 - **MUT-1119 (ADR-433): `config/gcp.json`'s `legacy` list, and the Tel Aviv stack in code.** Nothing to apply for a normal release: production is still `mtb3a-production` (europe-west1) and `LEGACY_STACK=1` still means `malafat-production`. A checkout with an older `config/gcp.json` (`legacyProject`) still reads the same. New: `PREVIOUS_STACK=1` and `previous.tfvars`, used only once the me-west1 move's C0 commit names `mtb3a-production` as the `previous` project (server/DEPLOYMENT.md §6i). The stack itself (`production-il.tfvars.example`) is applied by Basel at MUT-1212 C1, never by a release.
-- **MUT-1224 (API 1.300.0-mut1224, ADR-441/442, epic MUT-1222): the moments ledger, budget and arbiter, dark.** Apply migration `20261206010000_mut1224_moments_ledger` first (additive: three new tables; merging it restarts the shared dev API). No env needed: `MOMENTS_ENGINE` defaults to false, so `GET /v1/me/moments/next` answers what the old rules would and `/v1/me` names no `moments`; the ledger starts filling from the legacy routes at once. The budget env (`MOMENTS_INAPP_PER_WEEK=2`, `MOMENTS_INAPP_PER_DAY=1`, `MOMENTS_PUSH_PER_WEEK=3`, `MOMENTS_PUSH_PER_DAY=1`, `MOMENTS_ACCOUNTANT_SPENDS=true`, `MOMENTS_TIPS_MORE_PER_WEEK=2`, `MOMENTS_TIPS_NORMAL_PER_WEEK=1`, `MOMENTS_TIPS_FEWER_EVERY_DAYS=14`) defaults to Basel's values (2026-12-04); Terraform needs a `moments_engine` variable only when the clients (MUT-1225/1226) ship. Turning `MOMENTS_ENGINE` on also moves period-status `reminderDefaults.caps` from `REMINDER_CAP_PER_*` (1/2) to the push budget (1/3).
+- **MUT-1224 (API 1.300.0-mut1224, ADR-441/442, epic MUT-1222): the moments ledger, budget and arbiter, dark.** Apply migration `20261206010000_mut1224_moments_ledger` first (additive: three new tables; merging it restarts the shared dev API). No env needed: `MOMENTS_ENGINE` defaults to false, so `GET /v1/me/moments/next` answers what the old rules would and `/v1/me` names no `moments`; the ledger starts filling from the legacy routes at once. The budget env (`MOMENTS_INAPP_PER_WEEK=2`, `MOMENTS_INAPP_PER_DAY=1`, `MOMENTS_PUSH_PER_WEEK=3`, `MOMENTS_PUSH_PER_DAY=1`, `MOMENTS_ACCOUNTANT_SPENDS=true`, `MOMENTS_TIPS_MORE_PER_WEEK=2`, `MOMENTS_TIPS_NORMAL_PER_WEEK=1`, `MOMENTS_TIPS_FEWER_EVERY_DAYS=14`) defaults to Basel's values (2026-12-04); Terraform variable `moments_engine` (default false, `moments.tf`) sets `MOMENTS_ENGINE`; the clients (MUT-1225/1226) ship with the MUT-1222 release, and Basel turns it on at that release. Turning `MOMENTS_ENGINE` on also moves period-status `reminderDefaults.caps` from `REMINDER_CAP_PER_*` (1/2) to the push budget (1/3).
+- **MUT-1229 (catalog 1.2.0, epic MUT-1222): the feature ladder.** No migration. `MOMENTS_LADDER_OVERRIDE` is optional JSON (order and prerequisites of the feature tips, `docs/moments/README.md`); unset = the catalog's ladder, a bad value is logged and ignored. It acts only with `MOMENTS_ENGINE` on. The phone's `assets/moments/catalog.json` must be re-synced to catalog 1.2.0 (sha in `scripts/__tests__/moments-catalog.test.ts`) in the same release.
 - **MUT-1251 (API 1.298.0-mut1251, ADR-352 amendment): the operator's test push.** No migration, no env, no switch. After the deploy, from `mini-crm/`: `source scripts/prod-env.sh`, then from `server/`: `npm run push:test -- <email> --url "$URL"`, once for an accountant who allowed notifications on the phone and once for an owner who allowed them through the reminders ask (phone 0.6.0). Each phone prints one line: `sent` and the phone shows «إشعار تجريبي» / “Test notification”; `failed PERMISSION_DENIED` means the API's service account still lacks `roles/firebasecloudmessaging.admin` on `mtb3a-barmajiyat` (the MUT-780 item's grant); `token gone UNREGISTERED` means the app was removed or reinstalled (the row is deleted; open the app signed in and allow again). `404 No phone registered`: that person has no live phone session with notifications allowed. `409 Push is off`: `fcm_project_id` is not set on the API. Delete this item once both phones showed the push.
 - **MUT-1098 (API 1.253.0-mut1098, ADR-387): co-owner invites, dark.** Apply migration `20261203160000_mut1098_owner_invites` first (additive: two enums, one table, two partial unique indexes; merging it restarts the shared dev API). Nothing else for a normal release: Terraform's `owner_invites_enabled` defaults to false, so every owner-invite route answers 404. The AASA now lists `/owner-invite*`: deploy this API at least a day before the phone release that opens the link (MUT-1100). Turn `owner_invites_enabled = true` with the release that ships MUT-1099/1100.
 - **MUT-1099 (portal): co-owners in Owners and `/owner-invite`.** Ships with the API above; nothing shows until `owner_invites_enabled = true` (the portal reads `ownerInvites: null`). Analytics contract 2.26.0 (11 `co_owner_*` / `handover_*` / `profile_handed_over` events, shared with the phone's MUT-1100).
@@ -449,15 +465,95 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **Universal link:** `/join/*` must be served by the portal's SPA fallback on `app.mtb3a.com` (it is one more client route; nothing to configure if the fallback serves every path).
 - **Check:** open `/join/<code>` signed out (the chip shows), sign up, finish the setup link, then Operator › Partners shows the person under the partner (Link source); an old or rotated code shows the plain sign-up.
 
-## MUT-1080: receipts by email go live (stage 1: Basel and testers, by operator grant)
-- **Terraform (merged, off):** `email_receipts` (default false) sets `EMAIL_RECEIPTS=true`, mounts `INBOUND_HMAC_SECRET` from `mutaba3a-api-inbound-hmac-secret` and adds the daily job `mutaba3a-receipt-email-maintenance` (`POST /jobs/v1/receipt-email/maintenance`, 00:10 Asia/Jerusalem, X-Job-Token). The secret is generated by Terraform and exists from the first apply, switch on or off. Needs `server_ocr_enabled` (already true): the inbound task rides `READ_QUEUE`, with `API_ORIGIN` and `READ_INVOKER_SA`. `email_receipts_all_paid` is stage 3; `email_receipts_auto_forward = false` is the Gmail auto-forward kill switch.
-- **Order:** (1) release with the Terraform apply (creates the secret); (2) the Cloudflare steps below; (3) `email_receipts = true` in `production.tfvars`, apply: the plan adds the job and changes only `google_cloud_run_v2_service.api` (env `EMAIL_RECEIPTS`, `INBOUND_HMAC_SECRET`); (4) Operator › account › features: grant `email_receipts` to Basel and each tester.
-- **Cloudflare (Basel, account that holds `mtb3a.com`).** The address is `receipts@inbox.mtb3a.com` (MUT-1257, ADR-390 amendment): Email Routing runs on the subdomain `inbox.mtb3a.com` only. From `mini-crm/`, `source scripts/prod-env.sh` first.
+## MUT-1080: receipts by email go live (Basel's checklist, stage 1 to 3)
 
-  > **Warning: never change the apex `mtb3a.com` MX or SPF.** They are Microsoft 365's (MX `mtb3a-com.mail.protection.outlook.com`, SPF `include:spf.protection.outlook.com`) and carry every `@mtb3a.com` mailbox, `info@` included. Do not press Enable on the apex, do not accept any record whose name is `mtb3a.com`, and do not let the dashboard delete or replace an existing MX. If a step below offers only the apex, or wants to remove the Outlook MX, stop and leave it.
+Prepared by epic-ops on 2026-12-06; **nothing here is applied**: every step below is Basel's, on his command, in this
+order. Receipts by email ships dark (`EMAIL_RECEIPTS` unset) and opens in three stages; each stage gets **one week with
+no blocking issue** before the next. Everything the checklist points at is in the repo: Terraform
+(`server/infrastructure/terraform/email_receipts.tf`), the Worker (`server/infrastructure/frontdoor/worker/inbound-mail.js`),
+the dashboard spec (`docs/analytics/receipts-by-email-dashboard.md`), the usability script
+(`docs/operations/receipts-by-email-usability-test.md`) and the copy (`docs/marketing/receipts-by-email-launch.md`).
 
-  1. Before anything, note the apex records, so step 6 can prove they did not move: `dig +short MX mtb3a.com` (Outlook's `mtb3a-com.mail.protection.outlook.com`) and `dig +short TXT mtb3a.com | grep spf1` (Outlook's SPF). Check the subdomain is free: `dig +short MX inbox.mtb3a.com` and `dig +short TXT inbox.mtb3a.com` are both empty, and DNS has no other record named `inbox`.
-  2. Deploy the Worker (`npx wrangler login` once, or `CLOUDFLARE_API_TOKEN` with Workers Scripts: Edit):
+### Before stage 1: approvals and checks outside production
+
+- [ ] **A1. Approve the privacy paragraph with its new address.** The policy (en, ar) again has its "Receipts by email"
+  section, naming `receipts@mtb3a.cloud` and Cloudflare (the text Basel approved on 2026-12-03; only the address changed,
+  `.com` to `.cloud`), and "Last updated 6 December 2026" (MUT-732's process: an edit plus a new date, the policy is
+  ordinary copy, not a frozen accepted text). Hebrew readers get the English policy until MUT-686.
+- [ ] **A2. Look at the landing art** in the QA run's screenshots (`just-forward-en`, `just-forward-ar`,
+  `just-forward-ar-375`). The block stays invisible until stage 3, so this blocks nothing.
+- [ ] **A3. Analytics contract 2.40.0** (`expense_recorded` gains `source`, `edited`, `hours_to_approval`): the Flutter
+  copy of `events.json` follows with the phone release; the dashboard reads portal data until then.
+- [ ] **B1. The 25 MiB check, outside production** (below, "The 25 MiB check").
+- [ ] **B2. Real samples instead of synthetic fixtures.** Forward one real Gmail filter forward and one real Gmail
+  confirmation (en, plus the ar and he subjects) to a local API through `POST /admin/v1/dev-inbound` and check the
+  parser (MUT-1088, MUT-1073, spike §7); replace the synthetic fixtures with them.
+- [ ] **B3. Memory and deadline (MUT-1148, MUT-1139):** Terraform already sets the API to 1 GiB and the inbound task has
+  its own 180 s deadline in code. Confirm the plan in step 1 below shows the memory change, and nothing else but the image.
+
+### Stage 1: Basel and the testers (by operator grant)
+
+- [ ] **1. Release the API and the web together, with the Terraform apply.** The API carries the intake and its
+  migrations (the sections above: MUT-1072, 1073, 1077, 1141 and the rest), the web carries the portal surfaces and the
+  privacy paragraph. The apply creates the HMAC secret `mutaba3a-api-inbound-hmac-secret` (it exists from the first
+  apply, switch on or off) and raises the API's memory; check the plan shows only `google_cloud_run_v2_service.api` (image,
+  memory) and the secret and its access, not the job, the metric or the dashboard (they wait for `email_receipts`).
+  With the web live, the policy names an address that does not receive mail yet until step 2 is done: do steps 1 to 3 in
+  one sitting.
+- [ ] **2. Cloudflare** (the account that holds `mtb3a.cloud` and the Workers), all of it below under "Cloudflare steps".
+  The DNS checks must hold before step 3.
+- [ ] **3. `email_receipts = true` in `production.tfvars`, apply.** The plan adds the daily job
+  `mutaba3a-receipt-email-maintenance`, the log metric `receipt_email_received`, the dashboard "Receipts by email", and
+  changes only `google_cloud_run_v2_service.api` (env `EMAIL_RECEIPTS`, `INBOUND_HMAC_SECRET`). It needs
+  `server_ocr_enabled` (already true: the inbound task rides `READ_QUEUE`, with `API_ORIGIN` and `READ_INVOKER_SA`).
+- [ ] **4. Grant `email_receipts`** to Basel and each tester: Operator › account › features (or
+  `PUT /v1/operator/accounts/{id}/features/email_receipts`).
+- [ ] **5. Check it works (the Cloudflare step 7 below):** forward a receipt from a verified sender; it shows under
+  Expenses › Receipts with its email icon within a minute; Cloud Logging `jsonPayload.event="receipt_email_received"`
+  shows an `outcome` other than `refused`; `info@mtb3a.com` still arrives in Microsoft 365.
+- [ ] **6. Build the dashboards** (no PostHog or Monitoring change is made by the ticket): the PostHog insights from
+  `docs/analytics/receipts-by-email-dashboard.md` in the Mutaba3a project (304889), and open Monitoring › Dashboards ›
+  "Receipts by email" (Terraform made it). Link both on the epic MUT-1067.
+- [ ] **7. A clean week.** Blocking = a wrong receipt filed, mail lost, a `refused` that is not zero, or anyone seeing
+  another account's mail. Watch the outcome chart and the setup funnel.
+
+### Stage 2: selected paid accounts (by grant)
+
+- [ ] **Gate: the privacy paragraph is live** on `mtb3a.com/privacy` (step 1 of stage 1 put it there).
+- [ ] **8. Run the usability test** with at least 5 people (`docs/operations/receipts-by-email-usability-test.md`):
+  4 of 5 finish tasks T1 to T5 without help; every problem is fixed or filed.
+- [ ] **9. Grant `email_receipts`** to the chosen paid accounts (the same Operator screen).
+- [ ] **10. A clean week** by the same measure.
+
+### Stage 3: every paid plan
+
+- [ ] **Gate:** stage 2's week is clean and the usability bar is met with its findings fixed or filed.
+- [ ] **11. `email_receipts_all_paid = true`, apply.** The API gets `EMAIL_RECEIPTS_ALL_PAID=true`; `/v1/self-service`
+  says `emailReceipts: true`, so the phone and portal show the feature to every paid plan, and the website's
+  "Just forward." block appears by itself (no web release needed for it).
+- [ ] **12. Landing and store, on Basel's command:** the marketing lines still waiting on a native-briefed author and his
+  yes (`docs/marketing/receipts-by-email-launch.md` §2), the store screenshot slide and "What's new" with the phone
+  release that carries receipts by email. Netlify and the stores change only then.
+- [ ] **13. Release notes** through the release scribe.
+- [ ] **14. The 30-day review:** post it on the epic MUT-1067 against the epic's success measures (from the dashboard,
+  the outcome chart and the operator's grant list).
+
+### Turning it off
+
+- **Everything:** `email_receipts = false`, apply: `/v1/receipt-email` answers 404, the webhook 503; the Worker treats
+  5xx as a temporary failure, so the sender retries. Disable the `receipts` rule in Cloudflare as well if it stays off
+  for more than a day. Keep the secret: replacing it means `wrangler secret put` again.
+- **Back to stage 2:** `email_receipts_all_paid = false`, apply (the grants keep working).
+- **Gmail automatic forwards only:** `email_receipts_auto_forward = false`, apply.
+
+### Cloudflare steps (step 2)
+
+- **Cloudflare (Basel, account that holds `mtb3a.com` and the Workers).** The address is `receipts@mtb3a.cloud` (MUT-1257, ADR-390 amendments): `mtb3a.cloud` is its own zone on this account, bought at Namecheap, and Email Routing runs on it. Cloudflare could not route a subdomain of `mtb3a.com` without enabling Email Routing on the apex, which would stop Microsoft 365. From `mini-crm/`, `source scripts/prod-env.sh` first.
+
+  > **Warning: never change the apex `mtb3a.com` MX or SPF.** They are Microsoft 365's (MX `mtb3a-com.mail.protection.outlook.com`, SPF `include:spf.protection.outlook.com`) and carry every `@mtb3a.com` mailbox, `info@` included. Nothing below touches the `mtb3a.com` zone. If a step ever shows the `mtb3a.com` zone, stop.
+
+  1. Add `mtb3a.cloud` to Cloudflare (Add a domain, Free plan); it imports no records (none exist). At Namecheap: Domain List › Manage › Nameservers › Custom DNS, paste Cloudflare's two nameservers (DNSSEC off at Namecheap first). Wait until the zone is Active.
+  2. Deploy the Worker (`npx wrangler login` once, or `CLOUDFLARE_API_TOKEN` with Workers Scripts: Edit). The Worker belongs to the account, not to a zone:
      ```bash
      API_URL=$(gcloud run services describe mutaba3a-api --region=europe-west1 --project=mtb3a-production --format='value(status.url)')
      cd server/infrastructure/frontdoor/worker
@@ -465,25 +561,27 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
      gcloud secrets versions access latest --secret=mutaba3a-api-inbound-hmac-secret --project=mtb3a-production | npx wrangler secret put INBOUND_HMAC_SECRET --name mtb3a-inbound
      ```
      `API_URL` is the Cloud Run URL, not `app.mtb3a.com` (no hop through the front door Worker). Check: Workers › `mtb3a-inbound` › Settings shows `API_URL` (text) and `INBOUND_HMAC_SECRET` (secret).
-  3. `mtb3a.com` › Email › Email Routing › Settings › Subdomains › Add subdomain: `inbox`. Accept the records it proposes, all named `inbox.mtb3a.com`:
+  3. `mtb3a.cloud` › Email › Email Routing › Get started. Accept the records it proposes, all on `mtb3a.cloud`:
      | Name | Type | Value |
      |---|---|---|
-     | `inbox.mtb3a.com` | MX | `route1.mx.cloudflare.net`, `route2.mx.cloudflare.net`, `route3.mx.cloudflare.net` (the dashboard's priorities) |
-     | `inbox.mtb3a.com` | TXT | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
-     Plus any DKIM record it proposes for the subdomain (a `._domainkey.inbox.mtb3a.com` TXT). Nothing named `mtb3a.com`. `_dmarc.mtb3a.com`, the `notify.` records and the apex's Microsoft 365 records stay as they are.
-  4. Email Routing › Routing rules › Custom addresses › Create: `receipts@inbox.mtb3a.com` (pick the `inbox.mtb3a.com` domain in the address field, not the apex) › action **Send to a Worker** › `mtb3a-inbound` › Save.
-  5. Routing rules › Catch-all address for `inbox.mtb3a.com`: action **Drop**, status **Active**. Mail to any other `@inbox.mtb3a.com` address is dropped; nothing on the apex is routed by Cloudflare.
-  6. DNS checks (they should hold before step (3) of the order):
+     | `mtb3a.cloud` | MX | `route1.mx.cloudflare.net`, `route2.mx.cloudflare.net`, `route3.mx.cloudflare.net` (the dashboard's priorities) |
+     | `mtb3a.cloud` | TXT | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+     Plus any DKIM record it proposes. Then add `_dmarc.mtb3a.cloud` TXT `v=DMARC1; p=reject` (nothing is ever sent from this domain).
+  4. Email Routing › Routing rules › Custom addresses › Create: `receipts@mtb3a.cloud` › action **Send to a Worker** › `mtb3a-inbound` › Save.
+  5. Routing rules › Catch-all address: action **Drop**, status **Active**. Mail to any other `@mtb3a.cloud` address is dropped.
+  6. DNS checks (they should hold before step 3):
      ```bash
-     dig +short MX inbox.mtb3a.com       # route1/2/3.mx.cloudflare.net, and nothing else
-     dig +short TXT inbox.mtb3a.com      # "v=spf1 include:_spf.mx.cloudflare.net ~all"
-     dig +short MX mtb3a.com             # still mtb3a-com.mail.protection.outlook.com, exactly as in step 1
-     dig +short TXT mtb3a.com | grep spf1   # still Outlook's SPF, exactly as in step 1
+     dig +short MX mtb3a.cloud       # route1/2/3.mx.cloudflare.net, and nothing else
+     dig +short TXT mtb3a.cloud      # "v=spf1 include:_spf.mx.cloudflare.net ~all"
+     dig +short MX mtb3a.com         # still mtb3a-com.mail.protection.outlook.com
+     dig +short TXT mtb3a.com | grep spf1   # still Outlook's SPF
      ```
-     If the apex answers differ from step 1, put Microsoft 365's records back at once (Microsoft 365 admin › Settings › Domains › `mtb3a.com` lists them) and stop.
-  7. Check, after step (3) of the order: forward a receipt from Basel's verified sender address to `receipts@inbox.mtb3a.com`; it shows under Expenses › Receipts with source email within a minute. Cloud Logging: `jsonPayload.event="receipt_email_received"` shows `outcome` other than `refused` (a `refused` with a signature reason means the Worker's secret or `API_URL` is wrong). A mail to any other `@inbox.mtb3a.com` address is dropped (Email Routing › Activity log). Send one mail to `info@mtb3a.com` and confirm it still arrives in Microsoft 365.
-- **To turn it off:** `email_receipts = false`, apply: `/v1/receipt-email` answers 404, the webhook 503; the Worker treats 5xx as a temporary failure, so the sender retries. Disable the `receipts` rule as well if it stays off for more than a day. Keep the secret: replacing it means `wrangler secret put` again.
-- **Before step (3): the 25 MiB check, outside production.** On a local API with `EMAIL_RECEIPTS=true` (`NODE_ENV=development`, attachments storage set), send a ~24 MiB `.eml` (a 10 MB PDF plus photos) from a verified sender:
+     If the `mtb3a.com` answers are not Microsoft 365's, put its records back at once (Microsoft 365 admin › Settings › Domains › `mtb3a.com` lists them) and stop.
+  7. Check, after step 3: forward a receipt from Basel's verified sender address to `receipts@mtb3a.cloud`; it shows under Expenses › Receipts with source email within a minute. Cloud Logging: `jsonPayload.event="receipt_email_received"` shows `outcome` other than `refused` (a `refused` with a signature reason means the Worker's secret or `API_URL` is wrong). A mail to any other `@mtb3a.cloud` address is dropped (Email Routing › Activity log). Send one mail to `info@mtb3a.com` and confirm it still arrives in Microsoft 365.
+
+### The 25 MiB check (B1)
+
+Outside production, before step 3. On a local API with `EMAIL_RECEIPTS=true` (`NODE_ENV=development`, attachments storage set), send a ~24 MiB `.eml` (a 10 MB PDF plus photos) from a verified sender:
   ```bash
   curl -sS -X POST "http://localhost:8787/admin/v1/dev-inbound?from=<verified sender>" -H "X-Admin-Token: $MUTABA3A_ADMIN_TOKEN" -H 'Content-Type: message/rfc822' --data-binary @big.eml
   ```
@@ -503,11 +601,11 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 - **New mail template** `receipt-email-gmail-confirm` to the account email (needs `PORTAL_ORIGIN`; without it no notice is sent). The button opens `/expenses/receipts`; MUT-1075 may point it at the receipts-by-email sheet.
 - **Contract (additive):** `gmailConfirmations[].id`; `DELETE /v1/receipt-email/gmail-confirmations/{id}` (the portal/phone call it after the tap: MUT-1075, MUT-1076). Outlook Redirect and iCloud stay AUTO_UNATTRIBUTABLE (v1).
 - **The daily maintenance job** now also deletes confirmations past 7 days (`rowsDeleted` counts them).
-- **Check (QA, outside production):** `POST /admin/v1/dev-inbound` with `gmail-confirmation-en.eml` for a verified alice@gmail.com → `GET /v1/receipt-email` lists it with code and link, one notice mail; DELETE it → gone. `?from=alice+caf_=receipts=inbox.mtb3a.com@gmail.com` with `gmail-filter-forward.eml` → an arrival with mode `auto`.
+- **Check (QA, outside production):** `POST /admin/v1/dev-inbound` with `gmail-confirmation-en.eml` for a verified alice@gmail.com → `GET /v1/receipt-email` lists it with code and link, one notice mail; DELETE it → gone. `?from=alice+caf_=receipts=mtb3a.cloud@gmail.com` with `gmail-filter-forward.eml` → an arrival with mode `auto`.
 
 ## MUT-1073: receipts-by-email intake (API 1.262.0-mut1073, ADR-390)
 - Migration `20261203190000_mut1073_inbound_emails` (additive: `inbound_emails`; `expense_receipts.source` default UPLOAD, `inboundEmailId`). Runs with the server deploy.
-- Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop; the MX/SPF of spike-1068.md §3, on the `inbox` subdomain since MUT-1257 (`receipts@inbox.mtb3a.com`; the apex's are Microsoft 365's, never changed).
+- Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop; the MX/SPF of spike-1068.md §3, on the domain `mtb3a.cloud` since MUT-1257 (`receipts@mtb3a.cloud`; `mtb3a.com`'s are Microsoft 365's, never changed).
 - Cloud Scheduler: `POST /jobs/v1/receipt-email/maintenance` daily (X-Job-Token), e.g. 00:10 Asia/Jerusalem so held mail files right after the month turns.
 - The inbound task rides `READ_QUEUE` (needs `API_ORIGIN`, `READ_INVOKER_SA`); config refuses `EMAIL_RECEIPTS` + `INBOUND_HMAC_SECRET` on production/staging without it. Instance memory: budget ~300 MiB per 25 MiB message (spike §5). **MUT-1148:** Terraform raises the API's Cloud Run memory 512Mi -> 1Gi (two concurrent messages fit); the inbound task's own 180 s dispatch deadline is in code. The `terraform apply` is Basel's, on his yes, with the release: the plan must show only `google_cloud_run_v2_service.api` (memory limit, plus the image).
 - Replace the synthetic fixtures with the live samples (spike §7) before release.
@@ -679,3 +777,5 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 - [ ] Basel: answer decision mut-977-1203092751-mac-2 (cadence 1/day 3/week, quiet hours, caps Starter 100 / Solo 300 / Business 1,000 / Firm 3,000) before turning it on. Changing the caps is a plan-limits change in the operator console; the cadence is `accountant-messages/rules.ts`.
 - [ ] Dev and QA: there is no local scheduler. A send-now dispatches at once; a scheduled send or a quiet-hours delivery needs `POST /jobs/v1/accountant-messages/dispatch` with the job token (or a later send-now).
 - **MUT-1215 (API 1.301.0-mut1215, ADR-440): pilot-end follow-ups, dark.** Apply migration `20261206120000_mut1215_pilot_dropped_seen` first (additive: one nullable `users` column; merging it restarts the shared dev API). No new env or Terraform: everything is behind `PILOT_END`, which stays off until the pilot-end release. The pilot_end push rides the existing 09:30 `pilot-end` job and needs FCM (`FCM_PROJECT_ID`) like every push; the production dry run (`billing:pilot-end-mail -- --dry-run`) now also prints a `push` block (due, noDevice, skipped). Delete this item after the release.
+
+- **MUT-1143/MUT-1144 (API 1.313.0-mut1143, ADR-450): original email viewer and the welcome/upgrade mails.** No migration, no new env var or Terraform: both ride EMAIL_RECEIPTS (the route joins the dark-launch table; the two mails are sent only while it is on). The API serves four new PNGs from the portal build (`/mail/v2/mail-band-receipts*`): they must be live before the first mail that names them goes out, so release web with or before the API. Basel: look at the two new mails' subject and headline (not in the copy deck) and at the band in Gmail, Outlook (Mac, web) and Apple Mail in light and dark: `server/scripts/mail-preview.ts`.

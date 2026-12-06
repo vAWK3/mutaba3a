@@ -828,6 +828,11 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-you-row--static, .hp-you-row--static:hover, .hp-you-row--note, .hp-you-row--note:hover { cursor: default; background: transparent; }
 .hp-you-row--note { color: var(--muted); }
 .hp-you-row-note { margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-label); }
+/* MUT-1248: the Tips level, a four-part control in the row that held the switch; it wraps under the label when narrow. */
+.hp-tips-level { flex-wrap: wrap; }
+.hp-tips-level .segmented-control { margin-inline-start: auto; }
+.hp-tips-level .segmented-control-option { min-block-size: 44px; }
+.hp-tips-level .segmented-control-option[aria-disabled='true'] { opacity: .6; cursor: not-allowed; }
 .hp-you-switch { flex: none; position: relative; width: 36px; height: 22px; border-radius: var(--radius-pill); background: var(--surface-3); transition: background var(--duration-toggle) var(--ease-spring); }
 .hp-you-switch::after { content: ''; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-1); transition: inset-inline-start var(--duration-toggle) var(--ease-spring); }
 [role='switch'][aria-checked='true'] .hp-you-switch { background: var(--btn-primary-bg, var(--accent)); }
@@ -916,6 +921,7 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
   .hp-section-tab { padding-inline: var(--space-2); }
 }
 .hp-section-tab:hover { color: var(--text); }
+.hp-section-tab-icon { display: inline-flex; vertical-align: middle; margin-inline-end: var(--space-1); }
 .hp-section-tab.hp-section-tab-on { color: var(--text); border-bottom-color: var(--m-primary-hover); }
 .hp-section-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
 /* SectionTabs drawn as a segmented pill (the You page's Profiles · Account · App, MUT-425). After the base rules
@@ -1850,6 +1856,9 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-sharing-back { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; font-size: var(--text-label); }
 [dir="rtl"] .hp-sharing-back-arrow { display: inline-block; transform: scaleX(-1); }
 .hp-sharing-title { margin: 0 0 var(--space-1); font-size: var(--text-headline); overflow-wrap: anywhere; }
+/* MUT-609: the one quiet row left by "I don't have an accountant". */
+.hp-sharing-have-one { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
+.hp-sharing-have-one .hp-link-button { min-block-size: 44px; }
 .hp-sharing-note { margin: 0 0 var(--space-6); color: var(--muted); }
 .hp-sharing-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: start; }
 .hp-sharing-columns--one { grid-template-columns: minmax(0, 1fr); }
@@ -2243,6 +2252,20 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-operator-meter { display: inline-flex; align-items: center; gap: var(--space-1); }
 .hp-operator-usage-export { display: grid; justify-items: start; gap: var(--space-2); }
 .hp-operator-usage-section .hp-you-row { cursor: default; }
+
+/* MUT-1232: Operator › Moments. Rows are the shared .hp-you-row switch; each meta line is one line of the row's <small>. */
+.hp-operator-moments { display: grid; gap: var(--space-4); }
+.hp-operator-moments-holdout { margin: 0; font-size: var(--text-label); color: var(--muted); }
+.hp-operator-moment-line { display: block; }
+.hp-operator-person { display: grid; gap: var(--space-3); }
+.hp-operator-person-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.hp-operator-moments [data-enabled='false'] .hp-you-row-label { color: var(--muted); }
+/* MUT-1233: Operator › Product news. The preview is the mail's words as text, one language at a time. */
+.hp-operator-news-preview { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-operator-news-preview p { margin: 0; }
+.hp-operator-news-subject { font-weight: var(--weight-medium); }
+.hp-operator-news-headline { font-size: var(--text-label); color: var(--text-secondary); }
+[data-product-news] [data-issue] { display: grid; gap: var(--space-2); }
 
 /* MUT-731 (ADR-284): the free Starter plan. Its meters are the shared .hp-meter-row (MUT-754); notices reuse the .hp-banner recipe. */
 .hp-starter-heading { margin: 0; font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--text-secondary); }
@@ -2894,6 +2917,11 @@ html[dir="rtl"] .hp-signup-choice, html[dir="rtl"] .hp-signup-business, html[dir
 .hp-email-in-add-actions { display: flex; gap: var(--space-2); }
 .hp-email-in-gmail { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--m-lavender); color: var(--m-lavender-ink); margin-block-end: var(--space-4); }
 .hp-receipt-from { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
+/* MUT-1080: the email source is an icon; the words show on hover, focus or tap (EmailSourceMark) */
+.hp-email-mark { position: relative; display: inline-flex; align-items: center; color: var(--muted); }
+.hp-email-mark-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: calc(var(--space-2) * -1); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: var(--radius-md); }
+.hp-email-mark-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-email-mark-tip { position: absolute; inset-block-end: 100%; inset-inline-start: 0; z-index: 2; margin-block-end: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); background: var(--text); color: var(--surface); font-size: var(--text-label); white-space: nowrap; pointer-events: none; }
 
 /* MUT-1077: the first-run card carries the D1 art and a close (×) that dismisses it on every device. */
 .hp-email-strip-icon { flex: none; }

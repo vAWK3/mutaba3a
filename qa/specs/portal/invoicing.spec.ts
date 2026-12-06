@@ -389,14 +389,14 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(page.getByTestId('external-attach')).toBeEnabled();
   });
 
-  await step('AC1 Attach: the entry shows "Issued elsewhere"; it opens with its number and date, and its file opens', async () => {
+  await step('AC1 Attach: the entry shows "Invoice 3382"; it opens with its number and date, and its file opens', async () => {
     await page.getByTestId('external-attach').click();
     const post = api.last('POST', /^\/v1\/issuing\/external-invoices$/);
     expect(Object.fromEntries(post!.query)).toEqual({ entryKind: 'OWED', entryId: owed.id, number: '3382', documentDate: '2026-10-12', filename: 'external-invoice.pdf' });
     expect(post!.raw?.subarray(0, 5).toString()).toBe('%PDF-');
     await expect(drawer).toHaveCount(0);
     const badge = page.getByTestId(`external-badge-${owed.id}`);
-    await expect(badge).toHaveText('Issued elsewhere');
+    await expect(badge).toHaveText('Invoice 3382');
     await badge.click();
     await expect(attached.getByRole('heading', { name: 'Invoice 3382' })).toBeVisible();
     await expect(attached).toContainText('Oct 12, 2026');
@@ -430,14 +430,14 @@ test('attach an invoice issued elsewhere to an Owed and, by dropping it on its r
     await expect(page.getByTestId(`external-badge-${paid.id}`)).toBeVisible();
   });
 
-  await step('Remove it: the Received offers Attach again; in Arabic the Owed reads "صادرة من جهة أخرى"', async () => {
+  await step('Remove it: the Received offers Attach again; in Arabic the Owed reads "الفاتورة 3382"', async () => {
     await page.getByTestId(`external-badge-${paid.id}`).click();
     await attached.getByTestId('external-remove').click();
     await expect(page.getByTestId(`external-attach-${paid.id}`)).toBeVisible();
     expect(api.last('DELETE', /^\/v1\/issuing\/external-invoices\//)).toBeTruthy();
     await api.open(page, `/p/${OFFICE_A}/receivables`, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByTestId(`external-badge-${owed.id}`)).toHaveText('صادرة من جهة أخرى');
+    await expect(page.getByTestId(`external-badge-${owed.id}`)).toHaveText('الفاتورة 3382');
     await expectNoHorizontalOverflow(page);
   });
 });

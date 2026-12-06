@@ -81,6 +81,16 @@ describe('STORE_ACCESS', () => {
     }
   });
 
+  it('MUT-507: the invoice inbox is the payments domain for people; its jobs are the operator\'s', () => {
+    const jobs = new Set(['claimRead', 'releaseRead', 'finishRead', 'listPendingForSweep', 'saveSuggestion', 'listForCleanup', 'removeForCleanup', 'markAiPending', 'claimAiRead', 'releaseAiRead', 'finishAiRead', 'listAiPendingForSweep']);
+    const methods = entries.filter(([repo]) => repo === 'incomeInvoices');
+    expect(methods.length).toBeGreaterThan(jobs.size);
+    for (const [, method, access] of methods) {
+      if (jobs.has(method)) expect(access, method).toBe('operator');
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients'].includes(method) ? { read: 'payments' } : { write: 'payments' });
+    }
+  });
+
   it('keeps provisioning to the operator (ADR-037 decision 1)', () => {
     const operator = entries.filter(([, , a]) => a === 'operator').map(([r, m]) => `${r}.${m}`).sort();
     expect(operator).toEqual([
@@ -214,6 +224,8 @@ describe('STORE_ACCESS', () => {
       // MUT-1093: ECB rates by day, read and cached by the books check's server code only.
       'fxDaily.get',
       'fxDaily.put',
+      // MUT-1232: the goals job's lookups of when people did things.
+      'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.
       'inboundEmails.deleteExpiredGmailConfirmations',
       'inboundEmails.deleteOutcomeRowsBefore',
@@ -222,9 +234,23 @@ describe('STORE_ACCESS', () => {
       'inboundEmails.listHeld',
       'inboundEmails.listHeldExpired',
       'inboundEmails.listStuck',
+      'inboundEmails.orderSeen',
       'inboundEmails.saveGmailConfirmation',
       'inboundEmails.settle',
       'inboundEmails.start',
+      // MUT-507: the invoice inbox's read job (and its AI phase, slice 6), its stored suggestion and the cleanup sweep, across every profile.
+      'incomeInvoices.claimAiRead',
+      'incomeInvoices.claimRead',
+      'incomeInvoices.finishAiRead',
+      'incomeInvoices.finishRead',
+      'incomeInvoices.listAiPendingForSweep',
+      'incomeInvoices.listForCleanup',
+      'incomeInvoices.listPendingForSweep',
+      'incomeInvoices.markAiPending',
+      'incomeInvoices.releaseAiRead',
+      'incomeInvoices.releaseRead',
+      'incomeInvoices.removeForCleanup',
+      'incomeInvoices.saveSuggestion',
       'integrations.setDelegation',
       // MUT-571 AC3: the re-consent reminder job reads every profile's connection end, on the unguarded store.
       'issuing.taxConnectionsEndingBetween',
@@ -250,9 +276,15 @@ describe('STORE_ACCESS', () => {
       // MUT-834: the operator's immediate handover (/admin/v1/organizations/{id}/handover).
       'memberships.handOver',
       'memberships.revoke',
+      // MUT-1230: the nightly learning job picks people and writes their profiles, on the unguarded store.
+      'momentProfiles.dueForLearning',
+      'momentProfiles.save',
       // MUT-1224: the operator's moment switches and counts, and the daily prune of the ledger.
+      'moments.aggregatesSince',
       'moments.countsSince',
       'moments.prune',
+      'moments.rowsOfUsers',
+      'moments.rowsSince',
       'moments.setSwitch',
       'moments.switchChanges',
       // MUT-434: the OAuth protocol endpoints and agent authentication run unguarded, like sign-in; no credential calls these.
@@ -309,6 +341,13 @@ describe('STORE_ACCESS', () => {
       'planLimits.apply',
       // MUT-763: the operator's approval of an accountant, the origin of a provisioned account and its setup link (create and approvalOf are class `provision`).
       // MUT-764: the operator's list of unclaimed accounts.
+      // MUT-1233: the monthly product-news issues are the operator console's, run by its job route.
+      'productNews.approve',
+      'productNews.get',
+      'productNews.list',
+      'productNews.markSent',
+      'productNews.recipientsPage',
+      'productNews.saveDraft',
       'provision.claimOf',
       'provision.expireUnclaimed',
       'provision.failClaimCode',

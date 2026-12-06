@@ -133,6 +133,17 @@ describe('MailOffPage for a reminder mail category', () => {
     expect(await screen.findByRole('heading', { name: 'Turned off: Pilot ending' })).toBeInTheDocument();
   });
 
+  it('MUT-1233: the monthly product news has its own category (?mail=product-news), asked first', async () => {
+    hoisted.search = { mail: 'product-news' };
+    hoisted.categoryMailPreference.mockResolvedValueOnce({ category: 'productNews', on: false });
+    show();
+    expect(screen.getByRole('heading', { name: 'Turn off “Product news”?' })).toBeInTheDocument();
+    expect(hoisted.categoryMailPreference).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
+    expect(hoisted.categoryMailPreference).toHaveBeenCalledWith('tok.sig', 'productNews', false);
+    expect(await screen.findByRole('heading', { name: 'Turned off: Product news' })).toBeInTheDocument();
+  });
+
   it('says the link no longer works on a 404, pointing at You › Notifications', async () => {
     hoisted.search = { mail: 'accountant-notices' };
     hoisted.categoryMailPreference.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'gone'));

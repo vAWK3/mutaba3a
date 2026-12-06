@@ -21,11 +21,13 @@ features:
       - Open the signup mail
       - Turn images off and open it again
       - Press the mail's button
+      - Open a product-news mail sample
     expect:
       - 'The mail is Arabic, right to left, with the hello band, the envelope picture and chip, and the headline "خطوة أخيرة: عيّن كلمة المرور"'
       - Its pictures come from the portal's /mail/v2/ as PNGs cached for a year, and the footer names the recipient
       - With images off the headline, the button and the copyable link are all still there
       - The button opens /setup, "Finish creating your account"
+      - 'The product-news mail (MUT-1233) wears the same frame: the advertisement label, the sender line, an unsubscribe link and no action button'
   - id: mail-directional-art
     title: An Arabic account's closing mail faces its directional art right to left
     tier: secondary

@@ -1,5 +1,5 @@
 {
-  "version": "2.36.0",
+  "version": "2.40.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -92,7 +92,10 @@
       "emitters": ["portal", "ios", "android"],
       "description": "An expense was saved. Phone: on the local save. Portal: when the server confirms the save.",
       "properties": {
-        "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." }
+        "currency": { "type": "currency", "description": "The expense's currency code. Never the amount." },
+        "source": { "type": "enum", "values": ["email", "upload"], "description": "MUT-1080 (2.40.0): only when the expense was filed by approving a receipt in review: email = the receipt came by a forwarded email, upload = a photo or file. The portal sends it today; the phone follows in the Flutter copy." },
+        "edited": { "type": "boolean", "description": "MUT-1080: only with source. True when the person changed a field the receipt had read before approving; filling a field it had not read is not an edit." },
+        "hours_to_approval": { "type": "integer", "description": "MUT-1080: only with source = email. Whole hours from the email's arrival to the approval; never a date." }
       }
     },
     "payment_recorded": {
@@ -383,12 +386,12 @@
       }
     },
     "save_moment_closed": {
-      "emitters": ["ios", "android"],
-      "description": "MUT-627: the full-screen save moment after a save in the app closed. Shown = the sum of every outcome. An undone entry is never counted as income_recorded or expense_recorded.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-627 / MUT-628: the save confirmation (the phone's full-screen moment, the portal's overlay over the drawer) closed. Shown = the sum of every outcome. An undone entry is never counted as income_recorded or expense_recorded.",
       "properties": {
         "kind": { "type": "enum", "values": ["expense", "income", "conversion"], "description": "What was saved." },
-        "outcome": { "type": "enum", "values": ["confirmed", "auto_confirmed", "undone", "backgrounded"], "description": "confirmed = Confirm or back; auto_confirmed = the 6-second countdown ran out; undone = Undo (nothing was sent); backgrounded = the app left the foreground mid-countdown (kept)." },
-        "entry_point": { "type": "enum", "values": ["keypad", "details", "quick_action", "convert", "share", "receipt_review"], "description": "Where it was saved. receipt_review shows a Done-only moment, so its outcome is always confirmed." }
+        "outcome": { "type": "enum", "values": ["confirmed", "auto_confirmed", "undone", "backgrounded"], "description": "confirmed = Confirm or back; auto_confirmed = the 6-second countdown ran out; undone = Undo (nothing was sent); backgrounded = the app left the foreground (portal: the tab was closed or reloaded) mid-countdown (kept)." },
+        "entry_point": { "type": "enum", "values": ["keypad", "details", "quick_action", "convert", "share", "receipt_review", "drawer"], "description": "Where it was saved. drawer = the portal's expense or income drawer. receipt_review shows a Done-only moment, so its outcome is always confirmed." }
       }
     },
     "plan_cap_reached": {
@@ -664,6 +667,33 @@
       "properties": {
         "tip": { "type": "enum", "values": ["scan", "bank_texts", "portal"], "description": "Which tip." },
         "answer": { "type": "enum", "values": ["show_me", "not_now"], "description": "Which button." }
+      }
+    },
+    "moment_shown": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
+      "properties": {
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "ask_invite_accountant", "notice_trial"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
+        "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
+        "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
+      }
+    },
+    "moment_answered": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
+      "properties": {
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "ask_invite_accountant", "notice_trial"], "description": "The catalog id with its dots as underscores." },
+        "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
+      }
+    },
+    "tips_level_changed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1248 / MUT-1231 (epic MUT-1222): the person set the Tips level (More, Normal, Fewer, Off) in Notifications. Counts the change only when the saved level differs; never anything else about the person.",
+      "properties": {
+        "from": { "type": "enum", "values": ["more", "normal", "fewer", "off"], "description": "The level before." },
+        "to": { "type": "enum", "values": ["more", "normal", "fewer", "off"], "description": "The level after." },
+        "source": { "type": "enum", "values": ["settings"], "description": "settings = the Tips control under Notifications (You on the portal, Settings on the phone)." }
       }
     },
     "statement_confirmed": {

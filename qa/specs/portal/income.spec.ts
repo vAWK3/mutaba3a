@@ -20,7 +20,7 @@ async function pickClient(page: Page, label: string | RegExp, name: string) {
   await expect(field).toHaveValue(name);
 }
 
-test('a successful income save shows the animated save-feedback icon in its toast', { tag: '@portal.income.save-feedback-animation' }, async ({ page, step }) => {
+test('an income save opens the save confirmation with the income art, then the entry is recorded', { tag: '@portal.income.save-feedback-animation' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 2 });
   const drawer = page.getByRole('dialog', { name: 'New income' });
 
@@ -33,12 +33,18 @@ test('a successful income save shows the animated save-feedback icon in its toas
   await step('Save a received income entry', async () => {
     await drawer.getByLabel('Amount').fill('500');
     await drawer.getByRole('button', { name: 'Save income' }).click();
-    await expect(drawer).toHaveCount(0);
   });
 
-  const toast = page.getByTestId('toast-live');
-  await expect(toast).toContainText('Saved');
-  await expect(toast.locator('[data-part]').first()).toBeVisible();
+  const moment = page.getByTestId('save-moment');
+  await expect(moment).toBeVisible();
+  await expect(moment.locator('[data-scene="save-income"]')).toBeVisible();
+  expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(0);
+
+  await step('Confirm the save', async () => {
+    await page.getByTestId('save-moment-confirm').click();
+    await expect(drawer).toHaveCount(0);
+  });
+  expect(api.calls('POST', /^\/v1\/income$/)).toHaveLength(1);
 });
 
 test('Add income, Received: amount, client and method go to the server, and the payment is listed', { tag: '@portal.income.add-received' }, async ({ page, step }) => {

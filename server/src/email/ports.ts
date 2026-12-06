@@ -60,6 +60,9 @@ export const TEMPLATE_IDS = [
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
   'receipt-email-gmail-confirm',
+  // MUT-1144 (copy deck §9.6): the receipts address in the paid-trial welcome and the upgrade-confirmed mails.
+  'paid-trial-welcome',
+  'upgrade-confirmed',
   'accountant-message',
   // MUT-1104 (ADR-388): the pilot-end series.
   'pilot-end-d30',
@@ -70,6 +73,8 @@ export const TEMPLATE_IDS = [
   'pilot-end-grace-over',
   // MUT-1212 (ADR-433): the one notice before the me-west1 move (date and window). Sent by an operator command only.
   'move-notice',
+  // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
+  'product-news',
 ] as const;
 export type MailTemplateId = (typeof TEMPLATE_IDS)[number];
 
@@ -157,7 +162,17 @@ export interface PilotEndMailVars {
   offLink: string;
 }
 
+/** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). */
+export type NewsInline = string | { ltr: string };
+
 export interface TemplateVars {
+  /**
+   * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
+   * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
+   * (null = the default), `paragraphs` its safe subset (paragraphs, bullets, bold, links as their address). `month` is the
+   * issue's month (named in the subject, Levantine in Arabic). `offLink` is the mail-off page, `{portal}/mail-off?mail=product-news#token`.
+   */
+  'product-news': { month: { year: number; month: number }; subject: string; headline: string | null; paragraphs: NewsInline[][]; offLink: string };
   'pilot-end-d30': PilotEndMailVars;
   'pilot-end-d14': PilotEndMailVars;
   'pilot-end-d7': PilotEndMailVars;
@@ -339,6 +354,9 @@ export interface TemplateVars {
   'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
   'receipt-email-no-plan': { plansLink: string };
+  /** MUT-1144 (copy deck §9.6): to the payer when a paid trial starts / a plan upgrade lands: the account's receipts address as text. */
+  'paid-trial-welcome': { address: string };
+  'upgrade-confirmed': { address: string };
   /**
    * MUT-1088 (copy deck §8 `emailInGmailAsk`): to the account email of a verified sender's owner when Gmail asks to
    * confirm forwarding from it. No Google link and no code (they wait in the app): `link` opens the portal's receipts.

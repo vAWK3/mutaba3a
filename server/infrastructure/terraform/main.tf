@@ -59,6 +59,9 @@ locals {
   vat_period_sweep_job = "mutaba3a-vat-period-sweep${local.suffix}"
   # MUT-981 (epic MUT-977): accountant messages: due sends and waiting push/email, every minute.
   accountant_message_dispatch_job = "mutaba3a-accountant-message-dispatch${local.suffix}"
+  # MUT-1232 (ADR-444): the nightly moment goals: a goal row for everyone who reached a moment's goal inside its window.
+  moments_goals_job = "mutaba3a-moments-goals${local.suffix}"
+  moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -813,6 +816,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-507: the invoice inbox (income_invoices.tf); INVOICE_INBOX=false until invoice_inbox_enabled.
+        dynamic "env" {
+          for_each = local.invoice_inbox_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
         # MUT-1014: the receipt AI fallback (receipt_ai.tf); RECEIPT_AI=false and nothing else until receipt_ai_enabled.
         dynamic "env" {
           for_each = local.ai_api_env
@@ -947,6 +959,24 @@ resource "google_cloud_run_v2_service" "api" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+        # MUT-1222 (moments.tf): the moments engine, learning and the product-news mail; each off = its routes and jobs do nothing.
+        dynamic "env" {
+          for_each = local.moments_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1232: the holdout's salt, generated once (moments.tf); never changes.
+        env {
+          name = "MOMENTS_HOLDOUT_SALT"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.moments_holdout_salt.secret_id
+              version = "latest"
+            }
           }
         }
         # MUT-1080 (ADR-390): receipts by email (email_receipts.tf); off = /v1/receipt-email answers 404, the webhook 503.
@@ -1275,6 +1305,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_payroll_pii_key,
     google_secret_manager_secret_version.inbound_hmac_secret,
     google_secret_manager_secret_iam_member.api_reads_inbound_hmac_secret,
+    google_secret_manager_secret_version.moments_holdout_salt,
+    google_secret_manager_secret_iam_member.api_reads_moments_holdout_salt,
     google_secret_manager_secret_iam_member.api_reads_database_url,
     google_secret_manager_secret_iam_member.api_reads_admin_token,
     google_secret_manager_secret_iam_member.api_reads_session_pepper,
@@ -1630,6 +1662,64 @@ resource "google_cloud_scheduler_job" "usage_prune" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/usage/prune"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1232 (ADR-444): the nightly moment goals, 04:10 Jerusalem (after the usage prune): for everyone shown a moment, or held
+# out of it, in the last 90 days, one goal row when they reached its goal inside its window. Counts only; a retry or a
+# second run writes nothing new. Needs no switch: the ledger fills from the legacy routes even with MOMENTS_ENGINE off.
+resource "google_cloud_scheduler_job" "moments_goals" {
+  project          = var.project_id
+  name             = local.moments_goals_job
+  region           = var.region
+  description      = "Nightly moment goals (MUT-1232)."
+  schedule         = "10 4 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "300s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/goals"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1230 (ADR-445): the nightly moments learning, 04:40 Jerusalem (after the goals job): each person's rhythm and moments
+# budget multiplier from their own entries and ledger, 500 people a batch. The route does nothing while MOMENTS_LEARNING is
+# off, so a scheduler that runs before MUT-1234's privacy text is approved changes nothing. A retry or a second run writes nothing new.
+resource "google_cloud_scheduler_job" "moments_learn" {
+  project          = var.project_id
+  name             = local.moments_learn_job
+  region           = var.region
+  description      = "Nightly moments learning (MUT-1230)."
+  schedule         = "40 4 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "900s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/learn"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

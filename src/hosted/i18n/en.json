@@ -880,6 +880,15 @@
       "anchored": "Showing from a saved entry",
       "showLatest": "Show latest"
     },
+    "saveMoment": {
+      "lineExpense": "{amount} for {profile} as Expense",
+      "lineIncome": "{amount} for {profile} as Income",
+      "undo": "Undo",
+      "undoCountdown": "Undo · {seconds}",
+      "confirm": "Confirm",
+      "done": "Done",
+      "announcement": "Saved {line}. Undo or confirm."
+    },
     "profiles": {
       "newTitle": "New profile",
       "manageTitle": "Profiles",
@@ -1252,6 +1261,94 @@
       },
       "nothingYet": "nothing yet",
       "crumbLabel": "Breadcrumb"
+    },
+    "booksCheck": {
+      "title": "Books check",
+      "tab": "Books check",
+      "tabCount": "Books check · {n}",
+      "checked": "Checked {d}",
+      "again": "Check again",
+      "now": "Check now",
+      "exactN": "{n} exact",
+      "needN": "{n} need you",
+      "fixAll": "Fix {n} exact",
+      "exact": "Exact",
+      "possible": "Possible",
+      "g": {
+        "copy": "Copies and doubles",
+        "match": "Receipts for recorded expenses",
+        "unfiled": "Receipt with no expense",
+        "noreceipt": "Expense with no receipt",
+        "detail": "Details to fix"
+      },
+      "cause": {
+        "R1": "Same file",
+        "R2": "Same number · {no}",
+        "R5x": "By recorded conversion",
+        "R5s": "By estimated rate",
+        "R6": "Same amount and date",
+        "R7a": "Amount {a} → {b}",
+        "R7c": "No category",
+        "R7v": "No vendor",
+        "R7vat": "VAT on receipt only",
+        "R3": "No matching expense",
+        "R4": "No receipt",
+        "same": "Same amount",
+        "close": "Close amount"
+      },
+      "act": {
+        "R1": "Delete copy",
+        "R2": "Record as one expense",
+        "R3": "Approve",
+        "R4": "Add receipt",
+        "R5": "File onto expense",
+        "R6": "Delete the extra one",
+        "R7a": "Use {b}",
+        "R7c": "Choose category",
+        "R7v": "Choose vendor",
+        "R7vat": "Add VAT"
+      },
+      "dismiss": "Dismiss",
+      "notMatch": "Not a match",
+      "undo": "Undo",
+      "toast": {
+        "R1": "Copy deleted",
+        "R2": "Recorded as one expense",
+        "R3": "Approved",
+        "R4": "Receipt added",
+        "R5": "Filed",
+        "R6": "Extra one deleted",
+        "R7": "Updated",
+        "all": "{n} fixed",
+        "undone": "Undone",
+        "dismissed": "Dismissed",
+        "undoPart": "Undid {a} of {b} · {c} changed since the check"
+      },
+      "changed": "Changed since the check",
+      "running": "Checking…",
+      "failed": "Couldn’t check.",
+      "retry": "Try again",
+      "offline": "You’re offline.",
+      "nothing": "Nothing to fix",
+      "dismissedH": "Dismissed · {n}",
+      "restore": "Restore",
+      "more": "{n} more",
+      "toFix": "{n} to fix",
+      "paidOnly": "On paid plans",
+      "seePlans": "See plans",
+      "banner": "{m} matched · {n} need you",
+      "view": "View",
+      "sides": {
+        "receipt": "Receipt",
+        "expense": "Expense",
+        "copy": "Copy",
+        "original": "Original",
+        "invoice": "Invoice"
+      },
+      "progress": "{i} of {n}",
+      "row": "{vendor}, {amount}, {date}, {state}, {cause}",
+      "groupsLabel": "Books check",
+      "noVendor": "—"
     },
     "receipts": {
       "listLabel": "Receipts",
@@ -2343,7 +2440,60 @@
         "you": "Your settings",
         "usage": "Usage",
         "partners": "Partners",
-        "pilotEnding": "Pilot ending"
+        "pilotEnding": "Pilot ending",
+        "moments": "Moments",
+        "productNews": "Product news"
+      },
+      "moments": {
+        "listLabel": "Moments",
+        "empty": "No moments",
+        "windowLabel": "Period",
+        "days30": "30 days",
+        "days90": "90 days",
+        "holdout": "Holdout {pct}%",
+        "shown": "Shown",
+        "goal": "Goal",
+        "holdoutGoal": "Holdout",
+        "fewPeople": "Under {count} people",
+        "offSince": "Off since {date}",
+        "person": {
+          "emailLabel": "Email",
+          "find": "Find",
+          "none": "No account",
+          "rhythm": "Rhythm",
+          "rhythmValue": {
+            "daily": "Daily",
+            "batcher": "Month-end",
+            "unclear": "Unclear"
+          },
+          "multiplier": "Multiplier",
+          "pushHour": "Best push hour",
+          "computedAt": "Computed",
+          "notApplied": "Not applied"
+        },
+        "class": {
+          "required": "Required",
+          "consent": "Consent",
+          "service": "Service",
+          "accountant": "Accountant",
+          "celebration": "Celebration",
+          "discovery": "Discovery",
+          "commercial": "Commercial"
+        },
+        "surface": {
+          "phone": "Phone",
+          "portal": "Portal",
+          "push": "Push"
+        },
+        "answer": {
+          "accept": "Accepted",
+          "stop": "Stopped",
+          "later": "Later",
+          "ignored": "Ignored",
+          "fewer_like_this": "Fewer",
+          "undo": "Undone",
+          "none": "Answered"
+        }
       },
       "pilotEnding": {
         "listLabel": "Pilots ending",
@@ -2598,6 +2748,11 @@
           "label": "Accountant access",
           "sub": "They can invite an accountant and make share links.",
           "confirmOff": "{email} can't invite accountants or make new links."
+        },
+        "invoice_inbox": {
+          "label": "Invoice inbox",
+          "sub": "They can record invoices issued in another system as income.",
+          "confirmOff": "{email} can't add invoices from another system."
         }
       },
       "firms": {
@@ -2857,6 +3012,61 @@
         "approved": "Approved",
         "declined": "Declined",
         "waiting": "Waiting"
+      },
+      "productNews": {
+        "listLabel": "Issues",
+        "empty": "No issues",
+        "new": "New issue",
+        "drawerTitle": "Product news",
+        "month": "Month",
+        "subject": "Subject",
+        "body": "Text",
+        "features": "Features covered",
+        "feature": {
+          "scan": "Receipt scan",
+          "bankTexts": "Bank texts",
+          "portal": "Web portal"
+        },
+        "locale": {
+          "ar": "Arabic",
+          "en": "English",
+          "he": "Hebrew"
+        },
+        "status": {
+          "DRAFT": "Draft",
+          "APPROVED": "Approved",
+          "SENT": "Sent"
+        },
+        "problem": {
+          "month": "Month missing",
+          "ar": "Arabic missing",
+          "en": "English missing",
+          "he": "Hebrew incomplete"
+        },
+        "previewLabel": "Preview",
+        "noText": "No text",
+        "off": "Sending is off",
+        "approve": "Approve",
+        "approveConfirm": "Approve {month}?",
+        "approvePasskey": "Approve with passkey",
+        "send": "Send",
+        "sendConfirm": "Send {month} to everyone?",
+        "sendPasskey": "Send with passkey",
+        "approvedLine": "{name} · {date}",
+        "sentLine": "{date} · {count}",
+        "incomplete": "Arabic and English are required",
+        "alreadySent": "Already sent",
+        "result": {
+          "sent": "Sent to {count}",
+          "incomplete": "Stopped, send again to continue",
+          "flag-off": "Sending is off",
+          "no-issue": "No issue",
+          "not-approved": "Not approved",
+          "already-sent": "Already sent",
+          "mailer-off": "Mail is off",
+          "bad-month": "Invalid month",
+          "none": "Nothing sent"
+        }
       }
     },
     "welcome": {
@@ -3188,6 +3398,7 @@
       "title": "Sharing {profile}",
       "back": "Profiles",
       "entryRow": "Share with your accountant",
+      "haveOne": "Have an accountant now?",
       "guide": "How to invite",
       "manageRow": "Sharing",
       "accountants": {
@@ -5098,7 +5309,13 @@
         "turnOn": "Turn on",
         "offline": "Offline",
         "saveFailed": "Couldn’t save. Try again.",
-        "tips": "Tips"
+        "tips": "Tips",
+        "tipsLevel": {
+          "more": "More",
+          "normal": "Normal",
+          "fewer": "Fewer",
+          "off": "Off"
+        }
       }
     },
     "rhythm": {
@@ -5242,8 +5459,10 @@
         "periodNotices": "Periods",
         "monthlySummary": "Monthly summary",
         "dailyCheckin": "Daily check-in",
-        "pilotEnd": "Pilot ending"
+        "pilotEnd": "Pilot ending",
+        "productNews": "Product news"
       },
+      "productNewsSub": "Once a month",
       "unsubscribed": "Unsubscribed",
       "turnBackOn": "Turn back on",
       "footer": "Stop these emails",
@@ -5308,7 +5527,17 @@
       "invoicing": {
         "title": "Issue your first invoice",
         "body": "Invoicing is set up and ready"
-      }
+      },
+      "inviteAccountant": {
+        "title": "Let your accountant see {period}",
+        "titlePlain": "Let your accountant see your records",
+        "invite": "Invite",
+        "noAccountant": "I don’t have an accountant"
+      },
+      "fewerLikeThis": "Fewer like this",
+      "fewerDone": "Fewer like this from now on",
+      "undo": "Undo",
+      "close": "Close"
     },
     "mailCategory": {
       "offAsk": "Turn off “{kind}”?",
@@ -5320,7 +5549,6 @@
     },
     "emailIn": {
       "title": "Receipts by email",
-      "firstApproved": "Forwarded from your email",
       "switch": "Receive by email",
       "off": "Off",
       "featureLine": "Just forward.",
@@ -5383,6 +5611,9 @@
       "retry": "Try again",
       "fromEmail": "From email",
       "fromLine": "From email · {date}",
+      "filedFrom": "Filed from your email",
+      "originalEmail": "Original email",
+      "originalBack": "Back",
       "verify": {
         "confirming": "Confirming…",
         "confirmed": "Confirmed · {email} → {profile}",
@@ -5970,6 +6201,251 @@
       "sales": "Sales",
       "purchases": "Purchases",
       "noVatTab": "No VAT recorded"
+    },
+    "invoices": {
+      "tabs": {
+        "label": "Income sections",
+        "owed": "Owed",
+        "invoices": "Invoices",
+        "invoicesCount": "Invoices · {count}"
+      },
+      "view": {
+        "label": "Show",
+        "toReview": "To review",
+        "registered": "Registered",
+        "all": "All"
+      },
+      "filter": {
+        "label": "Filter",
+        "all": "All",
+        "attention": "Needs attention",
+        "matched": "Matched",
+        "new": "New",
+        "duplicates": "Duplicates"
+      },
+      "drop": {
+        "label": "Drop invoices here",
+        "choose": "Choose files",
+        "input": "Invoice files"
+      },
+      "upload": {
+        "list": "Uploads",
+        "waiting": "Waiting",
+        "uploading": "Uploading… {percent}%",
+        "checking": "Checking…",
+        "reading": "Reading…",
+        "read": "Read",
+        "failed": "Couldn't upload",
+        "retry": "Try again",
+        "duplicate": "Duplicate",
+        "planLimit": "Not uploaded: scan limit reached",
+        "added": {
+          "one": "{count} invoice added",
+          "other": "{count} invoices added"
+        }
+      },
+      "errors": {
+        "invalidType": "{name}: choose a PDF, JPEG or PNG file.",
+        "empty": "{name}: the file is empty.",
+        "tooLarge": "{name}: the file is larger than 10 MB.",
+        "badName": "{name}: this file's name can't be used. Rename it.",
+        "tooManyPending": "Too many unfinished uploads. Try again later.",
+        "rateLimited": "Too many uploads at once. Try again in {seconds} s.",
+        "storage": "File storage isn't available right now. Try again later.",
+        "uploadFailed": "Couldn't upload {name}. Try again."
+      },
+      "columns": {
+        "select": "Select",
+        "document": "Document",
+        "client": "Client",
+        "date": "Date",
+        "total": "Total",
+        "vat": "VAT",
+        "as": "As",
+        "action": "Action"
+      },
+      "docType": {
+        "TAX_INVOICE": "Tax invoice",
+        "INVOICE_RECEIPT": "Invoice-receipt",
+        "RECEIPT": "Receipt",
+        "CREDIT_NOTE": "Credit note",
+        "DAILY_SUMMARY": "Z report",
+        "unknown": "Document"
+      },
+      "as": {
+        "owed": "Owed",
+        "received": "Received",
+        "expense": "Expense",
+        "daily": "Daily total"
+      },
+      "action": {
+        "label": "Action for {name}",
+        "attach": "Attach to entry",
+        "settle": "Settle the Owed",
+        "credit": "Credit the Owed",
+        "addOwed": "Add as Owed",
+        "addReceived": "Add as Received",
+        "daily": "Into daily total",
+        "skip": "Skip",
+        "registerAnyway": "Register anyway",
+        "attachExisting": "Attach to this entry",
+        "move": "Move to Receipts",
+        "include": "In the total",
+        "leaveOut": "Leave out"
+      },
+      "state": {
+        "reading": "Reading…",
+        "failed": "Couldn't read",
+        "checking": "Checking the file…",
+        "notApproved": "Not approved"
+      },
+      "daily": {
+        "title": "{date} total",
+        "count": {
+          "one": "{count} receipt",
+          "other": "{count} receipts"
+        },
+        "partOf": "{n} of {count}",
+        "rate": "VAT {rate}%",
+        "expand": "Receipts of {date}",
+        "incomplete": "Total short"
+      },
+      "approveBar": {
+        "selected": {
+          "one": "{count} selected",
+          "other": "{count} selected"
+        },
+        "approve": "Approve selected · {count}",
+        "progress": "Approving… {done} of {total}",
+        "move": "move",
+        "check": "check",
+        "open": "open"
+      },
+      "summary": {
+        "linked": "Attached {count}",
+        "added": "Added {count}",
+        "daily": "Daily totals {count}",
+        "skipped": "Skipped {count}",
+        "moved": "Moved {count}",
+        "refused": "Not approved {count}"
+      },
+      "review": {
+        "title": "Invoice issued elsewhere",
+        "billTitle": "Supplier bill",
+        "pager": "{n} of {total}",
+        "previous": "Previous invoice",
+        "next": "Next invoice",
+        "kind": "Register as",
+        "matches": "Matches",
+        "addNew": "Add as a new entry",
+        "noInvoice": "No invoice",
+        "matchOwed": "Owed · {client} · {amount}",
+        "matchReceived": "Received · {client} · {amount}",
+        "fromInvoice": "From the invoice",
+        "newClient": "New",
+        "addClient": "Add client «{name}»",
+        "client": "Client",
+        "number": "Invoice number",
+        "date": "Date",
+        "due": "Due date",
+        "currency": "Currency",
+        "net": "Before VAT",
+        "vat": "VAT",
+        "gross": "Total",
+        "rate": "VAT rate (%)",
+        "attachNext": "Attach and next",
+        "approveNext": "Approve and next",
+        "discard": "Discard",
+        "discardConfirm": "This invoice leaves the list.",
+        "reading": "Reading the invoice…",
+        "openEntry": "Open entry",
+        "next2": "Next"
+      },
+      "banner": {
+        "duplicate": "Invoice {number} is already here",
+        "bill": "A bill to you from {issuer}",
+        "billNoIssuer": "A bill to you"
+      },
+      "refusal": {
+        "FIELD_MISSING": "Fill this in.",
+        "AMOUNTS_DONT_ADD_UP": "Before VAT plus VAT must equal the total.",
+        "RATE_UNCONFIRMED": "Confirm the VAT rate.",
+        "AMOUNT_INVALID": "Enter an amount.",
+        "DATE_INVALID": "Enter a date within the allowed range.",
+        "WRONG_DOC_TYPE": "This document can't be added this way.",
+        "CUSTOMER_REQUIRED_FOR_OWED": "Pick a client.",
+        "CUSTOMER_NOT_FOUND": "Pick a client.",
+        "TAX_ID_INVALID": "The client's registration number isn't valid.",
+        "ENTRY_NOT_FOUND": "That entry is no longer here.",
+        "ENTRY_NOT_OPEN": "That entry is no longer open.",
+        "RECEIVABLE_NOT_OPEN": "That entry is no longer open.",
+        "EXTERNAL_INVOICE_EXISTS": "That entry already has an invoice.",
+        "ISSUED_HERE": "MTB3A issued that entry's document.",
+        "HAS_DOCUMENT": "That entry already has a document.",
+        "CURRENCY_MISMATCH": "That entry is in another currency.",
+        "EXCEEDS_OUTSTANDING": "The amount is more than what is open on that entry.",
+        "CREDIT_EXCEEDS_OUTSTANDING": "The amount is more than what is open on that entry.",
+        "NOT_SCANNED": "The file is still being checked. Try again in a moment.",
+        "STALE": "This invoice changed. Check it and approve again.",
+        "BUSY": "Couldn't approve now. Try again.",
+        "NOT_REVIEWABLE": "This invoice is no longer to review.",
+        "NOT_FOUND": "This invoice is no longer to review.",
+        "BILL_TO_YOU": "This is a bill to you.",
+        "MIXED_DAILY_GROUP": "These can't be one daily total.",
+        "MIXED_VAT_RATES": "Approve each VAT rate as its own total.",
+        "FILE_INFECTED": "The file failed the security check.",
+        "NOT_BILL_TO_YOU": "This isn't a bill to you.",
+        "general": "Couldn't approve. Try again.",
+        "discardFailed": "Couldn't discard. Try again.",
+        "moveFailed": "Couldn't move. Try again."
+      },
+      "toast": {
+        "addedOwed": "Added as Owed",
+        "addedReceived": "Added as Received",
+        "attached": "Attached",
+        "settled": "Owed settled",
+        "credited": "Credit added",
+        "daily": "Daily total added",
+        "moved": "Moved to Receipts",
+        "discarded": "Discarded",
+        "show": "Show",
+        "stale": "This invoice changed. Check it again.",
+        "cellFailed": "Couldn't save. Try again."
+      },
+      "outcome": {
+        "addedOwed": "Added as Owed",
+        "addedReceived": "Added as Received",
+        "attached": "Attached",
+        "settled": "Settled",
+        "credited": "Credited",
+        "daily": "Daily total",
+        "moved": "Moved to Receipts",
+        "discarded": "Discarded"
+      },
+      "empty": {
+        "toReview": "Nothing to review",
+        "registered": "No registered invoices",
+        "all": "No invoices",
+        "filter": "None here"
+      },
+      "preview": {
+        "label": "Preview of {name}",
+        "checking": "Checking the file…",
+        "removed": "The file is no longer available",
+        "failed": "Couldn't show the file"
+      },
+      "more": "Show more",
+      "cell": {
+        "edit": "Edit {field}: {name}",
+        "empty": "Add"
+      },
+      "select": {
+        "row": "Select {name}",
+        "all": "Select all"
+      },
+      "external": {
+        "daily": "Daily total · {count}"
+      }
     }
   }
 }

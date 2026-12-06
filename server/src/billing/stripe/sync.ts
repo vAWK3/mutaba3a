@@ -98,7 +98,21 @@ export interface StripeSyncDependencies {
    * MUT-1073 (Basel, 2026-12-02): a payer's subscription was created or changed (an upgrade among them): their held
    * emailed receipts file now, oldest first, up to the new cap. Best effort: a failure is logged, never the sync's.
    */
-  onSubscriptionChanged?: (payerUserId: string) => Promise<unknown>;
+  onSubscriptionChanged?: (payerUserId: string, change: SubscriptionChange) => Promise<unknown>;
+}
+
+/**
+ * What the sync tells `onSubscriptionChanged` (MUT-1144 reads it for the welcome and upgrade mails): the subscription,
+ * what the save did to it, its status and tier, whether it came from a webhook (a reconcile's first sight of an old
+ * subscription is no news), and whether a plan change to a higher tier landed with this sync.
+ */
+export interface SubscriptionChange {
+  subscriptionId: string;
+  outcome: 'created' | 'changed';
+  status: string;
+  tier: string;
+  fromWebhook: boolean;
+  upgraded: boolean;
 }
 
 export interface StripeSync {
@@ -275,9 +289,9 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
     });
     // MUT-702 Part B: the one-time Solo trial is used once its subscription exists (an abandoned Checkout keeps it).
     if (payer !== null && sub.metadata?.[TRIAL_METADATA_KEY] === 'solo') await store.billing.markPaidTrialUsed(payer, now());
-    if (payer !== null) await settlePlanChanges(payer, sub.id, fields.tier, fields.status);
+    const upgraded = payer !== null ? await settlePlanChanges(payer, sub.id, fields.tier, fields.status) : false;
     if (payer !== null && (outcome === 'created' || outcome === 'changed') && deps.onSubscriptionChanged) {
-      await deps.onSubscriptionChanged(payer).catch((err: unknown) => logger.error({ err, subscriptionId: sub.id, code: 'held_email_release_failed' }, 'held emailed receipts not released; the daily upkeep will'));
+      await deps.onSubscriptionChanged(payer, { subscriptionId: sub.id, outcome, status: fields.status, tier: fields.tier, fromWebhook: context.source === 'webhook', upgraded }).catch((err: unknown) => logger.error({ err, subscriptionId: sub.id, code: 'held_email_release_failed' }, 'held emailed receipts not released; the daily upkeep will'));
     }
     return { subscriptionId: sub.id, outcome, codes, reachesNobody: profileIds.length === 0, blocked: false };
   }
@@ -287,14 +301,17 @@ export function createStripeSync(deps: StripeSyncDependencies): StripeSync {
    * is APPLIED once the subscription's tier is the target's (Stripe switched the price at the boundary); a move to
    * Starter once the subscription has ended. A missed webhook is caught by the nightly reconcile, which syncs here too.
    */
-  async function settlePlanChanges(payer: string, subscriptionId: string, tier: string, status: string): Promise<void> {
+  async function settlePlanChanges(payer: string, subscriptionId: string, tier: string, status: string): Promise<boolean> {
+    let upgraded = false;
     const open = (await store.billing.planChangesOf(payer)).filter((ch) => ch.stripeSubscriptionId === subscriptionId && (ch.state === 'PENDING' || ch.state === 'SCHEDULED'));
     for (const change of open) {
       const landed = change.kind === 'TO_STARTER' ? status === 'canceled' : tier === change.toTier;
       if (!landed) continue;
       await store.billing.settlePlanChange(change.id, 'APPLIED', now());
       logger.info({ changeId: change.id, subscriptionId, kind: change.kind, toTier: change.toTier }, 'billing.plan_change_applied');
+      if (change.kind === 'UPGRADE') upgraded = true;
     }
+    return upgraded;
   }
 
   /** MUT-581 (ADR-375): `invoice.paid` → the paid-invoice mirror (invoice-mirror.ts, shared with the backfill). */

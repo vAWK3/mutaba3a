@@ -147,6 +147,8 @@ import { PrivateReviewScene } from './PrivateReviewScene';
 import { PrivateSavedScene } from './PrivateSavedScene';
 import { ReceiptsSentRtlScene } from './ReceiptsSentRtlScene';
 import { ReceiptsSentScene } from './ReceiptsSentScene';
+import { SaveExpenseScene } from './SaveExpenseScene';
+import { SaveIncomeScene } from './SaveIncomeScene';
 import { ShareEndedScene } from './ShareEndedScene';
 import { SharedBooksScene } from './SharedBooksScene';
 import { SignupScan1Scene } from './SignupScan1Scene';
@@ -162,6 +164,10 @@ import { StatementLayoutClientRtlScene } from './StatementLayoutClientRtlScene';
 import { StatementLayoutClientSelectedRtlScene } from './StatementLayoutClientSelectedRtlScene';
 import { StatementLayoutClientSelectedScene } from './StatementLayoutClientSelectedScene';
 import { StatementLayoutClientScene } from './StatementLayoutClientScene';
+import { TipInviteAccountantRtlScene } from './TipInviteAccountantRtlScene';
+import { TipInviteAccountantScene } from './TipInviteAccountantScene';
+import { TipScanRtlScene } from './TipScanRtlScene';
+import { TipScanScene } from './TipScanScene';
 
 export const SCENE_ART = {
   'accountant-empty': AccountantEmptyScene,
@@ -312,6 +318,8 @@ export const SCENE_ART = {
   'private-saved': PrivateSavedScene,
   'receipts-sent-rtl': ReceiptsSentRtlScene,
   'receipts-sent': ReceiptsSentScene,
+  'save-expense': SaveExpenseScene,
+  'save-income': SaveIncomeScene,
   'share-ended': ShareEndedScene,
   'shared-books': SharedBooksScene,
   'signup-scan-1': SignupScan1Scene,
@@ -327,6 +335,10 @@ export const SCENE_ART = {
   'statement-layout-client-selected-rtl': StatementLayoutClientSelectedRtlScene,
   'statement-layout-client-selected': StatementLayoutClientSelectedScene,
   'statement-layout-client': StatementLayoutClientScene,
+  'tip-invite-accountant-rtl': TipInviteAccountantRtlScene,
+  'tip-invite-accountant': TipInviteAccountantScene,
+  'tip-scan-rtl': TipScanRtlScene,
+  'tip-scan': TipScanScene,
 } as const;
 
 export type SceneArtName = keyof typeof SCENE_ART;

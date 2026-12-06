@@ -43,6 +43,12 @@ export const ERROR_CODES = {
    */
   ROLE_NOT_PERMITTED: 403,
   /**
+   * MUT-507 (ADR-448 decision 2): this kind of profile has no such feature (the invoice inbox is a Business profile's,
+   * not a Personal profile's or a firm's). `details`: { profileKind: PERSONAL | FIRM | MALAFAT_FIRM }. Nothing to fix by
+   * retrying; another profile may have it.
+   */
+  PROFILE_KIND_NOT_ALLOWED: 403,
+  /**
    * MUT-312 (firm-books §9, D2): a write dated in a firm's closed month (an expense, its approval decision, a receipt
    * approve, an inbox filing, a move; a bill create, change, delete, payment or reversal, MUT-800). `details`: { month, closedThrough } (YYYY-MM). Fixing it
    * means an owner reopening the month.
@@ -175,9 +181,13 @@ export const ERROR_CODES = {
   TERMS_NOT_FINAL: 409,
   /** MUT-1253: turning AI receipt reading on needs a yes to the current `receipt_ai` agreement (PUT /v1/me/consents/receipt_ai) first. */
   AI_AGREEMENT_REQUIRED: 409,
+  /** MUT-1233: the product-news month was already sent; its text can no longer be changed. */
+  PRODUCT_NEWS_SENT: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
   VALIDATION_FAILED: 422,
+  /** MUT-1233: a product-news draft needs a subject and a body in Arabic and English before it can be approved; `details.problems` names the languages. */
+  PRODUCT_NEWS_INCOMPLETE: 422,
   /** MUT-980: a message body has a currency sign or code beside a number (no amounts in messages, ADR-159 §5). */
   AMOUNT_NOT_ALLOWED: 422,
   /** MUT-980: a template with no language body (or only blank ones). */

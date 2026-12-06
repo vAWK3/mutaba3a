@@ -144,6 +144,32 @@ test('the privacy policy says the usage answer is kept with the account and when
   });
 });
 
+test('the privacy policy says what times tips and notices, that it stays on our servers for 13 months, and the monthly product-news email and how to stop it', { tag: '@web.legal.privacy-moments' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: "How we time tips and notices" and "Emails we send"', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const moments = section(privacy.en.moments.title);
+    await expect(moments).toContainText('The record holds no receipt, amount, name or note');
+    await expect(moments).toContainText('never sell it');
+    await expect(moments).toContainText('never send it to PostHog or any other analytics tool');
+    await expect(moments).toContainText('We keep the record for 13 months');
+    const email = section(privacy.en.email.title);
+    await expect(email).toContainText('Once a month we also send every registered user a product-news email');
+    await expect(email).toContainText('Unsubscribe link that works in one click');
+    await expect(email).toContainText('Product news in You › Notifications');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(section(privacy.ar.moments.title)).toContainText('نحتفظ بالسجلّ 13 شهرًا');
+    await expect(section(privacy.ar.email.title)).toContainText('رسالة أخبار المنتج');
+  });
+});
+
 test('the privacy policy says receipts go to an AI model in the EU only for a person who turned AI reading on', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
@@ -168,6 +194,32 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
     await expect(section(privacy.ar.whatYouEnter.title)).toContainText('بنموذج ذكاء اصطناعي تشغّله Google Cloud (Vertex AI) في الاتحاد الأوروبي');
     await expect(section(privacy.ar.sharing.title)).toContainText('Claude من Anthropic');
     await expect(section(privacy.ar.sharing.title)).toContainText('ولا نحتفظ إلا بالحقول المقترحة');
+  });
+});
+
+test('the privacy policy says what receipts by email keeps, for how long, and that mail from an unconfirmed address is not kept (MUT-1079, MUT-1080)', { tag: '@web.legal.privacy-receipts-by-email' }, async ({ page, step }) => {
+  const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English: a "Receipts by email" section names the address on mtb3a.cloud and Cloudflare', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const part = section(privacy.en.receiptsByEmail.title);
+    await expect(part).toContainText('receipts@mtb3a.cloud');
+    await expect(part).toContainText('an email that added no receipt is kept for 30 days at most');
+    await expect(part).toContainText('Mail from an address you have not confirmed is not kept');
+    await expect(part).toContainText('Cloudflare');
+    await expect(page.locator('main')).not.toContainText('receipts@mtb3a.com');
+    await expect(page.getByText(privacy.en.updated)).toBeVisible();
+  });
+
+  await step('Open it in Arabic: the same, right to left, the address left to right', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const part = section(privacy.ar.receiptsByEmail.title);
+    await expect(part).toContainText('receipts@mtb3a.cloud');
+    await expect(part).toContainText('Cloudflare');
+    await expect(page.getByText(privacy.ar.updated)).toBeVisible();
   });
 });
 

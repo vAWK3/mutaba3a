@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { MAX_ATTACHMENT_BYTES } from '../../attachments/rules.js';
-import { bodyText, decodeBytes, leafParts, type MimePart } from './mime.js';
+import { bodyText, decodeBytes, htmlToText, leafParts, type MimePart } from './mime.js';
 
 /**
  * MUT-1073 (plan "Split", spike §5): which parts of an email become receipts.
@@ -8,6 +8,10 @@ import { bodyText, decodeBytes, leafParts, type MimePart } from './mime.js';
  *   - PDF, JPEG or PNG, by the file's own first bytes (a declared type that lies is ignored), at least 2 KB.
  *   - Signature logos are skipped: any image under 20 KB, and an inline image the HTML body shows by cid under 100 KB
  *     (a pasted receipt photo is bigger; a logo isn't).
+ *   - A signature or banner image of any size is not a receipt (2026-12-06): an inline image the HTML body shows by cid is
+ *     skipped when the email has a real attachment (a PDF, or an image attached as a file), and when the body has
+ *     real text of its own (BODY_TEXT_CHARS or more: the mail is text with a picture in it, so the body is the receipt).
+ *     Only under a short note does a big inline image count (a receipt photo pasted into the body).
  *   - Each at most 10 MB (the upload cap; counted `tooLarge`), at most 10 per email (the rest counted `ignored`).
  *   - Parts inside a forwarded-as-attachment message (message/rfc822) count like the outer ones.
  *   - The same bytes twice in one email file once.
@@ -17,6 +21,8 @@ export const MIN_RECEIPT_BYTES = 2 * 1024;
 export const SMALL_IMAGE_BYTES = 20 * 1024;
 export const INLINE_LOGO_BYTES = 100 * 1024;
 export const MAX_RECEIPTS_PER_EMAIL = 10;
+/** Body text at least this long makes a cid-shown image decoration, not the receipt. */
+export const BODY_TEXT_CHARS = 300;
 
 export type ReceiptMime = 'application/pdf' | 'image/jpeg' | 'image/png';
 
@@ -68,10 +74,18 @@ function cidsShownIn(html: string | null): Set<string> {
   return out;
 }
 
+interface Candidate {
+  part: MimePart;
+  mime: ReceiptMime;
+  bytes: Buffer;
+  /** An image the HTML body shows by cid (a signature, a banner, or a pasted photo). */
+  shownInBody: boolean;
+}
+
 export function splitReceipts(root: MimePart): SplitResult {
   const shown = cidsShownIn(bodyText(root, 'html'));
   const result: SplitResult = { receipts: [], ignored: 0, tooLarge: 0, attachments: 0 };
-  const seen = new Set<string>();
+  const candidates: Candidate[] = [];
   for (const part of leafParts(root)) {
     if (isBodyPart(part)) continue;
     result.attachments += 1;
@@ -86,8 +100,19 @@ export function splitReceipts(root: MimePart): SplitResult {
       continue;
     }
     const image = mime !== 'application/pdf';
-    const inlineShown = part.contentId !== null && shown.has(part.contentId) && part.disposition !== 'attachment';
-    if (bytes.length < MIN_RECEIPT_BYTES || (image && bytes.length < SMALL_IMAGE_BYTES) || (image && inlineShown && bytes.length < INLINE_LOGO_BYTES)) {
+    const shownInBody = image && part.contentId !== null && shown.has(part.contentId) && part.disposition !== 'attachment';
+    if (bytes.length < MIN_RECEIPT_BYTES || (image && bytes.length < SMALL_IMAGE_BYTES) || (shownInBody && bytes.length < INLINE_LOGO_BYTES)) {
+      result.ignored += 1;
+      continue;
+    }
+    candidates.push({ part, mime, bytes, shownInBody });
+  }
+  // A picture the body shows is decoration when a real attachment is there, or when the body has text of its own.
+  const hasRealAttachment = candidates.some((c) => !c.shownInBody);
+  const decoration = hasRealAttachment || bodyTextLength(root) >= BODY_TEXT_CHARS;
+  const seen = new Set<string>();
+  for (const { part, mime, bytes, shownInBody } of candidates) {
+    if (shownInBody && decoration) {
       result.ignored += 1;
       continue;
     }
@@ -101,4 +126,8 @@ export function splitReceipts(root: MimePart): SplitResult {
     result.receipts.push({ filename: safeFilename(part.filename, mime, result.receipts.length), mimeType: mime, bytes, sha256 });
   }
   return result;
+}
+
+function bodyTextLength(root: MimePart): number {
+  return (bodyText(root, 'plain') ?? htmlToText(bodyText(root, 'html') ?? '')).trim().length;
 }

@@ -720,7 +720,7 @@ mini-crm/
 - Procedure: `docs/operations/incident-procedure.md` (MUT-1154).
 
 ## MUT-1060 — Books check (2026-12-03, ADR-432, epic MUT-1055)
-A deterministic server engine (`server/src/books-check/`) checks one profile and stores a report: copies (R1), one payment's two documents (R2), unfiled receipts (R3), expenses without a receipt (R4, business profiles), receipt ↔ expense matches (R5), duplicate expenses (R6), data quality (R7). EXACT vs SUGGESTED; only EXACT R1/R2/R5 are Fix-all candidates (MUT-1094). Routes `/v1/books-check/{runs,latest,counts}`, `checks` on receipts, `Me.booksCheck`; full access on paid plans, counts on Starter and trial, none for a firm's SUBMITTER. Behind `BOOKS_CHECK`.
+A deterministic server engine (`server/src/books-check/`) checks one profile and stores a report: copies (R1), one payment's two documents (R2), unfiled receipts (R3), expenses without a receipt (R4, business profiles), receipt ↔ expense matches (R5), duplicate expenses (R6), data quality (R7). EXACT vs SUGGESTED; only EXACT R1/R2/R5 are Fix-all candidates (MUT-1094). Routes `/v1/books-check/{runs,latest,counts}`, `checks` on receipts, `Me.booksCheck`; the report and checks carry `subjects` (record summaries) and the checks a `role` (MUT-1219); apply takes a picked candidate and approve can file an R2 pair (`fileWith`); full access on paid plans, counts on Starter and trial, none for a firm's SUBMITTER. Behind `BOOKS_CHECK`.
 
 ## MUT-660 — Documents due per client (2026-11-22, ADR-270)
 
@@ -744,3 +744,17 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - The owner can publish one **live statement link** per client and currency (`app.mtb3a.com/s#<token>`, the token derived from the link id with the session pepper, never stored). The public page shows the latest 500 movements and a client-layout PDF; turned off it answers 410 and the page says the link is no longer active; Undo within 10 minutes.
 - The phone's send sheet is the Flutter repo's.
 
+## MUT-507 — The invoice inbox (2026-12-05, ADR-448, epic MUT-1294, server half)
+- **What it is.** Copies of invoices a business issued elsewhere wait as To review (`income_invoices`), are read, matched and approved into income. Hosted only: the routes are mounted outside the portal's local routes, behind the server switch `INVOICE_INBOX` (needs `SERVER_OCR`). Signed out, the portal does not offer it.
+- **Who.** Owner or co-owner of a Business profile that is not a Malafat firm, signed in as a person. Others get 403 `PROFILE_KIND_NOT_ALLOWED` or `READ_ONLY_PROFILE`. Accountants are excluded in v1.
+- **Routes** (`/v1/income-invoices`): `uploads`, `uploads/complete`, list, `counts`, `{id}`, `{id}/file`, `PATCH {id}`, `approve`, `{id}/discard`, `{id}/move-to-receipts`. Job: `POST /jobs/v1/income-invoices/read` (Google OIDC): `{invoiceId}` reads, `{invoiceId, phase: 'ai'}` runs the AI read, no body sweeps.
+- **The job.** Lease 90 s, 3 attempts, give up after 30 minutes. The sweep asks again for lapsed OCR and AI reads, removes the files of discarded and moved items after 30 days and uploads never finished in a day. Cloud Scheduler `invoice-read-sweep` every 5 minutes.
+- **AI fallback.** After the OCR read, an item missing its number, date or total is read by the AI for an opted-in uploader on a paid plan with room under the AI-read cap. It fills only empty fields and never a field a person corrected.
+- **Approval** writes the MUT-647 link, so documents-due and the issue gate keep working. MUT-647's list, file and remove routes also pass the inbox gate.
+
+## MUT-509 — Income › Invoices in the portal (2026-12-06, epic MUT-1294)
+- **Where.** `/p/$profileId/owed/invoices` (`InvoicesPage`), a tab beside Owed shown only where `/v1/me` lists `invoice_inbox` and the profile is an owned Business one (signed in); a 403/404/503 on the counts or list sends a direct link back to Owed.
+- **Upload.** `useInvoiceFiles`: hash, start in chunks of 50 under one batch, PUT ×3 with progress, complete per chunk; the scan limit and gift through `useScanAllowance`.
+- **Review.** The sheet (`InvoiceSheet`: daily-total rows, filters, cell edits with If-Match, actions, approve checked in batches of 50) and the wide drawer (`?invoice=`). The drawer's corrections travel with the approval; the sheet's cells PATCH.
+- **Polling.** The list and an item poll every 3 s while any item is read or checked, every 10 s after 30 s, and stop after 5 minutes.
+- **MUT-647.** The Document column on Owed and Received also shows with the inbox on; a daily total's originals are all kept.

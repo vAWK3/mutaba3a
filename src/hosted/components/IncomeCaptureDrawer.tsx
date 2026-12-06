@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '../../components/ui/Button';
@@ -20,6 +20,7 @@ import { isMalafatMoney } from '../data/profileRules';
 import { useCreateIncome } from '../data/incomeQueries';
 import { useCustomerDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
+import { useHeldCreate } from './SaveMoment/useHeldCreate';
 import { formatDay, moneyDateCeiling, todayInZone } from '../format/dates';
 import { ClientPicker } from './ClientPicker';
 import { Drawer } from './Drawer';
@@ -82,6 +83,9 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const { t, language } = useLanguage();
   const showToast = useToast();
   const attempt = useAttemptKey();
+  const holdCreate = useHeldCreate();
+  // One save at a time from Save until the confirmation settles: a second Enter in between must not start another.
+  const saving = useRef(false);
   const create = useCreateIncome(profile.id);
   const issueAfterSave = useIssueAfterSave(profile);
   const offerIssue = issueAfterSave.offer && !!onOfferIssue;
@@ -155,10 +159,23 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
   const onSubmit = async (values: IncomeFormValues) => {
     // A pending save keeps Save focusable (aria-disabled): disabling a focused button blurs it in
     // Chromium, and the drawer could then not hand focus back (review #3).
-    if (create.isPending) return;
+    if (create.isPending || saving.current) return;
+    saving.current = true;
     const body = toCreateIncomeRequest(values);
     try {
-      const saved = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
+      // MUT-628: the create is held behind the save confirmation (Confirm or 6 s sends it; Undo sends nothing and
+      // leaves this drawer as it was). The drawer is still open under it, so a refusal shows inline as ever.
+      const idempotencyKey = attempt.keyFor(body);
+      const held = await holdCreate({
+        kind: 'income',
+        amount: formatDecimal(body.amount, values.currency, language),
+        profileName: profile.name,
+        profileId: profile.id,
+        firm: profile.firm === true,
+        send: ({ keepalive }) => create.mutateAsync({ body, idempotencyKey, keepalive }),
+      });
+      if (held.outcome === 'undone') return;
+      const saved = held.value;
       attempt.succeeded();
       // Opt-in usage counts (MUT-155): the kind and currency only, never the amount or client
       void trackPortal('income_recorded', { currency: values.currency, paid: values.kind === 'received' });
@@ -193,6 +210,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, o
       setErrorParams(Object.fromEntries(mapped.fields.map(({ field, params }) => [field, params])));
       for (const { field, key } of mapped.fields) setError(field as keyof IncomeFormValues, { type: 'server', message: key });
       if (mapped.toast) showToast(t(mapped.toast));
+    } finally {
+      saving.current = false;
     }
   };
 

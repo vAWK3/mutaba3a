@@ -11,7 +11,7 @@ import { profileKey } from '../session/me';
  * Nothing is written into the cache ahead of the server.
  */
 
-function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
+export function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
   for (const key of ['receivables', 'payments', 'receivable', 'payment', 'paymentsForEntry', 'credits', 'summary'] as const) {
     void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
   }
@@ -113,7 +113,7 @@ export function useRedatePayment(profileId: string) {
 export function useCreateIncome(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ body, idempotencyKey }: { body: CreateIncomeRequest; idempotencyKey: string }) => api.createIncome(profileId, body, idempotencyKey),
+    mutationFn: ({ body, idempotencyKey, keepalive }: { body: CreateIncomeRequest; idempotencyKey: string; keepalive?: boolean }) => api.createIncome(profileId, body, idempotencyKey, keepalive),
     onSuccess: () => invalidateIncome(queryClient, profileId),
   });
 }

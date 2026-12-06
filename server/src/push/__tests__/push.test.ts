@@ -128,6 +128,77 @@ describe('createPushService (MUT-780)', () => {
   });
 });
 
+describe('notifyUser and the moments ledger (MUT-1247, ADR-441)', () => {
+  async function phoned(devices = 2) {
+    const store = new MemoryLedgerStore();
+    const org = await store.organizations.create({ name: 'Firm', slug: 'firm', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    const at = new Date('2026-12-03T09:00:00Z');
+    const { user } = await store.users.create({
+      email: 'a@firm.ps', displayName: 'A', passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', locale: 'ar', organizationId: org.id,
+      personal: { name: 'P', slug: 'p', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at,
+    });
+    for (let i = 0; i < devices; i++) {
+      const session = await store.sessions.create({ userId: user.id, tokenDigest: `d${i}`.padEnd(64, '0'), kind: 'device', at, idleExpiresAt: new Date(at.getTime() + 864e5), absoluteExpiresAt: new Date(at.getTime() + 864e5), userAgent: null });
+      await store.pushDevices.register({ userId: user.id, sessionId: session.id, platform: 'ios', token: `t${i}`, environment: 'production', at });
+    }
+    const ledger = () => store.moments.eventsOf(user.id, new Date(0));
+    return { store, user, at, ledger };
+  }
+  const checkin = (eventKey?: string) => ({ kind: 'daily_checkin' as const, vars: { variant: 1 }, data: {}, momentId: 'push.daily_checkin', ...(eventKey ? { eventKey } : {}) });
+
+  it('AC1: a send that reached a phone is one `sent` row on push_server, however many phones got it', async () => {
+    const { store, user, at, ledger } = await phoned(2);
+    const result = await createPushService({ store, sender: new FakePushSender(), logger }).notifyUser(user.id, checkin('2026-12-03'), at);
+    expect(result.sent).toBe(2);
+    const rows = await ledger();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ momentId: 'push.daily_checkin', class: 'service', kind: 'sent', channel: 'push_server', interrupting: false, at, meta: null });
+    expect(rows[0]!.clientEventId.length).toBeLessThanOrEqual(64);
+  });
+
+  it('AC1/AC6: the same send again lands once (a sweep re-run); another key is another row', async () => {
+    const { store, user, at, ledger } = await phoned(1);
+    const service = createPushService({ store, sender: new FakePushSender(), logger });
+    await service.notifyUser(user.id, checkin('2026-12-03'), at);
+    await service.notifyUser(user.id, checkin('2026-12-03'), new Date(at.getTime() + 60_000));
+    expect(await ledger()).toHaveLength(1);
+    await service.notifyUser(user.id, checkin('2026-12-04'), new Date(at.getTime() + 12 * 3600_000));
+    expect(await ledger()).toHaveLength(2);
+  });
+
+  it('with no key the day is the key (UTC)', async () => {
+    const { store, user, at, ledger } = await phoned(1);
+    const service = createPushService({ store, sender: new FakePushSender(), logger });
+    await service.notifyUser(user.id, checkin(), at);
+    await service.notifyUser(user.id, checkin(), new Date(at.getTime() + 3600_000));
+    expect(await ledger()).toHaveLength(1);
+  });
+
+  it('writes no row when nothing reached a phone, when no moment is named, or when the moment is not in the catalog', async () => {
+    const { store, user, at, ledger } = await phoned(1);
+    const failing = createPushService({ store, sender: new FakePushSender(() => 'failed'), logger });
+    expect((await failing.notifyUser(user.id, checkin('k1'), at)).failed).toBe(1);
+    const sender = new FakePushSender();
+    const service = createPushService({ store, sender, logger });
+    expect((await service.notifyUser(user.id, { kind: 'pilot_end', vars: { days: 7 }, data: { stage: 'd7' } }, at)).sent).toBe(1);
+    expect((await service.notifyUser(user.id, { ...checkin('k2'), momentId: 'push.nope' }, at)).sent).toBe(1);
+    expect(await ledger()).toEqual([]);
+    const none = await phoned(0);
+    expect((await createPushService({ store: none.store, sender, logger }).notifyUser(none.user.id, checkin('k3'), none.at)).sent).toBe(0);
+    expect(await none.ledger()).toEqual([]);
+  });
+
+  it('AC4: the budget never refuses a push; a full week still sends and still records', async () => {
+    const { store, user, at, ledger } = await phoned(1);
+    const service = createPushService({ store, sender: new FakePushSender(), logger });
+    for (let day = 1; day <= 5; day++) {
+      const sent = await service.notifyUser(user.id, checkin(`2026-12-0${day}`), new Date(at.getTime() + day * 3600_000));
+      expect(sent.sent).toBe(1);
+    }
+    expect(await ledger()).toHaveLength(5);
+  });
+});
+
 describe('FcmPushSender (MUT-780)', () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
   const account = parseServiceAccount(JSON.stringify({ client_email: 'push@proj.iam.gserviceaccount.com', private_key: privateKey }));

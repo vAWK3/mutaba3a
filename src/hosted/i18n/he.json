@@ -886,6 +886,15 @@
       "anchored": "מוצג מרשומה שנשמרה",
       "showLatest": "הצגת העדכנית"
     },
+    "saveMoment": {
+      "lineExpense": "{amount} עבור {profile} כהוצאה",
+      "lineIncome": "{amount} עבור {profile} כהכנסה",
+      "undo": "ביטול פעולה",
+      "undoCountdown": "ביטול פעולה · {seconds}",
+      "confirm": "אישור",
+      "done": "סיום",
+      "announcement": "נשמר {line}. ביטול פעולה או אישור."
+    },
     "profiles": {
       "newTitle": "פרופיל חדש",
       "manageTitle": "פרופילים",
@@ -1290,6 +1299,94 @@
       },
       "nothingYet": "עדיין אין",
       "crumbLabel": "נתיב ניווט"
+    },
+    "booksCheck": {
+      "title": "בדיקת הספרים",
+      "tab": "בדיקת הספרים",
+      "tabCount": "בדיקת הספרים · {n}",
+      "checked": "נבדק {d}",
+      "again": "בדיקה חוזרת",
+      "now": "בדיקה עכשיו",
+      "exactN": "{n} התאמות מדויקות",
+      "needN": "{n} לטיפול",
+      "fixAll": "תיקון המדויקות · {n}",
+      "exact": "מדויקת",
+      "possible": "אפשרית",
+      "g": {
+        "copy": "כפילויות",
+        "match": "קבלות להוצאות קיימות",
+        "unfiled": "קבלה ללא הוצאה",
+        "noreceipt": "הוצאה ללא קבלה",
+        "detail": "פרטים לתיקון"
+      },
+      "cause": {
+        "R1": "אותו קובץ",
+        "R2": "אותו מספר · {no}",
+        "R5x": "לפי ההמרה שנרשמה",
+        "R5s": "לפי שער משוער",
+        "R6": "אותו סכום ואותו תאריך",
+        "R7a": "סכום {a} ← {b}",
+        "R7c": "ללא קטגוריה",
+        "R7v": "ללא ספק",
+        "R7vat": "מע״מ בקבלה בלבד",
+        "R3": "אין הוצאה תואמת",
+        "R4": "אין קבלה",
+        "same": "אותו סכום",
+        "close": "סכום קרוב"
+      },
+      "act": {
+        "R1": "מחיקת העותק",
+        "R2": "רישום כהוצאה אחת",
+        "R3": "אישור",
+        "R4": "הוספת קבלה",
+        "R5": "צירוף להוצאה",
+        "R6": "מחיקת הכפולה",
+        "R7a": "עדכון ל־{b}",
+        "R7c": "בחירת קטגוריה",
+        "R7v": "בחירת ספק",
+        "R7vat": "הוספת מע״מ"
+      },
+      "dismiss": "התעלמות",
+      "notMatch": "אין התאמה",
+      "undo": "ביטול פעולה",
+      "toast": {
+        "R1": "העותק נמחק",
+        "R2": "נרשם כהוצאה אחת",
+        "R3": "אושר",
+        "R4": "הקבלה צורפה",
+        "R5": "צורפה להוצאה",
+        "R6": "הכפולה נמחקה",
+        "R7": "עודכן",
+        "all": "{n} תוקנו",
+        "undone": "הפעולה בוטלה",
+        "dismissed": "הוסתר",
+        "undoPart": "בוטלו {a} מתוך {b} · {c} השתנו מאז הבדיקה"
+      },
+      "changed": "השתנה מאז הבדיקה",
+      "running": "הבדיקה מתבצעת…",
+      "failed": "הבדיקה נכשלה.",
+      "retry": "ניסיון חוזר",
+      "offline": "אין חיבור לאינטרנט.",
+      "nothing": "אין מה לתקן",
+      "dismissedH": "הוסתרו · {n}",
+      "restore": "שחזור",
+      "more": "עוד {n}",
+      "toFix": "{n} לתיקון",
+      "paidOnly": "במסלולים בתשלום",
+      "seePlans": "צפייה במסלולים",
+      "banner": "{m} הותאמו · {n} לטיפול",
+      "view": "צפייה",
+      "sides": {
+        "receipt": "קבלה",
+        "expense": "הוצאה",
+        "copy": "עותק",
+        "original": "מקור",
+        "invoice": "חשבונית"
+      },
+      "progress": "{i} מתוך {n}",
+      "row": "{vendor}, {amount}, {date}, {state}, {cause}",
+      "groupsLabel": "בדיקת הספרים",
+      "noVendor": "—"
     },
     "receipts": {
       "listLabel": "קבלות",
@@ -2407,7 +2504,60 @@
         "you": "ההגדרות שלי",
         "usage": "שימוש",
         "partners": "שותפים",
-        "pilotEnding": "פיילוטים שמסתיימים"
+        "pilotEnding": "פיילוטים שמסתיימים",
+        "moments": "רגעים",
+        "productNews": "חדשות המוצר"
+      },
+      "moments": {
+        "listLabel": "רגעים",
+        "empty": "אין רגעים",
+        "windowLabel": "תקופה",
+        "days30": "30 ימים",
+        "days90": "90 ימים",
+        "holdout": "קבוצת ביקורת {pct}%",
+        "shown": "הוצגו",
+        "goal": "יעד",
+        "holdoutGoal": "קבוצת ביקורת",
+        "fewPeople": "פחות מ-{count} אנשים",
+        "offSince": "כבוי מאז {date}",
+        "person": {
+          "emailLabel": "אימייל",
+          "find": "חיפוש",
+          "none": "אין חשבון",
+          "rhythm": "קצב",
+          "rhythmValue": {
+            "daily": "יומי",
+            "batcher": "סוף חודש",
+            "unclear": "לא ברור"
+          },
+          "multiplier": "מקדם",
+          "pushHour": "שעת פוש מיטבית",
+          "computedAt": "חושב",
+          "notApplied": "לא מופעל"
+        },
+        "class": {
+          "required": "חובה",
+          "consent": "הסכמה",
+          "service": "שירות",
+          "accountant": "רואה חשבון",
+          "celebration": "חגיגה",
+          "discovery": "גילוי",
+          "commercial": "מסחרי"
+        },
+        "surface": {
+          "phone": "טלפון",
+          "portal": "פורטל",
+          "push": "התראה"
+        },
+        "answer": {
+          "accept": "אישור",
+          "stop": "עצירה",
+          "later": "אחר כך",
+          "ignored": "התעלמות",
+          "fewer_like_this": "פחות",
+          "undo": "ביטול",
+          "none": "נענה"
+        }
       },
       "pilotEnding": {
         "listLabel": "פיילוטים שמסתיימים",
@@ -2665,6 +2815,11 @@
           "label": "גישה לרואה חשבון",
           "sub": "אפשר לזמן רואה חשבון וליצור קישורי שיתוף.",
           "confirmOff": "{email} לא יוכל לזמן רואי חשבון או ליצור קישורים חדשים."
+        },
+        "invoice_inbox": {
+          "label": "תיבת חשבוניות",
+          "sub": "אפשר לרשום כהכנסה חשבוניות שהופקו במערכת אחרת.",
+          "confirmOff": "{email} לא יוכל להוסיף חשבוניות ממערכת אחרת."
         }
       },
       "firms": {
@@ -2926,6 +3081,61 @@
         "approved": "אושר",
         "declined": "נדחה",
         "waiting": "ממתין לבדיקה"
+      },
+      "productNews": {
+        "listLabel": "גיליונות",
+        "empty": "אין גיליונות",
+        "new": "גיליון חדש",
+        "drawerTitle": "חדשות המוצר",
+        "month": "חודש",
+        "subject": "נושא",
+        "body": "טקסט",
+        "features": "תכונות שהוזכרו",
+        "feature": {
+          "scan": "סריקת קבלות",
+          "bankTexts": "הודעות בנק",
+          "portal": "פורטל אינטרנט"
+        },
+        "locale": {
+          "ar": "ערבית",
+          "en": "אנגלית",
+          "he": "עברית"
+        },
+        "status": {
+          "DRAFT": "טיוטה",
+          "APPROVED": "אושר",
+          "SENT": "נשלח"
+        },
+        "problem": {
+          "month": "חסר חודש",
+          "ar": "חסרה ערבית",
+          "en": "חסרה אנגלית",
+          "he": "עברית לא שלמה"
+        },
+        "previewLabel": "תצוגה מקדימה",
+        "noText": "אין טקסט",
+        "off": "השליחה כבויה",
+        "approve": "אישור",
+        "approveConfirm": "לאשר את {month}?",
+        "approvePasskey": "אישור עם מפתח גישה",
+        "send": "שליחה",
+        "sendConfirm": "לשלוח את {month} לכולם?",
+        "sendPasskey": "שליחה עם מפתח גישה",
+        "approvedLine": "{name} · {date}",
+        "sentLine": "{date} · {count}",
+        "incomplete": "נדרשות ערבית ואנגלית",
+        "alreadySent": "כבר נשלח",
+        "result": {
+          "sent": "נשלח אל {count}",
+          "incomplete": "נעצר, שלחו שוב כדי להמשיך",
+          "flag-off": "השליחה כבויה",
+          "no-issue": "אין גיליון",
+          "not-approved": "לא אושר",
+          "already-sent": "כבר נשלח",
+          "mailer-off": "הדואר כבוי",
+          "bad-month": "חודש לא תקין",
+          "none": "לא נשלח דבר"
+        }
       }
     },
     "welcome": {
@@ -3262,6 +3472,7 @@
       "title": "שיתוף «{profile}»",
       "back": "פרופילים",
       "entryRow": "שיתוף עם רואה החשבון",
+      "haveOne": "יש לך רואה חשבון עכשיו?",
       "guide": "איך מזמינים?",
       "manageRow": "שיתוף",
       "accountants": {
@@ -5249,7 +5460,13 @@
         "turnOn": "הפעלה",
         "offline": "אין חיבור",
         "saveFailed": "השמירה נכשלה. נסו שוב.",
-        "tips": "טיפים"
+        "tips": "טיפים",
+        "tipsLevel": {
+          "more": "יותר",
+          "normal": "רגיל",
+          "fewer": "פחות",
+          "off": "כבוי"
+        }
       }
     },
     "rhythm": {
@@ -5398,8 +5615,10 @@
         "periodNotices": "תקופות",
         "monthlySummary": "סיכום חודשי",
         "dailyCheckin": "שאלה יומית",
-        "pilotEnd": "סיום הפיילוט"
+        "pilotEnd": "סיום הפיילוט",
+        "productNews": "חדשות המוצר"
       },
+      "productNewsSub": "פעם בחודש",
       "unsubscribed": "הוסר מהרשימה",
       "turnBackOn": "הפעלה מחדש",
       "footer": "הפסקת הודעות הדוא״ל האלה",
@@ -5465,7 +5684,17 @@
       "invoicing": {
         "title": "הפיקו את החשבונית הראשונה",
         "body": "הפקת המסמכים מוכנה"
-      }
+      },
+      "inviteAccountant": {
+        "title": "שיתוף {period} עם רואה החשבון",
+        "titlePlain": "שיתוף הרישומים עם רואה החשבון",
+        "invite": "הזמנה",
+        "noAccountant": "אין לי רואה חשבון"
+      },
+      "fewerLikeThis": "פחות מסוג זה",
+      "fewerDone": "מעכשיו פחות מסוג זה",
+      "undo": "ביטול",
+      "close": "סגירה"
     },
     "mailCategory": {
       "offAsk": "לכבות את „{kind}”?",
@@ -5477,7 +5706,6 @@
     },
     "emailIn": {
       "title": "קבלות בדוא״ל",
-      "firstApproved": "הועבר מהדוא״ל שלכם",
       "switch": "קליטת קבלות בדוא״ל",
       "off": "כבוי",
       "featureLine": "פשוט להעביר.",
@@ -5540,6 +5768,9 @@
       "retry": "נסו שוב",
       "fromEmail": "מהדוא״ל",
       "fromLine": "מהדוא״ל · {date}",
+      "filedFrom": "נרשם מהמייל שלכם",
+      "originalEmail": "המייל המקורי",
+      "originalBack": "חזרה",
       "verify": {
         "confirming": "מאמתים…",
         "confirmed": "אומת · {email} ← {profile}",
@@ -6092,6 +6323,254 @@
         "fromStatement": "מדף החשבון",
         "homeGroup": "חסרה קבלה · {count}",
         "toReceived": "פתיחת התקבולים"
+      }
+    },
+    "invoices": {
+      "tabs": {
+        "label": "חלקי ההכנסות",
+        "owed": "חוב פתוח",
+        "invoices": "חשבוניות",
+        "invoicesCount": "חשבוניות · {count}"
+      },
+      "view": {
+        "label": "הצגה",
+        "toReview": "לבדיקה",
+        "registered": "נרשמו",
+        "all": "הכול"
+      },
+      "filter": {
+        "label": "סינון",
+        "all": "הכול",
+        "attention": "דורשות תשומת לב",
+        "matched": "תואמות",
+        "new": "חדשות",
+        "duplicates": "כפולות"
+      },
+      "drop": {
+        "label": "גררו חשבוניות לכאן",
+        "choose": "בחירת קבצים",
+        "input": "קבצי חשבוניות"
+      },
+      "upload": {
+        "list": "העלאות",
+        "waiting": "ממתין",
+        "uploading": "מעלה… {percent}%",
+        "checking": "בבדיקה…",
+        "reading": "בקריאה…",
+        "read": "נקראה",
+        "failed": "ההעלאה נכשלה",
+        "retry": "לנסות שוב",
+        "duplicate": "כפולה",
+        "planLimit": "לא הועלתה: הגעתם למכסת הסריקות",
+        "added": {
+          "one": "נוספה {count} חשבונית",
+          "two": "נוספו {count} חשבוניות",
+          "other": "נוספו {count} חשבוניות"
+        }
+      },
+      "errors": {
+        "invalidType": "{name}: יש לבחור קובץ PDF,‏ JPEG או PNG.",
+        "empty": "{name}: הקובץ ריק.",
+        "tooLarge": "{name}: הקובץ גדול מ-10 מ״ב.",
+        "badName": "{name}: אי אפשר להשתמש בשם הקובץ. שנו את שמו.",
+        "tooManyPending": "יותר מדי העלאות שלא הסתיימו. נסו שוב מאוחר יותר.",
+        "rateLimited": "יותר מדי העלאות בבת אחת. נסו שוב בעוד {seconds} שנ׳.",
+        "storage": "אחסון הקבצים אינו זמין כרגע. נסו שוב מאוחר יותר.",
+        "uploadFailed": "לא ניתן להעלות את {name}. נסו שוב."
+      },
+      "columns": {
+        "select": "בחירה",
+        "document": "מסמך",
+        "client": "לקוח",
+        "date": "תאריך",
+        "total": "סה״כ",
+        "vat": "מע״מ",
+        "as": "נרשם כ",
+        "action": "פעולה"
+      },
+      "docType": {
+        "TAX_INVOICE": "חשבונית מס",
+        "INVOICE_RECEIPT": "חשבונית מס/קבלה",
+        "RECEIPT": "קבלה",
+        "CREDIT_NOTE": "חשבונית זיכוי",
+        "DAILY_SUMMARY": "דוח Z",
+        "unknown": "מסמך"
+      },
+      "as": {
+        "owed": "חוב פתוח",
+        "received": "התקבל",
+        "expense": "הוצאה",
+        "daily": "סיכום יומי"
+      },
+      "action": {
+        "label": "פעולה עבור {name}",
+        "attach": "צירוף לרישום",
+        "settle": "סגירת החוב",
+        "credit": "זיכוי החוב",
+        "addOwed": "הוספה כחוב פתוח",
+        "addReceived": "הוספה כהתקבל",
+        "daily": "לסיכום היומי",
+        "skip": "דילוג",
+        "registerAnyway": "לרשום בכל זאת",
+        "attachExisting": "צירוף לרישום הזה",
+        "move": "העברה לקבלות",
+        "include": "בסיכום",
+        "leaveOut": "השמטה"
+      },
+      "state": {
+        "reading": "בקריאה…",
+        "failed": "הקריאה נכשלה",
+        "checking": "בודק את הקובץ…",
+        "notApproved": "לא אושרה"
+      },
+      "daily": {
+        "title": "סיכום {date}",
+        "count": {
+          "one": "{count} קבלה",
+          "two": "{count} קבלות",
+          "other": "{count} קבלות"
+        },
+        "partOf": "{n} מתוך {count}",
+        "rate": "מע״מ {rate}%",
+        "expand": "הקבלות של {date}",
+        "incomplete": "הסכום חסר"
+      },
+      "approveBar": {
+        "selected": {
+          "one": "{count} נבחרה",
+          "two": "{count} נבחרו",
+          "other": "{count} נבחרו"
+        },
+        "approve": "אישור הנבחרות · {count}",
+        "progress": "מאשר… {done} מתוך {total}",
+        "move": "מעבר",
+        "check": "סימון",
+        "open": "פתיחה"
+      },
+      "summary": {
+        "linked": "צורפו {count}",
+        "added": "נוספו {count}",
+        "daily": "סיכומים יומיים {count}",
+        "skipped": "דולגו {count}",
+        "moved": "הועברו {count}",
+        "refused": "לא אושרו {count}"
+      },
+      "review": {
+        "title": "חשבונית שהופקה במקום אחר",
+        "billTitle": "חשבונית ספק",
+        "pager": "{n} מתוך {total}",
+        "previous": "החשבונית הקודמת",
+        "next": "החשבונית הבאה",
+        "kind": "נרשם כ",
+        "matches": "תואם",
+        "addNew": "הוספה כרישום חדש",
+        "noInvoice": "ללא חשבונית",
+        "matchOwed": "חוב פתוח · {client} · {amount}",
+        "matchReceived": "התקבל · {client} · {amount}",
+        "fromInvoice": "מהחשבונית",
+        "newClient": "חדש",
+        "addClient": "הוספת הלקוח «{name}»",
+        "client": "לקוח",
+        "number": "מספר חשבונית",
+        "date": "תאריך",
+        "due": "תאריך פירעון",
+        "currency": "מטבע",
+        "net": "לפני מע״מ",
+        "vat": "מע״מ",
+        "gross": "סה״כ",
+        "rate": "שיעור מע״מ (%)",
+        "attachNext": "צירוף והבאה",
+        "approveNext": "אישור והבאה",
+        "discard": "התעלמות",
+        "discardConfirm": "החשבונית תוסר מהרשימה.",
+        "reading": "קורא את החשבונית…",
+        "openEntry": "פתיחת הרישום",
+        "next2": "הבאה"
+      },
+      "banner": {
+        "duplicate": "חשבונית {number} כבר קיימת",
+        "bill": "חשבונית אליך מ-{issuer}",
+        "billNoIssuer": "חשבונית אליך"
+      },
+      "refusal": {
+        "FIELD_MISSING": "יש למלא שדה זה.",
+        "AMOUNTS_DONT_ADD_UP": "הסכום לפני מע״מ ועוד המע״מ חייב להיות שווה לסה״כ.",
+        "RATE_UNCONFIRMED": "יש לאשר את שיעור המע״מ.",
+        "AMOUNT_INVALID": "יש להזין סכום.",
+        "DATE_INVALID": "יש להזין תאריך בטווח המותר.",
+        "WRONG_DOC_TYPE": "אי אפשר להוסיף את המסמך הזה כך.",
+        "CUSTOMER_REQUIRED_FOR_OWED": "יש לבחור לקוח.",
+        "CUSTOMER_NOT_FOUND": "יש לבחור לקוח.",
+        "TAX_ID_INVALID": "מספר הרישום של הלקוח אינו תקין.",
+        "ENTRY_NOT_FOUND": "הרישום הזה כבר לא קיים.",
+        "ENTRY_NOT_OPEN": "הרישום הזה כבר לא פתוח.",
+        "RECEIVABLE_NOT_OPEN": "הרישום הזה כבר לא פתוח.",
+        "EXTERNAL_INVOICE_EXISTS": "לרישום הזה כבר יש חשבונית.",
+        "ISSUED_HERE": "MTB3A הפיקה את המסמך של הרישום הזה.",
+        "HAS_DOCUMENT": "לרישום הזה כבר יש מסמך.",
+        "CURRENCY_MISMATCH": "הרישום הזה במטבע אחר.",
+        "EXCEEDS_OUTSTANDING": "הסכום גבוה מהיתרה הפתוחה ברישום הזה.",
+        "CREDIT_EXCEEDS_OUTSTANDING": "הסכום גבוה מהיתרה הפתוחה ברישום הזה.",
+        "NOT_SCANNED": "הקובץ עדיין בבדיקה. נסו שוב בעוד רגע.",
+        "STALE": "החשבונית השתנתה. בדקו ואשרו שוב.",
+        "BUSY": "לא ניתן לאשר כעת. נסו שוב.",
+        "NOT_REVIEWABLE": "החשבונית הזו כבר לא לבדיקה.",
+        "NOT_FOUND": "החשבונית הזו כבר לא לבדיקה.",
+        "BILL_TO_YOU": "זו חשבונית אליך.",
+        "MIXED_DAILY_GROUP": "אי אפשר לאחד אותן לסיכום יומי אחד.",
+        "MIXED_VAT_RATES": "אשרו כל שיעור מע״מ כסיכום נפרד.",
+        "FILE_INFECTED": "הקובץ לא עבר את בדיקת האבטחה.",
+        "NOT_BILL_TO_YOU": "זו לא חשבונית אליך.",
+        "general": "האישור נכשל. נסו שוב.",
+        "discardFailed": "ההתעלמות נכשלה. נסו שוב.",
+        "moveFailed": "ההעברה נכשלה. נסו שוב."
+      },
+      "toast": {
+        "addedOwed": "נוספה כחוב פתוח",
+        "addedReceived": "נוספה כהתקבל",
+        "attached": "צורפה לרישום",
+        "settled": "החוב נסגר",
+        "credited": "נרשם זיכוי",
+        "daily": "נוסף סיכום יומי",
+        "moved": "הועברה לקבלות",
+        "discarded": "בוטלה",
+        "show": "הצגה",
+        "stale": "החשבונית השתנתה. בדקו אותה שוב.",
+        "cellFailed": "השמירה נכשלה. נסו שוב."
+      },
+      "outcome": {
+        "addedOwed": "נוספה כחוב פתוח",
+        "addedReceived": "נוספה כהתקבל",
+        "attached": "צורפה",
+        "settled": "סולקה",
+        "credited": "זוכתה",
+        "daily": "סיכום יומי",
+        "moved": "הועברה לקבלות",
+        "discarded": "בוטלה"
+      },
+      "empty": {
+        "toReview": "אין חשבוניות לבדיקה",
+        "registered": "אין חשבוניות רשומות",
+        "all": "אין חשבוניות",
+        "filter": "אין כאן כלום"
+      },
+      "preview": {
+        "label": "תצוגה מקדימה של {name}",
+        "checking": "בודק את הקובץ…",
+        "removed": "הקובץ כבר אינו זמין",
+        "failed": "לא ניתן להציג את הקובץ"
+      },
+      "more": "הצגת עוד",
+      "cell": {
+        "edit": "עריכת {field}: {name}",
+        "empty": "הוספה"
+      },
+      "select": {
+        "row": "בחירת {name}",
+        "all": "בחירת הכול"
+      },
+      "external": {
+        "daily": "סיכום יומי · {count}"
       }
     }
   }

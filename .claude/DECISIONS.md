@@ -8303,6 +8303,8 @@ Date: 2026-12-02. Status: accepted (plan 2026-11-27 D1–D4, taken by default as
 
 **Amendment (MUT-1257, 2026-12-04, Basel):** the address is `receipts@inbox.mtb3a.com`, not `receipts@mtb3a.com`. The apex `mtb3a.com`'s MX and SPF are Microsoft 365's (every @mtb3a.com mailbox), so decision 1's "apex MX" would have stopped them receiving: Cloudflare Email Routing runs on the subdomain `inbox` only (its own MX and SPF on `inbox.mtb3a.com`, the `receipts` rule to the `mtb3a-inbound` Worker, catch-all drop there); the apex MX/SPF are never changed. `RECEIPTS_ADDRESS` (`server/src/receipt-email/senders.ts`) drives the envelope check, the signed To/Cc rule and Gmail's `+caf_=receipts=inbox.mtb3a.com` target, so mail naming only the old address is not ours (REFUSED or NOT_ADDRESSED). `isOwnAddress` still refuses the apex and every subdomain as a sender. Runbook: `docs/operations/before-release.md` MUT-1080.
 
+**Amendment 2 (MUT-1257, 2026-12-04, Basel; replaces the subdomain of Amendment 1):** the address is `receipts@mtb3a.cloud`. Cloudflare Email Routing adds a subdomain from the apex zone's Email Routing settings, which needs the apex onboarded (it writes MX/SPF at `mtb3a.com`, Microsoft 365's), so `inbox.mtb3a.com` cannot be enabled safely. Rejected: enabling the apex and removing it after (an Outlook outage window, unverified), and an inbound-parse provider on `inbox.mtb3a.com` (SendGrid, SES, Postmark: sound, a day or two of adapter work, kept as the fallback if Cloudflare routing fails). `mtb3a.cloud`, bought at Namecheap, is its own Cloudflare zone with Email Routing, the `receipts` rule to the `mtb3a-inbound` Worker and a catch-all drop; `mtb3a.com`'s zone is untouched. `RECEIPTS_ADDRESS` stays one constant (the memory store runs in the browser, so no env read); `isOwnAddress` refuses senders on `mtb3a.com` and `mtb3a.cloud` and their subdomains. Nothing had shipped on the `inbox` address.
+
 ## ADR-381: Every Stored File Is Scanned for Malware Before It Can Be Served: ClamAV on Cloud Run, a 1-Minute Sweep, a Separate `scanStatus` (MUT-56, epic MUT-25; supersedes ADR-028 item 4)
 
 Date: 2026-12-03. Status: accepted (plan and eng review 2026-10-23, D2-D5 by Basel; built 2026-12-03). Design brief: `.claude/designs/mut-56-attachment-malware-scan.md`.
@@ -8674,3 +8676,192 @@ The monthly cap is plan data (MUT-949): `LIMIT_FIELDS` gains `accountantMessages
 4. **Contract 2.36.0:** `grace` joins the pilot-end `stage` enum of `pilot_end_mail_opened`, `pilot_recap_viewed`, `pilot_checkout_started` and `pilot_converted`, so events in the 7-day grace carry a stage (the phone sent none there until now). `pilot_dropped_to_starter` still carries only `cohort`.
 
 **Consequences:** app follow-ups (small, listed on MUT-1215): the phone and the portal read `sharedPilotRecap` for a co-owner's recap card and, after `grace_over`, call the seen endpoint and fire the event on `first: true`; both send `stage: grace` in the grace; the phone fixture syncs to contract 2.36.0. Nothing changes for a build that ignores the new fields. Ops: apply the migration before the API deploy; no new env or Terraform.
+
+
+## ADR-443: Clients Decide When: the Portal Asks the Arbiter at Slots, One Interrupting Moment per Tab (MUT-1225, MUT-1226, epic MUT-1222; builds on ADR-441, ADR-442)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; the portal side is dark behind `MOMENTS_ENGINE`). **Number:** 443 is free on every ref; this branch's file ends at ADR-440 (ADR-441 and ADR-442 are on main and the MUT-1224 branch but not in this stack's file), so QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Slots.** A client asks `GET /v1/me/moments/next` with a `slot`: `after_save` (after a save confirmation closes), `idle` (a settled page with nothing on top) and `launch` (required moments only). The server decides which moment and whether the budget allows it; the client decides when to ask and what it can draw.
+2. **Entry.** A session entered from a widget, quick action, share, Siri, MCP or a deep link gets no moment (the server enforces it from `entry`). The portal sends `entry=app` and does not ask at all on a deep-linked first render: a landing that is not Home is a deep link until the pathname changes.
+3. **At most one interrupting moment per tab session**, kept in `sessionStorage` (try/catch: with storage blocked the rule is held in memory for the tab). Signing out clears it.
+4. **`exclude=<csv>` on `next`.** The client names the catalog ids it cannot draw right now (a drawer is open, no host for it); the server skips them first, writing no ledger row, no expiry and no switch row for a skipped moment. Candidates for client-sourced and profile-bound asks come from the client (`candidates`).
+5. **The portal writes the ledger.** `shown` only after the moment has been fully on screen for 1 s (else a `suppressed` row, reason `not_seen`); `answered` through `POST /v1/me/moments/events` (ADR-383 answers apply once on the server), never through the legacy route as well. A consent is the exception: `PUT /v1/me/consents` already writes its own `shown` and `answered` rows, so the portal writes none (one spend, not two).
+6. **Placement.** Each ask keeps its own look and place; one `MomentsProvider` runs the engine and each moved component draws only when it is the chosen moment (`useMomentGate`). With `features.moments` off the gate is always open and the portal behaves as before. SecurityAlertNotice, LapseGate, PlanLimitNotice and FirmOnBanner stay outside the engine (required or status).
+7. **Telemetry (contract 2.38.0):** `moment_shown {moment, moment_class, channel, slot}` and `moment_answered {moment, answer}`; property names follow the taxonomy rules (no `id`, no repeat of the shared `surface`).
+
+**Consequences:** a new portal moment is a catalog entry, an events.json enum value and a `PORTAL_MOMENTS` row (a test holds the three to the catalog). The idle slot waits 1.5 s, so the consent drawer no longer opens instantly with the arbiter on. A tip card region of its own is MUT-1248.
+
+## ADR-444: A Hash-Based 10% Holdout and Server-Counted Goals (MUT-1232, epic MUT-1222; builds on ADR-441, ADR-442, ADR-443)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; dark behind `MOMENTS_ENGINE`). **Number:** 444 is free on every ref this branch can see; QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Holdout.** `bucket = uint32(first 4 bytes of sha256(userId + salt)) mod 100`; a person is held out when `bucket < MOMENTS_HOLDOUT_PCT` (default 10, max 50). Stable, unstored, the same on every surface. The plan said "first byte mod 100"; 256 is not a multiple of 100, which gives 11.7% instead of 10%, so four bytes are used (deviation; a test holds the share to within one point).
+2. **What is held out.** Only discovery moments, and only with the engine on. Required, consent, service, accountant, celebration and commercial are untouched.
+3. **The marker.** When the budget would have shown a discovery moment to a held-out person, one `suppressed` row with `meta.reason = 'holdout'` is written, once per person and moment (id `serverEventId('holdout', user, moment)`). The holdout cohort is people who would have been exposed, like for like with the shown cohort.
+4. **Goals.** Each moment names a `goal` and `goalWindowDays` in the catalog. A nightly job (`POST /jobs/v1/moments/goals`) takes, per moment, the exposed cohort (`shown`, or `sent` for pushes) and the holdout cohort, and writes an idempotent `goal` row for each person who did the goal within the window. Computed from domain data; no PostHog dependency.
+5. **Comparable goals only.** A goal the server cannot see without the person answering the moment (`rhythm_set`, `checkin_on`, `app_lock_on`, `moment_accepted`, `moment_opened`) is flagged `comparable: false`: its goal rate is shown, its holdout rate is not (the holdout never sees the moment).
+6. **Operator numbers.** Counts and rates over 30 and 90 days per moment; a rate under 5 people is hidden (`minPeople`). One GROUP BY, not a scan per moment.
+
+**Consequences:** the salt is set once per environment; changing it moves people between groups. A new moment needs a goal (a catalog test fails without one). The phone's copy of the catalog must be re-synced to catalog 1.3.0.
+
+## ADR-445: Learned Rhythm and a Bounded Budget Multiplier, from Account Activity Only (MUT-1230, epic MUT-1222; builds on ADR-441, ADR-442, ADR-444)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; dark behind `MOMENTS_LEARNING`, off until MUT-1234's privacy text is approved). **Number:** 445 is free on every ref this branch can see; QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Signals.** Only the person's own entries (`goalFacts` entry times) and their moments ledger rows. No PostHog, no consent lookup: a person who declined analytics is adapted to exactly like one who accepted (a route test holds it).
+2. **Profile.** `{rhythm: daily|batcher|unclear, multiplier 0.5..1.5, pushHour|null, computedAt}` in `users.momentProfile`, with `users.momentProfileAt` beside it as the job's batch cursor (indexed; a JSON path comparison would not be). Deviation from the plan's single column.
+3. **Multiplier.** 1, minus 0.1 per fast dismissal in 28 days (answered later/stop within 3 s of `shown`, or ignored; capped -0.5; the legacy routes write `shown` and `answered` at one instant, so their rows carry no timing and are not counted), plus 0.15 per goal event (not a holdout one) and 0.05 per push open (capped +0.5), plus or minus 0.1 for 4+ or at most 1 active days a week, plus 0.1 when most ledger rows with an entry point come from widget, quick action, share or Siri. The entry-mix and activity steps are the builder's reading of the ticket's signal list; the numbers are constants in `learn.ts`, easy to tune.
+4. **Budget.** `scaledTotals` multiplies the week's totals, rounds, floors at 1 in-app and 1 push, ceils at 3 and 4; per-day caps stay; a total configured 0 stays 0.
+5. **Rhythm shapes timing.** A month-end batcher is shown discovery moments in the last 5 days of the (Asia/Jerusalem) month only. The catalog names no month-end or period moment yet, so the gate is class-based (discovery); service moments are never held back. A future period moment rides the same `rhythmAllows`.
+6. **Staleness.** A stored profile older than 7 days reads as none (multiplier 1), so a stopped job cannot leave a person on an old multiplier.
+7. **Job.** `POST /jobs/v1/moments/learn`: stalest first, 500 per batch, up to 40 batches a run, idempotent for 20 hours. While the flag (or the engine) is off it answers `enabled: false` and writes nothing, so a scheduler that runs early changes nothing.
+8. **Operator.** `GET /v1/operator/moments/person?email=` returns the stored values and whether they apply; each read is logged with the operator and subject ids (the codebase keeps no audit table for operator reads of this kind).
+
+**Consequences:** `MOMENTS_LEARNING` must stay off until the privacy text (MUT-1234) is approved; the scheduler job may exist before that. Deleting the account deletes the profile (a column on the user). A new profile signal is one pure function and a fixture row.
+
+## ADR-446: The Monthly Product-News Email: Operator-Approved, Operator-Triggered, an Advertisement with Its Own Opt-Out (MUT-1233, epic MUT-1222; builds on ADR-441, ADR-445; ADR-279)
+
+**Date:** 2026-12-05. **Status:** Accepted (builder's technical choices; dark behind `PRODUCT_NEWS_MAIL`). **Number:** 446 is free on every ref this branch can see; QA renumbers if another branch took it.
+
+**Decisions:**
+1. **Who gets it.** Every ACTIVE account that has not turned "Product news" off and has no closure pending, never-opened accounts included. This is the one place the "mail only people who have used the product" posture of ADR-159 decision 5 is overridden, for this mail only (override log: why: a product-news mail to people who signed up and never came back is the point; what replaces it: an advertisement with an unsubscribe link and the operator's approval; date 2026-12-05).
+2. **An advertisement, like the come-back offer (ADR-279).** Subject starts «פרסומת: », sender line Narabnd Studio Ltd (`ADVERTISER_SENDER`, one record for both mails), an unsubscribe link, RFC 8058 headers. No open or click tracking.
+3. **Own opt-out.** Category `productNews`, mail `product-news`, off on the mail-off page, by one-click, and in You › Notifications. Account mail is unaffected.
+4. **Operator-approved, operator-triggered.** One issue per month (`product_news_issues`): DRAFT, APPROVED, SENT. Send needs APPROVED; a second Send for the month is a no-op; editing an approved issue returns it to DRAFT. There is no Cloud Scheduler job: Basel sends from Operator › Product news. `POST /jobs/v1/product-news/send` is the same code for a script.
+5. **Dark.** `PRODUCT_NEWS_MAIL` (default false) until Basel approves MUT-1234's privacy text. Off: Send answers `skipped` and mails nothing.
+6. **Language.** The person's own, Arabic when they have none; Hebrew only behind `PRODUCT_NEWS_HEBREW` (a server flag, because the portal's Hebrew flag is a client build flag) and only when the issue has a Hebrew text, else English. Arabic is formal MSA with Levantine month names.
+7. **Caps.** The mailer's per-recipient and daily caps apply (not exempt). A capped person leaves the run `incomplete`; Send again continues. The mailer's idempotency key `product-news:<month>:<userId>` means nobody gets a month twice.
+8. **Ledger, for the record.** One `sent` row per person, channel `email`, moment `news.product` (not a catalog entry), `news:<month>:<userId>`. The budget counts only in-app shown and push sent, so email spends nothing.
+9. **No double tell.** A feature tip waits `newsHoldDays` (5, catalog 1.4.0) after the issue covering that feature was sent. The phone's catalog copy needs the re-sync.
+
+**Consequences:** the release scribe pastes the month's draft into the console; no scheduler to pause. A Markdown subset is the only rich text; anything else is shown as text. The Flutter catalog copy must be re-synced with 1.4.0.
+
+
+## ADR-447: The Tip Rides a Pause: a Card after a Save, the Grown Notice on Idle Home, Tips as a Four-Part Level (MUT-1248, epic MUT-1222; builds on ADR-443, ADR-446 neighbours; Basel's pick "Inside the pause", 2026-12-04)
+
+**Status:** accepted (number provisional: renumber at merge if another branch took 447).
+
+1. **Two forms, one body.** With the arbiter on, a `tip.*` moment chosen for `after_save` is a card over the page (bottom inline-start); chosen for `idle` it is Home's notice (MUT-611's banner spot, grown). Flag off, the banner is unchanged.
+2. **MUT-628's confirmation is full-screen, not the strip ANIMATION-SPEC §9.6 grows from.** The card therefore opens from zero height at its bottom edge once the confirmation has closed (Done is never held; the tip waits for nothing and counts nothing until a second fully on screen). The `settle` curve and the fades are §9.6's; there is no strip row to collapse.
+3. **The card never takes focus, never times out, is hidden by a drawer and ended by a route change** (`ignored` after a second shown, `not_seen` before). Esc closes it only from inside, ✕ is a 44 px target.
+4. **After a save the tip may draw on any page** (it floats over the page); idle it stays Home's. `renderableNow(…, { afterSave })`.
+5. **Fewer like this** is an answer with a 5 s Undo toast (the server takes undo for 10 s), never a dialog; a failed save keeps the tip up.
+6. **Tips** is a `SegmentedControl` of `reminderPrefs.tipsLevel`; a server with only `tips` reads on as Normal. `tips_level_changed {from, to, source}` is counted only on a real change (contract 2.39.0).
+7. **Tips without their own Claude Design art keep the Tip icon** (the permanent fallback of the brief); only `scan` has D1 art today, `invite-accountant` (D2) is wired by MUT-609.
+
+## ADR-448: The Invoice Inbox: Invoices Issued Elsewhere Become Income Only When a Person Approves Them (MUT-507, epic MUT-1294; amends ADR-267 and ADR-371)
+
+**Date:** 2026-12-05. **Status:** Accepted (approved by Basel 2026-12-05; dark behind `INVOICE_INBOX`). **Amends:** ADR-267 decision 1 (one live link per entry becomes: one whole link, or several `part` links) and the MUT-647 list, file and remove gate (now also open to the inbox gate); ADR-371 (the AI fallback becomes a shared phase).
+
+**Decisions (as built):**
+1. **A table of its own, `income_invoices`.** `external_invoices` stays the link between a document and an entry. Approval writes that link, so documents-due, the issue gate (409 `EXTERNAL_INVOICE_ATTACHED`) and the needs-invoice list keep working.
+2. **Not behind invoicing.** The gate `invoiceInboxProfileOf`: signed in, a Business profile that is not a Malafat firm, owner or co-owner, session or device session; writes also pass `writeRefusal('payments')`. Accountants are excluded. A Personal profile gets 403 `PROFILE_KIND_NOT_ALLOWED`.
+3. **Hosted only.** Mounted outside `PORTAL_ROUTES`, behind `INVOICE_INBOX`, which needs `SERVER_OCR`. A test pins it.
+4. **The file is stored once.** The attachment id is minted at upload; the `Attachment` row is created at approval with the item's scan state, so it is not scanned again. Only CLEAN items are approved (`NOT_SCANNED`). Scanning knows `income_invoice` as a third kind.
+5. **Real VAT from the document.** Net, VAT and rate come from the document; net + VAT must equal gross (`AMOUNTS_DONT_ADD_UP`).
+6. **Invoice-receipt and receipt** create an Owed and a payment that pays it in full, with two links on one file; `removeExternal` keeps a file another live link still uses. `external_invoices.docType` labels the link. A receipt for an earlier tax invoice settles that Owed (`settle`), it does not add a second one.
+7. **A daily total keeps every original**: one `part` link per original. A day's walk-in sales become one paid Owed under one walk-in client per profile (Basel, 2026-12-05), so the VAT summary counts them.
+8. **Matching** is computed when the read ends and stored as `suggestion` (the action and up to 5 candidates); `GET /{id}` recomputes it; approval re-checks under the row lock. An entry MTB3A documented is refused (`HAS_DOCUMENT`); one MTB3A issued is refused (`ISSUED_HERE`).
+9. **Reading never overwrites a person.** The reader writes `read`; a person's edits go to `edited`; the effective value is `edited ?? read`, on the server only.
+10. **VAT edge rules.** Attaching to an out-of-scope Owed leaves its VAT. A credit note's VAT is recomputed from the Owed's rate. A rate that is not the jurisdiction's rate or 0 must be confirmed. The credit reason code is `OTHER`.
+
+**Build-time decisions:**
+11. **The walk-in client marker.** Table `walk_in_customers` (one row per profile) marks which client is the walk-in client, so the person may rename it. Created with the first daily total.
+12. **`RATE_UNCONFIRMED`.** An item whose derived VAT rate is unusual is refused until the person corrects or confirms the rate (an `edited` rate).
+13. **Per-item refusal reasons.** `POST /approve` answers 200 with one result per item (`approved` or `refused` with a `reason`). Each item, and each daily total, is its own transaction that starts with the `TO_REVIEW → APPROVED` claim; a replay answers the finished items with their stored outcome and does the rest. At most 50 items.
+14. **`attachExternal` with a null file.** The link may point at an attachment row that approval creates in the same transaction, so a link never exists without its file.
+15. **The `issuedElsewhereLinks` flag.** `app.ts` passes it to the issuing routes when the inbox, receipt reading and attachments are all on. MUT-647's list, file and remove routes then pass the inbox gate as well as the invoicing gate.
+16. **The AI trigger and fill-absent rules.** The AI reads an item still missing number, date or total, for an uploader who opted in, on Solo, Business or Firm, with room under `AI_READS`; one read is metered once (`AI_READ`, keyed by the item). It fills only empty fields; the money group fills together, in one currency, only while net + VAT = gross; a corrected money field keeps the AI out of the group. The suggestion is stored again after it wrote a field. The shared core is `createAiReadPhase` over an `AiReadPort`.
+17. **The sweep has its own scheduler job.** `invoice-read-sweep`, every 5 minutes, `POST /jobs/v1/income-invoices/read` with no body; Terraform variable `invoice_inbox_enabled`. The job route takes `phase: 'ai'` so Cloud Tasks can post the AI read as its own task.
+
+**Review fixes (2026-12-05):**
+18. **An approval is pinned to the item it read.** The claim matches the item's `version`, `readStatus` and `aiReadStatus` as the approval read them, or the item is refused `STALE` (the person reloads). Reading still never moves the version (decision 9: a read landing while the person types must not turn their PATCH into a 412); a read moves its status instead, and read statuses only go forward, so the three together catch a person's edit and a read that ended in between.
+19. **A tax document's VAT is never assumed.** A tax invoice or an invoice-receipt whose VAT was neither read nor set by the person is refused `FIELD_MISSING` (`vatMinor`); the person may set 0. A stated 0 on one is `ZERO_RATED`, or `EXEMPT` when the profile's issuer is an exempt dealer (`IssuerDetails.dealerType`); a profile with no issuer details counts as not exempt. A receipt or a Z report keeps the earlier rule: no VAT read is none (`OUT_OF_SCOPE`, or `EXEMPT` for an exempt dealer).
+20. **A daily total has one VAT rate.** A credit on an Owed works its VAT out from the Owed's one rate (`splitCredit`), so a day mixing rates (VAT and zero-VAT sales) is refused `MIXED_VAT_RATES` rather than stored with a blended rate; each rate is approved as its own daily total. Splitting into one Owed per rate was the alternative: refusing is simpler, and keeps every id of a daily total answered alike.
+21. **`RATE_UNCONFIRMED`.** A rate the reader flagged unusual (not 0, not the jurisdiction's) must be set by the person before approval; VAT 0 is always accepted.
+22. **Usage.** Each file read is one scan, counted when its upload completes. A Z report costs one scan; combining a day's walk-in sales into a daily total adds none.
+23. **Rechecked under the organization's lock.** Every approval takes the organization's row lock first, then claims. Inside it: the document number again (a live link with it, or for a credit note, which writes no link, an approved credit note with it: `income_invoices.approvedNumber`, migration `20261206180000`), unless `allowDuplicate`; and the client found from what was read (registration number, else the one client with that name, else a new one). Lock order matches MUT-443: settle takes the payment number before the Owed's row lock. A lost lock race or a transaction past its limit is tried once more, then that item is refused `BUSY` and the batch goes on.
+24. **Only a To-review item is OCR-read.** The claim and the sweep skip discarded, moved and approved items (their read stays PENDING, unswept). The AI read already ended such an item SKIPPED before sending anything, so it is unchanged.
+
+**Amendment (MUT-509, 2026-12-05, approved by Basel; API 1.306.0-mut509), for the portal and phone screens:**
+25. **`status=ALL`** lists To review, Approved and Moved together, never Discarded or unfinished uploads, in the same order and paging (`INCOME_INVOICE_ALL_STATUSES`; the store's `list` takes a set of statuses).
+26. **`matchedCustomer`** on every served item: the client approve would use with no client sent, by the same rule as decision 23 (the oldest active client with the normalized billed-to registration number, else the one active client of the folded billed-to name), so a screen's «new client» is never wrong. Null when approve would create a client, with nothing billed-to read, for a supplier's bill, and off To review. Worked out per page in one store read (`approvalClients`, at most two queries), never stored: a client added later shows at once.
+27. **`duplicateOf`** is stored on the item when `uploads/complete` finds the same file (new nullable column, migration `20261206190000`), so a reload still shows it; older items stay null.
+28. **`invoice_inbox` in `/v1/me` features** while `INVOICE_INBOX` is on and the person owns or co-owns a profile the gate opens (decision 2). Accountants' client books never count, and a delegated token never sees it. The per-profile answer is still the gate's 403; the feature only says whether to show the inbox at all.
+
+**Amendment (MUT-1294, 2026-12-06, Basel: "Yes, add the grant"; API 1.309.0-mut1294):**
+29. **The operator opens the inbox per person.** `invoice_inbox` is an operator feature grant (`FEATURES`, Operator › account › Features). While `INVOICE_INBOX` is on, the inbox opens only for people granted it: `/v1/me` names `invoice_inbox` only for them (decision 28's owner and Business rules still apply), and every `/v1/income-invoices` route answers 404 to anyone else (the job route is untouched). `INVOICE_INBOX_FOR_ALL=true` (Terraform `invoice_inbox_for_all`, default false) opens it to every owner without the grant. With `INVOICE_INBOX` off, neither does anything. Revoking closes it on the next request; items already in the inbox stay and come back with a new grant.
+
+**Consequences:** before the AI fallback runs on invoices, Basel decides whether a new consent version is needed: the opt-in and privacy wording cover receipts only, and an invoice names the business's clients (`docs/operations/before-release.md`). Release QA for these flows is recorded with MUT-509 (portal) and MUT-510 (phone).
+
+## MUT-609: the invite offer is a discovery moment the server decides (2026-12-05)
+`ask.invite_accountant` moves from `commercial` (client-named) to `discovery` (catalog 1.5.0): it takes the Tips level and the discovery spacing like a tip, and the server detects it (`inviteAccountantEligible`). It keeps no "Fewer like this" (its I don't have an accountant is the way out; planner comment 2026-12-04). `inviteAccountant` gets `ignoredSpendsShow`: an unanswered close spends one of the 3 offers (hide 30 days) instead of the generic 3-day hide. Overrides the catalog's earlier class for this id; ADR-441's class order is unchanged.
+
+## ADR-389 Amendment 1: Malafat Counts as Business for Receipts by Email (Basel, 2026-12-06)
+
+**Override log:**
+- **What changes:** ADR-389 D5 ("only Solo, Business and Firm payers may add senders") and the 2026-12-02 rule that Malafat is not a receiving plan.
+- **Why:** a Malafat-connected firm answered PLAN_REQUIRED in production on 2026-12-05. Malafat will bill emailed receipts separately, so the firm needs no plan of ours (Basel, 2026-12-06).
+- **What replaces it:** a profile whose plan is `malafat` receives emailed receipts and is capped as Business (200 a month, the operator-editable Business row, always a hard cap). `usage/caps.ts meterPlanOf` maps it for the `EMAIL_RECEIPTS` meter only; Malafat's other meters stay uncapped. Starter, legacy Freelancer and no plan still don't.
+- **Date / who:** 2026-12-06, Basel.
+
+**Also (split rule):** an inline image the HTML body shows by cid is never the receipt when the email has a real attachment or the body has 300+ characters of text; a big inline image under a short note still is (`email/inbound/split.ts`).
+
+## ADR-389 Amendment 2: The Account Email Is Made a Sender at Intake, Not Only on the Screen's First Read (MUT-1304, 2026-12-06)
+ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made on the first read". The intake never made it, so a person who switched the feature on and forwarded before opening Receipts by email was `unknown_sender`. Now the intake makes it too (`receipt-email/account-sender.ts accountEmailSenderFor`), only for an active person with a verified sign-in email and the door, on their personal profile, after the rows lookup finds nothing. No override: this is D1 as written.
+
+## ADR-432 Amendment 1: What the Views Draw, a Chosen Candidate, and Approve Filing a Pair (MUT-1219, 2026-12-06)
+
+**Status:** Accepted (builder's technical choices within the ticket's ACs).
+1. **Subjects, not N calls.** The report (`subjects`) and each receipt check (`subjects`, the other side only) carry small summaries of every record the findings name, read in one query per table. Receipt fields are `approved ?? suggested` through the engine's own reader (`receiptFieldsOf`), so the view and the engine never disagree. A deleted record is simply absent; its finding stays. An accountant's subjects follow `accountantExpenseView` (only expenses with a receipt).
+2. **Document kind is read, not stored.** `kind`/R2 `role` come from the file name and the printed document number (receipt words win: an invoice-receipt is the payment's proof); unknown is null / `document`. No column, no reader change.
+3. **A chosen candidate stays inside books check.** `apply {expenseId}` accepts a SUGGESTED R5's stored candidate only, so Undo (the `unfile` step names the expense) and the audit row are unchanged; EXACT accepts only its own expense.
+4. **Approve files a pair in one transaction.** `fileWith` must name exactly the other documents of an open R2 with no target (no partial pair is ever APPLIED). A separate store method (`fileAsExpenseWithPair`) does approve, the filings and the finding's APPLIED mark in one transaction, locking the receipts in id order; the finding's inverse unfiles only the others, so the approve stays the person's own, undone as any approve (plan D7: the books check never approves).
+
+
+## ADR-432 Amendment 2: Sure Without a Vendor, and One Document Filed Onto Several Payments (MUT-1306, 2026-12-06)
+
+**Status:** Accepted (MUT-1306 and Basel's comment 15829; builder's technical choices within them). Overrides decision 3's "the same vendor" and plan D3's "blank vendor → SUGGESTED", and plan D4's "R1 … EXACT always".
+
+**Context.** On Basel's real books no finding was EXACT, so Fix all would do nothing. Each of profile A's four exact-amount R5 matches had one candidate, a printed date, the same currency and the same day, and no other receipt wanting it; what held them was the vendor. In three the vendor could not be compared (the receipt's read vendor blank, or the expense typed with none, so the score is unknown), in one the read vendor and the expense's vendor differ. Separately, R1 proposed deleting 8 of 9 filings of one statement PDF that Basel had filed on purpose onto each monthly payment it covers.
+
+**Decision.**
+1. **EXACT without a vendor.** Still always: one candidate in the window (any kind), a printed date, and no other receipt wanting that expense. Then either the existing path (vendor equal, amount equal or a recorded conversion leg or the notes' original amount), or, when there is no vendor to compare on one side or both: the amount equal in the same currency (`exact`, not `conversion` or `notes`), at most 1 day apart (`UNKNOWN_VENDOR_MAX_DAYS`), and no expense that already has its receipt carrying that amount and currency in the window (it may be a second photo of that receipt).
+2. **Kept as they were.** Two same-amount candidates are never EXACT; slips and FX never are; a vendor read on both sides that differs (score below 0.9) stays SUGGESTED; no printed date stays SUGGESTED; R6 and R7 are always SUGGESTED.
+3. **R1: one document proving several payments is not a copy.** Receipts of one hash that are all FILED, each onto a different expense or bill, raise nothing. In a group whose FILED receipts are on different targets, all of them are kept and only the To-review ones are copies (EXACT, as before). The same file twice on one expense is still a SUGGESTED copy; a FILED receipt with no expense or bill counts as not apart.
+4. `ENGINE_VERSION` 2. API 1.311.0-mut1306 (no shape change; the candidate's description says the new rule).
+
+**Consequences.** On the read-only rerun of 2026-12-06, profile A has 3 EXACT R5 (each checked by hand) and no R1; the other four profiles have no R5 candidates. Fixtures: `__fixtures__/exact-unknown-vendor.ts` (positive cases and the statement); the hostile set gains six unknown-vendor cases that must stay SUGGESTED, and its old same-day blank-vendor case moves to the positive fixtures (the hostile one is now two days apart).
+## ADR-449: A Shop's Order Email Is Read by That Shop's Rules, Only From Its Verified Domain; the Charged Total, the Email's Date (MUT-1074, epic MUT-1067)
+**Status:** Accepted (2026-12-06, Basel approved the brief `.claude/designs/mut-1074-shop-order-emails.md`). Extends ADR-390.
+1. Shop rules run on mail whose original sender domain is the shop's (`classify.shopOf`) and that passed the sender checks of ADR-390; the same words from another domain read nothing.
+2. Only a confirmation or payment email files. Shipping, delivery and cancellation mail of a known shop files nothing (`NOT_A_PURCHASE`, "File anyway"); a refund files with its amount empty.
+3. The total is what the shop states as charged or as the order total (eBay: item plus shipping, not the item price; Amazon: `Order Total`, order time, import fees may follow). A page with two different orders or two different totals reads nothing.
+4. The vendor is the shop's name from its table, never a line of the body; a marketplace's seller is not the vendor.
+5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
+6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
+
+
+## ADR-452: Receipts by Email Launch: The Website Block Follows the Door, "From Email" Is an Icon, Approvals Carry Their Source (MUT-1080, epic MUT-1067)
+**Status:** Accepted (2026-12-06, Basel's UI rule of that day). Extends ADR-390.
+1. The website's "Just forward." block shows only while `GET /v1/self-service` says `emailReceipts: true` (stage 3), like the Starter copy follows `starterPlan`. Shipping the website earlier advertises nothing, and stage 3 needs no web release for it. It carries only signed-off copy (the deck's `emailInFeatureLine`) and the address; the marketing slots stay drafts until a native-briefed author and Basel sign them.
+2. That something came by email is never a sentence of its own: an email icon (`EmailSourceMark`) whose hover, focus or tap reveals the words. Receipt cards (inside a link: a labelled image with a native tooltip), the review's From line and the first-approval toast (the toast says Filed). No toasts or banners are added for the launch.
+3. Analytics contract 2.40.0: `expense_recorded` gains `source` (email, upload), `edited` and `hours_to_approval` when filed from a receipt in review, for the dashboard (time to approval, edit rate by source). No address or date.
+4. Outcomes are a Cloud Monitoring log metric and dashboard in `email_receipts.tf`, created only while `email_receipts` is on.
+
+
+## ADR-450: The Original Email Is Served as a Text-Only PDF Drawn on the Server, Never as the .eml or HTML (MUT-1143, epic MUT-1067; refines ADR-390 D5)
+**Decision.** "Original email" on a receipt that came by email opens a PDF the server draws from the kept .eml: the original's subject, its sender and date when known, and its body flattened to text. Nothing in the message is fetched, followed or run (no remote image, link, script or style), so portal and phone only open a signed PDF URL and need no HTML sanitiser or sandbox. The PDF is cached beside the .eml (`org/{org}/inbound-emails/{id}.view.pdf`). The route is the receipt's own (`/v1/receipts/{id}/original-email`), with the receipt download's access; the email is read through a store method scoped to the profile (`keptOriginal`).
+**Why.** Rendering untrusted email HTML is the risky part (remote loads track the reader, scripts, CSS exfiltration); drawing text server-side removes the class. The cost: no images and no layout of the original; the signed .eml (the other option) stays off the table because it would hand the raw message to every client.
+**Revisit** when the WeasyPrint renderer (MUT-1074's sidecar) can draw the HTML offline with network off; the same route would serve it.
+
+## ADR-451: More Shops by the Same Tables; a Shop With No Real Sample Reads Nothing (MUT-1307, epic MUT-1067; extends ADR-449)
+**Status:** Accepted (2026-12-06, builder, technical).
+1. Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (`ecom.gov.il`) are shops with tables; AliExpress, Next and ASOS stay known sender domains with no table until a real email exists (their mail files as today).
+2. A table may state a default currency for a shop that sells in one; a marker beside the amount (before or after) wins.
+3. Microsoft's invoice mail carries an amount and no attachment, so it is read from the body; Kiwi's booking and refund mails carry a PDF, so the attachment path files them and no table exists.
+4. An order still awaiting payment is not a purchase (Basel, 2026-12-06): kind `awaiting_payment`, `NOT_A_PURCHASE`; the payment-confirmed email files. A table may state the order date (`date`), used instead of the email's date when the mail comes after the order (Alibaba).

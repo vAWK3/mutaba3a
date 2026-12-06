@@ -225,6 +225,19 @@ export type CreateExpenseRequest = Schemas['CreateExpenseRequest'];
 export type UpdateExpenseRequest = Schemas['UpdateExpenseRequest'];
 export type CreateReceiptUploadRequest = Schemas['CreateReceiptUploadRequest'];
 export type CreateReceiptUploadResponse = Schemas['CreateReceiptUploadResponse'];
+/** MUT-1062 (epic MUT-1055): the books check's report and its one-tap fixes. */
+export type BooksCheckLatest = Schemas['BooksCheckLatest'];
+export type BooksCheckRun = Schemas['BooksCheckRun'];
+export type BooksCheckFinding = Schemas['BooksCheckFinding'];
+export type BooksCheckRule = Schemas['BooksCheckRule'];
+export type BooksCheckSubjects = Schemas['BooksCheckSubjects'];
+export type BooksCheckReceiptSubject = Schemas['BooksCheckReceiptSubject'];
+export type BooksCheckExpenseSubject = Schemas['BooksCheckExpenseSubject'];
+export type BooksCheckBatch = Schemas['BooksCheckBatch'];
+export type BooksCheckApplied = Schemas['BooksCheckApplied'];
+export type BooksCheckFixAll = Schemas['BooksCheckFixAll'];
+export type BooksCheckFixAllUndo = Schemas['BooksCheckFixAllUndo'];
+export type BooksCheckFindingUndo = Schemas['BooksCheckFindingUndo'];
 /** MUT-260: the receipts library (MUT-255's /v1/receipts). */
 export type ReceiptListItem = Schemas['ReceiptListItem'];
 export type ReceiptCounts = Schemas['ReceiptCounts'];
@@ -249,6 +262,25 @@ export type ExpenseMovePreview = Schemas['ExpenseMovePreview'];
 export type ExpenseMoveChange = Schemas['ExpenseMoveChange'];
 export type MoveExpenseResponse = Schemas['MoveExpenseResponse'];
 export type CreateLibraryReceiptUploadRequest = Schemas['CreateLibraryReceiptUploadRequest'];
+/** MUT-509 (MUT-507's inbox, ADR-448): invoices issued elsewhere, read and approved into Owed / Received. */
+export type IncomeInvoice = Schemas['IncomeInvoice'];
+export type IncomeInvoiceFields = Schemas['IncomeInvoiceFields'];
+export type IncomeInvoiceDocType = NonNullable<Schemas['IncomeInvoiceDocType']>;
+export type IncomeInvoiceSuggestion = NonNullable<Schemas['IncomeInvoiceSuggestion']>;
+export type IncomeInvoiceDailyGroup = Schemas['IncomeInvoiceDailyGroup'];
+export type IncomeInvoicePage = Schemas['IncomeInvoicePage'];
+export type IncomeInvoiceCounts = Schemas['IncomeInvoiceCounts'];
+export type IncomeInvoiceListStatus = NonNullable<Query<'/v1/income-invoices'>['status']>;
+export type UpdateIncomeInvoiceRequest = Schemas['UpdateIncomeInvoiceRequest'];
+export type StartIncomeInvoiceUploadsRequest = Schemas['StartIncomeInvoiceUploadsRequest'];
+export type StartIncomeInvoiceUploadsResponse = Schemas['StartIncomeInvoiceUploadsResponse'];
+export type CompleteIncomeInvoiceUploadsResponse = Schemas['CompleteIncomeInvoiceUploadsResponse'];
+export type ApproveIncomeInvoicesRequest = Schemas['ApproveIncomeInvoicesRequest'];
+export type ApproveIncomeInvoiceItem = Schemas['ApproveIncomeInvoiceItem'];
+export type ApproveIncomeInvoiceDailyTotal = Schemas['ApproveIncomeInvoiceDailyTotal'];
+export type ApproveIncomeInvoicesResponse = Schemas['ApproveIncomeInvoicesResponse'];
+export type ApproveIncomeInvoiceResult = Schemas['ApproveIncomeInvoiceResult'];
+export type MoveIncomeInvoiceToReceiptsResponse = Schemas['MoveIncomeInvoiceToReceiptsResponse'];
 export type Conversion = Schemas['Conversion'];
 export type CreateConversionRequest = Schemas['CreateConversionRequest'];
 export type UpdateConversionRequest = Schemas['UpdateConversionRequest'];
@@ -387,6 +419,14 @@ export interface PartnerReportQuery {
   source: ReferralSource | undefined;
 }
 export type OperatorUsageRoutes = Schemas['OperatorUsageRoutes'];
+export type OperatorMoments = Schemas['OperatorMomentsResponse'];
+export type OperatorMomentPerson = Schemas['OperatorMomentPerson'];
+export type OperatorMoment = Schemas['OperatorMoment'];
+export type OperatorMomentStats = Schemas['OperatorMomentStats'];
+export type ProductNewsList = Schemas['ProductNewsList'];
+export type ProductNewsIssue = Schemas['ProductNewsIssue'];
+export type ProductNewsRun = Schemas['ProductNewsRun'];
+export type ProductNewsDraft = Schemas['ProductNewsDraftRequest'];
 export type OperatorPilotEnding = Schemas['OperatorPilotEnding'];
 export type OperatorPilotEndingRow = Schemas['OperatorPilotEndingRow'];
 export type UsageMeterView = Schemas['UsageMeterView'];
@@ -545,6 +585,8 @@ interface RequestOptions {
   ifMatchVersion?: string;
   /** MUT-646: a file sent as it is (the logo), in place of a JSON `body`. */
   file?: Blob;
+  /** MUT-628: the request may outlive the page (fetch keepalive): a save held behind the save confirmation, sent as the tab closes. */
+  keepalive?: boolean;
 }
 
 const SIGN_IN_PATH = '/v1/sessions';
@@ -739,6 +781,7 @@ export async function send(method: Method, path: string, options: RequestOptions
     headers,
     body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     signal: options.signal,
+    ...(options.keepalive ? { keepalive: true } : {}),
   };
   const isAbort = (cause: unknown) => cause instanceof DOMException && cause.name === 'AbortError';
   const unreachable = () => new ApiError(0, 'NETWORK', 'The request did not reach the server');
@@ -787,7 +830,7 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
@@ -884,6 +927,16 @@ export const api = {
   /** MUT-1065: make the partner terms final or back to draft (needs a fresh step-up; 409 CONFLICT reason TERMS_ACCEPTED). */
   operatorSetPartnerTermsState: (state: PartnerTermsState) => request<OperatorPartnerTerms>('PUT', '/v1/operator/partner-terms/status', { body: { state } }),
   /** MUT-1108: pilot testers whose pilot ends within 30 days or is in its grace. */
+  /** MUT-1232: every catalog moment with its switch and its 30 and 90 day numbers. */
+  operatorMoments: (signal?: AbortSignal) => request<OperatorMoments>('GET', '/v1/operator/moments', { signal }),
+  operatorMomentPerson: (email: string, signal?: AbortSignal) => request<OperatorMomentPerson>('GET', `/v1/operator/moments/person?email=${encodeURIComponent(email)}`, { signal }),
+  /** MUT-1224: one moment on or off on every surface (idempotent; needs the operator step-up). */
+  setOperatorMoment: (momentId: string, enabled: boolean) => request<Schemas['OperatorMomentSwitchResponse']>('PUT', `/v1/operator/moments/${encodeURIComponent(momentId)}`, { body: { enabled } }),
+  /** MUT-1233: the monthly product-news issues; saving, approving and sending need the operator step-up. */
+  operatorProductNews: (signal?: AbortSignal) => request<ProductNewsList>('GET', '/v1/operator/product-news', { signal }),
+  saveOperatorProductNews: (month: string, draft: ProductNewsDraft) => request<ProductNewsIssue>('PUT', `/v1/operator/product-news/${month}`, { body: draft }),
+  approveOperatorProductNews: (month: string) => request<ProductNewsIssue>('POST', `/v1/operator/product-news/${month}/approve`),
+  sendOperatorProductNews: (month: string) => request<ProductNewsRun>('POST', `/v1/operator/product-news/${month}/send`),
   operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
@@ -1002,6 +1055,16 @@ export const api = {
   getStarted: (signal?: AbortSignal) => request<Schemas['GetStarted']>('GET', '/v1/me/get-started', { signal }),
   /** MUT-611 (ADR-384): the one feature prompt to offer now on the portal, or null. */
   nextPrompt: (signal?: AbortSignal) => request<Schemas['NextPromptResponse']>('GET', '/v1/me/prompts/next?surface=portal', { signal }),
+  /** MUT-1226 (ADR-443): the one moment to show now, or null (`exclude`: ids this page cannot render now). */
+  nextMoment: (query: { slot: 'after_save' | 'idle' | 'launch'; entry: 'app' | 'deeplink'; candidates: readonly string[]; exclude: readonly string[]; profileId?: string | null }, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ surface: 'portal', slot: query.slot, entry: query.entry });
+    if (query.profileId) params.set('profileId', query.profileId);
+    if (query.candidates.length > 0) params.set('candidates', query.candidates.join(','));
+    if (query.exclude.length > 0) params.set('exclude', query.exclude.join(','));
+    return request<Schemas['MomentsNextResponse']>('GET', `/v1/me/moments/next?${params.toString()}`, { signal });
+  },
+  /** MUT-1226: shown / answered / suppressed rows; idempotent per clientEventId. */
+  postMomentEvents: (events: Schemas['MomentEventInput'][]) => request<Schemas['MomentEventsResponse']>('POST', '/v1/me/moments/events', { body: { events } }),
   /** MUT-611: Show me how = accept, Not now = stop; each ends the prompt for good, on every device. */
   /** MUT-1152 (MUT-1151): every security alert up to `through` (the newest shown one's `at`) leaves Me. Idempotent. */
   securityAlertsSeen: (through: string) => request<void>('POST', '/v1/me/security-alerts/seen', { body: { through } }),
@@ -1216,8 +1279,8 @@ export const api = {
     request<Get<'/v1/expenses'>>('GET', '/v1/expenses', { profileId, query, signal }),
   expense: (profileId: string, expenseId: string) =>
     request<Get<'/v1/expenses/{expenseId}'>>('GET', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId }),
-  createExpense: (profileId: string, body: CreateExpenseRequest, idempotencyKey: string) =>
-    request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey }),
+  createExpense: (profileId: string, body: CreateExpenseRequest, idempotencyKey: string, keepalive = false) =>
+    request<Expense>('POST', '/v1/expenses', { profileId, body, idempotencyKey, keepalive }),
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
   deleteExpense: (profileId: string, expenseId: string) =>
@@ -1304,6 +1367,9 @@ export const api = {
       profileId,
       query: disposition === 'inline' ? { disposition } : {},
     }),
+  /** MUT-1143: the original email behind a receipt that came by email, as a signed PDF. */
+  libraryReceiptOriginalEmail: (profileId: string, receiptId: string) =>
+    request<Get<'/v1/receipts/{receiptId}/original-email'>>('GET', `/v1/receipts/${encodeURIComponent(receiptId)}/original-email`, { profileId }),
   startLibraryUpload: (profileId: string, body: CreateLibraryReceiptUploadRequest, idempotencyKey: string) =>
     request<CreateReceiptUploadResponse>('POST', '/v1/receipts/uploads', { profileId, body, idempotencyKey }),
   completeLibraryReceipt: (profileId: string, receiptId: string) =>
@@ -1313,9 +1379,47 @@ export const api = {
     request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),
   approveReceipt: (profileId: string, receiptId: string, body: ApproveReceiptRequest, idempotencyKey: string) =>
     request<ApproveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/approve`, { profileId, body, idempotencyKey }),
+  // The books check (MUT-1062 over MUT-1060/1061/1094/1219): session-only; 404 with the server switch off, 403 for a firm's submitter.
+  booksCheckLatest: (profileId: string, signal?: AbortSignal) => request<BooksCheckLatest>('GET', '/v1/books-check/latest', { profileId, signal }),
+  booksCheckRun: (profileId: string) => request<{ run: BooksCheckRun }>('POST', '/v1/books-check/runs', { profileId }),
+  booksCheckBatch: (profileId: string, batchId: string, signal?: AbortSignal) =>
+    request<BooksCheckBatch>('GET', `/v1/books-check/batches/${encodeURIComponent(batchId)}`, { profileId, signal }),
+  booksCheckApply: (profileId: string, findingId: string, idempotencyKey: string, body?: { expenseId: string }) =>
+    request<BooksCheckApplied>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/apply`, { profileId, idempotencyKey, ...(body ? { body } : {}) }),
+  booksCheckDismiss: (profileId: string, findingId: string, idempotencyKey: string) =>
+    request<{ finding: BooksCheckFinding }>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/dismiss`, { profileId, idempotencyKey }),
+  booksCheckRestore: (profileId: string, findingId: string, idempotencyKey: string) =>
+    request<{ finding: BooksCheckFinding }>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/restore`, { profileId, idempotencyKey }),
+  booksCheckUndo: (profileId: string, findingId: string, idempotencyKey: string) =>
+    request<BooksCheckFindingUndo>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/undo`, { profileId, idempotencyKey }),
+  booksCheckFixAll: (profileId: string, runId: string, idempotencyKey: string) =>
+    request<BooksCheckFixAll>('POST', `/v1/books-check/runs/${encodeURIComponent(runId)}/fix-all`, { profileId, idempotencyKey }),
+  booksCheckFixAllUndo: (profileId: string, fixAllId: string, idempotencyKey: string) =>
+    request<BooksCheckFixAllUndo>('POST', `/v1/books-check/fix-alls/${encodeURIComponent(fixAllId)}/undo`, { profileId, idempotencyKey }),
   /** MUT-503: to another of the person's profiles; the attempt's Idempotency-Key, as approve. */
   moveReceipt: (profileId: string, receiptId: string, targetProfileId: string, idempotencyKey: string) =>
     request<MoveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/move`, { profileId, body: { profileId: targetProfileId }, idempotencyKey }),
+
+  // The invoice inbox (MUT-509 over MUT-507's /v1/income-invoices): session-only, hosted only; a 404 (the switch off,
+  // or signed out) or a 403 (not an owner's Business profile) is how the portal learns it isn't here.
+  incomeInvoiceCounts: (profileId: string) => request<IncomeInvoiceCounts>('GET', '/v1/income-invoices/counts', { profileId }),
+  incomeInvoices: (profileId: string, query: Query<'/v1/income-invoices'> = {}) =>
+    request<IncomeInvoicePage>('GET', '/v1/income-invoices', { profileId, query }),
+  incomeInvoice: (profileId: string, id: string) => request<IncomeInvoice>('GET', `/v1/income-invoices/${encodeURIComponent(id)}`, { profileId }),
+  incomeInvoiceFile: (profileId: string, id: string, disposition: ReceiptDisposition = 'attachment') =>
+    request<Schemas['AttachmentDownload']>('GET', `/v1/income-invoices/${encodeURIComponent(id)}/file`, { profileId, query: disposition === 'inline' ? { disposition } : {} }),
+  startIncomeInvoiceUploads: (profileId: string, body: StartIncomeInvoiceUploadsRequest, idempotencyKey: string) =>
+    request<StartIncomeInvoiceUploadsResponse>('POST', '/v1/income-invoices/uploads', { profileId, body, idempotencyKey }),
+  completeIncomeInvoiceUploads: (profileId: string, ids: string[], idempotencyKey: string) =>
+    request<CompleteIncomeInvoiceUploadsResponse>('POST', '/v1/income-invoices/uploads/complete', { profileId, body: { ids }, idempotencyKey }),
+  updateIncomeInvoice: (profileId: string, id: string, body: UpdateIncomeInvoiceRequest, version: number) =>
+    request<IncomeInvoice>('PATCH', `/v1/income-invoices/${encodeURIComponent(id)}`, { profileId, body, ifMatchVersion: String(version) }),
+  approveIncomeInvoices: (profileId: string, body: ApproveIncomeInvoicesRequest, idempotencyKey: string) =>
+    request<ApproveIncomeInvoicesResponse>('POST', '/v1/income-invoices/approve', { profileId, body, idempotencyKey }),
+  discardIncomeInvoice: (profileId: string, id: string, idempotencyKey: string) =>
+    request<IncomeInvoice>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/discard`, { profileId, idempotencyKey }),
+  moveIncomeInvoiceToReceipts: (profileId: string, id: string, idempotencyKey: string) =>
+    request<MoveIncomeInvoiceToReceiptsResponse>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/move-to-receipts`, { profileId, idempotencyKey }),
 
   // Bank statements (MUT-793 over MUT-791/792/1135): a 404 on the list is the server with BANK_STATEMENTS off, which is how the portal learns it is off.
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),
@@ -1347,8 +1451,8 @@ export const api = {
 
   // Income (MUT-133) — personal profiles only (data/incomeAffordances.ts). Both writes carry an
   // attempt-scoped Idempotency-Key (data/attemptKey.ts), never one minted per click.
-  createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string) =>
-    request<IncomeResponse>('POST', '/v1/income', { profileId, body, idempotencyKey }),
+  createIncome: (profileId: string, body: CreateIncomeRequest, idempotencyKey: string, keepalive = false) =>
+    request<IncomeResponse>('POST', '/v1/income', { profileId, body, idempotencyKey, keepalive }),
   settleReceivable: (profileId: string, receivableId: string, body: SettleReceivableRequest, idempotencyKey: string) =>
     request<SettleReceivableResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/settle`, { profileId, body, idempotencyKey }),
   /** MUT-661: the payment and its document in one step, under the one Idempotency-Key. */

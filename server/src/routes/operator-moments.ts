@@ -1,14 +1,19 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { AppEnv } from '../auth/middleware.js';
+import { personSession, type AppEnv } from '../auth/middleware.js';
+import { operatorStepUpUntil } from '../auth/step-up.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { MOMENT_EVENT_KINDS } from '../moments/budget.js';
 import { momentEntry, MOMENTS_CATALOG } from '../moments/catalog.js';
-import { MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { momentStats, MIN_PEOPLE } from '../moments/aggregates.js';
+import { goalRuleOf, goalWindowDaysOf } from '../moments/goals.js';
+import { parseProfile } from '../moments/learn.js';
+import { holdoutOf, learningOn, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
 import { MomentSwitchCache } from '../moments/switches.js';
 import { byLabelOf } from '../operator/actor.js';
 import type { LedgerStore } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, OperatorMomentsResponseSchema, OperatorMomentSwitchRequestSchema, OperatorMomentSwitchResponseSchema } from '../schemas.js';
+import { normalizeEmail } from '../auth/users.js';
+import { ErrorEnvelopeSchema, OperatorMomentPersonQuerySchema, OperatorMomentPersonResponseSchema, OperatorMomentsResponseSchema, OperatorMomentSwitchRequestSchema, OperatorMomentSwitchResponseSchema } from '../schemas.js';
 
 /**
  * MUT-1224 (epic MUT-1222, ADR-442): Operator › Moments. The catalog with each moment's switch and its last 30 days,
@@ -18,15 +23,18 @@ import { ErrorEnvelopeSchema, OperatorMomentsResponseSchema, OperatorMomentSwitc
  * a switch belongs to no profile) and a log line.
  *
  *   GET /v1/operator/moments               catalog, switches, 30-day counts, the newest 50 changes
+ *   GET /v1/operator/moments/person?email= one person's learned rhythm, multiplier, best push hour, last computed (MUT-1230)
  *   PUT /v1/operator/moments/{momentId}    { enabled }
  *
- * MUT-1232 adds goal rates and the holdout comparison; MUT-1230 the per-person learned values.
+ * MUT-1232 adds, per moment, shown, answers, the goal rate and the holdout's goal rate over 30 and 90 days (one GROUP BY
+ * over the ledger, `aggregatesSince`) and the goal with its window; MUT-1230 the per-person learned values.
  */
-export const OPERATOR_MOMENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/operator/moments', 'PUT /v1/operator/moments/:momentId']);
+export const OPERATOR_MOMENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/operator/moments', 'GET /v1/operator/moments/person', 'PUT /v1/operator/moments/:momentId']);
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const DAY_MS = 86_400_000;
 const COUNT_DAYS = 30;
+const STATS_DAYS = 90;
 const CHANGES_SHOWN = 50;
 
 const MomentIdParamSchema = z.object({
@@ -49,7 +57,7 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
       path: '/v1/operator/moments',
       tags: ['Operator'],
       summary: 'Every moment in the catalog with its switch and its last 30 days (MUT-1224)',
-      description: 'Catalog order. `counts` are ledger rows of the last 30 days per kind. A moment with no switch row is on. Additive since 1.300.0-mut1224.',
+      description: 'Catalog order. `counts` are ledger rows of the last 30 days per kind. `stats` are shown, answers by answer, goal rate and holdout goal rate over 30 and 90 days (rates null under `minPeople` people). A moment with no switch row is on. Additive since 1.300.0-mut1224; `stats`, `goal`, `holdoutPct`, `minPeople` and `stepUpUntil` since MUT-1232.',
       security: [{ session: [] }],
       responses: {
         200: { description: 'The moments', content: { 'application/json': { schema: OperatorMomentsResponseSchema } } },
@@ -60,7 +68,12 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
     }),
     async (c) => {
       const now = c.get('now')();
-      const [rows, counts, changes] = await Promise.all([store.moments.switches(), store.moments.countsSince(new Date(now.getTime() - COUNT_DAYS * DAY_MS)), store.moments.switchChanges(CHANGES_SHOWN)]);
+      const [rows, counts, changes, aggregates] = await Promise.all([
+        store.moments.switches(),
+        store.moments.countsSince(new Date(now.getTime() - COUNT_DAYS * DAY_MS)),
+        store.moments.switchChanges(CHANGES_SHOWN),
+        store.moments.aggregatesSince(new Date(now.getTime() - COUNT_DAYS * DAY_MS), new Date(now.getTime() - STATS_DAYS * DAY_MS)),
+      ]);
       const byId = new Map(rows.map((r) => [r.momentId, r]));
       const moments = MOMENTS_CATALOG.moments.map((entry) => {
         const row = byId.get(entry.id);
@@ -76,12 +89,45 @@ export function operatorMomentRoutes(options: { store: LedgerStore; logger: Pick
           updatedBy: row?.updatedBy ?? null,
           updatedAt: row?.updatedAt.toISOString() ?? null,
           counts: tally,
+          goal: entry.goal ? { id: entry.goal, windowDays: goalWindowDaysOf(entry), comparable: goalRuleOf(entry)?.comparable === true } : null,
+          stats: { days30: momentStats(entry, aggregates, '30'), days90: momentStats(entry, aggregates, '90') },
         };
       });
       return c.json(
-        { catalogVersion: MOMENTS_CATALOG.version, engine: settings.engine, moments, changes: changes.map((ch) => ({ momentId: ch.momentId, enabled: ch.enabled, changedBy: ch.changedBy, at: ch.at.toISOString() })) },
+        { catalogVersion: MOMENTS_CATALOG.version, engine: settings.engine, holdoutPct: holdoutOf(settings).pct, minPeople: MIN_PEOPLE, stepUpUntil: operatorStepUpUntil(personSession(c).session, now)?.toISOString() ?? null, moments, changes: changes.map((ch) => ({ momentId: ch.momentId, enabled: ch.enabled, changedBy: ch.changedBy, at: ch.at.toISOString() })) },
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/moments/person',
+      tags: ['Operator'],
+      summary: 'One person’s learned moments profile: rhythm, budget multiplier, best push hour, last computed (MUT-1230)',
+      description:
+        'The exact address, normalised. `account` is null when there is none; `learned` is null when the nightly job has not computed a profile for them. The values are applied only while `learning` is true (MOMENTS_LEARNING with the engine); off, the multiplier is 1. ' +
+        'Read-only; each read is logged with the operator and the person’s id. Additive since MUT-1230.',
+      security: [{ session: [] }],
+      request: { query: OperatorMomentPersonQuerySchema },
+      responses: {
+        200: { description: 'The profile', content: { 'application/json': { schema: OperatorMomentPersonResponseSchema } } },
+        401: errorResponse('Not signed in'),
+        403: errorResponse('CROSS_SITE_REQUEST'),
+        404: errorResponse('Not an operator'),
+        422: errorResponse('VALIDATION_FAILED'),
+      },
+    }),
+    async (c) => {
+      const { email } = c.req.valid('query');
+      const user = await store.users.findByEmail(normalizeEmail(email));
+      const learning = learningOn(settings);
+      if (!user) return c.json({ account: null, learning, learned: null }, 200);
+      const stored = await store.momentProfiles.of(user.id);
+      const profile = parseProfile(stored.profile);
+      logger.info({ requestId: c.get('requestId'), operatorId: c.get('identity').user.id, subjectId: user.id, event: 'moment_profile_read' }, 'moment profile read');
+      return c.json({ account: { id: user.id, email: user.email, displayName: user.displayName }, learning, learned: profile }, 200);
     },
   );
 

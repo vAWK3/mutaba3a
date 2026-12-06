@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" width="56" height="56">
+<g id="tip-scan">
+<path id="frame" d="M19 15v-3a4 4 0 0 1 4-4h4M44 8h4a4 4 0 0 1 4 4v4M52 40v4a4 4 0 0 1-4 4h-4M27 48h-4a4 4 0 0 1-4-4v-3" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="slip" d="M6 14h20a2 2 0 0 1 2 2v25l-4-2.5-4 2.5-4-2.5-4 2.5-4-2.5-4 2.5V16a2 2 0 0 1 2-2z" fill="#F4F2FB" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="slip-lines" d="M9 21h12M9 27h8" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="nuqta" cx="40" cy="28" r="3.5" fill="#E89960"/>
+</g>
+</svg>

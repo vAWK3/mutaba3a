@@ -34,7 +34,9 @@ type Header =
   | 'plan-change-scheduled'
   | 'customer-setup'
   | 'customer-setup-cancelled'
-  | 'accountant-unclaimed-digest';
+  | 'accountant-unclaimed-digest'
+  // MUT-1144: Claude Design's D3 wide band for the receipts-by-email mails (the Scene component's d3-band layout).
+  | 'receipts-band';
 type Chip = 'email' | 'edit' | 'pending' | 'success' | 'password' | 'lock' | 'badge' | 'person' | 'calendar' | 'schedule' | 'info' | 'delete';
 
 /** `rtl`: the art has a direction, so Arabic and Hebrew mails use its mirrored `-rtl` file. */
@@ -53,7 +55,10 @@ const HEADERS: Record<Header, { rtl: boolean; alt: Words }> = {
   'customer-setup': { rtl: true, alt: { en: 'A key on its way to a folder', ar: 'مفتاح في طريقه إلى ملف', he: 'מפתח בדרכו אל תיקייה' } },
   'customer-setup-cancelled': { rtl: false, alt: { en: 'A folder with a padlock', ar: 'ملف عليه قفل', he: 'תיקייה עם מנעול' } },
   'accountant-unclaimed-digest': { rtl: false, alt: { en: 'Three folders in a stack', ar: 'ثلاثة ملفات فوق بعضها', he: 'שלוש תיקיות בערימה' } },
+  'receipts-band': { rtl: true, alt: { en: 'An envelope on its way to a tray of receipts', ar: 'ظرف في طريقه إلى صينية إيصالات', he: 'מעטפה בדרכה אל מגש קבלות' } },
 };
+/** The headers drawn as a wide band (1200×300 @2x, shown 560 px wide) instead of the 150 px square art; each also has a dark file. */
+const WIDE_HEADERS: ReadonlySet<Header> = new Set<Header>(['receipts-band']);
 
 const CHIPS: Record<Chip, Words> = {
   email: { en: 'Envelope icon', ar: 'أيقونة ظرف', he: 'סמל מעטפה' },
@@ -128,14 +133,17 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1072: confirm an address for receipts by email; the existing email art only (D3's header is MUT-1071's brief).
-  'receipt-sender-verify': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'receipt-sender-verify': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-1002: the existing calendar art only (no new header drawn).
   'daily-checkin': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1073: the cap notice and the paid-plans notice; existing art only (the epic's header is MUT-1071's brief).
-  'receipt-email-cap-reached': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
-  'receipt-email-no-plan': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'receipt-email-cap-reached': { mood: 'trial', header: 'receipts-band', chip: 'calendar' },
+  'receipt-email-no-plan': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-1088: Gmail's forwarding request; the existing email art only.
-  'receipt-email-gmail-confirm': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-1144: the paid trial's welcome and the upgrade's confirmation carry the D3 band too.
+  'paid-trial-welcome': { mood: 'hello', header: 'receipts-band', chip: 'success' },
+  'upgrade-confirmed': { mood: 'hello', header: 'receipts-band', chip: 'success' },
+  'receipt-email-gmail-confirm': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-981: a message from the person's accountant; the existing email art only.
   'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1104: the pilot's end, on a day; the existing calendar art only (Starter's start the schedule).
@@ -145,6 +153,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'pilot-end-d1': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-end': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'pilot-end-grace-over': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
+  // MUT-1233: the monthly product news; the existing email art only (no new picture).
+  'product-news': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1212: a window on a day; the existing calendar art only.
   'move-notice': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-535: a month's summary, so the calendar.
@@ -164,19 +174,27 @@ export function isCustomerTemplate(template: MailTemplateId): template is Custom
 export const MAIL_ART_PATH = '/mail/v2/';
 
 const headerFile = (mood: Mood, header: Header, rtl: boolean) => `mail-header-${mood}-${header}${rtl ? '-rtl' : ''}-2x.png`;
+/** MUT-1144: the band is transparent, so it has no mood in its name; light and dark, each with a mirrored file. */
+const bandFile = (header: Header, rtl: boolean, dark: boolean) => `mail-band-${header.replace(/-band$/, '')}${dark ? '-dark' : ''}${rtl ? '-rtl' : ''}-2x.png`;
 const chipFile = (mood: Mood, chip: Chip) => `chip-${chip}-${mood}-2x.png`;
 
 export interface Picture {
   file: string;
   alt: string;
+  /** MUT-1144: a wide band: drawn at the card's width, and the file a dark-mode client shows instead. */
+  wide?: { darkFile: string };
 }
 
 /** The two pictures of a look, in a language: Arabic and Hebrew take the mirrored file of art with a direction. */
 export function artFor(look: Look, userLocale: UserLocale): { header: Picture; chip: Picture } {
   const locale = userLocale;
   const header = HEADERS[look.header];
+  const mirrored = (locale === 'ar' || locale === 'he') && header.rtl;
+  if (WIDE_HEADERS.has(look.header)) {
+    return { header: { file: bandFile(look.header, mirrored, false), alt: header.alt[locale], wide: { darkFile: bandFile(look.header, mirrored, true) } }, chip: { file: chipFile(look.mood, look.chip), alt: CHIPS[look.chip][locale] } };
+  }
   return {
-    header: { file: headerFile(look.mood, look.header, (locale === 'ar' || locale === 'he') && header.rtl), alt: header.alt[locale] },
+    header: { file: headerFile(look.mood, look.header, mirrored), alt: header.alt[locale] },
     chip: { file: chipFile(look.mood, look.chip), alt: CHIPS[look.chip][locale] },
   };
 }
@@ -188,8 +206,9 @@ export function artFor(look: Look, userLocale: UserLocale): { header: Picture; c
 export const ART_FILES: readonly string[] = [
   ...new Set(
     Object.values(LOOK).flatMap((look) => [
-      headerFile(look.mood, look.header, false),
-      ...(HEADERS[look.header].rtl ? [headerFile(look.mood, look.header, true)] : []),
+      ...(WIDE_HEADERS.has(look.header)
+        ? [false, true].flatMap((dark) => [bandFile(look.header, false, dark), bandFile(look.header, true, dark)])
+        : [headerFile(look.mood, look.header, false), ...(HEADERS[look.header].rtl ? [headerFile(look.mood, look.header, true)] : [])]),
       chipFile(look.mood, look.chip),
     ]),
   ),

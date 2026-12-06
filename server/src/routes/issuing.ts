@@ -312,6 +312,8 @@ export interface IssuingExternalInvoices {
   urlTtlSeconds: number;
   /** MUT-56: false only in the signed-out portal. */
   scanning?: boolean;
+  /** MUT-507: the invoice inbox is mounted here; the MUT-647 list, file and remove then also pass its gate. */
+  issuedElsewhereLinks?: boolean;
 }
 
 /**
@@ -1298,7 +1300,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   }
 
   if (issuedPdf) registerPdfRoutes(issuedPdf.render);
-  registerExternalInvoiceRoutes(app, { store, storage: external.storage, ocr: external.ocr, urlTtlSeconds: external.urlTtlSeconds, scanning: external.scanning !== false, issuingProfile, audit });
+  registerExternalInvoiceRoutes(app, { store, storage: external.storage, ocr: external.ocr, urlTtlSeconds: external.urlTtlSeconds, scanning: external.scanning !== false, invoiceInbox: external.issuedElsewhereLinks ?? false, issuingProfile, audit });
 
   registerTaxAuthorityRoutes(app, { store, taxAuthority: tax.deps, issuingProfile, audit, portalOrigin: tax.portalOrigin, servesPortal: tax.servesPortal ?? false, planOf: taxPlanOf, canUpgrade: tax.canUpgrade ?? false, vatNumberOf: async (id) => {
     const issuer = await store.issuing.getIssuer(id);

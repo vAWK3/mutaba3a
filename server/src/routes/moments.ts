@@ -1,12 +1,14 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { personSession, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { budgetLeft, LEDGER_LOOKBACK_DAYS, type BudgetEvent, type TipsLevel } from '../moments/budget.js';
+import { budgetLeft, BUDGET_WINDOW_DAYS, LEDGER_LOOKBACK_DAYS, spendsPush, type BudgetEvent, type TipsLevel } from '../moments/budget.js';
 import { momentEntry, MOMENTS_CATALOG, type MomentEntry } from '../moments/catalog.js';
 import { chooseMoment, type MomentSlot, type SessionEntry } from '../moments/choose.js';
 import { eligibleMoments } from '../moments/eligibility.js';
+import { holdoutRow, inHoldout } from '../moments/holdout.js';
+import { learnedOf } from '../moments/learned.js';
 import { clampEventTime, ledgerRow, serverEventId } from '../moments/ledger.js';
-import { MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
+import { holdoutOf, ladderOf, MOMENTS_OFF, type MomentsServerSettings } from '../moments/settings.js';
 import { MomentSwitchCache } from '../moments/switches.js';
 import { ownedProfileOf } from '../personal-profile.js';
 import { featurePromptsOpen, nextFeaturePrompt, featureKey, type FeaturePrompt } from '../prompts/feature-catalog.js';
@@ -42,6 +44,8 @@ export const MOMENT_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const DAY_MS = 86_400_000;
 const META_MAX_KEYS = 8;
+/** MUT-1247: the catalog moment of an accountant message push (`push/service.ts`, `accountant-messages/dispatch.ts`). */
+const ACCOUNTANT_PUSH = 'push.accountant_message';
 
 export interface MomentRouteOptions {
   store: LedgerStore;
@@ -103,9 +107,9 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         'At most one moment (`moment: null` when none): highest class first (required > consent > service > accountant > celebration > discovery > commercial), older first within a class. ' +
         'A moment shown on the phone counts on the portal and the other way round (one rolling-7-day ledger): 2 interrupting in-app and 3 pushes a week, at most 1 of each a day. ' +
         'Required moments come even when the budget is spent; consent, service and accountant spend it but are never refused; discovery and commercial use only what is left, scaled by the Tips level. ' +
-        '`entry` other than app, or `slot` launch, returns only required moments. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. ' +
+        '`entry` other than app, or `slot` launch, returns only required moments. `exclude` lists ids the client cannot render now: they are skipped (no ledger row) and the next is chosen. Switched-off, done, expired and ineligible moments never come; `off` lists the switched-off ids. ' +
         '`allowance` is what the phone may spend offline until `validUntil` (24 h). Ids and counts only; clients render the copy deck. ' +
-        'With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224.',
+        'With MOMENTS_ENGINE off (`engine: false`) the moment is what GET /v1/me/prompts/next would offer. Additive since 1.300.0-mut1224; `exclude` since MUT-1226.',
       security: PERSON,
       request: { query: MomentsNextQuerySchema },
       responses: {
@@ -119,15 +123,19 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       const { user } = personSession(c);
       const query = c.req.valid('query');
       const now = c.get('now')();
-      const [rows, prefsStored, userPrompts, off] = await Promise.all([
+      const [rows, prefsStored, userPrompts, off, learned] = await Promise.all([
         store.moments.eventsOf(user.id, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS)),
         store.reminders.prefsOf(user.id),
         store.reminders.userPromptsOf(user.id),
         switches.off(store, now),
+        learnedOf(store, settings, user.id, now),
       ]);
       const prefs = resolveReminderPrefs(prefsStored);
       const tipsLevel: TipsLevel = prefs.tipsLevel;
       const events = toBudgetEvents(rows);
+      // MUT-1232 (ADR-444): stable per person, the same on every surface; holdout people get no discovery moments.
+      const holdout = settings.engine && inHoldout(user.id, holdoutOf(settings));
+      const excluded = new Set((query.exclude ?? '').split(',').filter((id) => id.length > 0));
       const periodReviewedOnPhone = query.periodReviewedOnPhone === 'true';
       const invoicingForAll = c.get('invoicingForAll');
       const taxEnvironment = options.taxEnvironment ?? null;
@@ -144,14 +152,14 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       if (!settings.engine) {
         const budget = budgetLeft(events, settings.budget, now);
         const legacy = await legacyFeatureMoment(store, user.id, { surface: query.surface, tipsOn: prefs.tips, stored: userPrompts, now, periodReviewedOnPhone, invoicingForAll, taxEnvironment });
-        const moment = legacy && !off.has(legacy.entry.id) ? momentView(legacy.entry, null, legacy.prompt) : null;
+        const moment = legacy && !off.has(legacy.entry.id) && !excluded.has(legacy.entry.id) ? momentView(legacy.entry, null, legacy.prompt) : null;
         return c.json(
           { moment, allowance: { inApp: Math.min(1, budget.inApp.left), push: budget.push.left, validUntil: new Date(now.getTime() + DAY_MS).toISOString() }, tipsLevel, holdout: false, engine: false, off: [...off].sort() },
           200,
         );
       }
 
-      const budget = budgetLeft(events, settings.budget, now);
+      const budget = budgetLeft(events, settings.budget, now, learned.multiplier);
       const candidateIds = new Set((query.candidates ?? '').split(',').filter((id) => id.length > 0 && momentEntry(id) !== null));
       const { candidates, featurePrompts } = await eligibleMoments({
         store,
@@ -161,22 +169,18 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         profileId,
         userPrompts,
         discoveryPossible: tipsLevel !== 'off' && budget.inApp.left > 0,
+        ladder: ladderOf(settings),
         periodReviewedOnPhone,
         invoicingForAll,
         taxEnvironment,
         now,
       });
-      const result = chooseMoment({
-        candidates,
-        switchedOff: off,
-        events,
-        config: settings.budget,
-        tipsLevel,
-        surface: query.surface,
-        slot: query.slot as MomentSlot,
-        entry: query.entry as SessionEntry,
-        now,
-      });
+      const pick = { candidates, switchedOff: off, excluded, events, config: settings.budget, multiplier: learned.multiplier, rhythm: learned.rhythm, tipsLevel, surface: query.surface, slot: query.slot as MomentSlot, entry: query.entry as SessionEntry, now };
+      const result = chooseMoment({ ...pick, holdout });
+      // ADR-444: a held-out person is shown no discovery moment; the one they would have been shown (what the same call
+      // chooses without the holdout) leaves a `suppressed` row, once per person and moment, so goal rates compare like with like.
+      const wouldHave = holdout ? chooseMoment(pick).moment : null;
+      const holdoutRows = wouldHave && wouldHave.class === 'discovery' ? [holdoutRow({ userId: user.id, entry: wouldHave, channel: query.surface, at: now, profileId })] : [];
       // Plan §1.8: `suppressed` rows the server knows of: expired (once per first-eligible time) and switched off (once a
       // day per moment). Neither spends anything.
       const stamps = new Map(candidates.map((cand) => [cand.entry.id, cand.firstEligibleAt]));
@@ -186,9 +190,9 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
         ...result.expired.map((entry) => ledgerRow({ userId: user.id, entry, kind: 'suppressed', channel: query.surface, at: now, clientEventId: serverEventId('expired', user.id, entry.id, String(stamps.get(entry.id)?.getTime() ?? 0)), meta: { reason: 'expired' } })),
         ...switchedOff.map((entry) => ledgerRow({ userId: user.id, entry, kind: 'suppressed', channel: query.surface, at: now, clientEventId: serverEventId('switched', user.id, entry.id, day), meta: { reason: 'switched_off' } })),
       ];
-      if (suppressed.length > 0) await store.moments.record(suppressed);
+      if (suppressed.length + holdoutRows.length > 0) await store.moments.record([...suppressed, ...holdoutRows]);
       const moment = result.moment ? momentView(result.moment, profileId, featurePrompts.get(result.moment.id)) : null;
-      return c.json({ moment, allowance: result.allowance, tipsLevel, holdout: false, engine: true, off: [...off].sort() }, 200);
+      return c.json({ moment, allowance: result.allowance, tipsLevel, holdout, engine: true, off: [...off].sort() }, 200);
     },
   );
 
@@ -285,8 +289,8 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
       tags: ['Reminders'],
       summary: 'What the phone’s push planner may spend (MUT-1224, for MUT-1228)',
       description:
-        'Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server), and the pushes the server will send in the window (MUT-1247 fills it; empty until then). ' +
-        'Additive since 1.300.0-mut1224.',
+        'Pushes left now (the smaller of the rolling 7-day and 24-hour budgets), the caps, pushes sent in the last 7 days (local and server; `serverSentThisWeek` is the server’s share), and the pushes the server will send in the next `days` (default 7): the accountant message deliveries held for their `notBefore`, one entry each with the moment id and when (an overdue one counts as now). ' +
+        'Only pushes that spend count: an accountant push is recorded but not counted while MOMENTS_ACCOUNTANT_SPENDS is off. Additive since 1.300.0-mut1224; `serverSentThisWeek` and the planned list since MUT-1247.',
       security: PERSON,
       request: { query: PushPlanQuerySchema },
       responses: {
@@ -298,16 +302,25 @@ export function momentRoutes(options: MomentRouteOptions): OpenAPIHono<AppEnv> {
     async (c) => {
       const { user } = personSession(c);
       const now = c.get('now')();
-      c.req.valid('query');
-      const rows = await store.moments.eventsOf(user.id, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS));
-      const budget = budgetLeft(toBudgetEvents(rows), settings.budget, now);
+      const { days } = c.req.valid('query');
+      const [rows, due, learned] = await Promise.all([
+        store.moments.eventsOf(user.id, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS)),
+        store.accountantMessages.pendingPushTimes(user.id, { from: now, to: new Date(now.getTime() + days * DAY_MS) }),
+        learnedOf(store, settings, user.id, now),
+      ]);
+      const events = toBudgetEvents(rows);
+      const budget = budgetLeft(events, settings.budget, now, learned.multiplier);
+      const weekAgo = now.getTime() - BUDGET_WINDOW_DAYS * DAY_MS;
+      const serverSentThisWeek = events.filter((e) => e.channel === 'push_server' && e.at.getTime() > weekAgo && spendsPush(e, settings.budget)).length;
       return c.json(
         {
           pushLeft: budget.push.left,
           perDay: budget.push.perDay,
           perWeek: budget.push.perWeek,
           sentThisWeek: budget.push.week,
-          serverPushesPlanned: [],
+          serverSentThisWeek,
+          // MUT-1247: a held accountant push spends once it goes; with the switch off it is recorded only, so it plans nothing.
+          serverPushesPlanned: settings.budget.accountantSpends ? due.map((at) => ({ at: at.toISOString(), momentId: ACCOUNTANT_PUSH })) : [],
           validUntil: new Date(now.getTime() + DAY_MS).toISOString(),
         },
         200,
@@ -329,6 +342,11 @@ export async function legacyPromptAllowed(input: { store: LedgerStore; userId: s
   const [rows, off] = await Promise.all([store.moments.eventsOf(input.userId, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * DAY_MS)), input.switches.off(store, now)]);
   if (off.has(entry.id)) return false;
   const events = toBudgetEvents(rows);
-  const result = chooseMoment({ candidates: [{ entry, firstEligibleAt: now }], switchedOff: off, events, config: input.settings.budget, tipsLevel: input.tipsLevel, surface: input.surface, slot: 'idle', entry: 'app', now });
-  return result.moment !== null;
+  const pick = { candidates: [{ entry, firstEligibleAt: now }], switchedOff: off, events, config: input.settings.budget, tipsLevel: input.tipsLevel, surface: input.surface, slot: 'idle' as const, entry: 'app' as const, now };
+  // MUT-1232 (ADR-444): a held-out person is offered no feature tip by the old route either; the tip they would have had is marked once.
+  if (entry.class === 'discovery' && input.settings.engine && inHoldout(input.userId, holdoutOf(input.settings))) {
+    if (chooseMoment(pick).moment !== null) await store.moments.record([holdoutRow({ userId: input.userId, entry, channel: input.surface, at: now })]);
+    return false;
+  }
+  return chooseMoment(pick).moment !== null;
 }

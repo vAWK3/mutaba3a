@@ -77,6 +77,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
   - `drawer-footer-right` holds Cancel (`Button variant="secondary"`) then the primary action (`Button`, primary). Example: `ChangePasswordDrawer.tsx`.
   - `drawer-footer-left` holds a record's Delete (`Button variant="danger"`), on edit only. Example: `ExpenseDrawer.tsx`.
   - The primary submits the drawer's `<form>` by `form={FORM_ID}`. While it saves it is busy (`aria-busy` / `isLoading`, `keepLabelWhileLoading` where the label must stay), never removed.
+- **Wide drawer (MUT-509):** `Drawer size="wide"` (class `hp-drawer-wide`, `--drawer-width: 1040px`, still capped at the viewport) is only for a review beside an original: Income › Invoices' `InvoiceReviewDrawer`. The body is the `hp-receipt-review` grid (original | form); under 760 px the original stacks on top.
 - **Panes inside a drawer:** a drawer that needs a second step swaps its body (list → edit in `ProfilesManageDrawer.tsx`; `CorrectionPane.tsx` in `RedateDrawer`) rather than opening a drawer on a drawer.
 
 ### The banner slot
@@ -187,6 +188,13 @@ Use utility language: orientation, status, action. Arabic mirrors the English an
 - **Art:** the scenes and icons are Claude Design's (2026-11-28, `docs/design/vat-period/`); the ones that point (`receipts-sent`, `more-needed`, the client-sent and ask-more icons) ship a mirrored drawing for Arabic.
 - **No money, no explainer line:** the group says the period, the filing day (none for a yearly period) and one action.
 
+
+### Invoices issued elsewhere (MUT-509)
+
+- **Where:** Income's tabs (`SectionTabs`: Owed · Invoices · N), only where the inbox serves the profile. A drop strip (Choose files stays on a phone), one upload row per file (progress bar `hp-progress` at 4 px, failure text `--error`), the view switch (`SegmentedTabs`), filter chips with counts (the desk's `hp-chip`), the sheet (`HostedTable`), the sticky approve bar, the wide review drawer.
+- **Sheet:** cells are text buttons until edited; a day of walk-ins is one total row (`--surface-2`) with its receipts under it while open; a refused row is tinted `--error-subtle` and says its reason under the action. VAT and As fold away under 1100 px, the date under 760 px; the page never scrolls sideways.
+- **Review:** each field read and not changed says «From the invoice» (muted); a new client is a `hp-chip` «New», created only with the approval. One banner at a time: refusal, duplicate (warning), bill to you (info), still reading (status).
+- **No AI wording,** no totals beyond the row's own and the day's, no explainer lines.
 
 ### Reminder voice (MUT-602)
 

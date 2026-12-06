@@ -4,6 +4,7 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DEFAULT_HOLDOUT_PCT, DEFAULT_HOLDOUT_SALT } from './moments/holdout-defaults.js';
 import { ARGON2_MINIMUMS } from './auth/users.js';
 import { isUnownedDomain } from './email/ports.js';
 import { isTurnstileTestSecret, TURNSTILE_TEST_SECRETS } from './auth/turnstile.js';
@@ -327,6 +328,16 @@ const envSchema = z.object({
    */
   BANK_STATEMENTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-507 (epic MUT-1294, ADR-448): the invoice inbox, invoices a business issued in its own POS or ERP read into
+   * To-review items. Reads on the receipts' OCR service and queue, so it needs SERVER_OCR. Ships dark: only "true" turns it on.
+   */
+  INVOICE_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1294 (ADR-448 decision 29): with INVOICE_INBOX on, the inbox opens for everyone (no `invoice_inbox` grant
+   * needed). Off (the default): only for people the operator granted it to.
+   */
+  INVOICE_INBOX_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1014 (epic MUT-1006): the deploy-level switch for the receipt AI fallback, Claude on Vertex AI filling a
    * receipt's date, total and vendor when OCR can't. It runs inside the receipt reads, so it needs SERVER_OCR, and
    * VERTEX_PROJECT to call Vertex (the QA fake model needs neither). Ships dark: only "true" turns it on. Whose receipts
@@ -436,6 +447,34 @@ const envSchema = z.object({
   MOMENTS_TIPS_MORE_PER_WEEK: z.coerce.number().int().min(0).max(7).default(2),
   MOMENTS_TIPS_NORMAL_PER_WEEK: z.coerce.number().int().min(0).max(7).default(1),
   MOMENTS_TIPS_FEWER_EVERY_DAYS: z.coerce.number().int().min(7).max(60).default(14),
+  /**
+   * MUT-1229: the feature ladder's order and prerequisites, replacing the catalog's without an app release. JSON:
+   * `{"order":["tip.portal","tip.scan"],"rungs":{"tip.scan":{"after":["entries>=8"],"usedWhen":"scan"}}}` (`moments/ladder.ts`).
+   * Bad JSON, an unknown rung or a bad prerequisite is logged and ignored: the catalog's ladder stays.
+   */
+  MOMENTS_LADDER_OVERRIDE: z.string().optional(),
+  /**
+   * MUT-1232 (ADR-444): the holdout. This share of people (0..50, default 10) is never shown a discovery moment, so the
+   * operator can compare goal rates; the bucket is a hash of the person and the salt, nothing is stored. Changing the
+   * salt re-draws everyone: set it once and leave it. 0 turns the holdout off.
+   */
+  MOMENTS_HOLDOUT_PCT: z.coerce.number().int().min(0).max(50).default(DEFAULT_HOLDOUT_PCT),
+  MOMENTS_HOLDOUT_SALT: z.string().min(8).max(128).default(DEFAULT_HOLDOUT_SALT),
+  /**
+   * MUT-1230 (epic MUT-1222, ADR-445): learn each person's rhythm and adapt their moments budget. Off (the default, until MUT-1234's
+   * privacy text is approved): the nightly job does nothing, no profile is read, the multiplier is 1. On, and only with
+   * MOMENTS_ENGINE: the budget multiplier (0.5..1.5) and the month-end rhythm apply. Signals are account activity and the ledger,
+   * never analytics.
+   */
+  MOMENTS_LEARNING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1233 (epic MUT-1222): the monthly product-news email. Off (the default, until MUT-1234's privacy text is approved): Send
+   * (Operator › Product news, or POST /jobs/v1/product-news/send) sends nothing. The Product news mail row and its unsubscribe
+   * work either way. Nothing schedules it: an operator presses Send for a month Basel approved.
+   */
+  PRODUCT_NEWS_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
+  PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
@@ -800,6 +839,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   };
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
   if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
+  if (config.INVOICE_INBOX && !config.SERVER_OCR) refuse('INVOICE_INBOX', 'the inbox reads invoices on the OCR service: turn SERVER_OCR on');
   // MUT-1014: the receipt AI fallback runs inside the receipt reads and calls Vertex AI, in the EU.
   const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');

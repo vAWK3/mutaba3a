@@ -5,6 +5,7 @@ import type { ReceiptListItem } from '../api/client';
 import { useReceiptDownload } from '../data/receiptQueries';
 import { DecimalAmount } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
+import { EmailSourceMark } from './EmailSourceMark';
 import { MoreActionsMenu, type MoreAction } from './MoreActionsMenu';
 
 /**
@@ -83,10 +84,10 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
           <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(`hosted.receipts.status.${status}`)}</span>
           <span className="hp-receipt-card-day">{formatDay(item.receivedOn, language)}</span>
         </span>
-        {/* MUT-1075: where it came from, in words (never colour alone) */}
+        {/* MUT-1075, MUT-1080: where it came from is the email icon; its words show on hover (never a sentence of its own) */}
         {item.source === 'email' && (
           <span className="hp-receipt-card-meta">
-            <span className="hp-receipt-card-day">{t('hosted.emailIn.fromEmail')}</span>
+            <EmailSourceMark label={t('hosted.emailIn.fromEmail')} />
           </span>
         )}
         {/* MUT-441: the server is reading it (the review page fills in when it's done). */}

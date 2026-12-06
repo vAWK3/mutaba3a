@@ -1,5 +1,7 @@
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
+import { NEWS_BODY_MAX, NEWS_SUBJECT_MAX } from './email/product-news.js';
+import { FEATURE_PROMPT_IDS } from './prompts/feature-catalog.js';
 import { readPhone } from './phone.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
@@ -1331,8 +1333,8 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd']);
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews']);
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
 export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
@@ -4529,9 +4531,10 @@ export type CaptureSource = z.infer<typeof CaptureSourceSchema>;
 /**
  * MUT-436 (ADR-201): a stored capture source, as responses carry it — every input value, plus 'mcp' (the person's own
  * Claude), which only the MCP tools write. Requests keep CaptureSourceSchema, so no client can claim 'mcp'.
- * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135).
+ * MUT-1135: 'statement' = made by a bank statement's Confirm (since 1.265.0-mut1135). MUT-507: 'invoice' = made by
+ * approving an invoice issued elsewhere from the invoice inbox.
  */
-export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement']).openapi('StoredCaptureSource');
+export const StoredCaptureSourceSchema = z.enum(['app', 'siri', 'widget', 'quick_action', 'share', 'mcp', 'malafat', 'statement', 'invoice']).openapi('StoredCaptureSource');
 export type StoredCaptureSource = z.infer<typeof StoredCaptureSourceSchema>;
 /** MUT-61: who put a payment on the ledger — Malafat's integration, or a person capturing money they were handed. */
 export const PaymentOriginSchema = z.enum(['integration', 'capture', 'issued_document']).openapi('PaymentOrigin');
@@ -5275,7 +5278,7 @@ export const ReceiptFilingStatusSchema = z
   .openapi('ReceiptFilingStatus', { description: 'MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense.' });
 
 /** MUT-1009: `ai`, a field the AI fallback read (additive since 1.233.0-mut1009). */
-const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai', 'fingerprint']);
+const suggestionSource = z.enum(['qr', 'pdf-text', 'ocr', 'vendor', 'ai', 'fingerprint', 'rules']);
 const suggestedField = <T extends z.ZodTypeAny>(value: T) => z.object({ value, source: suggestionSource, confidence: z.number().min(0).max(1) });
 const minorUnits = z.string().regex(/^(0|[1-9]\d{0,17})$/, 'minor units, digits only, no leading zeros');
 
@@ -5409,7 +5412,46 @@ export const BooksCheckActionSchema = z
   .openapi('BooksCheckAction');
 export const BooksCheckCandidateSchema = z
   .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
-  .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT.' });
+  .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143).' });
+
+const subjectMinor = z.string().regex(/^\d{1,18}$/).openapi({ description: 'Minor units, digits only.' });
+
+/** MUT-1219: a receipt a finding names, as the views draw it (`approved ?? suggested`, any source; unknown is null). */
+export const BooksCheckReceiptSubjectSchema = z
+  .object({
+    id: uuid,
+    vendorName: z.string().nullable(),
+    totalMinor: subjectMinor.nullable(),
+    currency: z.string().nullable(),
+    date: IsoDateSchema.nullable(),
+    time: OccurredTimeSchema.nullable(),
+    documentNumber: z.string().nullable(),
+    filingStatus: ReceiptFilingStatusSchema,
+    expenseId: uuid.nullable(),
+    kind: z.enum(['invoice', 'receipt']).nullable().openapi({ description: 'What its file name or printed number calls it; null when neither says.' }),
+    mimeType: AttachmentMimeTypeSchema,
+    hasPreview: z.boolean().openapi({ description: 'The file can be shown now (uploaded, scanned clean).' }),
+  })
+  .openapi('BooksCheckReceiptSubject');
+
+/** MUT-1219: an expense a finding names (or a candidate), as the views draw it. */
+export const BooksCheckExpenseSubjectSchema = z
+  .object({
+    id: uuid,
+    vendorName: z.string().nullable(),
+    amountMinor: subjectMinor,
+    currency: CurrencySchema,
+    occurredOn: IsoDateSchema,
+    occurredTime: OccurredTimeSchema.nullable(),
+    categoryId: uuid.nullable(),
+    hasReceipt: z.boolean(),
+    postedByBill: z.boolean().openapi({ description: 'MUT-308: a bill payment posted it; nothing files onto or changes it here.' }),
+  })
+  .openapi('BooksCheckExpenseSubject');
+
+export const BooksCheckSubjectsSchema = z
+  .object({ receipts: z.record(z.string().uuid(), BooksCheckReceiptSubjectSchema), expenses: z.record(z.string().uuid(), BooksCheckExpenseSubjectSchema) })
+  .openapi('BooksCheckSubjects', { description: 'MUT-1219: the records the findings name, by id, each once. A record deleted since the check is absent; its finding stays (show it as changed). Since 1.310.0-mut1219.' });
 
 /** What a receipt carries of the latest report: the full finding with full access, the rule alone with counts access. */
 export const ReceiptCheckSchema = z
@@ -5419,6 +5461,11 @@ export const ReceiptCheckSchema = z
     confidence: z.enum(['EXACT', 'SUGGESTED']).optional(),
     action: BooksCheckActionSchema.optional(),
     candidates: z.array(BooksCheckCandidateSchema).optional(),
+    receiptIds: z.array(z.string().uuid()).optional().openapi({ description: 'MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.310.0-mut1219.' }),
+    role: z.enum(['copy', 'original', 'invoice', 'receipt', 'document']).nullable().optional().openapi({
+      description: "MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.310.0-mut1219.",
+    }),
+    subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: the other side: the candidates, the expenses and the other receipts of the finding (never this receipt). Full access only. Since 1.310.0-mut1219.' }),
   })
   .openapi('ReceiptCheck', { description: 'MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only.' });
 
@@ -5644,6 +5691,16 @@ export const ReceiptCountsSchema = z.object({ toReview: z.number().int(), filed:
 
 export const ApproveReceiptRequestSchema = CreateExpenseRequestSchema.extend({
   suggested: ReceiptSuggestionSchema.optional().openapi({ description: 'What the reader suggested, when it read at review time; fills only the fields the stored suggestion lacks (since 1.84.0-mut441, MUT-441 R7)' }),
+  fileWith: z
+    .array(uuid)
+    .min(1)
+    .max(9)
+    .optional()
+    .openapi({
+      description:
+        "MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). " +
+        '422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.310.0-mut1219.',
+    }),
 })
   .strict()
   .openapi('ApproveReceiptRequest');
@@ -5653,6 +5710,7 @@ export const ApproveReceiptResponseSchema = z
     expense: ExpenseSchema,
     receipt: ExpenseReceiptSchema,
     firstEmailApproval: z.boolean().openapi({ description: 'MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141.' }),
+    filedWith: z.array(ExpenseReceiptSchema).optional().openapi({ description: 'MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.310.0-mut1219.' }),
   })
   .openapi('ApproveReceiptResponse');
 
@@ -5725,7 +5783,7 @@ export const ReceiptEditRatesSchema = z
     fields: fieldEditRates,
     amountAndDate: z.object({ suggested: z.number().int(), unedited: z.number().int() }),
     bySource: z
-      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates, fingerprint: fieldEditRates })
+      .object({ qr: fieldEditRates, 'pdf-text': fieldEditRates, ocr: fieldEditRates, vendor: fieldEditRates, ai: fieldEditRates, fingerprint: fieldEditRates, rules: fieldEditRates })
       .openapi({ description: 'MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009).' }),
     recheck: z
       .object({ replaced: fieldEditRate, agreed: fieldEditRate, aiEmpty: z.number().int() })
@@ -6609,6 +6667,10 @@ export const ExternalInvoiceSchema = z
     filename: z.string(),
     mimeType: z.string(),
     createdAt: z.string().datetime(),
+    /** MUT-507: one of several originals behind one entry (a day's walk-in sales). */
+    part: z.boolean(),
+    /** MUT-507: what the document is; null on links made before (read by entry kind: OWED a tax invoice, RECEIVED an invoice-receipt). */
+    docType: z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).nullable(),
   })
   .openapi('ExternalInvoice');
 export const ExternalInvoiceListSchema = z.object({ items: z.array(ExternalInvoiceSchema) }).openapi('ExternalInvoiceList');
@@ -7144,6 +7206,78 @@ export const OperatorUsageExportQuerySchema = z.object({
   from: UsageDayQuery('from'),
   to: UsageDayQuery('to'),
 });
+
+// ---- MUT-1233: the monthly product-news email ------------------------------------
+
+const NewsMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).openapi({ example: '2026-12', description: 'The issue’s month, YYYY-MM.' });
+const NewsTextsSchema = (max: number) => z.object({ ar: z.string().max(max), en: z.string().max(max), he: z.string().max(max) }).strict();
+export const ProductNewsMonthParamSchema = z.object({ month: NewsMonthSchema.openapi({ param: { name: 'month', in: 'path' } }) });
+export const ProductNewsDraftRequestSchema = z
+  .object({
+    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds «פרסומת:» and the month.' }),
+    body: NewsTextsSchema(NEWS_BODY_MAX).openapi({ description: 'Markdown per language: headings, paragraphs, bullets, bold, links. Nothing else is rendered.' }),
+    features: z.array(z.enum(FEATURE_PROMPT_IDS)).max(FEATURE_PROMPT_IDS.length).openapi({ description: 'Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent.' }),
+  })
+  .strict()
+  .openapi('ProductNewsDraftRequest');
+const NewsPreviewSchema = z.object({ subject: z.string(), headline: z.string(), paragraphs: z.array(z.string()) });
+export const ProductNewsIssueSchema = z
+  .object({
+    month: z.string(),
+    status: z.enum(['DRAFT', 'APPROVED', 'SENT']),
+    subject: NewsTextsSchema(NEWS_SUBJECT_MAX),
+    body: NewsTextsSchema(NEWS_BODY_MAX),
+    features: z.array(z.string()),
+    approvedBy: z.string().nullable(),
+    approvedAt: z.string().nullable(),
+    sentAt: z.string().nullable(),
+    recipients: z.number().int().nullable(),
+    updatedAt: z.string(),
+    preview: z.object({ ar: NewsPreviewSchema.nullable(), en: NewsPreviewSchema.nullable(), he: NewsPreviewSchema.nullable() }).openapi({ description: 'What each language’s mail says (subject as sent, headline, paragraphs as text); null when that language is empty.' }),
+    problems: z.array(z.enum(['month', 'ar', 'en', 'he'])).openapi({ description: 'What stops Approve: the languages whose subject or body is missing (Hebrew only when half written).' }),
+  })
+  .openapi('ProductNewsIssue');
+export const ProductNewsListSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'PRODUCT_NEWS_MAIL: false = Send sends nothing.' }),
+    hebrew: z.boolean().openapi({ description: 'PRODUCT_NEWS_HEBREW: Hebrew readers get the Hebrew text only while on.' }),
+    stepUpUntil: z.string().nullable(),
+    issues: z.array(ProductNewsIssueSchema),
+  })
+  .openapi('ProductNewsList');
+export const ProductNewsRunSchema = z
+  .object({
+    enabled: z.boolean(),
+    month: z.string(),
+    status: z.enum(['sent', 'incomplete', 'skipped']),
+    reason: z.enum(['flag-off', 'no-issue', 'not-approved', 'already-sent', 'mailer-off', 'bad-month']).nullable().openapi({ description: 'Why nothing was sent, for `skipped`.' }),
+    recipients: z.number().int().openapi({ description: 'People reached for this month so far (sent now or on an earlier run).' }),
+    sent: z.number().int(),
+    duplicate: z.number().int().openapi({ description: 'Already sent on an earlier run.' }),
+    optedOut: z.number().int(),
+    suppressed: z.number().int(),
+    capped: z.number().int(),
+    failed: z.number().int(),
+  })
+  .openapi('ProductNewsRun');
+export const ProductNewsJobRequestSchema = z.object({ month: NewsMonthSchema.optional() }).strict().openapi('ProductNewsJobRequest');
+
+export const MomentsLearnRunSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'MOMENTS_LEARNING (with the engine): false = nothing was computed.' }),
+    users: z.number().int().openapi({ description: 'Profiles written now.' }),
+    batches: z.number().int().openapi({ description: 'Batches of up to 500 people taken.' }),
+    more: z.boolean().openapi({ description: 'People were still due when the run reached its ceiling; the next run carries on.' }),
+  })
+  .openapi('MomentsLearnRun');
+
+export const MomentsGoalsRunSchema = z
+  .object({
+    cohorts: z.number().int().openapi({ description: 'People followed: shown a moment, or held out of it, in the last 90 days (one per person, moment and group).' }),
+    reached: z.number().int().openapi({ description: 'Of those, the ones who reached the goal inside its window.' }),
+    written: z.number().int().openapi({ description: 'Goal rows taken in now (the rest were already there).' }),
+  })
+  .openapi('MomentsGoalsRun');
 
 export const UsagePruneSummarySchema = z
   .object({
@@ -7875,7 +8009,7 @@ export const ReceiptEmailIntroSeenSchema = z.object({ introSeen: z.literal(true)
 
 export const ReceiptEmailSchema = z
   .object({
-    /** Where to forward: receipts@inbox.mtb3a.com. */
+    /** Where to forward: receipts@mtb3a.cloud. */
     address: z.string(),
     /** Your addresses (and your accountant's for your profiles), oldest first. With `profileId`, only those pointing there. */
     senders: z.array(ReceiptEmailSenderSchema),
@@ -7887,7 +8021,7 @@ export const ReceiptEmailSchema = z
     month: z.object({ used: z.number().int().nonnegative(), cap: z.number().int().nonnegative(), resetsOn: z.string() }),
     /** MUT-1077: the person dismissed the first-run card (on any device); a client shows the card only while this is false and no email has arrived. Since 1.267.0-mut1077. */
     introSeen: z.boolean(),
-    /** MUT-1141: the account's switch. False: mail to receipts@inbox.mtb3a.com from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
+    /** MUT-1141: the account's switch. False: mail to receipts@mtb3a.cloud from your addresses is refused (nothing stored), the addresses and held mail stay. Since 1.268.0-mut1141. */
     enabled: z.boolean(),
     /** When the last email was received; null until MUT-1073 files one. */
     lastReceivedAt: z.string().datetime().nullable(),
@@ -8236,6 +8370,7 @@ export const MomentsNextQuerySchema = z.object({
     .default('app')
     .openapi({ description: 'How this session began. Anything but app returns only required moments.' }),
   candidates: MomentIdsCsv.optional().openapi({ description: 'Comma-separated catalog ids the client detected as due (client moments, and asks whose conditions only the client knows). Unknown ids are ignored.' }),
+  exclude: MomentIdsCsv.optional().openapi({ description: 'Comma-separated catalog ids the client cannot render right now (MUT-1226). The arbiter skips them, with no ledger row, and chooses the next. Unknown ids are ignored; an older server ignores the key.' }),
   profileId: z.string().uuid().optional().openapi({ description: 'The open profile: its asks (rhythm, inviteAccountant) can be chosen when you own it.' }),
   periodReviewedOnPhone: z.enum(['true', 'false']).optional().openapi({ description: 'The phone says a period was reviewed on it (the portal tip).' }),
 });
@@ -8309,10 +8444,25 @@ export const PushPlanResponseSchema = z
     perDay: z.number().int(),
     perWeek: z.number().int(),
     sentThisWeek: z.number().int(),
-    serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the window (MUT-1247 fills it; empty until then).' }),
+    serverSentThisWeek: z.number().int().openapi({ description: 'Of sentThisWeek, the pushes the server sent (MUT-1247).' }),
+    serverPushesPlanned: z.array(z.object({ at: z.string().datetime(), momentId: z.string() })).openapi({ description: 'Pushes the server will send in the next `days` (MUT-1247): accountant message deliveries held for their notBefore; empty when none, or when MOMENTS_ACCOUNTANT_SPENDS is off.' }),
     validUntil: z.string().datetime(),
   })
   .openapi('PushPlanResponse');
+
+/** MUT-1232 (ADR-444): one window of one moment's numbers (30 or 90 days of exposure). Rates are null under `minPeople` people. */
+export const OperatorMomentStatsSchema = z
+  .object({
+    shown: z.number().int().openapi({ description: 'Times shown (a push: sent).' }),
+    people: z.number().int().openapi({ description: 'People shown it (a push: sent it): the goal rate’s denominator.' }),
+    answered: z.record(z.string(), z.number().int()).openapi({ description: 'Answers by answer (accept, stop, later, ignored, fewer_like_this, undo…); times, not people.' }),
+    goalPeople: z.number().int(),
+    goalRate: z.number().min(0).max(1).nullable().openapi({ description: 'goalPeople / people; null under minPeople people.' }),
+    holdoutPeople: z.number().int().openapi({ description: 'Held-out people who would have been shown it (discovery moments only).' }),
+    holdoutGoalPeople: z.number().int(),
+    holdoutGoalRate: z.number().min(0).max(1).nullable().openapi({ description: 'null under minPeople people, or when the goal is not comparable (no holdout counterpart).' }),
+  })
+  .openapi('OperatorMomentStats');
 
 export const OperatorMomentSchema = z
   .object({
@@ -8326,6 +8476,8 @@ export const OperatorMomentSchema = z
     updatedBy: z.string().nullable(),
     updatedAt: z.string().datetime().nullable(),
     counts: z.object({ shown: z.number().int(), answered: z.number().int(), sent: z.number().int(), opened: z.number().int(), goal: z.number().int(), suppressed: z.number().int() }).openapi({ description: 'Rows in the last 30 days.' }),
+    goal: z.object({ id: z.string(), windowDays: z.number().int(), comparable: z.boolean() }).nullable().openapi({ description: 'The catalog goal and its window; `comparable` false = measured from the person’s own answer, so there is no holdout rate (MUT-1232).' }),
+    stats: z.object({ days30: OperatorMomentStatsSchema, days90: OperatorMomentStatsSchema }).openapi({ description: 'MUT-1232: shown, answers, goal rate and holdout goal rate over the last 30 and 90 days.' }),
   })
   .openapi('OperatorMoment');
 
@@ -8333,12 +8485,260 @@ export const OperatorMomentsResponseSchema = z
   .object({
     catalogVersion: z.string(),
     engine: z.boolean(),
+    holdoutPct: z.number().int().openapi({ description: 'MOMENTS_HOLDOUT_PCT: the share of people held out of discovery moments (MUT-1232).' }),
+    minPeople: z.number().int().openapi({ description: 'A rate over fewer people than this is null (MUT-1232).' }),
+    stepUpUntil: z.string().datetime().nullable().openapi({ description: 'When the operator’s passkey step-up window ends (null = closed): the switch needs it (MUT-1232).' }),
     moments: z.array(OperatorMomentSchema),
     changes: z.array(z.object({ momentId: z.string(), enabled: z.boolean(), changedBy: z.string(), at: z.string().datetime() })).openapi({ description: 'The newest 50 switch changes, newest first.' }),
   })
   .openapi('OperatorMomentsResponse');
 
+export const OperatorMomentPersonQuerySchema = z.object({
+  email: z.string().trim().min(1).max(320).openapi({ param: { name: 'email', in: 'query' }, description: 'An exact address (normalised before the lookup).', example: 'person@example.com' }),
+});
+
+export const OperatorMomentPersonResponseSchema = z
+  .object({
+    account: z.object({ id: z.string().uuid(), email: z.string(), displayName: z.string() }).nullable().openapi({ description: 'The account with that exact address; null when there is none.' }),
+    learning: z.boolean().openapi({ description: 'MOMENTS_LEARNING (with the engine): while false the values below are not applied (multiplier 1).' }),
+    learned: z
+      .object({
+        rhythm: z.enum(['daily', 'batcher', 'unclear']),
+        multiplier: z.number().openapi({ description: '0.5 to 1.5.' }),
+        pushHour: z.number().int().min(0).max(23).nullable().openapi({ description: 'The local hour (Asia/Jerusalem) the person most often opens pushes; null under 3 opens.' }),
+        computedAt: z.string().datetime(),
+      })
+      .nullable()
+      .openapi({ description: 'The stored profile (MUT-1230); null when never computed.' }),
+  })
+  .openapi('OperatorMomentPerson');
+
 export const OperatorMomentSwitchRequestSchema = z.object({ enabled: z.boolean() }).strict().openapi('OperatorMomentSwitchRequest');
 export const OperatorMomentSwitchResponseSchema = z
   .object({ id: z.string(), enabled: z.boolean(), changed: z.boolean(), updatedBy: z.string(), updatedAt: z.string().datetime() })
   .openapi('OperatorMomentSwitchResponse');
+
+// ---- MUT-507 (epic MUT-1294, ADR-448): the invoice inbox ------------------------------------------------------------
+
+const IncomeInvoiceMinorSchema = z.string().regex(/^\d{1,18}$/).openapi({ description: 'Minor units of `currency`, a decimal string.' });
+export const IncomeInvoiceDocTypeSchema = z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).openapi('IncomeInvoiceDocType');
+export const IncomeInvoiceStatusSchema = z.enum(['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']).openapi('IncomeInvoiceStatus');
+
+/** The fields as the person sees them: each the person's correction when they made one, otherwise what was read. */
+export const IncomeInvoiceFieldsSchema = z
+  .object({
+    number: z.string().max(40).nullable(),
+    documentDate: IsoDateSchema.nullable(),
+    dueDate: IsoDateSchema.nullable(),
+    currency: CurrencySchema.nullable(),
+    netMinor: IncomeInvoiceMinorSchema.nullable(),
+    vatMinor: IncomeInvoiceMinorSchema.nullable(),
+    grossMinor: IncomeInvoiceMinorSchema.nullable(),
+    vatRateBasisPoints: z.number().int().min(0).max(10_000).nullable(),
+    docType: IncomeInvoiceDocTypeSchema.nullable(),
+    billedToName: z.string().max(200).nullable(),
+    billedToRegistrationNo: z.string().max(20).nullable(),
+  })
+  .openapi('IncomeInvoiceFields');
+
+/** PATCH /v1/income-invoices/{id}: only the fields sent change; null clears one. Laid over the earlier corrections. */
+export const UpdateIncomeInvoiceRequestSchema = IncomeInvoiceFieldsSchema.partial().strict().openapi('UpdateIncomeInvoiceRequest');
+
+export const IncomeInvoiceSuggestionSchema = z
+  .object({
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'duplicate', 'move_to_receipts']),
+    candidates: z.array(z.object({ entryKind: z.enum(['OWED', 'RECEIVED']), entryId: uuid })).max(5),
+  })
+  .openapi('IncomeInvoiceSuggestion');
+
+export const IncomeInvoiceOutcomeSchema = z
+  .object({
+    action: z.enum(['attach', 'settle', 'add', 'daily', 'credit', 'moved']),
+    receivableId: uuid.optional(),
+    paymentId: uuid.optional(),
+    creditId: uuid.optional(),
+    customerId: uuid.optional(),
+    receiptId: uuid.optional(),
+  })
+  .openapi('IncomeInvoiceOutcome');
+
+export const IncomeInvoiceSchema = z
+  .object({
+    id: uuid,
+    status: IncomeInvoiceStatusSchema,
+    version: z.number().int().openapi({ description: 'Send it in If-Match with PATCH.' }),
+    filename: z.string(),
+    mimeType: AttachmentMimeTypeSchema,
+    sizeBytes: z.number().int(),
+    uploadBatchId: uuid.nullable(),
+    source: z.enum(['upload', 'email']),
+    createdAt: z.string().datetime(),
+    scanStatus: ScanStatusSchema,
+    reading: z.enum(['pending', 'done', 'failed']).nullable().openapi({ description: 'pending: being read (keep polling). done: read. failed: could not be read (fill the fields in). null: not uploaded yet.' }),
+    readFailReason: z.string().nullable(),
+    fields: IncomeInvoiceFieldsSchema,
+    editedFields: z.array(z.string()).openapi({ description: 'The fields the person corrected; the rest are as read.' }),
+    issuer: z.object({ name: z.string().nullable(), registrationNo: z.string().nullable() }).openapi({ description: 'Who issued it, as read.' }),
+    billToYou: z.boolean().openapi({ description: 'Issued to this business by someone else: a supplier’s bill, never income.' }),
+    rateUnusual: z.boolean().openapi({ description: 'The VAT rate read is neither 0 nor the standard rate: confirm it.' }),
+    suggestion: IncomeInvoiceSuggestionSchema.nullable(),
+    matchedCustomer: z
+      .object({ id: uuid, name: z.string() })
+      .nullable()
+      .openapi({
+        description:
+          'MUT-509: the client approve would use when no client is sent: the profile’s oldest active client with the billed-to registration number, else its one active client with the billed-to name (case, diacritics and punctuation folded). Null when approve would create a new client, when nothing billed-to was read, for a supplier’s bill, and once the item is no longer To review.',
+      }),
+    duplicateOf: uuid.nullable().openapi({ description: 'MUT-509: the profile’s earlier live item with the same file when this one was uploaded (as `uploads/complete` answered); null when none, and on items uploaded before 1.306.0.' }),
+    dailyGroup: z.string().nullable().openapi({ description: '`daily:<date>:<currency>` for a To-review walk-in sale (no named client; a receipt, invoice-receipt or Z report), approved together as the day’s one entry. The list carries each group’s total.' }),
+    outcome: IncomeInvoiceOutcomeSchema.nullable(),
+    approvedAt: z.string().datetime().nullable(),
+    discardedAt: z.string().datetime().nullable(),
+  })
+  .openapi('IncomeInvoice');
+
+export const IncomeInvoiceDailyGroupSchema = z
+  .object({
+    key: z.string(),
+    date: IsoDateSchema,
+    currency: CurrencySchema,
+    count: z.number().int(),
+    totalMinor: IncomeInvoiceMinorSchema.openapi({ description: 'The sum of the group’s gross amounts, computed on the server over every To-review item of the group.' }),
+    complete: z.boolean().openapi({ description: 'False while an item of the group has no amount yet: the total is short.' }),
+  })
+  .openapi('IncomeInvoiceDailyGroup');
+
+export const ListIncomeInvoicesQuerySchema = z.object({
+  ...pageQuery,
+  status: z
+    .enum(['TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED', 'ALL'])
+    .default('TO_REVIEW')
+    .openapi({ description: 'One status, or ALL (MUT-509): To review, Approved and Moved together, never Discarded.' }),
+});
+export const IncomeInvoicePageSchema = z
+  .object({
+    items: z.array(IncomeInvoiceSchema),
+    nextCursor: z.string().nullable(),
+    dailyGroups: z.array(IncomeInvoiceDailyGroupSchema).openapi({ description: 'The totals of the daily groups this page’s items belong to.' }),
+  })
+  .openapi('IncomeInvoicePage');
+export const IncomeInvoiceCountsSchema = z.object({ toReview: z.number().int(), reading: z.number().int().openapi({ description: 'Of those, still being read.' }) }).openapi('IncomeInvoiceCounts');
+export const IncomeInvoiceIdParamSchema = z.object({ invoiceId: uuid.openapi({ param: { name: 'invoiceId', in: 'path' } }) });
+
+export const StartIncomeInvoiceUploadsRequestSchema = z
+  .object({
+    files: z
+      .array(
+        z
+          .object({
+            filename: z.string().min(1).max(200),
+            mimeType: AttachmentMimeTypeSchema,
+            sizeBytes: z.number().int().positive(),
+            sha256: z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'The file’s SHA-256, lowercase hex: the same file already on the profile is flagged, never refused.' }),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50),
+    uploadBatchId: uuid.optional(),
+  })
+  .strict()
+  .openapi('StartIncomeInvoiceUploadsRequest');
+export const StartIncomeInvoiceUploadsResponseSchema = z
+  .object({ items: z.array(z.object({ invoice: IncomeInvoiceSchema, upload: SignedUploadSchema })) })
+  .openapi('StartIncomeInvoiceUploadsResponse');
+
+export const CompleteIncomeInvoiceUploadsRequestSchema = z.object({ ids: z.array(uuid).min(1).max(50) }).strict().openapi('CompleteIncomeInvoiceUploadsRequest');
+export const CompleteIncomeInvoiceUploadsResponseSchema = z
+  .object({
+    results: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['ready', 'refused']),
+        reason: z.enum(['PLAN_LIMIT', 'NOT_FOUND', 'UPLOAD_INCOMPLETE', 'UPLOAD_MISMATCH']).nullable().openapi({ description: 'Why it was refused. PLAN_LIMIT: the month’s scans ran out partway (the item stays unfinished and is removed after a day). UPLOAD_INCOMPLETE / UPLOAD_MISMATCH: no object yet, or not the declared size or type.' }),
+        duplicateOf: uuid.nullable().openapi({ description: 'The profile already holds the same file (the oldest such item); kept, flagged.' }),
+        invoice: IncomeInvoiceSchema.nullable(),
+      }),
+    ),
+    limit: PlanLimitDetailsSchema.optional().openapi({ description: 'Present when an item was refused PLAN_LIMIT: the refusal’s details, with `gift: "available"` when the over-cap gift can still be taken.' }),
+  })
+  .openapi('CompleteIncomeInvoiceUploadsResponse');
+
+/** At most this many inbox items in one approve request, single items and daily totals' originals together. */
+export const MAX_INCOME_INVOICE_APPROVALS = 50;
+
+export const ApproveIncomeInvoiceItemSchema = z
+  .object({
+    id: uuid,
+    action: z.enum(['attach', 'settle', 'add', 'credit', 'skip']).openapi({
+      description:
+        'attach: link it to an existing entry (`entryKind`, `entryId`). settle: a receipt paying that open Owed (`receivableId`). add: a new Owed (a tax invoice) or a paid Owed (an invoice-receipt or a receipt). credit: a credit note on that open Owed (`receivableId`). skip: leave it To review.',
+    }),
+    entryKind: ExternalEntryKindSchema.optional(),
+    entryId: uuid.optional(),
+    receivableId: uuid.optional(),
+    fields: UpdateIncomeInvoiceRequestSchema.optional().openapi({ description: 'Corrections made with the approval, laid over earlier ones (as PATCH) and stored with it.' }),
+    customer: z
+      .union([z.object({ id: uuid }).strict(), z.object({ name: z.string().trim().min(1).max(200), taxId: z.string().max(20).nullable().optional() }).strict()])
+      .optional()
+      .openapi({ description: 'add only: the client, or a new one to create. Absent: found by the registration number read, then by its name; created when neither finds one.' }),
+    method: PaymentMethodSchema.optional().openapi({ description: 'settle, or add of an invoice-receipt or a receipt: how it was paid; CASH by default.' }),
+    allowDuplicate: z.boolean().optional().openapi({ description: 'Approve even though a document with the same number is already on the profile.' }),
+  })
+  .strict()
+  .openapi('ApproveIncomeInvoiceItem');
+
+export const ApproveIncomeInvoiceDailyTotalSchema = z
+  .object({
+    ids: z.array(uuid).min(1).max(MAX_INCOME_INVOICE_APPROVALS),
+    day: IsoDateSchema,
+    currency: CurrencySchema,
+    allowDuplicate: z.boolean().optional(),
+  })
+  .strict()
+  .openapi('ApproveIncomeInvoiceDailyTotal');
+
+export const ApproveIncomeInvoicesRequestSchema = z
+  .object({
+    items: z.array(ApproveIncomeInvoiceItemSchema).max(MAX_INCOME_INVOICE_APPROVALS).optional(),
+    dailyTotals: z.array(ApproveIncomeInvoiceDailyTotalSchema).max(MAX_INCOME_INVOICE_APPROVALS).optional().openapi({ description: 'A day’s walk-in sales of one currency (its receipts, or its one Z report), each total one paid Owed under the walk-in client.' }),
+  })
+  .strict()
+  .openapi('ApproveIncomeInvoicesRequest');
+
+export const ApproveIncomeInvoiceResultSchema = z
+  .object({
+    id: uuid,
+    status: z.enum(['approved', 'refused', 'skipped']).openapi({ description: 'approved also for an item approved before (another tab, or a retry): its stored outcome.' }),
+    reason: z.string().nullable().openapi({
+      description:
+        'Why it was refused: NOT_FOUND, NOT_REVIEWABLE, NOT_SCANNED, BILL_TO_YOU, FIELD_MISSING (details.field), WRONG_DOC_TYPE, AMOUNT_INVALID, AMOUNTS_DONT_ADD_UP, RATE_UNCONFIRMED, DATE_INVALID, DOCUMENT_NUMBER_EXISTS (entry: the existing one), CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_NOT_FOUND, TAX_ID_INVALID, ENTRY_NOT_FOUND, ENTRY_NOT_OPEN, CURRENCY_MISMATCH, EXTERNAL_INVOICE_EXISTS, ISSUED_HERE, HAS_DOCUMENT, EXCEEDS_OUTSTANDING, CREDIT_EXCEEDS_OUTSTANDING, RECEIVABLE_NOT_OPEN, MIXED_DAILY_GROUP, MIXED_VAT_RATES (a daily total mixing VAT rates: approve each rate as its own), STALE (the item changed since it was read: reload), BUSY (try again).',
+    }),
+    outcome: IncomeInvoiceOutcomeSchema.nullable(),
+    entry: z.object({ kind: ExternalEntryKindSchema, id: uuid }).nullable().openapi({ description: 'The entry it was approved onto (an Owed, or the Received it settled with); for DOCUMENT_NUMBER_EXISTS, the entry that number is on.' }),
+    differenceMinor: z.string().regex(/^-?\d+$/).nullable().openapi({ description: 'attach: the document’s total less the entry’s amount, minor units (0 when they agree).' }),
+    outstandingMinor: z.string().regex(/^\d+$/).nullable().openapi({ description: 'attach: what is still open on the entry (an Owed’s outstanding, a Received’s unallocated amount), minor units.' }),
+    details: z.record(z.string(), z.unknown()).optional(),
+  })
+  .openapi('ApproveIncomeInvoiceResult');
+
+export const ApproveIncomeInvoicesResponseSchema = z
+  .object({ results: z.array(ApproveIncomeInvoiceResultSchema), approved: z.number().int().openapi({ description: 'How many items are approved after this request.' }) })
+  .openapi('ApproveIncomeInvoicesResponse');
+
+export const MoveIncomeInvoiceToReceiptsResponseSchema = z
+  .object({ invoice: IncomeInvoiceSchema, receiptId: uuid.openapi({ description: 'The new To-review receipt in the receipts library.' }) })
+  .openapi('MoveIncomeInvoiceToReceiptsResponse');
+
+export const IncomeInvoiceReadJobRequestSchema = z
+  .object({ invoiceId: uuid, phase: z.literal('ai').optional().openapi({ description: "`ai` runs the AI read of an item whose OCR read ended; left out, the OCR read." }) })
+  .openapi('IncomeInvoiceReadJobRequest');
+export const IncomeInvoiceReadJobResultSchema = z
+  .object({
+    status: z.enum(['done', 'failed', 'skipped', 'busy', 'none', 'retry', 'swept']),
+    enqueued: z.number().int().optional(),
+    failed: z.number().int().optional(),
+    enqueueErrors: z.number().int().optional(),
+    cleaned: z.number().int().optional(),
+  })
+  .openapi('IncomeInvoiceReadJobResult');

@@ -24,8 +24,9 @@ test('A paid person sees the strip on Receipts and opens the drawer with the add
   });
 
   await step('The receipt that came by email says so on its card', async () => {
-    await expect(page.getByRole('link', { name: 'Open invoice-1182.pdf' })).toContainText('From email');
-    await expect(page.getByRole('link', { name: 'Open scan.pdf' })).not.toContainText('From email');
+    await expect(page.getByRole('link', { name: 'Open invoice-1182.pdf' }).getByTitle('From email')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open invoice-1182.pdf' })).not.toContainText('From email');
+    await expect(page.getByRole('link', { name: 'Open scan.pdf' }).getByTitle('From email')).toHaveCount(0);
   });
 
   await step('Press the strip: the drawer opens on the address', async () => {
@@ -276,5 +277,38 @@ test('Arabic mirrors the strip and the drawer with no horizontal overflow at 375
     await expect(drawer.getByRole('heading', { name: 'عناوينك' })).toBeVisible();
     await expect(drawer.getByText('آخر الرسائل')).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Receipts by email drawer, Arabic, 375');
+  });
+});
+
+test('A receipt from email carries one icon that says where it came from and opens the original email', { tag: '@portal.email-receipts.original-email' }, async ({ page, step }) => {
+  const api = new ReceiptEmailApi({});
+
+  await step('Open the review of the receipt that came by email: one icon beside the From line, labelled with where it was filed from', async () => {
+    await api.open(page, `${RECEIPTS}/66666661-6666-4666-8666-666666666666`);
+    const icon = page.getByTestId('receipt-original-email-open');
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveAttribute('aria-label', 'Filed from your email');
+    await expect(page.getByText('Filed from your email', { exact: true })).toHaveCount(0);
+    await icon.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Filed from your email');
+  });
+
+  await step('Press the icon: the original email takes the preview pane', async () => {
+    await page.getByTestId('receipt-original-email-open').click();
+    await expect(page.getByTestId('receipt-original-email')).toBeVisible();
+    await expect(page.frameLocator('iframe[title="Original email"]').getByText('Order 1182')).toBeVisible();
+    expect(api.calls('GET', '/v1/receipts/66666661-6666-4666-8666-666666666666/original-email')).toHaveLength(1);
+  });
+
+  await step('Press Back: the receipt file is shown again', async () => {
+    await page.getByTestId('receipt-original-back').click();
+    await expect(page.getByTestId('receipt-original-email')).toHaveCount(0);
+    await expect(page.locator('.hp-receipt-preview')).toBeVisible();
+  });
+
+  await step('The uploaded receipt has no icon', async () => {
+    await api.open(page, `${RECEIPTS}/66666662-6666-4666-8666-666666666666`);
+    await expect(page.locator('.hp-receipt-review')).toBeVisible();
+    await expect(page.getByTestId('receipt-original-email-open')).toHaveCount(0);
   });
 });

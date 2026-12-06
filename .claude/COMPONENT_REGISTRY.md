@@ -30,6 +30,59 @@
 
 ---
 
+## Invoice inbox (MUT-507, ADR-448)
+
+| Component | Path | Use |
+|---|---|---|
+| `readIssuedInvoice` | `server/src/income-invoices/reading/read-issued-invoice.ts` | Pure: document type, due date, net/VAT/gross, who was billed and the seller check from an OCR read. |
+| `createInvoiceReader` | `server/src/income-invoices/reading/job.ts` | The read job: OCR read, AI phase, sweep and cleanup. |
+| `createAiReadPhase`, `AiReadPort` | `server/src/receipts/ai/ai-phase.ts` | The shared AI read; receipts and the inbox each supply a port. |
+| `matchInvoice`, `suggestionFor` | `server/src/income-invoices/match.ts`, `suggest.ts` | Candidates for an item, pure, and the store-backed suggestion. |
+| `invoiceInboxProfileOf` | `server/src/income-invoices/gate.ts` | Who may use the inbox. |
+| `approveItem`, `approveDaily` | `server/src/income-invoices/approve.ts` | The per-item approve batch. |
+| `incomeInvoices` repository | `server/src/repositories/ports.ts` | The inbox's storage (memory and Prisma). |
+
+## Moments learning (MUT-1230, ADR-445)
+
+| Component | Path | Use |
+|---|---|---|
+| `learnProfile`, `rhythmAllows`, `usableProfile`, `multiplierOf`, `parseProfile` | `server/src/moments/learn.ts` | Pure: a person's rhythm, budget multiplier and push hour from entries and ledger rows; the batcher's discovery window; the stored profile as the arbiter may use it. |
+| `runLearning` | `server/src/moments/learn-run.ts` | The nightly run over `MomentProfileRepository`, 500 per batch, idempotent. |
+| `learnedOf` | `server/src/moments/learned.ts` | The multiplier and rhythm the arbiter applies (1 and null while off). |
+| `MomentProfileRepository`, `MomentsRepository.rowsOfUsers` | `server/src/repositories/ports.ts` | The stored profile and the job's batch pick. |
+| `PersonLookup` | `src/hosted/pages/operator/OperatorMomentsPage.tsx` | Read-only learned values for one address in Operator > Moments. |
+
+## Moments holdout, goals and operator view (MUT-1232, ADR-444)
+
+| Component | Path | Use |
+|---|---|---|
+| `inHoldout`, `holdoutRow`, `holdoutBucket` | `server/src/moments/holdout.ts` | Who is held out (hash, unstored) and the one `suppressed` row that marks it. |
+| `runGoals`, `GOAL_RULES` | `server/src/moments/goals.ts` | Nightly goal rows per cohort from a `GoalFactsRepository`. |
+| `momentStats` | `server/src/moments/aggregates.ts` | The 30/90-day numbers of one moment, null rates under `MIN_PEOPLE`. |
+| `MomentsRepository.aggregatesSince`, `rowsSince`; `GoalFactsRepository` | `server/src/repositories/ports.ts` | One GROUP BY for the operator view; when people did things. |
+| `OperatorMomentsPage`, `useOperatorMoments` | `src/hosted/pages/operator/`, `src/hosted/data/operatorMomentsQueries.ts` | Operator > Moments: `RowGroup` + `RowSwitch` rows, `SegmentedControl` for 30/90 days. |
+
+## Moments arbiter, portal (MUT-1226, ADR-443)
+
+| Component | Path | Use |
+|---|---|---|
+| `MomentsProvider` | `src/hosted/moments/MomentsProvider.tsx` | Wraps the shell; runs the engine only when `features.moments` is on and the portal is signed in. |
+| `useMoment(slot, request)` | `src/hosted/moments/useMoment.ts` | TanStack query of `GET /v1/me/moments/next` for a slot. |
+| `useMomentGate(id)` / `useMomentRendered(id, drawn)` | `src/hosted/moments/momentGate.ts` | A moved ask draws only when chosen (always true with the arbiter off); reports it is on screen for the 1 s `shown` rule. |
+| `answerMoment(id, answer)` | `src/hosted/moments/momentLedger.ts` | The one way a moved ask answers (events outbox). |
+| `PORTAL_MOMENTS` | `src/hosted/moments/portalMoments.ts` | What the portal can draw, its slots and drawer rule; held to the catalog by a test. |
+
+## Save confirmation (MUT-628)
+
+| Component | Path | Use |
+|---|---|---|
+| `SaveMomentHost` / `presentSaveMoment` | `src/hosted/components/SaveMoment/` | The portal's full-screen save confirmation (art, "[amount] for [profile] as [type]", 6 s Undo, Confirm, Done). A drawer calls `useHeldCreate()(request)` instead of awaiting its create; resolves `saved` or `undone`. Expense and income only; `registerAfterSave` is the `after_save` slot (MUT-1226). |
+| `TipNotice` / `TipSaveCardHost` | `src/hosted/moments/TipCard.tsx` | MUT-1248: the arbiter's tip, drawn from one body two ways: Home's grown notice (idle slot) and the card after a save (after_save slot, bottom inline-start, shell, after `main`). Art, title, body, Show me how, Not now, Fewer like this (+ ✕ on the card); settle height motion; never takes focus. |
+| `TipFrame` | `src/hosted/moments/TipFrame.tsx` | MUT-609: the body a tip and the invite offer share (container, settle motion, landmark, ✕, Esc, focus rules); the caller passes art, title, optional body and the actions. |
+| `InviteAccountantOffer` | `src/hosted/moments/offers/InviteAccountantOffer.tsx` | MUT-609: the `ask.invite_accountant` card/notice: title with the period, Invite (accept, then the invite drawer), Not now (later), I don't have an accountant (stop); D2 art. Drawn by `TipCard`'s hosts. |
+| `useTipAnswers` | `src/hosted/moments/useTipAnswers.ts` | MUT-1248: a tip's answers through the moments ledger; Fewer like this closes it and offers a 5 s Undo toast (`undoMoment`). |
+| `HeldCreate` | `.../SaveMoment/heldCreate.ts` | A request sent once on Confirm / timeout, never after Undo, by keepalive on `pagehide`. |
+
 ## Signup and Home (MUT-788)
 
 - `SignupChoiceStep` (`src/hosted/pages/auth/SignupChoiceStep.tsx`): the two-tile choice on `/setup`. Tiles use the generated `ChoiceBusinessIcon` / `ChoicePrivateIcon`.
@@ -2805,3 +2858,23 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/components/ReceiptAiSwitchRow.tsx` | MUT-1011: You › App switch "Read receipts with AI" with the month's count; renders nothing unless `me.receiptAi.available`. MUT-1253: turning on goes through `useReceiptAiAgreement` (the one-line consent line went to the agreement) | `<ReceiptAiSwitchRow />` in `pages/you/YouApp.tsx` |
 | `src/hosted/components/ReceiptAiOffer.tsx` | MUT-1011: the review's one-line "Fill the gaps with AI" (Read / Not now) for a receipt with a gap | `<ReceiptAiOffer profileId receipt />` in `pages/views/ReceiptReview.tsx` |
 | `src/hosted/pages/members/MemberRow.tsx` | `MemberRow` (a member or a pending invitation: role select, Remove / Revoke / Leave in place, Resend) | Firm › Members (MUT-1130) |
+| `src/hosted/pages/operator/OperatorProductNews.tsx` | MUT-1233: Operator › Product news (issue rows, preview per language, Approve and Send through `OperatorConfirm`, a `Drawer` to write); reuses `RowGroup`, `RowButton`, `RowSwitch`, `SegmentedControl`, `useOperatorRun` | route `/operator/product-news` |
+| `src/hosted/components/invoices/InvoiceSheet.tsx` | MUT-509: Income › Invoices' sheet (rows, daily-total rows, filter chips with counts, checks, action choice, J/K keys, the approve bar) on `HostedTable` | `<InvoiceSheet profileId view items dailyGroups filter onFilter onOpen receiptsLibrary writable online />` in `InvoicesPage` |
+| `src/hosted/components/invoices/InvoiceCell.tsx` | MUT-509: a sheet cell corrected in place (text button → input; Enter/blur saves with If-Match; Escape keeps) | `<InvoiceCell profileId item field="number" label>{shown}</InvoiceCell>` |
+| `src/hosted/components/invoices/InvoiceReviewDrawer.tsx` | MUT-509: one invoice beside its original in a wide drawer (fields as read, Owed/Received, matches, client, Approve/Attach and next, Discard, Move to Receipts) | `?invoice=<id>` on `InvoicesPage` |
+| `src/hosted/components/invoices/InvoicePreviewPopover.tsx` | MUT-509: `InvoicePreviewTrigger`, the original on hover (300 ms) or focus, asked for only then | the sheet's Document cell |
+| `src/hosted/components/invoices/InvoiceDropStrip.tsx`, `InvoiceUploadList.tsx` | MUT-509: drop or choose invoices; one row per file (Waiting, Uploading %, Checking, Reading, Read, Failed + Try again), folding to «N invoices added» | `InvoicesPage` with `useInvoiceFiles` |
+| `src/hosted/data/useScanAllowance.ts` | MUT-509: the scan limit and gift rules for any upload (extracted from `useReceiptFiles`) | `useReceiptFiles`, `useInvoiceFiles` |
+| `src/hosted/data/signedFile.ts` | MUT-509: `useSignedFile` — a signed URL cached until a minute before it expires | `useReceiptDownload`, `useIncomeInvoiceFile` |
+| `Drawer size="wide"`, `ReceiptPreview source="invoice"`, `ClientPicker onCreateDeferred` | MUT-509 extensions: a wide review drawer; the original of an inbox item; "Add client «name»" handed back to be created with the caller's save | the review drawer |
+
+| `src/hosted/pages/check/BooksCheck.tsx` | `BooksCheck` (the books-check report: groups, detail pane, Fix all, Undo toasts, Dismissed list, first/running/empty/error/offline/teaser states; `readOnly` and `accountant` modes), `BooksCheckParts` (`ReportGroup`, `ReportRow`, `SideCard`, `CandidateList`, `StateScene`), `BooksCheckPage` (`BooksCheckPage`, `ClientBooksCheckPage`) | Spent › Books check, Client books › Books check (MUT-1062) |
+| `src/hosted/components/BooksCheckBatchBanner.tsx` | `BooksCheckBatchBanner` («{m} matched · {n} need you», View) over `data/booksCheckBatch.ts` | Receipts (MUT-1062) |
+| `src/hosted/pages/home/BooksCheckGroup.tsx` | `BooksCheckGroup` (a count on Home's Waiting lane) | Home (MUT-1062) |
+| `src/hosted/components/SectionTabs.tsx` | `SectionTab.icon` (a mark before the label) | Expenses tabs: Books check (MUT-1062) |
+## shops/index.ts — readShopOrder (MUT-1074)
+Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
+
+- `EmailSourceMark` (src/hosted/components): email icon, words on hover/focus/tap; `interactive` = button, else labelled image for use inside links. `ForwardScene` (landing): the D4/D5 art.
+
+Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay, MUT-1307: Decathlon, Microsoft, Apple, Trezor, government payments): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.

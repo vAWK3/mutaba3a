@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shouldAsk, type ConsentRuleEntry } from '../../server/src/consent/rules';
@@ -527,7 +528,7 @@ export interface FakeApiSeed {
    * MUT-604 (MUT-601): reminders on for the open Business profile: the rhythm (null = unset, the ask is due), the previous
    * period as period-status sends it, whether an accountant is on MTB3A, and the person's reminder switches.
    */
-  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number };
+  reminders?: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous?: Record<string, unknown>; accountant?: 'none' | 'pending' | 'active'; phones?: number; tipsLevel?: 'more' | 'normal' | 'fewer' | 'off' };
   /** How many customer(i) clients (Client 1, Client 2, …). */
   clients?: number;
   /** MUT-9: names for the first clients, in order, in place of "Client 1", "Client 2" (an Arabic name, a comma, a quote). */
@@ -593,6 +594,8 @@ export interface FakeApiSeed {
    * call answers 404, as a server with RECEIPTS_LIBRARY off does, so the Receipts tab stays hidden.
    */
   receipts?: StubLibraryReceipt[];
+  /** MUT-1062: the books check, with what a check finds (qa/support/booksCheckStub.ts). */
+  booksCheck?: BooksCheckSeed;
   /** MUT-260: vendors already saved on the profile (as earlier expenses would have), with their last category. */
   vendors?: { name: string; categoryId?: string; currency?: string; vat?: VendorVatStub }[];
   /**
@@ -636,6 +639,28 @@ export interface FakeApiSeed {
    * guide Show me how opens (null = none).
    */
   featurePrompt?: { guideId: string | null };
+  /**
+   * MUT-1226 (ADR-443): the moments arbiter is on (`/v1/me` features names `moments`). GET /v1/me/moments/next answers as the
+   * server's arbiter does in miniature: the due ask of highest class, skipping `exclude`, anything answered, and anything
+   * but the app's own entry: consent.usage_analytics (the usage consent unanswered), ask.daily_checkin (named as a candidate
+   * while `dailyCheckin.offerDue`), then tip.scan (the `featurePrompt` rule). Phone and portal read the same state, so an
+   * answer on one is none on the other. POST /v1/me/moments/events keeps the rows (`momentEvents`) and applies an answer to
+   * the ask, once.
+   */
+  moments?: boolean;
+  /**
+   * MUT-1248: which slot the scan tip is due in (default both). `after_save` leaves Home idle quiet, so a spec can save an
+   * expense and see the card. Tips Off (the seeded reminders' `tipsLevel`) and a tip answered `fewer_like_this` (until its
+   * `undo`) make the tip not due, as the server's arbiter does.
+   */
+  tipSlot?: 'after_save' | 'idle' | 'both';
+  /**
+   * MUT-609: the invite-your-accountant offer (`ask.invite_accountant`) is due on the profile the page names (`profileId` on
+   * GET /v1/me/moments/next), in `slot` (default idle), as the server's eligibility says for an owned Business profile with
+   * 20 entries at a period end (that rule is route-tested, not re-run here). An answer ends it as ADR-383 does: later and
+   * ignored hide it, stop and accept end it; period-status reports the last answer (needs `reminders` for the route).
+   */
+  inviteOffer?: { slot?: 'after_save' | 'idle' | 'both' };
   getStarted?: { steps: Array<'invoicing' | 'tax_authority' | 'scan' | 'accountant' | 'claude'>; done?: string[]; dismissed?: boolean };
   /** MUT-740: a document has been issued, so the issuer's country is locked (the setup status says `countryLocked`). */
   countryLocked?: boolean;
@@ -1047,6 +1072,8 @@ export class FakeApi {
   private readonly verdicts: Record<string, Verdict | { refuse: 402 | 500 }>;
   /** MUT-333: set while the account is closing; then only Me, Keep my account and sign-out answer (403 ACCOUNT_CLOSING). */
   closure: { requestedAt: string; deleteAfter: string } | null;
+  /** MUT-1062: the books check (BOOKS_CHECK on); absent = off, /v1/me carries no `booksCheck` and every /v1/books-check call answers 404. */
+  readonly booksCheck: BooksCheckStub | null;
   /** MUT-260: the receipts library; null = off (404). */
   readonly libraryReceipts: StubLibraryReceipt[] | null;
   /** MUT-561: accountants per profile; null = accountant access off on this server. */
@@ -1066,12 +1093,17 @@ export class FakeApi {
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
   private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string } | null; aiRead: Record<string, unknown> } | null;
-  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean } } | null;
+  private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean; tipsLevel: 'more' | 'normal' | 'fewer' | 'off' } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
-  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; monthlySummary: boolean } | null;
+  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null } | null;
+  private readonly momentsOn: boolean;
+  private readonly tipSlot: 'after_save' | 'idle' | 'both';
+  /** MUT-609: the invite offer's slot and the answer it was given (null = still due). */
+  private readonly inviteOffer: { slot: 'after_save' | 'idle' | 'both'; answer: string | null } | null;
+  private readonly momentsAnswered = new Set<string>();
   /** MUT-740: the setup status's `countryLocked`. */
   private readonly countryLocked: boolean;
   private readonly externalReading: NonNullable<FakeApiSeed['externalReading']>;
@@ -1089,6 +1121,7 @@ export class FakeApi {
   private readonly billsFake: FakeBills;
 
   constructor(seed: FakeApiSeed) {
+    this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.vatPeriod = seed.vatPeriod ? { ...seed.vatPeriod } : null;
     this.reports = { ...(seed.reports ?? {}) };
     this.verdicts = { ...(seed.verdicts ?? {}) };
@@ -1157,11 +1190,14 @@ export class FakeApi {
     this.receiptAi = seed.receiptAi
       ? { on: seed.receiptAi.on ?? false, offer: seed.receiptAi.offer ?? true, agreed: seed.receiptAi.agreed ?? seed.receiptAi.on ?? false, cap: seed.receiptAi.cap ? { level: 'ok', resetsOn: '2027-01-01', ...seed.receiptAi.cap } : null, aiRead: seed.receiptAi.aiRead ?? {} }
       : null;
-    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true } } : null;
+    this.reminders = seed.reminders ? { rhythm: seed.reminders.rhythm, previous: seed.reminders.previous ?? null, accountant: seed.reminders.accountant ?? 'active', askAnswered: false, prefs: { kinds: { period: true, receipts: true, bankTexts: true, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: seed.reminders.tipsLevel !== 'off', tipsLevel: seed.reminders.tipsLevel ?? 'normal' } } : null;
     this.checkin = seed.dailyCheckin ? { email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], phones: 0, offerDue: false, enabled: true, timesShown: 0, ...seed.dailyCheckin } : null;
-    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, monthlySummary: true, ...seed.mailPrefs } : null;
+    this.mailPrefs = seed.mailPrefs ? { accountantNotices: true, periodNotices: true, dailyCheckin: true, productNews: true, monthlySummary: true, ...seed.mailPrefs } : null;
     this.getStarted = seed.getStarted ? { steps: seed.getStarted.steps, done: new Set(seed.getStarted.done ?? []), dismissed: seed.getStarted.dismissed ?? false } : null;
     this.featurePrompt = seed.featurePrompt ? { guideId: seed.featurePrompt.guideId, answer: null } : null;
+    this.momentsOn = seed.moments ?? false;
+    this.tipSlot = seed.tipSlot ?? 'both';
+    this.inviteOffer = seed.inviteOffer ? { slot: seed.inviteOffer.slot ?? 'idle', answer: null } : null;
     this.countryLocked = seed.countryLocked ?? false;
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
@@ -1294,13 +1330,14 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : [])] },
+      user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : [])] },
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
       billingStanding: this.billingStanding,
       consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
+      ...(this.booksCheck ? { booksCheck: { access: this.booksCheck.access } } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
@@ -1371,6 +1408,56 @@ export class FakeApi {
       if (!joins) return notFound();
       if (!this.profiles.some((p) => p.stub.id === joins.id)) this.profiles.push({ stub: joins, defaultCurrency: 'ILS', version: 1 });
       return id === 'accept' ? json({ profileId: joins.id, profileName: joins.name }) : json({ email: 'reem@studio.ps', status: 'ACTIVE', profileId: joins.id, profileName: joins.name }, 201);
+    }
+    return notFound();
+  }
+
+  /** MUT-1226: every row POST /v1/me/moments/events took, in order (the ledger the phone and the portal share). */
+  readonly momentEvents: Array<Record<string, unknown>> = [];
+
+  /** MUT-1226: the arbiter in miniature (see `moments` in the seed). */
+  private momentsAnswer(method: string, sub: string | undefined, query: URLSearchParams, body: unknown) {
+    if (sub === 'events' && method === 'POST') {
+      const events = ((body ?? {}) as { events?: Array<Record<string, unknown>> }).events ?? [];
+      for (const event of events) {
+        this.momentEvents.push(event);
+        if (event.kind !== 'answered') continue;
+        if (event.answer === 'undo') {
+          // MUT-1248: Fewer like this taken back: the moment is due again.
+          this.momentsAnswered.delete(String(event.momentId));
+          if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = null;
+          continue;
+        }
+        this.momentsAnswered.add(String(event.momentId));
+        if (event.momentId === 'ask.invite_accountant' && this.inviteOffer) this.inviteOffer.answer = String(event.answer);
+        if (event.momentId === 'tip.scan' && this.featurePrompt) this.featurePrompt.answer = String(event.answer);
+        if (event.momentId === 'ask.daily_checkin' && this.checkin) {
+          this.checkin.timesShown += 1;
+          this.checkin.offerDue = false;
+        }
+      }
+      return json({ accepted: events.length, duplicates: 0 });
+    }
+    if (sub === 'next' && method === 'GET') {
+      const exclude = new Set((query.get('exclude') ?? '').split(','));
+      const named = new Set((query.get('candidates') ?? '').split(','));
+      const consentDue = shouldAsk(USAGE_CONSENT_ENTRY, this.usageAnswer);
+      const checkinDue = named.has('ask.daily_checkin') && this.checkin?.offerDue === true;
+      const tipsLevel = this.reminders?.prefs.tipsLevel ?? 'normal';
+      const slotOk = this.tipSlot === 'both' || this.tipSlot === query.get('slot');
+      const tipDue = tipsLevel !== 'off' && slotOk && this.featurePrompt !== null && this.featurePrompt.answer === null && this.expenses.filter((x) => !(x as { receipts?: unknown[] }).receipts?.length).length >= 5;
+      const inviteProfile = query.get('profileId');
+      const inviteDue = this.inviteOffer !== null && this.inviteOffer.answer === null && tipsLevel !== 'off' && inviteProfile !== null && (this.inviteOffer.slot === 'both' || this.inviteOffer.slot === query.get('slot'));
+      const ordered: Array<{ id: string; due: boolean; class: string; source: Record<string, unknown>; payload: Record<string, unknown> }> = [
+        { id: 'consent.usage_analytics', due: consentDue, class: 'consent', source: { kind: 'consent', consentId: 'usage_analytics' }, payload: {} },
+        { id: 'ask.daily_checkin', due: checkinDue, class: 'service', source: { kind: 'prompt', key: 'dailyCheckin', scope: 'user' }, payload: {} },
+        { id: 'tip.scan', due: tipDue, class: 'discovery', source: { kind: 'prompt', key: 'feature.scan', scope: 'user' }, payload: { guideId: this.featurePrompt?.guideId ?? null } },
+        { id: 'ask.invite_accountant', due: inviteDue, class: 'discovery', source: { kind: 'prompt', key: 'inviteAccountant', scope: 'profile' }, payload: { profileId: inviteProfile } },
+      ];
+      const entryIsApp = (query.get('entry') ?? 'app') === 'app';
+      const pick = entryIsApp ? ordered.find((m) => m.due && !exclude.has(m.id) && !this.momentsAnswered.has(m.id)) : undefined;
+      const moment = pick ? { id: pick.id, class: pick.class, interrupting: true, source: pick.source, payload: pick.payload } : null;
+      return json({ moment, allowance: { inApp: 1, push: 1, validUntil: '2099-01-01T00:00:00.000Z' }, tipsLevel, holdout: false, engine: true, off: [] });
     }
     return notFound();
   }
@@ -1753,6 +1840,8 @@ export class FakeApi {
       }
       return json({ push: false, email: c.email, time: c.time, days: c.days, timezone: 'Asia/Jerusalem', enabled: c.enabled, phones: c.phones, offerDue: c.offerDue });
     }
+    // MUT-1226: the moments arbiter (next, events).
+    if (this.momentsOn && resource === 'me' && id === 'moments') return this.momentsAnswer(method, sub, query, e.body);
     // MUT-611: the one feature prompt and its answer.
     if (resource === 'me' && id === 'prompts' && this.featurePrompt) {
       if (method === 'GET' && sub === 'next') {
@@ -1783,8 +1872,10 @@ export class FakeApi {
     if (!this.reminders && resource === 'me' && id === 'reminders' && !sub) return notFound();
     if (this.reminders && resource === 'me' && id === 'reminders' && !sub) {
       if (method === 'PUT') {
-        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean };
-        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: patch.tips ?? this.reminders.prefs.tips };
+        const patch = (e.body ?? {}) as { kinds?: Record<string, boolean>; tips?: boolean; tipsLevel?: 'more' | 'normal' | 'fewer' | 'off' };
+        // MUT-1248: tipsLevel wins; an old app's `tips` boolean is on = Normal (unless a level is set), off = Off.
+        const tipsLevel = patch.tipsLevel ?? (patch.tips === undefined ? this.reminders.prefs.tipsLevel : patch.tips ? (this.reminders.prefs.tipsLevel === 'off' ? 'normal' : this.reminders.prefs.tipsLevel) : 'off');
+        this.reminders.prefs = { ...this.reminders.prefs, kinds: { ...this.reminders.prefs.kinds, ...patch.kinds }, tips: tipsLevel !== 'off', tipsLevel };
       }
       return json(this.reminders.prefs);
     }
@@ -1801,7 +1892,7 @@ export class FakeApi {
     }
     // MUT-615: a reminder mail's mail-off page (restored).
     if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
-      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
       if (change.token === 'dead.token') return notFound();
       this.mailPrefs[change.category] = change.on;
       return json({ category: change.category, on: change.on });
@@ -1961,6 +2052,7 @@ export class FakeApi {
     if (resource === 'fx-rates' && method === 'GET') return this.fxRates === 'unavailable' ? json({ error: { code: 'FX_RATES_UNAVAILABLE', message: 'No rates' } }, 503) : json(this.fxRates);
     if (resource === 'conversions') return this.conversionAnswer(e, id);
     if (resource === 'receipts') return this.libraryAnswer(e, id, sub);
+    if (resource === 'books-check') return (this.booksCheck && this.booksCheck.answer(e)) ?? notFound();
     return undefined;
   }
 
@@ -2112,7 +2204,8 @@ export class FakeApi {
     }
     if (e.method === 'GET' && id === 'counts') return json({ toReview: ready.filter((r) => r.filingStatus === 'TO_REVIEW').length, filed: ready.filter((r) => r.filingStatus === 'FILED').length });
     if (e.method === 'POST' && id === 'uploads') {
-      const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number };
+      const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number; batchId?: string };
+      this.booksCheck?.noteUpload(b.batchId);
       const made = libraryReceipt(0, { id: this.nextId(0xb), filename: b.filename, mimeType: b.mimeType, sizeBytes: b.sizeBytes, status: 'PENDING_UPLOAD', receivedOn: this.today, completedAt: null });
       library.unshift(made);
       return json({ receipt: made, upload: { url: `${STORAGE}/upload/${made.id}`, method: 'PUT', headers: { 'Content-Type': b.mimeType }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);
@@ -2250,11 +2343,11 @@ export class FakeApi {
       return json({ on: state.monthlySummary });
     }
     if (method === 'PUT') {
-      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin'; on: boolean };
+      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
       state[change.category] = change.on;
       return json({ category: change.category, on: change.on });
     }
-    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin } });
+    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin }, productNews: { on: state.productNews } });
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
@@ -2269,7 +2362,7 @@ export class FakeApi {
       counts: { unsorted: 0, receiptsToReview: 0, overdueClients: 0 },
       countsAsOf: new Date().toISOString(),
       accountant: { state: state.accountant },
-      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: true } },
+      prompts: { rhythm: { timesShown: 0, hiddenUntil: null, lastAnswer: null, stoppedAt: null, due: unset && !state.askAnswered }, inviteAccountant: { timesShown: 0, hiddenUntil: null, lastAnswer: this.inviteOffer?.answer ?? null, stoppedAt: this.inviteOffer?.answer === 'stop' || this.inviteOffer?.answer === 'accept' ? '2026-11-27T09:00:00.000Z' : null, due: this.inviteOffer ? this.inviteOffer.answer === null : true } },
       schedulesReminders: true,
       reminderDefaults: { slot: 'morning', caps: { perDay: 1, perWeek: 2 }, flags: { reminders: true, dailyCheckin: true } },
     };
