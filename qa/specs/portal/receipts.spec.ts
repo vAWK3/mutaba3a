@@ -995,7 +995,7 @@ test('In Arabic at phone width the chips scroll in their row and the sheet picks
 
   await step('AC1: the chip opens a sheet from the bottom; Last month then Done filters with a Levantine month name', async () => {
     await page.getByRole('button', { name: 'تاريخ الفاتورة', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: 'تاريخ الفاتورة' });
+    const sheet = page.getByRole('group', { name: 'تاريخ الفاتورة', exact: true });
     await expect(sheet).toBeVisible();
     const box = await sheet.boundingBox();
     expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(PHONE.height);

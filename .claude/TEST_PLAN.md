@@ -5901,3 +5901,13 @@ Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): 
 - MUT-1314: `routes-documents-due.test.ts` (with "We issue invoices in another system" on, documents due, its count, Issue all and the client statement never call `store.issuing.dueInputs` (spy); the not-for-invoice view still does), `routes-settle-and-issue.test.ts` (settle and issue answers not_due with no due-input read). T22–T26, T28, T30 unchanged and green.
 - MUT-1299: no unit test (QA launcher env); `qa/support/selfservice-live.mjs` and `billing-live.mjs` start their API with `?connection_limit=${QA_DB_POOL_SIZE:-5}`.
 - MUT-1300: `@portal-selfservice.operator.product-news-approve-send` expects the Levantine name of the month it wrote (`newsMonthNameAr(month)` in `qa/support/selfService.ts`), so it passes whatever month `newsMonth()` draws.
+
+## MUT-1334 — Receipts page date filters, sort and layout by width (2026-12-06)
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `src/hosted/lib/__tests__/receiptDatePresets.test.ts` | presets across year edges and a leap February, bi-monthly and yearly VAT, which presets are offered, range labels (Levantine Arabic) |
+| Unit | `src/hosted/data/__tests__/receiptFilters.test.ts` | the URL model (junk dropped, inverted range swaps, preset wins, round trip) and its mapping to the server's params, filter kinds, Clear filters |
+| Component | `src/hosted/components/__tests__/ReceiptFilters.test.tsx` | chips and their menus (ranges, No date yet only on Invoice date, VAT hidden on a monthly rhythm, remove, custom range), count line plurals (en, ar), the table (one sortable header with `aria-sort`, 24-hour time, vendor, amount, status, header toggles, row opens) |
+| Release-QA (portal) | `qa/specs/portal/receipts.spec.ts` | the seven `@portal.receipts.*` flows above; every receipts, email-receipts and books-check flow re-run on the new layout |
+

@@ -8,6 +8,7 @@ import { ReceiptCountLine, ReceiptFilterBar } from '../ReceiptFilterBar';
 import { ReceiptsTable } from '../ReceiptsTable';
 
 vi.mock('../ReceiptCard', () => ({ ImageThumb: () => <span data-testid="thumb" /> }));
+vi.mock('@tanstack/react-router', () => ({ Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode } & Record<string, unknown>) => <a href={to} {...rest}>{children}</a> }));
 
 /** MUT-1334: the chips, the count line and the wide list. */
 afterEach(() => localStorage.clear());
@@ -94,27 +95,28 @@ const item = (over: Partial<ReceiptListItem> & { id: string }): ReceiptListItem 
   ({ filename: 'IMG_1.jpg', mimeType: 'image/jpeg', sizeBytes: 1, status: 'READY', filingStatus: 'TO_REVIEW', receivedOn: '2026-10-24', createdAt: '2026-10-24T18:05:00Z', invoiceOn: null, expense: null, suggested: null, source: 'upload', reading: null, ...over }) as ReceiptListItem;
 
 describe('ReceiptsTable', () => {
+  const pathOf = (i: ReceiptListItem) => `/receipts/${i.id}`;
   const rows = [
-    item({ id: 'a', invoiceOn: '2026-09-14', filingStatus: 'FILED', expense: { vendor: 'Spinneys', title: null, amount: '212.00', currency: 'ILS', occurredOn: '2026-09-14', categoryId: null } as never }),
+    item({ id: 'a', filename: 'spinneys.jpg', invoiceOn: '2026-09-14', filingStatus: 'FILED', expense: { vendor: 'Spinneys', title: null, amount: '212.00', currency: 'ILS', occurredOn: '2026-09-14', categoryId: null } as never }),
     item({ id: 'b', filename: 'scan-77.pdf', mimeType: 'application/pdf', source: 'email' }),
   ];
 
   it('is a table with the invoice date header as its only sortable column, vendor or file name, amount in its currency, status', () => {
-    inLanguage('en', <ReceiptsTable profileId="p" items={rows} sort="invoice_desc" onSort={vi.fn()} onOpen={vi.fn()} />);
+    inLanguage('en', <ReceiptsTable profileId="p" items={rows} sort="invoice_desc" onSort={vi.fn()} onOpen={vi.fn()} pathOf={pathOf} />);
     const headers = screen.getAllByRole('columnheader');
     expect(headers.filter((h) => h.getAttribute('aria-sort') !== null).map((h) => [h.textContent?.replace('↓', '').trim(), h.getAttribute('aria-sort')])).toEqual([['Invoice date', 'descending']]);
     expect(headers.map((h) => h.getAttribute('aria-sort') ?? 'x').filter((v) => v === 'ascending')).toHaveLength(0);
-    const filed = screen.getByRole('row', { name: /Spinneys/ });
+    const filed = screen.getByRole('row', { name: /Open spinneys\.jpg/ });
     expect(within(filed).getByText('Spinneys')).toBeInTheDocument();
     expect(filed).toHaveTextContent('212');
     expect(filed).toHaveTextContent('Filed');
-    const undated = screen.getByRole('row', { name: /scan-77.pdf/ });
+    const undated = screen.getByRole('row', { name: /Open scan-77\.pdf/ });
     expect(undated).toHaveTextContent('—');
     expect(undated).toHaveTextContent('PDF');
   });
 
   it('shows the added time on a 24-hour clock', () => {
-    inLanguage('en', <ReceiptsTable profileId="p" items={[item({ id: 'c', createdAt: '2026-10-24T18:05:00' })]} sort={undefined} onSort={vi.fn()} onOpen={vi.fn()} />);
+    inLanguage('en', <ReceiptsTable profileId="p" items={[item({ id: 'c', createdAt: '2026-10-24T18:05:00' })]} sort={undefined} onSort={vi.fn()} onOpen={vi.fn()} pathOf={pathOf} />);
     expect(screen.getByRole('row', { name: /IMG_1/ })).toHaveTextContent(/18:05/);
     expect(screen.getByRole('row', { name: /IMG_1/ })).not.toHaveTextContent(/PM/);
   });
@@ -122,18 +124,18 @@ describe('ReceiptsTable', () => {
   it('the invoice date header toggles newest and oldest; a row opens its receipt', async () => {
     const onSort = vi.fn();
     const onOpen = vi.fn();
-    const { rerender } = inLanguage('en', <ReceiptsTable profileId="p" items={rows} sort={undefined} onSort={onSort} onOpen={onOpen} />);
+    const { rerender } = inLanguage('en', <ReceiptsTable profileId="p" items={rows} sort={undefined} onSort={onSort} onOpen={onOpen} pathOf={pathOf} />);
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /Invoice date/ }));
     expect(onSort).toHaveBeenLastCalledWith('invoice_desc');
     rerender(
       <HostedLanguageProvider>
-        <ReceiptsTable profileId="p" items={rows} sort="invoice_desc" onSort={onSort} onOpen={onOpen} />
+        <ReceiptsTable profileId="p" items={rows} sort="invoice_desc" onSort={onSort} onOpen={onOpen} pathOf={pathOf} />
       </HostedLanguageProvider>,
     );
     await user.click(screen.getByRole('button', { name: /Invoice date/ }));
     expect(onSort).toHaveBeenLastCalledWith('invoice_asc');
-    await user.click(screen.getByText('Spinneys'));
+    await user.click(screen.getAllByText('Filed')[0]!);
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
   });
 });

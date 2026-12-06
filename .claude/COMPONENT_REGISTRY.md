@@ -2896,3 +2896,9 @@ Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, e
 | `src/hosted/pages/home/InvoicesToReviewGroup.tsx` | `InvoicesToReviewGroup({ profileId, count })`: Home's «Invoices to review · N» on `HomeGroup`, See all → `/owed/invoices`, no amounts | `HomeTodo` (in To issue's place) |
 | `src/hosted/data/incomeInvoiceQueries.ts` | `useInboxWhileElsewhere(profile \| null)`: the inbox state asked only while the switch is on (no extra counts call otherwise) | `HostedShell` (incomeFirst), `HomeTodo` |
 | `src/hosted/shell/destinations.ts` | `destinationPath(id, destination, { incomeFirst })`: Income → `/owed/invoices` | `HostedShell` |
+
+| `components/ReceiptDateChip.tsx` (MUT-1334) | `ReceiptDateChip`: one date filter as a chip with its remove button; a popover from the chip (>= 1024 px) or a bottom sheet; presets with real ranges, custom From/To (`DateInput`), No date yet (kind `inv`). Panel is a group of menu items, never `role="dialog"` | `ReceiptFilterBar` |
+| `components/ReceiptFilterBar.tsx` (MUT-1334) | `ReceiptFilterBar` (the two chips and, below 1024 px, a Sort menu on `MoreActionsMenu`), `ReceiptCountLine` ("N receipts", Clear filters, a `trailing` slot for MUT-1333's Download these N) | `ReceiptsGallery` |
+| `components/ReceiptsTable.tsx` (MUT-1334) | `ReceiptsTable`: the wide receipts list on `HostedTable` (sortable Invoice date header with `aria-sort`, vendor link, amount in its own currency, status, row ⋯) | `ReceiptsGallery` |
+| `data/receiptFilters.ts`, `lib/receiptDatePresets.ts` (MUT-1334) | the URL model's helpers (`receiptListFilters`, `withInvoice`, `withAdded`, `withoutFilters`, `filterKinds`) and the presets (`resolvePreset`, `rangeOf`, `rangeLabel`); `HostedTable` gained `Column.ariaSort`, node headers and `rowAttrs` | the Receipts page |
+

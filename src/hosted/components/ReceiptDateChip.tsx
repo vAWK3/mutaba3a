@@ -52,7 +52,7 @@ export function ReceiptDateChip({ kind, label, value, today, vat, onChange }: Re
   const checked = (preset: ReceiptDatePreset) => Boolean(value && value !== 'none' && value.preset === preset);
   return (
     <span className={`hp-datechip ${active ? 'hp-datechip-on' : ''}`} data-filter={kind}>
-      <button ref={buttonRef} type="button" className="hp-datechip-button press" aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
+      <button ref={buttonRef} type="button" className="hp-datechip-button press" aria-haspopup="true" aria-expanded={open} onClick={toggle}>
         {shown ? t('hosted.receipts.library.filter.value', { label, value: shown }) : label}
       </button>
       {active && (
@@ -61,7 +61,7 @@ export function ReceiptDateChip({ kind, label, value, today, vat, onChange }: Re
         </button>
       )}
       {open && (
-        <div ref={panelRef} role="dialog" aria-label={label} className={`hp-datechip-panel ${wide ? 'hp-datechip-popover' : 'hp-datechip-sheet'}`}>
+        <div ref={panelRef} role="group" aria-label={label} className={`hp-datechip-panel ${wide ? 'hp-datechip-popover' : 'hp-datechip-sheet'}`}>
           <div role="menu" aria-label={label} className="hp-datechip-options">
             <button type="button" role="menuitemradio" aria-checked={!active} className="hp-datechip-option press" onClick={() => choose(null)}>
               {t('hosted.receipts.library.preset.any')}
