@@ -50,7 +50,12 @@ export function destinationOf(pathname: string): Destination | null {
   return Object.hasOwn(DESTINATION_OF_SEGMENT, section) ? DESTINATION_OF_SEGMENT[section] : null;
 }
 
-export function destinationPath(profileId: string, destination: Destination): string {
+/** MUT-1296 (Q8): where Income opens while the profile issues its invoices elsewhere and the inbox serves it. */
+const INCOME_FIRST_PATH = '/owed/invoices';
+
+/** `incomeFirst` (MUT-1296): Income opens on its Invoices tab; `/owed` stays its Owed tab and both light Income. */
+export function destinationPath(profileId: string, destination: Destination, options: { incomeFirst?: boolean } = {}): string {
+  if (destination === 'income' && options.incomeFirst) return `/p/${profileId}${INCOME_FIRST_PATH}`;
   const entry = DESTINATIONS.find((d) => d.key === destination);
   return `/p/${profileId}${entry?.path ?? ''}`;
 }

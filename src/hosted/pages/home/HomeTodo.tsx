@@ -17,6 +17,8 @@ import { OverdueGroup } from './OverdueGroup';
 import { ReceiptDropZone } from './ReceiptDropZone';
 import { ToReviewGroup } from './ToReviewGroup';
 import { ToIssueGroup } from './ToIssueGroup';
+import { InvoicesToReviewGroup } from './InvoicesToReviewGroup';
+import { useInboxWhileElsewhere } from '../../data/incomeInvoiceQueries';
 import { NeedsReceiptGroup, StatementToReviewGroup } from './StatementGroups';
 import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useDocumentsDueCount } from '../../data/documentsDueQueries';
@@ -115,6 +117,9 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   // MUT-1296: and never asked while the profile issues its invoices in another system.
   const toIssueCount = useDocumentsDueCount(profile.id, useInvoicingWorthAsking(profile) && !issuesElsewhere(profile));
   const toIssue = toIssueCount.data ?? 0;
+  // MUT-1296 (Q7): in To issue's place while on, the inbox's invoices to review, where the inbox serves the profile.
+  const elsewhereInbox = useInboxWhileElsewhere(profile);
+  const invoicesToReview = elsewhereInbox.availability === 'on' ? (elsewhereInbox.toReview ?? 0) : 0;
   // MUT-783: the client's VAT period; never read on this device (no accountant there), and nothing while the switch is off.
   const vat = useCurrentVatPeriod(profile.id, !local).data ?? null;
   // MUT-604 (MUT-601): the owner's period card and rhythm question, where the server has reminders on for a Business profile.
@@ -143,7 +148,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   let body;
   if (summary.isError) body = <Unreachable onRetry={() => void summary.refetch()} />;
   else if (summary.isPending || availability === 'checking') body = <Skeleton rows={2} />;
-  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown && booksCheckCount === 0) body = <CalmLine />;
+  else if (reviewing === 0 && overdue === 0 && toIssue === 0 && !vatShown && !billsShown && periodCard === null && !rhythmAsk && toApprove === 0 && !notClosed && !statementsShown && booksCheckCount === 0 && invoicesToReview === 0) body = <CalmLine />;
   else
     body = (
       <>
@@ -156,6 +161,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
         {overdue > 0 && summary.data && <OverdueGroup profileId={profile.id} count={overdue} clients={overdueClients(summary.data, OVERDUE_SHOWN)} names={names.data} />}
         {billsShown && <BillsDueGroup profileId={profile.id} bills={billsDue} today={today} />}
         {toIssue > 0 && <ToIssueGroup profileId={profile.id} count={toIssue} names={names.data} />}
+        {invoicesToReview > 0 && <InvoicesToReviewGroup profileId={profile.id} count={invoicesToReview} />}
         {vatShown && vat && <VatPeriodGroup profileId={profile.id} period={vat} />}
         {periodCard && status && <PeriodCard profileId={profile.id} view={periodCard} accountant={status.accountant.state} firm={profile.managedInMalafat === true} />}
         {rhythmAsk && <RhythmCard profileId={profile.id} />}

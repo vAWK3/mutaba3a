@@ -245,6 +245,38 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
     expect(await screen.findByRole('region', { name: 'To issue' })).toBeInTheDocument();
   });
 
+  describe('P6 (Q7): the inbox in To issue’s place', () => {
+    const withInbox = (p: typeof OWN) => ((m) => ({ ...m, user: { ...m.user, features: [...m.user.features, 'invoice_inbox'] } }))(meWith(p));
+
+    it('on + the inbox with 3 to review: «Invoices to review · 3» linking to Income › Invoices', async () => {
+      portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(ELSEWHERE)), ...HOME, 'GET /v1/income-invoices/counts': () => ok({ toReview: 3, reading: 0 }) });
+      const group = await screen.findByRole('region', { name: 'Invoices to review' });
+      expect(within(group).getByText('3 invoices to review')).toBeInTheDocument();
+      expect(within(group).getByRole('link', { name: 'All invoices' })).toHaveAttribute('href', `/p/${ORG_A}/owed/invoices`);
+      expect(screen.queryByRole('region', { name: 'To issue' })).toBeNull();
+    });
+
+    it('on + the inbox off (404): no group', async () => {
+      const { api } = portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(ELSEWHERE)), ...HOME, 'GET /v1/income-invoices/counts': () => fail(404, 'NOT_FOUND') });
+      expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
+      expect(api.count('GET /v1/income-invoices/counts')).toBeGreaterThan(0);
+      expect(screen.queryByRole('region', { name: 'Invoices to review' })).toBeNull();
+    });
+
+    it('on + nothing to review: no group', async () => {
+      portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(ELSEWHERE)), ...HOME, 'GET /v1/income-invoices/counts': () => ok({ toReview: 0, reading: 0 }) });
+      expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Invoices to review' })).toBeNull();
+    });
+
+    it('off: Home never asks the inbox counts (To issue stays)', async () => {
+      const { api } = portal(`/p/${ORG_A}`, { 'GET /v1/me': () => ok(withInbox(OWN)), ...HOME, 'GET /v1/income-invoices/counts': () => ok({ toReview: 3, reading: 0 }) });
+      expect(await screen.findByRole('region', { name: 'To issue' })).toBeInTheDocument();
+      expect(api.count('GET /v1/income-invoices/counts')).toBe(0);
+      expect(screen.queryByRole('region', { name: 'Invoices to review' })).toBeNull();
+    });
+  });
+
   it('P8: Documents › To issue sends a bookmark to Issued, and Documents has no To issue tab', async () => {
     const { router } = portal(TO_ISSUE, { 'GET /v1/me': () => ok(meWith(ELSEWHERE)), 'GET /v1/issued-documents': () => ok({ items: [], nextCursor: null }) });
     await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/documents/issued`));

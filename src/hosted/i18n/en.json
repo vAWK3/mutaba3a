@@ -6454,7 +6454,11 @@
       },
       "home": {
         "title": "Invoices to review",
-        "seeAll": "All invoices"
+        "seeAll": "All invoices",
+        "count": {
+          "one": "{count} invoice to review",
+          "other": "{count} invoices to review"
+        }
       }
     }
   }
