@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, setIssuesElsewhere, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
@@ -282,6 +282,21 @@ describe('MUT-1296: the profile issues its invoices in another system', () => {
     const body = { docType: 'TAX_INVOICE', documentDate: '2026-11-05', currency: 'ILS', language: 'he', customerId: w.rami.id, fromEntry: { kind: 'owed', id: a.id }, pricesIncludeVat: true, lines: [{ description: 'עבודה', kind: 'SERVICE', quantity: '1', unitPrice: '3400.00' }] };
     const issued = await h.app.request('/v1/issued-documents', json(body, { ...w.on, ...idem() }));
     expect(issued.status, await issued.clone().text()).toBe(201);
+  });
+
+  it('MUT-1314: while on, documents due, its count, Issue all and the statement make no due-input queries', async () => {
+    const h = accountantHarness();
+    const { w, a } = await busy(h);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    const spy = vi.spyOn(h.store.issuing, 'dueInputs');
+    expect(await due(h, w)).toEqual({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
+    expect(await count(h, w)).toBe(0);
+    expect((await read(await issueAll(h, w, w.rami.id, [{ kind: 'owed', id: a.id }]))).results).toMatchObject([{ status: 'refused', reason: 'NOT_DUE' }]);
+    expect((await h.app.request(`/v1/customers/${w.rami.id}/statement?currency=ILS`, { headers: w.on })).status).toBe(200);
+    expect(spy).not.toHaveBeenCalled();
+    // The not-for-invoice view still reads the rows (T25).
+    await due(h, w, '?view=not-for-invoice');
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('T30: the client statement shows no due tags while on; issued document tags stay', async () => {

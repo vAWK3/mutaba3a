@@ -6,8 +6,8 @@ import { ApiError } from '../errors.js';
 import type { PlanLimitDetails } from '../billing/plan-limit.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { documentsDue, olderThan, type DocumentsDueInput, type DueItem } from '../issuing/documents-due.js';
-import { issuerPackOf } from '../issuing/issuer-pack.js';
+import { olderThan, type DocumentsDueInput, type DueItem } from '../issuing/documents-due.js';
+import { documentsDueOf, issuerPackOf } from '../issuing/issuer-pack.js';
 import { DEFAULT_LINE_DESCRIPTION, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
 import { formatMoney, type Currency } from '../money.js';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -157,8 +157,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     async (c) => {
       const organization = await issuingProfile(c, false);
       const q = c.req.valid('query');
-      const inputs = await store.issuing.dueInputs(organization.id);
-      const all: ViewItem[] = q.view === 'not-for-invoice' ? notForInvoiceItems(inputs) : documentsDue(inputs, await issuerPackOf(store, organization.id));
+      const all: ViewItem[] = q.view === 'not-for-invoice' ? notForInvoiceItems(await store.issuing.dueInputs(organization.id)) : await documentsDueOf(store, organization);
       const items = olderThan(all, q.olderThanMonths, todayFor(organization, c.get('now')()));
       return c.json({ view: q.view, groups: grouped(items), counts: countsOf(items) }, 200);
     },
@@ -177,7 +176,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
     }),
     async (c) => {
       const organization = await issuingProfile(c, false);
-      return c.json({ total: documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).length }, 200);
+      return c.json({ total: (await documentsDueOf(store, organization)).length }, 200);
     },
   );
 
@@ -198,7 +197,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const body = c.req.valid('json');
       const batchKey = c.req.valid('header')['idempotency-key'];
       const today = todayFor(organization, c.get('now')());
-      const due = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id));
+      const due = (await documentsDueOf(store, organization));
       const results = [];
       // MUT-731 (ADR-284, eng review #15): the plan's monthly documents ran out partway; the rest are refused, not tried.
       let limit: PlanLimitDetails | null = null;
@@ -305,7 +304,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
         const document = await store.issuing.getById(organization.id, existing.id);
         if (document) return done('issued', null, document);
       }
-      const item = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).find((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
+      const item = (await documentsDueOf(store, organization)).find((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
       if (!item) return done('not_due', 'NOT_DUE', null);
       if (!item.issuable) return done('failed', item.reason ?? 'NOT_ISSUABLE', null);
       try {
@@ -348,7 +347,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
    */
   async function issueShares(c: Context<AppEnv>, organization: Organization, paymentId: string, receivableIds: readonly string[], key: string, whole: boolean) {
     const today = todayFor(organization, c.get('now')());
-    const due = documentsDue(await store.issuing.dueInputs(organization.id), await issuerPackOf(store, organization.id)).filter((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
+    const due = (await documentsDueOf(store, organization)).filter((d) => d.entry.kind === 'payment' && d.entry.id === paymentId);
     const results: Array<{ receivableId: string; status: 'issued' | 'not_due' | 'held' | 'failed'; reason: string | null; document: ReturnType<typeof serializeIssuedDocument> | null }> = [];
     let limited = false;
     for (const receivableId of receivableIds) {

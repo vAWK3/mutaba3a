@@ -36,6 +36,7 @@ import {
   mailTo,
   momentsNext,
   newsMonth,
+  newsMonthNameAr,
   seedMomentProfile,
   seedMomentRows,
   type SeededMomentRow,
@@ -1314,7 +1315,7 @@ test('Operator › Product news: write a draft, preview it per language, approve
   await step('Read the preview in Arabic, then English', async () => {
     await issue.getByRole('radio', { name: 'Arabic' }).click();
     await expect(issue.locator('[data-preview="ar"]')).toContainText('פרסומת: قراءة الإيصالات تلقائيًا');
-    await expect(issue.locator('[data-preview="ar"]')).toContainText('كانون الأول');
+    await expect(issue.locator('[data-preview="ar"]')).toContainText(newsMonthNameAr(month));
     await issue.getByRole('radio', { name: 'English' }).click();
     await expect(issue.locator('[data-preview="en"]')).toContainText('פרסומת: Receipts read themselves');
     await expect(issue.locator('[data-preview="en"]')).toContainText('Photograph a receipt');

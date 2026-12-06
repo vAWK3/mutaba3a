@@ -48,6 +48,12 @@ const ORIGIN = `http://localhost:${API_PORT}`;
 const PG_CONTAINER = 'mutaba3a-test-pg';
 const DB_NAME = `mutaba3a_qa_selfservice_${process.pid}`;
 const DATABASE_URL = `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
+/**
+ * MUT-1299: the API's Prisma pool, capped so two QA kits (this one and the phone's floor servers) share
+ * mutaba3a-test-pg's connections. Prisma's default is about 23 here. Migrations keep the bare URL.
+ */
+const QA_DB_POOL_SIZE = Number(process.env.QA_DB_POOL_SIZE ?? 5);
+const API_DATABASE_URL = `${DATABASE_URL}?connection_limit=${QA_DB_POOL_SIZE}`;
 const DIST = path.join(ROOT, 'qa', '.state', 'selfservice-dist');
 const STATE = path.join(ROOT, 'qa', '.state', 'portal-selfservice.json');
 const ATTACHMENTS = path.join(ROOT, 'qa', '.state', 'selfservice-attachments');
@@ -151,7 +157,7 @@ async function main() {
       // MUT-463: loopback only, so the committed admin token can't be used from the network. The origin stays
       // localhost (the passkey RP ID); browsers and Node fall back from ::1 to 127.0.0.1.
       HOST: '127.0.0.1',
-      DATABASE_URL,
+      DATABASE_URL: API_DATABASE_URL,
       MUTABA3A_ADMIN_TOKEN: ADMIN_TOKEN,
       API_KEY_ENVIRONMENT: 'test',
       SESSION_TOKEN_PEPPER: PEPPER,
