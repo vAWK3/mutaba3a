@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office, type StubProfile } from '../../support/portal';
-import { FakeApi, category } from '../../support/portalApi';
-import { BC, booksCheckWorld } from '../../support/booksCheckStub';
+import { FakeApi, category, libraryReceipt } from '../../support/portalApi';
+import { BC, booksCheckReviewWorld, booksCheckWorld } from '../../support/booksCheckStub';
 
 /**
  * Books check on the portal (MUT-1062, layout A): the report, the batch banner, Fix all, one-tap fixes with Undo, Not a
@@ -147,5 +147,148 @@ test('A firm’s submitter has no Books check tab and the page sends them away',
   await step('The Books check address leads back to Expenses', async () => {
     await page.goto(`${BASE}/check`);
     await expect(page).toHaveURL(new RegExp(`${BASE}/expenses`));
+  });
+});
+
+/**
+ * MUT-1053/1054 (layout C, ux.md §13): a receipt the books check matched asks one question first on its review page, a
+ * copy and a pair ask theirs, and the library cards carry the kind's words. The in-memory API plays the receipts library
+ * with each receipt's `checks`, and moves it the way the server does when a fix is applied or undone.
+ */
+const lib = (n: number, over: NonNullable<Parameters<typeof libraryReceipt>[1]> = {}) => libraryReceipt(0, { id: BC.r(n), filename: `r${n}.pdf`, mimeType: 'application/pdf', ...over });
+const reviewWorld = (receipts: ReturnType<typeof lib>[], seed: Parameters<typeof booksCheckReviewWorld>[0] = {}) =>
+  new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [groceries], receipts, booksCheck: booksCheckReviewWorld(seed) });
+const applyCalls = (api: FakeApi, finding: string) => api.calls('POST', new RegExp(`^/v1/books-check/findings/${finding}/apply$`));
+const REVIEW = (n: number) => `${BASE}/expenses/receipts/${BC.r(n)}`;
+
+test('A matched receipt asks «Is it this expense?» first: Yes files it with Undo, a possible one pages through its candidates, No opens today’s form', { tag: '@portal.books-check.review-match' }, async ({ page, step }) => {
+  const api = reviewWorld([lib(1), lib(2, { filename: 'plain.pdf' }), lib(3)]);
+  const question = page.getByTestId('review-match');
+
+  await step('Open the AWS receipt the check matched: the question comes before the form', async () => {
+    await api.open(page, REVIEW(1));
+    await expect(question.getByRole('heading', { name: 'Is it this expense?' })).toBeVisible();
+    await expect(question.getByText('Exact', { exact: true })).toBeVisible();
+    await expect(question.getByText('By recorded conversion')).toBeVisible();
+    await expect(page.getByLabel('Amount')).toHaveCount(0);
+  });
+
+  await step('Press Yes, file onto it: the next receipt opens and the toast says Filed with Undo', async () => {
+    await question.getByRole('button', { name: 'Yes, file onto it' }).click();
+    await expect(page).toHaveURL(new RegExp(`${REVIEW(2)}$`));
+    expect(applyCalls(api, BC.aws)).toHaveLength(1);
+    expect(applyCalls(api, BC.aws)[0]!.headers['idempotency-key']).toBeTruthy();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Filed/);
+  });
+
+  await step('Press Undo: the receipt is back with its question', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page).toHaveURL(new RegExp(`${REVIEW(1)}$`));
+    await expect(question.getByRole('heading', { name: 'Is it this expense?' })).toBeVisible();
+    expect(api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.aws}/undo$`))).toHaveLength(1);
+  });
+
+  await step('Open the possible Bezeq receipt, page to its second candidate and file onto it', async () => {
+    await page.goto(REVIEW(3));
+    await expect(question.getByText('Possible', { exact: true })).toBeVisible();
+    await expect(question.getByText('1 of 2')).toBeVisible();
+    await question.getByRole('button', { name: 'Next match' }).click();
+    await expect(question.getByText('2 of 2')).toBeVisible();
+    await question.getByRole('button', { name: 'Yes, file onto it' }).click();
+    await expect.poll(() => applyCalls(api, BC.bezeq)).toHaveLength(1);
+    expect(applyCalls(api, BC.bezeq)[0]!.body).toEqual({ expenseId: BC.e(4) });
+  });
+
+  await step('Open AWS again and press No, new expense: today’s form with a recall line, Approve files a new expense', async () => {
+    await page.goto(REVIEW(1));
+    await question.getByRole('button', { name: 'No, new expense' }).click();
+    await expect(page.getByTestId('review-match-recall')).toBeVisible();
+    await page.getByLabel('Amount').fill('111.52');
+    await page.getByLabel('Category').selectOption(groceries.id);
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect.poll(() => api.calls('POST', new RegExp(`^/v1/receipts/${BC.r(1)}/approve$`))).toHaveLength(1);
+    expect(applyCalls(api, BC.aws)).toHaveLength(1);
+  });
+});
+
+test('Copies and invoice + receipt pairs are flagged in the library and in review, and fixed in one tap with Undo', { tag: '@portal.books-check.review-flags' }, async ({ page, step }) => {
+  const api = reviewWorld([lib(5, { filename: 'aws (1).pdf' }), lib(6, { filename: 'aws.pdf', filingStatus: 'FILED', expenseId: BC.e(6) }), lib(7, { filename: 'invoice.pdf' }), lib(8, { filename: 'receipt.pdf' })]);
+  const flag = (n: number) => page.locator(`[data-receipt-id="${BC.r(n)}"] [data-books-check-flag]`);
+  const question = page.getByTestId('review-match');
+
+  await step('Open Receipts: the copy says Copy, the pair says Same payment, nothing else is flagged', async () => {
+    await api.open(page, `${BASE}/expenses/receipts`);
+    await expect(flag(5)).toHaveText('Copy');
+    await expect(flag(7)).toHaveText('Same payment');
+    await expect(flag(8)).toHaveText('Same payment');
+    await expect(page.locator('[data-books-check-flag]')).toHaveCount(3);
+  });
+
+  await step('Open the copy: the original beside it; Delete copy removes it with Undo', async () => {
+    await page.getByRole('link', { name: /Open aws \(1\)\.pdf/ }).click();
+    await expect(question.getByRole('heading', { name: 'This file was uploaded before' })).toBeVisible();
+    await expect(question.getByText('Original', { exact: true })).toBeVisible();
+    await expect(question.getByRole('link', { name: 'Open original' })).toBeVisible();
+    await question.getByRole('button', { name: 'Delete copy' }).click();
+    await expect.poll(() => applyCalls(api, BC.copy)).toHaveLength(1);
+    await expect(page.getByTestId('toast-live')).toHaveText(/Copy deleted/);
+    // The review moved on to the next receipt and has no Expenses tabs: its back link returns to the library.
+    await page.getByRole('link', { name: /^\W*Receipts$/ }).click();
+    await expect(flag(5)).toHaveCount(0);
+  });
+
+  await step('Undo brings the copy back', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.copy}/undo$`))).toHaveLength(1);
+    // Undo returns to the copy's own review, with its question again.
+    await expect(question.getByRole('heading', { name: 'This file was uploaded before' })).toBeVisible();
+    await page.getByRole('link', { name: /^\W*Receipts$/ }).click();
+    await expect(flag(5)).toHaveText('Copy');
+  });
+
+  await step('Open the invoice: Two documents, one payment; Record as one expense opens the form', async () => {
+    await page.goto(REVIEW(7));
+    await expect(question.getByRole('heading', { name: 'Two documents, one payment' })).toBeVisible();
+    await expect(question.getByText('Same number · UESWCH-00020')).toBeVisible();
+    await question.getByRole('button', { name: 'Record as one expense' }).click();
+    await page.getByLabel('Amount').fill('19.00');
+    await page.getByLabel('Category').selectOption(groceries.id);
+  });
+
+  await step('Approve files both onto one expense (fileWith) and the toast has Undo', async () => {
+    await page.getByRole('button', { name: 'Approve and file' }).click();
+    await expect.poll(() => api.calls('POST', new RegExp(`^/v1/receipts/${BC.r(7)}/approve$`))).toHaveLength(1);
+    expect(api.last('POST', new RegExp(`^/v1/receipts/${BC.r(7)}/approve$`))?.body).toMatchObject({ fileWith: [BC.r(8)] });
+    await expect(page.getByTestId('toast-live')).toHaveText(/Recorded as one expense/);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.pair}/undo$`))).toHaveLength(1);
+  });
+});
+
+test('A match changed since the check says so and offers Check again; a free plan sees the kind and See plans, no expense', { tag: '@portal.books-check.review-states' }, async ({ page, step }) => {
+  const changed = reviewWorld([lib(1), lib(2)], { changed: [BC.aws] });
+  await step('Press Yes on a match that changed: the chip says so and the button is Check again', async () => {
+    await changed.open(page, REVIEW(1));
+    const question = page.getByTestId('review-match');
+    await question.getByRole('button', { name: 'Yes, file onto it' }).click();
+    await expect(question.getByText('Changed since the check')).toBeVisible();
+    await expect(question.getByRole('button', { name: 'Yes, file onto it' })).toHaveCount(0);
+    await question.getByRole('button', { name: 'Check again' }).click();
+    await expect.poll(() => changed.calls('POST', /^\/v1\/books-check\/runs$/).length).toBe(1);
+  });
+
+  const free = reviewWorld([lib(1), lib(2)], { access: 'counts' });
+  await step('On a free plan the review shows the kind and the paid-plans note above the form, and no expense', async () => {
+    await free.open(page, REVIEW(1));
+    const teaser = page.getByTestId('review-match-teaser');
+    await expect(teaser).toContainText('Matching expense found');
+    await expect(teaser).toContainText('On paid plans');
+    await expect(page.getByTestId('review-match')).toHaveCount(0);
+    await expect(page.getByLabel('Amount')).toBeVisible();
+  });
+
+  await step('See plans opens Billing', async () => {
+    await page.getByTestId('review-match-teaser').getByRole('button', { name: 'See plans' }).click();
+    await expect(page).toHaveURL(/billing=true/);
   });
 });

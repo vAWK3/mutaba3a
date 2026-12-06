@@ -83,7 +83,7 @@ export interface Organization {
   postalCode: string | null;
   addressCountry: string | null;
   /**
-   * MUT-1296 (ADR-455): the business issues its invoices in another system. Only ever true on a BUSINESS profile (CHECK).
+   * MUT-1296 (ADR-457): the business issues its invoices in another system. Only ever true on a BUSINESS profile (CHECK).
    * Optional: absent reads false (an older local snapshot never carries it), so read it `=== true`.
    */
   issuesInvoicesElsewhere?: boolean;

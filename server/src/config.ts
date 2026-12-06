@@ -421,6 +421,12 @@ const envSchema = z.object({
    * Ships dark: only "true" turns it on. Off: every books-check route answers 404.
    */
   BOOKS_CHECK: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1064 (epic MUT-1055): the website's Books check block. The landing reads `booksCheck` from GET /v1/self-service,
+   * which is BOOKS_CHECK with this on; so the feature can run for the testers while the website says nothing about it.
+   * Turned on only when the books check is open to everyone. Only "true" turns it on.
+   */
+  BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

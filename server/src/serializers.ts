@@ -165,7 +165,7 @@ export function hostedProfileFor(
     createdAt: organization.createdAt.toISOString(),
     address: addressOf(organization),
     hasLogo,
-    // MUT-1296 (ADR-455): one fact for every member and accountant view; only ever true on a BUSINESS profile.
+    // MUT-1296 (ADR-457): one fact for every member and accountant view; only ever true on a BUSINESS profile.
     issuesInvoicesElsewhere: profileTypeOf(organization) === 'BUSINESS' && organization.issuesInvoicesElsewhere === true,
   };
 }

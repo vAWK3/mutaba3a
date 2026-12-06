@@ -13,7 +13,20 @@
 - Checks: root lint, typecheck, build pass; root suite passes after the three guard fixes (error-code copy, dir site, tabular figures); server typecheck, lint, openapi:check pass; server suite passes but for the known MUT-1311 edit-rate pair and sentry-reporter (store-guard fixed after the run).
 - Deviations: see ADR-458.
 
-## 2026-12-06 — "We issue invoices in another system", the profile switch (MUT-1296, epic MUT-1294, ADR-455), server and portal, API 1.316.0-mut1296 — TESTED
+## 2026-12-06 — Barmajiyat opens the AWS account for the Israeli backup (MUT-1211, ADR-453; docs only, Basel's decision)
+
+---
+## 2026-12-06 — Books check on receipt review and in the receipts library (MUT-1053, MUT-1054, epic MUT-1055, ADR-455), built on layout C — TESTED (root suite 7170 passed), QA recorded 2026-12-06 (portal.books-check.* 8/8, receipts specs 24/24)
+**Why:** a receipt the brain matched to an expense, a copy, or half of one payment should say so where the person decides, and fix it in one tap with Undo. Portal only; no API change (reads `checks` and `subjects`, apply takes `{expenseId}`, approve takes `fileWith`).
+- `src/hosted/lib/booksCheckView.ts` (pure, tested): `reviewMatchOf(receiptId, checks)` → none / teaser / question (match, copy, pair) rebuilt through the report's `rowOf`; `libraryFlagOf` → the chip kind. The kept original and R3 ask nothing.
+- `src/hosted/pages/check/ReviewMatch.tsx` + `reviewMatch.css`: `ReviewMatchGate` mounted in `ReceiptReview.tsx` around the form. Yes (apply, `{expenseId}` for a candidate past the first), No (form + recall line), pager for 2 to 3 candidates (buttons, dots, arrow keys), copy («احذف النسخة», «تجاهل» with restore), pair («سجّلهما مصروفًا واحدًا» approves with `fileWith`; one already filed → apply), stale (`Changed since the check` → Check again), offline, read-only, free plan line.
+- `ReceiptCard.tsx`: the chip with the kind's words (exact, possible, copy, same payment; free plan: kind words), in the card's link label.
+- i18n ar/en/he `hosted.booksCheck.review.*` and `lib.*` (copy deck §4, layout C keys only).
+- Contract 2.41.0: the four books-check events gain the optional `place` (`review`); the tickets said `surface: portal_review`, but `surface` is the shared where-from property, so it is `place` like the other portal events.
+- QA: features `portal.books-check.review-match`, `review-flags`, `review-states`; the stub API serves `checks` per receipt and moves the library on apply, Undo and `fileWith`. Specs run and recorded 2026-12-06; QA fixed review-flags' navigation (the review has no Expenses tabs; its back link returns to the library).
+- Deviations: layout is Basel's pick C (tickets' AC wording was layout A); the component lives in `pages/check/` beside the report, not a new folder; the library chip also shows exact and possible matches (ux §13), not only copy and pair.
+
+## 2026-12-06 — "We issue invoices in another system", the profile switch (MUT-1296, epic MUT-1294, ADR-457), server and portal, API 1.316.0-mut1296 — TESTED
 **Why:** a business that issues its invoices in a POS or ERP was asked to issue them again here (offers, To issue, Not for invoice). One switch on a Business profile turns those off, keeps Attach, and puts the invoice inbox first.
 - Server: `organizations.issuesInvoicesElsewhere` (migration `20261206200000_mut1296_issues_elsewhere`, CHECK Business only); `PATCH /v1/profiles/{id}` and `POST /v1/profiles` take it (409 `NOT_BUSINESS`, 422 on create), a type change away from Business clears it, audited `organization.issues_elsewhere_changed`; `HostedProfile.issuesInvoicesElsewhere`. `documentsDue` returns nothing while on (list, count, Issue all, settle-and-issue, lump-sum shares, statement tags); Get started skips the issuing steps; needs-receipt lists invoices as with invoicing off.
 - Portal: `issuesElsewhere(profile)` hides the after-save offer, the setup hint, Record payment's document control, Owed/Paid Issue, Finish setup and Not for invoice, Documents' To issue tab and page (redirect to Issued), New document and the documents preference field. `IssuesElsewhereSection` opens a Business profile's invoicing setup (while on: no intro, no steps, the uniform file stays); the page is reachable with the inbox alone; `InvoicingEntryRow` says «In another system». The same switch on signup's business screen and in New profile (Business). With the inbox: Income's tabs Invoices · N, Owed, the pill opens `/owed/invoices`, Home's `InvoicesToReviewGroup`. i18n ar, en, he.
@@ -12957,3 +12970,16 @@ API version `1.1.0-m2`; everything additive, M1 untouched.
 | 0.0.10 | 2025-06 | Desktop (Tauri) |
 | 0.0.5 | 2025-05 | Core MVP |
 | 0.0.1 | 2025-04 | Initial release |
+
+## 2026-12-06 - MUT-1311: edit-rate tests know the `rules` source
+- What: the operator edit-rate route test and the store contract's "edit rate per field" expected a `bySource` without `rules`; both now list it (zero when unused). Product code, OpenAPI and `schema.d.ts` already carried `rules` (MUT-1074); memory and Prisma stores share `editRatesOf`, so both count it the same. No API change, no version bump.
+- Files: `server/src/__tests__/routes-receipts.test.ts`, `server/src/repositories/__tests__/store-contract-receipts.ts`.
+
+---
+## 2026-12-06 — MUT-1064: Books check launch prepared (landing block behind `booksCheck`, `BOOKS_CHECK_PUBLIC`, API 1.315.0-mut1064, ADR-456), nothing applied — TESTED (root 7179, server 13845, tftest 202), QA recorded 2026-12-06 (web.landing.books-check and web.landing 29/29; API version pins in 11 contract tests updated by QA at merge) fix
+**Why:** the books check must ship complete, launch included. Prepared like MUT-1080: Basel applies, in two stages (`docs/operations/before-release.md`, "MUT-1064").
+- Server: `BOOKS_CHECK_PUBLIC` (config, `.env.example`), `booksCheck` on `GET /v1/self-service` (schema, OpenAPI, portal types), Terraform `books_check` and `books_check_public` with `tests/books_check.tftest.hcl` (4 runs).
+- Website: `BooksCheckSection` (headline, promise line, four finds, plan chip, hero art with rtl and dark twins), `signupDoor` reads `booksCheck`, copy ar and en from the signed deck (MUT-1056), CSS in `LandingRefresh.css`; hidden until published.
+- Docs: `docs/marketing/books-check-launch.md` (store and marketing slots, help, release notes ar/en/he, what the housekeeper publishes), `docs/analytics/books-check-dashboard.md` (funnel spec, emission check), `docs/operations/books-check-usability-test.md`, before-release section with the rollout, turn-off steps and the MUT-1092 backfill noted done (2026-12-06); help guide draft `src/content/guide-drafts/books-check-after-upload.json` with its art brief.
+- QA: `web.landing.books-check` recorded and passing.
+- Not changed: analytics contract (2.40.0), the phone repo, Confluence, PostHog, Terraform state.

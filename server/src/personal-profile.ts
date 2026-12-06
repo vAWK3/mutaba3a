@@ -145,7 +145,7 @@ export function ownedProfileCreatedAudit(organization: Organization, audit: Owne
 }
 
 /**
- * MUT-1296 (ADR-455): what an owned-profile write does to "We issue invoices in another system". `refuse` when it asks
+ * MUT-1296 (ADR-457): what an owned-profile write does to "We issue invoices in another system". `refuse` when it asks
  * for true on a profile that is not, or would not stay, BUSINESS (the CHECK would refuse it); otherwise the value to
  * write (undefined = leave it) and the audit change (null = unchanged). A change to PERSONAL writes false.
  */

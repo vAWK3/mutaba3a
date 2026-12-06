@@ -20,6 +20,7 @@ import {
   AccountantSection,
   SoonSection,
 } from './components';
+import { BooksCheckSection } from './components/BooksCheckSection';
 import { ForwardSection } from './components/ForwardSection';
 import { LandingScene } from './components/LandingScene';
 import { PhoneCapture } from './components/PhoneCapture';
@@ -55,7 +56,7 @@ export function LandingPage() {
   // MUT-369: null (today's page) until the portal says signup is open; then every way in leads to /signup.
   // MUT-731: `starter` once the portal also says the free Starter plan is on.
   const { language } = useLanguage();
-  const { signupUrl, starter, emailReceipts } = useLandingDoors(language);
+  const { signupUrl, starter, emailReceipts, booksCheck } = useLandingDoors(language);
 
   return (
     <div className="landing-page">
@@ -94,6 +95,8 @@ export function LandingPage() {
         />
         {/* MUT-1080: "Just forward.", only once the server opens receipts by email to every paid account (stage 3). */}
         {emailReceipts && <ForwardSection />}
+        {/* MUT-1064: the Books check block, only once the server publishes it (BOOKS_CHECK_PUBLIC). */}
+        {booksCheck && <BooksCheckSection />}
         {starter && (
           <ChapterSection
             part="chapter-invoices"

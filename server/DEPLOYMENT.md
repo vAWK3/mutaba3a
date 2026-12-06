@@ -1909,7 +1909,7 @@ or AWS resource, in no repo and on no server: `docs/operations/israel-backup-key
 
 #### Steps (Basel), after the me-west1 stack exists (§6i C1)
 
-1. **The AWS account** (MUT-1174's open decision: Narabnd's or Barmajiyat's). Enable IAM Identity Center for Basel's
+1. **The AWS account** (Barmajiyat's, decided by Basel 2026-12-06; MUT-1174). Enable IAM Identity Center for Basel's
    sign-in; no IAM user, no access key. Note the 12-digit account id.
 2. **The two age keys**, on Basel's machine: `age-keygen -o israel-backup-basel.key` and
    `age-keygen -o israel-backup-recovery.key`. Keep the files as `docs/operations/israel-backup-keys.md` says; copy

@@ -29,18 +29,24 @@ describe('fetchDoors (MUT-369, D1/D3)', () => {
   });
 
   it('reads the free Starter plan as on only when the server says starterPlan: true (MUT-731)', async () => {
-    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: true }))).toEqual({ signup: true, starterPlan: true, emailReceipts: false });
-    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: false }))).toEqual({ signup: true, starterPlan: false, emailReceipts: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: true }))).toEqual({ signup: true, starterPlan: true, emailReceipts: false, booksCheck: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: false }))).toEqual({ signup: true, starterPlan: false, emailReceipts: false, booksCheck: false });
     // A server from before 1.143.0 says nothing about it
-    expect(await fetchDoors(PORTAL, answer({ signup: true, recovery: true }))).toEqual({ signup: true, starterPlan: false, emailReceipts: false });
-    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: 'yes' }))).toEqual({ signup: true, starterPlan: false, emailReceipts: false });
-    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: true }, 500))).toEqual({ signup: false, starterPlan: false, emailReceipts: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, recovery: true }))).toEqual({ signup: true, starterPlan: false, emailReceipts: false, booksCheck: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: 'yes' }))).toEqual({ signup: true, starterPlan: false, emailReceipts: false, booksCheck: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, starterPlan: true }, 500))).toEqual({ signup: false, starterPlan: false, emailReceipts: false, booksCheck: false });
+  });
+
+  it('reads the Books check as published only when the server says booksCheck: true (MUT-1064)', async () => {
+    expect(await fetchDoors(PORTAL, answer({ signup: true, booksCheck: true }))).toEqual({ signup: true, starterPlan: false, emailReceipts: false, booksCheck: true });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, booksCheck: 'yes' }))).toMatchObject({ booksCheck: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, booksCheck: true }, 500))).toMatchObject({ booksCheck: false });
   });
 
   it('reads receipts by email as open only when the server says emailReceipts: true (MUT-1080, stage 3)', async () => {
-    expect(await fetchDoors(PORTAL, answer({ signup: true, emailReceipts: true }))).toEqual({ signup: true, starterPlan: false, emailReceipts: true });
-    expect(await fetchDoors(PORTAL, answer({ signup: true, emailReceipts: 'yes' }))).toMatchObject({ emailReceipts: false });
-    expect(await fetchDoors(PORTAL, answer({ signup: true, emailReceipts: true }, 500))).toMatchObject({ emailReceipts: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, emailReceipts: true }))).toEqual({ signup: true, starterPlan: false, emailReceipts: true, booksCheck: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, emailReceipts: 'yes' }))).toMatchObject({ emailReceipts: false, booksCheck: false });
+    expect(await fetchDoors(PORTAL, answer({ signup: true, emailReceipts: true }, 500))).toMatchObject({ emailReceipts: false, booksCheck: false });
   });
 
   it('asks the portal origin for the doors', async () => {
@@ -130,7 +136,7 @@ describe('useLandingDoors', () => {
     vi.stubGlobal('fetch', answer({ signup: true, starterPlan: true }));
     const { result } = renderHook(() => useLandingDoors('en'));
     expect(result.current.starter).toBe(false);
-    await waitFor(() => expect(result.current).toEqual({ signupUrl: `${PORTAL}/signup?lang=en`, starter: true, emailReceipts: false }));
+    await waitFor(() => expect(result.current).toEqual({ signupUrl: `${PORTAL}/signup?lang=en`, starter: true, emailReceipts: false, booksCheck: false }));
   });
 
   it('never says Starter while signup is closed, since nobody could sign up for it', async () => {
@@ -140,7 +146,7 @@ describe('useLandingDoors', () => {
     const { result } = renderHook(() => useLandingDoors('en'));
     await waitFor(() => expect(fetchFn).toHaveBeenCalled());
     await act(async () => {});
-    expect(result.current).toEqual({ signupUrl: null, starter: false, emailReceipts: false });
+    expect(result.current).toEqual({ signupUrl: null, starter: false, emailReceipts: false, booksCheck: false });
   });
 
   it('says receipts by email is open on its own door, signup open or not (MUT-1080)', async () => {
@@ -148,6 +154,14 @@ describe('useLandingDoors', () => {
     vi.stubGlobal('fetch', answer({ signup: false, emailReceipts: true }));
     const { result } = renderHook(() => useLandingDoors('en'));
     expect(result.current.emailReceipts).toBe(false);
-    await waitFor(() => expect(result.current).toEqual({ signupUrl: null, starter: false, emailReceipts: true }));
+    await waitFor(() => expect(result.current).toEqual({ signupUrl: null, starter: false, emailReceipts: true, booksCheck: false }));
+  });
+
+  it('says the Books check is published on its own door, signup open or not (MUT-1064)', async () => {
+    vi.stubGlobal('__PORTAL_URL__', PORTAL);
+    vi.stubGlobal('fetch', answer({ signup: false, booksCheck: true }));
+    const { result } = renderHook(() => useLandingDoors('en'));
+    expect(result.current.booksCheck).toBe(false);
+    await waitFor(() => expect(result.current).toEqual({ signupUrl: null, starter: false, emailReceipts: false, booksCheck: true }));
   });
 });

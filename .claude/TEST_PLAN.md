@@ -5824,7 +5824,16 @@ ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approval
 - `src/content/legal/__tests__/hostingPlace.test.ts`: the live switch is `europe`; only the exact override `israel` stages the text.
 - Release-QA `web.legal.privacy-data-location`, passed on the QA web build (15/15 of `legal.spec.ts`).
 
-## MUT-1296 — "We issue invoices in another system" (2026-12-06, ADR-455)
+## MUT-1064 (2026-12-06)
+Server `routes-self-service` (booksCheck door true, false, absent), `books_check.tftest.hcl` (off by default, on for testers keeps the website quiet, public sets the switch, public alone does nothing); landing `signupDoor` (fetchDoors, hook), `LandingPage` Books check block (copy en and ar, art twins, order, hidden when off or older server), guide-drafts parse; QA web.landing.books-check (spec written, not yet recorded). Not covered: a real browser's dark-scheme swap beyond the QA spec.
+
+## MUT-1053 / MUT-1054 — Books check on receipt review and in the library (2026-12-06, run: jsdom, targeted)
+- `src/hosted/lib/__tests__/booksCheckView.test.ts` (10): `reviewMatchOf` (none, R3 and expense-side rules, R5 exact and suggested with 3 candidates in server order, R5 without candidates, free plan teaser, R1 copy with original and its expense, kept original, R2 unfiled and filed, order of asking) and `libraryFlagOf`.
+- `src/hosted/pages/__tests__/ReviewMatch.test.tsx` (16): the question before the form, Yes (keyed apply, no body for the top one), Undo (undo, new check, back to the receipt), pager and arrow keys with `{expenseId}`, No with recall line and Show match, 409 changed → Check again, offline, copy (Delete copy, Dismiss with restore, kept original), pair (`fileWith` on Approve, apply when one is filed), R3 and free plan teaser, library chips.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.41.0 pinned. `direction.test.ts`: `ReviewMatch.tsx` dir site.
+- Release-QA specs (written, not yet recorded; recording is on hold): `portal.books-check.review-match`, `review-flags`, `review-states` in `qa/specs/portal/books-check.spec.ts`.
+
+## MUT-1296 — "We issue invoices in another system" (2026-12-06, ADR-457)
 Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 - Server: `store-contract-profiles.ts` (T4–T9, not_business; both stores), `store-memory-profiles.test.ts` (T11 snapshot round trip, a missing field reads off), `store-prisma-profiles.test.ts` (T10 the CHECK), `documents-due.test.ts` (T1, T2), `routes-documents-due.test.ts` (T22–T26, T30), `routes-settle-and-issue.test.ts` (T28), `receivables-settle-batch.test.ts` (T29), `routes-get-started.test.ts` (T31), `routes-bank-statement-confirm.test.ts` (T32), `routes-external-invoices.test.ts` (T27), `routes-profiles.test.ts` (T12, T16–T21), `routes-profile-owners.test.ts` (T13, T14), `routes-member-sync.test.ts` (T15).
 - Signed out: `src/hosted/local/__tests__/issuesElsewhere.test.ts` (L1–L4: route, local /v1/me, snapshot at the same version, records file, documents due 404).

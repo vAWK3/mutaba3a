@@ -339,6 +339,80 @@
   --forward-spark-from: 0.6;
 }
 
+/* ============================================
+   Books check (MUT-1064, epic MUT-1055): copy beside the delivered hero art (D1)
+   ============================================ */
+.landing-books-check {
+  padding-block: var(--space-10);
+}
+
+.landing-books-check-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-16);
+  align-items: center;
+}
+
+.landing-books-check-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}
+
+.landing-books-check-line {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-headline);
+  line-height: var(--leading-relaxed);
+  color: var(--text-secondary);
+}
+
+.landing-books-check-finds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-books-check-finds li {
+  padding: var(--space-0-5) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  font-size: var(--text-label);
+  color: var(--text-secondary);
+}
+
+.landing-books-check-art {
+  min-width: 0;
+}
+
+.landing-books-check-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The art files carry their own palettes (the website cannot resolve tokens inside an <img>): one per colour scheme,
+   following prefers-color-scheme like the rest of the page. */
+.landing-books-check-art .landing-books-check-art-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .landing-books-check-art .landing-books-check-art-light {
+    display: none;
+  }
+  .landing-books-check-art .landing-books-check-art-dark {
+    display: block;
+  }
+}
+
 /* D5: three beats over 2.4 s on the still's layers, three loops, then it rests on the still. Never attached under
    reduced motion, so the still shows. The placement stays on the outer <g transform>; the animated class sits on an
    inner <g> that turns about its own centre. */
@@ -573,7 +647,8 @@
 }
 
 @media (max-width: 900px) {
-  .landing-forward-layout {
+  .landing-forward-layout,
+  .landing-books-check-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
   }

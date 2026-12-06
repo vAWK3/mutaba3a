@@ -33,7 +33,7 @@ export function invoicingWorthAsking(profile: InvoicingProfile | null, me: Pick<
 }
 
 /**
- * MUT-1296 (ADR-455): the business issues its invoices in another system: no Issue offers, no To issue, the invoice inbox
+ * MUT-1296 (ADR-457): the business issues its invoices in another system: no Issue offers, no To issue, the invoice inbox
  * first. The one rule every portal surface reads; stored marks and preferences stay, so off brings everything back.
  */
 export const issuesElsewhere = (profile: Pick<HostedProfile, 'issuesInvoicesElsewhere'> | null): boolean => profile?.issuesInvoicesElsewhere === true;

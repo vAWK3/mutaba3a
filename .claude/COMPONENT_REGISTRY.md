@@ -2874,6 +2874,8 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 | `src/hosted/pages/check/BooksCheck.tsx` | `BooksCheck` (the books-check report: groups, detail pane, Fix all, Undo toasts, Dismissed list, first/running/empty/error/offline/teaser states; `readOnly` and `accountant` modes), `BooksCheckParts` (`ReportGroup`, `ReportRow`, `SideCard`, `CandidateList`, `StateScene`), `BooksCheckPage` (`BooksCheckPage`, `ClientBooksCheckPage`) | Spent › Books check, Client books › Books check (MUT-1062) |
 | `src/hosted/components/BooksCheckBatchBanner.tsx` | `BooksCheckBatchBanner` («{m} matched · {n} need you», View) over `data/booksCheckBatch.ts` | Receipts (MUT-1062) |
+| `src/hosted/pages/check/ReviewMatch.tsx` | `ReviewMatchGate` (the receipt review's one question: match with pager, copy, pair, free-plan line, recall line after No; children get `pair` for `fileWith`) over `lib/booksCheckView.ts` (`reviewMatchOf`, `libraryFlagOf`) | Receipt review (MUT-1053/1054) |
+| `src/hosted/components/ReceiptCard.tsx` | the books-check chip (`libraryFlagOf`) | Receipts library (MUT-1054) |
 | `src/hosted/pages/home/BooksCheckGroup.tsx` | `BooksCheckGroup` (a count on Home's Waiting lane) | Home (MUT-1062) |
 | `src/hosted/components/SectionTabs.tsx` | `SectionTab.icon` (a mark before the label) | Expenses tabs: Books check (MUT-1062) |
 ## shops/index.ts — readShopOrder (MUT-1074)
@@ -2883,7 +2885,9 @@ Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, e
 
 Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay, MUT-1307: Decathlon, Microsoft, Apple, Trezor, government payments): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
 
-## MUT-1296 — "We issue invoices in another system" (ADR-455)
+- `BooksCheckSection` (src/pages/landing/components, MUT-1064): the website's Books check block; shows only while `useLandingDoors().booksCheck`; plain-file hero art with light, dark and rtl twins chosen by CSS (`prefers-color-scheme`).
+
+## MUT-1296 — "We issue invoices in another system" (ADR-457)
 | Where | What | Used by |
 |---|---|---|
 | `src/hosted/data/issuingQueries.ts` | `issuesElsewhere(profile)`: the one client rule (`profile?.issuesInvoicesElsewhere === true`); every Issue entry point checks it | issuedQueries, setupHint, HomeTodo, ReceivablesList, PaymentsList, DocumentsDuePage, IssuedDocuments, DocumentsPreferenceField, incomeTabs, the setup page |

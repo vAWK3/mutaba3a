@@ -1586,7 +1586,7 @@ export const HostedProfileSchema = z
     /** The profile's issuer logo is set (MUT-646, invoicing setup); fetch it with GET /v1/issuer/logo. Additive since 1.146.0. */
     hasLogo: z.boolean(),
     /**
-     * MUT-1296 (ADR-455): the business issues its invoices in another system (POS/ERP). Always false off a BUSINESS
+     * MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP). Always false off a BUSINESS
      * profile. While true, documents due is empty (no To issue) and clients hide the Issue offers and actions; issuing
      * itself is not refused. Every member and accountant view sees the same value; owners set it with PATCH
      * /v1/profiles/{id}. Additive since 1.316.0-mut1296.
@@ -2860,6 +2860,8 @@ export const SelfServiceDoorsSchema = z
     openSignup: z.boolean(),
     /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.260.0-mut1072. */
     emailReceipts: z.boolean().optional(),
+    /** MUT-1064: the Books check is open to everyone (BOOKS_CHECK and BOOKS_CHECK_PUBLIC), so the website shows its block. Additive since 1.315.0-mut1064. */
+    booksCheck: z.boolean().optional(),
     /**
      * MUT-1045 (ADR-378 §9): the phone must pass the portal's /device-check captcha before a create ask: DEVICE_SIGNUP and
      * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.

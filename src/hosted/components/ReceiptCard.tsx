@@ -7,6 +7,9 @@ import { DecimalAmount } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
 import { EmailSourceMark } from './EmailSourceMark';
 import { MoreActionsMenu, type MoreAction } from './MoreActionsMenu';
+import { libraryFlagOf } from '../lib/booksCheckView';
+import '../pages/check/booksCheck.css';
+import '../pages/check/reviewMatch.css';
 
 /**
  * One receipt in the Receipts gallery (MUT-260 D5, layout B): a thumbnail, its status, when it came in, and for a
@@ -70,9 +73,11 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
   const { t, language } = useLanguage();
   const isPdf = item.mimeType === 'application/pdf';
   const status = item.filingStatus === 'FILED' ? 'filed' : 'to_review';
+  // MUT-1054: the books check's word for a receipt still to review (words, never colour alone); none for a filed one.
+  const flag = status === 'to_review' ? libraryFlagOf(item.id, item.checks) : null;
   return (
     <li className={`hp-receipt-card ${leaving ? 'hp-receipt-card-leaving' : ''}`} data-receipt-id={item.id} data-status={status} aria-hidden={leaving || undefined}>
-      <Link to={to} className="hp-receipt-card-link" aria-label={t('hosted.receipts.open', { name: item.filename })}>
+      <Link to={to} className="hp-receipt-card-link" aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}>
         {isPdf ? (
           <span className="hp-receipt-thumb hp-receipt-thumb-pdf" aria-hidden="true">
             {t('hosted.receipts.pdf')}
@@ -84,6 +89,13 @@ export function ReceiptCard({ profileId, item, to, actions, leaving = false, sho
           <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(`hosted.receipts.status.${status}`)}</span>
           <span className="hp-receipt-card-day">{formatDay(item.receivedOn, language)}</span>
         </span>
+        {flag && (
+          <span className="hp-receipt-card-meta hp-rc-flag">
+            <span className={`hp-bc-chip hp-bc-chip-${flag.tone}`} data-books-check-flag={flag.key}>
+              {t(`hosted.booksCheck.lib.${flag.key}`)}
+            </span>
+          </span>
+        )}
         {/* MUT-1075, MUT-1080: where it came from is the email icon; its words show on hover (never a sentence of its own) */}
         {item.source === 'email' && (
           <span className="hp-receipt-card-meta">

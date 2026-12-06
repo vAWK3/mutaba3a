@@ -6,7 +6,7 @@ import { LOCAL_FORMAT_VERSION } from '../migrations/index.js';
 import { decodeRecordsFile, encodeRecordsFile } from '../recordsFile.js';
 
 /**
- * MUT-1296 (ADR-455): "We issue invoices in another system" signed out. The profile routes run in the browser over the
+ * MUT-1296 (ADR-457): "We issue invoices in another system" signed out. The profile routes run in the browser over the
  * memory store, so the switch is stored, answered on the local /v1/me and kept in the local snapshot and the records
  * file, with no snapshot version bump (the field is optional and reads off when absent).
  */

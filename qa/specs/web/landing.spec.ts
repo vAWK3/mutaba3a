@@ -821,6 +821,63 @@ test('"Just forward." with its address and art shows only while receipts by emai
   });
 });
 
+/**
+ * MUT-1064 (epic MUT-1055): the Books check block shows only once the portal's doors say the books check is published
+ * (BOOKS_CHECK with BOOKS_CHECK_PUBLIC); until then the page says nothing about it.
+ */
+test('The Books check block with its promise line and art shows only while the books check is published (MUT-1064)', { tag: '@web.landing.books-check' }, async ({ page, step, signupDoor }) => {
+  const block = page.locator('[data-part="chapter-books-check"]');
+
+  await step('With the books check not published, open the landing page: nothing names it', async () => {
+    signupDoor!.set('open');
+    await openLanding(page, 'en');
+    await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
+    await expect(block).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(/Books check|Accountant-ready/);
+  });
+
+  await step('With it published, the block shows in English: the headline, the promise line, the four finds and the plan chip', async () => {
+    signupDoor!.set('books');
+    await openLanding(page, 'en');
+    await expect(block).toBeVisible();
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.booksCheck.title);
+    await expect(block).toContainText(en.landing.chapters.booksCheck.line);
+    await expect(block.locator('li')).toHaveText(Object.values(en.landing.chapters.booksCheck.finds));
+    await expect(block).toContainText(en.landing.chapters.booksCheck.chip);
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('img.landing-books-check-art-light')).toBeVisible();
+    await attachScreenshot(page, 'books-check-en');
+  });
+
+  await step('In Arabic the copy and the art read right to left', async () => {
+    await openLanding(page, 'ar');
+    await expect(block.getByRole('heading', { level: 2 })).toHaveText(ar.landing.chapters.booksCheck.title);
+    await expect(block).toContainText(ar.landing.chapters.booksCheck.line);
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('img.landing-books-check-art-light')).toHaveAttribute('src', /books-check-hero-rtl/);
+    await attachScreenshot(page, 'books-check-ar');
+  });
+
+  await step('In dark mode the dark art shows and the light one is hidden', async () => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openLanding(page, 'en');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block.locator('img.landing-books-check-art-dark')).toBeVisible();
+    await expect(block.locator('img.landing-books-check-art-light')).toBeHidden();
+    await attachScreenshot(page, 'books-check-en-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+  });
+
+  await step('At phone width nothing scrolls sideways', async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openLanding(page, 'ar');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await attachScreenshot(page, 'books-check-ar-375');
+  });
+});
+
 test('The FAQ asks in the page order and answers receipts read, the accountant and protecting the account (landing refresh, November 2026)', { tag: '@web.landing.faq-month' }, async ({ page, step }) => {
   const faq = page.locator('[data-part="faq"]');
   const open = async (question: string) => {

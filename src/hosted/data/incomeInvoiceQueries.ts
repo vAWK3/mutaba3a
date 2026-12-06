@@ -90,7 +90,7 @@ export function useInvoiceInboxAvailability(profile: HostedProfile): InboxState 
 }
 
 /**
- * MUT-1296 (ADR-455): the inbox for the places that lead with it only while the profile issues its invoices in
+ * MUT-1296 (ADR-457): the inbox for the places that lead with it only while the profile issues its invoices in
  * another system (the pill's Income, Home's group). Never asked otherwise, so they add no counts call; the same
  * cached counts as Income's tabs.
  */

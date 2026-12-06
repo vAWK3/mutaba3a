@@ -688,6 +688,71 @@ describe('LandingPage "Just forward." (MUT-1080)', () => {
   });
 });
 
+/**
+ * MUT-1064 (epic MUT-1055): the Books check block appears only while the portal's door says the books check is
+ * published (BOOKS_CHECK with BOOKS_CHECK_PUBLIC), so shipping the website earlier, or turning the feature on for
+ * the testers, advertises nothing. The copy is the signed-off deck (MUT-1056 §2); no "audit" claim, no "freelancer".
+ */
+describe('LandingPage Books check block (MUT-1064)', () => {
+  const PORTAL = 'https://portal.test';
+  const doors = (body: Record<string, boolean>) =>
+    vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function renderWith(body: Record<string, boolean>, language: 'en' | 'ar' = 'en') {
+    vi.stubGlobal('__PORTAL_URL__', PORTAL);
+    const fetchFn = doors(body);
+    vi.stubGlobal('fetch', fetchFn);
+    renderLanding(language);
+    await waitFor(() => expect(fetchFn).toHaveBeenCalled());
+    await waitFor(() => expect(document.querySelector('.landing-page')).not.toBeNull());
+  }
+
+  it('shows the signed-off headline, promise line, four finds and the plan chip once the door is open', async () => {
+    await renderWith({ signup: true, booksCheck: true });
+    await waitFor(() => expect(pageParts()).toContain('chapter-books-check'));
+    const block = part('chapter-books-check');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('Accountant-ready the first time');
+    expect(block).toHaveTextContent('Every receipt on its expense. Nothing twice.');
+    expect(Array.from(block.querySelectorAll('li'), (li) => li.textContent)).toEqual(['Copies', 'Receipts for recorded expenses', 'Expenses with no receipt', 'Small differences']);
+    expect(block).toHaveTextContent('On paid plans');
+    expect(block.querySelector('a, button')).toBeNull();
+    expect(block.textContent).not.toMatch(/audit|compliance|freelanc/i);
+  });
+
+  it('reads in Arabic with the signed-off lines and the right-to-left art, a dark twin beside each', async () => {
+    await renderWith({ signup: false, booksCheck: true }, 'ar');
+    await waitFor(() => expect(pageParts()).toContain('chapter-books-check'));
+    const block = part('chapter-books-check');
+    expect(within(block).getByRole('heading', { level: 2 })).toHaveTextContent('جاهز للمحاسب من المرة الأولى');
+    expect(block).toHaveTextContent('كل إيصال على مصروفه، ولا شيء مرتين.');
+    expect(block).toHaveTextContent('في برامج الاشتراك المدفوعة');
+    const imgs = Array.from(block.querySelectorAll('img'), (img) => img.getAttribute('src') ?? '');
+    expect(imgs).toHaveLength(2);
+    expect(imgs.every((src) => /books-check-hero-rtl/.test(src))).toBe(true);
+    expect(imgs.some((src) => /-dark/.test(src))).toBe(true);
+    expect(block.querySelector('.landing-books-check-art')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('sits after the receipts chapters', async () => {
+    await renderWith({ signup: true, booksCheck: true });
+    await waitFor(() => expect(pageParts()).toContain('chapter-books-check'));
+    const parts = pageParts();
+    expect(parts.indexOf('chapter-books-check')).toBeGreaterThan(parts.indexOf('chapter-receipts'));
+  });
+
+  it.each([
+    ['the server has it off', { signup: true, booksCheck: false }],
+    ['the server is older and says nothing', { signup: true }],
+  ])('shows nothing about it while %s', async (_case, body) => {
+    await renderWith(body);
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
+    expect(pageParts()).not.toContain('chapter-books-check');
+    expect(document.querySelector('main')?.textContent).not.toMatch(/Books check|Accountant-ready/);
+  });
+});
+
 /** The 2026-11 refresh: receipts, invoices (Starter only), the accountant line, the Soon strip and the sign-in line. */
 describe('LandingPage refresh chapters (2026-11)', () => {
   it('reads receipts as a chapter with its own heading and the scan result mock', () => {

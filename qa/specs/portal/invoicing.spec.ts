@@ -1191,7 +1191,7 @@ test('on Solo the profile connects and a 6,000 invoice gets its allocation numbe
 });
 
 /**
- * MUT-1296 (ADR-455): «We issue invoices in another system». Two Owed due a tax invoice on a ready profile; the switch
+ * MUT-1296 (ADR-457): «We issue invoices in another system». Two Owed due a tax invoice on a ready profile; the switch
  * on the setup page hides every Issue offer and To issue, keeps Attach, and turning it off brings them back.
  */
 const ELSEWHERE_TOGGLE = 'We issue invoices in another system';

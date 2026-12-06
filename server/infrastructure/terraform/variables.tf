@@ -724,6 +724,18 @@ variable "payroll" {
   default     = false
 }
 
+variable "books_check" {
+  description = "MUT-1060/1064 (epic MUT-1055, ADR-432): sets BOOKS_CHECK=true: the books check (report, fixes, Fix all, Undo) opens to every account, with the free plans seeing counts only. false (default) = every /v1/books-check route answers 404 and /v1/me has no booksCheck. Needs its migrations applied and the MUT-1092 hash backfill run first. Turned on only at the release, on Basel's command (docs/operations/before-release.md, MUT-1064)."
+  type        = bool
+  default     = false
+}
+
+variable "books_check_public" {
+  description = "MUT-1064: sets BOOKS_CHECK_PUBLIC=true with books_check: GET /v1/self-service says booksCheck: true and the website shows its Books check block. false (default) = the feature can be on for the testers while the website says nothing. Needs books_check."
+  type        = bool
+  default     = false
+}
+
 variable "reminders" {
   description = "MUT-603 (epic MUT-601, ADR-383): sets REMINDERS_ENABLED=true: period-status answers reminderDefaults.flags.reminders true, so the portal shows the period card and the phone plans its reminders. false (default) = the apps plan none. Needs the privacy policy (MUT-616) live on the website."
   type        = bool

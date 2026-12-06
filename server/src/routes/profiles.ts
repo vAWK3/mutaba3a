@@ -313,7 +313,7 @@ function coOwned(): ApiError {
   return new ApiError('CONFLICT', 'A profile you share with other owners stays Business', { reason: 'CO_OWNED' });
 }
 
-/** MUT-1296 (ADR-455): "We issue invoices in another system" belongs to a Business profile (firm-request's reason). */
+/** MUT-1296 (ADR-457): "We issue invoices in another system" belongs to a Business profile (firm-request's reason). */
 function notBusinessForElsewhere(): ApiError {
   return new ApiError('CONFLICT', 'Only a Business profile issues its invoices in another system', { reason: 'NOT_BUSINESS' });
 }

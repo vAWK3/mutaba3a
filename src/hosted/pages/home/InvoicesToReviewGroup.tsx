@@ -3,7 +3,7 @@ import { useTp } from '../../../lib/i18n/plural';
 import { HomeGroup } from './HomeGroup';
 
 /**
- * MUT-1296 (ADR-455, Q7): Home's «Invoices to review · N» in To issue's place, while the profile issues its invoices in
+ * MUT-1296 (ADR-457, Q7): Home's «Invoices to review · N» in To issue's place, while the profile issues its invoices in
  * another system and the invoice inbox serves it. A count and the way to Income › Invoices; no amounts (home shows
  * no totals).
  */

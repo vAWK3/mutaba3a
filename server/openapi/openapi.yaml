@@ -2087,6 +2087,8 @@ components:
           type: boolean
         emailReceipts:
           type: boolean
+        booksCheck:
+          type: boolean
         deviceSignupCaptcha:
           type: boolean
       required:

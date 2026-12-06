@@ -8,7 +8,7 @@ import { useUpdateProfile } from '../../data/profileQueries';
 import { ME_KEY, useWritableFor } from '../../session/me';
 
 /**
- * MUT-1296 (ADR-455): «We issue invoices in another system», the first group of a Business profile's invoicing setup;
+ * MUT-1296 (ADR-457): «We issue invoices in another system», the first group of a Business profile's invoicing setup;
  * MUT-1297 adds the copies address's row under the switch while it is on.
  * Owners and co-owners turn it; anyone else sees its state, inert. The answer replaces the profile in `/v1/me`, so
  * every Issue surface reacts at once. While saving the switch shows the asked value; a failure (a stale version

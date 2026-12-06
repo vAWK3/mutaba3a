@@ -48177,6 +48177,7 @@ export interface components {
             starterPlan: boolean;
             openSignup: boolean;
             emailReceipts?: boolean;
+            booksCheck?: boolean;
             deviceSignupCaptcha: boolean;
         };
         SelfServiceAccepted: {
