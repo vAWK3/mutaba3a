@@ -707,12 +707,13 @@ function serializeExpenseVat(e: ExpenseRecord) {
 
 /** MUT-258: a library row, with its FILED expense's summary. */
 export function serializeReceiptLibraryItem(r: ReceiptLibraryItem) {
-  const { expense, ...receipt } = r;
+  const { expense, invoiceOn, ...receipt } = r;
   return {
     ...serializeExpenseReceipt(receipt),
     expense: expense
       ? { vendor: expense.vendor, title: expense.title, amount: formatMoney({ minor: expense.amountMinor, currency: expense.currency as Currency }), currency: expense.currency as Currency, occurredOn: expense.occurredOn, categoryId: expense.categoryId }
       : null,
+    invoiceOn,
   };
 }
 

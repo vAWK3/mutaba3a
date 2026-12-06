@@ -3,7 +3,7 @@ import { requestUsage } from '../usage/request.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { assertIsoDate, todayFor, validationError } from '../agreements/compose.js';
+import { todayFor, validationError } from '../agreements/compose.js';
 import { isDownloadable } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
@@ -16,6 +16,7 @@ import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js';
+import { receiptLibraryFilter } from '../receipts/library-filter.js';
 import type { ApprovedReceiptFields, ExpenseReceiptRecord, FileReceiptResult, FileWithPairResult, JsonObject, LedgerStore } from '../repositories/ports.js';
 import {
   ApproveReceiptRequestSchema,
@@ -216,8 +217,9 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       method: 'get',
       path: '/v1/receipts',
       tags: ['Receipts'],
-      summary: "The profile's receipts library, newest upload first",
-      description: 'READY receipts only. filingStatus TO_REVIEW is the review queue; from/to are inclusive upload days in the profile timezone.',
+      summary: "The profile's receipts library, newest upload first or by invoice date",
+      description:
+        'READY receipts only. filingStatus TO_REVIEW is the review queue. uploadedFrom/uploadedTo (from/to, deprecated) are inclusive upload days in the profile timezone; invoiceFrom/invoiceTo inclusive invoice dates (the filed expense\'s or bill\'s date, else the date read), leaving out receipts with none; invoice=none lists exactly those. sort=invoice_desc|invoice_asc puts receipts with no invoice date last. The first page (no cursor) carries matchingCount. 400 names the field: a day that is no day, an end before its start, invoice=none with an invoice range, a cursor from another sort.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: ListReceiptsQuerySchema },
@@ -227,16 +229,16 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       storage();
       const { organization } = sessionAuth(c);
       const q = c.req.valid('query');
-      if (q.from) assertIsoDate(q.from, 'from');
-      if (q.to) assertIsoDate(q.to, 'to');
-      if (q.from && q.to && q.from > q.to) throw validationError('END_BEFORE_START', '`to` is before `from`', { field: 'to' });
-      const page = await store.expenseReceipts.list(
-        organization.id,
-        { ...(q.filingStatus ? { filingStatus: q.filingStatus } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) },
-        { limit: q.limit, cursor: q.cursor ? decodeReceiptCursor(q.cursor) : null },
-      );
+      const page = await store.expenseReceipts.list(organization.id, receiptLibraryFilter(q), { limit: q.limit, ...(q.sort ? { sort: q.sort } : {}), cursor: q.cursor ? decodeReceiptCursor(q.cursor, q.sort) : null });
       const checks = await checksFor(c, page.items.map((r) => r.id));
-      return c.json({ items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...(checks ? { checks: checks(r.id) } : {}) })), nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null }, 200);
+      return c.json(
+        {
+          items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...(checks ? { checks: checks(r.id) } : {}) })),
+          nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null,
+          ...(page.matchingCount !== undefined ? { matchingCount: page.matchingCount } : {}),
+        },
+        200,
+      );
     },
   );
 

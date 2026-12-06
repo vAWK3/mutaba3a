@@ -6129,12 +6129,27 @@ export interface ReceiptLibraryFilter {
   /** Inclusive, on `receivedOn`. */
   from?: string;
   to?: string;
+  /** MUT-1335: inclusive, on the invoice date; receipts with none are left out. */
+  invoiceFrom?: string;
+  invoiceTo?: string;
+  /** MUT-1335: only receipts with no invoice date yet (never with an invoice range). */
+  invoiceNone?: boolean;
 }
 
-/** Newest first: `(createdAt desc, id desc)`. */
+/**
+ * MUT-1335: the library's orders. Absent = newest upload first, `(createdAt desc, id desc)`. The invoice-date orders
+ * put receipts with no invoice date last, ties by `(createdAt, id)` in the same direction.
+ */
+export type ReceiptSort = 'invoice_desc' | 'invoice_asc';
+
+/** Keyset cursor of the library: the last row's sort key. A cursor from another order is refused (MUT-1335). */
 export interface ReceiptCursor {
   createdAt: Date;
   id: string;
+  /** MUT-1335: absent for the upload order. */
+  sort?: ReceiptSort;
+  /** MUT-1335: the last row's invoice date under an invoice order (null: it had none). */
+  invoiceOn?: string | null;
 }
 
 /** MUT-258: what a library row shows of the expense a FILED receipt sits on. */
@@ -6151,11 +6166,13 @@ export interface LinkedExpenseSummary {
  * MUT-258: a library row: the receipt, and for a FILED one its live expense's summary (null To review, and null when
  * that expense is soft-deleted).
  */
-export type ReceiptLibraryItem = ExpenseReceiptRecord & { expense: LinkedExpenseSummary | null };
+export type ReceiptLibraryItem = ExpenseReceiptRecord & { expense: LinkedExpenseSummary | null; /** MUT-1335 (ADR-463). */ invoiceOn: string | null };
 
 export interface ReceiptPage {
   items: ReceiptLibraryItem[];
   nextCursor: ReceiptCursor | null;
+  /** MUT-1335: how many receipts match the filter, on the first page only (no cursor). */
+  matchingCount?: number;
 }
 
 /** Per field, among approved receipts whose suggestion carried that field: how many there were, and how many the person changed. */
@@ -6344,8 +6361,11 @@ export interface ExpenseReceiptRepository {
    * oldest upload first (createdAt, then id). Metadata only: the bytes are the storage's.
    */
   listReadyByExpenseIds(organizationId: string, expenseIds: readonly string[]): Promise<PeriodReceiptRecord[]>;
-  /** MUT-255: READY, live receipts of the profile's library, newest upload first. */
-  list(organizationId: string, filter: ReceiptLibraryFilter, page: { limit: number; cursor: ReceiptCursor | null }): Promise<ReceiptPage>;
+  /**
+   * MUT-255: READY, live receipts of the profile's library, newest upload first, or by invoice date (MUT-1335). The
+   * first page (no cursor) also says how many match. The cursor must come from the same `sort`.
+   */
+  list(organizationId: string, filter: ReceiptLibraryFilter, page: { limit: number; cursor: ReceiptCursor | null; sort?: ReceiptSort }): Promise<ReceiptPage>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
