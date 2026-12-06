@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { InsufficientCapacity, MemoryLedgerStore } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
-import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
+import { ADMIN, accountantHarness, businessOf, idem, json, person, read, setIssuesElsewhere, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**
  * MUT-85 (ADR-372): POST /v1/receivables/settle — one payment that pays several of a client's Owed entries, one
@@ -395,5 +395,20 @@ describe('lump-sum settle: one document per entry (MUT-85, option C)', () => {
     expect(undo.status).toBe(409);
     expect((await read(undo)).error.details.reason).toBe('HAS_DOCUMENT');
     expect(await w.payments()).toHaveLength(1);
+  });
+});
+
+describe('lump-sum settle while the profile issues elsewhere (MUT-1296)', () => {
+  it('T29: the money is recorded and each entry is not_due', async () => {
+    const h = accountantHarness();
+    const w = await invoicingWorld(h);
+    const a = await w.owed('1000.00', w.nour.id);
+    const b = await w.owed('600.00', w.nour.id);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    const res = await w.settle({ customerId: w.nour.id, currency: 'ILS', allocations: [{ receivableId: a.id, amount: '1000.00' }, { receivableId: b.id, amount: '400.00' }] });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const body = await read(res);
+    expect(body.payment).toMatchObject({ amount: '1400.00' });
+    expect(body.issues.map((i: Loose) => [i.receivableId, i.status, i.document])).toEqual([[a.id, 'not_due', null], [b.id, 'not_due', null]]);
   });
 });
