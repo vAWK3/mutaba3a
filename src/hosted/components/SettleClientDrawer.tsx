@@ -142,7 +142,6 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const ordered: OrderedCandidate<Row>[] = orderForSettle((owed.data?.items ?? []).filter((r) => !pick.excluded.has(r.id)).map(toRow), today);
   // A tax invoice's Owed is a record-mode list only (AC6).
   const taxRows = mode === 'apply' ? [] : orderForSettle((taxed.data?.items ?? []).map(toRow), today).map((o) => o.entry);
-  const capped = Boolean(owed.data?.capped || taxed.data?.capped);
   const selectedIds = pick.selected ?? new Set(ordered.filter((o) => !o.future).map((o) => o.entry.id));
   const selectedRows = ordered.filter((o) => selectedIds.has(o.entry.id)).map((o) => o.entry);
   const futureIds = new Set(ordered.filter((o) => o.future).map((o) => o.entry.id));
@@ -515,7 +514,6 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
               </ul>
             </section>
           )}
-          {capped && <p className="hp-muted">{t('hosted.settleClient.capped')}</p>}
         </form>
       )}
     </Drawer>

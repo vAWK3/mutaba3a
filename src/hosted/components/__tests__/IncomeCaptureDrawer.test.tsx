@@ -7,6 +7,7 @@ import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLa
 import { profile, type StubRequest } from '../../__tests__/harness';
 import { ToastProvider } from '../Toast';
 import { IncomeCaptureDrawer } from '../IncomeCaptureDrawer';
+import { unnamedControls } from '../../__tests__/a11yNames';
 
 // MUT-628: these cases are about the form and its request; the save confirmation (its own tests, and
 // SaveMomentDrawers.test.tsx) is stepped over, so the create goes out at once as it did before.
@@ -123,6 +124,13 @@ afterEach(() => {
 const created = (body: unknown) => json({ id: 'i1', ...(body as object), status: 'OPEN', title: null, notes: null, dueDate: null, projectId: null }, 201);
 
 describe('IncomeCaptureDrawer counts a confirmed save (MUT-155, ADR-090)', () => {
+  it('MUT-895: names every field, received and owed', async () => {
+    stub((r) => created(r.body));
+    renderDrawer({ initialKind: 'received' });
+    await screen.findByLabelText('Amount');
+    expect(unnamedControls()).toEqual([]);
+  });
+
   beforeEach(() => trackPortal.mockClear());
 
   it('sends income_recorded with only the currency and whether it was paid, after the server confirms', async () => {

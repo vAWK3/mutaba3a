@@ -49,9 +49,9 @@
   to = "/he/404.html"
   status = 404
 
-# Web release standard (MUT-551) WX-4: the basic security headers on every page of the website. No CSP yet (the
-# landing loads PostHog, Sentry and Turnstile; a report-only CSP first is its own ticket), and never
-# a cross-origin opener header (MUT-291, netlify-no-coop.test.ts). Netlify adds HSTS itself.
+# Web release standard (MUT-551) WX-4: the basic security headers on every page of the website, and never
+# a cross-origin opener header (MUT-291, netlify-no-coop.test.ts). Netlify adds HSTS itself. The CSP names the
+# portal host, so the build writes it to dist-web/_headers from config/hosts.json (MUT-545, websiteCsp in vite.config.ts).
 [[headers]]
   for = "/*"
   [headers.values]

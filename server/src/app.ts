@@ -338,7 +338,7 @@ export interface AppDependencies {
    */
   receiptAiRequester?: ReceiptAiRequester | null;
   /**
-   * MUT-1009: the AI fallback's model (Claude on Vertex AI, or QA's fake under RECEIPT_AI_FAKE). With `receiptAi` and
+   * MUT-1009: the AI fallback's model (Claude on Anthropic's API or Vertex AI, MUT-1319; or QA's fake under RECEIPT_AI_FAKE). With `receiptAi` and
    * `receiptReading`, the read job's AI phase runs. Absent or null = no AI read.
    */
   receiptAiModel?: ReceiptAiModel | null;
@@ -654,9 +654,10 @@ function isLegacyPageVisit(method: string, path: string): boolean {
 // own origin, so a receipt can never script the portal. In dev the local driver's URLs are same-origin ('self').
 // MUT-368: Cloudflare Turnstile on /signup and /recover: its script (explicit render) and its challenge frame. Both
 // directives are spelled out because default-src covers neither once script-src names another origin.
+// MUT-545: base-uri and object-src, which default-src doesn't cover: no injected <base> or plugin content.
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const STORAGE_ORIGIN = 'https://storage.googleapis.com';
-const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'`;
+const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
 
 /** A source map: uploaded to Sentry at build time, never served (MUT-149 AC4, D6 layer 3). */
 const isSourceMap = (path: string) => path.endsWith('.map');
@@ -713,6 +714,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     c.header('Strict-Transport-Security', 'max-age=31536000');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    // MUT-545: the portal uses no camera stream, microphone or location (photos come from a file input), and is
+    // never framed: X-Frame-Options for browsers that predate the CSP's frame-ancestors.
+    c.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    c.header('X-Frame-Options', 'DENY');
     const started = Date.now();
     await next();
     const durationMs = Date.now() - started;

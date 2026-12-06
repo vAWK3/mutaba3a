@@ -88,6 +88,15 @@ the M1 exit criterion, the e2e scripts above are the Money v1 one.
 
 ---
 
+## Drawer field names and the several-entries read (MUT-895, MUT-1032, 2026-12-06)
+
+- `src/hosted/__tests__/a11yNames.ts` `unnamedControls(root)`: every reachable input, select and textarea under `root` with an empty accessible name (`dom-accessibility-api`). Use it in any new drawer's test: `expect(unnamedControls()).toEqual([])`, then find fields with `getByLabelText`.
+- Covered: Expense (create), Income (received), Record payment, Record payment for several entries, Exchange drawers; `SearchInput` (named, clear button named); the receipts section is a named group (`ReceiptPickButton`, `ReceiptUploader`).
+- MUT-1032: `SettleClientDrawer.test.tsx` pages a 250-entry list in pages of 200 (cursor = next offset) and checks both reads, the order by due date and that the oldest entry from the second page is listed.
+- Release-QA: specs use `getByLabel` for drawer fields; `qa/specs` has no `getByPlaceholder`.
+
+---
+
 ## Website prerender and real 404 (MUT-691, 2026-12-02, written, not run)
 
 Built under a disk hold: only `npm run seo:test` ran. Needs `npm ci`, then through heavy: `npm run lint`, `npm run typecheck`, `npx vitest run scripts/__tests__/prerender-guard.test.ts scripts/__tests__/check-bundles.test.ts scripts/__tests__/vite-config.test.ts scripts/__tests__/i18n-keys.test.ts src/pages/landing src/lib/i18n --maxWorkers=3`, `npm run build:web`, `npx tsx scripts/check-bundles.ts --dist dist-web`.
@@ -1194,6 +1203,9 @@ export function createTransactions(count: number): Transaction[] {
 - Don't mock React Query internals
 - Don't write flaky async tests
 - Don't depend on test order
+- Don't pick a record by list position when the list sorts by a random id (`findings.find(...)` on the first R7); select it by the id you mean (MUT-1292)
+- Don't assert the order of events an async pipeline emits (Sentry processors run per event); compare them as a set (MUT-1254)
+- Don't tamper with a fixed replacement that may equal what is there; change a value to one it can never already have (MUT-955)
 - Don't test third-party libraries
 
 ### MUT-28 — OAuth client for Malafat workspaces
@@ -5841,6 +5853,16 @@ Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 - Release-QA (written, `release-qa lint` clean, not recorded): `portal.invoicing.issues-elsewhere-on`, `-no-offer`, `-off`; `portal.invoices.issues-elsewhere-first-tab`; `portal-selfservice.signup-path.signup-issues-elsewhere` (live local API with this migration).
 - Not covered: the phone part (not built); `test:db` beyond `store-prisma-profiles` was run against the epic QA DB only.
 
+## MUT-1319 — receipt AI on Anthropic's own API (2026-12-06, ADR-464)
+- `server/src/receipts/ai/__tests__/anthropic-claude.test.ts`: the Haiku request (forced tool, thinking off, 600 tokens, image then instructions); the Sonnet 5.5 escalation (`between_tools`, `auto` with one call, no `disabled`); the text-only category pick; refusal / text answer → null, a non-object tool input → `invalid`; SDK errors (401 quoting the key, 429, 529, timeout) → fixed codes with no key, no receipt text, no cause; the SDK client built with the key, 20 s and one retry, the key unreadable on the model (SDK mocked); `toolCallFields` per model id; `receiptAiModelFrom` both ways, off, and the fake winning. No network anywhere.
+- `server/src/receipts/ai/__tests__/vertex-claude.test.ts`: unchanged, green over the shared `ClaudeMessagesModel`.
+- `server/src/__tests__/config.test.ts` "receipt AI on Anthropic's own API": provider default and enum; no key → refused start with the named message; a malformed key refused without quoting it; with the key no Vertex project or EU rule; vertex unchanged; off and fake need no key.
+- Consent: `catalog.test.ts` (`receipt_ai` v2, history [1]), `view.test.ts` (a v1 yes no longer counts; operator rows for v2 and v1), `routes-consents.test.ts` (16 operator rows), `receipt-ai-opt-in.test.ts` and `routes-receipt-ai-read.test.ts` answer v2; `scripts/__tests__/consent-catalog.test.ts` pins catalog 1.3.0.
+- Web: `PrivacyPolicyPage.test.tsx` (en/ar: off by default, Anthropic, its regions, no Vertex; Israel wording), `ReceiptAiSwitchRow.test.tsx` and `Receipts.test.tsx` (agreement v2 and its point 1 in en/he).
+- Terraform: `receipt_ai.tftest.hcl` (default anthropic, enum, off keeps the empty secret, anthropic wires the secret env and no Vertex, vertex wires Vertex and no key), `region_me_west1.tftest.hcl` (no Vertex location; the key's secret in me-west1).
+- Release-QA: `web.legal.privacy-ai-reading`, `web.legal.privacy-data-location`, `portal.receipts.ai-agreement` (version 2).
+
+
 ## MUT-1297 — invoice copies by email (2026-12-06, ADR-458)
 - Server: `routes-invoice-copies.test.ts` (switches, lazy address, Personal and accountant refusals, on/off audits, replace idempotent and 429, Recent emails' outcomes); `routes-invoice-copies-inbound.test.ts` (webhook 410, copies off, receipts refused when only copies is on, filing with audits, signed fixtures and a DMARC-reject spoof, body-only and empty mail, Message-ID and bytes duplicates, door closed and the co-owner fallback, flood, cap hold, notice and release, expiry, stuck refile, the sweep's upkeep, two same-number reads in either order); `income-invoices/__tests__/duplicate-number.test.ts`; the copies store contract on both stores (Prisma over `test:db`); config, mail templates (ar/en/he), route-security, writability and the accountant matrix know the routes. Worker: `inbound-mail.test.mjs` (recipient filter, 410 → 550). Terraform: `tests/invoice_copies.tftest.hcl`.
 - Portal: `pages/__tests__/InvoiceCopies.test.tsx` (the row on/off/absent, Copy, the drawer's switch, replace with confirm and 429, Recent emails' titles, chips and +N, a row opening its item, read-only inert, the no-attachment label and the email mark, `?copies=1` parsing, chip tones); `IssuesElsewhereSection.test.tsx` (the copies link under the switch); `format.test.tsx` (`formatInstantTime`); analytics taxonomy 2.42.0.
@@ -5888,3 +5910,8 @@ Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): 
 | Portal | `Receipts.test.tsx` | with `hasThumbnail`, PDF and image cards load only the thumbnail variant |
 | Image | `server/scripts/thumbnail-smoke.mjs` (Dockerfile) | the musl native renderers draw a PDF and a PNG in the sandbox |
 | QA | `qa/specs/portal/receipts.spec.ts` `@portal.receipts.pdf-thumbnail` | the cards in a browser (written; QA runs it) |
+
+## MUT-1314 / MUT-1299 / MUT-1300 — server and QA small fixes (2026-12-06)
+- MUT-1314: `routes-documents-due.test.ts` (with "We issue invoices in another system" on, documents due, its count, Issue all and the client statement never call `store.issuing.dueInputs` (spy); the not-for-invoice view still does), `routes-settle-and-issue.test.ts` (settle and issue answers not_due with no due-input read). T22–T26, T28, T30 unchanged and green.
+- MUT-1299: no unit test (QA launcher env); `qa/support/selfservice-live.mjs` and `billing-live.mjs` start their API with `?connection_limit=${QA_DB_POOL_SIZE:-5}`.
+- MUT-1300: `@portal-selfservice.operator.product-news-approve-send` expects the Levantine name of the month it wrote (`newsMonthNameAr(month)` in `qa/support/selfService.ts`), so it passes whatever month `newsMonth()` draws.

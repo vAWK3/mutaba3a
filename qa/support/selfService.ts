@@ -613,6 +613,13 @@ export function newsMonth(): string {
   return `${year}-${String(1 + Math.floor(Math.random() * 12)).padStart(2, '0')}`;
 }
 
+const LEVANTINE_MONTHS_AR = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+
+/** MUT-1300: the Arabic (Levantine) name of a `newsMonth()` month, as the issue's preview and mail write it. */
+export function newsMonthNameAr(month: string): string {
+  return LEVANTINE_MONTHS_AR[Number(month.slice(5, 7)) - 1];
+}
+
 /** MUT-1233: an approved product-news issue, stored as Approve leaves it (the console's own flow is the operator spec). */
 export function seedApprovedNews(month: string, subject: { ar: string; en: string }, body: { ar: string; en: string }): void {
   const { container, database } = liveState();

@@ -74,6 +74,11 @@ function pdfFile(name = 'receipt.pdf', size = 1000) {
 }
 
 describe('ReceiptUploader', () => {
+  it('MUT-895: the section is a group named Receipts', () => {
+    renderUploader([receipt({ id: 'c', filename: 'clean.pdf', scanStatus: 'CLEAN' })]);
+    expect(screen.getByRole('group', { name: 'Receipts' })).toBeInTheDocument();
+  });
+
   it('shows Download only for a receipt scanned clean; the others say why not (MUT-56)', () => {
     renderUploader([
       receipt({ id: 'c', filename: 'clean.pdf', scanStatus: 'CLEAN' }),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, setIssuesElsewhere, type AccountantHarness } from './helpers/accountants.js';
 
 /**
@@ -157,5 +157,17 @@ describe('settle and issue while the profile issues elsewhere (MUT-1296)', () =>
     expect(body.payment).toMatchObject({ amount: '1000.00' });
     expect(body.issue).toMatchObject({ status: 'not_due', document: null });
     expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items).toHaveLength(0);
+  });
+
+  it('MUT-1314: makes no due-input queries while on', async () => {
+    const h = accountantHarness();
+    const w = await world(h);
+    const owed = await owedOf(h, w, '3400.00', w.nour.id);
+    await setIssuesElsewhere(h, w.owner, w.profileId, true);
+    const spy = vi.spyOn(h.store.issuing, 'dueInputs');
+    const res = await pay(h, w, owed.id, { amount: '1000.00', issue: true });
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect((await read(res)).issue).toMatchObject({ status: 'not_due' });
+    expect(spy).not.toHaveBeenCalled();
   });
 });
