@@ -1400,7 +1400,30 @@
       "progress": "{i} من {n}",
       "row": "{vendor}، {amount}، {date}، {state}، {cause}",
       "groupsLabel": "فحص الدفاتر",
-      "noVendor": "—"
+      "noVendor": "—",
+      "review": {
+        "qMatch": "هل هو هذا المصروف؟",
+        "qCopy": "رُفع هذا الملف من قبل",
+        "qPair": "مستندان للدفعة نفسها",
+        "yes": "نعم، أرفِقه",
+        "no": "لا، مصروف جديد",
+        "matchLine": "{vendor} · {amount} · {date}؟",
+        "showMatch": "اعرض المطابقة",
+        "openOriginal": "افتح الأصل",
+        "filedOn": "مُدرج في",
+        "prev": "المطابقة السابقة",
+        "next": "المطابقة التالية",
+        "pagerLabel": "المطابقة {i} من {n}"
+      },
+      "lib": {
+        "exact": "مطابقة تامة",
+        "possible": "مطابقة محتملة",
+        "copy": "نسخة",
+        "samePayment": "الدفعة نفسها",
+        "starterMatch": "وُجد مصروف مطابق",
+        "starterCopy": "ملف مكرر",
+        "starterPair": "مستند آخر للدفعة نفسها"
+      }
     },
     "receipts": {
       "listLabel": "الإيصالات",

@@ -5823,3 +5823,9 @@ ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approval
 - `src/pages/landing/__tests__/PrivacyPolicyPage.test.tsx`: live text names europe-west1 and the 6 December date; staged text (`VITE_PRIVACY_HOSTING=israel`) names me-west1, the weekly AWS il-central-1 copy and the EU receipt AI that keeps nothing, never europe-west1, en and ar.
 - `src/content/legal/__tests__/hostingPlace.test.ts`: the live switch is `europe`; only the exact override `israel` stages the text.
 - Release-QA `web.legal.privacy-data-location`, passed on the QA web build (15/15 of `legal.spec.ts`).
+
+## MUT-1053 / MUT-1054 — Books check on receipt review and in the library (2026-12-06, run: jsdom, targeted)
+- `src/hosted/lib/__tests__/booksCheckView.test.ts` (10): `reviewMatchOf` (none, R3 and expense-side rules, R5 exact and suggested with 3 candidates in server order, R5 without candidates, free plan teaser, R1 copy with original and its expense, kept original, R2 unfiled and filed, order of asking) and `libraryFlagOf`.
+- `src/hosted/pages/__tests__/ReviewMatch.test.tsx` (16): the question before the form, Yes (keyed apply, no body for the top one), Undo (undo, new check, back to the receipt), pager and arrow keys with `{expenseId}`, No with recall line and Show match, 409 changed → Check again, offline, copy (Delete copy, Dismiss with restore, kept original), pair (`fileWith` on Approve, apply when one is filed), R3 and free plan teaser, library chips.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.41.0 pinned. `direction.test.ts`: `ReviewMatch.tsx` dir site.
+- Release-QA specs (written, not yet recorded; recording is on hold): `portal.books-check.review-match`, `review-flags`, `review-states` in `qa/specs/portal/books-check.spec.ts`.

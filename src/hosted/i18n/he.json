@@ -1386,7 +1386,30 @@
       "progress": "{i} מתוך {n}",
       "row": "{vendor}, {amount}, {date}, {state}, {cause}",
       "groupsLabel": "בדיקת הספרים",
-      "noVendor": "—"
+      "noVendor": "—",
+      "review": {
+        "qMatch": "האם זו ההוצאה?",
+        "qCopy": "הקובץ הזה כבר הועלה",
+        "qPair": "שני מסמכים, תשלום אחד",
+        "yes": "כן, צירוף להוצאה",
+        "no": "לא, הוצאה חדשה",
+        "matchLine": "{vendor} · {amount} · {date}?",
+        "showMatch": "הצגת ההתאמה",
+        "openOriginal": "פתיחת המקור",
+        "filedOn": "נרשמה בהוצאה",
+        "prev": "ההתאמה הקודמת",
+        "next": "ההתאמה הבאה",
+        "pagerLabel": "התאמה {i} מתוך {n}"
+      },
+      "lib": {
+        "exact": "התאמה מדויקת",
+        "possible": "התאמה אפשרית",
+        "copy": "עותק",
+        "samePayment": "אותו תשלום",
+        "starterMatch": "נמצאה הוצאה תואמת",
+        "starterCopy": "קובץ כפול",
+        "starterPair": "מסמך נוסף לאותו תשלום"
+      }
     },
     "receipts": {
       "listLabel": "קבלות",

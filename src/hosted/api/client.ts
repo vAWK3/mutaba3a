@@ -219,7 +219,7 @@ export type ExpenseReceipt = Schemas['ExpenseReceipt'];
  * MUT-303: one receipt as GET returns it, with its vendor's defaults (D6). Optional here: the receipt query also
  * serves a cached list item, which carries none.
  */
-export type ReceiptDetail = ExpenseReceipt & Partial<Pick<Schemas['ReceiptDetail'], 'vendorDefaults' | 'allocationNumberExpected'>>;
+export type ReceiptDetail = ExpenseReceipt & Partial<Pick<Schemas['ReceiptDetail'], 'vendorDefaults' | 'allocationNumberExpected' | 'checks'>>;
 export type ExpenseSummary = Schemas['ExpenseSummary'];
 export type CreateExpenseRequest = Schemas['CreateExpenseRequest'];
 export type UpdateExpenseRequest = Schemas['UpdateExpenseRequest'];
@@ -230,6 +230,7 @@ export type BooksCheckLatest = Schemas['BooksCheckLatest'];
 export type BooksCheckRun = Schemas['BooksCheckRun'];
 export type BooksCheckFinding = Schemas['BooksCheckFinding'];
 export type BooksCheckRule = Schemas['BooksCheckRule'];
+export type ReceiptCheck = Schemas['ReceiptCheck'];
 export type BooksCheckSubjects = Schemas['BooksCheckSubjects'];
 export type BooksCheckReceiptSubject = Schemas['BooksCheckReceiptSubject'];
 export type BooksCheckExpenseSubject = Schemas['BooksCheckExpenseSubject'];

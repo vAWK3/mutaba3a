@@ -1122,6 +1122,35 @@ export class FakeApi {
 
   constructor(seed: FakeApiSeed) {
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
+    // MUT-1053/1054: a fix moves the library the way the server does: a match files the receipt, a copy leaves, Undo reverses both.
+    if (this.booksCheck) {
+      const removed = new Map<string, StubLibraryReceipt>();
+      this.booksCheck.hooks = {
+        applied: (f, expenseId) => {
+          const library = this.libraryReceipts ?? [];
+          if (f.rule === 'R5') {
+            const r = library.find((x) => x.id === f.receiptIds[0]);
+            if (r) Object.assign(r, { filingStatus: 'FILED', expenseId: expenseId ?? f.candidates[0]?.expenseId ?? null });
+          }
+          if (f.rule === 'R1') {
+            const copy = library.find((x) => x.id === f.receiptIds.find((id) => id !== f.actionArgs.keepReceiptId));
+            if (copy) {
+              removed.set(copy.id, copy);
+              library.splice(library.indexOf(copy), 1);
+            }
+          }
+        },
+        undone: (f) => {
+          const library = this.libraryReceipts ?? [];
+          if (f.rule === 'R5') {
+            const r = library.find((x) => x.id === f.receiptIds[0]);
+            if (r) Object.assign(r, { filingStatus: 'TO_REVIEW', expenseId: null });
+          }
+          if (f.rule === 'R2') for (const r of library.filter((x) => f.receiptIds.includes(x.id) && x.filingStatus === 'FILED')) Object.assign(r, { filingStatus: 'TO_REVIEW', expenseId: null });
+          for (const [id, r] of removed) if (f.receiptIds.includes(id)) { library.push(r); removed.delete(id); }
+        },
+      };
+    }
     this.vatPeriod = seed.vatPeriod ? { ...seed.vatPeriod } : null;
     this.reports = { ...(seed.reports ?? {}) };
     this.verdicts = { ...(seed.verdicts ?? {}) };
@@ -2212,7 +2241,7 @@ export class FakeApi {
     }
     const found = library.find((r) => r.id === id && mine(r));
     if (!found) return notFound();
-    if (e.method === 'GET' && !sub) return json({ ...found, vendorDefaults: this.receiptVendorDefaults(found, here) });
+    if (e.method === 'GET' && !sub) return json({ ...found, ...(this.booksCheck?.checksFor(found.id) ? { checks: this.booksCheck.checksFor(found.id) } : {}), vendorDefaults: this.receiptVendorDefaults(found, here) });
     if (e.method === 'POST' && sub === 'move') return this.moveAnswer(found, here, (e.body as { profileId: string }).profileId);
     if (e.method === 'DELETE' && !sub) {
       library.splice(library.indexOf(found), 1);
@@ -2234,8 +2263,15 @@ export class FakeApi {
       const b = { ...(e.body as Json) };
       delete b.suggested;
       delete b.captureSource;
+      // MUT-1219: `fileWith` files the pair's other documents onto the new expense and applies the R2 finding.
+      const fileWith = Array.isArray(b.fileWith) ? (b.fileWith as string[]) : [];
+      delete b.fileWith;
       const made = { ...expense(this.serial++, { amount: String(b.amount), currency: b.currency as Currency }), ...b, id: this.nextId(0x9), receipts: [] as StubReceipt[] } as StubExpense;
       delete (made as { vendorDetails?: unknown }).vendorDetails;
+      if (fileWith.length > 0) {
+        this.booksCheck?.applyPair(found.id);
+        for (const other of library.filter((x) => fileWith.includes(x.id))) Object.assign(other, { filingStatus: 'FILED', expenseId: made.id });
+      }
       const vatIn = (b.vat as VendorVatStub | null | undefined) ?? null;
       made.vat = splitExpenseVat(made.amount, made.currency as Currency, vatIn);
       stampAllocationNumber(made);
@@ -2284,7 +2320,8 @@ export class FakeApi {
   /** A list row: the receipt and, when filed on an expense that still exists, that expense's summary (MUT-258). */
   private libraryItem(r: StubLibraryReceipt) {
     const x = r.expenseId ? this.expenses.find((e) => e.id === r.expenseId) : undefined;
-    return { ...r, expense: x ? { vendor: x.vendor, title: x.title, amount: x.amount, currency: x.currency, occurredOn: x.occurredOn, categoryId: x.categoryId } : null };
+    const checks = this.booksCheck?.checksFor(r.id);
+    return { ...r, ...(checks ? { checks } : {}), expense: x ? { vendor: x.vendor, title: x.title, amount: x.amount, currency: x.currency, occurredOn: x.occurredOn, categoryId: x.categoryId } : null };
   }
 
   /** MUT-237: a wrong current password is refused; a correct one replaces it, as the server does. */
