@@ -270,6 +270,37 @@ test('the privacy policy says the website, our servers, the portal and the phone
   });
 });
 
+/*
+ * MUT-1213 (ADR-433): the QA web server runs with VITE_PRIVACY_HOSTING=israel (qa.config.mjs), the staged wording that the
+ * live site shows only after the web release right before the cutover. Without it the page still names europe-west1.
+ */
+test('the privacy policy names me-west1 (Israel), the weekly copy at AWS in Tel Aviv, and the EU receipt AI that keeps nothing', { tag: '@web.legal.privacy-data-location' }, async ({ page, step }) => {
+  const records = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
+
+  await step('Open the privacy policy in English and read "Where your records live"', async () => {
+    await preferLanguage(page, 'en');
+    await page.goto('/privacy');
+    const section = records(privacy.en.hostedAccounts.title);
+    await expect(section).toBeVisible();
+    await expect(section).toContainText("Google Cloud's me-west1 region (Tel Aviv, Israel), and our daily backups stay there too");
+    await expect(section).toContainText('encrypted copy of your records with Amazon Web Services in its il-central-1 region (Tel Aviv, Israel)');
+    await expect(section).toContainText("processed by Google's AI service in the EU, which does not keep it");
+    await expect(section).not.toContainText('europe-west1');
+    await expect(section).not.toContainText('Belgium');
+  });
+
+  await step('Open it in Arabic: the same, right to left', async () => {
+    await preferLanguage(page, 'ar');
+    await page.goto('/privacy');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const section = records(privacy.ar.hostedAccounts.title);
+    await expect(section).toContainText('منطقة me-west1 (تل أبيب، إسرائيل)');
+    await expect(section).toContainText('Amazon Web Services في منطقتها il-central-1 (تل أبيب، إسرائيل)');
+    await expect(section).toContainText('ولا تحتفظ به');
+    await expect(section).not.toContainText('europe-west1');
+  });
+});
+
 test('the terms are linked from the footer and the /hosted form, and the privacy policy explains hosted accounts', { tag: '@web.legal.links' }, async ({ page, step }) => {
   await step('The privacy policy has a hosted-accounts section and its footer links the terms', async () => {
     await preferLanguage(page, 'en');
@@ -277,7 +308,7 @@ test('the terms are linked from the footer and the /hosted form, and the privacy
     const heading = page.getByRole('heading', { level: 2, name: privacy.en.hostedAccounts.title });
     await expect(heading).toBeVisible();
     const section = page.locator('section', { has: heading });
-    for (const fact of ['europe-west1', '14 days', 'the last 7 days', 'Sentry', 'PostHog', '30 days']) await expect(section).toContainText(fact);
+    for (const fact of ['me-west1', '14 days', 'the last 7 days', 'Sentry', 'PostHog', '30 days']) await expect(section).toContainText(fact);
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/en/terms');
   });
 

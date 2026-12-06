@@ -4,6 +4,8 @@
 interface ImportMetaEnv {
   /** MUT-686: "true" shows Hebrew in the portal (picker, link, stored and account choices); the production portal build sets it (MUT-1033). */
   readonly VITE_HEBREW_UI?: string;
+  /** MUT-1213: "israel" shows the privacy policy's staged me-west1 wording before the live switch flips (builds and QA only). */
+  readonly VITE_PRIVACY_HOSTING?: string;
 }
 
 interface ImportMeta {

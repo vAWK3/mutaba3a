@@ -68,7 +68,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       `secret-values`, the closed stack), then `project-move.sh pre-check`.
 - [ ] MUT-1211 applied (the second Israeli backup place, AWS il-central-1; the account owner is Basel's pick), one
       export taken and one restored: the MUT-1211 item below, server/DEPLOYMENT.md §6j.
-- [ ] MUT-1213's policy and forms live on the web.
+- [ ] MUT-1213's policy and forms live on the web: Basel approves the wording; then in the web release right before the cutover, set `LIVE_HOSTING_PLACE = 'israel'` in `src/content/legal/hostingPlace.ts`, set `updatedIsrael` (en, ar) to that release's date, update the `PrivacyPolicyPage` live-text test, and file form 511 and the notice letters (`docs/operations/tax-authority/registration/`) only after the move. Until then the live policy still says europe-west1 (ADR-454).
 - [ ] C2: `rehearse` timed (timing record in §6i), signing rehearsed, the restore drill.
 - [ ] The move email's words approved (`MOVE_NOTICE_APPROVED`), then `npm run move:notice -- … --send --yes`, at
       least 72 hours before C3.

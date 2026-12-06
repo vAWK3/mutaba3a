@@ -74,10 +74,11 @@ export default {
       ],
       baseURL: 'http://localhost:5173',
       attachURL: 'http://localhost:5173',
+      // MUT-1213: VITE_PRIVACY_HOSTING=israel shows the privacy policy's staged me-west1 wording (src/content/legal/hostingPlace.ts); the live site shows it only after the cutover release flips the switch.
       // A dummy PostHog key (MUT-154): the landing's analytics runs, and qa/support/posthog.ts
       // answers every PostHog request locally, so nothing is ever sent.
       // MUT-150: the landing's error reports run on the same dummy DSN; every spec answers Sentry locally
-      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --port 5173 --strictPort`, env: { QA_VITE_ROLE: 'web', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_LANDING_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
+      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --port 5173 --strictPort`, env: { QA_VITE_ROLE: 'web', VITE_PRIVACY_HOSTING: 'israel', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_LANDING_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
       ready: 'http://localhost:5173',
       personas: {}, // no auth
     },
