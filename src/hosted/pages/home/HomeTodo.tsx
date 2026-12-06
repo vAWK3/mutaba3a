@@ -20,7 +20,7 @@ import { ToIssueGroup } from './ToIssueGroup';
 import { NeedsReceiptGroup, StatementToReviewGroup } from './StatementGroups';
 import { needsCountOf, useNeedsReceipt, useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useDocumentsDueCount } from '../../data/documentsDueQueries';
-import { useInvoicingWorthAsking } from '../../data/issuingQueries';
+import { issuesElsewhere, useInvoicingWorthAsking } from '../../data/issuingQueries';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { clientVatVisible } from '../client-books/vatPeriodRules';
 import { VatPeriodGroup } from './VatPeriodGroup';
@@ -112,7 +112,8 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
   const reviewing = availability === 'on' ? toReview : 0;
   const overdue = summary.data ? overdueClientCount(summary.data) : 0;
   // MUT-660: null where invoicing is off (and on this device), so the group never shows there.
-  const toIssueCount = useDocumentsDueCount(profile.id, useInvoicingWorthAsking(profile));
+  // MUT-1296: and never asked while the profile issues its invoices in another system.
+  const toIssueCount = useDocumentsDueCount(profile.id, useInvoicingWorthAsking(profile) && !issuesElsewhere(profile));
   const toIssue = toIssueCount.data ?? 0;
   // MUT-783: the client's VAT period; never read on this device (no accountant there), and nothing while the switch is off.
   const vat = useCurrentVatPeriod(profile.id, !local).data ?? null;

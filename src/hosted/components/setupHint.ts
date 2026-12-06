@@ -12,11 +12,14 @@ import { SETUP_STEPS, type SetupStep } from '../pages/invoicing/setupSteps';
  * firm-banner precedent: storage that throws counts as not shown, and a day it refuses to remember lasts the page.
  */
 
-type HintProfile = Pick<HostedProfile, 'id' | 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'>;
+type HintProfile = Pick<HostedProfile, 'id' | 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'issuesInvoicesElsewhere'>>;
 
-/** Invoicing is available here: the person holds `invoicing`, on a business profile they own that Malafat doesn't write. */
+/**
+ * Invoicing is available here: the person holds `invoicing`, on a business profile they own that Malafat doesn't write.
+ * MUT-1296: not while the profile issues its invoices in another system (no setup hint then).
+ */
 export function invoicingAvailable(profile: HintProfile, me: Pick<Me, 'user'> | null, local: boolean): boolean {
-  if (local || !me) return false;
+  if (local || !me || profile.issuesInvoicesElsewhere === true) return false;
   return me.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS' && profile.writerOfRecord !== 'MALAFAT' && !profile.managedInMalafat;
 }
 

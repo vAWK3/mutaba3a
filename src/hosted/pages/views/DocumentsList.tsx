@@ -10,7 +10,7 @@ import { SectionTabs } from '../../components/SectionTabs';
 import { useToast } from '../../components/Toast';
 import { downloadNavigator } from '../../data/download';
 import { DOCUMENT_KINDS, isNarrowed, type DocumentFilters } from '../../data/filters';
-import { useInvoicingWorthAsking, useIssuingSetup } from '../../data/issuingQueries';
+import { issuesElsewhere, useInvoicingWorthAsking, useIssuingSetup } from '../../data/issuingQueries';
 import { useAttachments, useCustomerDirectory } from '../../data/queries';
 import { formatInstant, formatSize } from '../../format/dates';
 import { useProfile } from '../../session/me';
@@ -186,5 +186,5 @@ function IssuingTabs() {
   const { t } = useLanguage();
   const profile = useProfile();
   const setup = useIssuingSetup(profile.id, useInvoicingWorthAsking(profile));
-  return setup.data ? <SectionTabs {...documentTabs(profile.id, t)} /> : null;
+  return setup.data ? <SectionTabs {...documentTabs(profile.id, t, { toIssue: !issuesElsewhere(profile) })} /> : null;
 }

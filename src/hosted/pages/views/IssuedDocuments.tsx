@@ -15,7 +15,7 @@ import { useToast } from '../../components/Toast';
 import { SectionTabs } from '../../components/SectionTabs';
 import { openPdf, useCancelPaymentRequest, useIssuedDocument, useIssuedDocuments } from '../../data/issuedQueries';
 import { useIssuer } from '../../data/issuingQueries';
-import { useIssuingSetup } from '../../data/issuingQueries';
+import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, formatInstant } from '../../format/dates';
 import { profileKey, useWritableFor } from '../../session/me';
@@ -71,13 +71,16 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
   const due = useDocumentsDue(profile.id, 'to-issue', 0, !!customerId && !!setup.data);
   const dueHere = customerId ? (due.data?.groups.find((g) => g.customerId === customerId)?.items.length ?? 0) : 0;
   const writable = useWritableFor(profile) && profile.owned === true;
+  // MUT-1296 (Q5): the history stays (open, PDF, cancel, credit note); New document and its guide go while the profile
+  // issues its invoices in another system.
+  const elsewhere = issuesElsewhere(profile);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
   if (setup.error instanceof ApiError && setup.error.status === 404) return null;
 
   return (
     <section className="hp-issued" aria-labelledby="hp-issued-title">
       {!customerId && <IssuedHeader />}
-      {!customerId && <SectionTabs {...documentTabs(profile.id, t)} />}
+      {!customerId && <SectionTabs {...documentTabs(profile.id, t, { toIssue: !elsewhere })} />}
       <div className="hp-issued-head">
         <h2 id="hp-issued-title">{t('hosted.issue.listTitle')}</h2>
         {dueHere > 0 && (
@@ -85,7 +88,7 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
             {t('hosted.client.documentsTab.toIssue', { count: String(dueHere) })}
           </Link>
         )}
-        {writable && (
+        {writable && !elsewhere && (
           <Button onClick={() => setDrawer(customerId ? { customerId } : {})} data-testid="issue-open">
             {customerId ? t('hosted.issue.forThisClient') : t('hosted.issue.open')}
           </Button>
@@ -126,7 +129,7 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
             {t('hosted.issue.empty')}
           </p>
           {/* MUT-785: the first-invoice guide, where nothing has been issued yet */}
-          <GuideButton guide="issue-first-invoice" label={t('hosted.issue.guide')} />
+          {!elsewhere && <GuideButton guide="issue-first-invoice" label={t('hosted.issue.guide')} />}
         </>
       ) : (
         <table className="hp-issued-table">

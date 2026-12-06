@@ -32,6 +32,12 @@ export function invoicingWorthAsking(profile: InvoicingProfile | null, me: Pick<
   return created ? me.user.features.includes('invoicing') : true;
 }
 
+/**
+ * MUT-1296 (ADR-455): the business issues its invoices in another system: no Issue offers, no To issue, the invoice inbox
+ * first. The one rule every portal surface reads; stored marks and preferences stay, so off brings everything back.
+ */
+export const issuesElsewhere = (profile: Pick<HostedProfile, 'issuesInvoicesElsewhere'> | null): boolean => profile?.issuesInvoicesElsewhere === true;
+
 /** `invoicingWorthAsking` for the signed-in person, on this device's mode. */
 export function useInvoicingWorthAsking(profile: InvoicingProfile | null): boolean {
   return invoicingWorthAsking(profile, useMeOrNull(), useIsLocalMode());

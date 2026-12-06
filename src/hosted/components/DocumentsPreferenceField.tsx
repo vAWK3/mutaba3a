@@ -3,7 +3,7 @@ import { Select } from '../../components/ui/Input';
 import { useLanguage } from '../../lib/i18n/core';
 import { ApiError, type Customer, type DocumentsPreference } from '../api/client';
 import { useUpdateCustomer } from '../data/customerQueries';
-import { useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
+import { issuesElsewhere, useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
 import { useOptionalProfile } from '../session/me';
 
 /** "Profile default" first: no value of the client's own (null). */
@@ -12,12 +12,14 @@ const CHOICES: ReadonlyArray<DocumentsPreference | 'DEFAULT'> = ['DEFAULT', 'TAX
 /**
  * MUT-660 (wireframe screen 4): which documents a client is due, on an invoicing profile. A select that saves itself
  * (If-Match), with one line saying what is due for this client and that the choice also changes how their past income
- * counts. Hidden where invoicing is off (the setup answers 404) and on this device.
+ * counts. Hidden where invoicing is off (the setup answers 404) and on this device. MUT-1296: hidden while the profile
+ * issues its invoices in another system (it only steers To issue); the stored preference stays.
  */
 export function DocumentsPreferenceField({ profileId, client, writable, profileDefault }: { profileId: string; client: Customer; writable: boolean; profileDefault: DocumentsPreference }) {
   const { t } = useLanguage();
   const id = useId();
-  const ask = useInvoicingWorthAsking(useOptionalProfile());
+  const profile = useOptionalProfile();
+  const ask = useInvoicingWorthAsking(profile) && !issuesElsewhere(profile);
   const setup = useIssuingSetup(profileId, ask);
   const update = useUpdateCustomer(profileId, client.id);
   if (!ask || !setup.data) return null;
