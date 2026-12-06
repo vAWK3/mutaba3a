@@ -263,6 +263,8 @@ export async function openSignedInPortal(
     if (method === 'GET' && pathname === '/v1/me/get-started') return route.fulfill(json({ steps: [], dismissed: false }));
     // MUT-260: no receipts library unless a spec turns it on (FakeApi `receipts`), as on a server with it off.
     if (pathname.startsWith('/v1/receipts')) return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
+    // MUT-794: Home reads needs-receipt as {groups, needsInvoice}; the empty list below crashed it (a spec landing on Home); unstubbed is a 404.
+    if (method === 'GET' && pathname === '/v1/expenses/needs-receipt') return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
     if (method === 'GET') return route.fulfill(json({ items: [], nextCursor: null }));
     return route.fulfill(json({ error: { code: 'NOT_FOUND', message: 'Not stubbed' } }, 404));
   });
