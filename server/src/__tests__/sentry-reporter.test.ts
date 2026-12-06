@@ -218,11 +218,12 @@ describe('a signing failure (MUT-863)', () => {
       reporter.captureException(new ApiError('SIGNING_UNAVAILABLE', 'The document could not be signed', undefined, { cause: signingFailureCause(error) }));
     }
     await reporter.flush(2000);
-    expect(events.map((event) => event.fingerprint)).toEqual([
-      ['SIGNING_UNAVAILABLE', 'kms', '14'],
-      ['SIGNING_UNAVAILABLE', 'timestamp', 'Error'],
-    ]);
-    const values = events[0]!.exception.values as Array<{ type: string; value: string }>;
+    // MUT-1254: the SDK finishes each event's processors (context lines read files) asynchronously, so two events
+    // captured back to back can reach the transport in either order. Compare them as a set, keyed by fingerprint.
+    const fingerprints = events.map((event) => (event.fingerprint as string[]).join('|')).sort();
+    expect(fingerprints).toEqual(['SIGNING_UNAVAILABLE|kms|14', 'SIGNING_UNAVAILABLE|timestamp|Error']);
+    const kms = events.find((event) => (event.fingerprint as string[])[1] === 'kms')!;
+    const values = kms.exception.values as Array<{ type: string; value: string }>;
     expect(values.map((value) => value.type)).toEqual(['SigningFailureCause', 'ApiError']);
     // Source-context lines of this test file carry the string; what the provider said is in the values only.
     expect(JSON.stringify(values.map((value) => value.value))).not.toMatch(/Acme|name=|refused/);
