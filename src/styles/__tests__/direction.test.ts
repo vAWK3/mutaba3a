@@ -34,6 +34,7 @@ type Kind = 'ltr' | 'rtl' | 'auto';
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // B: text that reads left to right in any language
   'src/hosted/components/ReceiptRefileMenu.tsx': { auto: 1 }, // MUT-1328: the expense filter, text the person types (D)
+  'src/hosted/components/ReceiptsTable.tsx': { auto: 1 }, // MUT-1334: the vendor or file name in a row, text the person typed (D)
   'src/hosted/pages/client-books/messages/CheckStep.tsx': { auto: 3 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
   'src/hosted/pages/client-books/messages/LangTextarea.tsx': { ltr: 1, rtl: 1 }, // MUT-982/983/984: names and message text the accountant typed (D); LangTextarea: the language tab's direction
   'src/hosted/pages/client-books/messages/MessagePreview.tsx': { auto: 1 }, // MUT-982/983/984: names and message text the accountant or client typed (D)
