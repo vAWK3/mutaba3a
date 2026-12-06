@@ -1,5 +1,5 @@
 {
-  "version": "2.40.0",
+  "version": "2.42.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -741,6 +741,20 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1077: the first-run card was dismissed with its close."
     },
+    "invoice_copies_address_copied": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1297 (epic MUT-1294, 2.42.0): the invoice copies address was copied. Never the address or the profile.",
+      "properties": {
+        "place": { "type": "enum", "values": ["row", "drawer"], "description": "row = the copies row at the top of Income › Invoices; drawer = the copies drawer or screen. Named place because surface is a shared property." }
+      }
+    },
+    "invoice_copies_switched": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1297 (2.42.0): the copies address was turned on or off (the server answered 200). Nothing else is sent.",
+      "properties": {
+        "on": { "type": "boolean", "description": "True when it was turned on." }
+      }
+    },
     "payroll_employee_added": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-995 / MUT-999 (epic MUT-989): an employee was added (the server answered 201). Never the name, the ID number or the profile."
@@ -802,7 +816,8 @@
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
         "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality." },
-        "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." }
+        "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
+        "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
     "books_check_fix_all": {
@@ -820,16 +835,23 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality." }
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality." },
+        "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
     "books_check_teaser_seen": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1062/MUT-1063: the counts-only teaser was shown to a free or trial plan. Once per page view or screen visit."
+      "description": "MUT-1062/MUT-1063: the counts-only teaser was shown to a free or trial plan. Once per page view or screen visit.",
+      "properties": {
+        "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
+      }
     },
     "books_check_upgrade_clicked": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1062/MUT-1063: See plans was tapped on the books-check teaser."
+      "description": "MUT-1062/MUT-1063: See plans was tapped on the books-check teaser.",
+      "properties": {
+        "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
+      }
     },
     "books_check_returned": {
       "emitters": ["portal", "ios", "android"],

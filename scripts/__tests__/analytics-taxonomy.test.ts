@@ -106,6 +106,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.39.0': 'f885eff8c7088b57a895da8d45d3715c790068e5ae0d58cd1776192095efd3fa',
   // MUT-1080: expense_recorded gains source, edited and hours_to_approval (the receipts-by-email dashboard).
   '2.40.0': '2a66bd968de3784a89b93993890e42c2820099bc6ac12901c3d88949ae809a83',
+  // MUT-1053/1054: books_check_finding_applied, _dismissed, _teaser_seen and _upgrade_clicked gain the optional `place` (review).
+  '2.41.0': '2ad285cb5132adbc212bfd1e13f658e70f9ba0a332c9f34f50d54a58511c32fa',
+  // MUT-1297 (epic MUT-1294): invoice_copies_address_copied (place: row | drawer) and invoice_copies_switched (on).
+  '2.42.0': 'a1e56c3491f9eb047c8838f6e291694b540fb03a438f699d0170cde4c6866751',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -391,6 +395,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipt_email_sender_added: ['portal', 'ios', 'android'],
       receipt_email_onboarding_seen: ['portal', 'ios', 'android'],
       receipt_email_onboarding_dismissed: ['portal', 'ios', 'android'],
+      // MUT-1297: the invoice copies address copied (place) and switched (on).
+      invoice_copies_address_copied: ['portal', 'ios', 'android'],
+      invoice_copies_switched: ['portal', 'ios', 'android'],
       // MUT-995 (contract 2.26.0): payroll.
       payroll_employee_added: ['portal', 'ios', 'android'],
       payroll_employee_ended: ['portal', 'ios', 'android'],
