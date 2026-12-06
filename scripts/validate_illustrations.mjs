@@ -76,15 +76,12 @@ export const MOMENTS = [
   // MUT-1115 (epic MUT-1110): the consent ask's portal drawer art (342x170) and the Never-included motif (52); both read in one direction, so each has a -rtl drawing.
   { name: 'consent-usage-portal-drawer', pair: false, tier: 'minimal', rtl: true },
   { name: 'consent-never-52', pair: false, tier: 'minimal', rtl: true },
-<<<<<<< HEAD
-=======
   // MUT-628 (epic MUT-1222): the portal's save confirmation, expense and income (MUT-626 export). Both read the same in either direction, so no -rtl drawing; the conversion scene (it mirrors) is not on the portal yet.
   { name: 'save-expense', pair: false, tier: 'minimal' },
   { name: 'save-income', pair: false, tier: 'minimal' },
   // MUT-1248 (epic MUT-1222, Claude Design D1 and D2, picked 2026-12-04): the tip card's art, 56 drawn, shown at 52 on the portal's card and 48 on Home's notice. The receipt reads from the start side and the accountant's book likewise, so each has a -rtl drawing. D2 is wired by MUT-609.
   { name: 'tip-scan', pair: false, tier: 'minimal', rtl: true },
   { name: 'tip-invite-accountant', pair: false, tier: 'minimal', rtl: true },
->>>>>>> origin/mac-main
   // MUT-1058 (Books check): D2 empty, D3 first run, D5 run and its reduced-motion still. The landing and store hero
   // (`books-check-hero*`) ships as plain files, not as a scene.
   { name: 'books-check-empty', pair: false, tier: 'minimal', rtl: true },
