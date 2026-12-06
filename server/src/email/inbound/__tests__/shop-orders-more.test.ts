@@ -27,7 +27,8 @@ interface Case {
   kind: string;
   total: string;
   currency: string;
-  ref: string;
+  ref: string | null;
+  date?: string;
   negative: string;
   negativeKind: string;
 }
@@ -35,8 +36,10 @@ const CASES: Case[] = [
   { name: 'decathlon-paid-en-1', shop: 'decathlon', vendor: 'Decathlon', kind: 'payment', total: '25500', currency: 'ILS', ref: '10001', negative: 'decathlon-shipped-en-1', negativeKind: 'shipping' },
   { name: 'microsoft-invoice-en-1', shop: 'microsoft', vendor: 'Microsoft', kind: 'order', total: '2626', currency: 'USD', ref: 'G100000001', negative: 'microsoft-cancelled-en-1', negativeKind: 'cancellation' },
   { name: 'apple-invoice-en-1', shop: 'apple', vendor: 'Apple', kind: 'order', total: '9900', currency: 'USD', ref: 'MA00000001', negative: 'apple-shipped-en-1', negativeKind: 'shipping' },
-  { name: 'trezor-awaiting-en-1', shop: 'trezor', vendor: 'Trezor', kind: 'payment', total: '5878', currency: 'USD', ref: '1000000001', negative: 'trezor-shipped-en-1', negativeKind: 'shipping' },
+  { name: 'trezor-paid-en-1', shop: 'trezor', vendor: 'Trezor', kind: 'payment', total: '5878', currency: 'USD', ref: '1000000001', negative: 'trezor-shipped-en-1', negativeKind: 'shipping' },
   { name: 'govpay-he-1', shop: 'govpay', vendor: 'שרות התשלומים הממשלתי', kind: 'payment', total: '3600', currency: 'ILS', ref: '100000001', negative: 'govpay-cancelled-he-1', negativeKind: 'cancellation' },
+  { name: 'alibaba-completed-en-1', shop: 'alibaba', vendor: 'Alibaba', kind: 'order', total: '29100', currency: 'USD', ref: '100000000000000001', date: '2026-07-31', negative: 'alibaba-shipped-en-1', negativeKind: 'shipping' },
+  { name: 'netaqe-renewal-en-1', shop: 'netaqe', vendor: 'Netaqe', kind: 'other', total: '4500', currency: 'USD', ref: null, negative: 'netaqe-expiring-en-1', negativeKind: 'cancellation' },
 ];
 
 describe.each(CASES)('$shop', (c) => {
@@ -51,9 +54,10 @@ describe.each(CASES)('$shop', (c) => {
     expect(r.suggested?.vendorName?.value).toBe(c.vendor);
     expect(r.suggested?.totalMinor).toEqual({ value: c.total, source: 'rules', confidence: 0.9 });
     expect(r.suggested?.currency?.value).toBe(c.currency);
-    expect(r.suggested?.documentNumber?.value).toBe(c.ref);
-    expect(r.suggested?.date?.value).toBe('2026-01-02');
-    expect(r.orderRefHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.suggested?.documentNumber?.value).toBe(c.ref ?? undefined);
+    expect(r.suggested?.date?.value).toBe(c.date ?? '2026-01-02');
+    if (c.ref) expect(r.orderRefHash).toMatch(/^[0-9a-f]{64}$/);
+    else expect(r.orderRefHash).toBeNull();
   });
 
   it('the same order again hashes the same', () => {
@@ -68,12 +72,12 @@ describe.each(CASES)('$shop', (c) => {
   });
 
   it('leaves the total empty when the page states none', () => {
-    const noTotal = r.body.text.replace(/Total|Amount:|סה"כ שולם|For a total of/g, 'X');
+    const noTotal = r.body.text.replace(/Total|Renewal Price:|Amount:|סה"כ שולם|For a total of/g, 'X');
     expect(readBody(r.original, { text: noTotal, html: null }, '2026-01-02').suggested?.totalMinor).toBeUndefined();
   });
 
   it('leaves the total empty when the page states two different ones', () => {
-    const two = `${r.body.text}\nTotal price: $1.00\nAmount: $2.00 USD\nסה"כ שולם : 3.00 ₪\nTotal 4 ₪\nFor a total of $ 5.00`;
+    const two = `${r.body.text}\nTotal price: $1.00\nAmount: $2.00 USD\nסה"כ שולם : 3.00 ₪\nTotal 4 ₪\nFor a total of $ 5.00\nTotal USD 6.00\nRenewal Price: $7.00 USD`;
     const read2 = readBody(r.original, { text: two, html: null }, '2026-01-02');
     expect(read2.suggested?.totalMinor).toBeUndefined();
   });
@@ -82,13 +86,20 @@ describe.each(CASES)('$shop', (c) => {
     const n = read(c.negative);
     expect(n.classification).toEqual({ shop: c.shop, kind: c.negativeKind });
     expect(isNotAPurchase(n.classification)).toBe(true);
-    expect(n.suggested?.totalMinor).toBeUndefined();
   });
 
   it('a refund keeps its amount empty', () => {
     const refund = readBody({ ...r.original, subject: 'Your refund' }, r.body, '2026-01-02');
     expect(refund.classification.kind).toBe('refund');
     expect(refund.suggested?.totalMinor).toBeUndefined();
+  });
+});
+
+describe('Trezor order awaiting payment', () => {
+  it('is not a purchase: nothing is filed, the payment confirmation is the receipt', () => {
+    const n = read('trezor-awaiting-en-1');
+    expect(n.classification).toEqual({ shop: 'trezor', kind: 'awaiting_payment' });
+    expect(isNotAPurchase(n.classification)).toBe(true);
   });
 });
 

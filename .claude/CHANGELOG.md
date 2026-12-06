@@ -3,11 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
-## 2026-12-06 — Order emails from Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (MUT-1307, no API bump)
+## 2026-12-06 — Order emails from Decathlon Israel, Microsoft, Apple, Trezor, Alibaba, Netaqe and the government payments service (MUT-1307, no API bump)
 **Why:** Basel's second sample set held five more body-only shops; each filed a receipt with empty fields.
 - Server: five tables in `receipts/extract/shops/index.ts` (ILS and trailing currency markers, a table-level default currency, amounts with no decimals), five sender domains in `email/inbound/classify.ts` (`decathlon`, `microsoft`, `apple`, `trezor`, `govpay` = `ecom.gov.il`), "payment accepted" counts as a payment email.
 - Tests: `email/inbound/__tests__/shop-orders-more.test.ts` with synthetic fixtures (one positive and one shipping or cancellation fixture per shop). An unknown shop, AliExpress, Next and ASOS (no sample) read nothing.
-- Not built: AliExpress, Next, ASOS (no sample), Kiwi booking and refund (their PDF is the receipt, the attachment path files it), Amazon (MUT-1074). A Trezor order awaiting payment files with its total; the person sees it in To review.
+- Not built: AliExpress, Next, ASOS (no sample), Kiwi booking and refund (their PDF is the receipt, the attachment path files it), Amazon (MUT-1074). Alibaba's order-completed mail (total, and its own order date) and Netaqe's domain renewal (price) are read; a Trezor order awaiting payment is not a purchase (Basel, 2026-12-06): new kind `awaiting_payment`, nothing filed, the payment-confirmed mail is the receipt.
 - Release-QA: server-only, no screen; no flow re-recorded.
 
 ## 2026-12-06 — Amazon and eBay order emails: per-shop rules from real mail (MUT-1074, API 1.307.0-mut1074) — TESTED
