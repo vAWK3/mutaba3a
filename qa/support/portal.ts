@@ -321,3 +321,6 @@ export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' |
   if (mode) await page.context().addInitScript(([key, value]) => localStorage.getItem(key) === null && localStorage.setItem(key, value), [MODE_KEY, mode] as const);
   return server;
 }
+
+/** MUT-1334: the Receipts page is a list from 1024 px and the grid of cards below it; a spec about its cards sets this first. */
+export const GRID_VIEWPORT = { width: 820, height: 1100 };

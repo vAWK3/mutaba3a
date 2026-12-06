@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from '@tanstack/react-router';
-import { useLanguage } from '../../lib/i18n/core';
-import type { ReceiptListItem } from '../api/client';
-import { useReceiptDownload } from '../data/receiptQueries';
-import { DecimalAmount } from '../format/DecimalAmount';
-import { formatDay } from '../format/dates';
-import { EmailSourceMark } from './EmailSourceMark';
-import { MoreActionsMenu, type MoreAction } from './MoreActionsMenu';
-import { libraryFlagOf } from '../lib/booksCheckView';
-import '../pages/check/booksCheck.css';
-import '../pages/check/reviewMatch.css';
+import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useLanguage } from "../../lib/i18n/core";
+import type { ReceiptListItem } from "../api/client";
+import { useReceiptDownload } from "../data/receiptQueries";
+import { DecimalAmount } from "../format/DecimalAmount";
+import { formatDay } from "../format/dates";
+import { EmailSourceMark } from "./EmailSourceMark";
+import { MoreActionsMenu, type MoreAction } from "./MoreActionsMenu";
+import { libraryFlagOf } from "../lib/booksCheckView";
+import "../pages/check/booksCheck.css";
+import "../pages/check/reviewMatch.css";
 
 /**
  * One receipt in the Receipts gallery (MUT-260 D5, layout B): a thumbnail, its status, when it came in, and for a
@@ -31,7 +31,9 @@ export interface ReceiptCardProps {
 /** True once the element has been in view (IntersectionObserver); at once where there is none to ask. */
 function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  const [seen, setSeen] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
   useEffect(() => {
     if (seen || !ref.current) return;
     const observer = new IntersectionObserver((entries) => {
@@ -43,9 +45,15 @@ function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   return [ref, seen];
 }
 
-function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListItem }) {
+export function ImageThumb({
+  profileId,
+  item,
+}: {
+  profileId: string;
+  item: ReceiptListItem;
+}) {
   const [ref, seen] = useSeen<HTMLSpanElement>();
-  const download = useReceiptDownload(profileId, item.id, 'attachment', seen);
+  const download = useReceiptDownload(profileId, item.id, "attachment", seen);
   const retried = useRef(false);
   return (
     <span ref={ref} className="hp-receipt-thumb">
@@ -69,54 +77,100 @@ function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListI
   );
 }
 
-export function ReceiptCard({ profileId, item, to, actions, leaving = false, showAmount = true }: ReceiptCardProps) {
+export function ReceiptCard({
+  profileId,
+  item,
+  to,
+  actions,
+  leaving = false,
+  showAmount = true,
+}: ReceiptCardProps) {
   const { t, language } = useLanguage();
-  const isPdf = item.mimeType === 'application/pdf';
-  const status = item.filingStatus === 'FILED' ? 'filed' : 'to_review';
+  const isPdf = item.mimeType === "application/pdf";
+  const status = item.filingStatus === "FILED" ? "filed" : "to_review";
   // MUT-1054: the books check's word for a receipt still to review (words, never colour alone); none for a filed one.
-  const flag = status === 'to_review' ? libraryFlagOf(item.id, item.checks) : null;
+  const flag =
+    status === "to_review" ? libraryFlagOf(item.id, item.checks) : null;
   return (
-    <li className={`hp-receipt-card ${leaving ? 'hp-receipt-card-leaving' : ''}`} data-receipt-id={item.id} data-status={status} aria-hidden={leaving || undefined}>
-      <Link to={to} className="hp-receipt-card-link" aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}>
+    <li
+      className={`hp-receipt-card ${leaving ? "hp-receipt-card-leaving" : ""}`}
+      data-receipt-id={item.id}
+      data-status={status}
+      aria-hidden={leaving || undefined}
+    >
+      <Link
+        to={to}
+        className="hp-receipt-card-link"
+        aria-label={[
+          t("hosted.receipts.open", { name: item.filename }),
+          flag ? t(`hosted.booksCheck.lib.${flag.key}`) : "",
+        ]
+          .filter(Boolean)
+          .join(", ")}
+      >
         {isPdf ? (
-          <span className="hp-receipt-thumb hp-receipt-thumb-pdf" aria-hidden="true">
-            {t('hosted.receipts.pdf')}
+          <span
+            className="hp-receipt-thumb hp-receipt-thumb-pdf"
+            aria-hidden="true"
+          >
+            {t("hosted.receipts.pdf")}
           </span>
         ) : (
           <ImageThumb profileId={profileId} item={item} />
         )}
         <span className="hp-receipt-card-meta">
-          <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>{t(`hosted.receipts.status.${status}`)}</span>
-          <span className="hp-receipt-card-day">{formatDay(item.receivedOn, language)}</span>
+          <span className={`hp-receipt-chip hp-receipt-chip-${status}`}>
+            {t(`hosted.receipts.status.${status}`)}
+          </span>
+          <span className="hp-receipt-card-day">
+            {formatDay(item.receivedOn, language)}
+          </span>
         </span>
         {flag && (
           <span className="hp-receipt-card-meta hp-rc-flag">
-            <span className={`hp-bc-chip hp-bc-chip-${flag.tone}`} data-books-check-flag={flag.key}>
+            <span
+              className={`hp-bc-chip hp-bc-chip-${flag.tone}`}
+              data-books-check-flag={flag.key}
+            >
               {t(`hosted.booksCheck.lib.${flag.key}`)}
             </span>
           </span>
         )}
         {/* MUT-1075, MUT-1080: where it came from is the email icon; its words show on hover (never a sentence of its own) */}
-        {item.source === 'email' && (
+        {item.source === "email" && (
           <span className="hp-receipt-card-meta">
-            <EmailSourceMark label={t('hosted.emailIn.fromEmail')} />
+            <EmailSourceMark label={t("hosted.emailIn.fromEmail")} />
           </span>
         )}
         {/* MUT-441: the server is reading it (the review page fills in when it's done). */}
-        {item.reading === 'pending' && (
+        {item.reading === "pending" && (
           <span className="hp-receipt-card-meta">
-            <span className="hp-receipt-card-day">{t('hosted.receipts.reading')}</span>
+            <span className="hp-receipt-card-day">
+              {t("hosted.receipts.reading")}
+            </span>
           </span>
         )}
         {item.expense && (
           <span className="hp-receipt-card-expense">
-            {item.expense.vendor || item.expense.title ? <bdi>{item.expense.vendor ?? item.expense.title}</bdi> : null}
-            {showAmount && <DecimalAmount value={item.expense.amount} currency={item.expense.currency} />}
+            {item.expense.vendor || item.expense.title ? (
+              <bdi>{item.expense.vendor ?? item.expense.title}</bdi>
+            ) : null}
+            {showAmount && (
+              <DecimalAmount
+                value={item.expense.amount}
+                currency={item.expense.currency}
+              />
+            )}
           </span>
         )}
       </Link>
       {actions && actions.length > 0 && (
-        <MoreActionsMenu label={t('hosted.receipts.moreActions', { name: item.filename })} actions={actions} buttonClassName="hp-receipt-more" panelClassName="hp-receipt-menu">
+        <MoreActionsMenu
+          label={t("hosted.receipts.moreActions", { name: item.filename })}
+          actions={actions}
+          buttonClassName="hp-receipt-more"
+          panelClassName="hp-receipt-menu"
+        >
           <span className="hp-receipt-more-chip hp-glass" aria-hidden="true">
             ⋯
           </span>

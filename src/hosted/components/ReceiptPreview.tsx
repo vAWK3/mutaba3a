@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
-import { useLanguage } from '../../lib/i18n/core';
-import { BrandLoader } from '../../components/brand/BrandLoader';
-import { api, type ExpenseReceipt } from '../api/client';
-import { downloadNavigator } from '../data/download';
-import { useIncomeInvoiceFile } from '../data/incomeInvoiceQueries';
-import { useReceiptDownload } from '../data/receiptQueries';
-import { useToast } from './Toast';
+import { useRef, useState } from "react";
+import { useLanguage } from "../../lib/i18n/core";
+import { BrandLoader } from "../../components/brand/BrandLoader";
+import { api, type ExpenseReceipt } from "../api/client";
+import { downloadNavigator } from "../data/download";
+import { useIncomeInvoiceFile } from "../data/incomeInvoiceQueries";
+import { useReceiptDownload } from "../data/receiptQueries";
+import { useToast } from "./Toast";
 
 /**
  * A receipt's original, large (MUT-260 D2, D3, layout B): an image with Fit / Actual size, or a PDF in an iframe,
@@ -17,24 +17,50 @@ import { useToast } from './Toast';
  */
 export interface ReceiptPreviewProps {
   profileId: string;
-  receipt: Pick<ExpenseReceipt, 'id' | 'filename' | 'mimeType'>;
+  receipt: Pick<ExpenseReceipt, "id" | "filename" | "mimeType">;
   /** MUT-509: whose file it is: a receipt in the library (default), or an invoice in Income › Invoices. */
-  source?: 'receipt' | 'invoice';
+  source?: "receipt" | "invoice";
 }
 
-export function ReceiptPreview({ profileId, receipt, source = 'receipt' }: ReceiptPreviewProps) {
+export function ReceiptPreview({
+  profileId,
+  receipt,
+  source = "receipt",
+}: ReceiptPreviewProps) {
   const { t } = useLanguage();
-  const isPdf = receipt.mimeType === 'application/pdf';
-  const isInvoice = source === 'invoice';
+  const isPdf = receipt.mimeType === "application/pdf";
+  const isInvoice = source === "invoice";
   // Both sources' hooks run, each enabled only for its own source, so the hooks stay the same on every render.
-  const receiptInline = useReceiptDownload(profileId, receipt.id, 'inline', !isInvoice);
-  const receiptShown = useReceiptDownload(profileId, receipt.id, 'attachment', !isInvoice && !isPdf);
-  const invoiceInline = useIncomeInvoiceFile(profileId, receipt.id, 'inline', isInvoice);
-  const invoiceShown = useIncomeInvoiceFile(profileId, receipt.id, 'attachment', isInvoice && !isPdf);
+  const receiptInline = useReceiptDownload(
+    profileId,
+    receipt.id,
+    "inline",
+    !isInvoice,
+  );
+  const receiptShown = useReceiptDownload(
+    profileId,
+    receipt.id,
+    "attachment",
+    !isInvoice && !isPdf,
+  );
+  const invoiceInline = useIncomeInvoiceFile(
+    profileId,
+    receipt.id,
+    "inline",
+    isInvoice,
+  );
+  const invoiceShown = useIncomeInvoiceFile(
+    profileId,
+    receipt.id,
+    "attachment",
+    isInvoice && !isPdf,
+  );
   const inline = isInvoice ? invoiceInline : receiptInline;
   const shown = isInvoice ? invoiceShown : receiptShown;
   const download = isPdf ? inline : shown;
-  const label = isInvoice ? t('hosted.invoices.preview.label', { name: receipt.filename }) : t('hosted.receipts.preview.label', { name: receipt.filename });
+  const label = isInvoice
+    ? t("hosted.invoices.preview.label", { name: receipt.filename })
+    : t("hosted.receipts.preview.label", { name: receipt.filename });
   const [actualSize, setActualSize] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const showToast = useToast();
@@ -45,10 +71,12 @@ export function ReceiptPreview({ profileId, receipt, source = 'receipt' }: Recei
   const onDownload = async () => {
     setPreparing(true);
     try {
-      const file = isInvoice ? await api.incomeInvoiceFile(profileId, receipt.id) : await api.libraryReceiptDownload(profileId, receipt.id);
+      const file = isInvoice
+        ? await api.incomeInvoiceFile(profileId, receipt.id)
+        : await api.libraryReceiptDownload(profileId, receipt.id);
       await downloadNavigator.open(file.url, file.filename);
     } catch {
-      showToast(t('hosted.receipts.preview.downloadFailed'));
+      showToast(t("hosted.receipts.preview.downloadFailed"));
     } finally {
       setPreparing(false);
     }
@@ -65,30 +93,71 @@ export function ReceiptPreview({ profileId, receipt, source = 'receipt' }: Recei
       <div className="hp-receipt-preview-toolbar">
         <bdi className="hp-receipt-preview-name">{receipt.filename}</bdi>
         {!isPdf && url && (
-          <button type="button" className="hp-link-button" aria-pressed={actualSize} onClick={() => setActualSize((on) => !on)}>
-            {t(actualSize ? 'hosted.receipts.preview.fit' : 'hosted.receipts.preview.actual')}
+          <button
+            type="button"
+            className="hp-link-button"
+            aria-pressed={actualSize}
+            onClick={() => setActualSize((on) => !on)}
+          >
+            {t(
+              actualSize
+                ? "hosted.receipts.preview.fit"
+                : "hosted.receipts.preview.actual",
+            )}
           </button>
         )}
         {fullUrl && (
-          <a className="hp-link" href={fullUrl} target="_blank" rel="noopener noreferrer" data-testid="receipt-open-full">
-            {t('hosted.receipts.preview.openFull')}
+          <a
+            className="hp-link"
+            href={fullUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="receipt-open-full"
+          >
+            {t("hosted.receipts.preview.openFull")}
           </a>
         )}
-        <button type="button" className="hp-link-button" onClick={() => void onDownload()} disabled={preparing} data-testid="receipt-download">
-          {t(preparing ? 'hosted.receipts.preview.preparing' : 'hosted.receipts.preview.download')}
+        <button
+          type="button"
+          className="hp-link-button"
+          onClick={() => void onDownload()}
+          disabled={preparing}
+          data-testid="receipt-download"
+        >
+          {t(
+            preparing
+              ? "hosted.receipts.preview.preparing"
+              : "hosted.receipts.preview.download",
+          )}
         </button>
       </div>
-      <div className={actualSize ? 'hp-receipt-preview-frame hp-receipt-preview-actual' : 'hp-receipt-preview-frame'}>
+      <div
+        className={
+          actualSize
+            ? "hp-receipt-preview-frame hp-receipt-preview-actual"
+            : "hp-receipt-preview-frame"
+        }
+      >
         {download.isError ? (
           <p className="hp-muted" role="alert">
-            {t('hosted.receipts.errors.previewFailed')}
+            {t("hosted.receipts.errors.previewFailed")}
           </p>
         ) : !url ? (
           <div className="loading loading--section">
             <BrandLoader size={40} />
           </div>
         ) : isPdf ? (
-          <iframe src={url} title={isInvoice ? label : t('hosted.receipts.preview.pdfTitle', { name: receipt.filename })} className="hp-receipt-pdf" />
+          <iframe
+            src={url}
+            title={
+              isInvoice
+                ? label
+                : t("hosted.receipts.preview.pdfTitle", {
+                    name: receipt.filename,
+                  })
+            }
+            className="hp-receipt-pdf"
+          />
         ) : (
           <img
             src={url}

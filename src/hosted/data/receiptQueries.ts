@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { ApiError, api, apiErrorReason, type ApproveReceiptRequest, type ExpenseDetail, type ExpenseReceipt, type ReceiptDisposition, type ReceiptListItem } from '../api/client';
 import { profileKey } from '../session/me';
 import { useCursorList } from './queries';
@@ -8,6 +8,7 @@ import { uploadExpenseReceipt, uploadLibraryReceipt } from './receiptUpload';
 import { BILLING_KEY } from './billingQueries';
 import { useSignedFile } from './signedFile';
 import type { ReceiptStatusFilter } from './filters';
+import type { ReceiptListFilters } from './receiptFilters';
 import { batchIdFor } from './booksCheckBatch';
 
 /**
@@ -39,6 +40,22 @@ export function useReceipts(profileId: string, status: ReceiptStatusFilter, limi
   return useCursorList<ReceiptListItem>(receiptsKey(profileId, 'list', status, limit), (cursor) =>
     api.listReceipts(profileId, { limit, ...(filingStatus ? { filingStatus } : {}), ...(cursor ? { cursor } : {}) }),
   );
+}
+
+/**
+ * MUT-1334: the gallery's pages under the date filters and sort (MUT-1335), with how many receipts match (`matchingCount`,
+ * on the first page). Each filter set caches on its own key, so changing a filter starts a fresh list.
+ */
+export function useReceiptsPage(profileId: string, status: ReceiptStatusFilter, filters: ReceiptListFilters) {
+  const filingStatus = filingStatusOf(status);
+  return useInfiniteQuery({
+    queryKey: receiptsKey(profileId, 'list', status, RECEIPT_PAGE_LIMIT, filters),
+    queryFn: ({ pageParam }) => api.listReceipts(profileId, { limit: RECEIPT_PAGE_LIMIT, ...(filingStatus ? { filingStatus } : {}), ...filters, ...(pageParam ? { cursor: pageParam } : {}) }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    select: (data) => ({ items: data.pages.flatMap((page) => page.items), matchingCount: data.pages[0]?.matchingCount ?? null }),
+    staleTime: 30_000,
+  });
 }
 
 /** A11: 404 (the library off, or signed out) and 503 (no bucket) both mean "not here", and are never retried. */

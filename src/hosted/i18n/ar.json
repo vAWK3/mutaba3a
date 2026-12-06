@@ -1545,6 +1545,58 @@
           "gone": "لم يعد هذا الإيصال هنا. ربما نُقل أو حُذف.",
           "failed": "تعذّر نقل الإيصال. تحقّق من اتصالك وحاول مجددًا."
         }
+      },
+      "library": {
+        "filter": {
+          "invoiceDate": "تاريخ الفاتورة",
+          "added": "تاريخ الإضافة",
+          "value": "{label}: {value}",
+          "remove": "أزل {label}"
+        },
+        "preset": {
+          "any": "كل الوقت",
+          "thisMonth": "هذا الشهر",
+          "lastMonth": "الشهر الماضي",
+          "vat": "فترة الضريبة الأخيرة",
+          "thisYear": "هذه السنة",
+          "custom": "مخصّص",
+          "from": "من",
+          "to": "إلى",
+          "noDate": "بلا تاريخ بعد"
+        },
+        "done": "تم",
+        "count": {
+          "zero": "لا إيصالات",
+          "one": "إيصال واحد",
+          "two": "إيصالان",
+          "few": "{count} إيصالات",
+          "many": "{count} إيصالًا",
+          "other": "{count} إيصال"
+        },
+        "clearFilters": "مسح الفلاتر",
+        "downloadThese": "تحميل {count}",
+        "sort": {
+          "label": "ترتيب",
+          "invoiceDesc": "تاريخ الفاتورة، الأحدث",
+          "invoiceAsc": "تاريخ الفاتورة، الأقدم"
+        },
+        "col": {
+          "thumb": "الإيصال",
+          "invoice": "تاريخ الفاتورة",
+          "added": "أُضيف",
+          "vendor": "المورّد",
+          "amount": "المبلغ",
+          "status": "الحالة",
+          "actions": "إجراءات"
+        },
+        "row": {
+          "invoice": "الفاتورة {date}",
+          "added": "أُضيف {date}"
+        },
+        "empty": {
+          "noMatch": "لا إيصالات مطابقة"
+        },
+        "filtersLabel": "الفلاتر"
       }
     },
     "firm": {

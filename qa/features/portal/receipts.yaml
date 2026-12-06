@@ -6,6 +6,11 @@ paths:
   - src/hosted/pages/views/ReceiptsGallery.tsx
   - src/hosted/pages/views/ReceiptReview.tsx
   - src/hosted/components/ReceiptCard.tsx
+  - src/hosted/components/ReceiptDateChip.tsx
+  - src/hosted/components/ReceiptFilterBar.tsx
+  - src/hosted/components/ReceiptsTable.tsx
+  - src/hosted/data/receiptFilters.ts
+  - src/hosted/lib/receiptDatePresets.ts
   - src/hosted/components/ReceiptPreview.tsx
   - src/hosted/data/receiptQueries.ts
   - src/hosted/data/receiptFileRules.ts
@@ -307,3 +312,70 @@ features:
       - Turn it off
     expect:
       - No agreement shows; PUT /v1/me/receipt-ai {on:false} is sent once and the switch is off
+  - id: filter-invoice-date
+    title: Invoice date > Last month narrows the receipts to that month and the count follows (MUT-1334 AC1, AC6)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open Expenses › Receipts on a profile with receipts dated in September, October and November
+      - Press the Invoice date chip and look at the presets
+      - Choose Last month
+    expect:
+      - The presets show their real ranges, never a bare "Date"
+      - "The chip reads \"Invoice date: November 2026\", GET /v1/receipts asks with invoiceFrom=2026-11-01 and invoiceTo=2026-11-30, only November receipts show and the count line says how many"
+  - id: filter-two-dates
+    title: Invoice date and Added apply together (MUT-1334 AC1)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Choose a custom Invoice date from September to October
+      - Choose Added > This month
+    expect:
+      - Both chips show their ranges, one request carries invoiceFrom, invoiceTo, uploadedFrom and uploadedTo, and only receipts matching both are listed
+  - id: filter-no-date
+    title: No date yet lists the receipts the reader could not date, and an invoice range leaves them out (MUT-1334 AC2)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Choose a custom Invoice date, then look for the undated receipt
+      - Open the Invoice date chip and choose No date yet
+    expect:
+      - Under the range the undated receipt is not listed
+      - No date yet asks with invoice=none and lists only undated receipts
+  - id: sort-invoice
+    title: Sort by invoice date, newest or oldest (MUT-1334 AC3)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - On the desktop list press the Invoice date header
+      - Press it again
+    expect:
+      - The header says descending, then ascending (aria-sort), the requests carry sort=invoice_desc then invoice_asc and the order flips; receipts with no date stay last
+  - id: layout-by-width
+    title: Desktop width shows the list, tablet width the grid, and there is no toggle (MUT-1334 AC4)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open Expenses › Receipts at 1280 px, then at 768 px
+    expect:
+      - At 1280 px the receipts are a table with Invoice date, Added with a 24-hour time, vendor, amount and status; at 768 px they are cards; no grid or list control exists at either width
+  - id: filters-url
+    title: "Filters live in the URL: a shared link opens filtered, Back keeps them, Clear filters removes them (MUT-1334 AC5, AC6)"
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open the page with ?inv=lastMonth&sort=invoice_asc in the address
+      - Open a receipt, then go Back
+      - Press Clear filters
+    expect:
+      - The page opens filtered and sorted; Back returns to the same filters; Clear filters removes every filter key from the address and lists all receipts
+  - id: filters-arabic-phone
+    title: In Arabic right to left at phone width the chips scroll in their row and the sheet picks a range (MUT-1334 AC1, AC8)
+    tier: secondary
+    tickets: [MUT-1334]
+    steps:
+      - Open Expenses › Receipts in Arabic at 390 px
+      - Press the Invoice date chip
+      - Choose Last month, then press Done
+    expect:
+      - "The page has no horizontal scroll, the options open as a sheet from the bottom, the chip reads «تاريخ الفاتورة: …» with the Levantine month name, and the list is filtered"

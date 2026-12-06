@@ -4,6 +4,7 @@ import { PERIODS, type Period } from './reports';
 import { BILL_FILTERS, type BillFilter } from './billRules';
 import { backOf } from '../shell/youRoutes';
 import { GUIDE_ID_SHAPE } from '../../content/guides/guideSchema';
+import { orderedRange, RECEIPT_DATE_PRESETS, type ReceiptDatePreset } from '../lib/receiptDatePresets';
 
 /**
  * One filters object per list view, kept in the URL's search params and updated
@@ -210,15 +211,48 @@ export const parseGroupDetail = (raw: Raw): GroupDetailSearch =>
 export const RECEIPT_STATUSES = ['to_review', 'filed', 'all'] as const;
 export type ReceiptStatusFilter = (typeof RECEIPT_STATUSES)[number];
 export const DEFAULT_RECEIPT_STATUS: ReceiptStatusFilter = 'to_review';
+export const RECEIPT_SORTS = ['invoice_desc', 'invoice_asc'] as const;
+export type ReceiptSort = (typeof RECEIPT_SORTS)[number];
 export interface ReceiptsPageSearch {
   status?: Exclude<ReceiptStatusFilter, 'to_review'>;
   /** MUT-503: the receipt whose Move drawer is open. */
   move?: string;
   /** MUT-589: the expense (a filed receipt's) whose Move drawer is open. */
   moveExpense?: string;
+  /** MUT-1334: Invoice date: a preset, `none` (No date yet), or a custom `invFrom`/`invTo`. */
+  inv?: ReceiptDatePreset | 'none';
+  invFrom?: string;
+  invTo?: string;
+  /** MUT-1334: Added (the upload date): a preset or a custom `addedFrom`/`addedTo`. */
+  added?: ReceiptDatePreset;
+  addedFrom?: string;
+  addedTo?: string;
+  /** MUT-1334: by invoice date only; absent = newest added first. */
+  sort?: ReceiptSort;
 }
-export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch =>
-  compact({ status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined, move: id(raw.move), moveExpense: id(raw.moveExpense) });
+/** A custom range with its ends the right way round; a preset (or `none`) wins over any dates beside it. */
+function customRange(raw: Raw, fromKey: string, toKey: string): { from?: string; to?: string } {
+  const { from, to } = orderedRange(day(raw[fromKey]), day(raw[toKey]));
+  return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+export const parseReceiptsPage = (raw: Raw): ReceiptsPageSearch => {
+  const inv = raw.inv === 'none' ? 'none' : oneOf(raw.inv, RECEIPT_DATE_PRESETS);
+  const added = oneOf(raw.added, RECEIPT_DATE_PRESETS);
+  const invoiceDates = inv ? {} : customRange(raw, 'invFrom', 'invTo');
+  const addedDates = added ? {} : customRange(raw, 'addedFrom', 'addedTo');
+  return compact({
+    status: raw.status === 'filed' || raw.status === 'all' ? raw.status : undefined,
+    move: id(raw.move),
+    moveExpense: id(raw.moveExpense),
+    inv,
+    invFrom: invoiceDates.from,
+    invTo: invoiceDates.to,
+    added,
+    addedFrom: addedDates.from,
+    addedTo: addedDates.to,
+    sort: oneOf(raw.sort, RECEIPT_SORTS),
+  });
+};
 
 /** MUT-509: Income › Invoices: the view (To review by default), the sheet's filter, and the invoice whose drawer is open. */
 export interface InvoicesPageSearch {
