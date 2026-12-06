@@ -49,12 +49,12 @@ export function hasDateFilter(search: ReceiptsPageSearch): boolean {
 export const hasAnyFilter = (search: ReceiptsPageSearch): boolean => hasDateFilter(search) || Boolean(search.sort);
 
 /** The `receipts_filtered` properties (contract 2.43.0): which filters are on and the sort, never a date or any value. */
-export interface ReceiptsFilteredProps {
+export type ReceiptsFilteredProps = {
   invoice_date: boolean;
   no_invoice_date: boolean;
   added_date: boolean;
   sort: 'none' | ReceiptSort;
-}
+};
 
 export function filterProps(search: ReceiptsPageSearch): ReceiptsFilteredProps {
   return {
