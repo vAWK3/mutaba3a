@@ -334,7 +334,7 @@ export interface AppDependencies {
    */
   receiptAiRequester?: ReceiptAiRequester | null;
   /**
-   * MUT-1009: the AI fallback's model (Claude on Vertex AI, or QA's fake under RECEIPT_AI_FAKE). With `receiptAi` and
+   * MUT-1009: the AI fallback's model (Claude on Anthropic's API or Vertex AI, MUT-1319; or QA's fake under RECEIPT_AI_FAKE). With `receiptAi` and
    * `receiptReading`, the read job's AI phase runs. Absent or null = no AI read.
    */
   receiptAiModel?: ReceiptAiModel | null;

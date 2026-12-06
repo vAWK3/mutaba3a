@@ -879,7 +879,7 @@ describe('server/.env.example: the Switch rollout target for dev (Basel, 2026-11
 describe('loadConfig — the receipt AI fallback (MUT-1014)', () => {
   const queue = 'projects/p/locations/me-west1/queues/receipt-reads';
   const ocr = { SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790' };
-  const ai = { ...base, ...ocr, RECEIPT_AI: 'true', VERTEX_PROJECT: 'mtb3a-prod' };
+  const ai = { ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_PROVIDER: 'vertex', VERTEX_PROJECT: 'mtb3a-prod' };
   const deployed = { ...ai, NODE_ENV: 'production', OCR_URL: 'https://receipt-ocr.example.run.app', READ_QUEUE: queue, API_ORIGIN: 'https://api.example.test', READ_INVOKER_SA: 'reads@p.iam.gserviceaccount.com' };
 
   it('is off by default, and only "true" turns it on', () => {
@@ -921,6 +921,56 @@ describe('loadConfig — the receipt AI fallback (MUT-1014)', () => {
 
   it('the fake model needs no VERTEX_PROJECT', () => {
     expect(loadConfig({ ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true' }).RECEIPT_AI).toBe(true);
+  });
+});
+
+describe('loadConfig — receipt AI on Anthropic\'s own API (MUT-1319, ADR-459)', () => {
+  const queue = 'projects/p/locations/me-west1/queues/receipt-reads';
+  const ocr = { SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790' };
+  const key = 'sk-ant-api03-ZZSECRETKEYZZ';
+  const ai = { ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_ANTHROPIC_API_KEY: key };
+  const deployed = { ...ai, NODE_ENV: 'production', OCR_URL: 'https://receipt-ocr.example.run.app', READ_QUEUE: queue, API_ORIGIN: 'https://api.example.test', READ_INVOKER_SA: 'reads@p.iam.gserviceaccount.com' };
+
+  it('the provider defaults to anthropic; only anthropic or vertex', () => {
+    expect(loadConfig(base).RECEIPT_AI_PROVIDER).toBe('anthropic');
+    expect(loadConfig({ ...base, RECEIPT_AI_PROVIDER: 'vertex' }).RECEIPT_AI_PROVIDER).toBe('vertex');
+    expect(() => loadConfig({ ...base, RECEIPT_AI_PROVIDER: 'openai' })).toThrow(/RECEIPT_AI_PROVIDER/);
+  });
+
+  it('on, with no key, it refuses to start with a clear message that never holds a value', () => {
+    expect(() => loadConfig({ ...ai, RECEIPT_AI_ANTHROPIC_API_KEY: undefined })).toThrow(/RECEIPT_AI_ANTHROPIC_API_KEY: RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key \(Secret Manager\)/);
+    expect(() => loadConfig({ ...ai, RECEIPT_AI_ANTHROPIC_API_KEY: '' })).toThrow(/RECEIPT_AI_ANTHROPIC_API_KEY/);
+  });
+
+  it('a key that is no Anthropic key is refused, and the refusal does not quote it', () => {
+    let message = '';
+    try {
+      loadConfig({ ...ai, RECEIPT_AI_ANTHROPIC_API_KEY: 'not-a-key-ZZLEAK' });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(/RECEIPT_AI_ANTHROPIC_API_KEY/);
+    expect(message).not.toContain('ZZLEAK');
+  });
+
+  it('with the key it starts, needs no Vertex project, and production takes no location rule', () => {
+    const config = loadConfig(ai);
+    expect(config.RECEIPT_AI_ANTHROPIC_API_KEY).toBe(key);
+    expect(config.VERTEX_PROJECT).toBeUndefined();
+    expect(loadConfig(deployed).RECEIPT_AI).toBe(true);
+    expect(loadConfig({ ...deployed, VERTEX_LOCATION: 'us-east5' }).RECEIPT_AI).toBe(true);
+  });
+
+  it('vertex still works as before: it needs the project, not the key, and the EU on production', () => {
+    const vertex = { ...ai, RECEIPT_AI_PROVIDER: 'vertex', RECEIPT_AI_ANTHROPIC_API_KEY: undefined, VERTEX_PROJECT: 'mtb3a-prod' };
+    expect(loadConfig(vertex).RECEIPT_AI_PROVIDER).toBe('vertex');
+    expect(() => loadConfig({ ...vertex, VERTEX_PROJECT: undefined })).toThrow(/VERTEX_PROJECT/);
+    expect(() => loadConfig({ ...deployed, ...vertex, NODE_ENV: 'production', VERTEX_LOCATION: 'us-east5' })).toThrow(/VERTEX_LOCATION/);
+  });
+
+  it('off, or on the QA fake, no key is needed', () => {
+    expect(loadConfig({ ...base, RECEIPT_AI_PROVIDER: 'anthropic' }).RECEIPT_AI).toBe(false);
+    expect(loadConfig({ ...base, ...ocr, RECEIPT_AI: 'true', RECEIPT_AI_FAKE: 'true' }).RECEIPT_AI_PROVIDER).toBe('anthropic');
   });
 });
 

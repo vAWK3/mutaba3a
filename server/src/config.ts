@@ -344,11 +344,21 @@ const envSchema = z.object({
    * may go is the API's own gate (opt-in, plan, cap; MUT-1013), never this switch alone.
    */
   RECEIPT_AI: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1319 (ADR-459): who runs the model. `anthropic` (the default): Anthropic's own API, in whatever region Anthropic
+   * uses, with RECEIPT_AI_ANTHROPIC_API_KEY. `vertex`: Claude on Vertex AI in the EU (MUT-1014), with VERTEX_PROJECT.
+   */
+  RECEIPT_AI_PROVIDER: z.enum(['anthropic', 'vertex']).default('anthropic'),
+  /**
+   * MUT-1319: Anthropic's API key for RECEIPT_AI_PROVIDER=anthropic. Deployed, it comes from Secret Manager only
+   * (Terraform's secret env); never in the repo or a .env file that is committed. Refusals never quote it.
+   */
+  RECEIPT_AI_ANTHROPIC_API_KEY: z.string().regex(/^sk-ant-[A-Za-z0-9_-]+$/, 'must be an Anthropic API key (sk-ant-…)').optional(),
   /** MUT-1014: the GCP project Vertex AI calls bill to and run in (Terraform: project_id). */
   VERTEX_PROJECT: z.string().min(1).optional(),
   /** MUT-1014: the Vertex location. `eu` is the multi-region endpoint, so processing stays in the EU; production and staging refuse anything else. */
   VERTEX_LOCATION: z.string().min(1).default('eu'),
-  /** MUT-1014: model ids as Vertex's Model Garden names them. The first read, then the one for fields it left empty. */
+  /** MUT-1014: the model ids (Anthropic's, which Vertex's Model Garden shares). The first read, then the one for fields it left empty. */
   RECEIPT_AI_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   RECEIPT_AI_ESCALATION_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
   /** MUT-1014: QA's fake model in place of Vertex (no network). Refused on production and staging. Only "true" turns it on. */
@@ -846,12 +856,16 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
   if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
   if (config.INVOICE_INBOX && !config.SERVER_OCR) refuse('INVOICE_INBOX', 'the inbox reads invoices on the OCR service: turn SERVER_OCR on');
-  // MUT-1014: the receipt AI fallback runs inside the receipt reads and calls Vertex AI, in the EU.
+  // MUT-1014: the receipt AI fallback runs inside the receipt reads. MUT-1319 (ADR-459): it calls Anthropic's own API
+  // with its key (the default), or Vertex AI in the EU with the project.
   const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
+  const callsModel = config.RECEIPT_AI && !config.RECEIPT_AI_FAKE;
+  const onVertex = config.RECEIPT_AI_PROVIDER === 'vertex';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');
-  if (config.RECEIPT_AI && !config.RECEIPT_AI_FAKE && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
+  if (callsModel && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key (Secret Manager); or set RECEIPT_AI=false');
+  if (callsModel && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
   if (config.RECEIPT_AI_FAKE && deployedEnv) refuse('RECEIPT_AI_FAKE', `the fake model is for the dev server and local QA only, never ${config.NODE_ENV}`);
-  if (deployedEnv && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
+  if (deployedEnv && onVertex && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
   if (config.SERVER_OCR && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
     refuse('READ_QUEUE', `SERVER_OCR on ${config.NODE_ENV} reads through Cloud Tasks; in-process reads are for the dev server and local QA only`);
   }

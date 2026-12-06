@@ -23,6 +23,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.1.0': '068fa9a3608f28467256dbad658811e50603f50cc3f2b7e4d51f8fc35414ed0b',
   // MUT-1253: + receipt_ai v1 (person), the AI reading agreement, with plain points.
   '1.2.0': 'da969af06c8b28ca3d9258b2041c7dedac801fe24833eb880b8298b506f7e34e',
+  // MUT-1319 (ADR-459): receipt_ai v2 (history [1]): AI reading by Anthropic, in whatever region it uses.
+  '1.3.0': 'b0e3e664ee1e1be8f34ebf2a9cb94fc4cf095ecc21e8ce8c9e3629697e73f756',
 };
 
 /** sha256 of reask-cases.json per its `version`, append-only, for the phone's copy (MUT-1113). */

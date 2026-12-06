@@ -11,8 +11,7 @@ import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
 import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
-import { FakeReceiptAiModel } from './receipts/ai/fake-model.js';
-import { VertexClaudeModel } from './receipts/ai/vertex-claude.js';
+import { receiptAiModelFrom } from './receipts/ai/provider.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
 import { BOOKS_CHECK_JOB_PATH } from './books-check/batch.js';
@@ -263,12 +262,8 @@ const invoiceInbox =
         forAll: config.INVOICE_INBOX_FOR_ALL,
       }
     : null;
-// MUT-1009: Claude on Vertex AI in the EU, or QA's fake (RECEIPT_AI_FAKE, refused on production and staging).
-const receiptAiModel = !config.RECEIPT_AI
-  ? null
-  : config.RECEIPT_AI_FAKE
-    ? new FakeReceiptAiModel()
-    : new VertexClaudeModel({ projectId: config.VERTEX_PROJECT!, region: config.VERTEX_LOCATION, models: { primary: config.RECEIPT_AI_MODEL, escalation: config.RECEIPT_AI_ESCALATION_MODEL } });
+// MUT-1009 / MUT-1319 (ADR-459): Claude on Anthropic's own API (the default) or on Vertex AI, or QA's fake.
+const receiptAiModel = receiptAiModelFrom(config);
 const readInvokers = [config.READ_INVOKER_SA, config.SWEEP_INVOKER_SA].filter((email): email is string => Boolean(email));
 const receiptReadVerifier = readAudience && readInvokers.length > 0 ? googleOidcVerifier({ audience: readAudience, allowedEmails: readInvokers }) : null;
 

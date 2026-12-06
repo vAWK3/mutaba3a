@@ -170,7 +170,7 @@ test('the privacy policy says what times tips and notices, that it stays on our 
   });
 });
 
-test('the privacy policy says receipts go to an AI model in the EU only for a person who turned AI reading on', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
+test('the privacy policy says AI reading is off by default, and receipts go to Anthropic, in whatever region it uses, only for a person who turned it on and agreed', { tag: '@web.legal.privacy-ai-reading' }, async ({ page, step }) => {
   const section = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
   await step('Open the privacy policy in English: "What you enter" and "Who else handles your data" describe AI reading', async () => {
@@ -178,11 +178,13 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
     await page.goto('/privacy');
     const entered = section(privacy.en.whatYouEnter.title);
     await expect(entered).toContainText('By default the reading is done by software we run ourselves, and no other company sees your receipts');
-    await expect(entered).toContainText('an AI model run by Google Cloud (Vertex AI) in the EU');
+    await expect(entered).toContainText('AI reading is off by default');
+    await expect(entered).toContainText('you see that Anthropic reads your receipts, in whatever region Anthropic uses, and you agree');
     await expect(entered).not.toContainText('no AI language model reads them');
     const others = section(privacy.en.sharing.title);
-    await expect(others).toContainText("Only if you turn on AI reading in the app's privacy settings does a receipt with missing fields also go to Google Cloud's Vertex AI service in the EU");
-    await expect(others).toContainText('Claude, by Anthropic');
+    await expect(others).toContainText("Only if you turn it on in the app's privacy settings, and agree there, does a receipt or invoice with missing fields also go to Anthropic");
+    await expect(others).toContainText('Anthropic processes it in whatever region it uses');
+    await expect(others).not.toContainText('Vertex');
     await expect(others).toContainText('does not use this data to train models');
     await expect(others).toContainText('We keep only the suggested fields. Turn it off at any time and nothing more is sent');
   });
@@ -191,8 +193,8 @@ test('the privacy policy says receipts go to an AI model in the EU only for a pe
     await preferLanguage(page, 'ar');
     await page.goto('/privacy');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(section(privacy.ar.whatYouEnter.title)).toContainText('بنموذج ذكاء اصطناعي تشغّله Google Cloud (Vertex AI) في الاتحاد الأوروبي');
-    await expect(section(privacy.ar.sharing.title)).toContainText('Claude من Anthropic');
+    await expect(section(privacy.ar.whatYouEnter.title)).toContainText('القراءة بالذكاء الاصطناعي مُطفأة افتراضيًا');
+    await expect(section(privacy.ar.sharing.title)).toContainText('تعالج Anthropic ذلك في أي منطقة تستخدمها');
     await expect(section(privacy.ar.sharing.title)).toContainText('ولا نحتفظ إلا بالحقول المقترحة');
   });
 });
@@ -284,7 +286,7 @@ test('the privacy policy names me-west1 (Israel), the weekly copy at AWS in Tel 
     await expect(section).toBeVisible();
     await expect(section).toContainText("Google Cloud's me-west1 region (Tel Aviv, Israel), and our daily backups stay there too");
     await expect(section).toContainText('encrypted copy of your records with Amazon Web Services in its il-central-1 region (Tel Aviv, Israel)');
-    await expect(section).toContainText("processed by Google's AI service in the EU, which does not keep it");
+    await expect(section).toContainText('a receipt or invoice with missing fields is processed by Anthropic, in whatever region Anthropic uses');
     await expect(section).not.toContainText('europe-west1');
     await expect(section).not.toContainText('Belgium');
   });

@@ -423,19 +423,30 @@ variable "invoice_inbox_for_all" {
 
 # MUT-1014: the receipt AI fallback (receipt_ai.tf).
 variable "receipt_ai_enabled" {
-  description = "MUT-1014: the API may call Claude on Vertex AI (eu) to fill a receipt's date, total and vendor: enables aiplatform.googleapis.com, grants the API's service account roles/aiplatform.user, and sets RECEIPT_AI=true, VERTEX_PROJECT, VERTEX_LOCATION=eu, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API. Needs server_ocr_enabled; false (default) = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy lists the sub-processor (MUT-1008) and the models are enabled in Model Garden (docs/operations/before-release.md)."
+  description = "MUT-1014: the API may call Claude to fill a receipt's date, total and vendor, on receipt_ai_provider (MUT-1319): sets RECEIPT_AI=true, RECEIPT_AI_PROVIDER, RECEIPT_AI_MODEL and RECEIPT_AI_ESCALATION_MODEL on the API, plus the Anthropic key as a secret env (anthropic) or VERTEX_PROJECT, VERTEX_LOCATION=eu, aiplatform.googleapis.com and roles/aiplatform.user (vertex). Needs server_ocr_enabled; false = none of it, and the API gets RECEIPT_AI=false. Never on before the privacy policy names the provider (MUT-1008, MUT-1319) and its prerequisites are done (docs/operations/before-release.md)."
   type        = bool
   default     = true
 }
 
+variable "receipt_ai_provider" {
+  description = "MUT-1319 (ADR-459): who runs receipt AI. anthropic (default): Anthropic's own API, in whatever region Anthropic uses, with the key from Secret Manager (mutaba3a-api-anthropic-api-key, created empty whatever receipt_ai_enabled says; add the version before turning receipt AI on). vertex: Claude on Vertex AI in the eu multi-region (MUT-1014), with roles/aiplatform.user for the API's service account."
+  type        = string
+  default     = "anthropic"
+
+  validation {
+    condition     = contains(["anthropic", "vertex"], var.receipt_ai_provider)
+    error_message = "receipt_ai_provider is anthropic or vertex."
+  }
+}
+
 variable "receipt_ai_model" {
-  description = "MUT-1014: the model id the API sends to Vertex for the first read, as Model Garden names it. Confirm the exact id there before enabling."
+  description = "MUT-1014: the model id for the first read (Anthropic's id; on vertex, as Model Garden names it). Confirm the exact id before enabling."
   type        = string
   default     = "claude-haiku-5-5"
 }
 
 variable "receipt_ai_escalation_model" {
-  description = "MUT-1014: the model id for fields the first read left empty, as Model Garden names it."
+  description = "MUT-1014: the model id for fields the first read left empty (Anthropic's id; on vertex, as Model Garden names it)."
   type        = string
   default     = "claude-sonnet-5-5"
 }

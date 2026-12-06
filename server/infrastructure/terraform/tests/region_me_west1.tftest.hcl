@@ -1,7 +1,8 @@
 # MUT-1119 (ADR-433, option A): the production stack in Tel Aviv, mtb3a-production-il in me-west1. With
 # production-il.tfvars.example's values (infra-region.test.ts keeps the two in step) and every switch that adds a
-# located resource turned on, every location in the plan is me-west1. The one exception by design is receipt AI's
-# Vertex `eu` endpoint (receipt_ai.tf, ADR-433 decision 4), which stores nothing; the stack configures no Vertex
+# located resource turned on, every location in the plan is me-west1. Receipt AI runs on Anthropic's own API by default
+# (MUT-1319, ADR-459); only on receipt_ai_provider = "vertex" is Vertex's `eu` endpoint an exception (ADR-433 decision 4),
+# which stores nothing; the stack configures no Vertex
 # request-response logging (infra-region.test.ts asserts no google_vertex_ai_* resource exists in any .tf). Only
 # plans, so nothing here needs credentials or a project. Providers are mocked:
 #   terraform init -backend=false && terraform test
@@ -220,14 +221,16 @@ run "every_location_is_me_west1" {
     error_message = "The reads queue, the registry, the auth-log bucket, the auth-log archive (MUT-1212) and the issuing key ring are in me-west1."
   }
 
-  # The only location in the plan that isn't me-west1: receipt AI's Vertex multi-region (ADR-433 decision 4).
+  # MUT-1319 (ADR-459): receipt AI runs on Anthropic's own API (the default provider), so the plan names no Vertex
+  # location; the key's secret is in me-west1. On receipt_ai_provider = "vertex" the one exception would be Vertex's
+  # `eu` multi-region (ADR-433 decision 4).
   assert {
     condition = (
-      local.ai_location == "eu"
-      && [for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "VERTEX_LOCATION"] == ["eu"]
-      && length(google_project_iam_member.api_calls_vertex) == 1
+      length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "VERTEX_LOCATION"]) == 0
+      && length(google_project_iam_member.api_calls_vertex) == 0
+      && google_secret_manager_secret.anthropic_api_key[0].replication[0].user_managed[0].replicas[0].location == "me-west1"
     )
-    error_message = "Receipt AI calls Vertex in the `eu` multi-region; nothing else names a location outside me-west1."
+    error_message = "Receipt AI on Anthropic names no Vertex location, and its key's secret is in me-west1."
   }
 }
 

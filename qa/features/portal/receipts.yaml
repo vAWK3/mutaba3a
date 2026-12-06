@@ -245,9 +245,9 @@ features:
       - POST /v1/me/receipt-ai/offer-dismissed is sent once; no read is made
       - The switch turns on (PUT /v1/me/receipt-ai {on:true}) and the row says "3 of 100 this month"
   - id: ai-agreement
-    title: Turning AI reading on asks the agreement first; Agree and turn on records it with the account, then turns it on (MUT-1253)
+    title: Turning AI reading on asks the agreement first (v2 names Anthropic and its regions); Agree and turn on records it with the account, then turns it on (MUT-1253, MUT-1319)
     tier: secondary
-    tickets: [MUT-1253]
+    tickets: [MUT-1253, MUT-1319]
     paths:
       - src/hosted/consent/useReceiptAiAgreement.tsx
       - src/hosted/consent/ConsentAsk.tsx
@@ -258,8 +258,8 @@ features:
       - Read the agreement's three points
       - Press Agree and turn on
     expect:
-      - The agreement shows the title "Read receipts with AI?" and its three points; nothing is turned on before the answer
-      - PUT /v1/me/consents/receipt_ai carries version 1, yes, source settings, surface portal; then PUT /v1/me/receipt-ai {on:true}
+      - The agreement shows the title "Read receipts with AI?" and its three points, the first naming Anthropic's AI in whatever region Anthropic uses; nothing is turned on before the answer
+      - PUT /v1/me/consents/receipt_ai carries version 2, yes, source settings, surface portal; then PUT /v1/me/receipt-ai {on:true}
       - The switch is on
   - id: ai-agreement-not-now
     title: Not now on the AI reading agreement leaves it off and sends nothing (MUT-1253)

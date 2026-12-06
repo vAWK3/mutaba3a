@@ -150,8 +150,8 @@ resource "google_project_service" "apis" {
     ],
     # MUT-441: the read queue, and the sidecar's locked network (receipt_ocr.tf).
     local.ocr_enabled ? ["cloudtasks.googleapis.com", "compute.googleapis.com"] : [],
-    # MUT-1014: Claude on Vertex AI (receipt_ai.tf).
-    local.ai_enabled ? ["aiplatform.googleapis.com"] : [],
+    # MUT-1014: Claude on Vertex AI (receipt_ai.tf); MUT-1319: not for the anthropic provider.
+    local.ai_on_vertex ? ["aiplatform.googleapis.com"] : [],
     # MUT-511: the budget (budget.tf) takes its quota from this project.
     var.billing_account_id == null ? [] : ["billingbudgets.googleapis.com"],
     # MUT-641: the issued-document signing key (signing.tf).
@@ -833,6 +833,20 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1319: Anthropic's key, from Secret Manager, only while receipt AI is on with the anthropic provider. The secret
+        # must hold a version by then, or the new revision fails to start (before-release.md).
+        dynamic "env" {
+          for_each = local.ai_api_secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
 
         # MUT-558: accountant access, share links, period downloads and the (dormant) Accountant plan.
         dynamic "env" {
@@ -1325,6 +1339,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,
+    google_secret_manager_secret_iam_member.api_reads_anthropic_api_key,
     google_secret_manager_secret_version.sentry_dsn,
     google_secret_manager_secret_iam_member.api_reads_sentry_dsn,
     google_secret_manager_secret_iam_member.api_reads_resend_api_key,

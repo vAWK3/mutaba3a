@@ -23,11 +23,12 @@ describe('the consent catalog', () => {
       strings: { title: 'reminders.title', accept: 'reminders.accept', decline: 'reminders.decline' },
       reask: { accepted: 'never', declinedOlderVersion: 'never' },
     });
-    // MUT-1253: the AI reading agreement, person scope, plain points rather than the two lists, no art.
+    // MUT-1253: the AI reading agreement, person scope, plain points rather than the two lists, no art. MUT-1319
+    // (ADR-459): v2 names Anthropic and its regions instead of Google Cloud in the EU; a yes under v1 no longer counts.
     expect(consentEntry('receipt_ai')).toEqual({
       id: 'receipt_ai',
-      version: 1,
-      history: [],
+      version: 2,
+      history: [1],
       scope: 'person',
       surfaces: ['ios', 'android', 'portal'],
       strings: { title: 'receiptAi.title', points: ['receiptAi.point1', 'receiptAi.point2', 'receiptAi.point3'], accept: 'receiptAi.accept', decline: 'receiptAi.decline' },

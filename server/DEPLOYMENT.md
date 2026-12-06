@@ -1735,7 +1735,7 @@ TF() { (cd infrastructure/terraform && TF_DATA_DIR=.terraform-$NEW terraform "$@
    ```
 
    Read the plan before you type yes: every location me-west1, the KMS key ring `mutaba3a-issuing` and an HSM key
-   (no signer env on the service), receipt AI's `VERTEX_LOCATION = "eu"`, no `allUsers` binding, every job paused.
+   (no signer env on the service), receipt AI on Anthropic (no Vertex location; on `receipt_ai_provider = "vertex"`, `VERTEX_LOCATION = "eu"`), no `allUsers` binding, every job paused.
    The service starts on an empty database (C2 copies it), so `/ready` fails until then.
 
 8. **The pre-check** (read-only, AC3): `scripts/project-move.sh pre-check --from $OLD --to $NEW` prints accounts by
