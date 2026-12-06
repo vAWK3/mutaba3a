@@ -126,6 +126,11 @@ before `MOMENTS_LEARNING` (MUT-1230) or `PRODUCT_NEWS_MAIL` (MUT-1233) is turned
 ## server
 
 - **MUT-1297 (API 1.317.0-mut1297, ADR-458, epic MUT-1294): invoice copies by email, dark.** Nothing receives mail until every step below is done, in this order. Never touches the `mtb3a.com` zone (Microsoft 365's).
+  **Order, by the state of MUT-1080's Cloudflare setup (below, "Cloudflare"):**
+  - **Not done yet** (no `mtb3a.cloud` zone, Worker or `receipts@` rule): do MUT-1080's Cloudflare steps 1, 2, 3, 4 and 6 first (the zone, the Worker with `API_URL` and its `INBOUND_HMAC_SECRET` secret, the Email Routing records, the `receipts@` rule, the DNS checks). **Skip its step 5 (the catch-all Drop).** Then MUT-1297 steps 1-6; step 2's redeploy is then the deploy just done, so skip it if this branch's `inbound-mail.js` was the one deployed.
+  - **Done** (the catch-all is Drop today): MUT-1297 steps 1-6 as written; step 3 switches the catch-all from Drop to the Worker.
+
+  `INVOICE_COPIES` can be switched on with `email_receipts` off or on: the Worker's secret is the one Secret Manager secret Terraform always creates (`email_receipts.tf`, no switch), `invoice_copies = true` mounts it on the API by itself, and the Terraform check asks only for `invoice_inbox_enabled` and `server_ocr_enabled` (the inbound task rides the OCR read queue). `email_receipts` can be switched on later without touching the catch-all again: the Worker already sends `receipts@` on, and the API decides. While `email_receipts` is off, mail to `receipts@` is refused and counted (log `receipt_email_received`, outcome `refused`, reason `off`).
   1. **Release with the migration** `20261206210000_mut1297_invoice_copies` (additive: tables `invoice_copy_addresses` and `invoice_copy_emails`, columns `income_invoices.copyEmailId`, `readNumber`, `discardReason` and their indexes). Merging it restarts the main dev server. `INVOICE_COPIES` defaults to false: the settings routes answer 404 and every copies address is refused.
   2. **Redeploy the Worker `mtb3a-inbound`** (the same `wrangler deploy` command as the MUT-1080 Cloudflare steps). The new Worker sends on only `receipts@` and `inv-` + 12 characters, refuses anything else at SMTP (550 5.1.1) without calling the API, and turns the API's 410 into the same refusal.
   3. **Cloudflare › mtb3a.cloud › Email Routing › Catch-all address:** action **Send to a Worker** › `mtb3a-inbound` (it replaces MUT-1080's Drop). The `receipts@` rule stays as it is.
@@ -594,6 +599,7 @@ the dashboard spec (`docs/analytics/receipts-by-email-dashboard.md`), the usabil
      Plus any DKIM record it proposes. Then add `_dmarc.mtb3a.cloud` TXT `v=DMARC1; p=reject` (nothing is ever sent from this domain).
   4. Email Routing › Routing rules › Custom addresses › Create: `receipts@mtb3a.cloud` › action **Send to a Worker** › `mtb3a-inbound` › Save.
   5. Routing rules › Catch-all address: action **Drop**, status **Active**. Mail to any other `@mtb3a.cloud` address is dropped.
+     When MUT-1297 ships in the same or an earlier release, skip this Drop: MUT-1297 step 3 sets the catch-all to Send to a Worker › `mtb3a-inbound` instead, and the Worker refuses every other address with 550 itself. (Step 7's "dropped" then reads "bounced with 550".)
   6. DNS checks (they should hold before step 3):
      ```bash
      dig +short MX mtb3a.cloud       # route1/2/3.mx.cloudflare.net, and nothing else
@@ -630,7 +636,7 @@ Outside production, before step 3. On a local API with `EMAIL_RECEIPTS=true` (`N
 
 ## MUT-1073: receipts-by-email intake (API 1.262.0-mut1073, ADR-390)
 - Migration `20261203190000_mut1073_inbound_emails` (additive: `inbound_emails`; `expense_receipts.source` default UPLOAD, `inboundEmailId`). Runs with the server deploy.
-- Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop; the MX/SPF of spike-1068.md §3, on the domain `mtb3a.cloud` since MUT-1257 (`receipts@mtb3a.cloud`; `mtb3a.com`'s are Microsoft 365's, never changed).
+- Nothing is reachable while `EMAIL_RECEIPTS` is off. To go live (MUT-1080, on Basel's go): Secret Manager `mutaba3a-api-inbound-hmac-secret` → env `INBOUND_HMAC_SECRET` (and the Worker's secret binding, same value); the Worker `inbound-mail.js` with `API_URL`; Email Routing rule receipts@ → Worker, catch-all drop (the Worker instead once MUT-1297 ships); the MX/SPF of spike-1068.md §3, on the domain `mtb3a.cloud` since MUT-1257 (`receipts@mtb3a.cloud`; `mtb3a.com`'s are Microsoft 365's, never changed).
 - Cloud Scheduler: `POST /jobs/v1/receipt-email/maintenance` daily (X-Job-Token), e.g. 00:10 Asia/Jerusalem so held mail files right after the month turns.
 - The inbound task rides `READ_QUEUE` (needs `API_ORIGIN`, `READ_INVOKER_SA`); config refuses `EMAIL_RECEIPTS` + `INBOUND_HMAC_SECRET` on production/staging without it. Instance memory: budget ~300 MiB per 25 MiB message (spike §5). **MUT-1148:** Terraform raises the API's Cloud Run memory 512Mi -> 1Gi (two concurrent messages fit); the inbound task's own 180 s dispatch deadline is in code. The `terraform apply` is Basel's, on his yes, with the release: the plan must show only `google_cloud_run_v2_service.api` (memory limit, plus the image).
 - Replace the synthetic fixtures with the live samples (spike §7) before release.
