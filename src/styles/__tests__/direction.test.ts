@@ -79,6 +79,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/invoicing/Letterhead.tsx': { ltr: 1, rtl: 1 },
   // MUT-569: the file names (OPENFRMT…zip, INI.TXT, BKMVDATA.zip, report.html) read left to right.
   'src/hosted/pages/invoicing/UniformFileExport.tsx': { ltr: 1 },
+  'src/hosted/pages/invoicing/UniformFileSend.tsx': { ltr: 1 }, // MUT-1321: the sent range's dates
+
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference.
   'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 5, auto: 2 },
