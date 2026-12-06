@@ -1,6 +1,5 @@
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { isRenderable, MAX_SOURCE_BYTES, THUMBNAIL_MAX_SIDE } from './keys.js';
 
 /**
@@ -47,7 +46,8 @@ async function toWebp(raster: Uint8Array): Promise<RenderResult> {
 
 function pdfjsAssets(): { standardFontDataUrl: string; cMapUrl: string } {
   const root = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
-  return { standardFontDataUrl: `${pathToFileURL(join(root, 'standard_fonts')).href}/`, cMapUrl: `${pathToFileURL(join(root, 'cmaps')).href}/` };
+  // In Node, pdfjs reads these with fs.readFile: plain paths, not file:// URLs.
+  return { standardFontDataUrl: `${join(root, 'standard_fonts')}/`, cMapUrl: `${join(root, 'cmaps')}/` };
 }
 
 /** Page 1 of the PDF as a PNG, at most PDF_RENDER_SIDE on its longest side and MAX_RENDER_PIXELS in all. */

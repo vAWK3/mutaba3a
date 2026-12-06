@@ -36,6 +36,39 @@ function world() {
   });
 }
 
+test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MUT-1332)', { tag: '@portal.receipts.pdf-thumbnail' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [
+      libraryReceipt(1, { filename: 'invoice-1182.pdf', mimeType: 'application/pdf', hasThumbnail: true }),
+      libraryReceipt(2, { filename: 'shufersal.jpg', mimeType: 'image/jpeg', hasThumbnail: true }),
+      libraryReceipt(3, { filename: 'spinneys.png', mimeType: 'image/png' }),
+    ],
+  });
+  const grid = page.getByRole('list', { name: 'Receipts' });
+
+  await step('Open Expenses › Receipts', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await expect(grid.getByRole('listitem')).toHaveCount(3);
+  });
+
+  await step('The PDF card shows its first page, not the PDF tile', async () => {
+    const pdfCard = grid.getByRole('link', { name: 'Open invoice-1182.pdf' });
+    const img = pdfCard.locator('img');
+    await expect(img).toHaveAttribute('src', /thumb=1/);
+    await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1);
+    await expect(pdfCard).not.toContainText('PDF');
+  });
+
+  await step('An image card with a thumbnail loads it; one without loads its original', async () => {
+    await expect(grid.getByRole('link', { name: 'Open shufersal.jpg' }).locator('img')).toHaveAttribute('src', /thumb=1/);
+    await expect(grid.getByRole('link', { name: 'Open spinneys.png' }).locator('img')).toHaveAttribute('src', /mime=image%2Fpng&disposition=attachment/);
+    const thumbs = api.calls('GET', /^\/v1\/receipts\/[^/]+\/download$/).filter((c) => c.query.get('variant') === 'thumbnail');
+    expect(thumbs).toHaveLength(2);
+  });
+});
+
 test('Expenses › Receipts lists the receipts, To review by default with counts, and opens originals large', { tag: '@portal.receipts.gallery' }, async ({ page, step }) => {
   const api = world();
   const tabs = page.getByRole('navigation', { name: 'Expenses pages' });

@@ -50,8 +50,8 @@ describe('renderThumbnail', () => {
 });
 
 describe('the render sandbox (worker thread)', () => {
-  it('renders in a worker and hands the WebP back', async () => {
-    const result = await createRenderSandbox()(fixture('syn-faded-slip.png'), 'image/png');
+  it('renders a PDF in a worker and hands the WebP back', async () => {
+    const result = await createRenderSandbox()(fixture('syn-vendor-invoice-reg-en.pdf'), 'application/pdf');
     expect(result.kind).toBe('READY');
   }, 30_000);
 

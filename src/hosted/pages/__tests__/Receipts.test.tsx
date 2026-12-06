@@ -43,6 +43,8 @@ function receipt(id: string, over: Partial<ReceiptListItem> = {}): ReceiptListIt
     uploadBatchId: null,
     reading: null,
     expense: null,
+    invoiceOn: null,
+    hasThumbnail: false,
     ...over,
   };
 }
@@ -68,7 +70,7 @@ function portal(path: string, world: { receipts?: ReceiptListItem[]; counts?: Ha
       return ok({ items: status ? items.filter((r) => r.filingStatus === status) : items, nextCursor: null });
     },
     ...Object.fromEntries(items.map((r) => [`GET /v1/receipts/${r.id}`, () => ok(plain(r))])),
-    ...Object.fromEntries(items.map((r) => [`GET /v1/receipts/${r.id}/download`, ({ url }: { url: URL }) => ok({ url: `${STORAGE}/${r.id}?d=${url.searchParams.get('disposition') ?? 'attachment'}`, expiresAt: '2099-01-01T00:00:00Z', filename: r.filename, mimeType: r.mimeType })])),
+    ...Object.fromEntries(items.map((r) => [`GET /v1/receipts/${r.id}/download`, ({ url }: { url: URL }) => url.searchParams.get('variant') === 'thumbnail' ? ok({ url: `${STORAGE}/${r.id}.thumb.webp`, expiresAt: '2099-01-01T00:00:00Z', filename: 'thumb.webp', mimeType: 'image/webp' }) : ok({ url: `${STORAGE}/${r.id}?d=${url.searchParams.get('disposition') ?? 'attachment'}`, expiresAt: '2099-01-01T00:00:00Z', filename: r.filename, mimeType: r.mimeType })])),
     ...world.routes,
   };
   const api = stubApi(routes);
@@ -114,6 +116,15 @@ describe('the gallery (AC1)', () => {
     expect(within(pdfCard).getByText('PDF')).toBeInTheDocument();
     await waitFor(() => expect(document.querySelector(`[data-receipt-id="${R1}"] img`)).toHaveAttribute('src', `${STORAGE}/${R1}?d=attachment`));
     expect(api.count(`GET /v1/receipts/${R2}/download`)).toBe(0);
+  });
+
+  it('MUT-1332: with a server thumbnail, a PDF card and an image card load the thumbnail, never the original', async () => {
+    const { api } = portal(BASE, { receipts: [receipt(R1, { hasThumbnail: true }), receipt(R2, { mimeType: 'application/pdf', filename: 'inv.pdf', hasThumbnail: true })] });
+    await waitFor(() => expect(document.querySelector(`[data-receipt-id="${R2}"] img`)).toHaveAttribute('src', `${STORAGE}/${R2}.thumb.webp`));
+    await waitFor(() => expect(document.querySelector(`[data-receipt-id="${R1}"] img`)).toHaveAttribute('src', `${STORAGE}/${R1}.thumb.webp`));
+    expect(document.querySelector(`[data-receipt-id="${R2}"] .hp-receipt-thumb-pdf`)).toBeNull();
+    const asks = api.calls.filter((c) => c.url.pathname.endsWith('/download'));
+    expect(asks.every((c) => c.url.searchParams.get('variant') === 'thumbnail')).toBe(true);
   });
 
   it('Filed shows the expense on each card; All sends no filter; the filter lives in the URL', async () => {
