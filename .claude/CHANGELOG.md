@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Documents due skip their queries while a profile issues elsewhere (MUT-1314); QA pool cap (MUT-1299, mini-crm part); product-news spec any month (MUT-1300) — TESTED
+**Why:** MUT-1296 made documents due answer nothing while "We issue invoices in another system" is on, but every read still ran the due-input queries; two QA kits ran `mutaba3a-test-pg` out of connections on 2026-12-05; the product-news QA flow expected December whatever month it drew.
+- MUT-1314: `issuing/issuer-pack.ts` `documentsDueOf(store, organization)` returns nothing without reading `store.issuing.dueInputs` while the switch is on; GET /v1/documents-due (to-issue view), /count, Issue all, settle-and-issue, the payment-share issue and the client statement's due tags use it. The not-for-invoice view and the allocation's HAS_DOCUMENT check still read `dueInputs` directly (unchanged); `dueInputs` still carries `issuesElsewhere`, and `documentsDue` still answers nothing when it is set. No API change.
+- MUT-1299: `qa/support/selfservice-live.mjs` and `billing-live.mjs` start their API with `?connection_limit=${QA_DB_POOL_SIZE:-5}` (migrations keep the bare URL). The phone repo's floor servers are not changed here. INFRA.md documents `QA_DB_POOL_SIZE`.
+- MUT-1300: the spec expects `newsMonthNameAr(month)` (Levantine, as the preview writes it) instead of «كانون الأول».
+- Tests: `routes-documents-due.test.ts` and `routes-settle-and-issue.test.ts` (+1 each, spy on `dueInputs`).
+- Files: `server/src/issuing/issuer-pack.ts`, `server/src/routes/{documents-due,customers}.ts`, `qa/support/{selfService.ts,selfservice-live.mjs,billing-live.mjs}`, `qa/specs/portal-selfservice/operator.spec.ts`.
+
 ## 2026-12-06 — Receipt card ⋯ menu no longer cut off (MUT-1329); Download on a receipt's page (MUT-1330) — TESTED, QA specs pass
 **Why:** Basel: the card's ⋯ menu was clipped by the card, and a receipt's page had no way to save the file.
 - `hosted.css`: `.hp-receipt-card` no longer has `overflow: hidden` (that clipped its 220px menu inside a ~160px card); the link and the thumbnail round their own corners; `.hp-receipt-menu` is as wide as its card (`inset-inline`), so it stays on screen in either column at 375px. Home's receipt cards share the fix.
