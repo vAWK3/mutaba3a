@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
+import { OFFICE_A, OFFICE_B, office, GRID_VIEWPORT } from '../../support/portal';
 import { openYou } from '../../support/you';
 import { FakeApi, STORAGE, category, expense, libraryReceipt } from '../../support/portalApi';
 
@@ -37,6 +38,7 @@ function world() {
 }
 
 test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MUT-1332)', { tag: '@portal.receipts.pdf-thumbnail' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     categories: [groceries],
@@ -70,6 +72,7 @@ test('A receipt with a server-made thumbnail shows it on its card, a PDF too (MU
 });
 
 test('Expenses › Receipts lists the receipts, To review by default with counts, and opens originals large', { tag: '@portal.receipts.gallery' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = world();
   const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
   const grid = page.getByRole('list', { name: 'Receipts' });
@@ -120,6 +123,7 @@ test('Expenses › Receipts lists the receipts, To review by default with counts
 });
 
 test('Upload a receipt with no expense: it lands in To review', { tag: '@portal.receipts.upload' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = world();
   const grid = page.getByRole('list', { name: 'Receipts' });
 
@@ -292,6 +296,7 @@ function moveWorld(opts: { othersLapsed?: boolean; ownsHere?: boolean } = {}) {
 const OFFICE_C = '33333333-3333-4333-8333-333333333333';
 
 test('Move a To-review receipt to another profile from its card', { tag: '@portal.receipts.move' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
   const grid = page.getByRole('list', { name: 'Receipts' });
   const dialog = page.getByRole('dialog', { name: 'Move receipt' });
@@ -374,6 +379,7 @@ test('A read-only profile is offered but can\'t be chosen; with every other prof
 });
 
 test('A Filed receipt never moves alone, on its card or its page', { tag: '@portal.receipts.filed-no-move' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
 
   await step("A Filed card's ⋯ offers its expense's move, not its own", async () => {
@@ -401,6 +407,7 @@ test('A Filed receipt never moves alone, on its card or its page', { tag: '@port
 });
 
 test('Move a Filed receipt with its expense from its card', { tag: '@portal.receipts.move-filed' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
   const grid = page.getByRole('list', { name: 'Receipts' });
   const dialog = page.getByRole('dialog', { name: 'Move expense' });
@@ -786,6 +793,7 @@ async function expectMenuWhole(page: import('@playwright/test').Page) {
 }
 
 test("A card's ⋯ menu opens whole, past the card's edge, in English and in Arabic on a 375 px phone", { tag: '@portal.receipts.menu-whole' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = moveWorld();
   const grid = page.getByRole('list', { name: 'Receipts' });
 
@@ -827,5 +835,208 @@ test("Download on a receipt's page saves the original under its own name", { tag
     expect((await saved).suggestedFilename()).toBe('invoice-1182.pdf');
     await expect(page).toHaveURL(new RegExp(`/expenses/receipts/${libraryReceipt(2).id}$`));
     await expect(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+  });
+});
+
+/**
+ * MUT-1334 (epic MUT-1331): the date filters and sort over the receipts. Today is fixed at 2026-12-06 (the profile's
+ * presets resolve against it); the in-memory API applies MUT-1335's filters the way the server does.
+ */
+const FILTER_DAY = new Date('2026-12-06T10:00:00Z');
+const PHONE = { width: 390, height: 844 };
+const read = (day: string | null) => (day ? { readerVersion: 'phone-1.4', date: { value: day, source: 'qr', confidence: 0.98 } } : null);
+
+function datedWorld() {
+  return new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [
+      libraryReceipt(1, { filename: 'sep-cafe.jpg', suggested: read('2026-09-14'), receivedOn: '2026-11-03' }),
+      libraryReceipt(2, { filename: 'oct-taxi.jpg', suggested: read('2026-10-20'), receivedOn: '2026-10-21' }),
+      libraryReceipt(3, { filename: 'nov-bezeq.jpg', suggested: read('2026-11-12'), receivedOn: '2026-11-13' }),
+      libraryReceipt(4, { filename: 'undated-scan.jpg', suggested: null, receivedOn: '2026-12-02' }),
+    ],
+  });
+}
+
+/** A filter chip (the wide list's Invoice date header is a button of the same name, outside this group). */
+const chip = (page: Page, name: string) => page.getByRole('group', { name: 'Filters' }).getByRole('button', { name, exact: true });
+const rowNames = (page: Page) => page.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.querySelector('a')?.getAttribute('aria-label')?.replace('Open ', '') ?? ''));
+
+test('Invoice date > Last month narrows the receipts to that month and the count follows', { tag: '@portal.receipts.filter-invoice-date' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+
+  await step('AC1: the Receipts page lists all four as a table, with a count', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await expect(page.locator('tbody tr')).toHaveCount(4);
+    await expect(page.getByRole('status').filter({ hasText: 'receipts' })).toHaveText('4 receipts');
+  });
+
+  await step('AC1: the Invoice date chip offers presets with their real ranges, never a bare "Date"', async () => {
+    await chip(page, 'Invoice date').click();
+    const menu = page.getByRole('menu', { name: 'Invoice date' });
+    await expect(menu.getByRole('menuitemradio', { name: /Last month\s*November 2026/ })).toBeVisible();
+    await expect(menu.getByRole('menuitemradio', { name: 'No date yet' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Date', exact: true })).toHaveCount(0);
+  });
+
+  await step('AC1, AC6: Last month shows only November, the chip says so, and the count updates', async () => {
+    await page.getByRole('menuitemradio', { name: /Last month/ }).click();
+    await expect(page.getByRole('button', { name: 'Invoice date: November 2026' })).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: 'receipt' })).toHaveText('1 receipt');
+    const asked = api.last('GET', /^\/v1\/receipts$/)?.query;
+    expect(asked?.get('invoiceFrom')).toBe('2026-11-01');
+    expect(asked?.get('invoiceTo')).toBe('2026-11-30');
+    expect(await rowNames(page)).toEqual(['nov-bezeq.jpg']);
+  });
+});
+
+test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-two-dates' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+
+  await step('AC1: a custom Invoice date from September to October', async () => {
+    await chip(page, 'Invoice date').click();
+    await page.getByLabel('From').fill('2026-09-01');
+    await page.getByLabel('To').fill('2026-10-31');
+    await expect(page.locator('tbody tr')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+  });
+
+  await step('AC1: Added > Last month (November) leaves the one receipt matching both', async () => {
+    await chip(page, 'Added').click();
+    await page.getByRole('menuitemradio', { name: /Last month/ }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    expect(await rowNames(page)).toEqual(['sep-cafe.jpg']);
+    const asked = api.last('GET', /^\/v1\/receipts$/)?.query;
+    expect([asked?.get('invoiceFrom'), asked?.get('invoiceTo'), asked?.get('uploadedFrom'), asked?.get('uploadedTo')]).toEqual(['2026-09-01', '2026-10-31', '2026-11-01', '2026-11-30']);
+    await expect(page.getByRole('button', { name: /^Invoice date: / })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Added: November 2026' })).toBeVisible();
+  });
+});
+
+test('No date yet lists the undated receipts; an invoice range leaves them out', { tag: '@portal.receipts.filter-no-date' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+
+  await step('AC2: under an invoice range the undated receipt is not listed', async () => {
+    await chip(page, 'Invoice date').click();
+    await page.getByRole('menuitemradio', { name: /This year/ }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(3);
+    expect(await rowNames(page)).not.toContain('undated-scan.jpg');
+  });
+
+  await step('AC2: No date yet asks with invoice=none and lists only the undated one', async () => {
+    await page.getByRole('button', { name: /^Invoice date: / }).click();
+    await page.getByRole('menuitemradio', { name: 'No date yet' }).click();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    expect(await rowNames(page)).toEqual(['undated-scan.jpg']);
+    const asked = api.last('GET', /^\/v1\/receipts$/)?.query;
+    expect(asked?.get('invoice')).toBe('none');
+    expect(asked?.has('invoiceFrom')).toBe(false);
+  });
+});
+
+test('Sort by invoice date, newest or oldest, from the list header', { tag: '@portal.receipts.sort-invoice' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+  const header = page.getByRole('columnheader', { name: /Invoice date/ });
+
+  await step('AC3: the header sorts newest first, undated last', async () => {
+    await header.getByRole('button').click();
+    await expect(header).toHaveAttribute('aria-sort', 'descending');
+    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('sort')).toBe('invoice_desc');
+    await expect.poll(() => rowNames(page)).toEqual(['nov-bezeq.jpg', 'oct-taxi.jpg', 'sep-cafe.jpg', 'undated-scan.jpg']);
+  });
+
+  await step('AC3: pressed again it flips to oldest first, undated still last', async () => {
+    await header.getByRole('button').click();
+    await expect(header).toHaveAttribute('aria-sort', 'ascending');
+    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('sort')).toBe('invoice_asc');
+    await expect.poll(() => rowNames(page)).toEqual(['sep-cafe.jpg', 'oct-taxi.jpg', 'nov-bezeq.jpg', 'undated-scan.jpg']);
+  });
+});
+
+test('Desktop width shows the list, tablet width the grid, and there is no toggle', { tag: '@portal.receipts.layout-by-width' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+
+  await step('AC4: at 1280 px the receipts are a table with its columns, the added time on a 24-hour clock', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    await expect(page.getByRole('table', { name: 'Receipts' })).toBeVisible();
+    for (const name of ['Invoice date', 'Added', 'Vendor', 'Amount', 'Status']) await expect(page.getByRole('columnheader', { name: new RegExp(name) })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Receipts' })).toHaveCount(0);
+    await expect(page.locator('tbody tr').first()).not.toContainText(/\b(AM|PM)\b/);
+  });
+
+  await step('AC4: at 768 px the same receipts are cards, and filters stay', async () => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.getByRole('list', { name: 'Receipts' }).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByRole('table')).toHaveCount(0);
+  });
+
+  await step('AC4: neither width has a grid or list control', async () => {
+    await expect(page.getByRole('button', { name: /^(grid|list)$/i })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /^(grid|list)$/i })).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.getByRole('button', { name: /^(grid|list)$/i })).toHaveCount(0);
+  });
+});
+
+test('Filters live in the URL: a link opens filtered, Back keeps them, Clear filters removes them', { tag: '@portal.receipts.filters-url' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+
+  await step('AC5: a link with ?inv=lastMonth&sort=invoice_asc opens filtered and sorted', async () => {
+    await api.open(page, `${BASE}/receipts?inv=lastMonth&sort=invoice_asc`);
+    await expect(page.getByRole('button', { name: 'Invoice date: November 2026' })).toBeVisible();
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    expect(api.last('GET', /^\/v1\/receipts$/)?.query.get('sort')).toBe('invoice_asc');
+  });
+
+  await step('AC5: opening a receipt and going Back keeps the filters', async () => {
+    await page.getByRole('link', { name: 'Open nov-bezeq.jpg' }).click();
+    await expect(page).toHaveURL(/receipts\/[0-9a-f-]+/);
+    await page.goBack();
+    await expect(page).toHaveURL(/inv=lastMonth/);
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+  });
+
+  await step('AC6: Clear filters removes every filter key and lists all receipts', async () => {
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page).not.toHaveURL(/inv=|sort=/);
+    await expect(page.locator('tbody tr')).toHaveCount(4);
+    await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+  });
+});
+
+test('In Arabic at phone width the chips scroll in their row and the sheet picks a range', { tag: '@portal.receipts.filters-arabic-phone' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await page.setViewportSize(PHONE);
+
+  await step('AC8: the page opens in Arabic with its chips and no sideways scroll', async () => {
+    await api.open(page, `${BASE}/receipts`, 'ar');
+    await expect(page.getByRole('button', { name: 'تاريخ الفاتورة', exact: true })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'الإيصالات' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  await step('AC1: the chip opens a sheet from the bottom; Last month then Done filters with a Levantine month name', async () => {
+    await page.getByRole('button', { name: 'تاريخ الفاتورة', exact: true }).click();
+    const sheet = page.getByRole('group', { name: 'تاريخ الفاتورة', exact: true });
+    await expect(sheet).toBeVisible();
+    const box = await sheet.boundingBox();
+    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(PHONE.height);
+    await sheet.getByRole('menuitemradio', { name: /الشهر الماضي/ }).click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'تم' }).click();
+    await expect(page.getByRole('button', { name: 'تاريخ الفاتورة: تشرين الثاني 2026' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'الإيصالات' }).getByRole('listitem')).toHaveCount(1);
   });
 });

@@ -1528,6 +1528,55 @@
           "gone": "הקבלה כבר לא כאן. ייתכן שהועברה או נמחקה.",
           "failed": "לא ניתן להעביר את הקבלה. בדקו את החיבור ונסו שוב."
         }
+      },
+      "library": {
+        "filter": {
+          "invoiceDate": "תאריך חשבונית",
+          "added": "תאריך הוספה",
+          "value": "{label}: {value}",
+          "remove": "הסרת {label}"
+        },
+        "preset": {
+          "any": "כל הזמן",
+          "thisMonth": "החודש",
+          "lastMonth": "החודש שעבר",
+          "vat": "תקופת המע״מ האחרונה",
+          "thisYear": "השנה",
+          "custom": "טווח מותאם",
+          "from": "מ־",
+          "to": "עד",
+          "noDate": "עדיין בלי תאריך"
+        },
+        "done": "סיום",
+        "count": {
+          "one": "קבלה אחת",
+          "two": "שתי קבלות",
+          "other": "{count} קבלות"
+        },
+        "clearFilters": "ניקוי מסננים",
+        "downloadThese": "הורדת {count}",
+        "sort": {
+          "label": "מיון",
+          "invoiceDesc": "תאריך חשבונית, מהחדש",
+          "invoiceAsc": "תאריך חשבונית, מהישן"
+        },
+        "col": {
+          "thumb": "קבלה",
+          "invoice": "תאריך חשבונית",
+          "added": "נוסף",
+          "vendor": "ספק",
+          "amount": "סכום",
+          "status": "סטטוס",
+          "actions": "פעולות"
+        },
+        "row": {
+          "invoice": "חשבונית {date}",
+          "added": "נוסף {date}"
+        },
+        "empty": {
+          "noMatch": "אין קבלות מתאימות"
+        },
+        "filtersLabel": "מסננים"
       }
     },
     "firm": {

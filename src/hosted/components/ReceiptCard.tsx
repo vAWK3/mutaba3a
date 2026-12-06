@@ -45,7 +45,7 @@ function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   return [ref, seen];
 }
 
-function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListItem }) {
+export function ImageThumb({ profileId, item }: { profileId: string; item: ReceiptListItem }) {
   const [ref, seen] = useSeen<HTMLSpanElement>();
   const thumbnail = item.hasThumbnail === true;
   const original = useReceiptDownload(profileId, item.id, 'attachment', seen && !thumbnail);

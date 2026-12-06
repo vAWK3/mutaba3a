@@ -1,4 +1,5 @@
 import { test, expect } from '../../support/qa';
+import { GRID_VIEWPORT } from '../../support/portal';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { ADDRESS, PROFILE, ReceiptEmailApi, accountEmail, arrival, verifiedSender } from '../../support/receiptEmailApi';
 
@@ -11,6 +12,7 @@ const RECEIPTS = `/p/${PROFILE}/expenses/receipts`;
 const PHONE = { width: 375, height: 812 };
 
 test('A paid person sees the strip on Receipts and opens the drawer with the address, their addresses and Recent emails', { tag: '@portal.email-receipts.drawer' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = new ReceiptEmailApi({
     used: 12,
     cap: 50,
@@ -207,6 +209,7 @@ test('At the cap the strip says so and held mail waits for the 1st', { tag: '@po
 });
 
 test('On Starter the strip is gone and Settings says "On paid plans" with See plans', { tag: '@portal.email-receipts.starter' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = new ReceiptEmailApi({ starter: true });
 
   await step('Receipts shows no strip', async () => {
@@ -226,6 +229,7 @@ test('On Starter the strip is gone and Settings says "On paid plans" with See pl
 });
 
 test('Where the feature is off the strip and the row are not there', { tag: '@portal.email-receipts.off' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = new ReceiptEmailApi({ off: true });
   await step('Neither Receipts nor You › Account shows receipts by email', async () => {
     await api.open(page, RECEIPTS);
@@ -281,6 +285,7 @@ test('Arabic mirrors the strip and the drawer with no horizontal overflow at 375
 });
 
 test('A receipt from email carries one icon that says where it came from and opens the original email', { tag: '@portal.email-receipts.original-email' }, async ({ page, step }) => {
+  await page.setViewportSize(GRID_VIEWPORT);
   const api = new ReceiptEmailApi({});
 
   await step('Open the review of the receipt that came by email: one icon beside the From line, labelled with where it was filed from', async () => {

@@ -2238,8 +2238,21 @@ export class FakeApi {
     const ready = library.filter((r) => r.status === 'READY' && mine(r));
     if (e.method === 'GET' && !id) {
       const status = q('filingStatus');
-      const rows = ready.filter((r) => !status || r.filingStatus === status).map((r) => this.libraryItem(r));
-      return paged(rows, Number(q('limit') ?? 24), q('cursor'));
+      // MUT-1335: the invoice and upload date ranges, No date yet and the invoice-date sort, as the server answers them.
+      const [invFrom, invTo, upFrom, upTo] = [q('invoiceFrom'), q('invoiceTo'), q('uploadedFrom') ?? q('from'), q('uploadedTo') ?? q('to')];
+      const sort = q('sort');
+      const matching = ready
+        .filter((r) => !status || r.filingStatus === status)
+        .map((r) => this.libraryItem(r))
+        .filter((r) => (!upFrom || r.receivedOn >= upFrom) && (!upTo || r.receivedOn <= upTo))
+        .filter((r) => (q('invoice') === 'none' ? r.invoiceOn === null : true))
+        .filter((r) => (!invFrom && !invTo) || (r.invoiceOn !== null && (!invFrom || r.invoiceOn >= invFrom) && (!invTo || r.invoiceOn <= invTo)));
+      const dated = (r: { invoiceOn: string | null }) => r.invoiceOn ?? '';
+      const rows = sort
+        ? [...matching].sort((a, b) => (a.invoiceOn === null ? 1 : b.invoiceOn === null ? -1 : sort === 'invoice_asc' ? dated(a).localeCompare(dated(b)) : dated(b).localeCompare(dated(a))))
+        : matching;
+      const page = paged(rows, Number(q('limit') ?? 24), q('cursor'));
+      return q('cursor') ? page : json({ ...(JSON.parse(page.body) as object), matchingCount: matching.length });
     }
     if (e.method === 'GET' && id === 'counts') return json({ toReview: ready.filter((r) => r.filingStatus === 'TO_REVIEW').length, filed: ready.filter((r) => r.filingStatus === 'FILED').length });
     if (e.method === 'POST' && id === 'uploads') {
@@ -2362,7 +2375,10 @@ export class FakeApi {
   private libraryItem(r: StubLibraryReceipt) {
     const x = r.expenseId ? this.expenses.find((e) => e.id === r.expenseId) : undefined;
     const checks = this.booksCheck?.checksFor(r.id);
-    return { ...r, ...(checks ? { checks } : {}), expense: x ? { vendor: x.vendor, title: x.title, amount: x.amount, currency: x.currency, occurredOn: x.occurredOn, categoryId: x.categoryId } : null };
+    // MUT-1335: the invoice date: the filed expense's date, else the date read from the receipt, else none.
+    const read = (r.suggested as { date?: { value?: string } } | null)?.date?.value;
+    const invoiceOn = x ? x.occurredOn : read && /^\d{4}-\d{2}-\d{2}$/.test(read) ? read : null;
+    return { ...r, ...(checks ? { checks } : {}), invoiceOn, expense: x ? { vendor: x.vendor, title: x.title, amount: x.amount, currency: x.currency, occurredOn: x.occurredOn, categoryId: x.categoryId } : null };
   }
 
   /** MUT-237: a wrong current password is refused; a correct one replaces it, as the server does. */

@@ -9010,3 +9010,11 @@ Number: next after ADR-462; renumber at merge if another branch took it. Narrowe
 4. **Hosted only, like the library.** The route is in `receiptRoutes`, outside `PORTAL_ROUTES`; the portal offers Move only while the library answers (`useReceiptsAvailability` on), so the signed-out portal shows no Move. The delete guard runs there too (expense route).
 5. **No restore route.** The phone's Undo delays its DELETE instead (main session, 2026-12-06). The books check's delayed delete with `purgeAfter` stays internal.
 6. **Portal:** Move beside Delete on each receipt in the expense drawer, a menu (`ReceiptRefileMenu`): Back to To review, a filter, the profile's other expenses (the list's first page). Hidden when the drawer is locked (read-only, bill payment, submitter's approved row).
+
+## ADR-465: The Receipts page layout follows the width and its filters live in the URL (MUT-1334, epic MUT-1331), 2026-12-06
+Number: next after ADR-464; renumber at merge if another branch took it. Basel's picks, 2026-12-06 (layout A, dates only).
+1. **List from 1024 px, cards below, no toggle, nothing stored** (`useMediaQuery('(min-width: 1024px)')`): a pointer and width allow scanning columns; touch wants thumbnails. Resizing swaps the layout and keeps the filters.
+2. **Two date chips, never a bare "Date"**: Invoice date (with "No date yet") and Added (the upload day). Presets are stored as their name in the URL (`inv=lastMonth`) and resolved against today in the profile's time zone, so a shared link stays "last month"; a custom range is `invFrom`/`invTo` (a half-set range is allowed, an inverted one swaps). A preset or `none` wins over dates beside it. Last VAT period: bi-monthly = the last complete two months, yearly = last year, monthly or no rhythm = not offered (`useCurrentVatPeriod`, MUT-782).
+3. **Sort by invoice date only** (`sort=invoice_desc|invoice_asc`; absent = newest added). Tabs keep their unfiltered counts; the count line shows the server's `matchingCount`.
+4. **The portal builds no dialog of its own** (Drawer.test): the chip's panel is a labelled group with menu items, not `role="dialog"`.
+

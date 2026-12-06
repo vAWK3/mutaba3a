@@ -1,17 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReceiptCard } from '../../components/ReceiptCard';
+import { ReceiptCountLine, ReceiptFilterBar } from '../../components/ReceiptFilterBar';
+import { ReceiptsTable } from '../../components/ReceiptsTable';
+import { trackReceipts } from '../../analytics/portalAnalytics';
+import { filterKinds, hasAnyFilter, receiptListFilters, WIDE_QUERY, withoutFilters } from '../../data/receiptFilters';
+import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
+import { todayInZone } from '../../format/dates';
+import type { VatRhythm } from '../../lib/receiptDatePresets';
 import { SectionTabs } from '../../components/SectionTabs';
 import { DEFAULT_RECEIPT_STATUS, type ReceiptStatusFilter, type ReceiptsPageSearch } from '../../data/filters';
 import { mayMoveExpensesFrom } from '../../data/profileRules';
 import { mayMoveReceiptsFrom } from '../../data/roleAccess';
 import { RECEIPT_MIME_TYPES } from '../../data/receiptFileRules';
-import { useReceiptCounts, useReceipts, useReceiptsAvailability, type PendingUpload } from '../../data/receiptQueries';
+import { useReceiptCounts, useReceiptsAvailability, useReceiptsPage, type PendingUpload } from '../../data/receiptQueries';
 import { useReceiptFiles } from '../../data/useReceiptFiles';
 import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
 import { BooksCheckBatchBanner } from '../../components/BooksCheckBatchBanner';
@@ -19,7 +27,7 @@ import { ReceiptEmailStrip } from '../../components/ReceiptEmailStrip';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import { useIsLocalMode } from '../../session/mode';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
-import type { HostedProfile } from '../../api/client';
+import type { HostedProfile, ReceiptListItem } from '../../api/client';
 import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
 import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
 import { hasOtherProfiles, useExpenseMovedToast, useMovedToast } from '../../components/useMovedToast';
@@ -33,6 +41,7 @@ import { PageHeader, ShowMore } from './shared';
  * and opens originals, with nothing to upload (D11).
  */
 const SKELETON_ROWS = 3;
+const FILTER_EVENT_DEBOUNCE_MS = 1_000;
 /** DR4: how long a moved card takes to leave (--duration-toggle) before focus moves on. */
 const LEAVE_MS = 260;
 
@@ -70,7 +79,21 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const status: ReceiptStatusFilter = search.status ?? DEFAULT_RECEIPT_STATUS;
-  const list = useReceipts(profile.id, status);
+  // MUT-1334: presets resolve against today in the profile's zone; the VAT preset follows the profile's rhythm (MUT-782).
+  const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
+  const vatKind = useCurrentVatPeriod(profile.id, true).data?.kind;
+  const vat: VatRhythm = vatKind ?? null;
+  const filters = useMemo(() => receiptListFilters(search, today, vat), [search, today, vat]);
+  const list = useReceiptsPage(profile.id, status, filters);
+  const rows = list.data?.items;
+  const wide = useMediaQuery(WIDE_QUERY);
+  const kinds = filterKinds(search).join(',');
+  // MUT-1334 AC9: which filters are on (never their values), once the person stops changing them.
+  useEffect(() => {
+    if (!kinds) return;
+    const timer = window.setTimeout(() => trackReceipts('receipts_filtered', { filters: kinds }), FILTER_EVENT_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [kinds]);
   const counts = useReceiptCounts(profile.id);
   const me = useMe();
   const navigate = useNavigate();
@@ -85,6 +108,19 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   // profile Malafat doesn't feed; anyone else sees no such item.
   const canMoveExpense = canMove && mayMoveExpensesFrom(profile);
   const expenseMovedToast = useExpenseMovedToast();
+  /** The card's and the row's ⋯ menu: Move a To-review receipt, or a Filed one with its expense. */
+  const actionsFor = (item: ReceiptListItem) =>
+    canMove && item.filingStatus === 'TO_REVIEW'
+      ? [
+          { label: t('hosted.receipts.move.open'), onSelect: () => void navigate({ to: reviewPath(item.id) }) },
+          { label: t('hosted.receipts.move.action'), onSelect: () => setSearch({ ...search, move: item.id }) },
+        ]
+      : canMoveExpense && item.filingStatus === 'FILED' && item.expenseId
+        ? [
+            { label: t('hosted.receipts.move.open'), onSelect: () => void navigate({ to: reviewPath(item.id) }) },
+            { label: t('hosted.expenses.move.withExpense'), onSelect: () => setSearch({ ...search, moveExpense: item.expenseId! }) },
+          ]
+        : undefined;
   const closeExpenseMove = () => setSearch({ ...search, moveExpense: undefined });
   const onExpenseMoved = (target: HostedProfile) => {
     const id = search.moveExpense;
@@ -95,7 +131,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const onMoved = (target: HostedProfile) => {
     const id = search.move;
     if (!id) return;
-    const ids = list.data?.map((item) => item.id) ?? [];
+    const ids = rows?.map((item) => item.id) ?? [];
     const at = ids.indexOf(id);
     const neighbour = ids[at + 1] ?? ids[at - 1] ?? null;
     setLeavingId(id);
@@ -165,15 +201,29 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
         />
         {uploadButton}
       </div>
+      <ReceiptFilterBar search={search} setSearch={setSearch} today={today} vat={vat} />
+      <ReceiptCountLine count={list.data?.matchingCount ?? null} search={search} onClear={() => setSearch(withoutFilters(search))} />
       <QueryView
         queries={[list]}
-        data={list.data}
+        data={rows}
         loading={<Skeleton rows={SKELETON_ROWS} />}
         isEmpty={(items) => items.length === 0 && uploads.pending.length === 0}
-        empty={<Empty title={t(`hosted.receipts.empty.${status}.title`)} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />}
+        empty={
+          hasAnyFilter(search) ? (
+            <Empty title={t('hosted.receipts.library.empty.noMatch')} action={<Button variant="secondary" size="sm" onClick={() => setSearch(withoutFilters(search))}>{t('hosted.receipts.library.clearFilters')}</Button>} />
+          ) : (
+            <Empty title={t(`hosted.receipts.empty.${status}.title`)} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />
+          )
+        }
       >
         {(items) => (
           <>
+            {wide ? (
+              <>
+                {status !== 'filed' && uploads.pending.length > 0 && <ul className="hp-receipts-grid hp-receipts-pending">{uploads.pending.map((p) => <UploadingCard key={p.key} pending={p} />)}</ul>}
+                <ReceiptsTable profileId={profile.id} items={items} pathOf={(item) => reviewPath(item.id)} actionsFor={actionsFor} sort={search.sort} onSort={(next) => setSearch({ ...search, sort: next })} onOpen={(item) => void navigate({ to: reviewPath(item.id) })} leavingId={leavingId} />
+              </>
+            ) : (
             <ul className="hp-receipts-grid" aria-label={t('hosted.receipts.listLabel')}>
               {status !== 'filed' && uploads.pending.map((p) => <UploadingCard key={p.key} pending={p} />)}
               {items.map((item) => (
@@ -183,22 +233,11 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
                   item={item}
                   to={reviewPath(item.id)}
                   leaving={item.id === leavingId}
-                  actions={
-                    canMove && item.filingStatus === 'TO_REVIEW'
-                      ? [
-                          { label: t('hosted.receipts.move.open'), onSelect: () => void navigate({ to: reviewPath(item.id) }) },
-                          { label: t('hosted.receipts.move.action'), onSelect: () => setSearch({ ...search, move: item.id }) },
-                        ]
-                      : canMoveExpense && item.filingStatus === 'FILED' && item.expenseId
-                        ? [
-                            { label: t('hosted.receipts.move.open'), onSelect: () => void navigate({ to: reviewPath(item.id) }) },
-                            { label: t('hosted.expenses.move.withExpense'), onSelect: () => setSearch({ ...search, moveExpense: item.expenseId! }) },
-                          ]
-                        : undefined
-                  }
+                  actions={actionsFor(item)}
                 />
               ))}
             </ul>
+            )}
             <ShowMore hasMore={Boolean(list.hasNextPage)} loading={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
           </>
         )}

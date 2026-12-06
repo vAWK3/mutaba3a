@@ -622,6 +622,47 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-receipt-card-leaving { opacity: 0; transform: scale(0.92); transition: opacity var(--duration-toggle) var(--ease-spring), transform var(--duration-toggle) var(--ease-spring); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .hp-receipt-card-leaving { transform: none; transition: opacity 150ms linear; } }
 
+/* MUT-1334: the date chips over the receipts (layout A), the count line, and the wide list. Chips scroll in their own row
+   at phone width; the popover grows from its chip, the sheet fills the width from the bottom. Logical properties only. */
+.hp-receipt-filters { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); overflow-x: auto; scrollbar-width: none; padding-block-end: 2px; }
+.hp-datechip { position: relative; display: inline-flex; flex: none; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); }
+.hp-datechip-on { background: var(--accent-subtle); color: var(--on-accent-subtle); border-color: transparent; }
+.hp-datechip-button { min-height: 44px; padding-inline: var(--space-3); border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; font-size: var(--text-label); cursor: pointer; white-space: nowrap; }
+.hp-datechip-remove { min-width: 44px; min-height: 44px; margin-inline-start: calc(var(--space-2) * -1); border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.hp-datechip-button:focus-visible, .hp-datechip-remove:focus-visible, .hp-datechip-option:focus-visible, .hp-datechip-done:focus-visible, .hp-sort-header:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-datechip-panel { z-index: 30; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-md, 0 8px 24px rgb(0 0 0 / 0.14)); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); }
+.hp-datechip-popover { position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; min-width: 280px; border-radius: var(--radius-md); }
+.hp-datechip-sheet { position: fixed; inset-inline: 0; inset-block-end: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); max-height: 80vh; overflow-y: auto; }
+.hp-datechip-options { display: flex; flex-direction: column; }
+.hp-datechip-option { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; padding-inline: var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: var(--text-label); text-align: start; cursor: pointer; }
+.hp-datechip-option:hover { background: var(--surface-hover); }
+.hp-datechip-option[aria-checked="true"] { background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: var(--weight-medium); }
+.hp-datechip-option-none { border-block-start: 1px solid var(--divider); border-radius: 0; margin-block-start: var(--space-1); }
+.hp-datechip-range { color: var(--muted); font-size: var(--text-micro); }
+.hp-datechip-custom { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.hp-datechip-custom legend { grid-column: 1 / -1; padding: 0; font-size: var(--text-label); color: var(--muted); }
+.hp-datechip-custom label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-label); color: var(--muted); }
+.hp-datechip-custom input { min-height: 44px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding-inline: var(--space-2); }
+.hp-datechip-done { min-height: 44px; border: 0; border-radius: var(--radius-pill); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
+.hp-row-menu-anchor { position: relative; display: inline-block; }
+.hp-sortmenu { inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; min-width: 220px; }
+.hp-receipt-countline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-height: 24px; margin: 0 0 var(--space-3); font-size: var(--text-label); color: var(--muted); }
+.hp-sort-header { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; }
+.hp-sort-mark { min-width: 1ch; }
+.hp-receipts-row-thumb { display: block; width: 40px; aspect-ratio: 3 / 4; border-radius: var(--radius-xs); overflow: hidden; background: var(--surface-2); }
+.hp-receipts-row-thumb .hp-receipt-thumb { aspect-ratio: auto; width: 100%; height: 100%; }
+.hp-receipts-col-thumb { width: 56px; }
+.hp-receipts-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
+.hp-receipts-pending { margin-block-end: var(--space-3); }
+.hp-receipt-row-link { color: inherit; text-decoration: none; }
+.hp-receipt-row-link:hover { text-decoration: underline; }
+.hp-receipt-row-link:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.hp-receipt-row-more { min-width: 44px; min-height: 44px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text); font-weight: var(--weight-bold); cursor: pointer; }
+.hp-receipt-row-more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-receipt-row-menu { inset-inline-end: 0; }
+.hp-receipt-row-leaving { opacity: 0; transition: opacity var(--duration-toggle) var(--ease-spring); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .hp-receipt-row-leaving { transition: opacity 150ms linear; } }
+
 /* MUT-503 (DR6): the move drawer's profiles, radio rows on the profile-row recipe. */
 .hp-move-receipt-lead { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
 .hp-move-receipt .hp-banner { margin-block-end: var(--space-3); }

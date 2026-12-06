@@ -1489,6 +1489,54 @@
           "gone": "This receipt isn't here any more. It may have been moved or deleted.",
           "failed": "The receipt couldn't be moved. Check your connection and try again."
         }
+      },
+      "library": {
+        "filter": {
+          "invoiceDate": "Invoice date",
+          "added": "Added",
+          "value": "{label}: {value}",
+          "remove": "Remove {label}"
+        },
+        "preset": {
+          "any": "Any time",
+          "thisMonth": "This month",
+          "lastMonth": "Last month",
+          "vat": "Last VAT period",
+          "thisYear": "This year",
+          "custom": "Custom",
+          "from": "From",
+          "to": "To",
+          "noDate": "No date yet"
+        },
+        "done": "Done",
+        "count": {
+          "one": "{count} receipt",
+          "other": "{count} receipts"
+        },
+        "clearFilters": "Clear filters",
+        "downloadThese": "Download these {count}",
+        "sort": {
+          "label": "Sort",
+          "invoiceDesc": "Invoice date, newest",
+          "invoiceAsc": "Invoice date, oldest"
+        },
+        "col": {
+          "thumb": "Receipt",
+          "invoice": "Invoice date",
+          "added": "Added",
+          "vendor": "Vendor",
+          "amount": "Amount",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "row": {
+          "invoice": "Invoice {date}",
+          "added": "Added {date}"
+        },
+        "empty": {
+          "noMatch": "No receipts match"
+        },
+        "filtersLabel": "Filters"
       }
     },
     "firm": {
