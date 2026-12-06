@@ -5915,3 +5915,15 @@ Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): 
 - MUT-1314: `routes-documents-due.test.ts` (with "We issue invoices in another system" on, documents due, its count, Issue all and the client statement never call `store.issuing.dueInputs` (spy); the not-for-invoice view still does), `routes-settle-and-issue.test.ts` (settle and issue answers not_due with no due-input read). T22–T26, T28, T30 unchanged and green.
 - MUT-1299: no unit test (QA launcher env); `qa/support/selfservice-live.mjs` and `billing-live.mjs` start their API with `?connection_limit=${QA_DB_POOL_SIZE:-5}`.
 - MUT-1300: `@portal-selfservice.operator.product-news-approve-send` expects the Levantine name of the month it wrote (`newsMonthNameAr(month)` in `qa/support/selfService.ts`), so it passes whatever month `newsMonth()` draws.
+
+## MUT-1336 — receipts library selection zip (2026-12-06)
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `server/src/period-pack/__tests__/selection.test.ts` | path slugs (Arabic, Hebrew, slashes, controls, bidi marks, 60 chars), numbering of equal names, zip order, file name by one range or day and count, caps and `skipped` |
+| Unit | `period-pack/__tests__/ticket.test.ts` (selection claims) | ids and filter round-trip; neither, both, duplicate or 201 ids, a stray filter key, a period ticket with ids: refused |
+| Store contract | `store-contract-receipts.ts` (`ids`) | the list narrows to the ids, READY and live only, of the profile, with the other filters |
+| Route | `server/src/__tests__/routes-receipts-zip.test.ts` | ids and filter zips unzipped (entries, bytes, index.csv, file names), a 200-id form post, caps refused before any `storage.read`, 404/422 contract, unscanned left out and listed missing, accountant allowed and a revoked grant 404 at the stream, submitter own-only at mint and stream, mint budget and stream slots shared, PERIOD_DOWNLOADS off, audit row without content |
+| Regression | `routes-period-downloads*.test.ts`, `period-downloads-prisma.test.ts` | the period zip and its writer unchanged |
+
+Release-QA specs (portal): `select-zip`, `select-all-matching`, `zip-over-cap` record under MUT-1333.

@@ -5339,6 +5339,7 @@ export class PrismaLedgerStore implements LedgerStore {
         deletedAt: null,
         ...(filter.filingStatus ? { filingStatus: filter.filingStatus } : {}),
         ...uploadedWhere(filter),
+        ...(filter.ids ? { id: { in: [...filter.ids] } } : {}),
         ...(filter.from || filter.to ? { receivedOn: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) } } : {}),
         // MUT-1335: the stored invoice date (kept by the migration's triggers); a range leaves out receipts with none.
         ...(filter.invoiceNone ? { invoiceOn: null } : {}),
