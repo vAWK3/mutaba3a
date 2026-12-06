@@ -824,6 +824,8 @@ function datedWorld() {
   });
 }
 
+/** A filter chip (the wide list's Invoice date header is a button of the same name, outside this group). */
+const chip = (page: Page, name: string) => page.getByRole('group', { name: 'Filters' }).getByRole('button', { name, exact: true });
 const rowNames = (page: Page) => page.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.querySelector('a')?.getAttribute('aria-label')?.replace('Open ', '') ?? ''));
 
 test('Invoice date > Last month narrows the receipts to that month and the count follows', { tag: '@portal.receipts.filter-invoice-date' }, async ({ page, step }) => {
@@ -837,7 +839,7 @@ test('Invoice date > Last month narrows the receipts to that month and the count
   });
 
   await step('AC1: the Invoice date chip offers presets with their real ranges, never a bare "Date"', async () => {
-    await page.getByRole('button', { name: 'Invoice date', exact: true }).click();
+    await chip(page, 'Invoice date').click();
     const menu = page.getByRole('menu', { name: 'Invoice date' });
     await expect(menu.getByRole('menuitemradio', { name: /Last month\s*November 2026/ })).toBeVisible();
     await expect(menu.getByRole('menuitemradio', { name: 'No date yet' })).toBeVisible();
@@ -862,7 +864,7 @@ test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-tw
   await api.open(page, `${BASE}/receipts`);
 
   await step('AC1: a custom Invoice date from September to October', async () => {
-    await page.getByRole('button', { name: 'Invoice date', exact: true }).click();
+    await chip(page, 'Invoice date').click();
     await page.getByLabel('From').fill('2026-09-01');
     await page.getByLabel('To').fill('2026-10-31');
     await expect(page.locator('tbody tr')).toHaveCount(2);
@@ -870,7 +872,7 @@ test('Invoice date and Added apply together', { tag: '@portal.receipts.filter-tw
   });
 
   await step('AC1: Added > Last month (November) leaves the one receipt matching both', async () => {
-    await page.getByRole('button', { name: 'Added', exact: true }).click();
+    await chip(page, 'Added').click();
     await page.getByRole('menuitemradio', { name: /Last month/ }).click();
     await expect(page.locator('tbody tr')).toHaveCount(1);
     expect(await rowNames(page)).toEqual(['sep-cafe.jpg']);
@@ -887,7 +889,7 @@ test('No date yet lists the undated receipts; an invoice range leaves them out',
   await api.open(page, `${BASE}/receipts`);
 
   await step('AC2: under an invoice range the undated receipt is not listed', async () => {
-    await page.getByRole('button', { name: 'Invoice date', exact: true }).click();
+    await chip(page, 'Invoice date').click();
     await page.getByRole('menuitemradio', { name: /This year/ }).click();
     await expect(page.locator('tbody tr')).toHaveCount(3);
     expect(await rowNames(page)).not.toContain('undated-scan.jpg');
