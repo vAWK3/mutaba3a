@@ -189,19 +189,23 @@ describe('PrivacyPolicyPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'لا إعلانات، لا تتبّع' })).toBeInTheDocument();
   });
 
-  it('says receipts are read on our own servers by default, by an AI model in the EU only if the person turns it on, and the read text is not kept (MUT-441 AC9, MUT-1008)', () => {
+  it('says receipts are read on our own servers by default, and by Anthropic, in whatever region it uses, only if the person turns AI reading on and agrees; the read text is not kept (MUT-441 AC9, MUT-1008, MUT-1319)', () => {
     renderPage('en');
     const body = (name: RegExp) => screen.getByRole('heading', { level: 2, name }).parentElement?.textContent ?? '';
     const entered = body(/What you enter/);
     expect(entered).toMatch(/Receipts you upload may be read automatically on MTB3A's own servers, to suggest the amount, date, currency and vendor/);
     expect(entered).toMatch(/By default the reading is done by software we run ourselves, and no other company sees your receipts/);
-    expect(entered).toMatch(/If you turn on AI reading \(an option on paid plans, off until you turn it on\), a receipt with missing fields is also read by an AI model run by Google Cloud \(Vertex AI\) in the EU/);
+    expect(entered).toMatch(/AI reading is off by default\. It is an option on paid plans: before it turns on, you see that Anthropic reads your receipts, in whatever region Anthropic uses, and you agree/);
+    expect(entered).toMatch(/a receipt or invoice with missing fields is also read by Anthropic's AI model/);
+    expect(entered).not.toMatch(/Google|Vertex/);
     expect(entered).not.toMatch(/no AI language model reads them/);
     expect(entered).toMatch(/We don't keep the text read from a receipt, only the suggested fields, and you review them before you save the expense/);
     const others = body(/Who else handles your data/);
     expect(others).toMatch(/our own software does it on those servers, so no other company reads it/);
-    expect(others).toMatch(/Only if you turn on AI reading in the app's privacy settings does a receipt with missing fields also go to Google Cloud's Vertex AI service in the EU/);
-    expect(others).toMatch(/Claude, by Anthropic/);
+    expect(others).toMatch(/AI reading is off by default\. Only if you turn it on in the app's privacy settings, and agree there, does a receipt or invoice with missing fields also go to Anthropic/);
+    expect(others).toMatch(/Anthropic processes it in whatever region it uses, which may be outside Israel and the EU/);
+    expect(others).toMatch(/Anthropic's AI model \(Claude\)/);
+    expect(others).not.toMatch(/Vertex/);
     expect(others).toMatch(/does not use this data to train models/);
     expect(others).toMatch(/We keep only the suggested fields\. Turn it off at any time and nothing more is sent/);
   });
@@ -212,13 +216,16 @@ describe('PrivacyPolicyPage', () => {
     const entered = body('ما الذي تُدخله');
     expect(entered).toContain('وقد تُقرأ الإيصالات التي ترفعها آليًا على خوادم متابعة الخاصة');
     expect(entered).toContain('تتم القراءة افتراضيًا ببرنامج نشغّله بأنفسنا، فلا تطّلع على إيصالاتك أي شركة أخرى');
-    expect(entered).toContain('بنموذج ذكاء اصطناعي تشغّله Google Cloud (Vertex AI) في الاتحاد الأوروبي');
+    expect(entered).toContain('القراءة بالذكاء الاصطناعي مُطفأة افتراضيًا');
+    expect(entered).toContain('ترى أن Anthropic تقرأ إيصالاتك، في أي منطقة تستخدمها Anthropic، وتوافق على ذلك');
+    expect(entered).not.toContain('Vertex');
     expect(entered).not.toContain('ولا يقرؤها أي نموذج لغوي');
     expect(entered).toContain('ولا نحتفظ بالنص المقروء من الإيصال، بل بالحقول المقترحة فقط');
     const others = body('من يتعامل مع بياناتك أيضًا');
     expect(others).toContain('يقرؤه برنامجنا الخاص على تلك الخوادم');
-    expect(others).toContain('إلى خدمة Vertex AI من Google Cloud في الاتحاد الأوروبي إلا إن شغّلتَ القراءة بالذكاء الاصطناعي');
-    expect(others).toContain('Claude من Anthropic');
+    expect(others).toContain('ولا يذهب إيصال أو فاتورة ناقصة الحقول إلى Anthropic إلا إن شغّلتَها من إعدادات الخصوصية في التطبيق ووافقتَ هناك');
+    expect(others).toContain('تعالج Anthropic ذلك في أي منطقة تستخدمها');
+    expect(others).not.toContain('Vertex');
     expect(others).toContain('ولا نحتفظ إلا بالحقول المقترحة');
   });
 
@@ -554,13 +561,14 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       expect(document.querySelector('main')?.textContent).toContain('Last updated December 6, 2026');
     });
 
-    it('names me-west1, the weekly AWS copy in Tel Aviv and the EU receipt AI, and never europe-west1, once staged (en)', () => {
+    it('names me-west1, the weekly AWS copy in Tel Aviv and receipt AI by Anthropic (off by default), and never europe-west1, once staged (en)', () => {
       vi.stubEnv('VITE_PRIVACY_HOSTING', 'israel');
       renderPage('en');
       const hosted = hostedOf();
       expect(hosted).toContain("Google Cloud's me-west1 region (Tel Aviv, Israel), and our daily backups stay there too");
       expect(hosted).toContain('Once a week we also store an encrypted copy of your records with Amazon Web Services in its il-central-1 region (Tel Aviv, Israel)');
-      expect(hosted).toContain("processed by Google's AI service in the EU, which does not keep it");
+      expect(hosted).toContain('AI reading is off by default; if you turn it on and agree, a receipt or invoice with missing fields is processed by Anthropic, in whatever region Anthropic uses');
+      expect(hosted).not.toContain("Google's AI service");
       expect(hosted).toContain('outside the me-west1 region');
       expect(hosted).not.toContain('europe-west1');
       expect(hosted).toContain('14 days');
@@ -572,7 +580,7 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       const hosted = hostedOf();
       expect(hosted).toContain('منطقة me-west1 (تل أبيب، إسرائيل)');
       expect(hosted).toContain('Amazon Web Services في منطقتها il-central-1 (تل أبيب، إسرائيل)');
-      expect(hosted).toContain('تعالج إيصالًا تنقصه بعض الحقول، ولا تحتفظ به');
+      expect(hosted).toContain('تعالج Anthropic الإيصال أو الفاتورة الناقصة الحقول، في أي منطقة تستخدمها Anthropic');
       expect(hosted).not.toContain('europe-west1');
       expect(document.documentElement.dir).toBe('rtl');
     });
