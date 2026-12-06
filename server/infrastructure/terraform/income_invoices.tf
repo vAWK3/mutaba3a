@@ -9,11 +9,14 @@
 
 locals {
   invoice_inbox_enabled = local.ocr_enabled && var.invoice_inbox_enabled
-  invoice_read_path     = "/jobs/v1/income-invoices/read"
+  # MUT-1297 (ADR-458): invoice copies by email ride the inbox and the receipts intake's Worker, webhook and secret.
+  invoice_copies_on = local.invoice_inbox_enabled && var.invoice_copies
+  invoice_read_path = "/jobs/v1/income-invoices/read"
   # MUT-1294: off for_all, the operator's per-person `invoice_inbox` grant opens the inbox (INVOICE_INBOX_FOR_ALL unset).
   invoice_inbox_api_env = local.invoice_inbox_enabled ? merge(
     { INVOICE_INBOX = "true" },
-    var.invoice_inbox_for_all ? { INVOICE_INBOX_FOR_ALL = "true" } : {}
+    var.invoice_inbox_for_all ? { INVOICE_INBOX_FOR_ALL = "true" } : {},
+    local.invoice_copies_on ? { INVOICE_COPIES = "true" } : {}
   ) : { INVOICE_INBOX = "false" }
 }
 

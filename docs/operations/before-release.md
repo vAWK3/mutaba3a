@@ -59,6 +59,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       then `npm run billing:uncovered -- --url "$URL"` and Operator › Usage: who moves to Starter and who must pick a business (step 7).
 - [ ] Stages 1–5 together in one switch release (Basel, 2026-11-28), once "Before flipping 1–5" in "Switch rollout" is all ticked. Stage 6 later.
 - [ ] Receipts by email, stage 1: the MUT-1080 item (Cloudflare Worker, Email Routing on the domain `mtb3a.cloud` with its own MX/SPF; `mtb3a.com`'s MX/SPF are Microsoft 365's and stay untouched), then `email_receipts = true`.
+- [ ] Invoice copies by email: the MUT-1297 item under "server" (migration, Worker redeploy, the catch-all to the Worker, then `invoice_copies = true`).
 
 ### The me-west1 move (MUT-1212, server/DEPLOYMENT.md §6i), in order
 
@@ -124,6 +125,13 @@ before `MOMENTS_LEARNING` (MUT-1230) or `PRODUCT_NEWS_MAIL` (MUT-1233) is turned
 
 ## server
 
+- **MUT-1297 (API 1.317.0-mut1297, ADR-458, epic MUT-1294): invoice copies by email, dark.** Nothing receives mail until every step below is done, in this order. Never touches the `mtb3a.com` zone (Microsoft 365's).
+  1. **Release with the migration** `20261206210000_mut1297_invoice_copies` (additive: tables `invoice_copy_addresses` and `invoice_copy_emails`, columns `income_invoices.copyEmailId`, `readNumber`, `discardReason` and their indexes). Merging it restarts the main dev server. `INVOICE_COPIES` defaults to false: the settings routes answer 404 and every copies address is refused.
+  2. **Redeploy the Worker `mtb3a-inbound`** (the same `wrangler deploy` command as the MUT-1080 Cloudflare steps). The new Worker sends on only `receipts@` and `inv-` + 12 characters, refuses anything else at SMTP (550 5.1.1) without calling the API, and turns the API's 410 into the same refusal.
+  3. **Cloudflare › mtb3a.cloud › Email Routing › Catch-all address:** action **Send to a Worker** › `mtb3a-inbound` (it replaces MUT-1080's Drop). The `receipts@` rule stays as it is.
+  4. **Check:** a mail to `nobody@mtb3a.cloud` bounces with 550; a receipt forwarded to `receipts@` still files (if receipts by email is on); `info@mtb3a.com` still reaches Microsoft 365.
+  5. **`invoice_copies = true`** in `production.tfvars` (needs `invoice_inbox_enabled`), plan and apply. The plan must change only `google_cloud_run_v2_service.api`: env `INVOICE_COPIES=true`, plus the `INBOUND_HMAC_SECRET` mount if `email_receipts` is still off.
+  6. **Check it works:** as a person with the inbox, open Income › Invoices (the copies row appears), copy the address, email a PDF invoice to it from a mailbox whose domain authenticates (DKIM or SPF): within a minute it is To review with the email icon, and the drawer's Recent emails says To review. Cloud Logging `jsonPayload.event="invoice_copy_received"` shows the outcome.
 - **MUT-507 (API 1.305.0-mut507, ADR-448, epic MUT-1294): the invoice inbox, dark.** Hosted only; nothing writes until `INVOICE_INBOX` is on.
   1. **Migrations**, in order, before the API: `20261206150000_mut507_income_invoices` (table `income_invoices`, columns `part` and `docType` on `external_invoices`, the one-live-per-entry index narrowed to `part = false`, a number index, a `customers` tax-id index), `20261206160000_mut507_walk_in_customers` (table `walk_in_customers`), `20261206170000_mut507_ai_read_pending_idx` (partial index for the AI sweep), `20261206180000_mut507_approved_number` (column `income_invoices.approvedNumber` and its index), and MUT-509's `20261206190000_mut509_income_invoice_duplicate_of` (nullable column `income_invoices.duplicateOf`; API 1.306.0-mut509). All additive. Merging them restarts the main dev server.
   2. **Terraform**, from `server/infrastructure/terraform`: with `server_ocr_enabled = true` already, set `invoice_inbox_enabled = true`, run `terraform plan` and read it. It must show only the Cloud Scheduler job `invoice-read-sweep` (`POST /jobs/v1/income-invoices/read`, every 5 minutes, OIDC as `receipt-sweep-invoker`) and the API's `INVOICE_INBOX` env going from `false` to `true`. It reuses the `receipt-reads` queue and the OCR service. Without `server_ocr_enabled` the variable does nothing.
