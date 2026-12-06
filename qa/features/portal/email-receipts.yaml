@@ -154,3 +154,22 @@ features:
       - Open Expenses › Receipts in Arabic at 375 px, then the drawer
     expect:
       - The page is right to left, the strip and drawer read in Arabic, and neither overflows horizontally
+  - id: original-email
+    title: "A receipt that came by email carries one small email icon: hover says where it was filed from, press opens the original email in place, Back returns"
+    tier: secondary
+    tickets: [MUT-1143, MUT-1142]
+    paths:
+      - src/hosted/components/OriginalEmailPreview.tsx
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/data/receiptQueries.ts
+    steps:
+      - As a paid person, open the review of the receipt that came by email
+      - Hover the small email icon beside the From line
+      - Press the icon
+      - Press Back
+      - Open the review of the uploaded receipt
+    expect:
+      - The icon is labelled "Filed from your email"; nothing else says it
+      - The preview pane shows the original email, titled "Original email", and the server is asked once
+      - Back shows the receipt file again
+      - The uploaded receipt has no icon

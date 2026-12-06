@@ -99,6 +99,7 @@ import { EMAIL_RECEIPTS_OFF, RECEIPT_EMAIL_ENDPOINTS, RECEIPT_EMAIL_ORGANIZATION
 import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/senders.js';
 import { DEV_INBOUND_PATH, INBOUND_ENDPOINTS, INBOUND_JOB_PATH, INBOUND_WEBHOOK_POLICY, receiptEmailInboundRoutes, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { systemResolver, type ResolveTxt } from './email/inbound/auth.js';
+import { sendReceiptsAddressMail } from './email/receipts-address-mail.js';
 import { releaseHeldEmails, type InboundPipelineDeps } from './email/inbound/pipeline.js';
 import { userSubjectKey } from './usage/subject.js';
 import type { ReceiptAiRequester } from './receipts/ai/opt-in.js';
@@ -657,7 +658,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.312.0-mut1062';
+export const API_VERSION = '1.313.0-mut1143';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1306,7 +1307,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const stripe = deps.stripe
     ? {
         webhookGateway: deps.stripe.webhookGateway,
-        sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: releaseHeldFor, logger: deps.logger, now }),
+        sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: async (payer, change) => {
+            await releaseHeldFor(payer);
+            await sendReceiptsAddressMail({ on: emailReceipts.on, store: deps.store, mailer, logger: deps.logger }, payer, change).catch((err: unknown) => deps.logger.error({ err, code: 'receipts_address_mail_failed' }, 'receipts address mail not sent'));
+          }, logger: deps.logger, now }),
       }
     : null;
   app.route(

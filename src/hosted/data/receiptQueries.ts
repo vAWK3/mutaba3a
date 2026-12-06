@@ -142,6 +142,11 @@ export function useReceiptDownload(profileId: string, receiptId: string, disposi
   return useSignedFile(receiptsKey(profileId, 'download', receiptId, disposition), () => api.libraryReceiptDownload(profileId, receiptId, disposition), enabled);
 }
 
+/** MUT-1143: the signed PDF of the email a receipt came from, fetched only while the viewer is open. */
+export function useReceiptOriginalEmail(profileId: string, receiptId: string, enabled = true) {
+  return useSignedFile(receiptsKey(profileId, 'original-email', receiptId), () => api.libraryReceiptOriginalEmail(profileId, receiptId), enabled);
+}
+
 /** The lists, the counts and single receipts; never the signed URLs, which stay valid (re-signing would reload every thumbnail). */
 export function invalidateReceipts(queryClient: QueryClient, profileId: string) {
   for (const part of ['list', 'counts', 'one']) void queryClient.invalidateQueries({ queryKey: receiptsKey(profileId, part) });

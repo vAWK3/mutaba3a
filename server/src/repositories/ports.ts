@@ -8474,6 +8474,8 @@ export interface InboundEmailRepository {
   /** Insert, or answer the row this profile already holds for that Message-ID (a DUPLICATE row always inserts). */
   start(input: NewInboundEmail, at: Date): Promise<StartInboundEmailResult>;
   getById(id: string): Promise<InboundEmailRecord | null>;
+  /** MUT-1143: the kept original's storage key of this profile's email (null: not this profile's, or no .eml kept any more). A person's read. */
+  keptOriginal(organizationId: string, id: string): Promise<{ id: string; rawStorageKey: string } | null>;
   /** MUT-1074: whether this profile already holds an email of this shop and order reference that filed (or is filing) receipts, other than `exceptId`. */
   orderSeen(organizationId: string, shop: string, orderRefHash: string, exceptId: string): Promise<boolean>;
   /**

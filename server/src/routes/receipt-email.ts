@@ -85,6 +85,8 @@ export const RECEIPT_EMAIL_ENDPOINTS: ReadonlySet<string> = new Set([
   'DELETE /v1/receipt-email/gmail-confirmations/:confirmationId',
   // MUT-1077: the first-run card dismissed.
   'POST /v1/receipt-email/intro-seen',
+  // MUT-1143: the original email behind a receipt.
+  'GET /v1/receipts/:receiptId/original-email',
   // MUT-1141: the account's switch.
   'PUT /v1/receipt-email/enabled',
 ]);

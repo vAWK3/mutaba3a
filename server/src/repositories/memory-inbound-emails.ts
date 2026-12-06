@@ -73,6 +73,11 @@ export class MemoryInboundEmails implements InboundEmailRepository {
     return row ? { ...row } : null;
   };
 
+  keptOriginal: InboundEmailRepository['keptOriginal'] = async (organizationId, id) => {
+    const row = this.#rows.get(id);
+    return row && row.organizationId === organizationId && row.rawStorageKey ? { id: row.id, rawStorageKey: row.rawStorageKey } : null;
+  };
+
   file: InboundEmailRepository['file'] = async (input, at): Promise<FileInboundEmailResult> => {
     const row = this.#rows.get(input.inboundEmailId);
     if (!row || !(input.from as readonly string[]).includes(row.outcome)) return { kind: 'not_open', email: row ? { ...row } : null };

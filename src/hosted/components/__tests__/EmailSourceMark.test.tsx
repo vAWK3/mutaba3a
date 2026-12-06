@@ -47,4 +47,19 @@ describe('EmailSourceMark', () => {
     expect(container.querySelector('button')).toBeNull();
     expect(container).not.toHaveTextContent('From email');
   });
+
+  // MUT-1143: one element: the words on hover, a press opens the original email
+  it('with onPress, a press calls it and puts the words away; hover still shows them and there is no expanded state', async () => {
+    const user = userEvent.setup();
+    const calls: number[] = [];
+    render(<EmailSourceMark interactive label="Filed from your email" onPress={() => calls.push(1)} />);
+    const button = screen.getByRole('button', { name: 'Filed from your email' });
+    expect(button).not.toHaveAttribute('aria-expanded');
+    await user.hover(button);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Filed from your email');
+    await user.click(button);
+    expect(calls).toEqual([1]);
+    await user.unhover(button);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
 });

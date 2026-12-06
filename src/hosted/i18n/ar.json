@@ -6063,6 +6063,9 @@
       "retry": "حاول مجددًا",
       "fromEmail": "من البريد",
       "fromLine": "من البريد · {date}",
+      "filedFrom": "مُسجَّل من بريدك",
+      "originalEmail": "الرسالة الأصلية",
+      "originalBack": "رجوع",
       "verify": {
         "confirming": "جارٍ التوثيق…",
         "confirmed": "تمّ التوثيق · {email} ← {profile}",

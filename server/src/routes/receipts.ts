@@ -7,6 +7,8 @@ import { assertIsoDate, todayFor, validationError } from '../agreements/compose.
 import { isDownloadable } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { ApiError } from '../errors.js';
+import { readAll } from '../email/inbound/pipeline.js';
+import { inboundViewKey, renderOriginalEmailPdf } from '../email/inbound/original-view.js';
 import type { ReceiptReadTrigger } from '../receipts/reading/reader.js';
 import { completeLibraryReceipt, MAX_PENDING_LIBRARY_UPLOADS, moveLibraryReceipt, receiptAudit, signReceiptUpload, startLibraryReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
 import { learnedFromNew, MAX_RECEIPTS_PER_EXPENSE, prepareExpenseCreate, tooManyReceipts, touchExpenseVendor, withCategoryForeignKey, withResolvedVendor } from '../expenses/compose.js';
@@ -65,6 +67,8 @@ export interface ReceiptRouteOptions {
   reading?: ReceiptReadTrigger | null;
   /** MUT-1060 (BOOKS_CHECK): receipts carry the latest books check's open findings (`checks`). */
   booksCheck?: boolean;
+  /** MUT-1143: test seam; default draws the PDF with pdfmake (original-view.ts). */
+  renderOriginal?: (raw: Buffer) => Promise<Buffer>;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -296,6 +300,39 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const { disposition } = c.req.valid('query');
       const signed = await s.signDownload(receipt.storageKey, { filename: receipt.filename, mimeType: receipt.mimeType, ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition, generation: receipt.objectGeneration ?? null });
       return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename: receipt.filename, mimeType: receipt.mimeType as 'application/pdf' | 'image/jpeg' | 'image/png' }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/receipts/{receiptId}/original-email',
+      tags: ['Receipts'],
+      summary: 'A short-lived signed URL of the original email behind a receipt that came by email (MUT-1143)',
+      description:
+        'The kept email drawn as a text-only PDF (subject, sender and date when known, body as text); never the .eml and never HTML, so nothing in it loads or runs. ' +
+        'Same access as the receipt\'s own download. 404 for a receipt that was uploaded, for an email no longer kept, and while EMAIL_RECEIPTS is off. Additive since 1.313.0-mut1143.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: ReceiptIdParamSchema },
+      responses: { 200: { description: 'Signed URL of a PDF', content: { 'application/json': { schema: AttachmentDownloadSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      const s = storage();
+      const { organization } = sessionAuth(c);
+      const receipt = await mustGet(organization.id, c.req.valid('param').receiptId);
+      // Scoped to this profile in the query: another profile's email (a receipt moved here) is never reachable through this one.
+      const email = receipt.source === 'EMAIL' && receipt.inboundEmailId ? await store.inboundEmails.keptOriginal(organization.id, receipt.inboundEmailId) : null;
+      if (!email) throw new ApiError('NOT_FOUND', 'No original email for this receipt');
+      const viewKey = inboundViewKey(organization.id, email.id);
+      if (!(await s.head(viewKey))) {
+        const raw = await readAll(await s.read(email.rawStorageKey));
+        if (!raw) throw new ApiError('NOT_FOUND', 'No original email for this receipt');
+        await s.write(viewKey, await (options.renderOriginal ?? renderOriginalEmailPdf)(raw), 'application/pdf');
+      }
+      const filename = 'original-email.pdf';
+      const signed = await s.signDownload(viewKey, { filename, mimeType: 'application/pdf', ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition: 'inline', generation: null });
+      return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename, mimeType: 'application/pdf' as const }, 200);
     },
   );
 

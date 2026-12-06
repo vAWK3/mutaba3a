@@ -13,6 +13,7 @@ import { ApiError, apiErrorReason, type ExpenseReceipt, type HostedProfile, type
 import { ReadOnlyFields } from '../../components/Drawer';
 import { Empty } from '../../components/QueryView';
 import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
+import { OriginalEmailPreview } from '../../components/OriginalEmailPreview';
 import { ReceiptPreview } from '../../components/ReceiptPreview';
 import { useToast } from '../../components/Toast';
 import { AlertIcon, LockIcon } from '../../components/Icons';
@@ -26,7 +27,6 @@ import { cachedListItem, invalidateReceipts, nextReceiptId, useApproveReceipt, u
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { formatDay } from '../../format/dates';
-import { localDayOf } from '../../data/receiptEmail';
 import { LOW_CONFIDENCE, suggestionToFormValues, type SuggestedField, type SuggestionPrefill } from '../../lib/receiptSuggestion';
 import { vendorDefaultFills } from '../../lib/vendorDefaults';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
@@ -83,8 +83,10 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
 }
 
 function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { receiptId: string; profile: HostedProfile; back: ReactNode; search: ReceiptReviewSearch; setSearch: (next: ReceiptReviewSearch) => void }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const receipt = useReceipt(profile.id, receiptId);
+  // MUT-1143: the original email replaces the preview until Back.
+  const [showEmail, setShowEmail] = useState(false);
   const me = useMe();
   const navigate = useNavigate();
   const { writable } = useWriteGate();
@@ -142,16 +144,20 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
         )}
       </PageHeader>
       {/* MUT-1075: it came in by email; the day it arrived (the sender's address is not kept) */}
-      {/* MUT-1080: only the email icon; the words (with the day) show on hover, focus or tap */}
+      {/* MUT-1080: only the email icon; its words show on hover, focus or tap. MUT-1143: a press opens the original email. */}
       {receipt.data.source === 'email' && (
         <p className="hp-receipt-from">
-          <EmailSourceMark interactive label={t('hosted.emailIn.fromLine', { date: formatDay(localDayOf(receipt.data.createdAt), language) })} />
+          <EmailSourceMark interactive label={t('hosted.emailIn.filedFrom')} onPress={() => setShowEmail((on) => !on)} testId="receipt-original-email-open" />
         </p>
       )}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={receiptId} onClose={() => setSearch({ ...search, move: undefined })} onMoved={onMoved} />}
       <div className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
         <section className="hp-receipt-review-preview">
-          <ReceiptPreview profileId={profile.id} receipt={receipt.data} />
+          {showEmail && receipt.data.source === 'email' ? (
+            <OriginalEmailPreview profileId={profile.id} receiptId={receipt.data.id} onBack={() => setShowEmail(false)} />
+          ) : (
+            <ReceiptPreview profileId={profile.id} receipt={receipt.data} />
+          )}
         </section>
         <section className="hp-receipt-review-form">
           {filed ? (

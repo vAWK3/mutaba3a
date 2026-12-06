@@ -8853,6 +8853,12 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 3. Analytics contract 2.40.0: `expense_recorded` gains `source` (email, upload), `edited` and `hours_to_approval` when filed from a receipt in review, for the dashboard (time to approval, edit rate by source). No address or date.
 4. Outcomes are a Cloud Monitoring log metric and dashboard in `email_receipts.tf`, created only while `email_receipts` is on.
 
+
+## ADR-450: The Original Email Is Served as a Text-Only PDF Drawn on the Server, Never as the .eml or HTML (MUT-1143, epic MUT-1067; refines ADR-390 D5)
+**Decision.** "Original email" on a receipt that came by email opens a PDF the server draws from the kept .eml: the original's subject, its sender and date when known, and its body flattened to text. Nothing in the message is fetched, followed or run (no remote image, link, script or style), so portal and phone only open a signed PDF URL and need no HTML sanitiser or sandbox. The PDF is cached beside the .eml (`org/{org}/inbound-emails/{id}.view.pdf`). The route is the receipt's own (`/v1/receipts/{id}/original-email`), with the receipt download's access; the email is read through a store method scoped to the profile (`keptOriginal`).
+**Why.** Rendering untrusted email HTML is the risky part (remote loads track the reader, scripts, CSS exfiltration); drawing text server-side removes the class. The cost: no images and no layout of the original; the signed .eml (the other option) stays off the table because it would hand the raw message to every client.
+**Revisit** when the WeasyPrint renderer (MUT-1074's sidecar) can draw the HTML offline with network off; the same route would serve it.
+
 ## ADR-451: More Shops by the Same Tables; a Shop With No Real Sample Reads Nothing (MUT-1307, epic MUT-1067; extends ADR-449)
 **Status:** Accepted (2026-12-06, builder, technical).
 1. Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (`ecom.gov.il`) are shops with tables; AliExpress, Next and ASOS stay known sender domains with no table until a real email exists (their mail files as today).
