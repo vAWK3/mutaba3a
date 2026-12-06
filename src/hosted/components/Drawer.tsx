@@ -24,11 +24,13 @@ export interface DrawerProps {
    * `ReadOnlyFields`, so reads inside it (a receipt's Download) keep working.
    */
   readOnly?: boolean;
+  /** MUT-509 (DESIGN.md): `wide` for a review beside an original (the invoice inbox); the original stacks on a phone. */
+  size?: 'wide';
 }
 
-export function Drawer({ readOnly = false, footer, children, ...frame }: DrawerProps) {
+export function Drawer({ readOnly = false, footer, children, size, ...frame }: DrawerProps) {
   return (
-    <DrawerFrame {...frame} footer={readOnly ? undefined : footer}>
+    <DrawerFrame {...frame} footer={readOnly ? undefined : footer} className={size === 'wide' ? 'hp-drawer-wide' : undefined}>
       {readOnly && <ReadOnlyDrawerNote />}
       {children}
     </DrawerFrame>

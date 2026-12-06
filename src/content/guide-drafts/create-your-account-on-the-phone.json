@@ -1,6 +1,6 @@
 {
   "id": "create-your-account-on-the-phone",
-  "surfaces": ["phone", "web"],
+  "surfaces": ["web"],
   "title": { "ar": "إنشاء حساب من الهاتف", "en": "Create your account on the phone" },
   "lead": { "ar": "أنشئ حسابك من التطبيق نفسه وابدأ بما تريد أن تتابعه.", "en": "Create your account in the app and start with what you want to track." },
   "hero": "guide-signup-hero",
@@ -18,5 +18,5 @@
       "scene": "guide-signup-3"
     }
   ],
-  "note": { "ar": "يبدأ التسجيل بعد ذلك من شاشة التسجيل، وتبقى لك بطاقة «ابدأ» في الرئيسية للعمل التجاري.", "en": "You then start recording from Capture. A business also gets the Get started card on Home." }
+  "note": { "ar": "بعدها تسجّل قيودك من شاشة التسجيل، وتظهر للعمل التجاري بطاقة «ابدأ» في الرئيسية.", "en": "You then start recording from Capture. A business also gets the Get started card on Home." }
 }

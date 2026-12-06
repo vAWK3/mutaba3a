@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.307.0-mut1219
+  version: 1.310.0-mut1219
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9180,7 +9180,7 @@ components:
       required:
         - receipts
         - expenses
-      description: "MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.307.0-mut1219."
+      description: "MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.310.0-mut1219."
     BooksCheckReceiptSubject:
       type: object
       properties:
@@ -12484,6 +12484,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12507,6 +12508,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12530,6 +12532,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12553,6 +12556,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12577,6 +12581,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12601,6 +12606,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12625,6 +12631,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12649,6 +12656,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12673,6 +12681,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12696,6 +12705,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12719,6 +12729,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12742,6 +12753,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12766,6 +12778,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -12790,6 +12803,7 @@ components:
                 - vendor
                 - ai
                 - fingerprint
+                - rules
             confidence:
               type: number
               minimum: 0
@@ -18844,6 +18858,24 @@ components:
           description: "The VAT rate read is neither 0 nor the standard rate: confirm it."
         suggestion:
           $ref: "#/components/schemas/IncomeInvoiceSuggestion"
+        matchedCustomer:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+          description: "MUT-509: the client approve would use when no client is sent: the profile’s oldest active client with the billed-to registration number, else its one active client with the billed-to name (case, diacritics and punctuation folded). Null when approve would create a new client, when nothing billed-to was read, for a supplier’s bill, and once the item is no longer To review."
+        duplicateOf:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-509: the profile’s earlier live item with the same file when this one was uploaded (as `uploads/complete` answered); null when none, and on items uploaded before 1.306.0."
         dailyGroup:
           type: string
           nullable: true
@@ -18877,6 +18909,8 @@ components:
         - billToYou
         - rateUnusual
         - suggestion
+        - matchedCustomer
+        - duplicateOf
         - dailyGroup
         - outcome
         - approvedAt
@@ -20235,7 +20269,7 @@ components:
           items:
             type: string
             format: uuid
-          description: "MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.307.0-mut1219."
+          description: "MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.310.0-mut1219."
         role:
           type: string
           nullable: true
@@ -20246,11 +20280,11 @@ components:
             - receipt
             - document
             - null
-          description: "MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.307.0-mut1219."
+          description: "MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.310.0-mut1219."
         subjects:
           allOf:
             - $ref: "#/components/schemas/BooksCheckSubjects"
-            - description: "MUT-1219: the other side: the candidates, the expenses and the other receipts of the finding (never this receipt). Full access only. Since 1.307.0-mut1219."
+            - description: "MUT-1219: the other side: the candidates, the expenses and the other receipts of the finding (never this receipt). Full access only. Since 1.310.0-mut1219."
       required:
         - rule
       description: "MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only."
@@ -20351,7 +20385,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExpenseReceipt"
-          description: "MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.307.0-mut1219."
+          description: "MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.310.0-mut1219."
       required:
         - expense
         - receipt
@@ -20436,7 +20470,7 @@ components:
             format: uuid
           minItems: 1
           maxItems: 9
-          description: "MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). 422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.307.0-mut1219."
+          description: "MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). 422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.310.0-mut1219."
       required:
         - occurredOn
         - amount
@@ -21066,6 +21100,54 @@ components:
                 - amount
                 - currency
                 - vendor
+            rules:
+              type: object
+              properties:
+                date:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                amount:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                currency:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+                vendor:
+                  type: object
+                  properties:
+                    suggested:
+                      type: integer
+                    edited:
+                      type: integer
+                  required:
+                    - suggested
+                    - edited
+              required:
+                - date
+                - amount
+                - currency
+                - vendor
           required:
             - qr
             - pdf-text
@@ -21073,6 +21155,7 @@ components:
             - vendor
             - ai
             - fingerprint
+            - rules
           description: "MUT-1009: the same per-field rates split by the source that suggested the field (additive since 1.233.0-mut1009)."
         recheck:
           type: object
@@ -36849,7 +36932,7 @@ paths:
       tags:
         - Books check
       summary: Apply one finding’s fix (MUT-1094)
-      description: "Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.307.0-mut1219. Since 1.288.0-mut1094."
+      description: "Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. Since 1.288.0-mut1094."
       security:
         - session: []
         - deviceSession: []
@@ -47772,7 +47855,7 @@ paths:
       tags:
         - Invoice inbox
       summary: "Finish uploads: each uploaded file goes To review, counts one scan, and is read in the background (MUT-507)"
-      description: "Answers per id. `ready`: To review and being read (also for an id finished before: a retry never counts a second scan). `refused` with a reason: PLAN_LIMIT when the month’s scans ran out partway (`limit` carries the refusal’s details; the item stays unfinished and is removed after a day), UPLOAD_INCOMPLETE or UPLOAD_MISMATCH when no object matches what was declared yet, NOT_FOUND. The same file already on the profile is kept and flagged `duplicateOf`."
+      description: "Answers per id. `ready`: To review and being read (also for an id finished before: a retry never counts a second scan). `refused` with a reason: PLAN_LIMIT when the month’s scans ran out partway (`limit` carries the refusal’s details; the item stays unfinished and is removed after a day), UPLOAD_INCOMPLETE or UPLOAD_MISMATCH when no object matches what was declared yet, NOT_FOUND. The same file already on the profile is kept and flagged `duplicateOf` (also stored on the item, MUT-509)."
       security:
         - session: []
         - deviceSession: []
@@ -47833,8 +47916,8 @@ paths:
     get:
       tags:
         - Invoice inbox
-      summary: "The inbox: one status, newest first, with the totals of the day groups on the page (MUT-507)"
-      description: To review by default. Each item carries its fields as the person sees them, whether it is still being read, the stored suggestion and, for a walk-in sale, its `dailyGroup`; `dailyGroups` totals each group over every To-review item.
+      summary: "The inbox: one status, or ALL, newest first, with the totals of the day groups on the page (MUT-507, MUT-509)"
+      description: "To review by default. `ALL` (MUT-509): To review, Approved and Moved together, never Discarded, in the same order and paging. Each item carries its fields as the person sees them, whether it is still being read, the stored suggestion, the client approve would use (`matchedCustomer`), the earlier copy of the same file (`duplicateOf`) and, for a walk-in sale, its `dailyGroup`; `dailyGroups` totals each group over every To-review item."
       security:
         - session: []
         - deviceSession: []
@@ -47863,8 +47946,11 @@ paths:
               - APPROVED
               - DISCARDED
               - MOVED
+              - ALL
             default: TO_REVIEW
+            description: "One status, or ALL (MUT-509): To review, Approved and Moved together, never Discarded."
           required: false
+          description: "One status, or ALL (MUT-509): To review, Approved and Moved together, never Discarded."
           name: status
           in: query
       responses:

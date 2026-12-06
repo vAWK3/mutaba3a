@@ -258,6 +258,7 @@ const invoiceInbox =
           config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
             ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience, jobPath: INCOME_INVOICE_READ_JOB_PATH, idField: 'invoiceId' })
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
+        forAll: config.INVOICE_INBOX_FOR_ALL,
       }
     : null;
 // MUT-1009: Claude on Vertex AI in the EU, or QA's fake (RECEIPT_AI_FAKE, refused on production and staging).

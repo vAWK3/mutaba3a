@@ -5909,7 +5909,7 @@ export type ReceiptFilingStatus = 'TO_REVIEW' | 'FILED';
 /** Firm-books brief §6.1: one field a device's reader suggests, with where it came from and how sure it is. */
 /** MUT-1009: `ai`, a field the AI fallback read (Claude on Vertex AI, for an opted-in person). */
 /** MUT-1078: `fingerprint` is a field filled from the profile's last approved receipt of the same sender and layout. */
-export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'fingerprint';
+export type SuggestionSource = 'qr' | 'pdf-text' | 'ocr' | 'vendor' | 'ai' | 'fingerprint' | 'rules';
 export interface SuggestedField<T> {
   value: T;
   source: SuggestionSource;
@@ -8387,6 +8387,8 @@ export interface InboundEmailRecord {
   rawStorageKey: string | null;
   heldUntil: Date | null;
   filedAt: Date | null;
+  shop?: string | null;
+  orderRefHash?: string | null;
   receivedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -8402,7 +8404,10 @@ export interface NewInboundEmail {
   /** False for a DUPLICATE row (no dedupeKey). */
   dedupe: boolean;
   subjectKey: string;
-  outcome: 'RECEIVED' | 'DUPLICATE' | 'NO_RECEIPT';
+  outcome: 'RECEIVED' | 'DUPLICATE' | 'NO_RECEIPT' | 'NOT_A_PURCHASE';
+  /** MUT-1074: the known shop and a hash of its order reference (the same order files once per profile). */
+  shop?: string | null;
+  orderRefHash?: string | null;
   mode: InboundEmailMode;
   subject: string | null;
   originalDate: Date | null;
@@ -8465,6 +8470,8 @@ export interface InboundEmailRepository {
   /** Insert, or answer the row this profile already holds for that Message-ID (a DUPLICATE row always inserts). */
   start(input: NewInboundEmail, at: Date): Promise<StartInboundEmailResult>;
   getById(id: string): Promise<InboundEmailRecord | null>;
+  /** MUT-1074: whether this profile already holds an email of this shop and order reference that filed (or is filing) receipts, other than `exceptId`. */
+  orderSeen(organizationId: string, shop: string, orderRefHash: string, exceptId: string): Promise<boolean>;
   /**
    * One transaction: lock the row; refuse unless its outcome is in `from`; insert the receipts READY and To review with
    * source EMAIL; record one EMAIL_RECEIPT each under `cap` (UsageCapReached rolls all back: `cap_reached`); the row
@@ -9099,6 +9106,11 @@ export interface IncomeInvoiceRecord {
   purgeAfter: Date | null;
   /** Moves with a person's write (`edited`, discard, approval); a read never moves it. */
   version: number;
+  /**
+   * MUT-509: the profile's oldest other live (To review or Approved) item with the same bytes when this one was
+   * completed, stored then (`complete`'s `duplicateOf`); null when none, before completion, and on items older than it.
+   */
+  duplicateOf: string | null;
 }
 
 /** One file of an upload: the caller mints both ids and derives `storageKey` from the attachment id. */
@@ -9242,8 +9254,11 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
   complete(input: CompleteIncomeInvoiceInput): Promise<CompleteIncomeInvoiceResult>;
   /** The profile's item in any status; another profile's is null. */
   getById(organizationId: string, id: string): Promise<IncomeInvoiceRecord | null>;
-  /** The profile's items in one status (absent: To review), newest first, keyset-paged. Never PENDING_UPLOAD unless asked. */
-  list(organizationId: string, filter: { status?: IncomeInvoiceStatus }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
+  /**
+   * The profile's items in one status (absent: To review), or in any of a set of them (MUT-509's "All"), newest first,
+   * keyset-paged. Never PENDING_UPLOAD unless asked.
+   */
+  list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
   counts(organizationId: string): Promise<IncomeInvoiceCounts>;
   /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
   saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;
@@ -9284,6 +9299,18 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    * few indexed reads, never a scan: the duplicate check, which candidates MTB3A documented, and their clients' names.
    */
   matchFacts(organizationId: string, query: IncomeInvoiceMatchFactsQuery): Promise<IncomeInvoiceMatchFacts>;
+  /**
+   * MUT-509: the clients approval's client lookup (`find_or_create`) would read, for a whole page of items in at most
+   * two queries: the profile's ACTIVE clients with any of `taxIds` (normalized, as stored), and, with `byName`, its
+   * oldest ACTIVE clients (at most CLIENT_NAME_SCAN_MAX), both oldest first. Empty asks read nothing.
+   */
+  approvalClients(organizationId: string, query: { taxIds: readonly string[]; byName: boolean }): Promise<IncomeInvoiceApprovalClients>;
+}
+
+/** MUT-509: `approvalClients`' answer. */
+export interface IncomeInvoiceApprovalClients {
+  withTaxId: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
+  active: Array<Pick<CustomerRecord, 'id' | 'name' | 'taxId'>>;
 }
 
 /** MUT-507 slice 4: `matchFacts`'s question. Empty lists and a null number ask nothing of the database. */

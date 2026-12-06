@@ -2660,6 +2660,11 @@
           "label": "Accountant access",
           "sub": "They can invite an accountant and make share links.",
           "confirmOff": "{email} can't invite accountants or make new links."
+        },
+        "invoice_inbox": {
+          "label": "Invoice inbox",
+          "sub": "They can record invoices issued in another system as income.",
+          "confirmOff": "{email} can't add invoices from another system."
         }
       },
       "firms": {
@@ -6106,6 +6111,251 @@
       "sales": "Sales",
       "purchases": "Purchases",
       "noVatTab": "No VAT recorded"
+    },
+    "invoices": {
+      "tabs": {
+        "label": "Income sections",
+        "owed": "Owed",
+        "invoices": "Invoices",
+        "invoicesCount": "Invoices · {count}"
+      },
+      "view": {
+        "label": "Show",
+        "toReview": "To review",
+        "registered": "Registered",
+        "all": "All"
+      },
+      "filter": {
+        "label": "Filter",
+        "all": "All",
+        "attention": "Needs attention",
+        "matched": "Matched",
+        "new": "New",
+        "duplicates": "Duplicates"
+      },
+      "drop": {
+        "label": "Drop invoices here",
+        "choose": "Choose files",
+        "input": "Invoice files"
+      },
+      "upload": {
+        "list": "Uploads",
+        "waiting": "Waiting",
+        "uploading": "Uploading… {percent}%",
+        "checking": "Checking…",
+        "reading": "Reading…",
+        "read": "Read",
+        "failed": "Couldn't upload",
+        "retry": "Try again",
+        "duplicate": "Duplicate",
+        "planLimit": "Not uploaded: scan limit reached",
+        "added": {
+          "one": "{count} invoice added",
+          "other": "{count} invoices added"
+        }
+      },
+      "errors": {
+        "invalidType": "{name}: choose a PDF, JPEG or PNG file.",
+        "empty": "{name}: the file is empty.",
+        "tooLarge": "{name}: the file is larger than 10 MB.",
+        "badName": "{name}: this file's name can't be used. Rename it.",
+        "tooManyPending": "Too many unfinished uploads. Try again later.",
+        "rateLimited": "Too many uploads at once. Try again in {seconds} s.",
+        "storage": "File storage isn't available right now. Try again later.",
+        "uploadFailed": "Couldn't upload {name}. Try again."
+      },
+      "columns": {
+        "select": "Select",
+        "document": "Document",
+        "client": "Client",
+        "date": "Date",
+        "total": "Total",
+        "vat": "VAT",
+        "as": "As",
+        "action": "Action"
+      },
+      "docType": {
+        "TAX_INVOICE": "Tax invoice",
+        "INVOICE_RECEIPT": "Invoice-receipt",
+        "RECEIPT": "Receipt",
+        "CREDIT_NOTE": "Credit note",
+        "DAILY_SUMMARY": "Z report",
+        "unknown": "Document"
+      },
+      "as": {
+        "owed": "Owed",
+        "received": "Received",
+        "expense": "Expense",
+        "daily": "Daily total"
+      },
+      "action": {
+        "label": "Action for {name}",
+        "attach": "Attach to entry",
+        "settle": "Settle the Owed",
+        "credit": "Credit the Owed",
+        "addOwed": "Add as Owed",
+        "addReceived": "Add as Received",
+        "daily": "Into daily total",
+        "skip": "Skip",
+        "registerAnyway": "Register anyway",
+        "attachExisting": "Attach to this entry",
+        "move": "Move to Receipts",
+        "include": "In the total",
+        "leaveOut": "Leave out"
+      },
+      "state": {
+        "reading": "Reading…",
+        "failed": "Couldn't read",
+        "checking": "Checking the file…",
+        "notApproved": "Not approved"
+      },
+      "daily": {
+        "title": "{date} total",
+        "count": {
+          "one": "{count} receipt",
+          "other": "{count} receipts"
+        },
+        "partOf": "{n} of {count}",
+        "rate": "VAT {rate}%",
+        "expand": "Receipts of {date}",
+        "incomplete": "Total short"
+      },
+      "approveBar": {
+        "selected": {
+          "one": "{count} selected",
+          "other": "{count} selected"
+        },
+        "approve": "Approve selected · {count}",
+        "progress": "Approving… {done} of {total}",
+        "move": "move",
+        "check": "check",
+        "open": "open"
+      },
+      "summary": {
+        "linked": "Attached {count}",
+        "added": "Added {count}",
+        "daily": "Daily totals {count}",
+        "skipped": "Skipped {count}",
+        "moved": "Moved {count}",
+        "refused": "Not approved {count}"
+      },
+      "review": {
+        "title": "Invoice issued elsewhere",
+        "billTitle": "Supplier bill",
+        "pager": "{n} of {total}",
+        "previous": "Previous invoice",
+        "next": "Next invoice",
+        "kind": "Register as",
+        "matches": "Matches",
+        "addNew": "Add as a new entry",
+        "noInvoice": "No invoice",
+        "matchOwed": "Owed · {client} · {amount}",
+        "matchReceived": "Received · {client} · {amount}",
+        "fromInvoice": "From the invoice",
+        "newClient": "New",
+        "addClient": "Add client «{name}»",
+        "client": "Client",
+        "number": "Invoice number",
+        "date": "Date",
+        "due": "Due date",
+        "currency": "Currency",
+        "net": "Before VAT",
+        "vat": "VAT",
+        "gross": "Total",
+        "rate": "VAT rate (%)",
+        "attachNext": "Attach and next",
+        "approveNext": "Approve and next",
+        "discard": "Discard",
+        "discardConfirm": "This invoice leaves the list.",
+        "reading": "Reading the invoice…",
+        "openEntry": "Open entry",
+        "next2": "Next"
+      },
+      "banner": {
+        "duplicate": "Invoice {number} is already here",
+        "bill": "A bill to you from {issuer}",
+        "billNoIssuer": "A bill to you"
+      },
+      "refusal": {
+        "FIELD_MISSING": "Fill this in.",
+        "AMOUNTS_DONT_ADD_UP": "Before VAT plus VAT must equal the total.",
+        "RATE_UNCONFIRMED": "Confirm the VAT rate.",
+        "AMOUNT_INVALID": "Enter an amount.",
+        "DATE_INVALID": "Enter a date within the allowed range.",
+        "WRONG_DOC_TYPE": "This document can't be added this way.",
+        "CUSTOMER_REQUIRED_FOR_OWED": "Pick a client.",
+        "CUSTOMER_NOT_FOUND": "Pick a client.",
+        "TAX_ID_INVALID": "The client's registration number isn't valid.",
+        "ENTRY_NOT_FOUND": "That entry is no longer here.",
+        "ENTRY_NOT_OPEN": "That entry is no longer open.",
+        "RECEIVABLE_NOT_OPEN": "That entry is no longer open.",
+        "EXTERNAL_INVOICE_EXISTS": "That entry already has an invoice.",
+        "ISSUED_HERE": "MTB3A issued that entry's document.",
+        "HAS_DOCUMENT": "That entry already has a document.",
+        "CURRENCY_MISMATCH": "That entry is in another currency.",
+        "EXCEEDS_OUTSTANDING": "The amount is more than what is open on that entry.",
+        "CREDIT_EXCEEDS_OUTSTANDING": "The amount is more than what is open on that entry.",
+        "NOT_SCANNED": "The file is still being checked. Try again in a moment.",
+        "STALE": "This invoice changed. Check it and approve again.",
+        "BUSY": "Couldn't approve now. Try again.",
+        "NOT_REVIEWABLE": "This invoice is no longer to review.",
+        "NOT_FOUND": "This invoice is no longer to review.",
+        "BILL_TO_YOU": "This is a bill to you.",
+        "MIXED_DAILY_GROUP": "These can't be one daily total.",
+        "MIXED_VAT_RATES": "Approve each VAT rate as its own total.",
+        "FILE_INFECTED": "The file failed the security check.",
+        "NOT_BILL_TO_YOU": "This isn't a bill to you.",
+        "general": "Couldn't approve. Try again.",
+        "discardFailed": "Couldn't discard. Try again.",
+        "moveFailed": "Couldn't move. Try again."
+      },
+      "toast": {
+        "addedOwed": "Added as Owed",
+        "addedReceived": "Added as Received",
+        "attached": "Attached",
+        "settled": "Owed settled",
+        "credited": "Credit added",
+        "daily": "Daily total added",
+        "moved": "Moved to Receipts",
+        "discarded": "Discarded",
+        "show": "Show",
+        "stale": "This invoice changed. Check it again.",
+        "cellFailed": "Couldn't save. Try again."
+      },
+      "outcome": {
+        "addedOwed": "Added as Owed",
+        "addedReceived": "Added as Received",
+        "attached": "Attached",
+        "settled": "Settled",
+        "credited": "Credited",
+        "daily": "Daily total",
+        "moved": "Moved to Receipts",
+        "discarded": "Discarded"
+      },
+      "empty": {
+        "toReview": "Nothing to review",
+        "registered": "No registered invoices",
+        "all": "No invoices",
+        "filter": "None here"
+      },
+      "preview": {
+        "label": "Preview of {name}",
+        "checking": "Checking the file…",
+        "removed": "The file is no longer available",
+        "failed": "Couldn't show the file"
+      },
+      "more": "Show more",
+      "cell": {
+        "edit": "Edit {field}: {name}",
+        "empty": "Add"
+      },
+      "select": {
+        "row": "Select {name}",
+        "all": "Select all"
+      },
+      "external": {
+        "daily": "Daily total · {count}"
+      }
     }
   }
 }

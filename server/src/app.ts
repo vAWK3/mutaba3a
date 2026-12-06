@@ -415,8 +415,10 @@ export interface AppDependencies {
    * MUT-507 (INVOICE_INBOX, ADR-448): the invoice inbox, read on the receipts' OCR service (`receiptReading.ocr`) and
    * scheduled by its own `dispatcher` (an InlineDispatcher is bound to the reader here). Needs `receiptReading` and
    * `attachments`. Null or absent = the /v1/income-invoices routes are not mounted. The job checks the receipt read's OIDC token.
+   * MUT-1294 (ADR-448 decision 29): `forAll` (INVOICE_INBOX_FOR_ALL) opens it to everyone; otherwise (absent or false)
+   * only to people holding the operator's `invoice_inbox` grant.
    */
-  invoiceInbox?: { dispatcher: ReadDispatcher } | null;
+  invoiceInbox?: { dispatcher: ReadDispatcher; forAll?: boolean } | null;
   /**
    * MUT-559 (ACCOUNTANT_ACCESS, ADR-245): accountant grants. Absent or false = every accountant route answers 404,
    * /v1/me has no `clients`, and selectProfile never reads a grant (the server deploys dark).
@@ -655,7 +657,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.307.0-mut1219';
+export const API_VERSION = '1.310.0-mut1219';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -672,7 +674,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const partnerProgram = deps.partnerProgram ?? PARTNER_PROGRAM_OFF;
   const emailReceipts = deps.emailReceipts ?? EMAIL_RECEIPTS_OFF;
   const scanOn = deps.attachmentScan ?? false;
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const momentSwitches = new MomentSwitchCache();
@@ -1209,7 +1211,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     if (deps.invoiceInbox.dispatcher instanceof InlineDispatcher) deps.invoiceInbox.dispatcher.bind((id, phase) => (phase === 'ai' ? invoiceReader.readAi(id) : invoiceReader.readOne(id)));
     app.route(
       '/',
-      incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false }),
+      incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, forAll: deps.invoiceInbox.forAll ?? false }),
     );
   }
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.
