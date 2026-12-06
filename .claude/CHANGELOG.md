@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Order emails from Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (MUT-1307, no API bump)
+**Why:** Basel's second sample set held five more body-only shops; each filed a receipt with empty fields.
+- Server: five tables in `receipts/extract/shops/index.ts` (ILS and trailing currency markers, a table-level default currency, amounts with no decimals), five sender domains in `email/inbound/classify.ts` (`decathlon`, `microsoft`, `apple`, `trezor`, `govpay` = `ecom.gov.il`), "payment accepted" counts as a payment email.
+- Tests: `email/inbound/__tests__/shop-orders-more.test.ts` with synthetic fixtures (one positive and one shipping or cancellation fixture per shop). An unknown shop, AliExpress, Next and ASOS (no sample) read nothing.
+- Not built: AliExpress, Next, ASOS (no sample), Kiwi booking and refund (their PDF is the receipt, the attachment path files it), Amazon (MUT-1074). A Trezor order awaiting payment files with its total; the person sees it in To review.
+- Release-QA: server-only, no screen; no flow re-recorded.
+
 ## 2026-12-06 — Amazon and eBay order emails: per-shop rules from real mail (MUT-1074, API 1.307.0-mut1074) — TESTED
 **Why:** the first real shop emails (Basel's, anonymised) showed the generic reader fills no total, no date and a wrong vendor, and that an eBay "order update: shipped" mail classified as an order and would have filed as a receipt.
 - Server: `receipts/extract/shops/index.ts` (`readShopOrder`: a table per shop, one matcher; Amazon `Order Total` / `Order #`, eBay `Total charged to x -NNNN` / `Order number`; two different orders or two different totals read nothing); `readBody(original, body, dateOn)` tries schema.org markup, then the shop's rules, and uses the email's own date (profile day) as the order date; `classify.ts` reads "is being shipped" as shipping, so eBay order updates file nothing (`NOT_A_PURCHASE`).

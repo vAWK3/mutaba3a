@@ -8823,3 +8823,10 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
 6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
 
+## ADR-450: More Shops by the Same Tables; a Shop With No Real Sample Reads Nothing (MUT-1307, epic MUT-1067; extends ADR-449)
+**Status:** Accepted (2026-12-06, builder, technical).
+1. Decathlon Israel, Microsoft, Apple, Trezor and the government payments service (`ecom.gov.il`) are shops with tables; AliExpress, Next and ASOS stay known sender domains with no table until a real email exists (their mail files as today).
+2. A table may state a default currency for a shop that sells in one; a marker beside the amount (before or after) wins.
+3. Microsoft's invoice mail carries an amount and no attachment, so it is read from the body; Kiwi's booking and refund mails carry a PDF, so the attachment path files them and no table exists.
+4. A confirmation of an order still awaiting payment files with its total (the person reviews it); the later paid email is the same order and is not filed again.
+

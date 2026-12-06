@@ -5,7 +5,7 @@
  * review, never skipped): only a KNOWN shop's shipping, delivery or cancellation email is skipped.
  */
 
-export const SHOPS = ['aliexpress', 'amazon', 'shein', 'asos', 'ebay', 'next'] as const;
+export const SHOPS = ['aliexpress', 'amazon', 'shein', 'asos', 'ebay', 'next', 'decathlon', 'microsoft', 'apple', 'trezor', 'govpay'] as const;
 export type Shop = (typeof SHOPS)[number] | 'other';
 
 export const KINDS = ['order', 'payment', 'shipping', 'delivery', 'refund', 'cancellation', 'other'] as const;
@@ -19,6 +19,11 @@ const SHOP_DOMAINS: Record<(typeof SHOPS)[number], RegExp> = {
   asos: /(^|\.)asos\.com$/,
   ebay: /(^|\.)ebay\.[a-z.]{2,6}$/,
   next: /(^|\.)next\.(co\.uk|com)$/,
+  decathlon: /(^|\.)decathlon\.[a-z.]{2,6}$/,
+  microsoft: /(^|\.)microsoft\.com$/,
+  apple: /(^|\.)apple\.com$/,
+  trezor: /(^|\.)trezor\.io$/,
+  govpay: /(^|\.)ecom\.gov\.il$/,
 };
 
 export function shopOf(from: string | null): Shop {
@@ -33,7 +38,7 @@ const KIND_WORDS: ReadonlyArray<readonly [Exclude<EmailKind, 'other'>, RegExp]> 
   ['cancellation', /\b(cancell?ed|cancell?ation|has been cancell?ed)\b|تم إلغاء|إلغاء الطلب|ملغي|ביטול|בוטלה|בוטל/],
   ['delivery', /\b(has been delivered|was delivered|delivered:|out for delivery|delivery update|ready for collection)\b|تم التوصيل|تم تسليم|خرج للتوصيل|נמסרה|נמסר|יצאה למסירה/],
   ['shipping', /\b(has shipped|has been shipped|is being shipped|shipped:|on its way|is on the way|tracking (number|details)|dispatched)\b|تم شحن|تم الشحن|شحنتك|في الطريق|נשלחה|נשלח|במשלוח|בדרך אליך/],
-  ['payment', /\b(payment (received|confirmation|successful|confirmed)|your payment|paid)\b|تأكيد الدفع|تم الدفع|تم استلام الدفعة|אישור תשלום|התשלום התקבל/],
+  ['payment', /\b(payment (received|accepted|confirmation|successful|confirmed)|your payment|paid)\b|تأكيد الدفع|تم الدفع|تم استلام الدفعة|אישור תשלום|התשלום התקבל/],
   ['order', /\b(order (confirmation|confirmed|received|summary|details)|thank you for your order|your order|receipt|invoice)\b|تأكيد الطلب|شكرا لطلبك|شكراً لطلبك|طلبك|إيصال|فاتورة|אישור הזמנה|תודה על הזמנתך|ההזמנה שלך|קבלה|חשבונית/],
 ];
 

@@ -2869,4 +2869,4 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `Drawer size="wide"`, `ReceiptPreview source="invoice"`, `ClientPicker onCreateDeferred` | MUT-509 extensions: a wide review drawer; the original of an inbox item; "Add client «name»" handed back to be created with the caller's save | the review drawer |
 
 ## shops/index.ts — readShopOrder (MUT-1074)
-Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
+Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay, MUT-1307: Decathlon, Microsoft, Apple, Trezor, government payments): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
