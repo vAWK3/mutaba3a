@@ -3,6 +3,9 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Barmajiyat opens the AWS account for the Israeli backup (MUT-1211, ADR-453; docs only, Basel's decision)
+
+---
 ## 2026-12-06 — Books check on receipt review and in the receipts library (MUT-1053, MUT-1054, epic MUT-1055, ADR-455), built on layout C — TESTED (root suite 7170 passed), QA recorded 2026-12-06 (portal.books-check.* 8/8, receipts specs 24/24)
 **Why:** a receipt the brain matched to an expense, a copy, or half of one payment should say so where the person decides, and fix it in one tap with Undo. Portal only; no API change (reads `checks` and `subjects`, apply takes `{expenseId}`, approve takes `fileWith`).
 - `src/hosted/lib/booksCheckView.ts` (pure, tested): `reviewMatchOf(receiptId, checks)` → none / teaser / question (match, copy, pair) rebuilt through the report's `rowOf`; `libraryFlagOf` → the chip kind. The kept original and R3 ask nothing.

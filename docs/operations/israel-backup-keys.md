@@ -8,7 +8,7 @@ variable, a CI secret or a chat.** Terraform holds only the public keys (`israel
 | Key | Public key (`israel_backup_age_recipients`) | Held by | Where | Copy |
 |---|---|---|---|---|
 | Basel's | `age1…` *(Basel fills in at §6j step 2)* | **Basel Sader** *(Basel confirms)* | his password manager, as a secure note holding the key file's text | a printed copy, sealed, *(place: Basel decides)* |
-| Recovery | `age1…` *(Basel fills in)* | *(Basel names the second holder: a director of the company that owns the AWS account, MUT-1174)* | *(Basel decides: e.g. the second holder's password manager)* | a printed copy, sealed, in a different place from Basel's |
+| Recovery | `age1…` *(Basel fills in)* | *(Basel names the second holder: a director of Barmajiyat, which owns the AWS account, MUT-1174)* | *(Basel decides: e.g. the second holder's password manager)* | a printed copy, sealed, in a different place from Basel's |
 
 ## Rules
 

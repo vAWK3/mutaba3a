@@ -8875,7 +8875,8 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 5. **Streams only.** Every object is `source | age -r … | aws s3 cp -`; the stored files are read through the GCS JSON API with the metadata server's token (curl, jq), not gcloud, which keeps the image small and a per-object call cheap. The manifest (counts, checksums, object names, sizes, GCS md5) is encrypted too and uploaded last: an export without it is unfinished.
 6. **The image is not built by deploy.sh.** `israel_backup_image_tag` is the operator's (DEPLOYMENT.md §6j): the job doesn't follow the API's commits, and a release shouldn't build an image nothing runs while the flag is off.
 7. **The drill compares with the manifest**, which is production's rows and checksums in the dump's own snapshot; comparing with live production would differ by every write since Sunday.
-**Open (Basel):** which company opens the AWS account (MUT-1174; Narabnd recommended); who holds the recovery key (`docs/operations/israel-backup-keys.md`).
+**Open (Basel):** who holds the recovery key (`docs/operations/israel-backup-keys.md`).
+**Decided 2026-12-06: Barmajiyat** opens and owns the AWS account (Basel decides; Barmajiyat handles all development). Narabnd is not the AWS owner.
 
 ## ADR-454: The Privacy Policy's Israel Wording Is Staged Behind a One-Line Switch, Flipped by the Release Right Before the Cutover (MUT-1213, epic MUT-566; implements ADR-433 decisions 4 and 8)
 **Status:** Accepted for the build (2026-12-06); the wording itself waits for Basel's approval. Number taken as the next free one beside MUT-1211's; QA renumbers at merge if it clashes.
