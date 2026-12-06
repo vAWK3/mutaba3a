@@ -687,7 +687,7 @@ export interface FakeApiSeed {
   /**
    * MUT-679 AC3c: `ended` is a connection whose 90 days have run out: the status reads `expired` until the person connects again.
    */
-  taxAuthority?: { plan: 'starter' | 'solo'; connected?: boolean; ended?: boolean };
+  taxAuthority?: { plan: 'starter' | 'solo'; connected?: boolean; ended?: boolean; /** MUT-1321: the send is refused with this reason (422). */ sendRefusal?: 'UNIFORM_FILE_TOO_LARGE' | 'UNIFORM_FILE_NO_PERMISSION' | 'UNIFORM_FILE_NO_REQUIREMENT' };
 }
 
 /** MUT-660: one due document as the server lists it. `hasTaxDocument` makes marking it answer 409 HAS_TAX_DOCUMENT. */
@@ -1110,7 +1110,10 @@ export class FakeApi {
   private readonly offerAfterSave: boolean;
   private readonly manualAllocation: boolean;
   /** MUT-736: the Tax Authority here, per the payer's plan; `connected` per profile. */
-  private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean } | null;
+  private readonly taxAuthority: { plan: 'starter' | 'solo'; connected: Set<string>; initiallyConnected: boolean; ended: boolean; sendRefusal: string | null } | null;
+  /** MUT-1321: the uniform-file sends per profile, newest first (the Tax Authority's stand-in). */
+  private readonly uniformSends = new Map<string, Json[]>();
+  private readonly approvedSends = new Set<string>();
   /** MUT-660: what is due, and what was marked not for invoice. */
   private readonly due: { items: DueSeed[]; marked: DueSeed[] };
   private readonly invoiceSplit: FakeApiSeed['invoiceSplit'] | null;
@@ -1231,7 +1234,7 @@ export class FakeApi {
     this.externalReading = seed.externalReading ?? { read: true, number: '3381', documentDate: '2026-10-12', amount: '1500.00' };
     this.offerAfterSave = seed.offerAfterSave ?? true;
     this.manualAllocation = seed.manualAllocation ?? false;
-    this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false } : null;
+    this.taxAuthority = seed.taxAuthority ? { plan: seed.taxAuthority.plan, connected: new Set(), initiallyConnected: seed.taxAuthority.connected ?? false, ended: seed.taxAuthority.ended ?? false, sendRefusal: seed.taxAuthority.sendRefusal ?? null } : null;
     this.due = { items: [...(seed.documentsDue ?? [])], marked: [] };
     this.invoiceSplit = seed.invoiceSplit ?? null;
     this.shareLinks = seed.shareLinks ? new Map(Object.entries(seed.shareLinks).map(([id, links]) => [id, [...links]])) : null;
@@ -2466,6 +2469,7 @@ export class FakeApi {
         return setup();
       }
       if (id === 'styles' && method === 'GET') return json({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] });
+      if (id === 'uniform-file' && sub === 'transmissions') return this.uniformSendsAnswer(e, profileId!, subId);
       // MUT-569: the uniform file: the documents dated in the range, counted as the API counts them; the zip is a stand-in.
       if (id === 'uniform-file' && method === 'GET') {
         const from = e.query.get('from') ?? '';
@@ -2648,6 +2652,32 @@ export class FakeApi {
 
   private isConnected(profileId: string): boolean {
     return !!this.taxAuthority && (this.taxAuthority.connected.has(profileId) || this.taxAuthority.initiallyConnected);
+  }
+
+  /** MUT-1321: send the unified files (a stand-in that keeps one row per send), list the sends, read one's answer. */
+  private uniformSendsAnswer(e: Logged, profileId: string, sendId: string | undefined) {
+    const rows = this.uniformSends.get(profileId) ?? [];
+    if (!sendId && e.method === 'GET') return json({ transmissions: rows });
+    if (!sendId && e.method === 'POST') {
+      if (!this.isConnected(profileId)) return json({ error: { code: 'CONFLICT', message: 'Connect this profile to the Tax Authority first', details: { reason: 'TAX_AUTHORITY_NOT_CONNECTED' } } }, 409);
+      if (this.taxAuthority?.sendRefusal) return json({ error: { code: 'VALIDATION_FAILED', message: 'Refused', details: { reason: this.taxAuthority.sendRefusal } } }, 422);
+      const body = (e.body ?? {}) as { from?: string; to?: string };
+      const row = { id: uid(0xf1, rows.length + 1), from: String(body.from), to: String(body.to), ini: 'Uploaded', bkm: 'Uploaded', description: null, createdAt: '2026-12-06T10:00:00.000Z', updatedAt: '2026-12-06T10:00:00.000Z' };
+      this.uniformSends.set(profileId, [row, ...rows]);
+      return json(row, 201);
+    }
+    if (sendId && e.method === 'POST' && e.path.endsWith('/refresh')) {
+      const row = rows.find((r) => r.id === sendId);
+      if (!row) return notFound();
+      if (this.approvedSends.has(profileId)) Object.assign(row, { ini: 'Approved', bkm: 'Approved' });
+      return json(row);
+    }
+    return notFound();
+  }
+
+  /** MUT-1321: from now on the Tax Authority's stand-in answers Approved for this profile's sends (the next read). */
+  approveSends(profileId: string): void {
+    this.approvedSends.add(profileId);
   }
 
   /** MUT-571 + MUT-736: the Tax Authority step's routes. 404 where the Tax Authority isn't on here (no seed). */
