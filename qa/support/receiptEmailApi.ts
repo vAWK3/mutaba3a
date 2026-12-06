@@ -184,7 +184,7 @@ export class ReceiptEmailApi {
       return json({ items: [{ ...base, id: RECEIPT_ID(1), filename: 'invoice-1182.pdf', source: 'email' }, { ...base, id: RECEIPT_ID(2), filename: 'scan.pdf', source: 'upload' }], nextCursor: null });
     }
     // MUT-1143: the review page of the emailed receipt and its original email (a stand-in page for the signed PDF).
-    const receipt = /^\/v1\/receipts\/(\d{7}-6666-4666-8666-666666666666)(\/download|\/original-email)?$/.exec(path);
+    const receipt = /^\/v1\/receipts\/(\d{8}-6666-4666-8666-666666666666)(\/download|\/original-email)?$/.exec(path);
     if (receipt && method === 'GET') {
       const emailed = receipt[1] === RECEIPT_ID(1);
       if (receipt[2] === '/original-email') return emailed ? json({ url: '/v1/qa/original-email.html', expiresAt: '2099-01-01T00:00:00.000Z', filename: 'original-email.pdf', mimeType: 'application/pdf' }) : error(404, 'NOT_FOUND');

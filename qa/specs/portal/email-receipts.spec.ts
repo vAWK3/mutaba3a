@@ -306,7 +306,7 @@ test('A receipt from email carries one icon that says where it came from and ope
 
   await step('The uploaded receipt has no icon', async () => {
     await api.open(page, `${RECEIPTS}/66666662-6666-4666-8666-666666666666`);
-    await expect(page.getByRole('heading', { name: 'Review receipt' }).or(page.locator('.hp-receipt-review'))).toBeVisible();
+    await expect(page.locator('.hp-receipt-review')).toBeVisible();
     await expect(page.getByTestId('receipt-original-email-open')).toHaveCount(0);
   });
 });
