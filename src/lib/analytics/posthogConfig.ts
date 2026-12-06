@@ -2,13 +2,9 @@ import type { PostHogConfig } from 'posthog-js';
 import { guardEvent, type AnalyticsCapture, type GuardContext } from './guard';
 import type { AnalyticsLocale } from './contract';
 import { pageTelemetryEnvironment } from '../telemetry/pageTelemetry';
+import { POSTHOG_HOST } from './posthogHost';
 
-/**
- * PostHog Cloud EU, project "Mutaba3a" (ADR-090). Fixed rather than
- * configurable: the portal's Content-Security-Policy names this host, and the
- * data must stay in the EU.
- */
-export const POSTHOG_HOST = 'https://eu.i.posthog.com';
+export { POSTHOG_HOST };
 
 /** The interface language as the page shows it (`<html lang>`, set by the language providers). */
 export function documentLocale(): AnalyticsLocale {

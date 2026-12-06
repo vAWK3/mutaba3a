@@ -101,7 +101,7 @@ describe('portal serving — app association enabled', () => {
       expect(ready.status).toBe(200);
 
       const expectedCsp =
-        "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://storage.googleapis.com; connect-src 'self' https://storage.googleapis.com https://eu.i.posthog.com https://o4512029835526144.ingest.de.sentry.io; img-src 'self' data: https://storage.googleapis.com; frame-ancestors 'none'; form-action 'self'";
+        "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://storage.googleapis.com; connect-src 'self' https://storage.googleapis.com https://eu.i.posthog.com https://o4512029835526144.ingest.de.sentry.io; img-src 'self' data: https://storage.googleapis.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
       expect(aasa.headers.get('content-security-policy')).toBe(expectedCsp);
     } finally {
       await rm(distDir, { recursive: true, force: true });
@@ -247,17 +247,20 @@ describe('portal serving — enabled', () => {
     // adds the Sentry org's EU ingest host, and nothing else (AC5). MUT-368: Cloudflare Turnstile's script and its
     // challenge frame, on /signup and /recover only, and nothing else.
     const expected =
-      "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://storage.googleapis.com; connect-src 'self' https://storage.googleapis.com https://eu.i.posthog.com https://o4512029835526144.ingest.de.sentry.io; img-src 'self' data: https://storage.googleapis.com; frame-ancestors 'none'; form-action 'self'";
+      "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://storage.googleapis.com; connect-src 'self' https://storage.googleapis.com https://eu.i.posthog.com https://o4512029835526144.ingest.de.sentry.io; img-src 'self' data: https://storage.googleapis.com; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
     expect(api.headers.get('content-security-policy')).toBe(expected);
     expect(portalPage.headers.get('content-security-policy')).toBe(expected);
   });
 
-  it('keeps the portal and API out of search indexes, with the basic security headers (MUT-551, WO-3, WX-4)', async () => {
+  it('keeps the portal and API out of search indexes, with the basic security headers (MUT-551, WO-3, WX-4; MUT-545)', async () => {
     for (const res of [await app.request('/health'), await app.request('/v1/me'), await app.request('/')]) {
       expect(res.headers.get('x-robots-tag')).toBe('noindex');
       expect(res.headers.get('strict-transport-security')).toBe('max-age=31536000');
       expect(res.headers.get('x-content-type-options')).toBe('nosniff');
       expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+      // MUT-545: no powerful browser features, and never framed (for browsers that predate frame-ancestors)
+      expect(res.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=()');
+      expect(res.headers.get('x-frame-options')).toBe('DENY');
     }
   });
 });
