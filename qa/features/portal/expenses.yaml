@@ -97,6 +97,21 @@ features:
       - The PDF is started, PUT to the storage bucket and completed, then listed
       - Download hands the signed link to the browser as a download; Delete removes it
       - PATCH carries If-Match 1 and the new title, which the list shows
+  - id: receipt-refile
+    title: Move a receipt from one expense to another, or back to To review, from the expense drawer (MUT-1328)
+    tier: secondary
+    paths:
+      - src/hosted/components/ReceiptRefileMenu.tsx
+    steps:
+      - Open an expense that has a receipt
+      - Choose Move on the receipt, filter the list, and pick another expense
+      - Open the other expense
+      - Choose Move on the receipt there, then Back to To review
+    expect:
+      - Move lists the profile's other expenses, never the open one, and typing narrows them
+      - Picking one sends POST /v1/receipts/{id}/refile with that expense, says "Receipt moved", and the receipt leaves this expense
+      - The other expense lists the receipt
+      - Back to To review sends expenseId null and the receipt leaves that expense too
   - id: receipt-scan-states
     title: 'An expense''s receipts read Checking, Blocked or Couldn''t check instead of Download until each is scanned clean'
     tier: secondary

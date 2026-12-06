@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Receipt delete guard and refile (MUT-1327 server, MUT-1328 server + portal, ADR-461), API 1.319.0-mut1328 — TESTED
+**Why:** a receipt filed on the wrong expense could only be deleted and uploaded again, and the API let a receipt on a locked expense be deleted (only the portal hid the button).
+- Server: both receipt DELETE routes refuse a receipt whose expense is locked, with an expense edit's codes (409 PERIOD_CLOSED, 409 CONFLICT POSTED_BY_BILL, 403 ROLE_NOT_PERMITTED) via `expenses/receipt-lock.ts`. New `POST /v1/receipts/{id}/refile` `{ expenseId | null }` (store `expenseReceipts.refile`, memory and Prisma; store guard and submitter own-writes; audit `expense_receipt.refiled`). OpenAPI regenerated; no migration.
+- Portal: Move beside Delete on each receipt in the expense drawer (`ReceiptRefileMenu`), Back to To review or another expense; only while the receipts library is on and the expense may change. ar/en/he.
+- QA: `portal.expenses.receipt-refile` (FakeApi answers refile).
+- No restore route (the phone's Undo delays its DELETE). Phone side is a separate branch in the Flutter repo.
+- Files: `server/src/expenses/receipt-lock.ts`, `server/src/routes/{receipts,expenses}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `src/hosted/components/{ReceiptRefileMenu,ReceiptUploader,ExpenseDrawer}.tsx`, `src/hosted/data/receiptQueries.ts`, `src/hosted/api/client.ts`, i18n, `qa/`.
+
 ## 2026-12-06 — Send the unified files (INI and BKM) to the Tax Authority (MUT-1321, epic MUT-566, ADR-460), server and portal, API 1.318.0-mut1321 — TESTED, QA recorded (2 flows)
 **Why:** the Tax Authority's guide (Instruction 36, Appendix E §1.31) makes direct upload of the unified-structure files a condition of software registration (date given to Basel: 2027-01-01). Sandbox only until the Tax Authority announces production.
 - Server: `tax-authority/upload-plan.ts` (chunk sizes: one request to 32 MiB, 32 MiB to 250 MiB, 64 MiB to 1 GiB, 128 MiB above), three `TaxAuthorityClient` methods (`uploadLinks`, `uploadFile`, `fileStatus`) and `transmit.ts` (`transmitUniformFile`, `refreshTransmission`; a failed or too-large upload records nothing; a status item with an `errorCode` reads Rejected with its message, never success). Routes `POST/GET /v1/issuing/uniform-file/transmissions` and `POST …/{id}/refresh` (owner; `issuing:write`, two-step sign-in and plan for the send). Migration `20261206220000_mut1321_uniform_file_transmissions` (metadata only, no bytes, no signed link, no token; applied cleanly to Postgres in the QA environment). Config `TAX_AUTHORITY_FILES_BASE_URL` (sandbox default wired in `index.ts`, production refuses it unset). Reviewed route lists and the store guard updated.

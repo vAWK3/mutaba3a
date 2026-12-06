@@ -5852,3 +5852,8 @@ Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 - Portal: `UniformFileSend.test.tsx` (nothing unless connected and owner, send, refresh to Approved, Rejected reason, one sentence per refusal, retry, Hebrew), `UniformFileExport.test.tsx` wrapped for the query client.
 - QA: `portal.invoicing.uniform-file-send`, `portal.invoicing.uniform-file-send-refused`.
 - Manual, once: a real sandbox send with test user 199999996 (a PDF pair of 1 MB or less), recorded in the changelog.
+
+## MUT-1327 / MUT-1328 — Receipt delete guard and refile (2026-12-06, ADR-461)
+- Server: `routes-receipts-refile.test.ts` (12: move filed → other expense, unfile, file a To-review one, same place no-op, audit, 404 receipt/foreign/deleted expense, 422 not ready, 409 PERIOD_CLOSED source and target, 409 POSTED_BY_BILL source and target; both DELETE routes refuse closed month and bill payment, To-review and open-month deletes still 204). Store contract `refile` (4) in `store-contract-receipts.ts` on both stores (Prisma over `test:db`, not run locally).
+- Portal: `ReceiptRefileMenu.test.tsx` (6: pick an expense, filter, Back to To review sends null, closed-month toast, hidden when read-only or without `canRefile`).
+- QA: `portal.expenses.receipt-refile`.

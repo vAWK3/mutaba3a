@@ -2246,6 +2246,7 @@ export class FakeApi {
       library.unshift(made);
       return json({ receipt: made, upload: { url: `${STORAGE}/upload/${made.id}`, method: 'PUT', headers: { 'Content-Type': b.mimeType }, expiresAt: '2099-01-01T00:00:00Z' } }, 201);
     }
+    if (e.method === 'POST' && sub === 'refile' && id) return this.refileAnswer(id, (e.body as { expenseId: string | null }).expenseId);
     const found = library.find((r) => r.id === id && mine(r));
     if (!found) return notFound();
     if (e.method === 'GET' && !sub) return json({ ...found, ...(this.booksCheck?.checksFor(found.id) ? { checks: this.booksCheck.checksFor(found.id) } : {}), vendorDefaults: this.receiptVendorDefaults(found, here) });
@@ -2311,6 +2312,31 @@ export class FakeApi {
     Object.assign(found, { profileId: to, version: found.version + 1 });
     for (const r of filed) Object.assign(r, { profileId: to, version: r.version + 1 });
     return json({ expense: found, fromProfileId: from, changes });
+  }
+
+  /**
+   * MUT-1328: POST /v1/receipts/{id}/refile, as the server answers it: a receipt on an expense (or in the library) moves
+   * onto another expense, or back to To review for null; an unknown receipt or expense is 404. Answers the receipt.
+   */
+  private refileAnswer(receiptId: string, to: string | null) {
+    const target = to ? this.expenses.find((x) => x.id === to) : null;
+    if (to && !target) return json({ error: { code: 'NOT_FOUND', message: 'No such expense', details: { reason: 'EXPENSE_NOT_FOUND' } } }, 404);
+    const source = this.expenses.find((x) => x.receipts.some((r) => r.id === receiptId));
+    const onExpense = source?.receipts.find((r) => r.id === receiptId);
+    if (source && onExpense) {
+      source.receipts.splice(source.receipts.indexOf(onExpense), 1);
+      if (target) {
+        target.receipts.push({ ...onExpense, expenseId: target.id });
+        return json({ ...onExpense, expenseId: target.id, filingStatus: 'FILED' });
+      }
+      const back = libraryReceipt(0, { id: onExpense.id, filename: onExpense.filename, mimeType: onExpense.mimeType as StubLibraryReceipt['mimeType'], sizeBytes: onExpense.sizeBytes, receivedOn: this.today });
+      (this.libraryReceipts ?? []).unshift(back);
+      return json(back);
+    }
+    const inLibrary = (this.libraryReceipts ?? []).find((r) => r.id === receiptId);
+    if (!inLibrary) return json({ error: { code: 'NOT_FOUND', message: 'No such receipt', details: { reason: 'RECEIPT_NOT_FOUND' } } }, 404);
+    Object.assign(inLibrary, { expenseId: to, filingStatus: to ? 'FILED' : 'TO_REVIEW', version: inLibrary.version + 1 });
+    return json(inLibrary);
   }
 
   /** MUT-503: POST /v1/receipts/{id}/move, as the server answers it: filed 409, a lapsed target 402, else moved. */

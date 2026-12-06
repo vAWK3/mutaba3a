@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PeriodClosed } from '../../close/period.js';
 import type { ApprovedReceiptFields, CreateExpenseInput, CreateExpenseReceiptInput, LedgerStore, Organization, ReceiptSuggestion } from '../ports.js';
 
 /** MUT-255 storage contract: the receipts library — To-review receipts, the library list, approval into an expense, the edit-rate figure. */
@@ -372,6 +373,69 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
           expect((await store.expenses.list(w.a.id, {}, { limit: 10, cursor: null })).items).toHaveLength(mixed[1].kind === 'filed' ? 3 : 2);
         });
       }
+    });
+
+    describe('refile (MUT-1328): a receipt onto another expense of its profile, or back to To review', () => {
+      const refile = (store: LedgerStore, organizationId: string, receiptId: string, expenseId: string | null, maxReceipts = 10) => store.expenseReceipts.refile({ organizationId, receiptId, expenseId, maxReceipts });
+
+      it('moves a filed receipt to another expense, keeps its suggestion and approval, and bumps its version once', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const r = await w.ready({ suggested: suggestion }, 1);
+        const filed = await store.expenseReceipts.fileAsExpense({ organizationId: w.a.id, receiptId: r.id, userId: w.user.id, expense: w.expense(), approved: w.approved() }, at(2));
+        if (filed.kind !== 'filed') throw new Error(filed.kind);
+        const other = await store.expenses.create(w.expense({ vendor: 'Bakery' }), at(3));
+        const result = await refile(store, w.a.id, r.id, other.id);
+        expect(result).toMatchObject({ kind: 'refiled', fromExpenseId: filed.expense.id, changed: true });
+        if (result.kind !== 'refiled') return;
+        expect(result.receipt).toMatchObject({ expenseId: other.id, filingStatus: 'FILED', suggested: suggestion, approved: w.approved(), version: filed.receipt.version + 1 });
+        expect(await store.expenseReceipts.listByExpense(w.a.id, filed.expense.id)).toEqual([]);
+        expect((await store.expenseReceipts.listByExpense(w.a.id, other.id)).map((x) => x.id)).toEqual([r.id]);
+        // The same place again writes nothing.
+        const again = await refile(store, w.a.id, r.id, other.id);
+        expect(again).toMatchObject({ kind: 'refiled', changed: false, receipt: { version: result.receipt.version } });
+      });
+
+      it('null sends it back to To review; a To-review receipt can be filed onto an expense', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const e = await store.expenses.create(w.expense(), at(1));
+        const r = await w.ready({}, 2);
+        expect(await refile(store, w.a.id, r.id, e.id)).toMatchObject({ kind: 'refiled', fromExpenseId: null, receipt: { expenseId: e.id, filingStatus: 'FILED' } });
+        expect(await refile(store, w.a.id, r.id, null)).toMatchObject({ kind: 'refiled', fromExpenseId: e.id, receipt: { expenseId: null, filingStatus: 'TO_REVIEW' } });
+        expect(await store.expenseReceipts.countByFilingStatus(w.a.id)).toEqual({ toReview: 1, filed: 0 });
+      });
+
+      it("refuses another profile's receipt or expense, a deleted expense, an unfinished upload, and a full target", async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const r = await w.ready({}, 1);
+        const theirs = await store.expenses.create(w.expense({ organizationId: w.b.id }), at(2));
+        expect(await refile(store, w.b.id, r.id, null)).toEqual({ kind: 'not_found' });
+        expect(await refile(store, w.a.id, r.id, theirs.id)).toEqual({ kind: 'expense_not_found' });
+        const gone = await store.expenses.create(w.expense(), at(3));
+        await store.expenses.softDelete(w.a.id, gone.id, at(4), 'unlink');
+        expect(await refile(store, w.a.id, r.id, gone.id)).toEqual({ kind: 'expense_not_found' });
+        const pending = await store.expenseReceipts.create(w.upload(), at(5));
+        const e = await store.expenses.create(w.expense(), at(6));
+        expect(await refile(store, w.a.id, pending.id, e.id)).toEqual({ kind: 'not_ready' });
+        const held = await w.ready({}, 7);
+        await refile(store, w.a.id, held.id, e.id);
+        expect(await refile(store, w.a.id, r.id, e.id, 1)).toEqual({ kind: 'too_many_receipts' });
+        expect((await store.expenseReceipts.getById(w.a.id, r.id))!.filingStatus).toBe('TO_REVIEW');
+      });
+
+      it('throws PeriodClosed when the current expense or the target is in a closed month, and writes nothing', async () => {
+        const store = await makeStore();
+        const w = await world(store);
+        const september = await store.expenses.create(w.expense({ occurredOn: '2026-09-10' }), at(1));
+        const october = await store.expenses.create(w.expense({ occurredOn: '2026-10-21' }), at(2));
+        const r = await w.ready({}, 3);
+        await refile(store, w.a.id, r.id, october.id);
+        expect((await store.organizations.closeMonth(w.a.id, '2026-09', null, at(4), { actorId: null, requestId: null })).kind).toBe('closed');
+        await expect(refile(store, w.a.id, r.id, september.id)).rejects.toBeInstanceOf(PeriodClosed);
+        expect((await store.expenseReceipts.getById(w.a.id, r.id))!.expenseId).toBe(october.id);
+      });
     });
 
     describe('completeOnExpense (MUT-397): a MUT-44 receipt turns READY under the expense lock', () => {
