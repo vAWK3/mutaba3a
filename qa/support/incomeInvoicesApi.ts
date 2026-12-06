@@ -44,6 +44,8 @@ export interface InvoicesOptions {
   readWithoutNumber?: boolean;
   /** An uploaded file can't be read. */
   readFails?: boolean;
+  /** MUT-1296: the profile issues its invoices in another system (Income opens on Invoices, Home leads with them). */
+  issuesElsewhere?: boolean;
 }
 
 const fields = (over: Partial<Fields> = {}): Fields => ({
@@ -95,7 +97,7 @@ export class IncomeInvoicesApi {
   }
 
   async open(page: Page, path = INVOICES, language: 'en' | 'ar' = 'en') {
-    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null }];
+    const profiles: StubProfile[] = [{ id: PROFILE, name: 'Nour Studio', type: 'BUSINESS', owned: true, writerOfRecord: null, ...(this.options.issuesElsewhere ? { issuesInvoicesElsewhere: true } : {}) }];
     await page.route(`${STORAGE}/**`, async (route) => {
       if (route.request().method() === 'PUT') return route.fulfill({ status: 200, body: '' });
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: DRAWING });

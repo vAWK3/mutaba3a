@@ -68,6 +68,8 @@ export interface StubProfile {
   requireApproval?: boolean;
   /** MUT-312: the firm's months are closed through this one (YYYY-MM). */
   closedThroughMonth?: string | null;
+  /** MUT-1296: «We issue invoices in another system» (a Business profile only); off when absent. */
+  issuesInvoicesElsewhere?: boolean;
 }
 
 /** MUT-787: the account roles /v1/me carries: `business` is the person's own choice, `accountant` is the operator's. */
@@ -125,6 +127,7 @@ export function hostedProfile(p: StubProfile) {
     firmRequestedAt: p.owned ? (p.firmRequestedAt ?? null) : null,
     ...(p.billing ? { billing: p.billing } : {}),
     ...(p.hasLogo ? { hasLogo: true } : {}),
+    issuesInvoicesElsewhere: p.type === 'BUSINESS' && p.issuesInvoicesElsewhere === true,
   };
 }
 
