@@ -57,3 +57,29 @@ describe('ticket (MUT-314)', () => {
     expect(verifyTicket(PEPPER, `${payload}.${sig}`, now)).toBeNull();
   });
 });
+
+describe('selection claims (MUT-1336)', () => {
+  const ID = (n: number) => `7c2b3c1e-0000-4000-8000-${String(100 + n).padStart(12, '0')}`;
+  const selection = (extra: Partial<TicketClaims>): TicketClaims => ({ ...claims, type: 'receipts-selection', from: null, ...extra });
+
+  it('round-trips ids and a filter', () => {
+    const ids = [ID(1), ID(2)];
+    expect(verifyTicket(PEPPER, mintTicket(PEPPER, selection({ ids }), now).ticket, now)).toMatchObject({ type: 'receipts-selection', ids });
+    const filter = { invoiceFrom: '2026-09-01', invoiceTo: '2026-10-31', filingStatus: 'FILED' as const };
+    expect(verifyTicket(PEPPER, mintTicket(PEPPER, selection({ filter }), now).ticket, now)).toMatchObject({ filter });
+  });
+
+  it('refuses a selection with neither, both, duplicate ids, more than 200 ids, or a stray key in the filter', () => {
+    const verify = (c: TicketClaims) => verifyTicket(PEPPER, mintTicket(PEPPER, c, now).ticket, now);
+    expect(verify(selection({}))).toBeNull();
+    expect(verify(selection({ ids: [ID(1)], filter: {} }))).toBeNull();
+    expect(verify(selection({ ids: [ID(1), ID(1)] }))).toBeNull();
+    expect(verify(selection({ ids: Array.from({ length: 201 }, (_, i) => ID(i)) }))).toBeNull();
+    expect(verify(selection({ filter: { extra: 1 } as never }))).toBeNull();
+    expect(verify(selection({ ids: Array.from({ length: 200 }, (_, i) => ID(i)) }))).not.toBeNull();
+  });
+
+  it('a period ticket that carries ids is refused', () => {
+    expect(verifyTicket(PEPPER, mintTicket(PEPPER, { ...claims, ids: [ID(1)] }, now).ticket, now)).toBeNull();
+  });
+});

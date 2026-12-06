@@ -6037,6 +6037,7 @@ export class MemoryLedgerStore implements LedgerStore {
             !r.deletedAt &&
             (!filter.filingStatus || r.filingStatus === filter.filingStatus) &&
             uploadedBy(r, filter) &&
+            (!filter.ids || filter.ids.includes(r.id)) &&
             (!filter.from || r.receivedOn >= filter.from) &&
             (!filter.to || r.receivedOn <= filter.to),
         )

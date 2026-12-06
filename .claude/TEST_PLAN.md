@@ -5925,3 +5925,14 @@ Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): 
 | Component | `src/hosted/components/__tests__/ReceiptFilters.test.tsx` | chips and their menus (ranges, No date yet only on Invoice date, VAT hidden on a monthly rhythm, remove, custom range), count line plurals (en, ar), the table (one sortable header with `aria-sort`, 24-hour time, vendor, amount, status, header toggles, row opens) |
 | Release-QA (portal) | `qa/specs/portal/receipts.spec.ts` | the seven `@portal.receipts.*` flows above; every receipts, email-receipts and books-check flow re-run on the new layout |
 
+## MUT-1336 — receipts library selection zip (2026-12-06)
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `server/src/period-pack/__tests__/selection.test.ts` | path slugs (Arabic, Hebrew, slashes, controls, bidi marks, 60 chars), numbering of equal names, zip order, file name by one range or day and count, caps and `skipped` |
+| Unit | `period-pack/__tests__/ticket.test.ts` (selection claims) | ids and filter round-trip; neither, both, duplicate or 201 ids, a stray filter key, a period ticket with ids: refused |
+| Store contract | `store-contract-receipts.ts` (`ids`) | the list narrows to the ids, READY and live only, of the profile, with the other filters |
+| Route | `server/src/__tests__/routes-receipts-zip.test.ts` | ids and filter zips unzipped (entries, bytes, index.csv, file names), a 200-id form post, caps refused before any `storage.read`, 404/422 contract, unscanned left out and listed missing, accountant allowed and a revoked grant 404 at the stream, submitter own-only at mint and stream, mint budget and stream slots shared, PERIOD_DOWNLOADS off, audit row without content |
+| Regression | `routes-period-downloads*.test.ts`, `period-downloads-prisma.test.ts` | the period zip and its writer unchanged |
+
+Release-QA specs (portal): `select-zip`, `select-all-matching`, `zip-over-cap` record under MUT-1333.
