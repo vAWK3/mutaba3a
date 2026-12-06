@@ -5377,6 +5377,46 @@ export class PrismaLedgerStore implements LedgerStore {
         });
         return { kind: 'filed' as const, expense, receipt };
       }),
+    fileAsExpenseWithPair: async (params, at) => {
+      try {
+        return await this.prisma.$transaction(async (tx) => {
+          // MUT-312: the org row first (lock order), then every receipt in id order: two approvals of one pair, from
+          // either side, queue on the same first row and can't deadlock. None of them sits on an expense yet.
+          await lockOpenPeriod(tx, params.organizationId, [params.expense.occurredOn]);
+          const otherIds = [...new Set(params.fileWith.receiptIds)].filter((id) => id !== params.receiptId);
+          const refusals = new Map<string, Awaited<ReturnType<typeof lockToReviewReceipt>>>();
+          for (const id of [params.receiptId, ...otherIds].sort()) refusals.set(id, await lockToReviewReceipt(tx, params.organizationId, id));
+          const own = refusals.get(params.receiptId);
+          if (own) return own;
+          for (const id of otherIds.sort()) {
+            const refused = refusals.get(id);
+            if (refused) return { kind: 'pair_refused' as const, receiptId: id, reason: refused.kind };
+          }
+          if (1 + otherIds.length > params.fileWith.maxReceipts) return { kind: 'pair_refused' as const, receiptId: otherIds[otherIds.length - 1]!, reason: 'too_many_receipts' as const };
+          const expense = await createExpenseRow(tx, params.expense, at);
+          const receipt = await markReceiptFiled(tx, params.organizationId, params.receiptId, {
+            expenseId: expense.id,
+            approved: params.approved as unknown as Prisma.InputJsonValue,
+            approvedAt: at,
+            approvedByUserId: params.userId,
+            ...(params.suggested ? { suggested: await suggestionFilledUnderLock(tx, params.receiptId, params.suggested) } : {}),
+          });
+          const others: ExpenseReceiptRecord[] = [];
+          for (const id of otherIds) others.push(await markReceiptFiled(tx, params.organizationId, id, { expenseId: expense.id }));
+          const inverse = others.map((o) => ({ op: 'unfile' as const, receiptId: o.id, expenseId: expense.id, version: o.version }));
+          const { count } = await tx.booksCheckFinding.updateMany({
+            where: { id: params.fileWith.findingId, organizationId: params.organizationId, status: 'OPEN' },
+            data: { status: 'APPLIED', appliedAt: at, appliedByUserId: params.userId, inverse: inverse as unknown as Prisma.InputJsonValue, fixAllId: null },
+          });
+          // Applied or staled meanwhile: everything above rolls back.
+          if (count !== 1) throw new FindingNotOpen();
+          return { kind: 'filed' as const, expense, receipt, others };
+        }, RECEIPT_TX_OPTIONS);
+      } catch (err) {
+        if (err instanceof FindingNotOpen) return { kind: 'finding_stale' as const };
+        throw err;
+      }
+    },
     fileOntoExpense: (params) =>
       this.prisma.$transaction(async (tx) => {
         const refused = await lockToReviewReceipt(tx, params.organizationId, params.receiptId);
@@ -7186,6 +7226,9 @@ const ISSUE_WITH_ALLOCATION_TX_OPTIONS = { timeout: 40_000, maxWait: 30_000 } as
  * MUT-255/389: the first step of filing a library receipt. Locks its row, so of two concurrent filings the second
  * waits here and then reads FILED; null when it may be filed (live, READY, To review, on this profile).
  */
+/** MUT-1219: thrown inside `fileAsExpenseWithPair`'s transaction to roll it back when its finding is no longer OPEN. */
+class FindingNotOpen extends Error {}
+
 async function lockToReviewReceipt(tx: Tx, organizationId: string, receiptId: string): Promise<{ kind: 'not_found' | 'already_filed' | 'not_ready' } | null> {
   const [locked] = await tx.$queryRaw<Array<{ status: string; filingStatus: string; deletedAt: Date | null }>>`SELECT "status", "filingStatus", "deletedAt" FROM "expense_receipts" WHERE "id" = ${receiptId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
   if (!locked || locked.deletedAt) return { kind: 'not_found' };

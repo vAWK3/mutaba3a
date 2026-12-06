@@ -1,7 +1,7 @@
 import type { BooksCheckFinding, BooksCheckFixAll, BooksCheckRun, Prisma, PrismaClient } from '@prisma/client';
 import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
 import type { IsoDate } from '../dates.js';
-import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep } from './ports.js';
+import type { ApprovedReceiptFields, BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep, ReceiptSuggestion } from './ports.js';
 import { toExpenseReceipt } from './prisma.js';
 
 /**
@@ -280,6 +280,29 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
 
     markReceiptPurged: async (id) => {
       await db().expenseReceipt.updateMany({ where: { id }, data: { purgeAfter: null } });
+    },
+
+    subjects: async (organizationId, receiptIds, expenseIds, options) => {
+      const prisma = db();
+      const readyOnExpense = { where: { status: 'READY' as const, deletedAt: null } };
+      const [receipts, expenses] = await Promise.all([
+        receiptIds.length
+          ? prisma.expenseReceipt.findMany({
+              where: { organizationId, id: { in: [...new Set(receiptIds)] }, deletedAt: null },
+              select: { id: true, filename: true, mimeType: true, status: true, scanStatus: true, filingStatus: true, expenseId: true, suggested: true, approved: true },
+            })
+          : [],
+        expenseIds.length
+          ? prisma.expense.findMany({
+              where: { organizationId, id: { in: [...new Set(expenseIds)] }, deletedAt: null, ...(options?.expensesWithReceipt ? { receipts: { some: readyOnExpense.where } } : {}) },
+              select: { id: true, vendor: true, amountMinor: true, currency: true, occurredOn: true, occurredTime: true, categoryId: true, billId: true, billPaymentId: true, _count: { select: { receipts: readyOnExpense } } },
+            })
+          : [],
+      ]);
+      return {
+        receipts: receipts.map((r) => ({ ...r, suggested: r.suggested as unknown as ReceiptSuggestion | null, approved: r.approved as unknown as ApprovedReceiptFields | null })),
+        expenses: expenses.map(({ _count, ...e }) => ({ ...e, readyReceipts: _count.receipts })),
+      };
     },
 
     openFindingsForReceipts: async (organizationId, receiptIds) => {
