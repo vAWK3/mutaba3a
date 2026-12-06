@@ -100,6 +100,7 @@ const vars = {
   'receipt-sender-verify': { ownerName: 'Dana', email: 'dana@studio.example', profileName: 'Sader Studio', link: 'https://portal.example.test/verify-sender#tok', hours: 72 },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
+  'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: 'https://portal.example.test/expenses/receipts' },

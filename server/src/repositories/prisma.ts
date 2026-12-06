@@ -16,6 +16,7 @@ import { prismaPayroll } from './prisma-payroll.js';
 import { PAYROLL_FILE_KINDS } from './memory-payroll.js';
 import { prismaInboundEmails } from './prisma-inbound-emails.js';
 import { approvedCreditNoteTx, claimIncomeInvoiceForApprovalTx, incomeInvoiceScanStateTx, prismaIncomeInvoices, setIncomeInvoiceOutcomeTx, toIncomeInvoice } from './prisma-income-invoices.js';
+import { prismaInvoiceCopies } from './prisma-invoice-copies.js';
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalCustomer, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
@@ -5509,6 +5510,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly inboundEmails = prismaInboundEmails(() => this.prisma);
   /** MUT-507 (epic MUT-1294): the invoice inbox. */
   readonly incomeInvoices = prismaIncomeInvoices(() => this.prisma);
+  /** MUT-1297 (ADR-458): invoice copies by email. */
+  readonly invoiceCopies = prismaInvoiceCopies(() => this.prisma);
   /**
    * MUT-507 slice 5: approval, one transaction per item or daily total. A payment number taken by a concurrent write
    * retries once (paymentWrite, as `fileAsIncome` does); a whole link that lost its race to another approval is

@@ -225,12 +225,15 @@ export interface InvoicesPageSearch {
   view?: 'registered' | 'all';
   filter?: 'attention' | 'matched' | 'new' | 'duplicates';
   invoice?: string;
+  /** MUT-1297: the copies address's drawer is open (`?copies=1`). */
+  copies?: 1;
 }
 export const parseInvoicesPage = (raw: Raw): InvoicesPageSearch =>
   compact({
     view: oneOf(raw.view, ['registered', 'all'] as const),
     filter: oneOf(raw.filter, ['attention', 'matched', 'new', 'duplicates'] as const),
     invoice: id(raw.invoice),
+    copies: raw.copies === true || raw.copies === 1 || raw.copies === '1' || raw.copies === 'true' ? (1 as const) : undefined,
   });
 
 /** MUT-503: a receipt's review page; `move` opens its Move drawer. MUT-309 (D1): `as=bill` files it as a bill (firm only). */

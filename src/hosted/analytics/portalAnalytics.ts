@@ -26,7 +26,7 @@ export const USAGE_RECORD_KEY = 'mutaba3a-portal-usage';
 
 export type UsageChoice = 'on' | 'off';
 export type UsagePrompt = 'first_run' | 'settings';
-export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent;
+export type PortalEvent = 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | 'accountant_plan_offer_shown' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent;
 /** MUT-1062 (contract 2.39.0, epic MUT-1055): the books check on the portal. Never an amount, a vendor, a document number or a hash. */
 export type BooksCheckEvent =
   | 'books_check_run'
@@ -95,6 +95,8 @@ export type PartnerEvent = 'partner_page_viewed' | 'partner_link_copied';
 export type AccountantMessageEvent = 'acct_msg_send_started' | 'acct_msg_step_viewed' | 'acct_msg_sent' | 'acct_msg_scheduled_cancelled' | 'acct_msg_template_saved' | 'acct_msg_test_sent' | 'client_acct_msg_opened' | 'client_acct_msg_muted';
 /** MUT-1077 (contract 2.25.0): receipts by email: the drawer opened (`from`), the address copied, an address added (`verified`), the first-run card seen and dismissed. */
 export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_address_copied' | 'receipt_email_sender_added' | 'receipt_email_onboarding_seen' | 'receipt_email_onboarding_dismissed';
+/** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
+export type InvoiceCopiesEvent = 'invoice_copies_address_copied' | 'invoice_copies_switched';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
 export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived';
 

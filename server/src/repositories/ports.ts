@@ -3789,6 +3789,11 @@ export interface LedgerStore {
   incomeInvoices: IncomeInvoiceRepository;
   /** MUT-507 slice 5: approving inbox items into income, one transaction each. Writes `{ write: 'payments' }`. */
   incomeInvoiceApprovals: IncomeInvoiceApprovalRepository;
+  /**
+   * MUT-1297 (ADR-458): a Business profile's address for invoice copies and the emails it received. The settings routes
+   * read and write the profile's own address (payments domain); the intake, its holds and its upkeep are a job (operator).
+   */
+  invoiceCopies: InvoiceCopyRepository;
 }
 
 // ---- MUT-314 (ADR-248): period downloads ---------------------------------------
@@ -9126,8 +9131,15 @@ export interface IncomeInvoiceRecord {
   /**
    * MUT-509: the profile's oldest other live (To review or Approved) item with the same bytes when this one was
    * completed, stored then (`complete`'s `duplicateOf`); null when none, before completion, and on items older than it.
+   * MUT-1297: also the earlier item an emailed copy duplicates by number (`discardReason` DUPLICATE).
    */
   duplicateOf: string | null;
+  /** MUT-1297: the email it came in (source EMAIL); null for uploads, and once that email's row is deleted (30 days). */
+  copyEmailId: string | null;
+  /** MUT-1297 (ADR-458 decision 6): the read's document number, normalised (`normalizeNumber`); null until read. */
+  readNumber: string | null;
+  /** MUT-1297: DUPLICATE when the read job closed an emailed copy as a duplicate; null for a person's discard. */
+  discardReason: string | null;
 }
 
 /** One file of an upload: the caller mints both ids and derives `storageKey` from the attachment id. */
@@ -9262,6 +9274,19 @@ export interface IncomeInvoiceAiReadRepository {
 }
 
 export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
+  /** MUT-1297: which of `hashes` the profile holds on a live (To review, Approved or Moved) item created since `since`. */
+  existingContentHashes(organizationId: string, hashes: readonly string[], since: Date): Promise<Set<string>>;
+  /**
+   * MUT-1297 (ADR-458 decision 6): the profile's live (To review or Approved) items of `docType` read with `readNumber`,
+   * oldest first, `excludeId` left out (index organizationId, readNumber).
+   */
+  sameNumber(organizationId: string, query: { docType: IncomeInvoiceDocType; readNumber: string; excludeId: string }): Promise<IncomeInvoiceRecord[]>;
+  /**
+   * MUT-1297: the read job closes an emailed copy whose number an older live item already has. Only while it is To
+   * review, `source` EMAIL, untouched by a person (version 1, `edited` null): DISCARDED with `discardReason` DUPLICATE
+   * and `duplicateOf`. False when nothing was written. The scan stays counted.
+   */
+  closeAsDuplicate(id: string, duplicateOf: string | null, at: Date, purgeAfter: Date): Promise<boolean>;
   /** Creates one PENDING_UPLOAD item per file, in one write. */
   startUploads(input: StartIncomeInvoiceUploadsInput): Promise<IncomeInvoiceRecord[]>;
   /**
@@ -9468,4 +9493,162 @@ export interface IncomeInvoiceApprovalRepository {
   approve(input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult>;
   /** The profile's walk-in client, or null before its first daily total. */
   walkInCustomerOf(organizationId: string): Promise<string | null>;
+}
+
+// ---- MUT-1297 (epic MUT-1294, ADR-458): invoice copies by email ------------------------------------------------
+
+/** ON and OFF are the live row (one per profile); REPLACED rows stay so their local part is refused for good. */
+export const INVOICE_COPY_ADDRESS_STATUSES = ['ON', 'OFF', 'REPLACED'] as const;
+export type InvoiceCopyAddressStatus = (typeof INVOICE_COPY_ADDRESS_STATUSES)[number];
+
+export interface InvoiceCopyAddressRecord {
+  id: string;
+  organizationId: string;
+  /** `inv-` + 12 characters; the address is `<localPart>@<receipts domain>`. */
+  localPart: string;
+  status: InvoiceCopyAddressStatus;
+  /** Who created, last turned on or replaced it: whose grant opens the door and who the items are uploaded by. */
+  ownerUserId: string | null;
+  replacedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * What happened to one email to a copies address that got past the door:
+ *   RECEIVED       being filed (a task in flight; the upkeep refiles one stuck 15 minutes)
+ *   FILED          its attachments are To review (shown as "To review", or "Duplicate" once all were closed as duplicates)
+ *   DUPLICATE      the same Message-ID again, or every attachment's bytes already on the profile
+ *   NO_ATTACHMENT  nothing to read: its body became one unreadable To-review item, or nothing at all
+ *   OVER_CAP       held up to 31 days with its .eml, filed when the scan allowance has room
+ *   EXPIRED        held past 31 days; its .eml deleted
+ *   NOT_ACCEPTED   the sender check refused it (its time only; no subject)
+ */
+export const INVOICE_COPY_EMAIL_OUTCOMES = ['RECEIVED', 'FILED', 'DUPLICATE', 'NO_ATTACHMENT', 'OVER_CAP', 'EXPIRED', 'NOT_ACCEPTED'] as const;
+export type InvoiceCopyEmailOutcome = (typeof INVOICE_COPY_EMAIL_OUTCOMES)[number];
+
+export interface InvoiceCopyEmailRecord {
+  /** The quarantine id the webhook gave the mail. */
+  id: string;
+  organizationId: string;
+  addressId: string;
+  /** SHA-256 of the Message-ID; never the Message-ID itself. */
+  messageIdHash: string;
+  /** = messageIdHash on rows that file (one per message per address); null on DUPLICATE and NOT_ACCEPTED rows. */
+  dedupeKey: string | null;
+  /** The payer's usage subject when it arrived: what a release scopes by. */
+  subjectKey: string;
+  outcome: InvoiceCopyEmailOutcome;
+  /** One line, at most 80 characters; null for NOT_ACCEPTED. Never logged. */
+  subject: string | null;
+  itemCount: number;
+  ignoredCount: number;
+  /** The kept original while RECEIVED or OVER_CAP; null otherwise. */
+  rawStorageKey: string | null;
+  heldUntil: Date | null;
+  receivedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface StartInvoiceCopyEmailInput {
+  id: string;
+  organizationId: string;
+  addressId: string;
+  messageIdHash: string;
+  /** True: the row takes `dedupeKey` = messageIdHash (a second one with the same key answers `exists`). */
+  dedupe: boolean;
+  subjectKey: string;
+  outcome: InvoiceCopyEmailOutcome;
+  subject: string | null;
+  ignoredCount: number;
+  rawStorageKey: string | null;
+  receivedAt: Date;
+}
+
+export type StartInvoiceCopyEmailResult = { kind: 'started'; email: InvoiceCopyEmailRecord } | { kind: 'exists'; email: InvoiceCopyEmailRecord };
+
+/** One file an email files: the caller wrote its bytes under `storageKey` (storageKey(org, attachmentId)) first. */
+export interface InvoiceCopyFile {
+  id: string;
+  attachmentId: string;
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentSha256: string;
+  /** The written object's version; the scan and every download are pinned to it. */
+  generation: string | null;
+}
+
+export interface FileInvoiceCopyInput {
+  emailId: string;
+  organizationId: string;
+  /** The address's owner: the items' uploader (ADR-448 decision 16's AI fallback reads their choice). */
+  uploadedByUserId: string | null;
+  files: readonly InvoiceCopyFile[];
+  /** SCAN / INVOICE per item under the scan cap, keyed `income-invoice:<id>`; null counts nothing. */
+  usage: UsageStamp | null;
+  /** The row must be in one of these to file. */
+  from: readonly InvoiceCopyEmailOutcome[];
+}
+
+export type FileInvoiceCopyResult =
+  | { kind: 'filed'; email: InvoiceCopyEmailRecord; items: IncomeInvoiceRecord[] }
+  /** The scan cap would be passed: nothing written. */
+  | { kind: 'plan_limit'; used: number; cap: number }
+  /** The row is not in `from` (another task filed it): nothing written. */
+  | { kind: 'not_open'; email: InvoiceCopyEmailRecord | null };
+
+export interface SettleInvoiceCopyEmailInput {
+  outcome: InvoiceCopyEmailOutcome;
+  from: readonly InvoiceCopyEmailOutcome[];
+  /** Absent: unchanged. */
+  rawStorageKey?: string | null;
+  heldUntil?: Date | null;
+}
+
+/** Recent emails: a row with the items it filed (any status). */
+export interface InvoiceCopyRecentEmail {
+  email: InvoiceCopyEmailRecord;
+  items: IncomeInvoiceRecord[];
+}
+
+export interface InvoiceCopyRepository {
+  /** The profile's live (ON or OFF) address, or null. */
+  liveAddress(organizationId: string): Promise<InvoiceCopyAddressRecord | null>;
+  /** Inserts an ON address when the profile has no live one; returns the live one either way (`created`: this call made it). */
+  ensureAddress(organizationId: string, ownerUserId: string, localPart: string, at: Date): Promise<{ address: InvoiceCopyAddressRecord; created: boolean }>;
+  /** ON ↔ OFF; turning on makes the actor the owner. Null without a live address. */
+  setEnabled(organizationId: string, enabled: boolean, actorUserId: string, at: Date): Promise<{ address: InvoiceCopyAddressRecord; changed: boolean } | null>;
+  /** One transaction: the live address → REPLACED, a new one ON owned by the actor. Null without a live address. */
+  replace(organizationId: string, newLocalPart: string, actorUserId: string, at: Date): Promise<{ from: InvoiceCopyAddressRecord; to: InvoiceCopyAddressRecord } | null>;
+  /** How many addresses of the profile were replaced since `since` (Replace's daily limit). */
+  replacedSince(organizationId: string, since: Date): Promise<number>;
+  /** Any status: the webhook and the job. */
+  addressByLocalPart(localPart: string): Promise<InvoiceCopyAddressRecord | null>;
+  startEmail(input: StartInvoiceCopyEmailInput, at: Date): Promise<StartInvoiceCopyEmailResult>;
+  getEmail(id: string): Promise<InvoiceCopyEmailRecord | null>;
+  /**
+   * One transaction: the To-review items (source EMAIL, read PENDING requested `at`, scan PENDING at the generation,
+   * `copyEmailId`), SCAN/INVOICE usage per item under the scan cap, and the row from `from` → FILED with `itemCount`.
+   * All or nothing: at the cap nothing is written.
+   */
+  file(input: FileInvoiceCopyInput, at: Date): Promise<FileInvoiceCopyResult>;
+  /** The no-attachment item: one To-review item, read FAILED `no_attachment`, no usage; the row → NO_ATTACHMENT. */
+  fileUnread(input: Omit<FileInvoiceCopyInput, 'usage' | 'files'> & { file: InvoiceCopyFile }, at: Date): Promise<FileInvoiceCopyResult>;
+  /** A conditional outcome move; false when the row is not in `from`. */
+  settle(id: string, input: SettleInvoiceCopyEmailInput, at: Date): Promise<boolean>;
+  /** The profile's rows received since `since`, newest first, with their items. */
+  recent(organizationId: string, since: Date, limit: number): Promise<InvoiceCopyRecentEmail[]>;
+  /** Rows of the address received since `since`, any outcome (the flood guard). */
+  countSince(addressId: string, since: Date): Promise<number>;
+  /** OVER_CAP rows not yet expired, oldest first (optionally one payer's). */
+  listHeld(scope: { subjectKey?: string }, now: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
+  /** OVER_CAP rows past `heldUntil`. */
+  listHeldExpired(now: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
+  /** RECEIVED rows received before `before`, oldest first. */
+  listStuck(before: Date, limit: number): Promise<InvoiceCopyEmailRecord[]>;
+  /** Rows received before `before` that hold nothing (not RECEIVED or OVER_CAP); their items keep `copyEmailId` null. */
+  deleteRowsBefore(before: Date): Promise<number>;
 }

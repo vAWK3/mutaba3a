@@ -999,7 +999,8 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
         dynamic "env" {
-          for_each = local.email_receipts_on ? toset(["INBOUND_HMAC_SECRET"]) : toset([])
+          # MUT-1297: invoice copies use the same intake and its secret.
+          for_each = local.email_receipts_on || local.invoice_copies_on ? toset(["INBOUND_HMAC_SECRET"]) : toset([])
           content {
             name = env.value
             value_source {
@@ -1300,6 +1301,12 @@ resource "google_cloud_run_v2_service" "api" {
     precondition {
       condition     = !var.email_receipts_all_paid || var.email_receipts
       error_message = "email_receipts_all_paid needs email_receipts (MUT-1072: stage 3 widens a switch that is on)."
+    }
+
+    precondition {
+      # MUT-1297: config.ts refuses INVOICE_COPIES without INVOICE_INBOX (copies become inbox items).
+      condition     = !var.invoice_copies || (var.invoice_inbox_enabled && var.server_ocr_enabled)
+      error_message = "invoice_copies needs invoice_inbox_enabled (and server_ocr_enabled): copies become invoice-inbox items (MUT-1297)."
     }
   }
 

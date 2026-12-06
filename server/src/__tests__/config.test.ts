@@ -186,6 +186,14 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(() => loadConfig({ ...base, SERVER_OCR: 'true', OCR_URL: 'http://ocr.example.test' })).toThrow(/OCR_URL/);
   });
 
+  it('INVOICE_COPIES (MUT-1297): off by default; on needs INVOICE_INBOX', () => {
+    const inbox = { ...base, SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790', INVOICE_INBOX: 'true' };
+    expect(loadConfig(base).INVOICE_COPIES).toBe(false);
+    expect(() => loadConfig({ ...base, INVOICE_COPIES: 'yes' })).toThrow(/INVOICE_COPIES/);
+    expect(() => loadConfig({ ...base, INVOICE_COPIES: 'true' })).toThrow(/INVOICE_COPIES/);
+    expect(loadConfig({ ...inbox, INVOICE_COPIES: 'true' }).INVOICE_COPIES).toBe(true);
+  });
+
   it('a deployed service reads through Cloud Tasks only: READ_QUEUE, with API_ORIGIN and READ_INVOKER_SA', () => {
     expect(loadConfig(deployed).READ_QUEUE).toBe(queue);
     expect(() => loadConfig({ ...deployed, READ_QUEUE: undefined })).toThrow(/READ_QUEUE/);

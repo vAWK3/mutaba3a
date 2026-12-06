@@ -16,6 +16,7 @@ import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } f
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
+import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
@@ -6396,6 +6397,9 @@ export class MemoryLedgerStore implements LedgerStore {
     receipts: () => this.expReceipts.values(),
   });
 
+  // ---- MUT-1297 (ADR-458): invoice copies by email ----
+  readonly invoiceCopies: MemoryInvoiceCopies = new MemoryInvoiceCopies({ incomeInvoices: this.incomeInvoices, usage: this.usage, organizationExists: (organizationId) => this.orgs.has(organizationId) });
+
   // ---- MUT-581 (ADR-375): the paid-invoice mirror ----
   readonly billingInvoices = new MemoryBillingInvoices();
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
@@ -6884,6 +6888,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.payroll.forgetUser(userId);
       // MUT-507: who uploaded or approved an inbox item, on profiles that survive (SET NULL).
       this.incomeInvoices.forgetUser(userId);
+      // MUT-1297: the copies addresses they own, on profiles that survive (SET NULL).
+      this.invoiceCopies.forgetUser(userId);
       // MUT-1073: their forwarded emails, and every one in a deleted profile.
       this.inboundEmails.forget(userId, deleted);
       // MUT-581: their paid invoices stay as payment truth, naming no one.
@@ -7062,6 +7068,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.payroll.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).
     this.incomeInvoices.dropProfiles(deleted);
+    // MUT-1297: the deleted profiles' copies addresses and emails (ON DELETE CASCADE).
+    this.invoiceCopies.dropProfiles(deleted);
     // MUT-507 slice 5: the walk-in client marker (ON DELETE CASCADE).
     for (const organizationId of deleted) this.walkInCustomers.delete(organizationId);
     for (const [key, grant] of this.grants) if (grant.organizationId !== null && deleted.has(grant.organizationId)) this.grants.delete(key);

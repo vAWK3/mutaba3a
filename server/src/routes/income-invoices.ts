@@ -7,14 +7,13 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { hasFeature } from '../features.js';
 import { assertScanRoomFor, scanLimitError } from '../expenses/receipts-compose.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { approveDaily, approveItem, refusedResult, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
 import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
 import { dailyGroupOf, dailyGroupTotals, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
-import { invoiceInboxProfileOf } from '../income-invoices/gate.js';
+import { invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import { matchedCustomersOf, type MatchedCustomer } from '../income-invoices/matched-customer.js';
 import type { InvoiceReader } from '../income-invoices/reading/job.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
@@ -98,6 +97,8 @@ export interface IncomeInvoiceRouteOptions {
    * the operator's `invoice_inbox` grant; anyone else gets 404, as if the routes were not mounted.
    */
   forAll?: boolean;
+  /** MUT-1297 (ADR-458 decision 10): the copies upkeep, run by the same sweep (no new scheduler job). Never throws. */
+  upkeep?: () => Promise<unknown>;
 }
 
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -225,11 +226,8 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
   const { storage, reader } = options;
   app.use(INCOME_INVOICE_READ_JOB_PATH, oidcAuth(options.verifier));
   if (!options.forAll) {
-    // Read on every request, never cached, so a revoke closes the inbox on the next one (MUT-433 D6). The read job is not a person's.
-    const grantOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
-      if (!(await hasFeature(store, sessionAuth(c).user.id, 'invoice_inbox'))) throw new ApiError('NOT_FOUND', 'Not found');
-      await next();
-    };
+    // The read job is not a person's (MUT-1297: the rule is shared with the copies address's routes).
+    const grantOnly = invoiceInboxGrantOnly(store);
     app.use('/v1/income-invoices', grantOnly);
     app.use('/v1/income-invoices/*', grantOnly);
   }
@@ -665,6 +663,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
         'With `{invoiceId, phase: "ai"}`: the AI read of an item whose OCR read ended (a task of its own). '
         + 'With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. ' +
         'With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. ' +
+        'MUT-1297: also the invoice copies\' upkeep (stuck emails filed again, held ones filed while there is room or expired after 31 days, rows dropped after 30). ' +
         'Google OIDC only.',
       security: [{ googleOidc: [] }],
       request: { body: { required: false, content: { 'application/json': { schema: IncomeInvoiceReadJobRequestSchema } } } },
@@ -677,7 +676,11 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
     }),
     async (c) => {
       const raw = (await c.req.text()).trim();
-      if (raw === '') return c.json({ status: 'swept' as const, ...(await reader.sweep()) }, 200);
+      if (raw === '') {
+        const swept = await reader.sweep();
+        if (options.upkeep) await options.upkeep();
+        return c.json({ status: 'swept' as const, ...swept }, 200);
+      }
       const rule = 'The body must be {"invoiceId": "<uuid>"} or empty';
       let parsed: unknown;
       try {

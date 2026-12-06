@@ -109,6 +109,11 @@ const INCOME_INVOICE_OPERATIONS = [
   // Slice 5: approve, and a supplier's bill to receipts.
   'POST /v1/income-invoices/approve',
   'POST /v1/income-invoices/{invoiceId}/move-to-receipts',
+  // MUT-1297 (ADR-458): the copies address, beside the inbox under the same rule.
+  'GET /v1/invoice-copies',
+  'PUT /v1/invoice-copies/enabled',
+  'POST /v1/invoice-copies/replace',
+  'GET /v1/invoice-copies/emails',
 ];
 
 const CONVERSION_OPERATIONS = ['POST /v1/conversions', 'GET /v1/conversions', 'GET /v1/conversions/{conversionId}', 'PATCH /v1/conversions/{conversionId}', 'DELETE /v1/conversions/{conversionId}'];
@@ -739,6 +744,7 @@ beforeAll(async () => {
     bankStatements: { dispatcher: { enqueue: async () => undefined } },
     // MUT-507: and the invoice inbox (INVOICE_INBOX), mounted the same way.
     invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true },
+    invoiceCopies: true,
   });
   const doc = (await (await app.request('/openapi.json')).json()) as { paths: Record<string, Record<string, Loose>> };
   openapiDoc = doc;
