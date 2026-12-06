@@ -476,7 +476,11 @@ describe('MUT-1143 the original email behind a receipt', () => {
   it('404 once the kept email is gone', async () => {
     const { h, dispatcher, store, storage } = setup();
     const { p, id } = await filedReceipt(h, dispatcher, store);
-    for (const k of [...storage.objects.keys()]) if (k.endsWith('.eml')) storage.objects.delete(k), storage.contents.delete(k);
+    for (const k of [...storage.objects.keys()]) {
+      if (!k.endsWith('.eml')) continue;
+      storage.objects.delete(k);
+      storage.contents.delete(k);
+    }
     expect((await original(h, id, p)).status).toBe(404);
   });
 
