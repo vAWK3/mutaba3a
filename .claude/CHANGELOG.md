@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Portal times always 24-hour; the security alert's "It was me" is its button (MUT-1152 follow-up) — TESTED
+**Why:** Basel: the new sign-in alert showed "08:03 م" and its two actions ran into one line ("تغيير كلمة المروركنت أنا"). Times are always 24-hour (2026-11-28); "It was me" is the usual answer, so it leads.
+- `format/dates.ts` exports `CLOCK_24H` (`hourCycle: 'h23'`); `formatInstantTime`, `operator/time.ts`, the accountant send list and `SecurityAlertNotice` use it. These were the only portal time formats still on the locale's 12-hour clock.
+- `SecurityAlertNotice`: the alert line, then an actions row (`hp-lapse-banner` layout): "It was me" as a small primary button, then "Change password" as a link.
+- Tests: `SecurityAlertNotice.test.tsx` (24-hour in ar/en, action order and style), `format.test.tsx` (01:30, 20:40, no period).
+
 ## 2026-12-06 — Send the unified files (INI and BKM) to the Tax Authority (MUT-1321, epic MUT-566, ADR-460), server and portal, API 1.318.0-mut1321 — TESTED, QA recorded (2 flows)
 **Why:** the Tax Authority's guide (Instruction 36, Appendix E §1.31) makes direct upload of the unified-structure files a condition of software registration (date given to Basel: 2027-01-01). Sandbox only until the Tax Authority announces production.
 - Server: `tax-authority/upload-plan.ts` (chunk sizes: one request to 32 MiB, 32 MiB to 250 MiB, 64 MiB to 1 GiB, 128 MiB above), three `TaxAuthorityClient` methods (`uploadLinks`, `uploadFile`, `fileStatus`) and `transmit.ts` (`transmitUniformFile`, `refreshTransmission`; a failed or too-large upload records nothing; a status item with an `errorCode` reads Rejected with its message, never success). Routes `POST/GET /v1/issuing/uniform-file/transmissions` and `POST …/{id}/refresh` (owner; `issuing:write`, two-step sign-in and plan for the send). Migration `20261206220000_mut1321_uniform_file_transmissions` (metadata only, no bytes, no signed link, no token; applied cleanly to Postgres in the QA environment). Config `TAX_AUTHORITY_FILES_BASE_URL` (sandbox default wired in `index.ts`, production refuses it unset). Reviewed route lists and the store guard updated.
