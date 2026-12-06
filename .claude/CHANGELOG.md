@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Receipts page styles back on tokens, dir site classified (MUT-1341), portal
+**Why:** the MUT-1333/1334 merges left `brand.test.ts` (5) and `direction.test.ts` (1) red on mac-main.
+- `hosted.css`: the filter row's 2px and the list's 120px bottom padding use space tokens, the date popover shadow is `--shadow-3` (the old `--shadow-md` token never existed, so it used its literal fallback; now a touch softer), the date chip Done button and the checked select box use `--accent-solid` (7:1 with `--on-accent`; a slightly darker purple), the unchecked select box's text is `--text`.
+- `direction.test.ts`: `ReceiptsTable.tsx` `dir="auto"` (the vendor or file name) classified, as MUT-1328 did for the refile filter.
+
 ## 2026-12-06 — Receipts page: select receipts, or all matching, and download one zip (MUT-1333, epic MUT-1331, ADR-465 addendum), portal
 **Why:** hand over "the receipts of Sep–Oct" in one go. Basel's cut: selection and a floating Download zip bar at every width.
 - Checkbox column on the wide list (Shift-click range, Cmd/Ctrl-click, Space and Shift+Space), a Select button on the grid below 1024 px (a tap then picks instead of opening), header checkbox for the loaded rows, then "Select all N" for every match; the floating bar ("N selected · Clear · Download zip", rises from the bottom, reduced motion = opacity); Esc, Clear and any tab, filter or sort change clear it; a receipt refiled or deleted drops out. With a date filter and nothing selected the count line carries "Download these N".
