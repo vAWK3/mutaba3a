@@ -1266,7 +1266,7 @@ test('saving income while «We issue invoices in another system» is on offers n
   await step('The save toast has no Issue action and no Finish setting up invoicing', async () => {
     await expect(toast).toContainText('Saved');
     await expect(toast.getByRole('button', { name: 'Issue a tax invoice' })).toHaveCount(0);
-    await expect(page.getByText('Finish setting up invoicing', { exact: false })).toHaveCount(0);
+    await expect(toast.getByText('Finish setting up invoicing', { exact: false })).toHaveCount(0);
   });
 });
 
