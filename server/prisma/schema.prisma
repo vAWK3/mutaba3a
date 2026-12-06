@@ -2059,6 +2059,10 @@ model ExpenseReceipt {
   scanQueuedAt       DateTime?
   scannedAt          DateTime?
   scanEngine         String?             @db.VarChar(80)
+  /// MUT-1335 (ADR-463): the invoice date (YYYY-MM-DD): the live bill's issue date, else the live expense's date, else
+  /// the date read from the receipt, else null. Written only by the database triggers of migration
+  /// 20261206230000_mut1335_receipt_invoice_on (the rule of src/receipts/facts.ts); the code never sets it.
+  invoiceOn          String?             @db.VarChar(10)
 
   @@index([scanStatus, scanQueuedAt])
   /// The receipts of one expense.
@@ -2073,6 +2077,8 @@ model ExpenseReceipt {
   @@index([billId])
   /// MUT-255: the library list and its counts.
   @@index([organizationId, filingStatus, receivedOn, createdAt])
+  /// MUT-1335: the library's invoice-date range and sort.
+  @@index([organizationId, invoiceOn, createdAt])
   @@map("expense_receipts")
 }
 

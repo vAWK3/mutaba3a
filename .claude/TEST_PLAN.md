@@ -5859,6 +5859,17 @@ Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
 | Portal pages | `pages/__tests__/Receipts.test.tsx` | Download asks for an attachment URL only when pressed and saves under the filename; a failure toasts and the button is ready again |
 | QA (Playwright) | `qa/specs/portal/receipts.spec.ts` `@portal.receipts.menu-whole`, `@portal.receipts.download` | every menu item hit-tests whole (en desktop, ar 375px), thumbnail corners rounded, no sideways scroll; Download saves `invoice-1182.pdf` and the page stays |
 
+## MUT-1335 — receipts library date filters and invoice-date sort (2026-12-06)
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `server/src/receipts/__tests__/facts.test.ts` | the invoice date: bill, expense, the date read, none; a deleted link counts as none; a read value that is no day is left out |
+| Unit | `server/src/receipts/__tests__/library-cursor.test.ts` | cursors round-trip each sort; another sort's cursor is refused (`CURSOR_SORT_MISMATCH`); a forged sort or day is refused |
+| Migration | `server/src/repositories/__tests__/migration-mut1335.test.ts` | additive; triggers on the three tables; backfill through the trigger; the trigger's day pattern equals `ISO_DAY`; the Prisma model matches |
+| Store contract (memory + test:db) | `store-contract-receipts.ts` "invoice date filters and sort (MUT-1335)" | ranges (nulls out), `invoiceNone`, combined with upload day and status; `matchingCount` on the first page only; both invoice orders at page sizes 1–5 with no gaps or repeats; the date follows an expense edit, delete, file-onto, approve and a new read; the submitter scope narrows list and count |
+| Route | `server/src/__tests__/routes-receipts.test.ts` (MUT-1335) | the query params end to end, `invoiceOn` and `matchingCount` on the wire, 422s naming `cursor`, `invoice`, `invoiceTo`, `from`, bad enums |
+
+Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): the receipts contract (38) and nine related Prisma store files pass; CI `test:db` is the real check. No release-qa feature: server-only, user-visible flows record under MUT-1334.
 ## MUT-1327 / MUT-1328 — Receipt delete guard and refile (2026-12-06, ADR-461)
 - Server: `routes-receipts-refile.test.ts` (12: move filed → other expense, unfile, file a To-review one, same place no-op, audit, 404 receipt/foreign/deleted expense, 422 not ready, 409 PERIOD_CLOSED source and target, 409 POSTED_BY_BILL source and target; both DELETE routes refuse closed month and bill payment, To-review and open-month deletes still 204). Store contract `refile` (4) in `store-contract-receipts.ts` on both stores (Prisma over `test:db`, not run locally).
 - Portal: `ReceiptRefileMenu.test.tsx` (6: pick an expense, filter, Back to To review sends null, closed-month toast, hidden when read-only or without `canRefile`).

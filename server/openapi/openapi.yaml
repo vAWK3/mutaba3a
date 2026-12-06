@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.319.0-mut1328
+  version: 1.320.0-mut1335
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20425,6 +20425,10 @@ components:
         nextCursor:
           type: string
           nullable: true
+        matchingCount:
+          type: integer
+          minimum: 0
+          description: "MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.320.0-mut1335."
       required:
         - items
         - nextCursor
@@ -20440,8 +20444,14 @@ components:
               description: "MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060."
             expense:
               $ref: "#/components/schemas/LinkedExpenseSummary"
+            invoiceOn:
+              type: string
+              nullable: true
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335."
           required:
             - expense
+            - invoiceOn
     ReceiptCheck:
       type: object
       properties:
@@ -20517,6 +20527,12 @@ components:
         - occurredOn
         - categoryId
       description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted"
+    ReceiptSort:
+      type: string
+      enum:
+        - invoice_desc
+        - invoice_asc
+      description: "MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335."
     ReceiptCounts:
       type: object
       properties:
@@ -50104,8 +50120,8 @@ paths:
     get:
       tags:
         - Receipts
-      summary: The profile's receipts library, newest upload first
-      description: READY receipts only. filingStatus TO_REVIEW is the review queue; from/to are inclusive upload days in the profile timezone.
+      summary: The profile's receipts library, newest upload first or by invoice date
+      description: "READY receipts only. filingStatus TO_REVIEW is the review queue. uploadedFrom/uploadedTo (from/to, deprecated) are inclusive upload days in the profile timezone; invoiceFrom/invoiceTo inclusive invoice dates (the filed expense's or bill's date, else the date read), leaving out receipts with none; invoice=none lists exactly those. sort=invoice_desc|invoice_asc puts receipts with no invoice date last. The first page (no cursor) carries matchingCount. 400 names the field: a day that is no day, an end before its start, invoice=none with an invoice range, a cursor from another sort."
       security:
         - session: []
         - deviceSession: []
@@ -50137,18 +50153,67 @@ paths:
         - schema:
             type: string
             pattern: ^\d{4}-\d{2}-\d{2}$
-            description: Inclusive, on the upload day (receivedOn)
+            description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
           required: false
-          description: Inclusive, on the upload day (receivedOn)
+          description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
+          name: uploadedFrom
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
+          required: false
+          description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
+          name: uploadedTo
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom.
+            deprecated: true
+          required: false
+          description: Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom.
           name: from
           in: query
         - schema:
             type: string
             pattern: ^\d{4}-\d{2}-\d{2}$
-            description: Inclusive, on the upload day (receivedOn)
+            description: Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo.
+            deprecated: true
           required: false
-          description: Inclusive, on the upload day (receivedOn)
+          description: Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo.
           name: to
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
+          required: false
+          description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
+          name: invoiceFrom
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
+          required: false
+          description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
+          name: invoiceTo
+          in: query
+        - schema:
+            type: string
+            enum:
+              - none
+            description: "MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335."
+          required: false
+          description: "MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335."
+          name: invoice
+          in: query
+        - schema:
+            $ref: "#/components/schemas/ReceiptSort"
+          required: false
+          description: "MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335."
+          name: sort
           in: query
       responses:
         "200":

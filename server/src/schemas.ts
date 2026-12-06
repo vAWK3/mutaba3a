@@ -5674,11 +5674,28 @@ export const CreateLibraryReceiptUploadRequestSchema = CreateReceiptUploadReques
   .strict()
   .openapi('CreateLibraryReceiptUploadRequest');
 
+/** MUT-1335: the library's orders; absent = newest upload first. */
+export const ReceiptSortSchema = z.enum(['invoice_desc', 'invoice_asc']).openapi('ReceiptSort');
+
+/**
+ * MUT-1335 (ADR-463): the library's filter, shared by the list and the zip of "all matching" (MUT-1336). Every field
+ * optional and combinable. The invoice date is the filed expense's or bill's date, else the date read from the receipt.
+ */
+export const ReceiptListFilterSchema = z.object({
+  filingStatus: ReceiptFilingStatusSchema.optional(),
+  uploadedFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335.' }),
+  uploadedTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335.' }),
+  from: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom.', deprecated: true }),
+  to: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo.', deprecated: true }),
+  invoiceFrom: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335.' }),
+  invoiceTo: IsoDateSchema.optional().openapi({ description: 'MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335.' }),
+  invoice: z.literal('none').optional().openapi({ description: 'MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335.' }),
+});
+
 export const ListReceiptsQuerySchema = z.object({
   ...pageQuery,
-  filingStatus: ReceiptFilingStatusSchema.optional(),
-  from: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn)' }),
-  to: IsoDateSchema.optional().openapi({ description: 'Inclusive, on the upload day (receivedOn)' }),
+  ...ReceiptListFilterSchema.shape,
+  sort: ReceiptSortSchema.optional().openapi({ description: 'MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335.' }),
 });
 
 /** MUT-258: what a library row shows of the expense a FILED receipt sits on. */
@@ -5697,9 +5714,16 @@ export const LinkedExpenseSummarySchema = z
 export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
   ...receiptChecks,
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
+  invoiceOn: IsoDateSchema.nullable().openapi({ description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335." }),
 }).openapi('ReceiptListItem');
 
-export const ReceiptPageSchema = z.object({ items: z.array(ReceiptListItemSchema), nextCursor: z.string().nullable() }).openapi('ReceiptPage');
+export const ReceiptPageSchema = z
+  .object({
+    items: z.array(ReceiptListItemSchema),
+    nextCursor: z.string().nullable(),
+    matchingCount: z.number().int().min(0).optional().openapi({ description: 'MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.320.0-mut1335.' }),
+  })
+  .openapi('ReceiptPage');
 
 /** MUT-260 (D3): `inline` for the portal's PDF preview; the default `attachment` keeps every existing caller unchanged. */
 export const ReceiptDownloadQuerySchema = z.object({

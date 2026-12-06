@@ -32095,8 +32095,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The profile's receipts library, newest upload first
-         * @description READY receipts only. filingStatus TO_REVIEW is the review queue; from/to are inclusive upload days in the profile timezone.
+         * The profile's receipts library, newest upload first or by invoice date
+         * @description READY receipts only. filingStatus TO_REVIEW is the review queue. uploadedFrom/uploadedTo (from/to, deprecated) are inclusive upload days in the profile timezone; invoiceFrom/invoiceTo inclusive invoice dates (the filed expense's or bill's date, else the date read), leaving out receipts with none; invoice=none lists exactly those. sort=invoice_desc|invoice_asc puts receipts with no invoice date last. The first page (no cursor) carries matchingCount. 400 names the field: a day that is no day, an end before its start, invoice=none with an invoice range, a cursor from another sort.
          */
         get: {
             parameters: {
@@ -32107,10 +32107,22 @@ export interface paths {
                     cursor?: string;
                     /** @description MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense. */
                     filingStatus?: components["schemas"]["ReceiptFilingStatus"];
-                    /** @description Inclusive, on the upload day (receivedOn) */
+                    /** @description MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335. */
+                    uploadedFrom?: string;
+                    /** @description MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335. */
+                    uploadedTo?: string;
+                    /** @description Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom. */
                     from?: string;
-                    /** @description Inclusive, on the upload day (receivedOn) */
+                    /** @description Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo. */
                     to?: string;
+                    /** @description MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335. */
+                    invoiceFrom?: string;
+                    /** @description MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335. */
+                    invoiceTo?: string;
+                    /** @description MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335. */
+                    invoice?: "none";
+                    /** @description MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335. */
+                    sort?: components["schemas"]["ReceiptSort"];
                 };
                 header?: never;
                 path?: never;
@@ -55611,11 +55623,15 @@ export interface components {
         ReceiptPage: {
             items: components["schemas"]["ReceiptListItem"][];
             nextCursor: string | null;
+            /** @description MUT-1335: how many receipts match the filters; on the first page only (no cursor). Since 1.320.0-mut1335. */
+            matchingCount?: number;
         };
         ReceiptListItem: components["schemas"]["ExpenseReceipt"] & {
             /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
             checks?: components["schemas"]["ReceiptCheck"][];
             expense: components["schemas"]["LinkedExpenseSummary"];
+            /** @description MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335. */
+            invoiceOn: string | null;
         };
         /** @description MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only. */
         ReceiptCheck: {
@@ -55647,6 +55663,11 @@ export interface components {
             /** Format: uuid */
             categoryId: string | null;
         } | null;
+        /**
+         * @description MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335.
+         * @enum {string}
+         */
+        ReceiptSort: "invoice_desc" | "invoice_asc";
         /** @description READY receipts in the library, per filing status */
         ReceiptCounts: {
             toReview: number;

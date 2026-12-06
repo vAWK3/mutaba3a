@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Receipts library: filter by invoice date and upload date, sort by invoice date (MUT-1335, epic MUT-1331, ADR-463), server, API 1.320.0-mut1335 — TESTED (server-only; portal flows record under MUT-1334)
+**Why:** at month or VAT-period end the owner or accountant needs "the receipts of Sep–Oct" by the invoice's own date, not the day it was uploaded. Basel narrowed the epic to dates only.
+- Migration `20261206230000_mut1335_receipt_invoice_on`: `expense_receipts.invoiceOn`, kept by triggers on receipts, expenses and bills, backfilled by the receipt trigger; index `(organizationId, invoiceOn, createdAt)`. Restarts the main dev server when merged.
+- `GET /v1/receipts`: `invoiceFrom`, `invoiceTo`, `invoice=none`, `uploadedFrom`, `uploadedTo` (`from`/`to` deprecated aliases), `sort=invoice_desc|invoice_asc`; rows carry `invoiceOn`; the first page carries `matchingCount`. Cursors carry their sort.
+- Code: `receipts/facts.ts` (`receiptInvoiceOn`, the definition), `receipts/library-order.ts`, `receipts/library-filter.ts` (shared with MUT-1336), `receipts/cursor.ts`, memory and Prisma `expenseReceipts.list`, `schemas.ts` (`ReceiptListFilterSchema`, `ReceiptSortSchema`), OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
+- Tests: `facts.test.ts`, `library-cursor.test.ts`, `migration-mut1335.test.ts`, store contract (+6, memory and Prisma), `routes-receipts.test.ts` (+1).
+
 ## 2026-12-06 — Receipt card ⋯ menu no longer cut off (MUT-1329); Download on a receipt's page (MUT-1330) — TESTED, QA specs pass
 **Why:** Basel: the card's ⋯ menu was clipped by the card, and a receipt's page had no way to save the file.
 - `hosted.css`: `.hp-receipt-card` no longer has `overflow: hidden` (that clipped its 220px menu inside a ~160px card); the link and the thumbnail round their own corners; `.hp-receipt-menu` is as wide as its card (`inset-inline`), so it stays on screen in either column at 375px. Home's receipt cards share the fix.

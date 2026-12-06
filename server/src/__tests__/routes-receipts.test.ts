@@ -134,6 +134,46 @@ describe('POST /v1/receipts/uploads → complete → GET /v1/receipts (AC1)', ()
     expect((await read(await h.app.request('/v1/receipts?from=2026-13-01', { headers: as() }))).error.details.reason).toBe('DATE_INVALID');
   });
 
+  it('MUT-1335: filters by invoice date (range or none) and upload day, sorts by invoice date with a cursor of its own, counts the first page', async () => {
+    const { h, as } = await setup();
+    const sep = await upload(h, as(), { ...FILE, suggested: { ...SUGGESTION, date: { value: '2026-09-14', source: 'ocr', confidence: 0.9 } } });
+    h.clock.now = new Date(h.clock.now.getTime() + 60_000);
+    const none = await upload(h, as(), { ...FILE, suggested: { readerVersion: 'phone-1.0' } });
+    h.clock.now = new Date(h.clock.now.getTime() + 60_000);
+    const oct = await upload(h, as(), { ...FILE, suggested: SUGGESTION });
+    const ids = (body: Loose) => body.items.map((r: Loose) => r.id);
+    const get = async (query: string) => read(await h.app.request(`/v1/receipts?${query}`, { headers: as() }));
+
+    const all = await get('');
+    expect(all.matchingCount).toBe(3);
+    expect(all.items.find((r: Loose) => r.id === sep.id).invoiceOn).toBe('2026-09-14');
+    expect(all.items.find((r: Loose) => r.id === none.id).invoiceOn).toBeNull();
+    expect(ids(await get('invoiceFrom=2026-09-01&invoiceTo=2026-09-30'))).toEqual([sep.id]);
+    expect(ids(await get('invoice=none'))).toEqual([none.id]);
+    expect(ids(await get('uploadedFrom=2026-10-23&uploadedTo=2026-10-23&invoiceFrom=2026-10-01'))).toEqual([oct.id]);
+
+    const page1 = await get('sort=invoice_asc&limit=2');
+    expect(page1).toMatchObject({ matchingCount: 3 });
+    const page2 = await get(`sort=invoice_asc&limit=2&cursor=${page1.nextCursor}`);
+    expect([...ids(page1), ...ids(page2)]).toEqual([sep.id, oct.id, none.id]);
+    expect(page2.matchingCount).toBeUndefined();
+    expect(ids(await get('sort=invoice_desc'))).toEqual([oct.id, sep.id, none.id]);
+
+    const refused = async (query: string) => {
+      const res = await h.app.request(`/v1/receipts?${query}`, { headers: as() });
+      expect(res.status).toBe(422);
+      return (await read(res)).error.details;
+    };
+    expect(await refused(`sort=invoice_desc&cursor=${page1.nextCursor}`)).toMatchObject({ field: 'cursor', reason: 'CURSOR_SORT_MISMATCH' });
+    expect(await refused(`cursor=${page1.nextCursor}`)).toMatchObject({ field: 'cursor' });
+    expect(await refused('invoice=none&invoiceFrom=2026-09-01')).toMatchObject({ field: 'invoice' });
+    expect(await refused('invoiceFrom=2026-10-02&invoiceTo=2026-10-01')).toMatchObject({ field: 'invoiceTo', reason: 'END_BEFORE_START' });
+    expect(await refused('invoiceTo=2026-02-30')).toMatchObject({ field: 'invoiceTo', reason: 'DATE_INVALID' });
+    expect(await refused('uploadedFrom=2026-10-20&from=2026-10-21')).toMatchObject({ field: 'from' });
+    expect((await h.app.request('/v1/receipts?sort=amount_desc', { headers: as() })).status).toBe(422);
+    expect((await h.app.request('/v1/receipts?invoice=some', { headers: as() })).status).toBe(422);
+  });
+
   it('re-signs an unfinished upload, and refuses once READY', async () => {
     const { h, as } = await setup();
     const started = await read(await h.app.request('/v1/receipts/uploads', json(FILE, { ...as(), ...idem() })));

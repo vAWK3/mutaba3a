@@ -33,6 +33,8 @@ import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { KeyedQueue } from './keyed-queue.js';
 import { handsOverArchive, retentionDateOf, retentionSweepMetadata } from '../issuing/retention.js';
 import { editRatesOf } from '../receipts/edit-rates.js';
+import { receiptInvoiceOn } from '../receipts/facts.js';
+import { compareInLibrary } from '../receipts/library-order.js';
 import { fillAbsent, isCompleteSuggestion } from '../receipts/extract/merge.js';
 import { applyMalafatChange } from '../malafat-suggestions.js';
 import { applyTrialPromptAction } from '../billing/trial-prompt.js';
@@ -6021,7 +6023,13 @@ export class MemoryLedgerStore implements LedgerStore {
       return counts;
     },
     list: async (organizationId, filter, page) => {
-      const rows = [...this.expReceipts.values()]
+      // MUT-1335 (ADR-463): the invoice date, derived on read with the rule Postgres's trigger keeps stored.
+      const withDate = (r: ExpenseReceiptRecord) => ({
+        ...r,
+        invoiceOn: receiptInvoiceOn(r, { bill: r.billId ? this.billMap.get(r.billId) ?? null : null, expense: r.expenseId ? this.exps.get(r.expenseId) ?? null : null }),
+      });
+      const cursor = page.cursor ? { createdAt: page.cursor.createdAt, id: page.cursor.id, invoiceOn: page.cursor.invoiceOn ?? null } : null;
+      const matching = [...this.expReceipts.values()]
         .filter(
           (r) =>
             r.organizationId === organizationId &&
@@ -6030,10 +6038,15 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.filingStatus || r.filingStatus === filter.filingStatus) &&
             uploadedBy(r, filter) &&
             (!filter.from || r.receivedOn >= filter.from) &&
-            (!filter.to || r.receivedOn <= filter.to) &&
-            (!page.cursor || r.createdAt < page.cursor.createdAt || (r.createdAt.getTime() === page.cursor.createdAt.getTime() && r.id < page.cursor.id)),
+            (!filter.to || r.receivedOn <= filter.to),
         )
-        .sort((a, b) => -compareByCreatedAtThenId(a, b));
+        .map(withDate)
+        .filter(
+          (r) =>
+            (!filter.invoiceNone || r.invoiceOn === null) &&
+            (!(filter.invoiceFrom || filter.invoiceTo) || (r.invoiceOn !== null && (!filter.invoiceFrom || r.invoiceOn >= filter.invoiceFrom) && (!filter.invoiceTo || r.invoiceOn <= filter.invoiceTo))),
+        );
+      const rows = matching.filter((r) => !cursor || compareInLibrary(page.sort, r, cursor) > 0).sort((a, b) => compareInLibrary(page.sort, a, b));
       // MUT-258: a FILED row carries its live expense's summary, as Prisma's include does.
       const items = rows.slice(0, page.limit).map((r) => {
         const e = r.expenseId ? this.exps.get(r.expenseId) : undefined;
@@ -6041,7 +6054,8 @@ export class MemoryLedgerStore implements LedgerStore {
         return { ...r, expense };
       });
       const last = items[items.length - 1];
-      return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id } : null };
+      const nextCursor = rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id, ...(page.sort ? { sort: page.sort, invoiceOn: last.invoiceOn } : {}) } : null;
+      return { items, nextCursor, ...(page.cursor ? {} : { matchingCount: matching.length }) };
     },
     countByFilingStatus: async (organizationId, scope) => {
       const counts = { toReview: 0, filed: 0 };
