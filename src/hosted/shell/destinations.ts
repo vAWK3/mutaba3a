@@ -28,6 +28,8 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   payments: 'received',
   conversions: 'received',
   expenses: 'spent',
+  // MUT-1062: Books check is a tab after Receipts, so Spent stays lit
+  check: 'spent',
   clients: 'clients',
   documents: 'clients',
   firm: 'firm',

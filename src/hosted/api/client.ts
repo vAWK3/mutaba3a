@@ -225,6 +225,19 @@ export type CreateExpenseRequest = Schemas['CreateExpenseRequest'];
 export type UpdateExpenseRequest = Schemas['UpdateExpenseRequest'];
 export type CreateReceiptUploadRequest = Schemas['CreateReceiptUploadRequest'];
 export type CreateReceiptUploadResponse = Schemas['CreateReceiptUploadResponse'];
+/** MUT-1062 (epic MUT-1055): the books check's report and its one-tap fixes. */
+export type BooksCheckLatest = Schemas['BooksCheckLatest'];
+export type BooksCheckRun = Schemas['BooksCheckRun'];
+export type BooksCheckFinding = Schemas['BooksCheckFinding'];
+export type BooksCheckRule = Schemas['BooksCheckRule'];
+export type BooksCheckSubjects = Schemas['BooksCheckSubjects'];
+export type BooksCheckReceiptSubject = Schemas['BooksCheckReceiptSubject'];
+export type BooksCheckExpenseSubject = Schemas['BooksCheckExpenseSubject'];
+export type BooksCheckBatch = Schemas['BooksCheckBatch'];
+export type BooksCheckApplied = Schemas['BooksCheckApplied'];
+export type BooksCheckFixAll = Schemas['BooksCheckFixAll'];
+export type BooksCheckFixAllUndo = Schemas['BooksCheckFixAllUndo'];
+export type BooksCheckFindingUndo = Schemas['BooksCheckFindingUndo'];
 /** MUT-260: the receipts library (MUT-255's /v1/receipts). */
 export type ReceiptListItem = Schemas['ReceiptListItem'];
 export type ReceiptCounts = Schemas['ReceiptCounts'];
@@ -1366,6 +1379,23 @@ export const api = {
     request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),
   approveReceipt: (profileId: string, receiptId: string, body: ApproveReceiptRequest, idempotencyKey: string) =>
     request<ApproveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/approve`, { profileId, body, idempotencyKey }),
+  // The books check (MUT-1062 over MUT-1060/1061/1094/1219): session-only; 404 with the server switch off, 403 for a firm's submitter.
+  booksCheckLatest: (profileId: string, signal?: AbortSignal) => request<BooksCheckLatest>('GET', '/v1/books-check/latest', { profileId, signal }),
+  booksCheckRun: (profileId: string) => request<{ run: BooksCheckRun }>('POST', '/v1/books-check/runs', { profileId }),
+  booksCheckBatch: (profileId: string, batchId: string, signal?: AbortSignal) =>
+    request<BooksCheckBatch>('GET', `/v1/books-check/batches/${encodeURIComponent(batchId)}`, { profileId, signal }),
+  booksCheckApply: (profileId: string, findingId: string, idempotencyKey: string, body?: { expenseId: string }) =>
+    request<BooksCheckApplied>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/apply`, { profileId, idempotencyKey, ...(body ? { body } : {}) }),
+  booksCheckDismiss: (profileId: string, findingId: string, idempotencyKey: string) =>
+    request<{ finding: BooksCheckFinding }>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/dismiss`, { profileId, idempotencyKey }),
+  booksCheckRestore: (profileId: string, findingId: string, idempotencyKey: string) =>
+    request<{ finding: BooksCheckFinding }>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/restore`, { profileId, idempotencyKey }),
+  booksCheckUndo: (profileId: string, findingId: string, idempotencyKey: string) =>
+    request<BooksCheckFindingUndo>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/undo`, { profileId, idempotencyKey }),
+  booksCheckFixAll: (profileId: string, runId: string, idempotencyKey: string) =>
+    request<BooksCheckFixAll>('POST', `/v1/books-check/runs/${encodeURIComponent(runId)}/fix-all`, { profileId, idempotencyKey }),
+  booksCheckFixAllUndo: (profileId: string, fixAllId: string, idempotencyKey: string) =>
+    request<BooksCheckFixAllUndo>('POST', `/v1/books-check/fix-alls/${encodeURIComponent(fixAllId)}/undo`, { profileId, idempotencyKey }),
   /** MUT-503: to another of the person's profiles; the attempt's Idempotency-Key, as approve. */
   moveReceipt: (profileId: string, receiptId: string, targetProfileId: string, idempotencyKey: string) =>
     request<MoveReceiptResponse>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/move`, { profileId, body: { profileId: targetProfileId }, idempotencyKey }),

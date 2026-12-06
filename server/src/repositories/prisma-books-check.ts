@@ -209,6 +209,24 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
       });
     },
 
+    undismiss: async (organizationId, subjectKey) => {
+      await db().booksCheckDismissal.deleteMany({ where: { organizationId, subjectKey } });
+    },
+
+    dismissedFindings: async (organizationId) => {
+      const held = new Map((await db().booksCheckDismissal.findMany({ where: { organizationId }, select: { subjectKey: true, dataFingerprint: true } })).map((d) => [d.subjectKey, d.dataFingerprint]));
+      if (held.size === 0) return [];
+      const rows = await db().booksCheckFinding.findMany({
+        where: { organizationId, status: 'DISMISSED', subjectKey: { in: [...held.keys()] } },
+        orderBy: [{ run: { startedAt: 'desc' } }, { id: 'desc' }],
+      });
+      const seen = new Set<string>();
+      return rows
+        .filter((r) => held.get(r.subjectKey) === r.dataFingerprint && !seen.has(r.subjectKey) && seen.add(r.subjectKey))
+        .sort((a, b) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey))
+        .map(toBooksCheckFinding);
+    },
+
     inverseOf: async (id) => ((await db().booksCheckFinding.findUnique({ where: { id }, select: { inverse: true } }))?.inverse ?? null) as unknown as BooksCheckUndoStep[] | null,
 
     createFixAll: (input) =>

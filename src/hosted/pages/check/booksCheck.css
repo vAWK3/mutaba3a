@@ -1,0 +1,136 @@
+/* Books check (MUT-1062, layout A). Tokens only; logical properties so Arabic and Hebrew mirror on their own. */
+.hp-bc { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.hp-bc-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.hp-bc-head h2 { margin: 0; flex: none; }
+.hp-bc-checked { margin: 0; flex: 1 1 auto; color: var(--muted); font-size: var(--text-label); display: inline-flex; align-items: center; gap: var(--space-2); }
+
+.hp-bc-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.hp-bc-offline { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); color: var(--muted); font-size: var(--text-label); }
+
+.hp-bc-chip { flex: none; font-size: var(--text-label); font-weight: var(--weight-medium); padding: var(--space-px) var(--space-2); border-radius: var(--radius-pill); }
+.hp-bc-chip-exact { background: var(--m-mint); color: var(--m-mint-ink); }
+.hp-bc-chip-possible { background: var(--m-butter); color: var(--m-butter-ink); }
+.hp-bc-chip-changed { background: var(--m-rose); color: var(--m-rose-ink); }
+.hp-bc-chip-paid { background: var(--m-lavender); color: var(--m-lavender-ink); }
+
+.hp-bc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: var(--space-5); align-items: start; }
+@media (max-width: 900px) { .hp-bc-body { grid-template-columns: minmax(0, 1fr); } }
+
+.hp-bc-list { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.hp-bc-group-title { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); }
+.hp-bc-group-count { font-weight: var(--weight-normal); }
+.hp-bc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--divider); border-radius: var(--radius-lg); overflow: hidden; }
+.hp-bc-rows > li + li { border-block-start: 1px solid var(--divider); }
+
+.hp-bc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) auto auto auto;
+  grid-template-areas: 'vendor amount day chip' 'cause cause cause cause';
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-spring), background-color 120ms linear;
+}
+.hp-bc-row:hover { background: var(--surface-2); }
+.hp-bc-row:active { transform: scale(0.99); }
+.hp-bc-row-on, .hp-bc-row-on:hover { background: var(--m-lavender); color: var(--m-lavender-ink); }
+.hp-bc-row-vendor { grid-area: vendor; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.hp-bc-row .hp-amount { grid-area: amount; }
+.hp-bc-row-day { grid-area: day; color: var(--muted); font-size: var(--text-label); }
+.hp-bc-row .hp-bc-chip { grid-area: chip; }
+.hp-bc-row-cause { grid-area: cause; color: var(--muted); font-size: var(--text-label); }
+.hp-bc-row-on .hp-bc-row-cause, .hp-bc-row-on .hp-bc-row-day { color: inherit; }
+.hp-bc-more { align-self: flex-start; margin-block-start: var(--space-1); min-height: 44px; }
+
+.hp-bc-pane { position: sticky; inset-block-start: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius-card); animation: hp-bc-pane-in 200ms linear; }
+@keyframes hp-bc-pane-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 900px) { .hp-bc-pane { position: static; } }
+.hp-bc-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+.hp-bc-side { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: var(--space-3); background: var(--surface-2); border-radius: var(--radius-lg); }
+.hp-bc-side-role { font-size: var(--text-micro); font-weight: var(--weight-medium); color: var(--muted); }
+.hp-bc-side-vendor { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.hp-bc-side-day { font-size: var(--text-label); color: var(--muted); }
+.hp-bc-pane-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; }
+.hp-bc-cause { color: var(--muted); font-size: var(--text-label); }
+.hp-bc-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-bc-candidates { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.hp-bc-candidate { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: center; cursor: pointer; }
+.hp-bc-candidate .hp-bc-side { grid-column: 2; }
+.hp-bc-candidate-meta { grid-column: 2; color: var(--muted); font-size: var(--text-label); }
+
+.hp-bc-dismissed h3 { margin: 0 0 var(--space-2); font-size: var(--text-label); }
+.hp-bc-dismissed-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); }
+.hp-bc-dismissed-row .hp-bc-row-cause { flex: 1 1 auto; }
+
+.hp-bc-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); text-align: center; }
+.hp-bc-state h2 { margin: 0; }
+.hp-bc-running { margin: 0; color: var(--muted); }
+.hp-bc-state .hp-skeleton { align-self: stretch; }
+
+.hp-bc-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-lg); background: var(--error-subtle); border: 1px solid var(--error-muted); }
+
+.hp-bc-teaser { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+.hp-bc-teaser-total { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.hp-bc-kinds { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 420px; border: 1px solid var(--divider); border-radius: var(--radius-lg); }
+.hp-bc-kinds li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); }
+.hp-bc-kinds li + li { border-block-start: 1px solid var(--divider); }
+.hp-bc-kind-count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* The batch banner on Receipts (AC5). It enters on its own, so no overshoot: a critically damped fade. */
+.hp-bc-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3); padding: var(--space-2-5) var(--space-3); border-radius: var(--radius-lg); background: var(--m-lavender); color: var(--m-lavender-ink); animation: hp-bc-pane-in 200ms linear; }
+.hp-bc-banner-text { flex: 1 1 auto; font-weight: var(--weight-medium); }
+
+/* D5 (ANIMATION-SPEC §9): the scan. Slips lift one at a time from the trailing edge, the nuqta steps under each; the stacks
+   stay hidden while the check runs. 1600 ms loop. Reduced motion draws the delivered still instead (no loop at all). */
+.hp-bc-run [data-part^="stack-"] { opacity: 0; transform: scaleY(0); transform-box: fill-box; transform-origin: 50% 100%; }
+.hp-bc-run [data-part^="slip-"], .hp-bc-run [data-part="nuqta"] { transform-box: fill-box; transform-origin: 50% 50%; animation-duration: 1600ms; animation-iteration-count: infinite; animation-timing-function: var(--ease-spring); }
+.hp-bc-run [data-part="slip-4"] { animation-name: hp-bc-lift-4; }
+.hp-bc-run [data-part="slip-3"] { animation-name: hp-bc-lift-3; }
+.hp-bc-run [data-part="slip-2"] { animation-name: hp-bc-lift-2; }
+.hp-bc-run [data-part="slip-1"] { animation-name: hp-bc-lift-1; }
+.hp-bc-run [data-part="nuqta"] { animation-name: hp-bc-nuqta; }
+@keyframes hp-bc-lift-4 { 0% { transform: none; } 6.25% { transform: translateY(-6px); } 12.5%, 100% { transform: none; } }
+@keyframes hp-bc-lift-3 { 0%, 25% { transform: none; } 31.25% { transform: translateY(-6px); } 37.5%, 100% { transform: none; } }
+@keyframes hp-bc-lift-2 { 0%, 50% { transform: none; } 56.25% { transform: translateY(-6px); } 62.5%, 100% { transform: none; } }
+@keyframes hp-bc-lift-1 { 0%, 75% { transform: none; } 81.25% { transform: translateY(-6px); } 87.5%, 100% { transform: none; } }
+/* nuqta: hold under slip-4, step to slip-3 / slip-2 / slip-1 (toward the leading edge), dip out, return at the trailing edge */
+@keyframes hp-bc-nuqta {
+  0%, 23.75% { transform: none; }
+  30% { transform: translateX(-28px); }
+  48.75% { transform: translateX(-28px); }
+  55% { transform: translateX(-56px); }
+  73.75% { transform: translateX(-56px); }
+  80% { transform: translateX(-84px); }
+  90% { transform: translateX(-84px) scale(0); }
+  95% { transform: scale(0); }
+  100% { transform: none; }
+}
+[dir="rtl"] .hp-bc-run [data-part="nuqta"] { animation-name: hp-bc-nuqta-rtl; }
+@keyframes hp-bc-nuqta-rtl {
+  0%, 23.75% { transform: none; }
+  30% { transform: translateX(28px); }
+  48.75% { transform: translateX(28px); }
+  55% { transform: translateX(56px); }
+  73.75% { transform: translateX(56px); }
+  80% { transform: translateX(84px); }
+  90% { transform: translateX(84px) scale(0); }
+  95% { transform: scale(0); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-bc-run [data-part^="slip-"], .hp-bc-run [data-part="nuqta"] { animation: none; }
+  .hp-bc-row, .hp-bc-row:active { transition: none; transform: none; }
+  .hp-bc-pane, .hp-bc-banner { animation: none; }
+}
+
+.hp-bc-crumbs { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+[dir="rtl"] .hp-bc-crumbs > span[aria-hidden] { display: inline-block; transform: scaleX(-1); }

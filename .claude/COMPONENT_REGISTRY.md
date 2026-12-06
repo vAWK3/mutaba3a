@@ -2868,6 +2868,10 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `src/hosted/data/signedFile.ts` | MUT-509: `useSignedFile` — a signed URL cached until a minute before it expires | `useReceiptDownload`, `useIncomeInvoiceFile` |
 | `Drawer size="wide"`, `ReceiptPreview source="invoice"`, `ClientPicker onCreateDeferred` | MUT-509 extensions: a wide review drawer; the original of an inbox item; "Add client «name»" handed back to be created with the caller's save | the review drawer |
 
+| `src/hosted/pages/check/BooksCheck.tsx` | `BooksCheck` (the books-check report: groups, detail pane, Fix all, Undo toasts, Dismissed list, first/running/empty/error/offline/teaser states; `readOnly` and `accountant` modes), `BooksCheckParts` (`ReportGroup`, `ReportRow`, `SideCard`, `CandidateList`, `StateScene`), `BooksCheckPage` (`BooksCheckPage`, `ClientBooksCheckPage`) | Spent › Books check, Client books › Books check (MUT-1062) |
+| `src/hosted/components/BooksCheckBatchBanner.tsx` | `BooksCheckBatchBanner` («{m} matched · {n} need you», View) over `data/booksCheckBatch.ts` | Receipts (MUT-1062) |
+| `src/hosted/pages/home/BooksCheckGroup.tsx` | `BooksCheckGroup` (a count on Home's Waiting lane) | Home (MUT-1062) |
+| `src/hosted/components/SectionTabs.tsx` | `SectionTab.icon` (a mark before the label) | Expenses tabs: Books check (MUT-1062) |
 ## shops/index.ts — readShopOrder (MUT-1074)
 Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
 

@@ -225,6 +225,27 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       expect(await store.booksCheck.dismissals(organizationId)).toEqual([{ subjectKey: 'R5:b', dataFingerprint: 'b'.repeat(64) }]);
     });
 
+    it('MUT-1062: the dismissed list is the findings whose dismissal still holds; Restore drops it and reopens the finding', async () => {
+      const store = await makeStore();
+      const { userId, organizationId } = await profile(store);
+      const run = await start(store, organizationId, T0);
+      await store.booksCheck.finishRun(run.run.id, [finding('R5:a', ['ra']), finding('R5:b', ['rb'])], counts, plus(1));
+      const [a, b] = (await store.booksCheck.latest(organizationId))!.findings;
+      expect(await store.booksCheck.dismissedFindings(organizationId)).toEqual([]);
+      expect(await store.booksCheck.setFindingStatus(b!.id, 'OPEN', 'DISMISSED')).toBe(true);
+      // a dismissal at another fingerprint does not hold for this finding
+      await store.booksCheck.dismiss(organizationId, 'R5:b', 'a'.repeat(64), userId, plus(2));
+      expect(await store.booksCheck.dismissedFindings(organizationId)).toEqual([]);
+      await store.booksCheck.dismiss(organizationId, 'R5:b', 'f'.repeat(64), userId, plus(3));
+      expect((await store.booksCheck.dismissedFindings(organizationId)).map((f) => f.id)).toEqual([b!.id]);
+      expect(await store.booksCheck.setFindingStatus(a!.id, 'DISMISSED', 'OPEN')).toBe(false);
+      await store.booksCheck.undismiss(organizationId, 'R5:b');
+      expect(await store.booksCheck.dismissals(organizationId)).toEqual([]);
+      expect(await store.booksCheck.dismissedFindings(organizationId)).toEqual([]);
+      expect(await store.booksCheck.setFindingStatus(b!.id, 'DISMISSED', 'OPEN')).toBe(true);
+      expect((await store.booksCheck.latest(organizationId))!.findings.map((f) => f.id).sort()).toEqual([a!.id, b!.id].sort());
+    });
+
     it('MUT-1219: subjects are the live records of this profile among the ids, one row each, with only what the views draw', async () => {
       const store = await makeStore();
       const { userId, organizationId } = await profile(store);

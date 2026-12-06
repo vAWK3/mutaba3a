@@ -15,7 +15,7 @@ import { checkRole, loadSubjects, subjectsOfFinding, type Subjects } from '../bo
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
 import { idempotent } from '../idempotency.js';
-import { applyFinding, dismissFinding, fixAll, undoFinding, undoFixAll, type ApplyContext } from '../books-check/apply.js';
+import { applyFinding, dismissFinding, fixAll, restoreFinding, undoFinding, undoFixAll, type ApplyContext } from '../books-check/apply.js';
 import { batchSummary } from '../books-check/batch.js';
 
 /**
@@ -42,6 +42,7 @@ export const BOOKS_CHECK_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/books-check/findings/:findingId/apply',
   'POST /v1/books-check/findings/:findingId/dismiss',
   'POST /v1/books-check/findings/:findingId/undo',
+  'POST /v1/books-check/findings/:findingId/restore',
   'POST /v1/books-check/runs/:runId/fix-all',
   'POST /v1/books-check/fix-alls/:fixAllId/undo',
 ]);
@@ -92,6 +93,7 @@ const LatestSchema = z
     run: BooksCheckRunSchema.nullable().openapi({ description: 'The latest finished run; null before the first.' }),
     running: z.boolean().openapi({ description: 'A run is going now.' }),
     findings: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'Open findings, by rule; only with full access.' }),
+    dismissed: z.array(BooksCheckFindingSchema).optional().openapi({ description: 'MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.312.0-mut1062.' }),
     subjects: BooksCheckSubjectsSchema.optional().openapi({ description: 'MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.310.0-mut1219.' }),
   })
   .openapi('BooksCheckLatest');
@@ -234,14 +236,15 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     async (c) => {
       const { organization, access } = await accessOf(c);
       const [latest, newest] = await Promise.all([store.booksCheck.latest(organization.id), store.booksCheck.newestRun(organization.id)]);
-      const subjects = access === 'full' && latest ? await loadSubjects(store, organization.id, latest.findings, options.scanning !== false) : null;
+      const dismissed = access === 'full' ? await store.booksCheck.dismissedFindings(organization.id) : [];
+      const subjects = access === 'full' && latest ? await loadSubjects(store, organization.id, [...latest.findings, ...dismissed], options.scanning !== false) : null;
       return c.json(
         {
           access,
           nextPlan: access === 'full' ? null : BOOKS_CHECK_NEXT_PLAN,
           run: latest ? serializeRun(latest.run) : null,
           running: newest?.status === 'RUNNING',
-          ...(access === 'full' ? { findings: (latest?.findings ?? []).map(serializeFinding) } : {}),
+          ...(access === 'full' ? { findings: (latest?.findings ?? []).map(serializeFinding), dismissed: dismissed.map(serializeFinding) } : {}),
           ...(subjects ? { subjects } : {}),
         },
         200,
@@ -315,7 +318,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
   const applyRoute = fixRoute(
     '/v1/books-check/findings/{findingId}/apply',
     'Apply one finding’s fix (MUT-1094)',
-    'Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). ' +
+    'Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). ' +
       'MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219.',
     FindingParam,
     AppliedSchema,
@@ -335,6 +338,23 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     async (c) => {
       const finding = await dismissFinding(await writerOf(c), c.req.valid('param').findingId);
       return c.json({ finding: serializeFinding(finding) }, 200);
+    },
+  );
+
+  app.openapi(
+    fixRoute(
+      '/v1/books-check/findings/{findingId}/restore',
+      'Take a dismissal back (MUT-1062)',
+      'The finding is listed again: at once when it belongs to the latest report, through a new check otherwise. 409 BOOKS_CHECK_STALE when it is not dismissed any more (the records changed, or it was restored).',
+      FindingParam,
+      DismissedSchema,
+      'books-check.restore',
+    ),
+    async (c) => {
+      const ctx = await writerOf(c);
+      const restored = await restoreFinding(ctx, c.req.valid('param').findingId);
+      if (restored.rerun) await startRun(runDeps(c), sessionAuth(c).organization, { trigger: 'ON_DEMAND', userId: ctx.userId });
+      return c.json({ finding: serializeFinding(restored.finding) }, 200);
     },
   );
 

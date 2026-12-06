@@ -8822,6 +8822,7 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 3. **A chosen candidate stays inside books check.** `apply {expenseId}` accepts a SUGGESTED R5's stored candidate only, so Undo (the `unfile` step names the expense) and the audit row are unchanged; EXACT accepts only its own expense.
 4. **Approve files a pair in one transaction.** `fileWith` must name exactly the other documents of an open R2 with no target (no partial pair is ever APPLIED). A separate store method (`fileAsExpenseWithPair`) does approve, the filings and the finding's APPLIED mark in one transaction, locking the receipts in id order; the finding's inverse unfiles only the others, so the approve stays the person's own, undone as any approve (plan D7: the books check never approves).
 
+
 ## ADR-432 Amendment 2: Sure Without a Vendor, and One Document Filed Onto Several Payments (MUT-1306, 2026-12-06)
 
 **Status:** Accepted (MUT-1306 and Basel's comment 15829; builder's technical choices within them). Overrides decision 3's "the same vendor" and plan D3's "blank vendor → SUGGESTED", and plan D4's "R1 … EXACT always".

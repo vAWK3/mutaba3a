@@ -19,6 +19,7 @@ import { ClientPayroll } from '../employees/ClientPayroll';
 import { PAYROLL_FEATURE } from '../employees/employeeRules';
 import { useEmployees } from '../../data/payrollQueries';
 import { useMe } from '../../session/me';
+import { useBooksCheckAccess } from '../../data/booksCheckQueries';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientPayables } from './ClientPayables';
 import { ClientReceiptPane } from './ClientReceiptPane';
@@ -123,6 +124,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const payrollDoor = useMemo(() => ({ kind: 'client' as const, profileId }), [profileId]);
   const hasPayroll = useEmployees(payrollDoor, payrollOn).isSuccess;
   const showPayroll = hasPayroll && search.view === 'payroll';
+  const booksCheckOn = useBooksCheckAccess() !== null;
 
   const goneError = [entries.error, totals.error].some(isClientGone);
   useEffect(() => {
@@ -161,6 +163,12 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           )}
         </h1>
         <p className="hp-read-only-line">{t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })}</p>
+        {/* MUT-1062: the client's books check, read-only, where the server has it on */}
+        {booksCheckOn && (
+          <Link to={`/client-books/${profileId}/check`} className="hp-link-button" data-testid="client-books-check-link">
+            {t('hosted.booksCheck.title')}
+          </Link>
+        )}
         <ClientReceiptEmail profileId={profileId} profileName={client.name} />
       </header>
 

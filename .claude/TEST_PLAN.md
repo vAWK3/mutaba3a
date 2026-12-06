@@ -5789,6 +5789,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 - `routes-receipt-email-inbound.test.ts`: a forward from the sign-in email files with no sender row beforehand and leaves one `isAccountEmail` VERIFIED row; an unverified email, a person without the door (stage 2, no grant) and an address that is nobody's sign-in email stay unknown with nothing created; another account's verified sender for the address still wins.
 - Existing `routes-receipt-email.test.ts` (the screen's account-email cases) still pass through the shared helper.
 
+## MUT-1062 — Books check on the portal (2026-12-06, run: memory store, jsdom, release-qa on the stubbed portal)
+- `data/__tests__/booksCheckRules.test.ts`: grouping, row wording per rule, Fix all counts, MUT-1306 (no exact finding), page state, buckets, banner silence.
+- `pages/__tests__/BooksCheck.test.tsx`: tab and route (switch off, submitter, 404), report, apply with an Idempotency-Key and Undo, picked candidate, 409 CHANGED and NOT_OPEN, Fix all and a partial Undo, dismiss and Restore, every state, the free-plan teaser, the batch banner, Home's count.
+- Server: `apply.test.ts` (Restore at once and through a new check, CHANGED vs NOT_OPEN), `routes-books-check.test.ts` (dismissed and restore over HTTP), `route-security.test.ts`.
+- Recorded flows: `portal.books-check.{report,changed-since,teaser,empty,role}`.
 ## MUT-1074 — shop order emails (2026-12-06)
 `email/inbound/__tests__/shop-orders.test.ts`: classifier on real Amazon and eBay mail; Amazon and eBay readers (total, currency, vendor, order number, date, hashed order ref); spoofed domain, missing total, two totals, refund. `routes-receipt-email-inbound.test.ts`: eBay confirmation files once, eBay shipped files nothing, Amazon confirmation files. Fixtures are anonymised real mail. Plan: `.claude/designs/mut-1074-shop-order-emails-tests.md`.
 
