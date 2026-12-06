@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Invoice copies by email (MUT-1297, epic MUT-1294, ADR-458), server and portal, API 1.317.0-mut1297, dark — TESTED (QA not recorded)
+**Why:** a business whose POS or ERP issues its invoices can BCC every copy to one address and review them in the invoice inbox, instead of dropping files by hand.
+- Server: migration `20261206210000_mut1297_invoice_copies` (`invoice_copy_addresses`, `invoice_copy_emails`, `income_invoices.copyEmailId`, `readNumber`, `discardReason`); `/v1/invoice-copies` (GET makes it lazily, PUT enabled, POST replace 5 a day, GET emails); the shared inbound door routed by RCPT TO (webhook 410 `ADDRESS_NOT_ACCEPTING`, `processInvoiceCopy`, sender check honouring DMARC, flood guard, Message-ID / bytes / read-number duplicates, the scan cap all or nothing with a 31-day hold and the `invoice-copies-held` notice, body-only mail as one unread item); `invoiceCopiesUpkeep` in the invoice sweep; `INVOICE_COPIES` (needs `INVOICE_INBOX`); `/v1/me` `invoice_copies`; audits `invoice_copies.*`, `income_invoice.emailed`, `income_invoice.closed_duplicate`.
+- Worker `inbound-mail.js`: forwards only `receipts@` and `inv-…`, refuses the rest with 550, turns the API's 410 into 550. Terraform `invoice_copies` (default false, mounts `INBOUND_HMAC_SECRET`, precondition on the inbox and OCR). `docs/operations/before-release.md` › MUT-1297, with the order against MUT-1080's Cloudflare steps (skip its catch-all Drop).
+- Portal: `InvoiceCopiesRow` and `InvoiceCopiesDrawer` on Income › Invoices (`?copies=1`), the setup page's link under MUT-1296's switch, the email mark on emailed items, «لا مرفق في الرسالة»; i18n ar/en/he; analytics contract 2.42.0 (`invoice_copies_address_copied {place}`, `invoice_copies_switched {on}`).
+- MUT-507 doc: Basel's decision that the receipts AI consent covers invoices (ADR-448 decision 30).
+- QA: `portal.invoices.copies-row`, `copies-drawer`, `copies-arrive` (not recorded). Phone: not in this ticket.
+- Checks: root lint, typecheck, build pass; root suite passes after the three guard fixes (error-code copy, dir site, tabular figures); server typecheck, lint, openapi:check pass; server suite passes but for the known MUT-1311 edit-rate pair and sentry-reporter (store-guard fixed after the run).
+- Deviations: see ADR-458.
+
 ## 2026-12-06 — "We issue invoices in another system", the profile switch (MUT-1296, epic MUT-1294, ADR-455), server and portal, API 1.316.0-mut1296 — TESTED
 **Why:** a business that issues its invoices in a POS or ERP was asked to issue them again here (offers, To issue, Not for invoice). One switch on a Business profile turns those off, keeps Attach, and puts the invoice inbox first.
 - Server: `organizations.issuesInvoicesElsewhere` (migration `20261206200000_mut1296_issues_elsewhere`, CHECK Business only); `PATCH /v1/profiles/{id}` and `POST /v1/profiles` take it (409 `NOT_BUSINESS`, 422 on create), a type change away from Business clears it, audited `organization.issues_elsewhere_changed`; `HostedProfile.issuesInvoicesElsewhere`. `documentsDue` returns nothing while on (list, count, Issue all, settle-and-issue, lump-sum shares, statement tags); Get started skips the issuing steps; needs-receipt lists invoices as with invoicing off.
