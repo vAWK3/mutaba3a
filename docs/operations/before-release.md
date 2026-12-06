@@ -80,7 +80,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 ### Waiting on someone else
 
 - [ ] Barmajiyat's Israeli VAT file open, before the first Israeli charge (MUT-749).
-- [ ] Which company opens the AWS account for the Israeli backup (MUT-1174, MUT-1211; Narabnd recommended).
+- [x] Barmajiyat opens the AWS account for the Israeli backup (decided by Basel 2026-12-06; MUT-1174, MUT-1211).
 - [ ] The Tax Authority's registration number → `uniform_file_registration_number` (MUT-567, the MUT-569 item).
 - [ ] The signing certificate, three releases (the MUT-641 item).
 - [ ] Malafat's MAL-1539 and MAL-1541, then Stage 6.
@@ -108,7 +108,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 Both Terraform stacks are off (`israel_backup_enabled = false`); a release changes nothing. Basel, in order
 (server/DEPLOYMENT.md §6j has every command):
 
-- [ ] Decide which company opens the AWS account (Narabnd recommended, MUT-1174) and open it with IAM Identity Center
+- [ ] Open Barmajiyat's AWS account (decided 2026-12-06, MUT-1174) with IAM Identity Center
       sign-in; no IAM user, no access key.
 - [ ] Generate the two age keys and fill in `docs/operations/israel-backup-keys.md` (who holds each, where).
 - [ ] Build and push the `mutaba3a-israel-backup` image; set the six `israel_backup_*` values in `production.tfvars`

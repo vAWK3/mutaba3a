@@ -75,7 +75,7 @@ books and the attachments must come from that run.
 | שפת התכנות | TypeScript (server and web), Dart / Flutter (mobile app) |
 | בסיס הנתונים | PostgreSQL 16 (Google Cloud SQL, אזור me-west1, תל אביב, ישראל) |
 | מיקום המערכת והנתונים | Google Cloud, אזור me-west1 (תל אביב, ישראל): שרתי היישום, מסד הנתונים, הקבצים השמורים (קבלות, מקורות מסמכים שהופקו) והגיבוי היומי. ⚠ Live only after the move (MUT-1212); until then the system is in europe-west1 and this row must not be filed. |
-| מיקום הגיבוי הנוסף | Amazon Web Services, אזור il-central-1 (תל אביב, ישראל), חשבון של ⚠ Narabnd or Barmajiyat (Basel's pick, MUT-1211). עותק מוצפן, ללא גישה של הספק למפתח (age), מ-Object Lock. |
+| מיקום הגיבוי הנוסף | Amazon Web Services, אזור il-central-1 (תל אביב, ישראל), חשבון של Barmajiyat (הוחלט 2026-12-06, MUT-1211). עותק מוצפן, ללא גישה של הספק למפתח (age), מ-Object Lock. |
 | תדירות הגיבוי | גיבוי יומי ב-me-west1 (שמירה 14 ימים, שחזור לכל רגע ב-7 הימים האחרונים); עותק שבועי מוצפן ל-AWS il-central-1 (שמירה 5 שבועות; ⚠ עותק רבעוני ל-7 שנים, MUT-1211). |
 | עיבוד מחוץ לישראל | קריאת קבלות בבינה מלאכותית, רק אם העסק הפעיל זאת: שירות Vertex AI של Google באיחוד האירופי מעבד את תמונת הקבלה ואינו שומר אותה. ⚠ Lawyer Q9 (MUT-732, legal-prompt.md Q9). |
 | מאובטח | ☑ מאובטח. Encrypted at rest; encrypted connections only (TLS, `ENCRYPTED_ONLY`); each business sees only its own records; passwords hashed with argon2id, passkeys, two-step sign-in (MUT-710); Tax Authority tokens sealed with AES-256-GCM; audit log of sign-ins and changes |
