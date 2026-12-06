@@ -8951,3 +8951,18 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 6. **Own base URL.** The file products live on `ita-api.taxes.gov.il/shaam/tsandbox`, not the invoice services' host: `TAX_AUTHORITY_FILES_BASE_URL`, sandbox default, production refuses it unset (the guide's production hosts disagree).
 7. **Chunks follow the byte counts (MiB)**; anything above `x-goog-content-length-range` is refused before a byte is sent.
 8. **Hebrew copy** says מתאבעה (ADR-459); the unified file's own A000 1007 stays Latin.
+
+## ADR-462: Server-made receipt thumbnails (MUT-1332, epic MUT-1331), 2026-12-06
+Number: next after ADR-461; renumber at merge if another branch took it. Supersedes MUT-260 D5's "PDF cards show a tile and fetch nothing" and its full-size-thumbnail cost (MUT-840).
+1. **After CLEAN only.** A WebP (longest side 480 px) is made from a PDF's first page or an image only after the ClamAV verdict is CLEAN, as phase `thumb` of the receipt-read job (same Cloud Tasks queue, same 5-minute sweep, which is also the backfill). No new infra.
+2. **pdfjs-dist + @napi-rs/canvas for PDFs, sharp for raster.** Both ship musl binaries for `node:22-alpine`; pdfjs runs with eval, font faces and XFA off. Rendering runs in a worker thread with a 256 MB heap and a 10 s limit; originals over 25 MB are not rendered.
+3. **Beside the original.** `<storageKey>.thumb.webp` in the same bucket; columns `thumbnailKey`, `thumbnailStatus` (READY | FAILED | UNSUPPORTED | TOO_LARGE), `thumbnailAt`. Failed is final (no retry loop). Deleting or purging a receipt deletes its thumbnail.
+4. **Served like the original.** `GET /v1/receipts/{id}/download?variant=thumbnail` (inline, same scope and submitter rule); the list says `hasThumbnail`. Without one, images fall back to the original and PDFs to the tile.
+5. **Kill switch** `RECEIPT_THUMBNAILS` (default on).
+
+## ADR-463: Receipt facts for the library's filters (MUT-1335, epic MUT-1331), 2026-12-06
+Number: next after ADR-462; renumber at merge if another branch took it.
+1. **Two dates, kept apart** (Basel, 2026-12-06): *invoice date* = Filed: the linked expense's (or bill's) date; To review: the date read from it; else none. *Upload date* = `receivedOn`, any source. Each filters with its own range, together if wanted; under an invoice range, receipts with no invoice date are left out and `invoice=none` lists them.
+2. **Denormalised, one writer.** `invoiceOn`, `vendorName`, `totalMinor`, `currency` live on `ExpenseReceipt` and are recomputed by one pure function (`receiptFacts`) through `expenseReceipts.refreshFacts` in the same transaction as every write that changes them (read, file, move, expense/bill edit or delete). The read sweep self-heals rows older than their expense. Chosen over JSON + join queries because both store implementations (Prisma and memory) must filter, sort and page identically.
+3. **Sorting by amount is ordering only.** Mixed currencies are ordered by raw minor units; nothing is added across currencies (ADR-004).
+4. **Keyset cursors carry the sort**; a cursor from another sort is refused.
