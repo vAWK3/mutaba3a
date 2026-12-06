@@ -16,7 +16,7 @@ import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { decodeReceiptCursor, encodeReceiptCursor } from '../receipts/cursor.js';
-import type { ApprovedReceiptFields, ExpenseReceiptRecord, JsonObject, LedgerStore } from '../repositories/ports.js';
+import type { ApprovedReceiptFields, ExpenseReceiptRecord, FileReceiptResult, FileWithPairResult, JsonObject, LedgerStore } from '../repositories/ports.js';
 import {
   ApproveReceiptRequestSchema,
   ApproveReceiptResponseSchema,
@@ -42,8 +42,11 @@ import {
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
 import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeReceiptLibraryItem } from '../serializers.js';
 import { receiptVendorDefaults, withLiveSuggestedCategory } from '../vendors/receipt-defaults.js';
-import { booksCheckAccess } from '../books-check/access.js';
+import { booksCheckAccess, BOOKS_CHECK_NEXT_PLAN } from '../books-check/access.js';
+import { pairForApprove } from '../books-check/approve-pair.js';
+import { roleNotPermitted } from '../auth/firm-roles.js';
 import { receiptChecksOf } from './books-check.js';
+import { loadSubjects } from '../books-check/subjects.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
 import { PERSON, PERSON_OR_MALAFAT } from './security.js';
 
@@ -115,7 +118,22 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
     const access = await booksCheckAccess(store, organization, firmRole, c.get('now')());
     if (access === 'none') return null;
     const findings = await store.booksCheck.openFindingsForReceipts(organization.id, receiptIds);
-    return (id) => receiptChecksOf(findings, id, access);
+    // MUT-1219: the other side of every finding on the page, from one read per table.
+    const subjects = access === 'full' ? await loadSubjects(store, organization.id, findings, options.scanning !== false) : undefined;
+    return (id) => receiptChecksOf(findings, id, access, subjects);
+  }
+
+  /**
+   * MUT-1219 (AC10): approve's `fileWith`, allowed with the full books check only (403 PLAN_REQUIRED on counts, as the
+   * books check's own fixes; 422 NOT_IN_PAIR while BOOKS_CHECK is off, as there is no finding to name them).
+   */
+  async function pairOf(c: Context<AppEnv>, receiptId: string, fileWith: readonly string[]) {
+    const { organization, firmRole } = sessionAuth(c);
+    if (!options.booksCheck) throw new ApiError('VALIDATION_FAILED', 'These receipts are not one payment’s documents in the books check', { field: 'fileWith', reason: 'NOT_IN_PAIR' });
+    const access = await booksCheckAccess(store, organization, firmRole, c.get('now')());
+    if (access === 'none') throw roleNotPermitted('SUBMITTER', { action: 'books-check' });
+    if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Solo, Business or Firm', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
+    return pairForApprove({ store, organizationId: organization.id }, receiptId, fileWith);
   }
 
   function signUpload(receipt: ExpenseReceiptRecord, now: Date) {
@@ -371,19 +389,31 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       // MUT-307 (§5.1): a submitter's approved receipt becomes an expense waiting for approval where the firm requires it.
       const expense = { ...(await withResolvedVendor(store, organization.id, prepared, body.vendorDetails, now)), approval: await initialApprovalOf(store, organization, user.id) };
       const approved: ApprovedReceiptFields = { occurredOn: expense.occurredOn, amountMinor: expense.amountMinor.toString(), currency: expense.currency, vendor: expense.vendor, categoryId: expense.categoryId };
-      const result = await withCategoryForeignKey(() =>
-        store.expenseReceipts.fileAsExpense({ organizationId: organization.id, receiptId, userId: user.id, expense, approved, ...(body.suggested ? { suggested: body.suggested } : {}) }, now),
+      // MUT-1219 (AC10): the pair's other documents, checked against the books check's open finding before any write.
+      const pair = body.fileWith ? await pairOf(c, receiptId, body.fileWith) : null;
+      const filing = { organizationId: organization.id, receiptId, userId: user.id, expense, approved, ...(body.suggested ? { suggested: body.suggested } : {}) };
+      const result = await withCategoryForeignKey<FileReceiptResult | FileWithPairResult>(() =>
+        pair && body.fileWith ? store.expenseReceipts.fileAsExpenseWithPair({ ...filing, fileWith: { receiptIds: body.fileWith, findingId: pair.id, maxReceipts: MAX_RECEIPTS_PER_EXPENSE } }, now) : store.expenseReceipts.fileAsExpense(filing, now),
       );
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such receipt');
       if (result.kind === 'already_filed') throw await alreadyFiled(organization.id, receiptId);
       if (result.kind === 'not_ready') throw validationError('ATTACHMENT_NOT_READY', 'The upload has not been completed');
+      if (result.kind === 'pair_refused' && result.reason === 'too_many_receipts') throw tooManyReceipts();
+      if (result.kind === 'pair_refused' || result.kind === 'finding_stale') {
+        // The other document moved since the check (filed, deleted) or the finding was applied meanwhile: never forced.
+        if (pair) await store.booksCheck.setFindingStatus(pair.id, 'OPEN', 'STALE');
+        throw new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again');
+      }
+      const filedWith = 'others' in result ? result.others : [];
       await touchExpenseVendor(store, result.expense, now, learnedFromNew(result.expense));
       // The same row POST /v1/expenses writes, same keys, so anything counting expense.created counts these; receiptId marks where it came from.
       await audit(c, 'expense.created', 'expense', result.expense.id, { currency: result.expense.currency, occurredOn: result.expense.occurredOn, receiptId: result.receipt.id, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
       await audit(c, 'expense_receipt.filed', 'expense_receipt', result.receipt.id, { expenseId: result.expense.id, mode: 'new' });
+      for (const other of filedWith) await audit(c, 'expense_receipt.filed', 'expense_receipt', other.id, { expenseId: result.expense.id, mode: 'pair' });
+      if (pair) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'books_check.applied', entityType: 'books_check', entityId: pair.id, metadata: { rule: pair.rule, action: pair.action, confidence: pair.confidence, via: 'approve' }, requestId: c.get('requestId') });
       // MUT-1142: true once per account, on the first approved receipt that came by email.
       const firstEmailApproval = result.receipt.source === 'EMAIL' ? await store.receiptEmailSenders.markFirstEmailApproved(user.id, now) : false;
-      return c.json({ expense: serializeExpense(result.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(result.receipt), firstEmailApproval }, 201);
+      return c.json({ expense: serializeExpense(result.expense, expenseContextOf(organization)), receipt: serializeExpenseReceipt(result.receipt), firstEmailApproval, ...(pair ? { filedWith: filedWith.map(serializeExpenseReceipt) } : {}) }, 201);
     },
   );
 

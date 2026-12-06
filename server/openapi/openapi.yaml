@@ -9050,6 +9050,8 @@ components:
           items:
             $ref: "#/components/schemas/BooksCheckFinding"
           description: Open findings, by rule; only with full access.
+        subjects:
+          $ref: "#/components/schemas/BooksCheckSubjects"
       required:
         - access
         - nextPlan
@@ -9163,7 +9165,139 @@ components:
         - expenseId
         - score
         - amountMatch
-      description: An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT.
+      description: An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.311.0-mut1306).
+    BooksCheckSubjects:
+      type: object
+      properties:
+        receipts:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/BooksCheckReceiptSubject"
+        expenses:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/BooksCheckExpenseSubject"
+      required:
+        - receipts
+        - expenses
+      description: "MUT-1219: every receipt and expense the open findings name (candidates too), once each; with full access once a run is done. Since 1.310.0-mut1219."
+    BooksCheckReceiptSubject:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        vendorName:
+          type: string
+          nullable: true
+        totalMinor:
+          type: string
+          nullable: true
+          pattern: ^\d{1,18}$
+          description: Minor units, digits only.
+        currency:
+          type: string
+          nullable: true
+        date:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        time:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+        documentNumber:
+          type: string
+          nullable: true
+        filingStatus:
+          $ref: "#/components/schemas/ReceiptFilingStatus"
+        expenseId:
+          type: string
+          nullable: true
+          format: uuid
+        kind:
+          type: string
+          nullable: true
+          enum:
+            - invoice
+            - receipt
+            - null
+          description: What its file name or printed number calls it; null when neither says.
+        mimeType:
+          $ref: "#/components/schemas/AttachmentMimeType"
+        hasPreview:
+          type: boolean
+          description: The file can be shown now (uploaded, scanned clean).
+      required:
+        - id
+        - vendorName
+        - totalMinor
+        - currency
+        - date
+        - time
+        - documentNumber
+        - filingStatus
+        - expenseId
+        - kind
+        - mimeType
+        - hasPreview
+    ReceiptFilingStatus:
+      type: string
+      enum:
+        - TO_REVIEW
+        - FILED
+      description: "MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense."
+    AttachmentMimeType:
+      type: string
+      enum:
+        - application/pdf
+        - image/jpeg
+        - image/png
+    BooksCheckExpenseSubject:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        vendorName:
+          type: string
+          nullable: true
+        amountMinor:
+          type: string
+          pattern: ^\d{1,18}$
+          description: Minor units, digits only.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        occurredOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        occurredTime:
+          type: string
+          nullable: true
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          example: 14:32
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        hasReceipt:
+          type: boolean
+        postedByBill:
+          type: boolean
+          description: "MUT-308: a bill payment posted it; nothing files onto or changes it here."
+      required:
+        - id
+        - vendorName
+        - amountMinor
+        - currency
+        - occurredOn
+        - occurredTime
+        - categoryId
+        - hasReceipt
+        - postedByBill
     BooksCheckMonthCounts:
       type: object
       properties:
@@ -9236,6 +9370,14 @@ components:
         - receipts
         - expenses
       description: The receipts and expenses the fix changed, to refresh.
+    BooksCheckApplyRequest:
+      type: object
+      properties:
+        expenseId:
+          type: string
+          format: uuid
+          description: "MUT-1219: one of the finding’s candidates (SUGGESTED R5)."
+      additionalProperties: false
     BooksCheckDismissed:
       type: object
       properties:
@@ -12080,12 +12222,6 @@ components:
         - INVOICE
         - RECEIPT
         - OTHER
-    AttachmentMimeType:
-      type: string
-      enum:
-        - application/pdf
-        - image/jpeg
-        - image/png
     AttachmentStatus:
       type: string
       enum:
@@ -12324,12 +12460,6 @@ components:
         - uploadBatchId
         - source
         - reading
-    ReceiptFilingStatus:
-      type: string
-      enum:
-        - TO_REVIEW
-        - FILED
-      description: "MUT-255: TO_REVIEW waits in the receipts library; FILED is on an expense."
     ReceiptSuggestion:
       type: object
       nullable: true
@@ -20134,6 +20264,27 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BooksCheckCandidate"
+        receiptIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: "MUT-1219: every receipt the finding names, this one included. Full access only. Since 1.310.0-mut1219."
+        role:
+          type: string
+          nullable: true
+          enum:
+            - copy
+            - original
+            - invoice
+            - receipt
+            - document
+            - null
+          description: "MUT-1219: this receipt's place in the finding: R1 `original` (the kept file) or `copy`; R2 `invoice`, `receipt` or `document`; null for the other rules. Full access only. Since 1.310.0-mut1219."
+        subjects:
+          allOf:
+            - $ref: "#/components/schemas/BooksCheckSubjects"
+            - description: "MUT-1219: the other side: the candidates, the expenses and the other receipts of the finding (never this receipt). Full access only. Since 1.310.0-mut1219."
       required:
         - rule
       description: "MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only."
@@ -20230,6 +20381,11 @@ components:
         firstEmailApproval:
           type: boolean
           description: "MUT-1142: true exactly once per account: on the first approved receipt that came by email. False on every other approval. A replay with the same Idempotency-Key answers the same value. Since 1.268.0-mut1141."
+        filedWith:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpenseReceipt"
+          description: "MUT-1219: with `fileWith`, the other documents, now filed on the new expense. Since 1.310.0-mut1219."
       required:
         - expense
         - receipt
@@ -20307,6 +20463,14 @@ components:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
             - description: What the reader suggested, when it read at review time; fills only the fields the stored suggestion lacks (since 1.84.0-mut441, MUT-441 R7)
+        fileWith:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 9
+          description: "MUT-1219: the other documents of this receipt's payment, as an OPEN books-check R2 finding names them with no expense to file onto (`actionArgs.expenseId` null): every one of them, filed onto the new expense in the same transaction, and the finding APPLIED (its Undo unfiles them; the approve stays). 422 VALIDATION_FAILED (reason NOT_IN_PAIR) for receipts no such finding names together with this one; 409 BOOKS_CHECK_STALE when they changed since the check; 403 PLAN_REQUIRED without the full books check. Since 1.310.0-mut1219."
       required:
         - occurredOn
         - amount
@@ -36768,7 +36932,7 @@ paths:
       tags:
         - Books check
       summary: Apply one finding’s fix (MUT-1094)
-      description: Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). Since 1.288.0-mut1094.
+      description: "Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. Since 1.288.0-mut1094."
       security:
         - session: []
         - deviceSession: []
@@ -36788,6 +36952,12 @@ paths:
           description: Client-generated key, unique per operation attempt (plan §14.2).
           name: idempotency-key
           in: header
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BooksCheckApplyRequest"
       responses:
         "200":
           description: Done
