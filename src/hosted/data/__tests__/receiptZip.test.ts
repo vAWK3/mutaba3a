@@ -60,7 +60,7 @@ describe('useReceiptsZip', () => {
     await act(() => result.current.download({ ids: ['a'] }, 1));
     expect(result.current.phase).toBe('size');
     expect(mocks.submit).not.toHaveBeenCalled();
-    expect(mocks.track).toHaveBeenCalledWith('receipts_zip_refused', { reason: 'size' });
+    expect(mocks.track).toHaveBeenCalledWith('receipts_zip_refused', { reason: 'too_large' });
     rerender({ sig: 'two' });
     expect(result.current.phase).toBe('idle');
   });
@@ -70,7 +70,7 @@ describe('useReceiptsZip', () => {
     const { result } = renderHook(() => useReceiptsZip('p1', 'sig'));
     await act(() => result.current.download({ ids: ['a'] }, 1));
     expect(result.current.phase).toBe('failed');
-    expect(mocks.track).toHaveBeenCalledWith('receipts_zip_refused', { reason: 'error' });
+    expect(mocks.track).toHaveBeenCalledWith('receipts_zip_refused', { reason: 'other' });
     sessionStorage.setItem('mtb3a.receipts.zip.last', JSON.stringify({ ids: ['a'] }));
     await act(() => result.current.retry());
     expect(mocks.submit).toHaveBeenCalledWith('T3');

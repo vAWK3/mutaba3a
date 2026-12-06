@@ -48,12 +48,25 @@ export function hasDateFilter(search: ReceiptsPageSearch): boolean {
 
 export const hasAnyFilter = (search: ReceiptsPageSearch): boolean => hasDateFilter(search) || Boolean(search.sort);
 
-/** The `receipts_filtered` property: which filters are on, never their values. */
-export function filterKinds(search: ReceiptsPageSearch): string[] {
-  return [search.inv === 'none' ? 'inv_none' : search.inv || search.invFrom || search.invTo ? 'inv' : null, search.added || search.addedFrom || search.addedTo ? 'added' : null, search.sort ? 'sort' : null].filter(
-    (k): k is string => k !== null,
-  );
+/** The `receipts_filtered` properties (contract 2.43.0): which filters are on and the sort, never a date or any value. */
+export interface ReceiptsFilteredProps {
+  invoice_date: boolean;
+  no_invoice_date: boolean;
+  added_date: boolean;
+  sort: 'none' | ReceiptSort;
 }
+
+export function filterProps(search: ReceiptsPageSearch): ReceiptsFilteredProps {
+  return {
+    invoice_date: search.inv !== 'none' && Boolean(search.inv || search.invFrom || search.invTo),
+    no_invoice_date: search.inv === 'none',
+    added_date: Boolean(search.added || search.addedFrom || search.addedTo),
+    sort: search.sort ?? 'none',
+  };
+}
+
+/** Whether anything is filtered or sorted (nothing to report otherwise). */
+export const anyFilterProps = (props: ReceiptsFilteredProps): boolean => props.invoice_date || props.no_invoice_date || props.added_date || props.sort !== 'none';
 
 const FILTER_KEYS = ['inv', 'invFrom', 'invTo', 'added', 'addedFrom', 'addedTo', 'sort'] as const;
 const INVOICE_KEYS = ['inv', 'invFrom', 'invTo'] as const;

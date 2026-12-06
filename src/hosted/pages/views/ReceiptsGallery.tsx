@@ -13,7 +13,7 @@ import { ReceiptSelectionBar } from '../../components/ReceiptSelectionBar';
 import { useReceiptSelection } from '../../data/receiptSelection';
 import { overCount, useReceiptsZip, zipFilterOf } from '../../data/receiptZip';
 import { trackReceipts } from '../../analytics/portalAnalytics';
-import { filterKinds, hasAnyFilter, hasDateFilter, receiptListFilters, WIDE_QUERY, withoutFilters } from '../../data/receiptFilters';
+import { anyFilterProps, filterProps, hasAnyFilter, hasDateFilter, receiptListFilters, WIDE_QUERY, withoutFilters, type ReceiptsFilteredProps } from '../../data/receiptFilters';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { todayInZone } from '../../format/dates';
 import type { VatRhythm } from '../../lib/receiptDatePresets';
@@ -90,13 +90,15 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const list = useReceiptsPage(profile.id, status, filters);
   const rows = list.data?.items;
   const wide = useMediaQuery(WIDE_QUERY);
-  const kinds = filterKinds(search).join(',');
+  const filteredProps = filterProps(search);
+  const filteredKey = JSON.stringify(filteredProps);
   // MUT-1334 AC9: which filters are on (never their values), once the person stops changing them.
   useEffect(() => {
-    if (!kinds) return;
-    const timer = window.setTimeout(() => trackReceipts('receipts_filtered', { filters: kinds }), FILTER_EVENT_DEBOUNCE_MS);
+    const props = JSON.parse(filteredKey) as ReceiptsFilteredProps;
+    if (!anyFilterProps(props)) return;
+    const timer = window.setTimeout(() => trackReceipts('receipts_filtered', props), FILTER_EVENT_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [kinds]);
+  }, [filteredKey]);
 
   // MUT-1333: the selection belongs to this result (tab, filters, sort); anything else starts it over. What is picked is
   // only what is still in the list, so a receipt refiled or deleted (MUT-1327/1328) drops out by itself.

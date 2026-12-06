@@ -110,6 +110,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.41.0': '2ad285cb5132adbc212bfd1e13f658e70f9ba0a332c9f34f50d54a58511c32fa',
   // MUT-1297 (epic MUT-1294): invoice_copies_address_copied (place: row | drawer) and invoice_copies_switched (on).
   '2.42.0': 'a1e56c3491f9eb047c8838f6e291694b540fb03a438f699d0170cde4c6866751',
+  // MUT-1332/1333/1334 (epic MUT-1331): the Receipts page: receipt_preview_opened, receipts_filtered, receipts_selected_downloaded, receipts_zip_refused.
+  '2.43.0': '8cd449505553e05446a7cefa0781c9452b0b5d2c202a9142b278e10db5db4675',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -378,6 +380,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       daily_checkin_opened: ['portal', 'ios', 'android'],
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal'],
+      receipt_preview_opened: ['portal'],
+      receipts_filtered: ['portal'],
+      receipts_selected_downloaded: ['portal'],
+      receipts_zip_refused: ['portal'],
       reminder_opened: ['ios', 'android'],
       reminder_settings_changed: ['portal', 'ios', 'android'],
       reporting_rhythm_set: ['portal', 'ios', 'android'],

@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Analytics contract 2.43.0 covers the Receipts page events (MUT-1340, epic MUT-1331), portal
+**Why:** `receipts_filtered`, `receipts_selected_downloaded` and `receipts_zip_refused` were sent without contract entries, `receipts_filtered` carried a free csv string, and 2.43.0 had no pinned hash (the taxonomy test failed on main).
+- `docs/analytics/events.json` 2.43.0 adds the three events (portal only); `receipts_filtered` is booleans per filter (`invoice_date`, `no_invoice_date`, `added_date`) plus `sort` (none | invoice_desc | invoice_asc); `receipts_zip_refused.reason` is `too_many | too_large | other`. Hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`.
+- Code: `data/receiptFilters.ts` (`filterProps` replaces `filterKinds`), `ReceiptsGallery.tsx`, `data/receiptZip.ts`, `trackReceipts`. Portal-only events: the Flutter app sends none of them.
+
 ## 2026-12-06 — Receipts page: select receipts, or all matching, and download one zip (MUT-1333, epic MUT-1331, ADR-465 addendum), portal
 **Why:** hand over "the receipts of Sep–Oct" in one go. Basel's cut: selection and a floating Download zip bar at every width.
 - Checkbox column on the wide list (Shift-click range, Cmd/Ctrl-click, Space and Shift+Space), a Select button on the grid below 1024 px (a tap then picks instead of opening), header checkbox for the loaded rows, then "Select all N" for every match; the floating bar ("N selected · Clear · Download zip", rises from the bottom, reduced motion = opacity); Esc, Clear and any tab, filter or sort change clear it; a receipt refiled or deleted drops out. With a date filter and nothing selected the count line carries "Download these N".

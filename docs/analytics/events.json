@@ -805,6 +805,31 @@
         "has_thumb": { "type": "boolean", "description": "Its card showed a server-made thumbnail." }
       }
     },
+    "receipts_filtered": {
+      "emitters": ["portal"],
+      "description": "MUT-1334 (epic MUT-1331, contract 2.43.0): the Receipts page's filters or sort changed, sent once the person stops changing them. Which filters are on, never a date.",
+      "properties": {
+        "invoice_date": { "type": "boolean", "description": "An Invoice date filter is on." },
+        "no_invoice_date": { "type": "boolean", "description": "The No date yet filter is on." },
+        "added_date": { "type": "boolean", "description": "An Added date filter is on." },
+        "sort": { "type": "enum", "values": ["none", "invoice_desc", "invoice_asc"], "description": "The sort; none is the default order." }
+      }
+    },
+    "receipts_selected_downloaded": {
+      "emitters": ["portal"],
+      "description": "MUT-1333 (epic MUT-1331, contract 2.43.0): a zip of receipts was requested and the server minted it. Never the receipts, their names or the file.",
+      "properties": {
+        "count": { "type": "integer", "description": "How many receipts the zip holds." },
+        "mode": { "type": "enum", "values": ["ids", "filter"], "description": "ids: the receipts the person picked; filter: all matching the filters." }
+      }
+    },
+    "receipts_zip_refused": {
+      "emitters": ["portal"],
+      "description": "MUT-1333 (contract 2.43.0): the server refused to mint the zip. Never the selection or the server's counts.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["too_many", "too_large", "other"], "description": "too_many: past the file cap; too_large: past the size cap; other: any other failure." }
+      }
+    },
     "books_check_run": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1060 (epic MUT-1055): the person asked for a books check (the server answered 201 or 202). Runs after a batch are the server's and send nothing.",
