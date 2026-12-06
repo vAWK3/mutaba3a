@@ -61,6 +61,7 @@ features:
     paths:
       - src/hosted/pages/views/ReceiptReview.tsx
       - src/hosted/components/EmailSourceMark.tsx
+      - src/hosted/lib/approvalFacts.ts
     steps:
       - Open a To-review receipt that came by email
       - Hover the email icon beside the From line
