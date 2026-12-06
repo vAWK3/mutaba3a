@@ -38,8 +38,8 @@ test('A batch is checked: the banner opens the report; Fix all, a one-tap fix an
   });
 
   await step('The counts, the group with the possible match first, and Fix all', async () => {
-    await expect(page.getByText('2 exact')).toBeVisible();
-    await expect(page.getByText('2 need you')).toBeVisible();
+    await expect(page.getByText('2 exact', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 need you', { exact: true })).toBeVisible();
     const group = page.getByRole('region', { name: /Receipts for recorded expenses/ });
     await expect(group.getByRole('button').first()).toHaveAttribute('data-confidence', 'SUGGESTED');
     await expect(page.getByRole('button', { name: 'Fix 2 exact' })).toBeEnabled();
@@ -127,9 +127,9 @@ test('First run, then nothing to fix', { tag: '@portal.books-check.empty' }, asy
     await api.open(page, `${BASE}/check`);
     await expect(page.getByRole('button', { name: 'Check now' })).toBeVisible();
   });
-  await step('Check now: Nothing to fix, with the time and Check again', async () => {
+  await step('Check now: the check finds nothing, with its time and Check again', async () => {
     await page.getByRole('button', { name: 'Check now' }).click();
-    await expect(page.getByText('Nothing to fix')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nothing to fix' })).toBeVisible();
     await expect(page.getByText(/Checked .+ · \d{2}:\d{2}/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
   });
