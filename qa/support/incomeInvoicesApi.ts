@@ -46,7 +46,13 @@ export interface InvoicesOptions {
   readFails?: boolean;
   /** MUT-1296: the profile issues its invoices in another system (Income opens on Invoices, Home leads with them). */
   issuesElsewhere?: boolean;
+  /** MUT-1297: the copies address (`invoice_copies` in /v1/me and /v1/invoice-copies); `emailed` adds two emailed copies. */
+  copies?: 'on' | 'emailed';
 }
+
+export const COPIES_ADDRESS = 'inv-7k2m9q4xwd3p@mtb3a.cloud';
+export const COPIES_NEW_ADDRESS = 'inv-a2b3c4d5e6f7@mtb3a.cloud';
+const EMAILED = 'm0000000-0000-4000-8000-000000003390';
 
 const fields = (over: Partial<Fields> = {}): Fields => ({
   number: '3381', documentDate: '2026-12-03', dueDate: '2027-01-02', currency: 'ILS', netMinor: '100000', vatMinor: '18000', grossMinor: '118000',
@@ -90,7 +96,17 @@ export class IncomeInvoicesApi {
   constructor(readonly options: InvoicesOptions = {}) {
     const seed = options.seed ?? 'sample';
     this.items = seed === 'sample' ? sample() : seed === 'registered' ? [item('r0000000-0000-4000-8000-000000004001', { status: 'APPROVED', suggestion: null, outcome: { action: 'add', receivableId: RCV, customerId: CLIENT.id }, approvedAt: STAMP }, { number: '4001' })] : [];
+    if (options.copies === 'emailed') {
+      this.items.unshift(item(EMAILED, { source: 'email' }, { number: '3390', billedToName: 'Nujoum Trading' }));
+      this.copyEmails = [
+        { id: 'e1000000-0000-4000-8000-000000000001', receivedAt: '2026-12-06T08:40:00.000Z', subject: 'Invoice 3390', outcome: 'to_review', items: [{ id: EMAILED, status: 'TO_REVIEW', number: '3390', client: 'Nujoum Trading', duplicateOf: null }], notAdded: 0, heldUntil: null },
+        { id: 'e1000000-0000-4000-8000-000000000002', receivedAt: '2026-12-06T08:10:00.000Z', subject: null, outcome: 'not_accepted', items: [], notAdded: 0, heldUntil: null },
+      ];
+    }
   }
+
+  private copies = { address: COPIES_ADDRESS, enabled: true };
+  private copyEmails: unknown[] = [];
 
   calls(method: string, pattern: RegExp): Logged[] {
     return this.log.filter((c) => c.method === method && pattern.test(c.path));
@@ -108,7 +124,7 @@ export class IncomeInvoicesApi {
       path,
       handle: (route, request, url) => this.handle(route, request, url, () => {
         const me = meBody(profiles, language);
-        me.user.features = this.options.off ? [] : ['invoice_inbox'];
+        me.user.features = this.options.off ? [] : this.options.copies ? ['invoice_inbox', 'invoice_copies'] : ['invoice_inbox'];
         return me;
       }),
     });
@@ -176,6 +192,7 @@ export class IncomeInvoicesApi {
     if (key === `GET /v1/receivables/${RCV}`) {
       return json({ id: RCV, customerId: CLIENT.id, projectId: null, agreementId: null, origin: 'ADJUSTMENT', originId: null, currency: 'ILS', net: '1000.00', vat: '180.00', gross: '1180.00', paid: '0.00', credited: '0.00', outstanding: '1180.00', vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1800, dueDate: '2027-01-02', postingDate: '2026-12-03', postedAt: STAMP, status: 'OPEN', version: 1 });
     }
+    if (path.startsWith('/v1/invoice-copies')) return this.copiesAnswer(key);
     if (!path.startsWith('/v1/income-invoices')) return null;
     if (this.options.off) return error(404, 'NOT_FOUND');
 
@@ -237,6 +254,24 @@ export class IncomeInvoicesApi {
       return json({ invoice: it, receiptId: 'f0000000-0000-4000-8000-000000000001' });
     }
     return null;
+  }
+
+  /** MUT-1297: the address, on or off, replace, and Recent emails. */
+  private copiesAnswer(key: string) {
+    if (!this.options.copies) return error(404, 'NOT_FOUND');
+    const view = () => json({ ...this.copies, lastReceivedAt: this.copyEmails.length > 0 ? '2026-12-06T08:40:00.000Z' : null });
+    if (key === 'GET /v1/invoice-copies') return view();
+    if (key === 'GET /v1/invoice-copies/emails') return json({ emails: this.copyEmails });
+    const last = this.log.at(-1);
+    if (key === 'PUT /v1/invoice-copies/enabled') {
+      this.copies.enabled = Boolean(last?.body?.enabled);
+      return view();
+    }
+    if (key === 'POST /v1/invoice-copies/replace') {
+      this.copies = { address: COPIES_NEW_ADDRESS, enabled: true };
+      return view();
+    }
+    return error(404, 'NOT_FOUND');
   }
 
   private approve(body: Record<string, unknown> | null) {

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'r
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
+import { EmailSourceMark } from '../EmailSourceMark';
 import { useTp } from '../../../lib/i18n/plural';
 import type { IncomeInvoice, IncomeInvoiceDailyGroup } from '../../api/client';
 import { approveItemOf, approveSummary, asOf, actionOptionsOf, buildApproveBatches, checkedByDefault, dailyTotalOf, filterCounts, INBOX_FILTERS, outcomeKeyOf, rowsInFilter, rowsOf, type ApproveUnit, type FilterContext, type InboxAs, type InboxChoice, type InboxFilter, type InboxRow } from '../../data/invoiceInbox';
@@ -146,7 +147,8 @@ export function InvoiceSheet({ profileId, view, items, dailyGroups, filter, onFi
     const stateOf = (item: IncomeInvoice): string | null => {
       if (item.scanStatus === 'PENDING') return t('hosted.invoices.state.checking');
       if (item.reading === 'pending' || item.reading === null) return t('hosted.invoices.state.reading');
-      if (item.reading === 'failed') return t('hosted.invoices.state.failed');
+      // MUT-1297: an emailed copy with no attachment is its body, never read.
+      if (item.reading === 'failed') return t(item.readFailReason === 'no_attachment' ? 'hosted.invoices.state.noAttachment' : 'hosted.invoices.state.failed');
       return null;
     };
     const asLabel = (as: InboxAs | null) => (as ? t(`hosted.invoices.as.${as}`) : MISSING);
@@ -199,6 +201,7 @@ export function InvoiceSheet({ profileId, view, items, dailyGroups, filter, onFi
               <InvoicePreviewTrigger profileId={profileId} item={item} onOpen={() => onOpen(item.id)}>
                 <span className="hp-invoice-doc-type">{docTypeLabel(item)}</span> <bdi dir="ltr">{item.fields.number ?? item.filename}</bdi>
               </InvoicePreviewTrigger>
+              {item.source === 'email' && <EmailSourceMark label={t('hosted.emailIn.fromEmail')} />}
               {editable && !reading(row) && (
                 <InvoiceCell profileId={profileId} item={item} field="number" label={t('hosted.invoices.cell.edit', { field: t('hosted.invoices.review.number'), name: nameOf(row, dayTitle) })} compact />
               )}

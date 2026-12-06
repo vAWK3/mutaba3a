@@ -73,3 +73,17 @@
 @media (max-width: 760px) {
   .hp-invoice-keys, .hp-invoice-cell-compact { display: none; }
 }
+
+/* MUT-1297: the copies address, one row above the drop strip (design B); its drawer reuses the email-in rows. */
+.hp-invoice-copies { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-end: var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.hp-invoice-copies-open { display: inline-flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: 44px; min-inline-size: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--text-label); text-align: start; cursor: pointer; border-radius: var(--radius-md); }
+.hp-invoice-copies-open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-invoice-copies-label { color: var(--text-secondary); font-weight: var(--weight-medium); }
+.hp-invoice-copies-address { min-inline-size: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.hp-invoice-copies-off .hp-invoice-copies-label { color: var(--muted); }
+.hp-invoice-copies-email { inline-size: 100%; font: inherit; color: var(--text); text-align: start; cursor: pointer; }
+.hp-invoice-copies-email:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-invoice-copies-chip-ok { background: var(--m-mint); color: var(--m-mint-ink); }
+.hp-invoice-copies-chip-error { background: var(--m-rose); color: var(--m-rose-ink); }
+.hp-invoice-copies-chip-warn { background: var(--m-butter); color: var(--m-butter-ink); }
+.hp-invoice-copies-chip-neutral { background: var(--surface-2); color: var(--text-secondary); }

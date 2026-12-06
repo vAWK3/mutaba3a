@@ -6427,7 +6427,8 @@
         "reading": "בקריאה…",
         "failed": "הקריאה נכשלה",
         "checking": "בודק את הקובץ…",
-        "notApproved": "לא אושרה"
+        "notApproved": "לא אושרה",
+        "noAttachment": "בהודעה לא היה קובץ מצורף"
       },
       "daily": {
         "title": "סיכום {date}",
@@ -6587,6 +6588,32 @@
           "two": "{count} חשבוניות לבדיקה"
         }
       }
+    },
+    "invoiceCopies": {
+      "title": "כתובת להעתקים",
+      "off": "כתובת להעתקים · כבויה",
+      "switch": "פעילה",
+      "replace": "החלפת כתובת",
+      "replaceConfirm": "הכתובת הנוכחית תפסיק לקבל דואר.",
+      "replaceGo": "החלפה",
+      "cancel": "ביטול",
+      "replaceLimited": "הכתובת הוחלפה פעמים רבות מדי היום. נסו מאוחר יותר.",
+      "failed": "לא ניתן לשמור. נסו שוב.",
+      "recent": "הודעות אחרונות",
+      "empty": "אין הודעות עדיין",
+      "loadFailed": "לא ניתן לטעון את ההודעות",
+      "more": "+{n}",
+      "notAddedCount": "{n} לא נוספו",
+      "outcome": {
+        "reading": "בקריאה…",
+        "to_review": "לבדיקה",
+        "duplicate": "כפולה",
+        "no_attachment": "ללא קובץ מצורף",
+        "held": "ממתינה עד {date}",
+        "not_added": "לא נוספה",
+        "not_accepted": "לא התקבלה"
+      },
+      "item": "חשבונית {number}"
     }
   }
 }

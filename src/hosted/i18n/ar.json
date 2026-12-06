@@ -6795,7 +6795,8 @@
         "reading": "جارٍ القراءة…",
         "failed": "تعذّرت القراءة",
         "checking": "جارٍ فحص الملف…",
-        "notApproved": "لم تُعتمد"
+        "notApproved": "لم تُعتمد",
+        "noAttachment": "لا مرفق في الرسالة"
       },
       "daily": {
         "title": "إجمالي {date}",
@@ -6964,6 +6965,32 @@
           "other": "{count} فاتورة للمراجعة"
         }
       }
+    },
+    "invoiceCopies": {
+      "title": "عنوان النسخ",
+      "off": "عنوان النسخ · متوقف",
+      "switch": "مفعَّل",
+      "replace": "استبدال العنوان",
+      "replaceConfirm": "يتوقف العنوان الحالي عن استقبال الرسائل.",
+      "replaceGo": "استبدال",
+      "cancel": "إلغاء",
+      "replaceLimited": "استُبدل العنوان مرات كثيرة اليوم. حاول لاحقاً.",
+      "failed": "تعذّر الحفظ. حاول مجدداً.",
+      "recent": "آخر الرسائل",
+      "empty": "لا رسائل بعد",
+      "loadFailed": "تعذّر تحميل الرسائل",
+      "more": "+{n}",
+      "notAddedCount": "{n} لم تُضف",
+      "outcome": {
+        "reading": "تُقرأ…",
+        "to_review": "للمراجعة",
+        "duplicate": "مكرّرة",
+        "no_attachment": "بلا مرفق",
+        "held": "تنتظر حتى {date}",
+        "not_added": "لم تُضف",
+        "not_accepted": "لم تُقبل"
+      },
+      "item": "فاتورة {number}"
     }
   }
 }

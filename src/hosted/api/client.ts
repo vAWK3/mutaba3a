@@ -270,6 +270,11 @@ export type IncomeInvoiceSuggestion = NonNullable<Schemas['IncomeInvoiceSuggesti
 export type IncomeInvoiceDailyGroup = Schemas['IncomeInvoiceDailyGroup'];
 export type IncomeInvoicePage = Schemas['IncomeInvoicePage'];
 export type IncomeInvoiceCounts = Schemas['IncomeInvoiceCounts'];
+/** MUT-1297 (ADR-458): the profile's address for invoice copies and what its recent emails became. */
+export type InvoiceCopies = Schemas['InvoiceCopies'];
+export type InvoiceCopyEmail = Schemas['InvoiceCopyEmail'];
+export type InvoiceCopyEmails = Schemas['InvoiceCopyEmails'];
+export type InvoiceCopyOutcome = InvoiceCopyEmail['outcome'];
 export type IncomeInvoiceListStatus = NonNullable<Query<'/v1/income-invoices'>['status']>;
 export type UpdateIncomeInvoiceRequest = Schemas['UpdateIncomeInvoiceRequest'];
 export type StartIncomeInvoiceUploadsRequest = Schemas['StartIncomeInvoiceUploadsRequest'];
@@ -1420,6 +1425,11 @@ export const api = {
     request<IncomeInvoice>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/discard`, { profileId, idempotencyKey }),
   moveIncomeInvoiceToReceipts: (profileId: string, id: string, idempotencyKey: string) =>
     request<MoveIncomeInvoiceToReceiptsResponse>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/move-to-receipts`, { profileId, idempotencyKey }),
+  // MUT-1297: the copies address (hosted only, behind INVOICE_COPIES; a 404 or 403 is how the portal learns it isn't here).
+  invoiceCopies: (profileId: string) => request<InvoiceCopies>('GET', '/v1/invoice-copies', { profileId }),
+  setInvoiceCopiesEnabled: (profileId: string, enabled: boolean) => request<InvoiceCopies>('PUT', '/v1/invoice-copies/enabled', { profileId, body: { enabled } }),
+  replaceInvoiceCopiesAddress: (profileId: string, idempotencyKey: string) => request<InvoiceCopies>('POST', '/v1/invoice-copies/replace', { profileId, idempotencyKey }),
+  invoiceCopyEmails: (profileId: string) => request<InvoiceCopyEmails>('GET', '/v1/invoice-copies/emails', { profileId }),
 
   // Bank statements (MUT-793 over MUT-791/792/1135): a 404 on the list is the server with BANK_STATEMENTS off, which is how the portal learns it is off.
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),

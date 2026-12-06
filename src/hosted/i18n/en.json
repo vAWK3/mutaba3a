@@ -6303,7 +6303,8 @@
         "reading": "Reading…",
         "failed": "Couldn't read",
         "checking": "Checking the file…",
-        "notApproved": "Not approved"
+        "notApproved": "Not approved",
+        "noAttachment": "The email had no attachment"
       },
       "daily": {
         "title": "{date} total",
@@ -6460,6 +6461,32 @@
           "other": "{count} invoices to review"
         }
       }
+    },
+    "invoiceCopies": {
+      "title": "Copies address",
+      "off": "Copies address · Off",
+      "switch": "On",
+      "replace": "Replace address",
+      "replaceConfirm": "The current address stops accepting mail.",
+      "replaceGo": "Replace",
+      "cancel": "Cancel",
+      "replaceLimited": "Replaced too many times today. Try later.",
+      "failed": "Couldn't save. Try again.",
+      "recent": "Recent emails",
+      "empty": "No emails yet",
+      "loadFailed": "Couldn't load the emails",
+      "more": "+{n}",
+      "notAddedCount": "{n} not added",
+      "outcome": {
+        "reading": "Reading…",
+        "to_review": "To review",
+        "duplicate": "Duplicate",
+        "no_attachment": "No attachment",
+        "held": "Waiting until {date}",
+        "not_added": "Not added",
+        "not_accepted": "Not accepted"
+      },
+      "item": "Invoice {number}"
     }
   }
 }

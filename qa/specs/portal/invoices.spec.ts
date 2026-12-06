@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { CLIENT_NAME, INVOICES, IncomeInvoicesApi, PROFILE } from '../../support/incomeInvoicesApi';
+import { CLIENT_NAME, COPIES_ADDRESS, COPIES_NEW_ADDRESS, INVOICES, IncomeInvoicesApi, PROFILE } from '../../support/incomeInvoicesApi';
 
 /**
  * Income › Invoices (MUT-509, epic MUT-1294): drop invoices issued elsewhere, review them in the sheet or beside the
@@ -299,5 +299,97 @@ test('While the business issues its invoices elsewhere, Home shows Invoices to r
     await expect(tabs.first()).toHaveText(/^Invoices · \d+$/);
     await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
     await expect(tabs.nth(1)).toHaveText('Owed');
+  });
+});
+
+// ---- MUT-1297: invoice copies by email --------------------------------------------------------------------------------
+
+const copiesRow = (page: Page) => page.getByRole('region', { name: 'Copies address' });
+const copiesDrawer = (page: Page) => page.getByRole('dialog', { name: 'Copies address' });
+
+test('The copies address sits at the top of Income › Invoices; Copy puts it on the clipboard; off reads Off', { tag: '@portal.invoices.copies-row' }, async ({ page, context, step }) => {
+  const api = new IncomeInvoicesApi({ copies: 'on' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+
+  await step('With invoice copies on, open Income › Invoices', async () => {
+    await api.open(page);
+    const row = copiesRow(page);
+    await expect(row.getByText('Copies address')).toBeVisible();
+    await expect(row.getByText(COPIES_ADDRESS)).toHaveAttribute('dir', 'ltr');
+  });
+
+  await step('Press Copy beside the copies address', async () => {
+    await copiesRow(page).getByRole('button', { name: 'Copy' }).click();
+    await expect(copiesRow(page).getByRole('status')).toHaveText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(COPIES_ADDRESS);
+  });
+
+  await step('Open the address and turn it off: the row reads Off, with no Copy', async () => {
+    await copiesRow(page).getByRole('button', { name: `Copies address ${COPIES_ADDRESS}` }).click();
+    await copiesDrawer(page).getByRole('switch', { name: 'On' }).click();
+    await expect(copiesDrawer(page).getByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Escape');
+    await expect(copiesRow(page).getByRole('button', { name: 'Copies address · Off' })).toBeVisible();
+    await expect(copiesRow(page).getByRole('button', { name: 'Copy' })).toHaveCount(0);
+  });
+});
+
+test('The copies drawer turns the address on and off and replaces it after a confirm', { tag: '@portal.invoices.copies-drawer' }, async ({ page, step }) => {
+  const api = new IncomeInvoicesApi({ copies: 'on' });
+
+  await step('Open the copies address', async () => {
+    await api.open(page, `${INVOICES}?copies=1`);
+    const drawer = copiesDrawer(page);
+    await expect(drawer.getByRole('textbox', { name: 'Copies address' })).toHaveValue(COPIES_ADDRESS);
+    await expect(drawer.getByRole('switch', { name: 'On' })).toHaveAttribute('aria-checked', 'true');
+    await expect(drawer.getByText('No emails yet')).toBeVisible();
+  });
+
+  await step('Turn On off and on again', async () => {
+    const toggle = copiesDrawer(page).getByRole('switch', { name: 'On' });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    expect(api.calls('PUT', /\/invoice-copies\/enabled$/).map((c) => c.body)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+
+  await step('Press Replace address, then Cancel: nothing is sent', async () => {
+    await copiesDrawer(page).getByRole('button', { name: 'Replace address' }).click();
+    await expect(copiesDrawer(page).getByText('The current address stops accepting mail.')).toBeVisible();
+    await copiesDrawer(page).getByRole('button', { name: 'Cancel' }).click();
+    expect(api.calls('POST', /\/invoice-copies\/replace$/)).toHaveLength(0);
+  });
+
+  await step('Press it again and Replace: the new address shows', async () => {
+    await copiesDrawer(page).getByRole('button', { name: 'Replace address' }).click();
+    await copiesDrawer(page).getByRole('button', { name: 'Replace', exact: true }).click();
+    await expect(copiesDrawer(page).getByRole('textbox', { name: 'Copies address' })).toHaveValue(COPIES_NEW_ADDRESS);
+    const posts = api.calls('POST', /\/invoice-copies\/replace$/);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.headers['idempotency-key']).toBeTruthy();
+  });
+});
+
+test('Emailed invoice copies arrive To review with the email mark, and Recent emails says what each became', { tag: '@portal.invoices.copies-arrive' }, async ({ page, step }) => {
+  const api = new IncomeInvoicesApi({ copies: 'emailed' });
+
+  await step('With an emailed copy waiting, open Income › Invoices: 3390 carries the email mark', async () => {
+    await api.open(page);
+    const row = page.getByRole('row').filter({ hasText: '3390' });
+    await expect(row.getByRole('img', { name: 'From email' })).toBeVisible();
+  });
+
+  await step('Open the copies address: Recent emails says what each became', async () => {
+    await copiesRow(page).getByRole('button', { name: `Copies address ${COPIES_ADDRESS}` }).click();
+    const items = copiesDrawer(page).getByRole('listitem');
+    await expect(items.nth(0)).toContainText('Invoice 3390 · Nujoum Trading');
+    await expect(items.nth(0)).toContainText('To review');
+    await expect(items.nth(1)).toContainText('Not accepted');
+  });
+
+  await step('Open the To review email: invoice 3390 opens in the review drawer', async () => {
+    await copiesDrawer(page).getByRole('listitem').nth(0).getByRole('button').click();
+    await expect(drawer(page).getByLabel('Invoice number')).toHaveValue('3390');
   });
 });

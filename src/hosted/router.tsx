@@ -22,6 +22,7 @@ import { reportBoundaryError } from './observability/errorReporting';
 import { legacyOwedSearch, omitShellOverlay, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseInvoicesPage, parseOverview, parseBillsPage, parsePaymentsPage, parseReceiptReview, parseReceiptsPage, parseReceivablesPage, parseReports, pickShellOverlay } from './data/filters';
 import { OverviewPage } from './pages/views/OverviewPage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
+import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
 import { HomePage } from './pages/views/HomePage';
 import { ReportsPage } from './pages/views/ReportsPage';
 import { GlancePage } from './pages/views/GlancePage';
@@ -274,7 +275,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/owed/invoices',
     validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseInvoicesPage(raw) }),
     component: function Invoices() {
-      return <InvoicesPage search={omitShellOverlay(invoicesRoute.useSearch())} setSearch={useReplaceSearch()} />;
+      const search = omitShellOverlay(invoicesRoute.useSearch());
+      const setSearch = useReplaceSearch();
+      // MUT-1297: the copies address's row (and its drawer, `?copies=1`) at the top of the page.
+      return <InvoicesPage search={search} setSearch={setSearch} top={<InvoiceCopiesRow search={search} setSearch={setSearch} />} />;
     },
   });
 

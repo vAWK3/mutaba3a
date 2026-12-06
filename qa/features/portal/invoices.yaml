@@ -196,3 +196,52 @@ features:
     expect:
       - Home shows «Invoices to review» with the inbox's count, no amounts, and its link opens Income › Invoices
       - Income opens on Income › Invoices, whose tab «Invoices · N» comes first, before Owed
+  - id: copies-row
+    title: The copies address sits at the top of Income › Invoices; Copy puts it on the clipboard; off reads Off (MUT-1297)
+    tier: secondary
+    tickets: [MUT-1297]
+    paths:
+      - src/hosted/components/invoices/InvoiceCopiesRow.tsx
+      - src/hosted/data/invoiceCopiesQueries.ts
+      - src/hosted/data/filters.ts
+      - src/hosted/router.tsx
+      - src/hosted/pages/invoicing/IssuesElsewhereSection.tsx
+    steps:
+      - With invoice copies on, open Income › Invoices
+      - Press Copy beside the copies address
+      - Open the address and turn it off
+    expect:
+      - The row reads «Copies address» and the inv-… address left to right, with Copy
+      - Copy says Copied and the clipboard holds the address
+      - Turned off, the row reads «Copies address · Off» with no Copy
+  - id: copies-drawer
+    title: The copies drawer turns the address on and off and replaces it after a confirm (MUT-1297)
+    tier: secondary
+    tickets: [MUT-1297]
+    paths:
+      - src/hosted/components/invoices/InvoiceCopiesDrawer.tsx
+      - src/hosted/format/dates.ts
+    steps:
+      - Open the copies address
+      - Turn On off and on again
+      - Press Replace address, then Cancel; press it again and Replace
+    expect:
+      - The drawer shows the address with Copy, the On switch and Replace address
+      - Each turn sends one change and the switch follows it
+      - Replace asks «The current address stops accepting mail.» first; Cancel sends nothing; Replace shows the new address
+  - id: copies-arrive
+    title: Emailed invoice copies arrive To review with the email mark, and Recent emails says what each became (MUT-1297)
+    tier: secondary
+    tickets: [MUT-1297]
+    paths:
+      - src/hosted/components/invoices/InvoiceCopiesDrawer.tsx
+      - src/hosted/components/invoices/InvoiceSheet.tsx
+      - src/hosted/components/EmailSourceMark.tsx
+    steps:
+      - With an emailed copy waiting, open Income › Invoices
+      - Open the copies address
+      - Open the To review email in Recent emails
+    expect:
+      - Invoice 3390 is To review with the email mark
+      - Recent emails lists «Invoice 3390 · Nujoum Trading» To review and a refused email «Not accepted»
+      - The email's row opens invoice 3390 in the review drawer
