@@ -1677,6 +1677,15 @@ MUT-45's CSP (`server/src/app.ts`) adds `https://storage.googleapis.com` to
 actually hits. A CSP written from the data-layer's abstraction instead of the
 network tab will miss exactly this class of call.
 
+### A header that names a host is built, never written in netlify.toml (MUT-545)
+
+The website's CSP must name the portal origin, and only `config/hosts.json` may hold hosts
+(`no-hardcoded-hosts.test.ts`). So the web build emits `dist-web/_headers` (`websiteHeaders` in
+`vite.config.ts`, from `portalUrl(...)`), which Netlify merges with `netlify.toml`'s static headers. Constants
+the build config needs live in DOM-free modules (`posthogHost.ts`), since `tsconfig.node` has no DOM. Before
+shipping a CSP change, serve the built pages with the header and load each one in headless Chromium, listening
+for `securitypolicyviolation`; run a deliberately stricter variant once to prove the probe catches violations.
+
 ### `@hono/node-server`'s `serveStatic` `onFound`/`onNotFound` cannot set response headers
 
 **Pitfall** (found during MUT-45's `/qa-reconcile`, by probing actual behavior,
