@@ -13,7 +13,9 @@ import { ApiError, apiErrorReason, type ExpenseReceipt, type HostedProfile, type
 import { ReadOnlyFields } from '../../components/Drawer';
 import { Empty } from '../../components/QueryView';
 import { ReceiptAiOffer } from '../../components/ReceiptAiOffer';
+import { OriginalEmailPreview } from '../../components/OriginalEmailPreview';
 import { ReceiptPreview } from '../../components/ReceiptPreview';
+import { EmailInIcon } from '../../../components/icons/generated';
 import { useToast } from '../../components/Toast';
 import { AlertIcon, LockIcon } from '../../components/Icons';
 import { applyExpenseApiError } from '../../components/expenseApiErrors';
@@ -85,6 +87,8 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
 function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { receiptId: string; profile: HostedProfile; back: ReactNode; search: ReceiptReviewSearch; setSearch: (next: ReceiptReviewSearch) => void }) {
   const { t, language } = useLanguage();
   const receipt = useReceipt(profile.id, receiptId);
+  // MUT-1143: the original email replaces the preview until Back.
+  const [showEmail, setShowEmail] = useState(false);
   const me = useMe();
   const navigate = useNavigate();
   const { writable } = useWriteGate();
@@ -142,11 +146,23 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
         )}
       </PageHeader>
       {/* MUT-1075: it came in by email; the day it arrived (the sender's address is not kept) */}
-      {receipt.data.source === 'email' && <p className="hp-receipt-from">{t('hosted.emailIn.fromLine', { date: formatDay(localDayOf(receipt.data.createdAt), language) })}</p>}
+      {receipt.data.source === 'email' && (
+        <p className="hp-receipt-from">
+          {/* MUT-1142/1143: one small icon: its label is the text (hover tooltip), and it opens the original email */}
+          <button type="button" className="hp-receipt-from-icon" aria-label={t('hosted.emailIn.filedFrom')} title={t('hosted.emailIn.filedFrom')} aria-pressed={showEmail} onClick={() => setShowEmail((on) => !on)} data-testid="receipt-original-email-open">
+            <EmailInIcon size={16} />
+          </button>
+          {t('hosted.emailIn.fromLine', { date: formatDay(localDayOf(receipt.data.createdAt), language) })}
+        </p>
+      )}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={receiptId} onClose={() => setSearch({ ...search, move: undefined })} onMoved={onMoved} />}
       <div className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
         <section className="hp-receipt-review-preview">
-          <ReceiptPreview profileId={profile.id} receipt={receipt.data} />
+          {showEmail && receipt.data.source === 'email' ? (
+            <OriginalEmailPreview profileId={profile.id} receiptId={receipt.data.id} onBack={() => setShowEmail(false)} />
+          ) : (
+            <ReceiptPreview profileId={profile.id} receipt={receipt.data} />
+          )}
         </section>
         <section className="hp-receipt-review-form">
           {filed ? (

@@ -5783,3 +5783,11 @@ Written with the build. Full suites, `test:db` and QA recordings wait for Basel'
 ## MUT-1074 — shop order emails (2026-12-06)
 `email/inbound/__tests__/shop-orders.test.ts`: classifier on real Amazon and eBay mail; Amazon and eBay readers (total, currency, vendor, order number, date, hashed order ref); spoofed domain, missing total, two totals, refund. `routes-receipt-email-inbound.test.ts`: eBay confirmation files once, eBay shipped files nothing, Amazon confirmation files. Fixtures are anonymised real mail. Plan: `.claude/designs/mut-1074-shop-order-emails-tests.md`.
 
+
+## MUT-1143 / MUT-1144 — original email viewer, receipts address in the welcome and upgrade mails (2026-12-06)
+- `email/inbound/__tests__/original-view.test.ts`: an HTML body becomes text (no tag, script, style, link target or remote image survives), a forward keeps the original sender and date, an enclosed message/rfc822 shows its own body, a PDF is drawn (Arabic included).
+- `routes-receipt-email-inbound.test.ts` (MUT-1143): the owner gets a signed PDF URL, drawn once and cached; another person 404 and signed-out 401; an uploaded receipt 404; the .eml gone 404; EMAIL_RECEIPTS off 404.
+- `email/__tests__/receipts-address-mail.test.ts`: which change calls for which mail (trial, first purchase, applied upgrade; not a plain change, downgrade, reconcile, lapsed status, other tier); sent once with the payer's language and a stable key; nothing while off; both templates in ar/en/he with the address as ltr text and the D3 band with its dark `<picture>` source. Existing template and look tests cover the four band PNGs (RGBA, under 40 KB, transparent corners).
+- Flutter `receipts_tab_test.dart` (MUT-1143): one icon on an emailed receipt (tooltip is the words, words not on screen), tap opens the PDF, Back returns; none on an upload; gone message; Arabic.
+- QA: `portal.email-receipts.original-email`. Phone flow not recorded (see handoff).
+- Not covered: Postgres path of `keptOriginal` (a one-line `findFirst`), a real browser's PDF in the iframe.

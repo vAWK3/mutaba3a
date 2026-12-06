@@ -99,6 +99,11 @@ export function prismaInboundEmails(prisma: () => PrismaClient): InboundEmailRep
       return row ? toRecord(row) : null;
     },
 
+    keptOriginal: async (organizationId, id) => {
+      const row = await prisma().inboundEmail.findFirst({ where: { id, organizationId }, select: { id: true, rawStorageKey: true } });
+      return row?.rawStorageKey ? { id: row.id, rawStorageKey: row.rawStorageKey } : null;
+    },
+
     file: async (input, at): Promise<FileInboundEmailResult> => {
       try {
         return await translate(() =>

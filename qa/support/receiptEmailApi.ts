@@ -183,6 +183,20 @@ export class ReceiptEmailApi {
       const base = { expenseId: null, billId: null, mimeType: 'application/pdf', sizeBytes: 2048, status: 'READY', filingStatus: 'TO_REVIEW', receivedOn: '2026-12-02', suggested: null, approved: null, approvedAt: null, version: 1, uploadedByUserId: null, createdAt: '2026-12-02T10:00:00.000Z', completedAt: '2026-12-02T10:00:00.000Z', uploadBatchId: null, reading: null, expense: null };
       return json({ items: [{ ...base, id: RECEIPT_ID(1), filename: 'invoice-1182.pdf', source: 'email' }, { ...base, id: RECEIPT_ID(2), filename: 'scan.pdf', source: 'upload' }], nextCursor: null });
     }
+    // MUT-1143: the review page of the emailed receipt and its original email (a stand-in page for the signed PDF).
+    const receipt = /^\/v1\/receipts\/(\d{7}-6666-4666-8666-666666666666)(\/download|\/original-email)?$/.exec(path);
+    if (receipt && method === 'GET') {
+      const emailed = receipt[1] === RECEIPT_ID(1);
+      if (receipt[2] === '/original-email') return emailed ? json({ url: '/v1/qa/original-email.html', expiresAt: '2099-01-01T00:00:00.000Z', filename: 'original-email.pdf', mimeType: 'application/pdf' }) : error(404, 'NOT_FOUND');
+      if (receipt[2] === '/download') return json({ url: '/v1/qa/receipt-file.html', expiresAt: '2099-01-01T00:00:00.000Z', filename: 'invoice-1182.pdf', mimeType: 'application/pdf' });
+      return json({ ...this.receiptBase(), id: receipt[1], filename: emailed ? 'invoice-1182.pdf' : 'scan.pdf', source: emailed ? 'email' : 'upload', vendorDefaults: null, allocationNumberExpected: false });
+    }
+    if (key === 'GET /v1/qa/original-email.html') return { status: 200, contentType: 'text/html', body: '<html><body><h1>Your order</h1><p>Order 1182 · total 42</p></body></html>' };
+    if (key === 'GET /v1/qa/receipt-file.html') return { status: 200, contentType: 'text/html', body: '<html><body><p>The receipt file</p></body></html>' };
     return null;
+  }
+
+  private receiptBase() {
+    return { expenseId: null, billId: null, mimeType: 'application/pdf', sizeBytes: 2048, status: 'READY', filingStatus: 'TO_REVIEW', receivedOn: '2026-12-02', suggested: null, approved: null, approvedAt: null, version: 1, uploadedByUserId: null, createdAt: '2026-12-02T10:00:00.000Z', completedAt: '2026-12-02T10:00:00.000Z', uploadBatchId: null, reading: null, expense: null };
   }
 }

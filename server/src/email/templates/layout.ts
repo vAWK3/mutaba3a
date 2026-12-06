@@ -160,6 +160,16 @@ const paragraphHtml = (parts: Inline[], color = INK) => `<p style="margin:0 0 16
 const img = (src: string, alt: string, px: number, margin: string) =>
   `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${px}" height="${px}" style="display:block;margin:${margin};border:0;width:${px}px;height:${px}px;">`;
 
+/**
+ * MUT-1144: Claude Design's D3 wide band: the 1200×300 file shown at the card's 560 px (never wider than the screen),
+ * with the dark file for a client that honours `prefers-color-scheme` through <picture>; the rest show the light one.
+ */
+const BAND_PX = CARD_MAX_PX;
+function bandPicture(src: string, darkSrc: string, alt: string): string {
+  const px = `width="${BAND_PX}" height="${BAND_PX / 4}" style="display:block;margin:0 auto;border:0;width:100%;max-width:${BAND_PX}px;height:auto;"`;
+  return `<picture><source media="(prefers-color-scheme: dark)" srcset="${escapeHtml(darkSrc)}"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" ${px}></picture>`;
+}
+
 /** The wordmark: the product's name and the amber dot. */
 function wordmark(locale: UserLocale): string {
   return [
@@ -181,7 +191,7 @@ function top(locale: UserLocale, body: MailBody, look: Look | undefined, artOrig
     MSO_OPEN,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${CARD_MAX_PX}px;">`,
     `<tr><td align="center" style="padding-bottom:16px;">${wordmark(locale)}</td></tr>`,
-    ...(art ? [`<tr><td align="center" style="padding-bottom:8px;">${img(artUrl(art.header.file), art.header.alt, HEADER_PX, '0 auto')}</td></tr>`] : []),
+    ...(art ? [`<tr><td align="center" style="padding-bottom:8px;">${art.header.wide ? bandPicture(artUrl(art.header.file), artUrl(art.header.wide.darkFile), art.header.alt) : img(artUrl(art.header.file), art.header.alt, HEADER_PX, '0 auto')}</td></tr>`] : []),
     ...(body.headline
       ? [
           `<tr><td align="center" bgcolor="${SURFACE}" style="background:${SURFACE};border:1px solid ${LINE};border-bottom:0;border-radius:16px 16px 0 0;padding:36px 32px 4px;">`,

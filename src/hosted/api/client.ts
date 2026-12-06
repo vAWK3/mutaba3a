@@ -1354,6 +1354,9 @@ export const api = {
       profileId,
       query: disposition === 'inline' ? { disposition } : {},
     }),
+  /** MUT-1143: the original email behind a receipt that came by email, as a signed PDF. */
+  libraryReceiptOriginalEmail: (profileId: string, receiptId: string) =>
+    request<Get<'/v1/receipts/{receiptId}/original-email'>>('GET', `/v1/receipts/${encodeURIComponent(receiptId)}/original-email`, { profileId }),
   startLibraryUpload: (profileId: string, body: CreateLibraryReceiptUploadRequest, idempotencyKey: string) =>
     request<CreateReceiptUploadResponse>('POST', '/v1/receipts/uploads', { profileId, body, idempotencyKey }),
   completeLibraryReceipt: (profileId: string, receiptId: string) =>

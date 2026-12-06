@@ -60,6 +60,9 @@ export const TEMPLATE_IDS = [
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
   'receipt-email-gmail-confirm',
+  // MUT-1144 (copy deck §9.6): the receipts address in the paid-trial welcome and the upgrade-confirmed mails.
+  'paid-trial-welcome',
+  'upgrade-confirmed',
   'accountant-message',
   // MUT-1104 (ADR-388): the pilot-end series.
   'pilot-end-d30',
@@ -351,6 +354,9 @@ export interface TemplateVars {
   'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
   'receipt-email-no-plan': { plansLink: string };
+  /** MUT-1144 (copy deck §9.6): to the payer when a paid trial starts / a plan upgrade lands: the account's receipts address as text. */
+  'paid-trial-welcome': { address: string };
+  'upgrade-confirmed': { address: string };
   /**
    * MUT-1088 (copy deck §8 `emailInGmailAsk`): to the account email of a verified sender's owner when Gmail asks to
    * confirm forwarding from it. No Google link and no code (they wait in the app): `link` opens the portal's receipts.

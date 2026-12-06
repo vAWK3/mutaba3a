@@ -5524,6 +5524,9 @@
       "retry": "Try again",
       "fromEmail": "From email",
       "fromLine": "From email · {date}",
+      "filedFrom": "Filed from your email",
+      "originalEmail": "Original email",
+      "originalBack": "Back",
       "verify": {
         "confirming": "Confirming…",
         "confirmed": "Confirmed · {email} → {profile}",

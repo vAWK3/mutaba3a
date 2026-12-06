@@ -39,7 +39,7 @@ const PDF = Buffer.from('%PDF-1.7\n% rendered body\n'.padEnd(4_000, 'x'));
 function setup(config: EmailReceiptsConfig = ON) {
   const storage = new MemoryAttachmentStorage();
   const dispatcher = new InlineInboundDispatcher();
-  const h = harness({ emailReceipts: config, attachments: storage, inboundEmail: { secret: SECRET, dispatcher, production: false, resolveTxt, plansLink: 'https://portal.example.test/plans', renderBody: async () => PDF } });
+  const h = harness({ receiptsLibrary: true, emailReceipts: config, attachments: storage, inboundEmail: { secret: SECRET, dispatcher, production: false, resolveTxt, plansLink: 'https://portal.example.test/plans', renderBody: async () => PDF } });
   return { h, storage, dispatcher, store: h.store as MemoryLedgerStore };
 }
 
@@ -427,5 +427,64 @@ describe('MUT-1074 shop order emails', () => {
     await devInbound(h, forwarded('amazon-ordered-en-1'));
     const [receipt] = [...emailReceipts(store).values()].filter((r) => r.source === 'EMAIL') as Array<{ suggested?: { totalMinor?: { value: string }; vendorName?: { value: string }; currency?: { value: string } } }>;
     expect(receipt?.suggested).toMatchObject({ totalMinor: { value: '6936' }, vendorName: { value: 'Amazon' }, currency: { value: 'USD' } });
+  });
+});
+
+const original = (h: Harness, id: string, p: { token: string; organizationId: string }) => h.app.request(`/v1/receipts/${id}/original-email`, { headers: withSession(p.token, { ...SAME_ORIGIN, 'x-mutaba3a-profile': p.organizationId }) });
+
+describe('MUT-1143 the original email behind a receipt', () => {
+  async function filedReceipt(h: Harness, dispatcher: InlineInboundDispatcher, store: MemoryLedgerStore, email = 'alice@gmail.com') {
+    const p = await signedIn(h);
+    await verifiedSender(h, p, email);
+    expect((await deliver(h, fixture('manual-gmail'), { from: email })).status).toBe(202);
+    await dispatcher.drain();
+    const [id] = [...emailReceipts(store).entries()].find(([, r]) => r.source === 'EMAIL')!;
+    return { p, id };
+  }
+
+  it('the owner gets a signed PDF URL, drawn once and kept beside the .eml', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const { p, id } = await filedReceipt(h, dispatcher, store);
+    const res = await original(h, id, p);
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(body).toMatchObject({ mimeType: 'application/pdf', filename: 'original-email.pdf' });
+    expect(body.url).toContain(`org/${p.organizationId}/inbound-emails/`);
+    expect(body.url).toContain('.view.pdf');
+    const viewKey = [...storage.objects.keys()].find((k) => k.endsWith('.view.pdf'))!;
+    expect(Buffer.from(storage.contents.get(viewKey)!).subarray(0, 5).toString()).toBe('%PDF-');
+    const generation = storage.objects.get(viewKey)!.generation;
+    expect((await original(h, id, p)).status).toBe(200);
+    expect(storage.objects.get(viewKey)!.generation).toBe(generation);
+  });
+
+  it('another person, or no one signed in, gets 404 or 401', async () => {
+    const { h, dispatcher, store } = setup();
+    const { id } = await filedReceipt(h, dispatcher, store);
+    const other = await signedIn(h);
+    expect((await original(h, id, other)).status).toBe(404);
+    expect((await h.app.request(`/v1/receipts/${id}/original-email`, { headers: { 'x-mutaba3a-profile': other.organizationId } })).status).toBe(401);
+  });
+
+  it('a receipt that was uploaded has no original email', async () => {
+    const { h, dispatcher, store } = setup();
+    const { p, id } = await filedReceipt(h, dispatcher, store);
+    emailReceipts(store).get(id)!.source = 'UPLOAD';
+    expect((await original(h, id, p)).status).toBe(404);
+  });
+
+  it('404 once the kept email is gone', async () => {
+    const { h, dispatcher, store, storage } = setup();
+    const { p, id } = await filedReceipt(h, dispatcher, store);
+    for (const k of [...storage.objects.keys()]) if (k.endsWith('.eml')) storage.objects.delete(k), storage.contents.delete(k);
+    expect((await original(h, id, p)).status).toBe(404);
+  });
+
+  it('404 while EMAIL_RECEIPTS is off', async () => {
+    const on = setup();
+    const { id } = await filedReceipt(on.h, on.dispatcher, on.store);
+    const off = setup({ on: false, allPaid: false });
+    const p = await signedIn(off.h);
+    expect((await original(off.h, id, p)).status).toBe(404);
   });
 });

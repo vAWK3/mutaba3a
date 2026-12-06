@@ -861,6 +861,8 @@ export const STORE_ACCESS: StoreAccess = {
   inboundEmails: {
     start: 'operator',
     getById: 'operator',
+    // MUT-1143: the original email behind a receipt: any reader of the profile (the route checks the receipt came by email).
+    keptOriginal: 'read',
     orderSeen: 'operator',
     file: 'operator',
     settle: 'operator',

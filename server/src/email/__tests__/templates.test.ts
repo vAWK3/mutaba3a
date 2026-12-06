@@ -74,6 +74,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
+  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
+  'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: 'https://portal.example.test/expenses/receipts' },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
   // MUT-618: a sign-in code, typed, never a link.
@@ -103,6 +105,9 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
 const OFFER = { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } };
 /** Numbers a template may print, from its own count vars; anything else numeric is a defect. */
 const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
+  // MUT-1144: the receipts address is the one product address with a digit (the product's own name, not an amount).
+  'paid-trial-welcome': ['receipts@mtb3a.cloud'],
+  'upgrade-confirmed': ['receipts@mtb3a.cloud'],
   // MUT-1104 (ADR-388 override log): the pilot's last day, the day the tier stays to and the day Starter starts, the recap's counts and the offer's percent.
   ...Object.fromEntries(
     ['d30', 'd14', 'd7', 'd1', 'end', 'grace-over'].map((stage) => [
@@ -410,6 +415,8 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
+  'paid-trial-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
+  'upgrade-confirmed': { en: 'Your plan is active', ar: 'خطتك فعّالة' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
 };

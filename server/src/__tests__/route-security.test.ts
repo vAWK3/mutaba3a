@@ -65,6 +65,8 @@ const EXPENSE_OPERATIONS = [
   'GET /v1/receipts/counts',
   'GET /v1/receipts/{receiptId}',
   'GET /v1/receipts/{receiptId}/download',
+  // MUT-1143: the original email behind a receipt from email.
+  'GET /v1/receipts/{receiptId}/original-email',
   'PATCH /v1/receipts/{receiptId}/suggestion',
   'POST /v1/receipts/{receiptId}/approve',
   // MUT-389: filing onto an existing expense.

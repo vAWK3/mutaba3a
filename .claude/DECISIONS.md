@@ -8823,3 +8823,9 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 5. Shop mail states no date: the receipt date is the email's own date in the profile's day.
 6. A new shop is a new table in `receipts/extract/shops/index.ts` plus its keywords in `classify.ts`, with at least its own anonymised real emails as fixtures.
 
+
+
+## ADR-450: The Original Email Is Served as a Text-Only PDF Drawn on the Server, Never as the .eml or HTML (MUT-1143, epic MUT-1067; refines ADR-390 D5)
+**Decision.** "Original email" on a receipt that came by email opens a PDF the server draws from the kept .eml: the original's subject, its sender and date when known, and its body flattened to text. Nothing in the message is fetched, followed or run (no remote image, link, script or style), so portal and phone only open a signed PDF URL and need no HTML sanitiser or sandbox. The PDF is cached beside the .eml (`org/{org}/inbound-emails/{id}.view.pdf`). The route is the receipt's own (`/v1/receipts/{id}/original-email`), with the receipt download's access; the email is read through a store method scoped to the profile (`keptOriginal`).
+**Why.** Rendering untrusted email HTML is the risky part (remote loads track the reader, scripts, CSS exfiltration); drawing text server-side removes the class. The cost: no images and no layout of the original; the signed .eml (the other option) stays off the table because it would hand the raw message to every client.
+**Revisit** when the WeasyPrint renderer (MUT-1074's sidecar) can draw the HTML offline with network off; the same route would serve it.
