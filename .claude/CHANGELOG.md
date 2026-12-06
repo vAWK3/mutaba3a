@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Receipts page: select receipts, or all matching, and download one zip (MUT-1333, epic MUT-1331, ADR-465 addendum), portal
+**Why:** hand over "the receipts of Sep–Oct" in one go. Basel's cut: selection and a floating Download zip bar at every width.
+- Checkbox column on the wide list (Shift-click range, Cmd/Ctrl-click, Space and Shift+Space), a Select button on the grid below 1024 px (a tap then picks instead of opening), header checkbox for the loaded rows, then "Select all N" for every match; the floating bar ("N selected · Clear · Download zip", rises from the bottom, reduced motion = opacity); Esc, Clear and any tab, filter or sort change clear it; a receipt refiled or deleted drops out. With a date filter and nothing selected the count line carries "Download these N".
+- Download: `POST /v1/receipts/zip-ticket` (MUT-1336), then the period downloads' hidden form post; busy "Preparing…", no toast; over 200 is said before anything is asked, over 500 MB after the mint, a failure (or `#download-error=`) with Try again. `receipts_selected_downloaded {count, mode}`, `receipts_zip_refused {reason}`.
+- Code: `data/receiptSelection.ts` (pure reducer + hook), `data/receiptZip.ts`, `components/ReceiptSelectionBar.tsx`, `ReceiptCard` and `ReceiptsTable` (checkboxes), `ReceiptsGallery`, `hosted.css`, i18n, `api.mintReceiptsZip`; QA: 7 features in `receipts.yaml`, specs unzip the download, `qa/support/storeZip.ts` and the in-memory API's ticket and stream.
+- Stacked on MUT-1334 and MUT-1336 (API renumbered to 1.322.0-mut1336: 1.321.0 went to MUT-1332).
+
 ## 2026-12-06 — Receipts page: date filters, invoice-date sort, list on desktop and grid below (MUT-1334, epic MUT-1331, ADR-465), portal
 **Why:** at month or VAT-period end the owner hands over "the receipts of Sep–Oct"; Basel's cut: two date chips, one sort, layout by width, nothing stored.
 - Chips **Invoice date** and **Added** (presets with their real range, custom From/To, "No date yet" on Invoice date; popover from the chip at >= 1024 px, bottom sheet below), sort by invoice date (list header on desktop, a Sort entry below), count line with Clear filters; all in the URL (`inv`, `invFrom`/`invTo`, `added`, `addedFrom`/`addedTo`, `sort`).
