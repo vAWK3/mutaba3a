@@ -5937,3 +5937,13 @@ Prisma side checked locally against PGlite (`pglite-server`, `pgbouncer=true`): 
 | Regression | `routes-period-downloads*.test.ts`, `period-downloads-prisma.test.ts` | the period zip and its writer unchanged |
 
 Release-QA specs (portal): `select-zip`, `select-all-matching`, `zip-over-cap` record under MUT-1333.
+
+## MUT-1333 — receipts selection and zip download (2026-12-06)
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Unit | `src/hosted/data/__tests__/receiptSelection.test.ts` | toggle, ranges both ways, select loaded, all matching and the fallback on unpick, drop, clear |
+| Unit | `src/hosted/data/__tests__/receiptZip.test.ts` | the 200 cap, the filter (no sort), 422 mapping (count, size, error), mint and post, modes counted, size stays until the selection changes, Try again, a redirected failure |
+| Component | `src/hosted/components/__tests__/ReceiptSelection.test.tsx` | the bar (counts, Select all, All N, over 200, over 500 MB, preparing, failure, Arabic plurals, hidden when closed), the table's and the card's checkboxes (names, Shift, row click picks in selection mode) |
+| Release-QA (portal) | `qa/specs/portal/receipts.spec.ts` | `select-zip`, `select-range`, `select-all-matching`, `download-these`, `zip-over-cap`, `select-read-only`, `select-arabic-phone`; the specs save the download and unzip it |
+

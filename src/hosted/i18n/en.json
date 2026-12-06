@@ -1536,7 +1536,27 @@
         "empty": {
           "noMatch": "No receipts match"
         },
-        "filtersLabel": "Filters"
+        "filtersLabel": "Filters",
+        "select": "Select",
+        "selectOne": "Select {name}",
+        "selectLoaded": "Select the receipts shown",
+        "cancel": "Cancel",
+        "barLabel": "Selected receipts",
+        "selected": {
+          "one": "{count} selected",
+          "other": "{count} selected"
+        },
+        "selectAllMatching": "Select all {count}",
+        "allSelected": "All {count} selected",
+        "clearSelection": "Clear",
+        "zip": {
+          "download": "Download zip",
+          "preparing": "Preparing…",
+          "overCount": "Up to 200 per zip",
+          "overSize": "Over 500 MB. Select fewer.",
+          "failed": "Couldn’t prepare the zip.",
+          "retry": "Try again"
+        }
       }
     },
     "firm": {

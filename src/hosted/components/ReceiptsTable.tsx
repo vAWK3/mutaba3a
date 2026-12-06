@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../lib/i18n/core';
 import type { ReceiptListItem } from '../api/client';
@@ -28,12 +28,46 @@ export interface ReceiptsTableProps {
   /** MUT-503/589: the row's ⋯ menu (Move), as on a card; absent or empty, none. */
   actionsFor?: (item: ReceiptListItem) => readonly MoreAction[] | undefined;
   leavingId?: string | null;
+  /** MUT-1333: the page's selection; absent, the list has no checkbox column. */
+  select?: TableSelection;
 }
 
-export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, actionsFor, leavingId }: ReceiptsTableProps) {
+/** MUT-1333: `onPick` gets the modifier (Shift extends a range); `selecting` makes a row click pick instead of open. */
+export interface TableSelection {
+  selecting: boolean;
+  isSelected: (id: string) => boolean;
+  onPick: (id: string, shift: boolean) => void;
+  /** The header checkbox: every loaded row, some of them, or none. */
+  loaded: 'all' | 'some' | 'none';
+  onPickLoaded: () => void;
+}
+
+export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, actionsFor, leavingId, select }: ReceiptsTableProps) {
   const { t, language } = useLanguage();
   const columns = useMemo<Column<ReceiptListItem>[]>(
     () => [
+      ...(select
+        ? [
+            {
+              key: 'select',
+              header: (
+                <button type="button" role="checkbox" aria-checked={select.loaded === 'all' ? true : select.loaded === 'some' ? 'mixed' : false} aria-label={t('hosted.receipts.library.selectLoaded')} className="hp-receipt-select-row press" onClick={select.onPickLoaded}>
+                  <span className="hp-receipt-select-box" aria-hidden="true">
+                    {select.loaded === 'all' ? '✓' : select.loaded === 'some' ? '–' : ''}
+                  </span>
+                </button>
+              ),
+              className: 'hp-receipts-col-select',
+              cell: (item: ReceiptListItem) => (
+                <button type="button" role="checkbox" aria-checked={select.isSelected(item.id)} aria-label={t('hosted.receipts.library.selectOne', { name: item.filename })} className="hp-receipt-select-row press" onClick={(event) => { event.stopPropagation(); select.onPick(item.id, event.shiftKey); }}>
+                  <span className="hp-receipt-select-box" aria-hidden="true">
+                    {select.isSelected(item.id) ? '✓' : ''}
+                  </span>
+                </button>
+              ),
+            },
+          ]
+        : []),
       {
         key: 'thumb',
         header: <span className="sr-only">{t('hosted.receipts.library.col.thumb')}</span>,
@@ -76,7 +110,14 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
             <Link
               to={pathOf(item)}
               className="hp-receipt-row-link"
-              onClick={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                // MUT-1333: in selection mode, or with Cmd/Ctrl, a click picks the receipt instead of opening it.
+                if (select && (select.selecting || event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  select.onPick(item.id, event.shiftKey);
+                }
+              }}
               aria-label={[t('hosted.receipts.open', { name: item.filename }), flag ? t(`hosted.booksCheck.lib.${flag.key}`) : ''].filter(Boolean).join(', ')}
             >
               <bdi dir="auto">{vendorOf(item)}</bdi>
@@ -137,21 +178,28 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
           ]
         : []),
     ],
-    [profileId, sort, onSort, pathOf, actionsFor, t, language],
+    [profileId, sort, onSort, pathOf, actionsFor, select, t, language],
   );
+  const shift = useRef(false);
   return (
-    <HostedTable
-      columns={columns}
-      rows={[...items]}
-      rowKey={(item) => item.id}
-      label={t('hosted.receipts.listLabel')}
-      onRowClick={onOpen}
-      linkColumn="none"
-      rowAttrs={(item) => ({
-        'data-receipt-id': item.id,
-        'data-status': item.filingStatus === 'FILED' ? 'filed' : 'to_review',
-      })}
-      rowClassName={(item) => (item.id === leavingId ? 'hp-receipt-row-leaving' : undefined)}
-    />
+    <div
+      onClickCapture={(event) => {
+        shift.current = event.shiftKey;
+      }}
+    >
+      <HostedTable
+        columns={columns}
+        rows={[...items]}
+        rowKey={(item) => item.id}
+        label={t('hosted.receipts.listLabel')}
+        onRowClick={(item) => (select?.selecting ? select.onPick(item.id, shift.current) : onOpen(item))}
+        linkColumn="none"
+        rowAttrs={(item) => ({
+          'data-receipt-id': item.id,
+          'data-status': item.filingStatus === 'FILED' ? 'filed' : 'to_review',
+        })}
+        rowClassName={(item) => [item.id === leavingId ? 'hp-receipt-row-leaving' : '', select?.isSelected(item.id) ? 'hp-receipt-row-selected' : ''].filter(Boolean).join(' ') || undefined}
+      />
+    </div>
   );
 }

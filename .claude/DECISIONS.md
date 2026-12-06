@@ -9024,3 +9024,8 @@ Basel, 2026-12-07 ("I can still toggle on/off per person in operator panel"; "on
 2. **Where it closes** (read from the store on every request, never cached): `/v1/me` names neither `invoice_inbox` nor `invoice_copies` (and never names `invoice_inbox_off` itself); `/v1/income-invoices*` and `/v1/invoice-copies*` answer 404 like the grant gate (`invoiceInboxDenied`); email intake resolves the owner as closed, so mail to a denied owner's `inv-` address is refused like an unknown address (the Worker's 550). The read job route is untouched.
 3. **Nothing is deleted.** Existing items and addresses stay stored; removing the deny restores everything on the next request. With the inbox off or for nobody, the flag changes nothing.
 
+### Addendum to ADR-465 (MUT-1333): selecting receipts and the zip
+1. **Selection is state, never the URL**, owned by one result: the key is the tab, filters and sort, so any change starts it empty (derived in render, not reset in an effect). "Select all N" keeps no ids: the zip is asked for by the filter (status and dates, never the sort); unpicking one then falls back to the loaded rows without it. A receipt that is no longer in the list is not in the selection (derived).
+2. **Caps**: the 200-file cap is checked on the client from the ids or `matchingCount` before any request; the byte cap is the server's answer (`SELECTION_TOO_LARGE` with `bytes > maxBytes`) and stays until the selection changes.
+3. **Download** reuses `submitDownload` and `takeRefusedDownload` (periodDownload.ts): a refused post comes back with `#download-error=`; the last request is kept in sessionStorage so Try again can repeat it.
+

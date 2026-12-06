@@ -1,3 +1,4 @@
+import { storeZip } from './storeZip';
 import fs from 'node:fs';
 import { BooksCheckStub, type BooksCheckSeed } from './booksCheckStub';
 import path from 'node:path';
@@ -2237,24 +2238,12 @@ export class FakeApi {
     const mine = (r: StubLibraryReceipt) => !r.profileId || r.profileId === here;
     const ready = library.filter((r) => r.status === 'READY' && mine(r));
     if (e.method === 'GET' && !id) {
-      const status = q('filingStatus');
-      // MUT-1335: the invoice and upload date ranges, No date yet and the invoice-date sort, as the server answers them.
-      const [invFrom, invTo, upFrom, upTo] = [q('invoiceFrom'), q('invoiceTo'), q('uploadedFrom') ?? q('from'), q('uploadedTo') ?? q('to')];
-      const sort = q('sort');
-      const matching = ready
-        .filter((r) => !status || r.filingStatus === status)
-        .map((r) => this.libraryItem(r))
-        .filter((r) => (!upFrom || r.receivedOn >= upFrom) && (!upTo || r.receivedOn <= upTo))
-        .filter((r) => (q('invoice') === 'none' ? r.invoiceOn === null : true))
-        .filter((r) => (!invFrom && !invTo) || (r.invoiceOn !== null && (!invFrom || r.invoiceOn >= invFrom) && (!invTo || r.invoiceOn <= invTo)));
-      const dated = (r: { invoiceOn: string | null }) => r.invoiceOn ?? '';
-      const rows = sort
-        ? [...matching].sort((a, b) => (a.invoiceOn === null ? 1 : b.invoiceOn === null ? -1 : sort === 'invoice_asc' ? dated(a).localeCompare(dated(b)) : dated(b).localeCompare(dated(a))))
-        : matching;
+      const { matching, rows } = this.libraryMatching(ready, q);
       const page = paged(rows, Number(q('limit') ?? 24), q('cursor'));
       return q('cursor') ? page : json({ ...(JSON.parse(page.body) as object), matchingCount: matching.length });
     }
     if (e.method === 'GET' && id === 'counts') return json({ toReview: ready.filter((r) => r.filingStatus === 'TO_REVIEW').length, filed: ready.filter((r) => r.filingStatus === 'FILED').length });
+    if (e.method === 'POST' && id === 'zip-ticket') return this.zipTicketAnswer(ready, (e.body ?? {}) as { ids?: string[]; filter?: Record<string, string> });
     if (e.method === 'POST' && id === 'uploads') {
       const b = e.body as { filename: string; mimeType: StubLibraryReceipt['mimeType']; sizeBytes: number; batchId?: string };
       this.booksCheck?.noteUpload(b.batchId);
@@ -2372,6 +2361,43 @@ export class FakeApi {
   }
 
   /** A list row: the receipt and, when filed on an expense that still exists, that expense's summary (MUT-258). */
+  /** MUT-1335: the library's rows under the filters (a list query or a zip request's filter), and in the requested order. */
+  private libraryMatching(ready: StubLibraryReceipt[], q: (key: string) => string | undefined) {
+    const status = q('filingStatus');
+    // MUT-1335: the invoice and upload date ranges, No date yet and the invoice-date sort, as the server answers them.
+    const [invFrom, invTo, upFrom, upTo] = [q('invoiceFrom'), q('invoiceTo'), q('uploadedFrom') ?? q('from'), q('uploadedTo') ?? q('to')];
+    const sort = q('sort');
+    const matching = ready
+      .filter((r) => !status || r.filingStatus === status)
+      .map((r) => this.libraryItem(r))
+      .filter((r) => (!upFrom || r.receivedOn >= upFrom) && (!upTo || r.receivedOn <= upTo))
+      .filter((r) => (q('invoice') === 'none' ? r.invoiceOn === null : true))
+      .filter((r) => (!invFrom && !invTo) || (r.invoiceOn !== null && (!invFrom || r.invoiceOn >= invFrom) && (!invTo || r.invoiceOn <= invTo)));
+    const dated = (r: { invoiceOn: string | null }) => r.invoiceOn ?? '';
+    const rows = sort ? [...matching].sort((a, b) => (a.invoiceOn === null ? 1 : b.invoiceOn === null ? -1 : sort === 'invoice_asc' ? dated(a).localeCompare(dated(b)) : dated(b).localeCompare(dated(a)))) : matching;
+    return { matching, rows };
+  }
+
+  /** MUT-1333 over MUT-1336: the receipts zip's tickets, by ticket, and the zip the stream answers with. */
+  private readonly zipTickets = new Map<string, ReturnType<FakeApi['libraryItem']>[]>();
+  private zipTicketAnswer(ready: StubLibraryReceipt[], body: { ids?: string[]; filter?: Record<string, string> }) {
+    const rows = body.ids ? body.ids.map((id) => ready.find((r) => r.id === id)).filter((r): r is StubLibraryReceipt => Boolean(r)).map((r) => this.libraryItem(r)) : this.libraryMatching(ready, (key) => body.filter?.[key]).matching;
+    if (body.ids && rows.length < body.ids.length) return json({ error: { code: 'NOT_FOUND', message: 'No such receipt', details: { reason: 'RECEIPT_NOT_FOUND' } } }, 404);
+    if (rows.length > 200) return json({ error: { code: 'VALIDATION_FAILED', message: 'too large', details: { reason: 'SELECTION_TOO_LARGE', count: rows.length, bytes: rows.length * 2048, maxCount: 200, maxBytes: 524_288_000 } } }, 422);
+    const ticket = `qa-zip-${this.zipTickets.size + 1}`;
+    this.zipTickets.set(ticket, rows);
+    return json({ ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), count: rows.length, skipped: 0, bytes: rows.length * 2048 });
+  }
+
+  private zipStreamAnswer(ticket: string) {
+    const rows = this.zipTickets.get(ticket);
+    if (!rows) return notFound();
+    const entries = rows.map((r, i) => ({ name: `receipts/${r.invoiceOn ?? r.receivedOn}-${r.filename.replace(/\.[^.]*$/, '')}-${i + 1}${/\.[^.]*$/.exec(r.filename)?.[0] ?? ''}`, data: Buffer.from(`qa ${r.id}`) }));
+    const csv = ['Invoice date,Upload date,File name,File', ...rows.map((r, i) => `${r.invoiceOn ?? ''},${r.receivedOn},${r.filename},${entries[i]!.name}`)].join('\r\n') + '\r\n';
+    const body = storeZip([...entries, { name: 'index.csv', data: Buffer.from(`\ufeff${csv}`) }]);
+    return { status: 200, contentType: 'application/zip', headers: { 'Content-Disposition': `attachment; filename="mtb3a-receipts-${rows.length}.zip"` }, body };
+  }
+
   private libraryItem(r: StubLibraryReceipt) {
     const x = r.expenseId ? this.expenses.find((e) => e.id === r.expenseId) : undefined;
     const checks = this.booksCheck?.checksFor(r.id);
@@ -2848,6 +2874,11 @@ export class FakeApi {
   /** MUT-561: MUT-559's owner routes, as the server answers them (one invite per address, the limit, never yourself). */
   /** MUT-561 + MUT-314: a ticket (what the period holds), and the stream that answers it with an attachment. */
   private periodDownloadAnswer(e: Logged, id: string | undefined, q: (key: string) => string | undefined) {
+    // MUT-1333: the receipts library's zip is a ticket of its own on the same stream.
+    if (e.method === 'POST' && id === 'stream') {
+      const zipTicket = new URLSearchParams(e.raw?.toString() ?? '').get('ticket') ?? '';
+      if (zipTicket.startsWith('qa-zip-')) return this.zipStreamAnswer(zipTicket);
+    }
     if (!this.periodDownloads) return notFound();
     if (e.method === 'GET' && id === 'ticket') {
       const type = q('type');

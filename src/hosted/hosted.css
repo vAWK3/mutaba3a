@@ -663,6 +663,37 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 .hp-receipt-row-leaving { opacity: 0; transition: opacity var(--duration-toggle) var(--ease-spring); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .hp-receipt-row-leaving { transition: opacity 150ms linear; } }
 
+/* MUT-1333: picking receipts (checkboxes on cards and rows) and the floating bar at the bottom. D14: a translucent layer,
+   no scrim; D15: the picked thumbnail eases to .94 and its check fills; the bar rises 220 ms and returns in 160 ms; reduced
+   motion: opacity only. */
+.hp-receipts-bar-actions { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hp-receipt-select, .hp-receipt-select-row { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.hp-receipt-select { position: absolute; z-index: 2; inset-block-start: var(--space-1); inset-inline-start: var(--space-1); opacity: 0; }
+.hp-receipt-card:hover .hp-receipt-select, .hp-receipt-card:focus-within .hp-receipt-select, .hp-receipt-selecting .hp-receipt-select, .hp-receipt-select[aria-checked="true"] { opacity: 1; }
+.hp-receipt-select-box { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--border-strong, var(--muted)); border-radius: var(--radius-xs); background: var(--surface); color: var(--on-accent); font-size: var(--text-label); font-weight: var(--weight-bold); line-height: 1; transition: background-color var(--duration-toggle) var(--ease-spring); }
+[aria-checked="true"] > .hp-receipt-select-box, [aria-checked="mixed"] > .hp-receipt-select-box { background: var(--accent); border-color: var(--accent); }
+.hp-receipt-select:focus-visible, .hp-receipt-select-row:focus-visible { outline: none; }
+.hp-receipt-select:focus-visible .hp-receipt-select-box, .hp-receipt-select-row:focus-visible .hp-receipt-select-box { box-shadow: var(--focus-ring); }
+.hp-receipts-col-select { width: 56px; }
+.hp-receipt-thumb { transition: transform 160ms var(--ease-out, ease-out); }
+.hp-receipt-card-selected .hp-receipt-thumb { transform: scale(0.94); }
+.hp-receipt-card-selected { box-shadow: 0 0 0 2px var(--accent); }
+.hp-receipt-row-selected { background: var(--accent-subtle); }
+.hp-selbar-wrap { position: fixed; z-index: 40; inset-inline: 0; inset-block-end: 0; display: flex; justify-content: center; padding: var(--space-3) var(--space-4) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); pointer-events: none; transform: translateY(0); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s; }
+.hp-selbar-wrap[data-open="false"] { transform: translateY(100%); visibility: hidden; transition: transform 160ms cubic-bezier(0.4, 0, 1, 1), visibility 0s 160ms; }
+.hp-selbar { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); max-width: 640px; width: 100%; padding: var(--space-2) var(--space-4); border-radius: var(--radius-lg); }
+.hp-selbar-count { font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-selbar-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.hp-selbar-note { flex-basis: 100%; font-size: var(--text-label); }
+.hp-selbar-note-notice, .hp-receipt-countline .hp-selbar-note-notice { padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--m-butter); color: var(--m-butter-ink, var(--text)); }
+.hp-selbar-note-failed { padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--m-rose); color: var(--m-rose-ink); }
+.hp-receipts-padded { padding-block-end: 120px; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-selbar-wrap, .hp-selbar-wrap[data-open="false"] { transform: none; transition: opacity 150ms linear, visibility 0s; opacity: 1; }
+  .hp-selbar-wrap[data-open="false"] { opacity: 0; transition: opacity 150ms linear, visibility 0s 150ms; }
+  .hp-receipt-card-selected .hp-receipt-thumb { transform: none; }
+}
+
 /* MUT-503 (DR6): the move drawer's profiles, radio rows on the profile-row recipe. */
 .hp-move-receipt-lead { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-label); }
 .hp-move-receipt .hp-banner { margin-block-end: var(--space-3); }

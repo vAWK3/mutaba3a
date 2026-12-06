@@ -2903,3 +2903,6 @@ Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, e
 | `components/ReceiptsTable.tsx` (MUT-1334) | `ReceiptsTable`: the wide receipts list on `HostedTable` (sortable Invoice date header with `aria-sort`, vendor link, amount in its own currency, status, row ⋯) | `ReceiptsGallery` |
 | `data/receiptFilters.ts`, `lib/receiptDatePresets.ts` (MUT-1334) | the URL model's helpers (`receiptListFilters`, `withInvoice`, `withAdded`, `withoutFilters`, `filterKinds`) and the presets (`resolvePreset`, `rangeOf`, `rangeLabel`); `HostedTable` gained `Column.ariaSort`, node headers and `rowAttrs` | the Receipts page |
 
+| `components/ReceiptSelectionBar.tsx` (MUT-1333) | `ReceiptSelectionBar`: the floating bar at the bottom while receipts are picked (count live region, Select all N, Clear, Download zip, over-200 notice, over-500 MB notice, failure with Try again); stays mounted and slides away | `ReceiptsGallery` |
+| `data/receiptSelection.ts`, `data/receiptZip.ts` (MUT-1333) | `useReceiptSelection(key, loaded)` (pure `selectionReducer`), `useReceiptsZip(profileId, signature)`, `zipFilterOf`, `zipProblemOf`; `ReceiptCard` gained `select`, `ReceiptsTable` gained `select` (checkbox column) | the Receipts page |
+
