@@ -268,6 +268,8 @@ export interface StubLibraryReceipt {
   billId?: string | null;
   /** MUT-1073: how it arrived; absent = upload. */
   source?: 'upload' | 'email';
+  /** MUT-1332: the server made its thumbnail (served as a real 1×1 image at its own URL). */
+  hasThumbnail?: boolean;
 }
 
 export function libraryReceipt(n: number, r: Partial<StubLibraryReceipt> = {}): StubLibraryReceipt {
@@ -2276,6 +2278,11 @@ export class FakeApi {
     }
     if (e.method === 'GET' && sub === 'download') {
       if (found.status !== 'READY') return json({ error: { code: 'VALIDATION_FAILED', message: 'Not ready', details: { reason: 'ATTACHMENT_NOT_READY' } } }, 422);
+      if (q('variant') === 'thumbnail') {
+        // MUT-1332: the server-made WebP preview, inline; a 1×1 PNG stands in for it so the card's <img> decodes.
+        if (!found.hasThumbnail) return json({ error: { code: 'NOT_FOUND', message: 'This receipt has no preview', details: { reason: 'THUMBNAIL_UNAVAILABLE' } } }, 404);
+        return json({ url: `${STORAGE}/library/${found.id}?mime=image/png&disposition=inline&name=thumb.webp&thumb=1`, expiresAt: '2099-01-01T00:00:00Z', filename: 'thumb.webp', mimeType: 'image/webp' });
+      }
       const disposition = q('disposition') === 'inline' ? 'inline' : 'attachment';
       return json({ url: `${STORAGE}/library/${found.id}?mime=${encodeURIComponent(found.mimeType)}&disposition=${disposition}&name=${encodeURIComponent(found.filename)}`, expiresAt: '2099-01-01T00:00:00Z', filename: found.filename, mimeType: found.mimeType });
     }

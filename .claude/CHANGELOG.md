@@ -10,6 +10,14 @@
 - Code: `lib/receiptDatePresets.ts`, `data/receiptFilters.ts`, `data/filters.ts` (`parseReceiptsPage`), `data/receiptQueries.ts` (`useReceiptsPage`), `components/{ReceiptDateChip,ReceiptFilterBar,ReceiptsTable}.tsx`, `HostedTable` (`aria-sort`, `rowAttrs`, node headers), `pages/views/ReceiptsGallery.tsx`, `hosted.css`, i18n `hosted.receipts.library.*` (ar, en, he), `trackReceipts` (`receipts_filtered`).
 - QA: `qa/features/portal/receipts.yaml` +7 (`filter-invoice-date`, `filter-two-dates`, `filter-no-date`, `sort-invoice`, `layout-by-width`, `filters-url`, `filters-arabic-phone`), specs in `receipts.spec.ts`; the in-memory API applies MUT-1335's filters. Specs about cards (gallery, upload, move, menu, selfservice receipts, email-receipts marks) now open at a tablet width (`GRID_VIEWPORT`).
 
+
+## 2026-12-06 — Receipt thumbnails made by the server: a PDF's first page and a small image on every card (MUT-1332, epic MUT-1331, ADR-462, closes MUT-840), server + portal card, API 1.321.0-mut1332 — TESTED (QA spec written, not run)
+**Why:** PDF cards showed a "PDF" tile and photo cards loaded the full original (MBs each).
+- Server: `receipts/thumbnails/` (`render.ts` pdfjs + @napi-rs/canvas + sharp, `worker.ts` + `sandbox.ts` worker thread 256 MB / 10 s, `thumbnailer.ts` the job, `keys.ts`), phase `thumb` of `POST /jobs/v1/receipts/read` and its sweep, `onClean` from the scan sweep, store `setThumbnail` / `listThumbnailBacklog`, `hasThumbnail` on list rows, `GET /v1/receipts/{id}/download?variant=thumbnail` (`ReceiptDownload` schema), thumbnails removed with their receipt and reset on a move, `RECEIPT_THUMBNAILS` (default on). Made only from CLEAN files: nothing while ATTACHMENT_SCAN is off.
+- Migration `20261206240000_mut1332_receipt_thumbnails` (three nullable columns, one partial index); restarts the main dev server when merged. Dockerfile: the runtime stage renders a PDF and a PNG (`scripts/thumbnail-smoke.mjs`).
+- Portal: `ReceiptCard` loads the thumbnail when `hasThumbnail` (PDFs too), else as before; `receipt_preview_opened {type, has_thumb}` (contract 2.43.0).
+- Tests: `render.test.ts`, `thumbnailer.test.ts`, `routes-receipt-thumbnails.test.ts`, `migration-mut1332.test.ts`, store contract (+2), `routes-receipt-reading.test.ts` (+1), `Receipts.test.tsx` (+1). QA: `portal.receipts.pdf-thumbnail`.
+
 ## 2026-12-06 — Receipt AI on Anthropic's own API (MUT-1319, epic MUT-1006, ADR-464; overrides ADR-371's Vertex EU) — built, targeted checks green, waiting for QA and Basel's wording review
 **Why:** Basel, 2026-12-06: AI reading is each person's own choice and needs their agreement, so it runs on Anthropic's own API, in whatever region Anthropic uses; the policy says AI features are off by default and names Anthropic. No API surface change (no version bump).
 - Server: `receipts/ai/claude-messages.ts` (the shared request, tiers, parsing, scrubbing; Sonnet 5.5 and other models that refuse a forced tool get `auto` + `between_tools`/low effort), `anthropic-claude.ts` (`@anthropic-ai/sdk`, 20 s, one retry), `provider.ts` (`receiptAiModelFrom`), `vertex-claude.ts` now a thin client builder. Config `RECEIPT_AI_PROVIDER` (default `anthropic`) and `RECEIPT_AI_ANTHROPIC_API_KEY` (`sk-ant-…`; refused start without it on the anthropic path; Vertex rules only for `vertex`).
@@ -19,6 +27,13 @@
 - Docs: DECISIONS override row + ADR-464 (ADR-371 marked), `docs/operations/before-release.md` (Basel creates the key and puts it in Secret Manager; phone catalog 1.3.0 first; `receipt_ai_enabled` stays false), `server/.env.example`, `server/DEPLOYMENT.md`.
 - QA: `web.legal.privacy-ai-reading`, `web.legal.privacy-data-location`, `portal.receipts.ai-agreement` specs and features updated.
 **Files:** `server/src/receipts/ai/{claude-messages,anthropic-claude,provider,vertex-claude,model,consent}.ts`, `server/src/{config,index,app}.ts`, `server/src/consent/catalog.json`, tests under `server/src/{receipts/ai,consent,__tests__}/`, `scripts/__tests__/consent-catalog.test.ts`, `src/lib/i18n/translations/{en,ar}/landing.json`, `src/hosted/i18n/{ar,en,he}.json`, `docs/legal/drafts/privacy-policy-2026-11-25.{en,ar}.json`, `server/infrastructure/terraform/{receipt_ai,main,variables}.tf` + tests, `qa/`.
+
+## 2026-12-06 — Phone floor at the first build with two-step sign-in (MUT-850, MUT-710) — TESTED
+**Why:** builds before 0.3.0+27 can't finish a second step; MUT-710's last code item before the pen test.
+- `requireMinimumBuild` (`server/src/auth/minimum-build.ts`): public sign-in routes stay reachable below the floor, but a response of 403 `TWO_FACTOR_REQUIRED` there becomes 426 `APP_UPDATE_REQUIRED` (every build that sends `X-App-Platform`, Android 0.1.11+ and iOS 8+, shows its update screen on a 426 from any call). The challenge is still created first, so an emailed code may arrive and expire unused.
+- `production.tfvars` (git-ignored): `ios_min_build` and `android_min_build` 8/12 → 27. Ships with the next server release, `ALLOW_MIN_BUILD_CHANGE=IOS_MIN_BUILD,ANDROID_MIN_BUILD` (before-release.md, Stage 3).
+- OpenAPI description of the floor updated; DECISIONS ADR-274 consequences amended.
+- Tests: `routes-two-factor-sign-in.test.ts` (+3: 426 below the floor, the challenge at the floor and with no platform, a person without two-step still signs in).
 
 ## 2026-12-06 — Pre-pen-test hardening: dependency advisories, API headers, website CSP (MUT-710 gap 5, MUT-545, MUT-552 WX-4) — TESTED
 **Why:** Basel is booking the SHAAM penetration test (MUT-710); known advisories and missing headers would be its first findings.

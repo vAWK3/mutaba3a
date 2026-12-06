@@ -475,6 +475,9 @@ export const STORE_ACCESS: StoreAccess = {
     releaseRead: 'operator',
     // MUT-1092: the read job stores the content hash; the backfill script lists what still lacks one, across profiles.
     setContentHash: 'operator',
+    // MUT-1332: the thumbnail job and its backfill act for no principal.
+    setThumbnail: 'operator',
+    listThumbnailBacklog: 'operator',
     listUnhashed: 'operator',
     getForJob: 'operator',
     // MUT-1073: the email intake's duplicate check, on the store beneath the guard (a job, not a person).

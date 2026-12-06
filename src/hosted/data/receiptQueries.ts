@@ -159,6 +159,11 @@ export function useReceiptDownload(profileId: string, receiptId: string, disposi
   return useSignedFile(receiptsKey(profileId, 'download', receiptId, disposition), () => api.libraryReceiptDownload(profileId, receiptId, disposition), enabled);
 }
 
+/** MUT-1332: a receipt's server-made thumbnail (signed, inline), fetched only once its card is in view. */
+export function useReceiptThumbnail(profileId: string, receiptId: string, enabled = true) {
+  return useSignedFile(receiptsKey(profileId, 'download', receiptId, 'thumbnail'), () => api.libraryReceiptDownload(profileId, receiptId, 'inline', 'thumbnail'), enabled);
+}
+
 /** MUT-1143: the signed PDF of the email a receipt came from, fetched only while the viewer is open. */
 export function useReceiptOriginalEmail(profileId: string, receiptId: string, enabled = true) {
   return useSignedFile(receiptsKey(profileId, 'original-email', receiptId), () => api.libraryReceiptOriginalEmail(profileId, receiptId), enabled);

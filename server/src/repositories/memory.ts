@@ -5503,7 +5503,7 @@ export class MemoryLedgerStore implements LedgerStore {
         previousStorageKeys.push(r.storageKey);
         r.organizationId = params.targetOrganizationId;
         r.storageKey = params.receiptKeys[r.id]!;
-        Object.assign(r, rescanFields(r));
+        Object.assign(r, rescanFields(r), thumbnailFields(r));
         if (r.approved) r.approved = { ...r.approved, categoryId: params.approvedCategoryId };
         r.version += 1;
       }
@@ -6057,6 +6057,18 @@ export class MemoryLedgerStore implements LedgerStore {
       const nextCursor = rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id, ...(page.sort ? { sort: page.sort, invoiceOn: last.invoiceOn } : {}) } : null;
       return { items, nextCursor, ...(page.cursor ? {} : { matchingCount: matching.length }) };
     },
+    setThumbnail: async (id, outcome, at) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.deletedAt || r.thumbnailStatus) return false;
+      this.expReceipts.set(id, { ...r, thumbnailStatus: outcome.status, thumbnailKey: outcome.status === 'READY' ? outcome.key : null, thumbnailAt: at });
+      return true;
+    },
+    listThumbnailBacklog: async (limit) =>
+      [...this.expReceipts.values()]
+        .filter((r) => r.status === 'READY' && !r.deletedAt && r.scanStatus === 'CLEAN' && !r.thumbnailStatus)
+        .sort((a, b) => (a.scannedAt?.getTime() ?? 0) - (b.scannedAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
     countByFilingStatus: async (organizationId, scope) => {
       const counts = { toReview: 0, filed: 0 };
       for (const r of this.expReceipts.values()) {
@@ -6159,7 +6171,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
       const previousStorageKey = r.storageKey;
-      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null }, rescanFields(r));
+      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null }, rescanFields(r), thumbnailFields(r));
       r.version += 1;
       return { kind: 'moved', receipt: { ...r }, previousStorageKey };
     },
@@ -8402,6 +8414,11 @@ type ScanRow = AttachmentRecord | ExpenseReceiptRecord | IncomeInvoiceRecord;
 
 function scanTargetOf(kind: ScanTarget['kind'], r: ScanRow, now: Date): ScanTarget {
   return { kind, id: r.id, organizationId: r.organizationId, storageKey: r.storageKey, objectGeneration: r.objectGeneration ?? null, scanAttempts: r.scanAttempts ?? 0, scanQueuedAt: r.scanQueuedAt ?? now, filename: r.filename };
+}
+
+/** MUT-1332: a copied object gets its own thumbnail once it scans CLEAN again (the old one goes with the old key). */
+function thumbnailFields(r: ExpenseReceiptRecord): Partial<ExpenseReceiptRecord> {
+  return r.thumbnailStatus === undefined ? {} : { thumbnailKey: null, thumbnailStatus: null, thumbnailAt: null };
 }
 
 /** MUT-56: a copied object (a moved receipt) is scanned again, from the start. Only a row that carries scan state gets it, so a local-mode record keeps its format. */

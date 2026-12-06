@@ -30,9 +30,10 @@ interface Row {
   filename: string;
 }
 
-/** A copied object (a moved receipt) is a new object: it is scanned again, from the start. */
+/** A copied object (a moved receipt) is a new object: it is scanned again, from the start (receipts only). */
 export function RESCAN_AFTER_COPY() {
-  return { scanStatus: 'PENDING' as const, objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null };
+  // MUT-1332: and gets its own thumbnail once CLEAN again (the old one goes with the old key).
+  return { scanStatus: 'PENDING' as const, objectGeneration: null, scanAttempts: 0, scanLeaseUntil: null, scanQueuedAt: null, scannedAt: null, scanEngine: null, thumbnailKey: null, thumbnailStatus: null, thumbnailAt: null };
 }
 
 function target(kind: ScanKind, row: Row, now: Date): ScanTarget {

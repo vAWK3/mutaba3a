@@ -11,6 +11,7 @@ import { createPushService, DISABLED_PUSH } from './push/service.js';
 import { HttpOcrClient } from './receipts/ocr-client.js';
 import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
+import { createRenderSandbox } from './receipts/thumbnails/sandbox.js';
 import { receiptAiModelFrom } from './receipts/ai/provider.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
@@ -243,6 +244,17 @@ const receiptReading =
             : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
       }
     : null;
+// MUT-1332: receipt thumbnails, phase `thumb` of the read job, on the same queue; their own dispatcher, so they run
+// with SERVER_OCR off too. Made only from CLEAN files (ATTACHMENT_SCAN on).
+const receiptThumbnails = config.RECEIPT_THUMBNAILS
+  ? {
+      dispatcher:
+        config.READ_QUEUE && config.API_ORIGIN && config.READ_INVOKER_SA && readAudience
+          ? new CloudTasksDispatcher({ queue: config.READ_QUEUE, apiOrigin: config.API_ORIGIN, invokerServiceAccount: config.READ_INVOKER_SA, audience: readAudience })
+          : new InlineDispatcher({ delayMs: config.QA_READ_DELAY_MS }),
+      render: createRenderSandbox(),
+    }
+  : null;
 // MUT-791: statements read on the same OCR service and queue, on their own job route.
 const bankStatements =
   config.BANK_STATEMENTS && receiptReading
@@ -300,6 +312,7 @@ const app = createApp({
   attachmentUrlTtlSeconds: config.ATTACHMENTS_URL_TTL_SECONDS,
   receiptsLibrary: config.RECEIPTS_LIBRARY,
   receiptReading,
+  receiptThumbnails,
   receiptReadVerifier,
   // MUT-1009/1013: the receipt AI fallback, dark unless RECEIPT_AI (config refuses it without SERVER_OCR and VERTEX_PROJECT).
   receiptAi: config.RECEIPT_AI,

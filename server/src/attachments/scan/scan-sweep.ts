@@ -18,6 +18,8 @@ export interface ScanSweepDeps {
   scanner: MalwareScanner;
   logger: Logger;
   timeoutMs?: number;
+  /** MUT-1332: a receipt just scanned CLEAN (its thumbnail is asked for). Best effort: a throw is logged, never fails the scan. */
+  onClean?: ((t: ScanTarget) => Promise<void>) | null;
 }
 
 export interface ScanSweepSummary {
@@ -97,6 +99,9 @@ export async function runSweep(deps: ScanSweepDeps, now: () => Date, budgetMs: n
     } else {
       summary.clean += 1;
       await audit(t, 'scanned', { engine: verdict.engine });
+      if (t.kind === 'expense_receipt' && deps.onClean) {
+        await deps.onClean(t).catch(() => logger.warn({ job: 'attachment-scan', kind: t.kind, id: t.id, code: 'on_clean_failed' }, 'after-clean step failed'));
+      }
     }
   }
 

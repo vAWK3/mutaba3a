@@ -714,6 +714,7 @@ export function serializeReceiptLibraryItem(r: ReceiptLibraryItem) {
       ? { vendor: expense.vendor, title: expense.title, amount: formatMoney({ minor: expense.amountMinor, currency: expense.currency as Currency }), currency: expense.currency as Currency, occurredOn: expense.occurredOn, categoryId: expense.categoryId }
       : null,
     invoiceOn,
+    hasThumbnail: r.thumbnailStatus === 'READY',
   };
 }
 

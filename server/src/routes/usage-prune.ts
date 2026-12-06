@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { thumbnailKeyOf } from '../receipts/thumbnails/keys.js';
 import type { AppEnv } from '../auth/middleware.js';
 import type { Logger } from '../logger.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
@@ -25,6 +26,8 @@ export async function purgeBooksCheckReceiptFiles(store: Pick<LedgerStore, 'book
   for (const { id, storageKey } of await store.booksCheck.receiptsDuePurge(now, BOOKS_CHECK_PURGE_BATCH)) {
     try {
       await storage.remove(storageKey);
+      // MUT-1332: its thumbnail, if one was made (the key is the original's plus a suffix).
+      await storage.remove(thumbnailKeyOf(storageKey));
       await store.booksCheck.markReceiptPurged(id);
       removed += 1;
     } catch {

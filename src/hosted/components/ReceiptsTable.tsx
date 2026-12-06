@@ -39,7 +39,7 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
         header: <span className="sr-only">{t('hosted.receipts.library.col.thumb')}</span>,
         className: 'hp-receipts-col-thumb',
         cell: (item) =>
-          item.mimeType === 'application/pdf' ? (
+          item.mimeType === 'application/pdf' && item.hasThumbnail !== true ? (
             <span className="hp-receipt-thumb hp-receipt-thumb-pdf hp-receipts-row-thumb" aria-hidden="true">
               {t('hosted.receipts.pdf')}
             </span>

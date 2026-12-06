@@ -42,10 +42,6 @@ export function requireMinimumBuild(options: RequireMinimumBuildOptions): Middle
     const platformHeader = c.req.header('x-app-platform');
     if (!isAppPlatform(platformHeader)) return next();
 
-    const endpoint = endpointKey(c);
-    const access = endpoint ? options.routeAccess().get(endpoint) : undefined;
-    if (access?.public) return next();
-
     if (options.config.disabled) return next();
 
     const { min: floor, recommended } = options.config[platformHeader];
@@ -55,14 +51,25 @@ export function requireMinimumBuild(options: RequireMinimumBuildOptions): Middle
     const parsed = buildHeader ? Number.parseInt(buildHeader, 10) : NaN;
     // A declared platform with no (or malformed) build number can't prove it meets the floor — treat as build 0.
     const build = Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
-
-    if (build < floor) {
+    const updateRequired = () => {
       options.logger.warn({ platform: platformHeader, build, minimumBuild: floor, path: c.req.path }, 'APP_UPDATE_REQUIRED');
-      throw new ApiError('APP_UPDATE_REQUIRED', 'This app version is no longer supported; update to continue', {
+      return new ApiError('APP_UPDATE_REQUIRED', 'This app version is no longer supported; update to continue', {
         platform: platformHeader,
         minimumBuild: floor,
       });
+    };
+
+    const endpoint = endpointKey(c);
+    const access = endpoint ? options.routeAccess().get(endpoint) : undefined;
+    if (access?.public) {
+      await next();
+      // MUT-850: sign-in stays reachable below the floor, but a build below it can't finish a second step (the floor
+      // is the first build that can), so it is told to update instead of shown a 403 it can't read.
+      if (build < floor && c.error instanceof ApiError && c.error.code === 'TWO_FACTOR_REQUIRED') throw updateRequired();
+      return;
     }
+
+    if (build < floor) throw updateRequired();
 
     if (recommended !== undefined && build < recommended) {
       c.header('X-Update-Available', 'true');

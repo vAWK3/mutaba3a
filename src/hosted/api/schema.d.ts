@@ -18360,6 +18360,8 @@ export interface paths {
                 query?: {
                     /** @description How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260. */
                     disposition?: "attachment" | "inline";
+                    /** @description MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332. */
+                    variant?: "original" | "thumbnail";
                 };
                 header?: never;
                 path: {
@@ -28425,7 +28427,7 @@ export interface paths {
         put?: never;
         /**
          * Read one receipt (Cloud Tasks), or sweep the waiting ones (Cloud Scheduler) (MUT-441)
-         * @description With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: "ai"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it.
+         * @description With `{receiptId}`: claim the receipt for 90 s, read its file on our own OCR service, and fill the suggestion's empty fields. With `{receiptId, phase: "ai"}` (MUT-1009): the AI fallback's read of it, for an opted-in uploader on a paid plan under the AI-read cap; its own 200 s claim, two tries at most. With `{receiptId, phase: "thumb"}` (MUT-1332): make its WebP thumbnail, once, from its CLEAN file, in a sandboxed worker. With no body: ask again for every waiting receipt whose claim lapsed (OCR and AI reads), and give up on those past their tries; and ask for the thumbnails of CLEAN receipts that have none. Google OIDC only (the queue's and the Scheduler's service accounts); the X-Job-Token does not open it.
          */
         post: {
             parameters: {
@@ -29957,6 +29959,8 @@ export interface paths {
                 query?: {
                     /** @description How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260. */
                     disposition?: "attachment" | "inline";
+                    /** @description MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332. */
+                    variant?: "original" | "thumbnail";
                 };
                 header?: never;
                 path: {
@@ -32452,7 +32456,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A short-lived signed download URL for a READY receipt
+         * A short-lived signed download URL for a READY receipt, or for its thumbnail
          * @description `disposition=inline` (MUT-260) signs a URL that displays the file instead of saving it, for the portal's preview. The response type is always the stored one: PDF, JPEG or PNG.
          */
         get: {
@@ -32460,6 +32464,8 @@ export interface paths {
                 query?: {
                     /** @description How the signed URL serves the file: `attachment` (default) saves it; `inline` displays it (the portal's PDF preview). Since 1.71.0-mut260. */
                     disposition?: "attachment" | "inline";
+                    /** @description MUT-1332: `thumbnail` signs the server-made WebP preview (always inline; 404 THUMBNAIL_UNAVAILABLE while `hasThumbnail` is false). Since 1.321.0-mut1332. */
+                    variant?: "original" | "thumbnail";
                 };
                 header?: never;
                 path: {
@@ -32475,7 +32481,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AttachmentDownload"];
+                        "application/json": components["schemas"]["ReceiptDownload"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -54722,7 +54728,7 @@ export interface components {
         };
         ReceiptReadJobResult: {
             /**
-             * @description done: read, and the fields it found fill the suggestion's empty ones. skipped: nothing to read for (filed, deleted, every field present, no grant). failed: given up (unreadable, or exhausted). busy: another read holds it. none: not waiting to be read. retry (503): try again. off: SERVER_OCR is off. swept: the no-body sweep ran.
+             * @description done: read, and the fields it found fill the suggestion's empty ones. skipped: nothing to read for (filed, deleted, every field present, no grant). failed: given up (unreadable, or exhausted). busy: another read holds it. none: not waiting to be read. retry (503): try again. off: SERVER_OCR is off (for `thumb`: RECEIPT_THUMBNAILS). swept: the no-body sweep ran. A `thumb` task answers done, failed (final), skipped (unsupported or too large, final) or none.
              * @enum {string}
              */
             status: "done" | "skipped" | "failed" | "busy" | "none" | "retry" | "off" | "swept";
@@ -54734,10 +54740,10 @@ export interface components {
             /** Format: uuid */
             receiptId: string;
             /**
-             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); absent or 'ocr' the OCR read.
+             * @description MUT-1009: 'ai' runs the AI fallback's read (additive since 1.233.0-mut1009); MUT-1092: 'hash' only stores the file's content hash (additive since 1.245.0-mut1092); MUT-1332: 'thumb' makes the receipt's thumbnail from its CLEAN file (additive since 1.321.0-mut1332); absent or 'ocr' the OCR read.
              * @enum {string}
              */
-            phase?: "ocr" | "ai" | "hash";
+            phase?: "ocr" | "ai" | "hash" | "thumb";
         };
         BooksCheckJobResult: {
             /** @enum {string} */
@@ -55630,6 +55636,8 @@ export interface components {
             /** @description MUT-1060: the latest books check's open findings on this receipt; absent while BOOKS_CHECK is off or for a firm submitter. Additive since 1.286.0-mut1060. */
             checks?: components["schemas"]["ReceiptCheck"][];
             expense: components["schemas"]["LinkedExpenseSummary"];
+            /** @description MUT-1332: a server-made preview exists (GET …/download?variant=thumbnail). Since 1.321.0-mut1332. */
+            hasThumbnail: boolean;
             /** @description MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335. */
             invoiceOn: string | null;
         };
@@ -55688,6 +55696,13 @@ export interface components {
             /** Format: uuid */
             categoryId: string | null;
         } | null;
+        ReceiptDownload: components["schemas"]["AttachmentDownload"] & {
+            /**
+             * @description The stored type; `image/webp` for `variant=thumbnail` (since 1.321.0-mut1332).
+             * @enum {string}
+             */
+            mimeType?: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+        };
         ApproveReceiptResponse: {
             expense: components["schemas"]["Expense"];
             receipt: components["schemas"]["ExpenseReceipt"];
