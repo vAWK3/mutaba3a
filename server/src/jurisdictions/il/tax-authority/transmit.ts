@@ -69,20 +69,6 @@ export async function transmitUniformFile(deps: TaxAuthorityDeps, input: Transmi
     createdAt: input.now,
     updatedAt: input.now,
   });
-  try {
-    await deps.store.audit.append({
-      organizationId: input.organizationId,
-      actorType: 'USER',
-      actorId: input.userId,
-      action: 'uniform_file.sent',
-      entityType: 'uniform_file_transmission',
-      entityId: record.id,
-      requestId: null,
-      metadata: { rangeFrom: input.range.from, rangeTo: input.range.to, uniqueId: links.uniqueId },
-    });
-  } catch {
-    // The send happened; the audit row is the second record and may not cost the person their answer.
-  }
   return { kind: 'sent', record };
 }
 

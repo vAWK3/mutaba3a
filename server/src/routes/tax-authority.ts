@@ -9,7 +9,9 @@ import { accessTokenFor, allocationInvoiceId, connectionFrom, logTaxAuthority, n
 import { planLimitError, type TaxAuthorityPlan } from '../issuing/tax-authority-plan.js';
 import type { JsonObject, Organization } from '../repositories/ports.js';
 import type { UsagePlan } from '../usage/kinds.js';
-import { AllocationDecisionRequestSchema, TaxAuthorityConnectSchema, TaxAuthorityStatusSchema } from '../schemas.js';
+import { AllocationDecisionRequestSchema, TaxAuthorityConnectSchema, TaxAuthorityStatusSchema, UniformFileTransmissionListSchema, UniformFileTransmissionRequestSchema, UniformFileTransmissionSchema } from '../schemas.js';
+import { refreshTransmission, transmitUniformFile, type TransmitOutcome } from '../jurisdictions/il/tax-authority/transmit.js';
+import type { UniformFileTransmissionRecord } from '../repositories/ports.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 import { conflictResponse, errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
@@ -40,6 +42,35 @@ export interface TaxAuthorityRouteDeps {
   planOf: (organization: Organization, now: Date) => Promise<TaxAuthorityPlan & { plan: UsagePlan }>;
   /** MUT-736: a paid plan can be bought on this server now (Checkout configured): the refusal's `canUpgrade`. */
   canUpgrade: boolean;
+  /** MUT-1321: the range's rules (a real day, not past today); throws a 422 like the download's. */
+  assertUniformRange?: (organization: Organization, now: Date, from: string, to: string) => void;
+  /** MUT-1321: the period's INI and BKM bytes (the same build as the download) and the issuer's case number. */
+  uniformFilesOf?: (organization: Organization, range: { from: string; to: string }, now: Date) => Promise<{ caseNumber: number; ini: Uint8Array; bkm: Uint8Array }>;
+}
+
+/** MUT-1321: the portal's view of a send. */
+const transmissionView = (r: UniformFileTransmissionRecord) => ({
+  id: r.id,
+  from: r.rangeFrom,
+  to: r.rangeTo,
+  ini: r.iniStatus as 'Uploaded' | 'Approved' | 'Rejected' | null,
+  bkm: r.bkmStatus as 'Uploaded' | 'Approved' | 'Rejected' | null,
+  description: r.description,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+});
+
+/** MUT-1321: what a refused send tells the person. The Tax Authority's own words and any signed link stay out of it. */
+function refusalOf(outcome: Exclude<TransmitOutcome, { kind: 'sent' }>): ApiError {
+  switch (outcome.kind) {
+    case 'not_connected': return new ApiError('CONFLICT', 'Connect this profile to the Tax Authority first', { reason: 'TAX_AUTHORITY_NOT_CONNECTED' });
+    case 'unauthorized': return new ApiError('CONFLICT', 'The Tax Authority connection ended; connect again', { reason: 'TAX_AUTHORITY_RECONNECT' });
+    case 'too_large': return new ApiError('VALIDATION_FAILED', 'The file is too large to send', { reason: 'UNIFORM_FILE_TOO_LARGE' });
+    case 'no_requirement': return new ApiError('VALIDATION_FAILED', 'No file is required for this business', { reason: 'UNIFORM_FILE_NO_REQUIREMENT' });
+    case 'no_permission': return new ApiError('VALIDATION_FAILED', 'No permission for this business', { reason: 'UNIFORM_FILE_NO_PERMISSION' });
+    case 'refused': return new ApiError('VALIDATION_FAILED', 'The Tax Authority did not accept the request', { reason: 'UNIFORM_FILE_REJECTED' });
+    default: return new ApiError('TAX_AUTHORITY_UNAVAILABLE', 'The Tax Authority did not answer; try again shortly');
+  }
 }
 
 /** MUT-736: a kept connection on a plan without it reads `suspended` (nothing is deleted). */
@@ -192,6 +223,84 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       await reportDecision(ta, deps, organization.id, heldKey, choice, c.get('now')());
       await deps.audit(c, 'issued_document.allocation_decision', 'issuer_details', organization.id, { choice });
       return c.body(null, 204);
+    },
+  );
+
+  // MUT-1321: sending the unified files (INI and BKM) to the Tax Authority, and following their status.
+  const uniform = () => {
+    if (!deps.uniformFilesOf || !deps.assertUniformRange) throw off();
+    return { filesOf: deps.uniformFilesOf, assertRange: deps.assertUniformRange };
+  };
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/issuing/uniform-file/transmissions',
+      tags: ['Issuing'],
+      summary: 'Send the uniform files for a date range to the Tax Authority',
+      description:
+        'MUT-1321: builds the same INI and BKMVDATA as the download for `from`…`to`, asks the Tax Authority for upload links for the issuer’s case number, and uploads both files. Answers 201 with the send, both files `Uploaded`; read the Tax Authority’s answer with the refresh POST. 409 TAX_AUTHORITY_NOT_CONNECTED / TAX_AUTHORITY_RECONNECT, 422 UNIFORM_FILE_TOO_LARGE / UNIFORM_FILE_NO_REQUIREMENT / UNIFORM_FILE_NO_PERMISSION / UNIFORM_FILE_REJECTED, 502 TAX_AUTHORITY_UNAVAILABLE (nothing was recorded; send again). A paid plan, as the connection. The owner only.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:write'), requireTwoFactor(deps.store)] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: UniformFileTransmissionRequestSchema } } } },
+      responses: { 201: json('The send', UniformFileTransmissionSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const ta = configured();
+      const { filesOf, assertRange } = uniform();
+      const organization = await deps.issuingProfile(c, true);
+      const now = c.get('now')();
+      await requirePlan(organization, now);
+      const { from, to } = c.req.valid('json');
+      assertRange(organization, now, from, to);
+      const { caseNumber, ini, bkm } = await filesOf(organization, { from, to }, now);
+      const outcome = await transmitUniformFile(ta, { organizationId: organization.id, userId: sessionAuth(c).user.id, caseNumber, range: { from, to }, ini, bkm, now, id: crypto.randomUUID() });
+      if (outcome.kind !== 'sent') throw refusalOf(outcome);
+      await deps.audit(c, 'uniform_file.sent', 'uniform_file_transmission', outcome.record.id, { from, to, uniqueId: outcome.record.uniqueId });
+      return c.json(transmissionView(outcome.record), 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issuing/uniform-file/transmissions',
+      tags: ['Issuing'],
+      summary: 'The sends of the uniform files to the Tax Authority, newest first',
+      description: 'MUT-1321: the last 20, as stored (no call to the Tax Authority; the refresh POST reads one).',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      responses: { 200: json('The sends', UniformFileTransmissionListSchema), ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      uniform();
+      const organization = await deps.issuingProfile(c, false);
+      const rows = await deps.store.issuing.listUniformFileTransmissions(organization.id, 20);
+      return c.json({ transmissions: rows.map(transmissionView) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/issuing/uniform-file/transmissions/{id}/refresh',
+      tags: ['Issuing'],
+      summary: 'Read the Tax Authority’s answer for one send now',
+      description: 'MUT-1321: asks the Tax Authority for each file’s status (Uploaded, Approved or Rejected with its reason) and stores it. When it cannot be read the stored status is returned unchanged. 409 TAX_AUTHORITY_RECONNECT when the connection ended. The owner only.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:write')] as const,
+      request: { params: z.object({ id: z.string().uuid() }) },
+      responses: { 200: json('The send', UniformFileTransmissionSchema), ...conflictResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const ta = configured();
+      uniform();
+      const organization = await deps.issuingProfile(c, true);
+      const record = await deps.store.issuing.getUniformFileTransmission(organization.id, c.req.valid('param').id);
+      if (!record) throw new ApiError('NOT_FOUND', 'Not found', { reason: 'TRANSMISSION_NOT_FOUND' });
+      const out = await refreshTransmission(ta, record, c.get('now')());
+      if (out.kind === 'unauthorized') throw refusalOf({ kind: 'unauthorized' });
+      return c.json(transmissionView(out.record), 200);
     },
   );
 }

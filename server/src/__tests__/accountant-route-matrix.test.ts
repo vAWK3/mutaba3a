@@ -67,6 +67,8 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/gaps',
   // MUT-569: the uniform file.
   'GET /v1/issuing/uniform-file',
+  // MUT-1321: the sends of the uniform files to the Tax Authority (a read; sending is an owner write).
+  'GET /v1/issuing/uniform-file/transmissions',
   'GET /v1/issuing/settings',
   'GET /v1/payments',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).

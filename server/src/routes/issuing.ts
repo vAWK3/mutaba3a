@@ -198,6 +198,15 @@ const isCalendarDay = (iso: string) => {
   return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === iso;
 };
 
+/** MUT-569/MUT-1321: a range of real days, none before the issuing core, `to` no later than today (the download's and the send's rule). */
+function assertUniformRange(organization: Organization, now: Date, from: string, to: string): void {
+  for (const [field, day] of [['from', from], ['to', to]] as const) {
+    if (!isCalendarDay(day) || day < EARLIEST_ISSUING_DATE) throw new ApiError('VALIDATION_FAILED', `${field} is not a date MTB3A could have issued on`, { reason: 'PERIOD_RANGE', field });
+  }
+  if (from > to) throw new ApiError('VALIDATION_FAILED', 'to comes before from', { reason: 'PERIOD_RANGE', field: 'to' });
+  if (to > todayFor(organization, now)) throw new ApiError('VALIDATION_FAILED', 'A range can’t reach past today', { reason: 'PERIOD_RANGE', field: 'to' });
+}
+
 const UniformFileQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'from is a date, YYYY-MM-DD').openapi({ example: '2025-01-01' }),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'to is a date, YYYY-MM-DD').openapi({ example: '2025-12-31' }),
@@ -1306,6 +1315,16 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const issuer = await store.issuing.getIssuer(id);
     // TD-350: the Tax Authority takes a number; a non-numeric tax ID (a second pack, MUT-743) must not reach this.
     return issuer ? Number(issuer.vatId) : null;
+  },
+  // MUT-1321: the same range rules and the same build as the download, for the send to the Tax Authority.
+  assertUniformRange: (organization, now, from, to) => assertUniformRange(organization, now, from, to),
+  uniformFilesOf: async (organization, range, now) => {
+    const issuer = await mustIssuer(organization.id);
+    const caseNumber = Number(issuer.vatId);
+    if (!Number.isInteger(caseNumber)) throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
+    const documents = await store.issuing.inRange(organization.id, range.from, range.to);
+    const { file } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range, now, lang: 'he', books: true });
+    return { caseNumber, ini: new Uint8Array(file.ini), bkm: new Uint8Array(file.bkmv) };
   } });
 
   app.openapi(
@@ -1330,11 +1349,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const organization = await issuingProfile(c, false);
       const { from, to, lang } = c.req.valid('query');
       const now = c.get('now')();
-      for (const [field, day] of [['from', from], ['to', to]] as const) {
-        if (!isCalendarDay(day) || day < EARLIEST_ISSUING_DATE) throw new ApiError('VALIDATION_FAILED', `${field} is not a date MTB3A could have issued on`, { reason: 'PERIOD_RANGE', field });
-      }
-      if (from > to) throw new ApiError('VALIDATION_FAILED', 'to comes before from', { reason: 'PERIOD_RANGE', field: 'to' });
-      if (to > todayFor(organization, now)) throw new ApiError('VALIDATION_FAILED', 'A range can’t reach past today', { reason: 'PERIOD_RANGE', field: 'to' });
+      assertUniformRange(organization, now, from, to);
       const issuer = await mustIssuer(organization.id);
       const documents = await store.issuing.inRange(organization.id, from, to);
       const { file, zip } = await uniformFileZipOf(store, uniformFileHouse, { organizationId: organization.id, issuer, documents, range: { from, to }, now, lang, books: true });

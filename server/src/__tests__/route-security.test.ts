@@ -166,6 +166,10 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issuing/gaps',
   // MUT-569: the uniform file.
   'GET /v1/issuing/uniform-file',
+  // MUT-1321: sending the uniform files to the Tax Authority.
+  'POST /v1/issuing/uniform-file/transmissions',
+  'GET /v1/issuing/uniform-file/transmissions',
+  'POST /v1/issuing/uniform-file/transmissions/{id}/refresh',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
   'GET /v1/issued-documents',

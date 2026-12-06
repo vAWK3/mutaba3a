@@ -6641,6 +6641,31 @@ export const TaxAuthorityReminderRunSchema = z
   })
   .openapi('TaxAuthorityReminderRun');
 
+/** MUT-1321: a period's send of the unified files to the Tax Authority. */
+export const UniformFileTransmissionRequestSchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'from is a date, YYYY-MM-DD').openapi({ example: '2025-01-01' }),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'to is a date, YYYY-MM-DD').openapi({ example: '2025-12-31' }),
+  })
+  .openapi('UniformFileTransmissionRequest');
+
+const UniformFileStateSchema = z.enum(['Uploaded', 'Approved', 'Rejected']).nullable();
+
+export const UniformFileTransmissionSchema = z
+  .object({
+    id: z.string().uuid(),
+    from: z.string(),
+    to: z.string(),
+    ini: UniformFileStateSchema.openapi({ description: 'The INI file: Uploaded, then the Tax Authority’s answer (Approved or Rejected); null until it answers' }),
+    bkm: UniformFileStateSchema.openapi({ description: 'The BKM file, as `ini`' }),
+    description: z.string().nullable().openapi({ description: 'The Tax Authority’s reason when a file is rejected or its status could not be read' }),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime(),
+  })
+  .openapi('UniformFileTransmission', { description: 'MUT-1321: one send of a period’s unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link. Additive since 1.317.0-mut1321 (version set at build).' });
+
+export const UniformFileTransmissionListSchema = z.object({ transmissions: z.array(UniformFileTransmissionSchema) }).openapi('UniformFileTransmissionList');
+
 export const TaxAuthorityStatusSchema = z
   .object({
     state: z.enum(['none', 'connected', 'expired', 'suspended']).openapi({
