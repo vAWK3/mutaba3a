@@ -66,7 +66,8 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       `server/scripts/move-config.sh c0 --write`, committed through the merge lock.
 - [ ] C1: MUT-1119's stack applied beside the live one (tfvars, front-door state, `secrets`, images,
       `secret-values`, the closed stack), then `project-move.sh pre-check`.
-- [ ] MUT-1211 applied (the second Israeli backup place, provider Basel's pick), one export taken and one restored.
+- [ ] MUT-1211 applied (the second Israeli backup place, AWS il-central-1; the account owner is Basel's pick), one
+      export taken and one restored: the MUT-1211 item below, server/DEPLOYMENT.md §6j.
 - [ ] MUT-1213's policy and forms live on the web: Basel approves the wording; then in the web release right before the cutover, set `LIVE_HOSTING_PLACE = 'israel'` in `src/content/legal/hostingPlace.ts`, set `updatedIsrael` (en, ar) to that release's date, update the `PrivacyPolicyPage` live-text test, and file form 511 and the notice letters (`docs/operations/tax-authority/registration/`) only after the move. Until then the live policy still says europe-west1 (ADR-454).
 - [ ] C2: `rehearse` timed (timing record in §6i), signing rehearsed, the restore drill.
 - [ ] The move email's words approved (`MOVE_NOTICE_APPROVED`), then `npm run move:notice -- … --send --yes`, at
@@ -78,6 +79,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 ### Waiting on someone else
 
 - [ ] Barmajiyat's Israeli VAT file open, before the first Israeli charge (MUT-749).
+- [ ] Which company opens the AWS account for the Israeli backup (MUT-1174, MUT-1211; Narabnd recommended).
 - [ ] The Tax Authority's registration number → `uniform_file_registration_number` (MUT-567, the MUT-569 item).
 - [ ] The signing certificate, three releases (the MUT-641 item).
 - [ ] Malafat's MAL-1539 and MAL-1541, then Stage 6.
@@ -99,6 +101,21 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       failed-payment email off (MUT-533), the stay coupon (MUT-532), the launch coupon and its end date (MUT-525).
 - [ ] The hand checks: the MCP connectors in Claude.ai and Claude Code (MUT-434/436), the mail preview across clients
       (MUT-484/468), the attachments-bucket CORS (portal receipt uploads), and a real-iPhone accountant invite (MUT-558).
+
+## MUT-1211: the Israeli backup in AWS il-central-1 (ADR-453; nothing applied by the merge)
+
+Both Terraform stacks are off (`israel_backup_enabled = false`); a release changes nothing. Basel, in order
+(server/DEPLOYMENT.md §6j has every command):
+
+- [ ] Decide which company opens the AWS account (Narabnd recommended, MUT-1174) and open it with IAM Identity Center
+      sign-in; no IAM user, no access key.
+- [ ] Generate the two age keys and fill in `docs/operations/israel-backup-keys.md` (who holds each, where).
+- [ ] Build and push the `mutaba3a-israel-backup` image; set the six `israel_backup_*` values in `production.tfvars`
+      (`alert_email` already set) and apply; read `israel_backup_service_account_unique_id`.
+- [ ] Apply `server/infrastructure/israel-backup` with the account id and that unique id (AWS SSO session).
+- [ ] One run (`gcloud run jobs execute mutaba3a-israel-backup --wait`), then `npm run backup:restore-drill`; paste the
+      table into `.claude/INFRA.md` "Israeli backup drills" and on MUT-1211.
+- [ ] The quarterly drill in the pilot runbook's calendar (§8), alternating the two keys.
 
 ## MUT-1234: privacy policy for the moments ledger and the product-news email (epic MUT-1222)
 

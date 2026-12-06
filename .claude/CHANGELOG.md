@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — The Israeli backup at a second place in Israel, AWS S3 il-central-1 (MUT-1211, epic MUT-566, ADR-453), built, nothing applied — TESTED (targeted)
+**Why:** §25(ו) of the bookkeeping instructions: a backup at a notified place in Israel other than where the books are (ADR-433 decision 3). No API bump.
+- Terraform, GCP (`server/infrastructure/terraform/israel_backup.tf`, 6 variables, 2 outputs): weekly Cloud Run job in `var.region`, Scheduler Sundays 03:00 Asia/Jerusalem, read-only service account, two alerts by mail. AWS: new stack `server/infrastructure/israel-backup` (weekly and quarter buckets, Object Lock, lifecycle, the writer role). Both behind `israel_backup_enabled = false`; CI's terraform matrix runs the new stack.
+- Scripts: `server/scripts/israel-backup.sh` (the job), `server/scripts/israel-backup-restore-drill.sh` (`npm run backup:restore-drill`), image `server/israel-backup/Dockerfile`. `scripts/lib/db-checks.sh` gains `db_table_sums[_query]` (moved from `project-move.sh`'s `table_sums`, which now calls it).
+- Docs: DEPLOYMENT.md §6j, `docs/operations/israel-backup-keys.md` (AC4, holders are Basel's to fill in), before-release item, pilot runbook §8 quarterly drill, INFRA.md rows and "Israeli backup drills" log.
+- Deviations from plan §6: two buckets and `s3:PutObject` only (no `PutObjectRetention`); the AWS side is its own stack; Google is IAM's built-in provider (no OIDC provider resource); the image is the operator's to build. ADR-453.
+
+---
 ## 2026-12-06 — MUT-1213: the privacy policy, Tax Authority forms and a notice letter name Israel (me-west1 + AWS il-central-1), staged until the cutover — BUILT (targeted checks; wording awaits Basel)
 **Why:** ADR-433 moves production to me-west1 with a weekly encrypted copy at AWS il-central-1; every document that says where the books are has to say that after the move, and the live policy must not change before it.
 - Staging (ADR-454): `src/content/legal/hostingPlace.ts` (`LIVE_HOSTING_PLACE = 'europe'`, `VITE_PRIVACY_HOSTING=israel` override), `PrivacyPolicyPage.tsx` swaps the hosted-accounts section and the date, `landing.json` (en, ar) gains `hostedAccountsIsrael` and `updatedIsrael`. The live text is untouched.

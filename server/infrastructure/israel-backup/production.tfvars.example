@@ -1,0 +1,12 @@
+# Copy to production.tfvars (gitignored) and fill in. DEPLOYMENT.md §6j. No AWS key goes here or anywhere else:
+# the operator applies with an AWS SSO session (`aws sso login`), the backup job with web identity.
+israel_backup_enabled = true
+environment           = "production"
+
+# Basel's decision (MUT-1174): the account of the company that holds the backup place (Narabnd recommended).
+aws_account_id = "000000000000"
+# Only when the operator's session must assume a role in that account (an organisation member account).
+apply_role_arn = ""
+
+# The API stack's output: terraform -chdir=../terraform output -raw israel_backup_service_account_unique_id
+gcp_service_account_unique_id = "000000000000000000000"

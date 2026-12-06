@@ -95,3 +95,14 @@ output "issuing_signing_key_version" {
   description = "MUT-641: the KMS key version that signs issued-document PDFs; pass it to `npm run signing:interim-cert -- --key …` (null until issuing_signing_key)."
   value       = local.issuing_signing_key_version
 }
+
+# MUT-1211: the israel-backup stack's gcp_service_account_unique_id (the AWS role trusts only this account's tokens).
+output "israel_backup_service_account_unique_id" {
+  description = "The weekly Israeli backup job's service account unique id; null while israel_backup_enabled is false."
+  value       = one(google_service_account.israel_backup[*].unique_id)
+}
+
+output "israel_backup_service_account_email" {
+  description = "The weekly Israeli backup job's service account; null while israel_backup_enabled is false."
+  value       = one(google_service_account.israel_backup[*].email)
+}
