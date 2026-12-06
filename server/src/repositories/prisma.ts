@@ -2091,6 +2091,13 @@ export class PrismaLedgerStore implements LedgerStore {
         },
         { timeout: 30_000, maxWait: 30_000 },
       ),
+    addUniformFileTransmission: (record) => this.prisma.uniformFileTransmission.create({ data: record }),
+    listUniformFileTransmissions: (organizationId, limit) => this.prisma.uniformFileTransmission.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' }, take: limit }),
+    getUniformFileTransmission: (organizationId, id) => this.prisma.uniformFileTransmission.findFirst({ where: { id, organizationId } }),
+    updateUniformFileTransmission: async (organizationId, id, patch) => {
+      const { count } = await this.prisma.uniformFileTransmission.updateMany({ where: { id, organizationId }, data: patch });
+      return count > 0 ? this.prisma.uniformFileTransmission.findFirst({ where: { id, organizationId } }) : null;
+    },
     counters: (organizationId) => this.prisma.issuedDocumentCounter.findMany({ where: { organizationId }, orderBy: { docType: 'asc' } }),
     setStartingNumber: (organizationId, docType, start) =>
       this.prisma.$transaction(async (tx) => {

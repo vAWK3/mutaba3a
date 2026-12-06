@@ -551,6 +551,11 @@ export const STORE_ACCESS: StoreAccess = {
     withTaxConnectionLock: { write: 'issuing' },
     // MUT-571 AC3: across profiles, for the reminder job only (the unguarded store).
     taxConnectionsEndingBetween: 'operator',
+    // MUT-1321: sends of the unified files (an issuing write; the list and status read are issuing reads).
+    addUniformFileTransmission: { write: 'issuing' },
+    listUniformFileTransmissions: { read: 'issuing' },
+    getUniformFileTransmission: { read: 'issuing' },
+    updateUniformFileTransmission: { write: 'issuing' },
     counters: { read: 'issuing' },
     setStartingNumber: { write: 'issuing' },
     issue: { write: 'issuing' },

@@ -3155,6 +3155,27 @@ model TaxAuthorityConnection {
   @@map("tax_authority_connections")
 }
 
+/// MUT-1321: one send of a period's unified-structure files (INI and BKM) to the Tax Authority. Metadata only: no file bytes, no signed link, no token.
+model UniformFileTransmission {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @db.Uuid
+  rangeFrom       String   @db.VarChar(10)
+  rangeTo         String   @db.VarChar(10)
+  uniqueId        String   @db.VarChar(64)
+  iniFileUniqueId String   @db.VarChar(64)
+  bkmFileUniqueId String   @db.VarChar(64)
+  /// Uploaded | Approved | Rejected; null until the Tax Authority answers.
+  iniStatus       String?  @db.VarChar(16)
+  bkmStatus       String?  @db.VarChar(16)
+  description     String?
+  createdByUserId String   @db.Uuid
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@map("uniform_file_transmissions")
+}
+
 /// MUT-646: every logo a profile ever uploaded, never changed or removed, so an issued document always prints its own.
 model IssuerLogo {
   id             String   @id @default(uuid()) @db.Uuid

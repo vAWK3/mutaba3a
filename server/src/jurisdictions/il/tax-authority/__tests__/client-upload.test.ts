@@ -65,7 +65,7 @@ describe('uploadFile', () => {
   const bytes = (n: number) => new Uint8Array(n).fill(65);
 
   it('starts the resumable upload with the returned headers and an empty body, then PUTs the file to Location', async () => {
-    const { c, calls } = client((url, init) => (init.method === 'POST' ? new Response(null, { status: 201, headers: { Location: 'https://storage.googleapis.com/upload?id=1' } }) : new Response(null, { status: 200 })));
+    const { c, calls } = client((_url, init) => (init.method === 'POST' ? new Response(null, { status: 201, headers: { Location: 'https://storage.googleapis.com/upload?id=1' } }) : new Response(null, { status: 200 })));
     expect(await c.uploadFile(LINK, bytes(100))).toEqual({ kind: 'done' });
     expect(calls).toHaveLength(2);
     expect(calls[0]!.url).toBe(SIGN);
@@ -84,7 +84,7 @@ describe('uploadFile', () => {
 
   it('reads a 400 on the PUT as too large when the range is the reason, otherwise a failure', async () => {
     const start = () => new Response(null, { status: 201, headers: { Location: 'https://storage.googleapis.com/u' } });
-    expect((await client((url, init) => (init.method === 'POST' ? start() : new Response(null, { status: 400 }))).c.uploadFile({ ...LINK, headers: { 'x-goog-resumable': 'start' } }, bytes(10))).kind).toBe('failed');
+    expect((await client((_url, init) => (init.method === 'POST' ? start() : new Response(null, { status: 400 }))).c.uploadFile({ ...LINK, headers: { 'x-goog-resumable': 'start' } }, bytes(10))).kind).toBe('failed');
   });
 
   it('fails without a Location, or when the start is refused', async () => {
@@ -99,7 +99,7 @@ describe('uploadFile', () => {
 
   it('sends a file over 32 MiB in 32 MiB chunks, each with its Content-Range; 308 continues', async () => {
     const total = 32 * 1024 * 1024 + 5;
-    const { c, calls } = client((url, init) => {
+    const { c, calls } = client((_url, init) => {
       if (init.method === 'POST') return new Response(null, { status: 201, headers: { Location: 'https://storage.googleapis.com/u' } });
       const range = String((init.headers as Record<string, string>)['Content-Range']);
       return new Response(null, { status: range.endsWith(`-${total - 1}/${total}`) ? 200 : 308 });

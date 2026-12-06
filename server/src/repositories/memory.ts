@@ -90,6 +90,7 @@ import type {
   IssuedOriginalPdfRecord,
   IssuingSetupRecord,
   TaxAuthorityConnectionRecord,
+  UniformFileTransmissionRecord,
   AccountClosureRecord,
   AccountPurgeRepository,
   BillingAccountRecord,
@@ -571,6 +572,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-571 */
   private readonly taxConnectionMap = new Map<string, TaxAuthorityConnectionRecord>();
   private readonly taxConnectionLocks = new Map<string, Promise<unknown>>();
+  private readonly uniformFileTransmissionMap = new Map<string, UniformFileTransmissionRecord>();
   private readonly issuedDocMap = new Map<string, IssuedDocumentRecord>();
   /** MUT-643: refunds written by credit notes, with their sources. */
   private readonly refundMap = new Map<string, RefundRecord>();
@@ -2166,6 +2168,27 @@ export class MemoryLedgerStore implements LedgerStore {
       });
       this.taxConnectionLocks.set(organizationId, run.catch(() => undefined));
       return run;
+    },
+    addUniformFileTransmission: async (record) => {
+      this.uniformFileTransmissionMap.set(record.id, { ...record });
+      return { ...record };
+    },
+    listUniformFileTransmissions: async (organizationId, limit) =>
+      [...this.uniformFileTransmissionMap.values()]
+        .filter((r) => r.organizationId === organizationId)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((r) => ({ ...r })),
+    getUniformFileTransmission: async (organizationId, id) => {
+      const r = this.uniformFileTransmissionMap.get(id);
+      return r && r.organizationId === organizationId ? { ...r } : null;
+    },
+    updateUniformFileTransmission: async (organizationId, id, patch) => {
+      const r = this.uniformFileTransmissionMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      const next = { ...r, ...patch };
+      this.uniformFileTransmissionMap.set(id, next);
+      return { ...next };
     },
     counters: async (organizationId) =>
       [...this.issuedCounterMap.values()].filter((c) => c.organizationId === organizationId).sort((a, b) => (a.docType < b.docType ? -1 : 1)).map((c) => ({ ...c })),

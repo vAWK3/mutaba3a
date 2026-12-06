@@ -6771,6 +6771,26 @@ export interface TaxAuthorityConnectionRecord {
   version: number;
 }
 
+/** MUT-1321: one send of a period's unified-structure files to the Tax Authority. Metadata only: no file bytes, no signed link, no token. */
+export interface UniformFileTransmissionRecord {
+  id: string;
+  organizationId: string;
+  rangeFrom: string;
+  rangeTo: string;
+  /** The Tax Authority's id for the batch. */
+  uniqueId: string;
+  iniFileUniqueId: string;
+  bkmFileUniqueId: string;
+  /** Uploaded | Approved | Rejected; null while the Tax Authority has not answered. */
+  iniStatus: string | null;
+  bkmStatus: string | null;
+  /** The reason a file was rejected, from the Tax Authority. */
+  description: string | null;
+  createdByUserId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 /** MUT-647: the entry an invoice issued elsewhere belongs to: an Owed (receivable) or a Received (payment). */
 export type ExternalEntryKind = 'OWED' | 'RECEIVED';
 
@@ -7091,6 +7111,11 @@ export interface IssuingRepository {
    * returns the tokens to store, or null to leave it. Concurrent callers wait their turn and see the stored result.
    */
   withTaxConnectionLock<T>(organizationId: string, fn: (current: TaxAuthorityConnectionRecord | null) => Promise<{ update: Omit<TaxAuthorityConnectionRecord, 'version'> | null; result: T }>): Promise<T>;
+  /** MUT-1321: sends of the unified files, newest first. */
+  addUniformFileTransmission(record: UniformFileTransmissionRecord): Promise<UniformFileTransmissionRecord>;
+  listUniformFileTransmissions(organizationId: string, limit: number): Promise<UniformFileTransmissionRecord[]>;
+  getUniformFileTransmission(organizationId: string, id: string): Promise<UniformFileTransmissionRecord | null>;
+  updateUniformFileTransmission(organizationId: string, id: string, patch: Pick<UniformFileTransmissionRecord, 'iniStatus' | 'bkmStatus' | 'description' | 'updatedAt'>): Promise<UniformFileTransmissionRecord | null>;
   counters(organizationId: string): Promise<IssuedDocumentCounterRecord[]>;
   /** D3: sets a type's first number; `has_documents` once one of that type exists. */
   setStartingNumber(organizationId: string, docType: IssuedDocType, start: number): Promise<{ kind: 'set'; counter: IssuedDocumentCounterRecord } | { kind: 'has_documents' }>;

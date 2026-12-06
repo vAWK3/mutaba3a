@@ -104,6 +104,8 @@ const envSchema = z.object({
    */
   TAX_AUTHORITY_ENV: z.enum(['sandbox', 'production']).optional(),
   TAX_AUTHORITY_BASE_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
+  /** MUT-1321: the unified-file services (upload links, file status) are on another host than the invoice services. */
+  TAX_AUTHORITY_FILES_BASE_URL: z.string().url().refine(isHttpsOrLocalHttp, 'must be https (plain http only for localhost or 127.0.0.1)').optional(),
   TAX_AUTHORITY_CLIENT_ID: z.string().min(1).optional(),
   TAX_AUTHORITY_CLIENT_SECRET: z.string().min(1).optional(),
   TAX_AUTHORITY_REDIRECT_URI: z.string().url().optional(),
@@ -873,7 +875,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.TAX_AUTHORITY_ENV) {
     for (const name of ['TAX_AUTHORITY_CLIENT_ID', 'TAX_AUTHORITY_CLIENT_SECRET', 'TAX_AUTHORITY_REDIRECT_URI'] as const) if (!config[name]) refuse(name, 'TAX_AUTHORITY_ENV needs it');
     if (config.TAX_AUTHORITY_ENV === 'production') {
-      for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
+      for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_FILES_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
     }
     if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TAX_AUTHORITY_TOKEN_KEY) refuse('TAX_AUTHORITY_TOKEN_KEY', `stored tokens need their own key on ${config.NODE_ENV}`);
   }
