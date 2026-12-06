@@ -189,6 +189,7 @@ import { createStatementReader } from './bank-statements/job.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { createInvoiceReader } from './income-invoices/reading/job.js';
 import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/income-invoices.js';
+import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
 import { booksCheckJobRoutes } from './routes/books-check-job.js';
@@ -420,6 +421,12 @@ export interface AppDependencies {
    * only to people holding the operator's `invoice_inbox` grant.
    */
   invoiceInbox?: { dispatcher: ReadDispatcher; forAll?: boolean } | null;
+  /**
+   * MUT-1297 (INVOICE_COPIES, ADR-458): invoice copies by email, beside the inbox (needs `invoiceInbox`). Absent or false:
+   * the /v1/invoice-copies routes are not mounted, `invoice_copies` is never in /v1/me, and the webhook refuses every
+   * copies address (410, the Worker's SMTP refusal).
+   */
+  invoiceCopies?: boolean;
   /**
    * MUT-559 (ACCOUNTANT_ACCESS, ADR-245): accountant grants. Absent or false = every accountant route answers 404,
    * /v1/me has no `clients`, and selectProfile never reads a grant (the server deploys dark).
@@ -658,7 +665,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.316.0-mut1296';
+export const API_VERSION = '1.317.0-mut1297';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -674,8 +681,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const accountantPlan = deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
   const partnerProgram = deps.partnerProgram ?? PARTNER_PROGRAM_OFF;
   const emailReceipts = deps.emailReceipts ?? EMAIL_RECEIPTS_OFF;
+  // MUT-1297: invoice copies ride on the inbox (its items, its gate, its grant).
+  const invoiceInboxOn = Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments);
+  const invoiceCopiesOn = invoiceInboxOn && (deps.invoiceCopies ?? false);
   const scanOn = deps.attachmentScan ?? false;
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', accountantPlan, partnerProgram: partnerProgram.on });
+  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const momentSwitches = new MomentSwitchCache();
@@ -1214,6 +1224,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       '/',
       incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, forAll: deps.invoiceInbox.forAll ?? false }),
     );
+    // MUT-1297 (ADR-458): the copies address's settings, beside the inbox, only where INVOICE_COPIES is on.
+    if (invoiceCopiesOn) app.route('/', invoiceCopiesRoutes(store, { forAll: deps.invoiceInbox.forAll ?? false }));
   }
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.
   app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? new SlidingWindowRateLimiter(30) }));

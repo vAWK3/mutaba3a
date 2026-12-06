@@ -31,6 +31,7 @@ const app = createApp({
   bankStatements: { dispatcher: { enqueue: async () => undefined } },
   // MUT-507: the invoice inbox mounts the same way, with its own queue.
   invoiceInbox: { dispatcher: { enqueue: async () => undefined } },
+  invoiceCopies: true,
 });
 
 const res = await app.request('/openapi.json');

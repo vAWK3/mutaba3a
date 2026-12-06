@@ -7,14 +7,13 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { hasFeature } from '../features.js';
 import { assertScanRoomFor, scanLimitError } from '../expenses/receipts-compose.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { approveDaily, approveItem, refusedResult, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
 import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
 import { dailyGroupOf, dailyGroupTotals, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
-import { invoiceInboxProfileOf } from '../income-invoices/gate.js';
+import { invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import { matchedCustomersOf, type MatchedCustomer } from '../income-invoices/matched-customer.js';
 import type { InvoiceReader } from '../income-invoices/reading/job.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
@@ -225,11 +224,8 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
   const { storage, reader } = options;
   app.use(INCOME_INVOICE_READ_JOB_PATH, oidcAuth(options.verifier));
   if (!options.forAll) {
-    // Read on every request, never cached, so a revoke closes the inbox on the next one (MUT-433 D6). The read job is not a person's.
-    const grantOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
-      if (!(await hasFeature(store, sessionAuth(c).user.id, 'invoice_inbox'))) throw new ApiError('NOT_FOUND', 'Not found');
-      await next();
-    };
+    // The read job is not a person's (MUT-1297: the rule is shared with the copies address's routes).
+    const grantOnly = invoiceInboxGrantOnly(store);
     app.use('/v1/income-invoices', grantOnly);
     app.use('/v1/income-invoices/*', grantOnly);
   }

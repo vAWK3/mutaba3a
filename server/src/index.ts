@@ -307,6 +307,7 @@ const app = createApp({
   receiptAiModel,
   bankStatements,
   invoiceInbox,
+  invoiceCopies: config.INVOICE_COPIES,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,

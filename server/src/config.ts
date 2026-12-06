@@ -338,6 +338,12 @@ const envSchema = z.object({
    */
   INVOICE_INBOX_FOR_ALL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1297 (ADR-458): invoice copies by email, a per-profile address whose mail becomes invoice-inbox items. Needs
+   * INVOICE_INBOX (the items are the inbox's) and the inbound intake (INBOUND_HMAC_SECRET, the Worker's). Ships dark:
+   * only "true" turns it on.
+   */
+  INVOICE_COPIES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1014 (epic MUT-1006): the deploy-level switch for the receipt AI fallback, Claude on Vertex AI filling a
    * receipt's date, total and vendor when OCR can't. It runs inside the receipt reads, so it needs SERVER_OCR, and
    * VERTEX_PROJECT to call Vertex (the QA fake model needs neither). Ships dark: only "true" turns it on. Whose receipts
@@ -840,6 +846,8 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.SERVER_OCR && !config.OCR_URL) refuse('OCR_URL', 'SERVER_OCR needs the OCR service\'s URL');
   if (config.BANK_STATEMENTS && !config.SERVER_OCR) refuse('BANK_STATEMENTS', 'statements are read on the OCR service: turn SERVER_OCR on');
   if (config.INVOICE_INBOX && !config.SERVER_OCR) refuse('INVOICE_INBOX', 'the inbox reads invoices on the OCR service: turn SERVER_OCR on');
+  // MUT-1297: copies become inbox items.
+  if (config.INVOICE_COPIES && !config.INVOICE_INBOX) refuse('INVOICE_COPIES', 'copies become invoice-inbox items: turn INVOICE_INBOX on');
   // MUT-1014: the receipt AI fallback runs inside the receipt reads and calls Vertex AI, in the EU.
   const deployedEnv = config.NODE_ENV === 'production' || config.NODE_ENV === 'staging';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');

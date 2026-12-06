@@ -8758,3 +8758,44 @@ export const IncomeInvoiceReadJobResultSchema = z
     cleaned: z.number().int().optional(),
   })
   .openapi('IncomeInvoiceReadJobResult');
+
+// ---- MUT-1297 (epic MUT-1294, ADR-458): invoice copies by email ------------------------------------------------
+
+export const InvoiceCopiesSchema = z
+  .object({
+    address: z.string().nullable().openapi({ description: 'The profile\'s address for invoice copies (`inv-…@mtb3a.cloud`); null for a reader who can\'t write, until a writer opens it.', example: 'inv-7k2m9q4xwd3p@mtb3a.cloud' }),
+    enabled: z.boolean().openapi({ description: 'On: mail to the address becomes To-review items. Off: it is refused.' }),
+    lastReceivedAt: z.string().datetime().nullable().openapi({ description: 'When the newest email to this profile\'s copies address arrived (last 30 days), or null.' }),
+  })
+  .openapi('InvoiceCopies');
+
+export const SetInvoiceCopiesEnabledRequestSchema = z.object({ enabled: z.boolean() }).strict().openapi('SetInvoiceCopiesEnabledRequest');
+
+export const INVOICE_COPY_EMAIL_WIRE_OUTCOMES = ['reading', 'to_review', 'duplicate', 'no_attachment', 'held', 'not_added', 'not_accepted'] as const;
+
+export const InvoiceCopyEmailSchema = z
+  .object({
+    id: uuid,
+    receivedAt: z.string().datetime(),
+    subject: z.string().nullable().openapi({ description: 'One line, at most 80 characters; null when the email was not accepted.' }),
+    outcome: z.enum(INVOICE_COPY_EMAIL_WIRE_OUTCOMES).openapi({
+      description:
+        'reading: being filed. to_review: its attachments are To review. duplicate: the same email or file again, or every item closed as a duplicate. ' +
+        'no_attachment: nothing to read (its body is one unreadable item, if it had text). held: over the month\'s scans, waiting until `heldUntil`. ' +
+        'not_added: held past 31 days. not_accepted: the sender check refused it.',
+    }),
+    items: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['PENDING_UPLOAD', 'TO_REVIEW', 'APPROVED', 'DISCARDED', 'MOVED']),
+        number: z.string().nullable(),
+        client: z.string().nullable().openapi({ description: 'Who the document is billed to, as read or corrected.' }),
+        duplicateOf: uuid.nullable().openapi({ description: 'The earlier item it duplicates (closed as a duplicate, or the same file).' }),
+      }),
+    ),
+    notAdded: z.number().int().openapi({ description: 'Attachments not filed: not PDF/JPEG/PNG, logos, over 10 MB, or past 10 per email.' }),
+    heldUntil: z.string().datetime().nullable(),
+  })
+  .openapi('InvoiceCopyEmail');
+
+export const InvoiceCopyEmailsSchema = z.object({ emails: z.array(InvoiceCopyEmailSchema) }).openapi('InvoiceCopyEmails');

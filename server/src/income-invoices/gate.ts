@@ -1,9 +1,10 @@
-import type { Context } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { accountantReadOnly, writeRefusal } from '../auth/writability.js';
 import { ApiError } from '../errors.js';
 import { isMalafatFirm, notOwner, ownsProfile, profileTypeOf } from '../personal-profile.js';
-import type { Organization } from '../repositories/ports.js';
+import { hasFeature } from '../features.js';
+import type { LedgerStore, Organization } from '../repositories/ports.js';
 
 /** What kind of profile the inbox refused (PROFILE_KIND_NOT_ALLOWED's `details.profileKind`). */
 export type RefusedProfileKind = 'PERSONAL' | 'FIRM' | 'MALAFAT_FIRM';
@@ -35,4 +36,16 @@ export function invoiceInboxProfileOf(c: Context<AppEnv>, write: boolean): Organ
   if (!ownsProfile(organization, user.id, membershipRole)) throw notOwner();
   if (write && !scopes.includes('payments:write')) throw writeRefusal('payments', writerOfRecord, membershipRole);
   return organization;
+}
+
+/**
+ * MUT-1294 (ADR-448 decision 29), lifted by MUT-1297 so the inbox and its copies address share one rule: while the inbox
+ * is not for everyone, a person without the operator's `invoice_inbox` grant gets 404, as if the routes were not
+ * mounted. Read on every request, never cached, so a revoke closes it on the next one (MUT-433 D6).
+ */
+export function invoiceInboxGrantOnly(store: LedgerStore): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    if (!(await hasFeature(store, sessionAuth(c).user.id, 'invoice_inbox'))) throw new ApiError('NOT_FOUND', 'Not found');
+    await next();
+  };
 }
