@@ -51,6 +51,8 @@ export class BooksCheckStub {
   private status = new Map<string, Status>();
   private fixAlls = new Map<string, string[]>();
   private runs = 0;
+  /** MUT-1053/1054: what an applied or undone finding does to the receipts library (set by FakeApi). */
+  hooks: { applied?: (f: StubFinding, expenseId?: string) => void; undone?: (f: StubFinding) => void } = {};
 
   constructor(private readonly seed: BooksCheckSeed) {
     this.access = seed.access ?? 'full';
@@ -77,6 +79,30 @@ export class BooksCheckStub {
     return { id: RUN_ID, trigger: 'ON_DEMAND', status: 'DONE', startedAt: STAMP, finishedAt: STAMP, counts: { byRule, exact: open.filter((f) => f.confidence === 'EXACT').length, suggested: open.filter((f) => f.confidence === 'SUGGESTED').length } };
   }
 
+  /** MUT-1053/1054: a receipt's open findings as `checks` on the library (full: findings and the records they name; counts: the rule only). */
+  checksFor(receiptId: string): Wire[] | undefined {
+    const mine = this.of('OPEN').filter((f) => f.receiptIds.includes(receiptId));
+    if (!this.ran || mine.length === 0) return undefined;
+    if (this.access === 'counts') return mine.map((f) => ({ rule: f.rule }));
+    return mine.map((f) => {
+      const keep = typeof f.actionArgs.keepReceiptId === 'string' ? f.actionArgs.keepReceiptId : null;
+      const subject = this.seed.subjects.receipts[receiptId] as { kind?: string | null } | undefined;
+      const role = f.rule === 'R1' ? (receiptId === keep ? 'original' : 'copy') : f.rule === 'R2' ? (subject?.kind === 'invoice' ? 'invoice' : subject?.kind === 'receipt' ? 'receipt' : 'document') : null;
+      const expenseIds = [...f.expenseIds, ...f.candidates.map((c) => c.expenseId)];
+      return {
+        rule: f.rule, findingId: f.id, confidence: f.confidence, action: f.action, candidates: f.candidates, receiptIds: f.receiptIds, role,
+        subjects: { receipts: Object.fromEntries(f.receiptIds.map((id) => [id, this.seed.subjects.receipts[id]])), expenses: Object.fromEntries(expenseIds.map((id) => [id, this.seed.subjects.expenses[id]])) },
+      };
+    });
+  }
+
+  /** An approve with `fileWith`: the open R2 finding naming these receipts is applied with it (its Undo unfiles them). */
+  applyPair(receiptId: string): StubFinding | undefined {
+    const f = this.of('OPEN').find((x) => x.rule === 'R2' && x.receiptIds.includes(receiptId));
+    if (f) this.status.set(f.id, 'APPLIED');
+    return f;
+  }
+
   /** The answer to one /v1/books-check call, or undefined for a path that is not one of them. */
   answer(e: { method: string; path: string; body: unknown }) {
     const path = e.path.replace('/v1/books-check', '');
@@ -99,7 +125,7 @@ export class BooksCheckStub {
     }
     if (this.access === 'counts' && e.method === 'POST') return json({ error: { code: 'PLAN_REQUIRED', message: 'plan', details: { feature: 'booksCheck', nextPlan: 'solo' }, requestId: 'qa' } }, 403);
     const one = /^\/findings\/([^/]+)\/(apply|dismiss|restore|undo)$/.exec(path);
-    if (e.method === 'POST' && one) return this.finding(one[1]!, one[2]!);
+    if (e.method === 'POST' && one) return this.finding(one[1]!, one[2]!, e);
     const fix = /^\/runs\/([^/]+)\/fix-all$/.exec(path);
     if (e.method === 'POST' && fix) {
       const applied = this.of('OPEN').filter((f) => f.confidence === 'EXACT' && FIX_ALL.has(f.rule));
@@ -119,7 +145,7 @@ export class BooksCheckStub {
     return undefined;
   }
 
-  private finding(id: string, verb: string) {
+  private finding(id: string, verb: string, e: { body: unknown } = { body: undefined }) {
     const f = this.seed.findings.find((x) => x.id === id);
     if (!f) return json({ error: { code: 'NOT_FOUND', message: 'No such finding', details: null, requestId: 'qa' } }, 404);
     const status = this.status.get(id)!;
@@ -127,11 +153,13 @@ export class BooksCheckStub {
       if (status !== 'OPEN') return stale('NOT_OPEN');
       if (this.seed.changed?.includes(id)) return stale('CHANGED');
       this.status.set(id, 'APPLIED');
+      this.hooks.applied?.(f, (e.body as { expenseId?: string } | undefined)?.expenseId);
       return json({ finding: this.wire(f, 'APPLIED'), affected: { receipts: f.receiptIds, expenses: f.expenseIds } });
     }
     if (verb === 'undo') {
       if (status !== 'APPLIED') return json({ undone: false, reason: 'NOT_APPLIED' });
       this.status.set(id, 'UNDONE');
+      this.hooks.undone?.(f);
       return json({ undone: true });
     }
     if (verb === 'dismiss') {
@@ -146,7 +174,7 @@ export class BooksCheckStub {
 }
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-export const BC = { aws: id(301), netlify: id(302), bezeq: id(303), detail: id(304), r: (n: number) => id(100 + n), e: (n: number) => id(200 + n) };
+export const BC = { aws: id(301), netlify: id(302), bezeq: id(303), detail: id(304), copy: id(305), pair: id(306), r: (n: number) => id(100 + n), e: (n: number) => id(200 + n) };
 
 const receipt = (n: number, vendorName: string, totalMinor: string, currency: string, date: string): Wire => ({ id: BC.r(n), vendorName, totalMinor, currency, date, time: null, documentNumber: null, filingStatus: 'TO_REVIEW', expenseId: null, kind: 'invoice', mimeType: 'application/pdf', hasPreview: false });
 const expense = (n: number, vendorName: string, amountMinor: string, occurredOn: string): Wire => ({ id: BC.e(n), vendorName, amountMinor, currency: 'ILS', occurredOn, occurredTime: null, categoryId: null, hasReceipt: false, postedByBill: false });
@@ -169,6 +197,39 @@ export function booksCheckWorld(over: Partial<BooksCheckSeed> = {}): BooksCheckS
       expenses: { [BC.e(1)]: expense(1, 'AWS', '11152', '2026-11-06'), [BC.e(2)]: expense(2, 'Netlify', '7068', '2026-11-07'), [BC.e(3)]: expense(3, 'Bezeq', '11990', '2026-11-09'), [BC.e(4)]: expense(4, 'Bezeq', '11990', '2026-11-12'), [BC.e(5)]: expense(5, 'Partner', '15300', '2026-11-12') },
     },
     batch: { total: 3, matched: 2, needYou: 1 },
+    ...over,
+  };
+}
+
+const subject = (n: number, over: Wire = {}): Wire => ({ ...receipt(n, 'AWS', '2999', 'USD', '2026-11-05'), ...over });
+
+/**
+ * MUT-1053/1054: receipts the books check matched, for the review and the library: AWS (exact, receipt 1 onto expense 1),
+ * Bezeq (possible, receipt 3, expenses 3 and 4), a copy (receipt 5 of the filed receipt 6) and Netlify's invoice and
+ * receipt, one payment (receipts 7 and 8, UESWCH-00020, nothing filed).
+ */
+export function booksCheckReviewWorld(over: Partial<BooksCheckSeed> = {}): BooksCheckSeed {
+  const base = booksCheckWorld();
+  const aws = base.findings[0]!;
+  const bezeq = base.findings[2]!;
+  return {
+    findings: [
+      aws,
+      bezeq,
+      { id: BC.copy, rule: 'R1', confidence: 'EXACT', action: 'DELETE_COPY', actionArgs: { keepReceiptId: BC.r(6), deleteReceiptIds: [BC.r(5)] }, receiptIds: [BC.r(5), BC.r(6)], expenseIds: [], candidates: [], subjectOn: '2026-11-05' },
+      { id: BC.pair, rule: 'R2', confidence: 'EXACT', action: 'FILE_TOGETHER', actionArgs: { receiptIds: [BC.r(7), BC.r(8)], expenseId: null }, receiptIds: [BC.r(7), BC.r(8)], expenseIds: [], candidates: [], subjectOn: '2026-11-06' },
+    ],
+    subjects: {
+      receipts: {
+        [BC.r(1)]: base.subjects.receipts[BC.r(1)]!,
+        [BC.r(3)]: base.subjects.receipts[BC.r(3)]!,
+        [BC.r(5)]: subject(5),
+        [BC.r(6)]: subject(6, { filingStatus: 'FILED', expenseId: BC.e(6) }),
+        [BC.r(7)]: subject(7, { vendorName: 'Netlify', kind: 'invoice', documentNumber: 'UESWCH-00020' }),
+        [BC.r(8)]: subject(8, { vendorName: 'Netlify', kind: 'receipt', documentNumber: 'UESWCH-00020' }),
+      },
+      expenses: { [BC.e(1)]: base.subjects.expenses[BC.e(1)]!, [BC.e(3)]: base.subjects.expenses[BC.e(3)]!, [BC.e(4)]: base.subjects.expenses[BC.e(4)]!, [BC.e(6)]: expense(6, 'AWS', '11152', '2026-11-06') },
+    },
     ...over,
   };
 }

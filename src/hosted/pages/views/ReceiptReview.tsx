@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/Button';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useSavedFlashStore } from '../../../lib/savedFlashStore';
-import { trackPortal } from '../../analytics/portalAnalytics';
+import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { EmailSourceMark } from '../../components/EmailSourceMark';
 import { approvalFacts } from '../../lib/approvalFacts';
 import { ApiError, apiErrorReason, type ExpenseReceipt, type HostedProfile, type ReceiptDetail } from '../../api/client';
@@ -35,6 +35,8 @@ import { MoveReceiptDrawerHost } from '../../components/MoveReceiptDrawer';
 import { hasOtherProfiles, useMovedToast } from '../../components/useMovedToast';
 import type { ReceiptReviewSearch } from '../../data/filters';
 import { ReceiptsUnavailable } from './ReceiptsGallery';
+import { ReviewMatchGate, type ReviewPair } from '../check/ReviewMatch';
+import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
@@ -184,7 +186,14 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
                   onChange={(choice) => setSearch({ ...search, as: choice === 'bill' ? 'bill' : undefined })}
                 />
               )}
-              {asBill ? <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} /> : <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} />}
+              {asBill ? (
+                <ReceiptBillForm key={`bill-${receipt.data.id}`} profile={profile} receipt={receipt.data} />
+              ) : (
+                // MUT-1053/1054: a receipt the books check matched asks its question first; No opens this form.
+                <ReviewMatchGate key={receipt.data.id} profile={profile} receipt={receipt.data}>
+                  {({ pair }) => <ReviewForm key={receipt.data.id} profile={profile} receipt={receipt.data} pair={pair} />}
+                </ReviewMatchGate>
+              )}
             </>
           )}
         </section>
@@ -193,7 +202,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   );
 }
 
-function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: ReceiptDetail }) {
+function ReviewForm({ profile, receipt, pair = null }: { profile: HostedProfile; receipt: ReceiptDetail; pair?: ReviewPair | null }) {
   const { t } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
@@ -201,6 +210,7 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
   const { writable } = useWriteGate();
   const queue = useReceipts(profile.id, 'to_review');
   const approve = useApproveReceipt(profile.id);
+  const undoPair = useUndoFinding(profile.id);
   // A2: one attempt per mounted receipt (the form is keyed on its id).
   const attempt = useAttemptKey();
   const [banner, setBanner] = useState<string | null>(null);
@@ -272,7 +282,7 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
       return;
     }
     // A1: no `suggested` (approve would replace the stored one, and the portal reads nothing); A13: no captureSource.
-    const body = createExpenseBody(values, { firm: profile.firm });
+    const body = { ...createExpenseBody(values, { firm: profile.firm }), ...(pair && pair.fileWith.length > 0 ? { fileWith: pair.fileWith } : {}) };
     // A13: the next receipt from the list as it stands, before approving invalidates it.
     const next = nextReceiptId(queue.data, receipt.id);
     try {
@@ -283,7 +293,16 @@ function ReviewForm({ profile, receipt }: { profile: HostedProfile; receipt: Rec
       void trackPortal('expense_recorded', { currency: values.currency, ...approvalFacts(receipt, { ...prefill.values, ...late?.values }, values) });
       useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [result.expense.id], profileId: profile.id });
       // MUT-1142 (Basel's rule): no toast, banner or sentence for a first emailed approval; the email icon on the receipt carries the words.
-      showToast(t('hosted.receipts.review.filed'), { tone: 'info' });
+      if (pair) {
+        // MUT-1054: a pair recorded as one expense is the check's R2 fix; its Undo unfiles the other documents, the expense stays.
+        trackBooksCheck('books_check_finding_applied', { rule: 'r2', confidence: 'exact', place: 'review' });
+        void queryClient.invalidateQueries({ queryKey: booksCheckKey(profile.id, 'latest') });
+        showToast(t('hosted.booksCheck.toast.R2'), {
+          tone: 'info',
+          motion: 'undo',
+          action: { label: t('hosted.booksCheck.undo'), onAction: () => void undoPair.mutateAsync(pair.findingId).then((r) => showToast(t(r.undone ? 'hosted.booksCheck.toast.undone' : 'hosted.booksCheck.changed'), { tone: 'info' }), () => showToast(t('hosted.booksCheck.failed'))) },
+        });
+      } else showToast(t('hosted.receipts.review.filed'), { tone: 'info' });
       goNext(next);
     } catch (error) {
       // A2: the server keeps a 4xx answer as final under its key, so the next try needs a new one; a network error or a

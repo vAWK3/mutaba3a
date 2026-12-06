@@ -3,6 +3,17 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — Books check on receipt review and in the receipts library (MUT-1053, MUT-1054, epic MUT-1055, ADR-455), built on layout C — TESTED (root suite 7170 passed), QA recorded 2026-12-06 (portal.books-check.* 8/8, receipts specs 24/24)
+**Why:** a receipt the brain matched to an expense, a copy, or half of one payment should say so where the person decides, and fix it in one tap with Undo. Portal only; no API change (reads `checks` and `subjects`, apply takes `{expenseId}`, approve takes `fileWith`).
+- `src/hosted/lib/booksCheckView.ts` (pure, tested): `reviewMatchOf(receiptId, checks)` → none / teaser / question (match, copy, pair) rebuilt through the report's `rowOf`; `libraryFlagOf` → the chip kind. The kept original and R3 ask nothing.
+- `src/hosted/pages/check/ReviewMatch.tsx` + `reviewMatch.css`: `ReviewMatchGate` mounted in `ReceiptReview.tsx` around the form. Yes (apply, `{expenseId}` for a candidate past the first), No (form + recall line), pager for 2 to 3 candidates (buttons, dots, arrow keys), copy («احذف النسخة», «تجاهل» with restore), pair («سجّلهما مصروفًا واحدًا» approves with `fileWith`; one already filed → apply), stale (`Changed since the check` → Check again), offline, read-only, free plan line.
+- `ReceiptCard.tsx`: the chip with the kind's words (exact, possible, copy, same payment; free plan: kind words), in the card's link label.
+- i18n ar/en/he `hosted.booksCheck.review.*` and `lib.*` (copy deck §4, layout C keys only).
+- Contract 2.41.0: the four books-check events gain the optional `place` (`review`); the tickets said `surface: portal_review`, but `surface` is the shared where-from property, so it is `place` like the other portal events.
+- QA: features `portal.books-check.review-match`, `review-flags`, `review-states`; the stub API serves `checks` per receipt and moves the library on apply, Undo and `fileWith`. Specs run and recorded 2026-12-06; QA fixed review-flags' navigation (the review has no Expenses tabs; its back link returns to the library).
+- Deviations: layout is Basel's pick C (tickets' AC wording was layout A); the component lives in `pages/check/` beside the report, not a new folder; the library chip also shows exact and possible matches (ux §13), not only copy and pair.
+
+---
 ## 2026-12-06 — The Israeli backup at a second place in Israel, AWS S3 il-central-1 (MUT-1211, epic MUT-566, ADR-453), built, nothing applied — TESTED (targeted)
 **Why:** §25(ו) of the bookkeeping instructions: a backup at a notified place in Israel other than where the books are (ADR-433 decision 3). No API bump.
 - Terraform, GCP (`server/infrastructure/terraform/israel_backup.tf`, 6 variables, 2 outputs): weekly Cloud Run job in `var.region`, Scheduler Sundays 03:00 Asia/Jerusalem, read-only service account, two alerts by mail. AWS: new stack `server/infrastructure/israel-backup` (weekly and quarter buckets, Object Lock, lifecycle, the writer role). Both behind `israel_backup_enabled = false`; CI's terraform matrix runs the new stack.
@@ -12938,8 +12949,12 @@ API version `1.1.0-m2`; everything additive, M1 untouched.
 | 0.0.5 | 2025-05 | Core MVP |
 | 0.0.1 | 2025-04 | Initial release |
 
+## 2026-12-06 - MUT-1311: edit-rate tests know the `rules` source
+- What: the operator edit-rate route test and the store contract's "edit rate per field" expected a `bySource` without `rules`; both now list it (zero when unused). Product code, OpenAPI and `schema.d.ts` already carried `rules` (MUT-1074); memory and Prisma stores share `editRatesOf`, so both count it the same. No API change, no version bump.
+- Files: `server/src/__tests__/routes-receipts.test.ts`, `server/src/repositories/__tests__/store-contract-receipts.ts`.
+
 ---
-## 2026-12-06 — MUT-1064: Books check launch prepared (landing block behind `booksCheck`, `BOOKS_CHECK_PUBLIC`, API 1.315.0-mut1064, ADR-455), nothing applied — BUILT, recording pending the release-qa fix
+## 2026-12-06 — MUT-1064: Books check launch prepared (landing block behind `booksCheck`, `BOOKS_CHECK_PUBLIC`, API 1.315.0-mut1064, ADR-456), nothing applied — BUILT, recording pending the release-qa fix
 **Why:** the books check must ship complete, launch included. Prepared like MUT-1080: Basel applies, in two stages (`docs/operations/before-release.md`, "MUT-1064").
 - Server: `BOOKS_CHECK_PUBLIC` (config, `.env.example`), `booksCheck` on `GET /v1/self-service` (schema, OpenAPI, portal types), Terraform `books_check` and `books_check_public` with `tests/books_check.tftest.hcl` (4 runs).
 - Website: `BooksCheckSection` (headline, promise line, four finds, plan chip, hero art with rtl and dark twins), `signupDoor` reads `booksCheck`, copy ar and en from the signed deck (MUT-1056), CSS in `LandingRefresh.css`; hidden until published.

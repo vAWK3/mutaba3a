@@ -5826,3 +5826,9 @@ ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approval
 
 ## MUT-1064 (2026-12-06)
 Server `routes-self-service` (booksCheck door true, false, absent), `books_check.tftest.hcl` (off by default, on for testers keeps the website quiet, public sets the switch, public alone does nothing); landing `signupDoor` (fetchDoors, hook), `LandingPage` Books check block (copy en and ar, art twins, order, hidden when off or older server), guide-drafts parse; QA web.landing.books-check (spec written, not yet recorded). Not covered: a real browser's dark-scheme swap beyond the QA spec.
+
+## MUT-1053 / MUT-1054 — Books check on receipt review and in the library (2026-12-06, run: jsdom, targeted)
+- `src/hosted/lib/__tests__/booksCheckView.test.ts` (10): `reviewMatchOf` (none, R3 and expense-side rules, R5 exact and suggested with 3 candidates in server order, R5 without candidates, free plan teaser, R1 copy with original and its expense, kept original, R2 unfiled and filed, order of asking) and `libraryFlagOf`.
+- `src/hosted/pages/__tests__/ReviewMatch.test.tsx` (16): the question before the form, Yes (keyed apply, no body for the top one), Undo (undo, new check, back to the receipt), pager and arrow keys with `{expenseId}`, No with recall line and Show match, 409 changed → Check again, offline, copy (Delete copy, Dismiss with restore, kept original), pair (`fileWith` on Approve, apply when one is filed), R3 and free plan teaser, library chips.
+- `scripts/__tests__/analytics-taxonomy.test.ts`: contract 2.41.0 pinned. `direction.test.ts`: `ReviewMatch.tsx` dir site.
+- Release-QA specs (written, not yet recorded; recording is on hold): `portal.books-check.review-match`, `review-flags`, `review-states` in `qa/specs/portal/books-check.spec.ts`.

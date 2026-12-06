@@ -8884,8 +8884,14 @@ ADR-389 D1 said the account's sign-in email is an implicit VERIFIED sender "made
 3. After the move and the 14-day wait (MUT-1214): delete the `europe` branch, the live `hostedAccounts` body and the env override, so no user-facing text names europe-west1.
 4. Basel's wording rule holds: text is drafted, never published, until he approves it.
 
-## ADR-455: Books Check Launch: One Global Switch With a Separate Switch for the Website Block; Prepared, Applied by Basel in Two Stages (MUT-1064, epic MUT-1055)
-**Status:** Accepted (2026-12-06, epic-ops builder, technical; nothing applied). **Number:** the next after main's ADR-454; QA renumbers if another branch took it. Extends ADR-432 (D9, D10) and follows ADR-452's shape.
+## ADR-455: The Receipt Review Asks First When the Books Check Matched It; Events Name the Place With `place`, Not `surface` (MUT-1053/1054, epic MUT-1055; follows the layout pick C)
+**Status:** Accepted for the build (2026-12-06). Number taken as the next free one; QA renumbers at merge if it clashes.
+1. A receipt with an R5, R1 or R2 finding opens on one question: a match asks «Is it this expense?» (Yes files, No opens today's form), a copy offers delete or dismiss, a pair offers record as one expense. Asking first is the warning, so Approve never interrupts and has no confirm. Nothing applies without the person's tap, EXACT included. After No the finding stays open for the report.
+2. The view rebuilds the finding from the receipt's `checks` and reuses the report's `rowOf`; it never matches. A kept original (R1 role `original`) and R3 ask nothing; a free or trial plan (`checks` = rule only) sees the kind and the paid-plan note, never a record.
+3. Events: the optional `place: review` joins `books_check_finding_applied`, `_dismissed`, `_teaser_seen` and `_upgrade_clicked` (contract 2.41.0). `surface` stays the shared where-from property, as ADR-236 and the other portal events (`place`) have it; the tickets' `surface: portal_review` is not used.
+
+## ADR-456: Books Check Launch: One Global Switch With a Separate Switch for the Website Block; Prepared, Applied by Basel in Two Stages (MUT-1064, epic MUT-1055)
+**Status:** Accepted (2026-12-06, epic-ops builder, technical; nothing applied). **Number:** ADR-456 (renumbered at merge: ADR-455 is MUT-1053/1054's).
 1. The books check stays one global server switch (`BOOKS_CHECK`, Terraform `books_check`, new here: it had none), not a per-account grant like receipts by email. Plan gating (ADR-432 D9) already separates what a paid plan and a Starter plan see, and the only people on the product today are Basel and the testers.
 2. The website block has its own switch, `BOOKS_CHECK_PUBLIC` (Terraform `books_check_public`), published as `booksCheck` on `GET /v1/self-service` only when both are on (API 1.315.0-mut1064, additive). So the feature can run for the testers while the website says nothing, and turning the block on needs no web release (the landing asks at runtime, like `emailReceipts`).
 3. The block has two states, hidden and public. The copy deck's `soon` state is not used: a Soon chip would announce the feature before the usability test (Basel: hidden until it is on for everyone). It carries only the signed-off deck lines, the delivered hero art as plain files (light, dark, right-to-left, per `prefers-color-scheme`), no button.

@@ -1348,7 +1348,30 @@
       "progress": "{i} of {n}",
       "row": "{vendor}, {amount}, {date}, {state}, {cause}",
       "groupsLabel": "Books check",
-      "noVendor": "—"
+      "noVendor": "—",
+      "review": {
+        "qMatch": "Is it this expense?",
+        "qCopy": "This file was uploaded before",
+        "qPair": "Two documents, one payment",
+        "yes": "Yes, file onto it",
+        "no": "No, new expense",
+        "matchLine": "{vendor} · {amount} · {date}?",
+        "showMatch": "Show match",
+        "openOriginal": "Open original",
+        "filedOn": "Filed on",
+        "prev": "Previous match",
+        "next": "Next match",
+        "pagerLabel": "Match {i} of {n}"
+      },
+      "lib": {
+        "exact": "Exact match",
+        "possible": "Possible match",
+        "copy": "Copy",
+        "samePayment": "Same payment",
+        "starterMatch": "Matching expense found",
+        "starterCopy": "Duplicate file",
+        "starterPair": "Another document for this payment"
+      }
     },
     "receipts": {
       "listLabel": "Receipts",
