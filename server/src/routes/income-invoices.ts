@@ -97,6 +97,8 @@ export interface IncomeInvoiceRouteOptions {
    * the operator's `invoice_inbox` grant; anyone else gets 404, as if the routes were not mounted.
    */
   forAll?: boolean;
+  /** MUT-1297 (ADR-458 decision 10): the copies upkeep, run by the same sweep (no new scheduler job). Never throws. */
+  upkeep?: () => Promise<unknown>;
 }
 
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
@@ -661,6 +663,7 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
         'With `{invoiceId, phase: "ai"}`: the AI read of an item whose OCR read ended (a task of its own). '
         + 'With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. ' +
         'With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. ' +
+        'MUT-1297: also the invoice copies\' upkeep (stuck emails filed again, held ones filed while there is room or expired after 31 days, rows dropped after 30). ' +
         'Google OIDC only.',
       security: [{ googleOidc: [] }],
       request: { body: { required: false, content: { 'application/json': { schema: IncomeInvoiceReadJobRequestSchema } } } },
@@ -673,7 +676,11 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
     }),
     async (c) => {
       const raw = (await c.req.text()).trim();
-      if (raw === '') return c.json({ status: 'swept' as const, ...(await reader.sweep()) }, 200);
+      if (raw === '') {
+        const swept = await reader.sweep();
+        if (options.upkeep) await options.upkeep();
+        return c.json({ status: 'swept' as const, ...swept }, 200);
+      }
       const rule = 'The body must be {"invoiceId": "<uuid>"} or empty';
       let parsed: unknown;
       try {

@@ -47430,7 +47430,7 @@ paths:
       tags:
         - Email
       summary: Inbound mail for receipts@mtb3a.cloud, from the Cloudflare Email Worker (MUT-1073)
-      description: "Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073."
+      description: "Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073. MUT-1297: mail to a profile's copies address (`inv-…@mtb3a.cloud`) that is unknown, off or replaced is 410 ADDRESS_NOT_ACCEPTING and nothing is stored (the Worker refuses it at SMTP). Additive since 1.317.0-mut1297."
       security: []
       responses:
         "202":
@@ -47447,6 +47447,12 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Receipts by email is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "410":
+          description: "ADDRESS_NOT_ACCEPTING: a copies address that does not take mail (MUT-1297)"
           content:
             application/json:
               schema:
@@ -47474,7 +47480,7 @@ paths:
       tags:
         - Email
       summary: File one stored inbound email (Cloud Tasks) (MUT-1073)
-      description: Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.cloud under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.
+      description: "Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.cloud under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073. MUT-1297: mail to a copies address becomes To-review items of that profile's invoice inbox instead (`outcome` gains the copies codes)."
       security:
         - googleOidc: []
       requestBody:
@@ -48594,7 +48600,7 @@ paths:
       tags:
         - Invoice inbox
       summary: Read one inbox item (Cloud Tasks), or sweep and clean up (Cloud Scheduler) (MUT-507)
-      description: 'With `{invoiceId, phase: "ai"}`: the AI read of an item whose OCR read ended (a task of its own). With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. Google OIDC only.'
+      description: "With `{invoiceId, phase: \"ai\"}`: the AI read of an item whose OCR read ended (a task of its own). With `{invoiceId}`: claim the read for 90 s, read the file on the OCR service, store what it says and the suggestion. With no body: ask again for reads whose claim lapsed, give up on those past 3 tries or 30 minutes, remove the files of discarded and moved items past their 30 days, and remove uploads never finished in a day. MUT-1297: also the invoice copies' upkeep (stuck emails filed again, held ones filed while there is room or expired after 31 days, rows dropped after 30). Google OIDC only."
       security:
         - googleOidc: []
       requestBody:

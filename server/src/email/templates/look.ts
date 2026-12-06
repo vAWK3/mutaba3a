@@ -138,6 +138,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'daily-checkin': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1073: the cap notice and the paid-plans notice; existing art only (the epic's header is MUT-1071's brief).
   'receipt-email-cap-reached': { mood: 'trial', header: 'receipts-band', chip: 'calendar' },
+  'invoice-copies-held': { mood: 'trial', header: 'receipts-band', chip: 'calendar' },
   'receipt-email-no-plan': { mood: 'hello', header: 'receipts-band', chip: 'email' },
   // MUT-1088: Gmail's forwarding request; the existing email art only.
   // MUT-1144: the paid trial's welcome and the upgrade's confirmation carry the D3 band too.

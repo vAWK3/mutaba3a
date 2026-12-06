@@ -187,9 +187,10 @@ import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
 import { createStatementReader } from './bank-statements/job.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
-import { createInvoiceReader } from './income-invoices/reading/job.js';
+import { createInvoiceReader, type InvoiceReader } from './income-invoices/reading/job.js';
 import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/income-invoices.js';
 import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
+import { invoiceCopiesUpkeep, type InvoiceCopiesDeps } from './email/inbound/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
 import { booksCheckJobRoutes } from './routes/books-check-job.js';
@@ -796,8 +797,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-580: the partner's page and the operator's partner routes (GET /v1/join answers {valid:false} instead).
     { endpoints: new Set([...PARTNER_ENDPOINTS, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_TERMS_ADMIN_ENDPOINTS]), on: partnerProgram.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1072: receipts by email (the senders; MUT-1073 adds the inbound webhook to the same switch).
-    // MUT-1073: the inbound webhook, its task and its upkeep, on the same switch (dev-inbound too).
-    { endpoints: new Set([...RECEIPT_EMAIL_ENDPOINTS, ...INBOUND_ENDPOINTS, `POST ${DEV_INBOUND_PATH}`]), on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: RECEIPT_EMAIL_ENDPOINTS, on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1073: the inbound webhook, its task and its upkeep (dev-inbound too); MUT-1297: invoice copies use the same door.
+    { endpoints: new Set([...INBOUND_ENDPOINTS, `POST ${DEV_INBOUND_PATH}`]), on: emailReceipts.on || invoiceCopiesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
   ];
   const darkLaunchGate: MiddlewareHandler<AppEnv> = async (c, next) => {
     const endpoint = endpointKey(c);
@@ -1188,6 +1190,25 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     now,
     ...(inbound.renderBody ? { renderBody: inbound.renderBody } : {}),
   };
+  // MUT-1297 (ADR-458): invoice copies' intake. The invoice reader is made further down (with the inbox's routes), so
+  // the read ask is looked up when a copy files.
+  let invoiceReaderRef: InvoiceReader | null = null;
+  const invoiceCopiesDeps: Omit<InvoiceCopiesDeps, 'storage'> = {
+    store: deps.store,
+    resolveTxt: inboundPipeline.resolveTxt,
+    on: invoiceCopiesOn,
+    forAll: deps.invoiceInbox?.forAll ?? false,
+    requestRead: () => {
+      const reader = invoiceReaderRef;
+      return reader ? (record) => reader.requested(record) : null;
+    },
+    mailer,
+    plansLink: inboundPipeline.plansLink,
+    logger: deps.logger,
+    reportError: inboundPipeline.reportError,
+    now,
+    ...(inbound.renderBody ? { renderBody: inbound.renderBody } : {}),
+  };
   /** MUT-1073: an upgrade files the payer's held mail at once (the Stripe sync's plan-change path). */
   const releaseHeldFor = async (payerUserId: string) => (deps.attachments && emailReceipts.on ? releaseHeldEmails({ ...inboundPipeline, storage: deps.attachments }, { subjectKey: userSubjectKey(payerUserId) }) : null);
   app.route(
@@ -1198,6 +1219,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       dispatcher: inbound.dispatcher,
       verifier: inbound.verifier ?? deps.receiptReadVerifier ?? null,
       pipeline: inboundPipeline,
+      copies: invoiceCopiesDeps,
       ipLimiter: inbound.ipLimiter ?? new SlidingWindowRateLimiter(INBOUND_WEBHOOK_POLICY.ipPerMinute),
       trustedProxyHops: sessions.trustedProxyHops,
       ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}),
@@ -1219,10 +1241,17 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // Slice 6 (ADR-371): the AI fallback's phase of the same job, where RECEIPT_AI is on and a model is configured, as for receipts.
     const invoiceAi = deps.receiptAi && deps.receiptAiModel ? { model: deps.receiptAiModel } : null;
     const invoiceReader = createInvoiceReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.invoiceInbox.dispatcher, logger: deps.logger, now, ai: invoiceAi });
+    invoiceReaderRef = invoiceReader;
+    const copiesStorage = deps.attachments;
+    // MUT-1297: the copies upkeep rides the invoice sweep (held mail can wait while INVOICE_COPIES is off; it expires).
+    const copiesUpkeep = async () => {
+      const summary = await invoiceCopiesUpkeep({ ...invoiceCopiesDeps, storage: copiesStorage });
+      if (Object.values(summary).some((n) => n > 0)) deps.logger.info({ event: 'invoice_copies_upkeep', ...summary }, 'invoice copies upkeep');
+    };
     if (deps.invoiceInbox.dispatcher instanceof InlineDispatcher) deps.invoiceInbox.dispatcher.bind((id, phase) => (phase === 'ai' ? invoiceReader.readAi(id) : invoiceReader.readOne(id)));
     app.route(
       '/',
-      incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, forAll: deps.invoiceInbox.forAll ?? false }),
+      incomeInvoiceRoutes(store, { storage: deps.attachments, reader: invoiceReader, verifier: deps.receiptReadVerifier ?? null, uploadLimiter: receiptUploadLimiter, scanning: scanOn, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, forAll: deps.invoiceInbox.forAll ?? false, upkeep: copiesUpkeep }),
     );
     // MUT-1297 (ADR-458): the copies address's settings, beside the inbox, only where INVOICE_COPIES is on.
     if (invoiceCopiesOn) app.route('/', invoiceCopiesRoutes(store, { forAll: deps.invoiceInbox.forAll ?? false }));

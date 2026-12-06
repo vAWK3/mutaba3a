@@ -6,12 +6,14 @@ import { requestClientIp } from '../auth/sessions.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { checkEnvelope, envelopeFromHeaders, INBOUND_MAX_BYTES } from '../email/inbound/envelope.js';
 import { inboundEnvelopeKey, inboundQuarantineKey, receivedLine } from '../email/inbound/outcomes.js';
+import { copiesRecipient, copyReceivedLine, processInvoiceCopy, type InvoiceCopiesDeps } from '../email/inbound/invoice-copies.js';
 import { inboundMaintenance, processInbound, readAll, type InboundPipelineDeps } from '../email/inbound/pipeline.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
 import { RECEIPTS_ADDRESS } from '../receipt-email/senders.js';
+import { copiesLocalPartOf } from '../income-invoices/copies-address.js';
 import { ErrorEnvelopeSchema, InboundEmailAcceptedSchema } from '../schemas.js';
 
 /**
@@ -29,7 +31,13 @@ import { ErrorEnvelopeSchema, InboundEmailAcceptedSchema } from '../schemas.js';
  *   POST /admin/v1/dev-inbound                 non-production only (like dev-outbox): a fixture .eml straight into the
  *                                              pipeline, From trusted, for QA (MUT-1075/1076). Never in the OpenAPI.
  *
- * Every route answers 404 while EMAIL_RECEIPTS is off (app.ts's dark-launch table). Logs carry codes and counts only.
+ * Every route answers 404 while both EMAIL_RECEIPTS and INVOICE_COPIES are off (app.ts's dark-launch table). Logs carry
+ * codes and counts only.
+ *
+ * MUT-1297 (ADR-458 decisions 2, 5): the same door takes mail for the profiles' copies addresses (`inv-…@mtb3a.cloud`).
+ * The webhook refuses a copies address that is unknown, off or replaced (410 ADDRESS_NOT_ACCEPTING, nothing stored; the
+ * Worker turns it into SMTP 550); the job sends copies mail to `processInvoiceCopy` and everything else to
+ * `processInbound`, unchanged.
  */
 
 export const INBOUND_WEBHOOK_PATH = '/v1/email/inbound';
@@ -76,6 +84,8 @@ export interface InboundRouteOptions {
   verifier: ReadJobVerifier | null;
   /** Everything the pipeline needs except storage (above). Null: the job answers 200 `off`. */
   pipeline: Omit<InboundPipelineDeps, 'storage'> | null;
+  /** MUT-1297: invoice copies' intake, except storage. Null: every copies address is refused (410). */
+  copies?: Omit<InvoiceCopiesDeps, 'storage'> | null;
   ipLimiter: RateLimiter;
   trustedProxyHops: number;
   frontDoorToken?: string;
@@ -107,16 +117,42 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
   const { storage, logger } = options;
   const app = new OpenAPIHono<AppEnv>();
   const pipelineDeps = (): InboundPipelineDeps | null => (options.pipeline && storage ? { ...options.pipeline, storage } : null);
+  const copiesDeps = (): InvoiceCopiesDeps | null => (options.copies && storage ? { ...options.copies, storage } : null);
+  /** MUT-1297: whether the RCPT TO is a copies address, and whether it takes mail (the webhook's and dev-inbound's check). */
+  const recipientOf = async (to: string): Promise<'not_copies' | 'accept' | 'refuse'> => {
+    if (!copiesLocalPartOf(to)) return 'not_copies';
+    return options.copies ? copiesRecipient(options.copies.store, options.copies.on, to) : 'refuse';
+  };
+  const notAccepting = () => {
+    logger.info(copyReceivedLine('ADDRESS_OFF', { reason: 'webhook' }), 'invoice_copy_received');
+    return new ApiError('ADDRESS_NOT_ACCEPTING', 'This address does not accept mail');
+  };
 
   /** The job's function, shared by the Cloud Task route, the inline dispatcher and dev-inbound. */
   async function runStored(inboundId: string, trustFrom = false): Promise<{ status: 'done' | 'none' | 'off'; outcome?: string }> {
-    const deps = pipelineDeps();
+    if (!storage) return { status: 'off' };
+    const envBytes = await readAll(await storage.read(inboundEnvelopeKey(inboundId)));
+    const env = envBytes ? (JSON.parse(envBytes.toString('utf8')) as { from: string; to: string; messageIdHash?: string }) : null;
+    // MUT-1297: RCPT TO routes the mail; receipts@ mail never reaches the copies code, and the reverse.
+    const copies = env && copiesLocalPartOf(env.to) ? copiesDeps() : null;
+    const deps = copies ?? pipelineDeps();
     if (!deps) return { status: 'off' };
-    const raw = await readAll(await deps.storage.read(inboundQuarantineKey(inboundId)));
-    const envBytes = await readAll(await deps.storage.read(inboundEnvelopeKey(inboundId)));
-    if (!raw || !envBytes) return { status: 'none' };
-    const env = JSON.parse(envBytes.toString('utf8')) as { from: string; to: string; messageIdHash?: string };
-    const outcome = await processInbound(deps, { id: inboundId, envelope: { from: env.from, to: env.to }, ...(env.messageIdHash ? { messageIdHash: env.messageIdHash } : {}), raw, trustFrom });
+    const raw = await readAll(await storage.read(inboundQuarantineKey(inboundId)));
+    if (!raw || !env) return { status: 'none' };
+    const task = { id: inboundId, envelope: { from: env.from, to: env.to }, ...(env.messageIdHash ? { messageIdHash: env.messageIdHash } : {}), raw, trustFrom };
+    if (copies) {
+      const outcome = await processInvoiceCopy(copies, task);
+      await storage.remove(inboundEnvelopeKey(inboundId)).catch(() => undefined);
+      return { status: 'done', outcome: outcome.toLowerCase() };
+    }
+    if (copiesLocalPartOf(env.to)) {
+      // Copies off on this server (the webhook refused such mail; this one was stored before): dropped, counted.
+      await storage.remove(inboundQuarantineKey(inboundId)).catch(() => undefined);
+      await storage.remove(inboundEnvelopeKey(inboundId)).catch(() => undefined);
+      logger.info(copyReceivedLine('ADDRESS_OFF', { reason: 'off' }), 'invoice_copy_received');
+      return { status: 'done', outcome: 'address_off' };
+    }
+    const outcome = await processInbound(pipelineDeps()!, task);
     return { status: 'done', outcome: outcome.toLowerCase() };
   }
   if (options.dispatcher instanceof InlineInboundDispatcher) options.dispatcher.bind((id) => runStored(id));
@@ -143,12 +179,14 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
         'Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope ' +
         '(timestamp, MAIL FROM, RCPT TO, size, the Message-ID\'s SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off ' +
         `or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to ${INBOUND_WEBHOOK_POLICY.ipPerMinute} a minute per address. ` +
-        '202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073.',
+        '202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073. ' +
+        'MUT-1297: mail to a profile\'s copies address (`inv-…@mtb3a.cloud`) that is unknown, off or replaced is 410 ADDRESS_NOT_ACCEPTING and nothing is stored (the Worker refuses it at SMTP). Additive since 1.317.0-mut1297.',
       security: [],
       responses: {
         202: { description: 'Stored and queued', content: { 'application/json': { schema: InboundEmailAcceptedSchema } } },
         401: errorResponse('INVALID_WEBHOOK_SIGNATURE'),
         404: errorResponse('Receipts by email is off on this server'),
+        410: errorResponse('ADDRESS_NOT_ACCEPTING: a copies address that does not take mail (MUT-1297)'),
         413: errorResponse('PAYLOAD_TOO_LARGE'),
         429: errorResponse('Too many failed signatures from this address; `Retry-After` says when to try again'),
         503: errorResponse('Not configured (secret, storage or queue); the Worker answers the sending server with a temporary failure'),
@@ -174,6 +212,8 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       const raw = new Uint8Array(await c.req.arrayBuffer());
       const sized = checkEnvelope(options.secret, signed.envelope, signed.signature, now.getTime(), raw.byteLength);
       if (sized !== 'ok') return refuse(sized);
+      // MUT-1297 (decision 5): a copies address that doesn't take mail is refused here, nothing stored.
+      if ((await recipientOf(signed.envelope.to)) === 'refuse') throw notAccepting();
 
       const id = crypto.randomUUID();
       // Stored before the answer (spike §5): the parse runs in the task, so a crash loses nothing and the Worker's
@@ -194,7 +234,8 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       summary: 'File one stored inbound email (Cloud Tasks) (MUT-1073)',
       description:
         'Who sent it (DMARC and Cloudflare\'s verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.cloud under the sender\'s signature), ' +
-        'then its PDF, JPEG and PNG attachments become To-review receipts under the month\'s cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073.',
+        'then its PDF, JPEG and PNG attachments become To-review receipts under the month\'s cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073. ' +
+        'MUT-1297: mail to a copies address becomes To-review items of that profile\'s invoice inbox instead (`outcome` gains the copies codes).',
       security: [{ googleOidc: [] }],
       request: { body: { required: true, content: { 'application/json': { schema: JobRequestSchema } } } },
       responses: {
@@ -244,9 +285,12 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       if (!storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'No storage');
       const raw = new Uint8Array(await c.req.arrayBuffer());
       if (raw.byteLength === 0 || raw.byteLength > INBOUND_MAX_BYTES) throw new ApiError('VALIDATION_FAILED', 'Send the .eml as the body, at most 25 MiB');
+      // MUT-1297: `?to=` a copies address runs the webhook's address check first, then the copies job.
+      const to = c.req.query('to') ?? RECEIPTS_ADDRESS;
+      if ((await recipientOf(to)) === 'refuse') throw notAccepting();
       const id = crypto.randomUUID();
       await storage.write(inboundQuarantineKey(id), raw, 'message/rfc822');
-      await storage.write(inboundEnvelopeKey(id), Buffer.from(JSON.stringify({ from: c.req.query('from') ?? '', to: RECEIPTS_ADDRESS })), 'application/json');
+      await storage.write(inboundEnvelopeKey(id), Buffer.from(JSON.stringify({ from: c.req.query('from') ?? '', to })), 'application/json');
       return c.json({ id, ...(await runStored(id, true)) }, 200);
     });
   }

@@ -60,6 +60,8 @@ export const TEMPLATE_IDS = [
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
   'receipt-email-gmail-confirm',
+  // MUT-1297 (ADR-458 decision 10): invoice copies held over the scan cap.
+  'invoice-copies-held',
   // MUT-1144 (copy deck §9.6): the receipts address in the paid-trial welcome and the upgrade-confirmed mails.
   'paid-trial-welcome',
   'upgrade-confirmed',
@@ -362,6 +364,11 @@ export interface TemplateVars {
    * confirm forwarding from it. No Google link and no code (they wait in the app): `link` opens the portal's receipts.
    */
   'receipt-email-gmail-confirm': { email: string; link: string };
+  /**
+   * MUT-1297 (ADR-458 decision 10): to the account email of the profile's payer, at most once a month, when emailed
+   * invoice copies wait over the month's scans: how many wait, and the day they file themselves (the 1st of next month).
+   */
+  'invoice-copies-held': { held: number; until: CalendarDay; plansLink: string };
   /**
    * MUT-981 (epic MUT-977, ADR draft A): a message the person's accountant wrote, already filled for them, as plain-text
    * lines (escaped by the frame; no HTML from the accountant). Never an amount (the send refuses one, ADR-159 §5); a VAT
