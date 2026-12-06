@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-06 — The Israeli backup at a second place in Israel, AWS S3 il-central-1 (MUT-1211, epic MUT-566, ADR-453), built, nothing applied — TESTED (targeted)
+**Why:** §25(ו) of the bookkeeping instructions: a backup at a notified place in Israel other than where the books are (ADR-433 decision 3). No API bump.
+- Terraform, GCP (`server/infrastructure/terraform/israel_backup.tf`, 6 variables, 2 outputs): weekly Cloud Run job in `var.region`, Scheduler Sundays 03:00 Asia/Jerusalem, read-only service account, two alerts by mail. AWS: new stack `server/infrastructure/israel-backup` (weekly and quarter buckets, Object Lock, lifecycle, the writer role). Both behind `israel_backup_enabled = false`; CI's terraform matrix runs the new stack.
+- Scripts: `server/scripts/israel-backup.sh` (the job), `server/scripts/israel-backup-restore-drill.sh` (`npm run backup:restore-drill`), image `server/israel-backup/Dockerfile`. `scripts/lib/db-checks.sh` gains `db_table_sums[_query]` (moved from `project-move.sh`'s `table_sums`, which now calls it).
+- Docs: DEPLOYMENT.md §6j, `docs/operations/israel-backup-keys.md` (AC4, holders are Basel's to fill in), before-release item, pilot runbook §8 quarterly drill, INFRA.md rows and "Israeli backup drills" log.
+- Deviations from plan §6: two buckets and `s3:PutObject` only (no `PutObjectRetention`); the AWS side is its own stack; Google is IAM's built-in provider (no OIDC provider resource); the image is the operator's to build. ADR-453.
+
+---
+
 ## 2026-12-06 — Original email viewer (MUT-1143) and receipts by email in the welcome and upgrade mails (MUT-1144), API 1.313.0-mut1143 — TESTED (targeted)
 **Why:** a receipt that came by email had no way to open its email; and the two mails a paid person gets anyway (paid-trial welcome, upgrade confirmed) did not say where to forward receipts. The D3 band (Claude Design, 2026-12-03) had no place in the mail frame.
 - Server (MUT-1143): `GET /v1/receipts/{receiptId}/original-email` → a signed URL of a **text-only PDF** drawn from the kept .eml (`email/inbound/original-view.ts`: the original's subject, sender and date, body flattened by `htmlToText`; nothing fetched, no link, no script), cached at `org/{org}/inbound-emails/{id}.view.pdf`. 404 for an upload, another profile's email, a deleted .eml, and while EMAIL_RECEIPTS is off (dark-launch table). New store read `inboundEmails.keptOriginal(organizationId, id)` (classified `read`; scoped to the profile in the query). ADR-450.

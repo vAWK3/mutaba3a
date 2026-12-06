@@ -1882,6 +1882,83 @@ auth-events bucket (production.tfvars), never on `$OLD`'s.
   the front door and the old forwarder repointed the same night (`$OLD`'s forwarder covers the gap).
 - **Rollback:** above, until MUT-1214.
 
+### 6j. The Israeli backup in AWS il-central-1 (MUT-1211, ADR-433 decision 3, ADR-453)
+
+§25(ו) of the bookkeeping instructions: a backup at a notified place in Israel other than where the books are. Every
+Sunday at 03:00 Israel time the Cloud Run job `mutaba3a-israel-backup` (in the stack's own region) copies the
+database (`pg_dump -Fc`, one exported snapshot) and every stored object to AWS S3 in **il-central-1 (Tel Aviv)**,
+each object encrypted with `age` before it leaves GCP, then a manifest (per-table rows and checksums in that same
+snapshot, every object's size and md5). **Nothing here is applied by a merge: every step below is Basel's.**
+
+| Where | What |
+|---|---|
+| `server/infrastructure/terraform/israel_backup.tf` | the job, its service account (read-only on the stored files, the database URL secret, Cloud SQL client), the weekly Scheduler trigger and its invoker, two alerts by mail (a failed run; a run Scheduler couldn't start). Behind `israel_backup_enabled` (false). |
+| `server/infrastructure/israel-backup/` | its own Terraform stack, AWS only: the weekly bucket (Object Lock governance 35 days, deleted at 36), the quarter bucket (Object Lock **compliance 7 years**), both versioned, private, TLS only; the writer role. Behind its own `israel_backup_enabled`. deploy.sh never plans it. |
+| `server/israel-backup/Dockerfile` | the job's image: pg_dump 16, age, curl, jq, AWS CLI v2. |
+| `server/scripts/israel-backup.sh` | what the job runs. |
+| `server/scripts/israel-backup-restore-drill.sh` | `npm run backup:restore-drill`, the quarterly proof (pilot runbook §8). |
+
+**No AWS key exists.** The job asks the metadata server for a Google ID token (audience: the writer role's ARN); the
+role trusts only that service account's unique id (`accounts.google.com`, a built-in IAM web identity provider) and
+may only `s3:PutObject` into the two buckets. Basel applies the AWS stack from an AWS SSO session. The quarter copy
+(the first week of January, April, July, October) goes to the quarter bucket, whose default retention locks it
+7 years; every object carries the S3 metadata `mtb3a-copy=quarter|weekly`.
+
+**The `age` keys.** Two recipients, both offline: Basel's key and a recovery key. Their private halves are in no GCP
+or AWS resource, in no repo and on no server: `docs/operations/israel-backup-keys.md` names who holds each.
+
+#### Steps (Basel), after the me-west1 stack exists (§6i C1)
+
+1. **The AWS account** (MUT-1174's open decision: Narabnd's or Barmajiyat's). Enable IAM Identity Center for Basel's
+   sign-in; no IAM user, no access key. Note the 12-digit account id.
+2. **The two age keys**, on Basel's machine: `age-keygen -o israel-backup-basel.key` and
+   `age-keygen -o israel-backup-recovery.key`. Keep the files as `docs/operations/israel-backup-keys.md` says; copy
+   only the two `# public key: age1…` lines into `production.tfvars`.
+3. **The image**, from the repo root, into the live stack's registry:
+   ```bash
+   REG=me-west1-docker.pkg.dev/mtb3a-production-il/mutaba3a; TAG=$(git rev-parse --short HEAD)
+   docker build --platform linux/amd64 -f server/israel-backup/Dockerfile -t $REG/mutaba3a-israel-backup:$TAG server
+   docker push $REG/mutaba3a-israel-backup:$TAG
+   ```
+4. **The GCP side, first pass** (it creates the service account the AWS role trusts). In `production.tfvars`:
+   ```hcl
+   israel_backup_enabled        = true
+   israel_backup_image_tag      = "<TAG>"
+   israel_backup_age_recipients = ["age1…basel", "age1…recovery"]
+   israel_backup_aws_role_arn   = "arn:aws:iam::<ACCOUNT>:role/mtb3a-israel-backup-writer"
+   israel_backup_weekly_bucket  = "mtb3a-il-backup-weekly-<ACCOUNT>"
+   israel_backup_quarter_bucket = "mtb3a-il-backup-quarter-<ACCOUNT>"
+   ```
+   (`alert_email` must already be set.) `make release server`, or a targeted apply of `israel_backup.tf`'s resources.
+   Then `terraform -chdir=server/infrastructure/terraform output -raw israel_backup_service_account_unique_id`.
+5. **The AWS side**: `cd server/infrastructure/israel-backup`, `cp production.tfvars.example production.tfvars`
+   (account id, the unique id from step 4), `cp backend.hcl.example backend.production.hcl`, then
+   ```bash
+   aws sso login
+   terraform init -backend-config=backend.production.hcl
+   terraform plan -var-file=production.tfvars    # 2 buckets and their settings, 1 role, 1 policy; nothing else
+   terraform apply -var-file=production.tfvars
+   ```
+   Its outputs `backup_role_arn`, `weekly_bucket` and `quarter_bucket` must equal what step 4 set.
+6. **One run now:** `gcloud run jobs execute mutaba3a-israel-backup --region=me-west1 --project=mtb3a-production-il --wait`.
+   Its last log line says `done`; `aws s3 ls s3://mtb3a-il-backup-weekly-<ACCOUNT>/` shows the date.
+   Before C3 this copies the Tel Aviv stack's own, not yet live, database: it proves the pipeline. The weekly
+   trigger is paused with the stack's other jobs (`scheduler_paused`) and starts with them at C3.
+7. **The drill** (pilot runbook §8): `npm run backup:restore-drill -- --identity <key file> --weekly-bucket … --quarter-bucket …`.
+   Paste its table into INFRA.md's "Israeli backup drills" and on MUT-1211.
+8. **The notice:** the forms and the notice letter name AWS il-central-1 (Tel Aviv) as the second place (MUT-1213).
+
+**A failed week** mails `alert_email`. Read the execution's logs (`gcloud run jobs executions list
+--job=mutaba3a-israel-backup --region=me-west1`), fix, run it again (step 6). A re-run on another day files under that
+day's date; `BACKUP_DATE=<missed Sunday>` as an `--update-env-vars` override names it after the missed Sunday.
+
+**Turning it off:** `israel_backup_enabled = false` in both stacks. The quarter bucket can't be emptied before each
+copy's 7 years (compliance mode); Terraform refuses to destroy a bucket that holds objects.
+
+**Cost:** ADR-453: storage of a few GB in S3 Standard (cents), PUT requests (one per stored object a week; about
+$0.005 per 1,000), no egress from AWS; GCP egress to AWS at internet rates for the weekly copy (cents at pilot size);
+the job's run time at 1 vCPU (cents). The drill's scratch `db-f1-micro` for about an hour.
+
 ## 7. Production record
 
 Project `malafat-production`, region `me-west1`. Read from Cloud Run, Artifact

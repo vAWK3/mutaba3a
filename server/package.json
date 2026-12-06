@@ -25,6 +25,7 @@
     "db:migrate:status": "scripts/db.sh status",
     "db:psql": "scripts/db.sh psql",
     "db:proxy": "scripts/db.sh proxy",
+    "backup:restore-drill": "scripts/israel-backup-restore-drill.sh",
     "db:run": "scripts/db.sh run --",
     "signing:interim-cert": "tsx src/scripts/signing-interim-cert.ts",
     "openapi:generate": "tsx src/scripts/export-openapi.ts",

@@ -1041,6 +1041,24 @@ Run the drill again **every 60 days**, after any change to backups or the databa
 pilot opens beyond 10 users. `make release server` reminds you: it reads the newest `Drill date (UTC)` in
 §10 and lists the drill as an open operator step when there's none, or when it's more than 60 days old.
 
+### The Israeli backup drill (MUT-1211), every quarter
+
+The weekly copy in AWS S3 il-central-1 (server/DEPLOYMENT.md §6j) is proved separately, once a quarter, in the week
+after the quarter's first Sunday, alternating the two age keys (`docs/operations/israel-backup-keys.md`):
+
+```bash
+cd server
+npm run backup:restore-drill -- --identity ~/path/to/israel-backup-basel.key \
+  --weekly-bucket mtb3a-il-backup-weekly-<ACCOUNT> --quarter-bucket mtb3a-il-backup-quarter-<ACCOUNT> --dry-run
+npm run backup:restore-drill -- --identity ~/path/to/israel-backup-basel.key \
+  --weekly-bucket mtb3a-il-backup-weekly-<ACCOUNT> --quarter-bucket mtb3a-il-backup-quarter-<ACCOUNT>
+```
+
+It needs an AWS SSO session with read access to the two buckets (`aws sso login`). It restores the latest finished
+export into a scratch `db-f1-micro` in me-west1 (it asks first; about an hour), compares every table and a sample of
+stored files with the export's manifest, and deletes the instance. Paste its table into `.claude/INFRA.md`,
+"Israeli backup drills". A `fail` row: open a ticket the same day.
+
 ## 9. Walk log
 
 AC2: each step walked once on staging or a scratch database. There's no staging (ADR-026).
