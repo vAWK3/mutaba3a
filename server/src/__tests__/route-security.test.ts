@@ -63,6 +63,8 @@ const EXPENSE_OPERATIONS = [
   'POST /v1/receipts/{receiptId}/complete',
   'GET /v1/receipts',
   'GET /v1/receipts/counts',
+  // MUT-1336: the selection zip's mint (a read: only a ticket is made).
+  'POST /v1/receipts/zip-ticket',
   'GET /v1/receipts/{receiptId}',
   'GET /v1/receipts/{receiptId}/download',
   // MUT-1143: the original email behind a receipt from email.

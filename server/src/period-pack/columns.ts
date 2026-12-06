@@ -97,6 +97,34 @@ export const INDEX_COLUMNS: readonly Column[] = [
 ];
 
 /**
+ * MUT-1336: the library's selection zip's index.csv, one line per receipt file. Invoice date: the filed expense's or bill's
+ * date, else the date read, else blank. Upload date: the day it arrived. Status: To review or Filed; Source: Upload or Email;
+ * File status: `ok` or `missing`.
+ */
+export const SELECTION_INDEX_COLUMNS: readonly Column[] = [
+  col('invoiceDate', 'Invoice date', 'تاريخ الفاتورة', 'תאריך החשבונית', 0),
+  col('uploadDate', 'Upload date', 'تاريخ الرفع', 'תאריך ההעלאה', 0),
+  col('vendor', 'Vendor', 'المورّد', 'ספק', 0),
+  col('amount', 'Amount', 'المبلغ', 'סכום', 0),
+  col('currency', 'Currency', 'العملة', 'מטבע', 0),
+  col('status', 'Status', 'الحالة', 'סטטוס', 0),
+  col('source', 'Source', 'المصدر', 'מקור', 0),
+  col('originalName', 'File name', 'اسم الملف', 'שם הקובץ', 0),
+  col('file', 'File', 'الملف', 'קובץ', 0),
+  col('fileStatus', 'File status', 'حالة الملف', 'מצב הקובץ', 0),
+];
+
+export const RECEIPT_STATUS_LABELS = {
+  TO_REVIEW: { en: 'To review', ar: 'للمراجعة', he: 'לבדיקה' },
+  FILED: { en: 'Filed', ar: 'مُدرجة', he: 'נרשמה' },
+} as const satisfies Record<string, Words>;
+
+export const RECEIPT_SOURCE_LABELS = {
+  UPLOAD: { en: 'Upload', ar: 'رفع', he: 'העלאה' },
+  EMAIL: { en: 'Email', ar: 'بريد', he: 'דוא״ל' },
+} as const satisfies Record<string, Words>;
+
+/**
  * MUT-1170: the documents zip's index.csv, one line per file in `receipts/` and `issued/`. Kind is `receipt` or `issued`;
  * Party is a receipt's vendor or a document's client; Print is an issued file's `original` (the signed original as kept)
  * or `copy` (a signed copy made for the zip), blank for a receipt. Row id: the expense's, or the document's.

@@ -13,10 +13,29 @@ export const TICKET_TTL_MS = 120_000;
 /** MUT-1170: `documents` = the receipts plus the issued documents, in one zip. */
 export const DOWNLOAD_TYPES = ['report', 'receipts', 'documents'] as const;
 export type DownloadType = (typeof DOWNLOAD_TYPES)[number];
+/** MUT-1336 (ADR-248 addendum): the receipts library's selection zip. Not a period type: it has no months. */
+export const SELECTION_TYPE = 'receipts-selection';
+/** MUT-1336: most receipts one selection zip may hold; a ticket's `ids` never exceed it. */
+export const SELECTION_MAX_FILES = 200;
 export type DownloadKind = 'member' | 'accountant' | 'link';
 
+const IsoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** MUT-1336: the library's filter as the store takes it (receipts/library-filter.ts), checked at the mint. */
+const SelectionFilterSchema = z
+  .object({
+    filingStatus: z.enum(['TO_REVIEW', 'FILED']).optional(),
+    from: IsoDay.optional(),
+    to: IsoDay.optional(),
+    invoiceFrom: IsoDay.optional(),
+    invoiceTo: IsoDay.optional(),
+    invoiceNone: z.literal(true).optional(),
+  })
+  .strict();
+export type SelectionFilterClaim = z.infer<typeof SelectionFilterSchema>;
+
 const ClaimsSchema = z.object({
-  type: z.enum(DOWNLOAD_TYPES),
+  type: z.enum([...DOWNLOAD_TYPES, SELECTION_TYPE]),
   kind: z.enum(['member', 'accountant', 'link']),
   org: z.string().uuid(),
   /** The user id (member, accountant) or the share-link viewer id (link). */
@@ -31,8 +50,18 @@ const ClaimsSchema = z.object({
   gid: z.string().uuid().nullable().optional(),
   /** MUT-1170: a `documents` ticket whose minter could read the profile's issued documents; the stream checks again. */
   iss: z.boolean().optional(),
+  /** MUT-1336: a `receipts-selection` ticket names its receipts by id (unique, at most 200) or by the library's filter, never both. */
+  ids: z.array(z.string().uuid()).min(1).max(SELECTION_MAX_FILES).optional(),
+  filter: SelectionFilterSchema.optional(),
 });
 export type TicketClaims = z.infer<typeof ClaimsSchema>;
+
+/** Only a selection ticket carries `ids` or `filter`, and it carries exactly one of them (unique ids). */
+function wellFormed(claims: TicketClaims): boolean {
+  const named = (claims.ids ? 1 : 0) + (claims.filter ? 1 : 0);
+  if (claims.type !== SELECTION_TYPE) return named === 0;
+  return named === 1 && (!claims.ids || new Set(claims.ids).size === claims.ids.length);
+}
 
 const PayloadSchema = ClaimsSchema.extend({ v: z.literal(1), exp: z.number().int(), n: z.string() });
 
@@ -68,6 +97,6 @@ export function verifyTicket(pepper: string, ticket: string, now: Date): Verifie
     return null;
   }
   const parsed = PayloadSchema.safeParse(decoded);
-  if (!parsed.success || parsed.data.exp <= now.getTime()) return null;
+  if (!parsed.success || parsed.data.exp <= now.getTime() || !wellFormed(parsed.data)) return null;
   return { ...ClaimsSchema.parse(parsed.data), n: parsed.data.n, exp: parsed.data.exp };
 }

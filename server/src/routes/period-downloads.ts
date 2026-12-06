@@ -28,6 +28,15 @@ import {
   mintDownload,
   monthRange,
   receiptsZip,
+  selectionZip,
+  selectionFilename,
+  selectionIndexCells,
+  selectionIndexHeaders,
+  selectionPaths,
+  selectionRows,
+  planSelection,
+  SELECTION_MAX_FILES,
+  SELECTION_TYPE,
   recheckAccess,
   refusalFragment,
   resolveAsOf,
@@ -35,6 +44,7 @@ import {
   verifyTicket,
   type DownloadLimits,
   type IssuedLine,
+  type DownloadType,
   type IssuedPdfFile,
   type TicketClaims,
 } from '../period-pack/index.js';
@@ -60,8 +70,10 @@ import { PERSON_OR_MALAFAT } from './security.js';
 export const PERIOD_DOWNLOAD_MINT_ENDPOINT = 'GET /v1/period-downloads/ticket';
 export const PERIOD_DOWNLOAD_STREAM_ENDPOINT = 'POST /v1/period-downloads/stream';
 export const PERIOD_DOWNLOAD_LINK_MINT_ENDPOINT = 'POST /v1/share-links/download-ticket';
+/** MUT-1336: the receipts library's selection mint (routes/receipts.ts); its stream is this file's. */
+export const RECEIPTS_ZIP_MINT_ENDPOINT = 'POST /v1/receipts/zip-ticket';
 /** Every endpoint the feature adds: PERIOD_DOWNLOADS off answers 404 for each, before authentication. */
-export const PERIOD_DOWNLOAD_ENDPOINTS: ReadonlySet<string> = new Set([PERIOD_DOWNLOAD_MINT_ENDPOINT, PERIOD_DOWNLOAD_STREAM_ENDPOINT, PERIOD_DOWNLOAD_LINK_MINT_ENDPOINT]);
+export const PERIOD_DOWNLOAD_ENDPOINTS: ReadonlySet<string> = new Set([PERIOD_DOWNLOAD_MINT_ENDPOINT, PERIOD_DOWNLOAD_STREAM_ENDPOINT, PERIOD_DOWNLOAD_LINK_MINT_ENDPOINT, RECEIPTS_ZIP_MINT_ENDPOINT]);
 
 /** What the mint routes (this file's and the share link's) and the stream share. */
 export interface PeriodDownloadServices {
@@ -91,6 +103,9 @@ export interface PeriodDownloadRouteOptions {
   issuedPdf?: IssuedPdf | null;
   logger: Pick<Logger, 'error' | 'info'>;
 }
+
+/** A ticket for a period (not a selection). */
+type PeriodClaims = TicketClaims & { type: DownloadType };
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
@@ -266,19 +281,74 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     if (!services.usedTickets.claim(claims.n, claims.exp, now)) throw downloadUnavailable();
     // Before any read: nothing below may write, whoever asked.
     c.set('storeGuard', periodDownloadStoreGuard(claims.kind));
-    const { organization, shareLinkId } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
+    const { organization, shareLinkId, uploadsOnlyBy, noExpenses } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
+    // MUT-1336: a selection is a person's, never a link's, and a role with no access to the profile's expenses has none.
+    if (claims.type === SELECTION_TYPE && (claims.kind === 'link' || noExpenses)) throw downloadUnavailable();
     if (claims.type !== 'report' && !options.storage) throw new ApiError('ATTACHMENTS_NOT_CONFIGURED', 'Attachments are not configured on this deployment (ATTACHMENTS_BUCKET)');
     const release = services.slots.tryAcquire();
     if (!release) throw rateLimited(c, PERIOD_DOWNLOAD_POLICY.busyRetryAfterSeconds, 'Too many downloads on this server right now; retry shortly');
     try {
-      return await respond(c, claims, organization, shareLinkId, release);
+      if (claims.type === SELECTION_TYPE) return await respondSelection(c, claims, organization, uploadsOnlyBy, release);
+      return await respond(c, claims as PeriodClaims, organization, shareLinkId, release);
     } catch (error) {
       release();
       throw error;
     }
   }
 
-  async function respond(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, shareLinkId: string | null, release: () => void): Promise<Response> {
+  /**
+   * MUT-1336 (ADR-248 addendum): a selection of the receipts library. The rows are read again, under the caller's own
+   * view (a submitter's only their uploads), and the caps again, so a race can't grow the zip; a receipt deleted since the
+   * mint is simply not there. A file not scanned clean is never read: the index lists it `missing`, as the period zip does.
+   */
+  async function respondSelection(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, uploadsOnlyBy: string | null, release: () => void): Promise<Response> {
+    const { rows, matching } = await selectionRows(store, organization.id, { ids: claims.ids, filter: claims.filter }, { uploadedByUserId: uploadsOnlyBy ?? undefined });
+    const scanning = options.scanning !== false;
+    const plan = (() => {
+      try {
+        return planSelection(rows, matching, scanning, { maxFiles: SELECTION_MAX_FILES, maxBytes: services.limits.maxReceiptBytes });
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'VALIDATION_FAILED') throw downloadUnavailable();
+        throw error;
+      }
+    })();
+    const ordered = [...plan.files, ...rows.filter((r) => !plan.files.includes(r))];
+    const paths = selectionPaths(ordered);
+    const files = ordered.map((row) => {
+      const path = paths.get(row.id)!;
+      return {
+        receipt: { id: row.id, expenseId: row.expenseId ?? '', mimeType: row.mimeType, sizeBytes: row.sizeBytes, storageKey: row.storageKey, createdAt: row.createdAt, ...(row.scanStatus ? { scanStatus: row.scanStatus } : {}), ...(row.objectGeneration !== undefined ? { objectGeneration: row.objectGeneration } : {}), name: path.slice('receipts/'.length), path },
+        cells: selectionIndexCells(row, path, claims.lang),
+      };
+    });
+    const requestId = c.get('requestId');
+    await baseStore.audit.append({
+      organizationId: organization.id,
+      actorType: 'USER',
+      actorId: claims.sub,
+      action: 'period.downloaded',
+      entityType: 'organization',
+      entityId: organization.id,
+      metadata: { type: claims.type, kind: claims.kind, mode: claims.ids ? 'ids' : 'filter', receiptFiles: plan.files.length, skipped: rows.length - plan.files.length },
+      requestId,
+    });
+    c.header('Content-Disposition', contentDisposition(selectionFilename(claims.filter, todayIn(organization.timezone, c.get('now')()), files.length)));
+    c.header('X-Content-Type-Options', 'nosniff');
+    const zip = selectionZip(files, selectionIndexHeaders(claims.lang), {
+      storage: options.storage!,
+      scanning,
+      onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing }, 'receipts selection: receipts missing from the bucket'),
+    });
+    const body = pullStream(zip, {
+      onError: (error) => logger.error({ err: error, requestId }, 'receipts selection failed mid-stream'),
+      onCancel: () => logger.info({ requestId }, 'receipts selection cancelled'),
+      onSettled: release,
+    });
+    c.header('Content-Type', ZIP_MIME);
+    return c.body(body, 200);
+  }
+
+  async function respond(c: Context<AppEnv>, claims: PeriodClaims, organization: Organization, shareLinkId: string | null, release: () => void): Promise<Response> {
     const range = { from: claims.from, to: claims.to };
     const rows = await collectRows(store, organization, range, new Date(claims.asOf), claims.lang, { scope: claims.type, forLink: claims.kind === 'link', invoicingForAll: c.get('invoicingForAll') });
     const issued = (await issuedStillReadable(c, claims, organization)) ? await collectIssued(store, organization.id, range, new Date(claims.asOf), claims.lang) : [];

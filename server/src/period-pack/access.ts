@@ -1,4 +1,5 @@
 import { delegatedFirm } from '../auth/delegation.js';
+import { firmRoleOf, roleCell } from '../auth/firm-roles.js';
 import { assertClientReadable, resolveProfileAccess } from '../auth/middleware.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
@@ -33,13 +34,24 @@ export interface RecheckContext {
   now: Date;
 }
 
-export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): Promise<{ organization: Organization; shareLinkId: string | null }> {
+export interface RecheckedAccess {
+  organization: Organization;
+  shareLinkId: string | null;
+  /**
+   * MUT-1336 (MUT-305, O7): set for a firm SUBMITTER, whose expenses cell is `own`: a selection zip holds only the
+   * receipts they uploaded. `none` is a role with no access to the profile's expenses at all.
+   */
+  uploadsOnlyBy: string | null;
+  noExpenses: boolean;
+}
+
+export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): Promise<RecheckedAccess> {
   if (claims.kind === 'link') {
     if (!ctx.viewerToken) throw downloadUnavailable();
     const access = await shareLinkAccess(ctx.store, ctx.pepper, ctx.viewerToken, ctx.now).catch(() => null);
     if (!access || access.viewer.id !== claims.sub || access.organization.id !== claims.org) throw downloadUnavailable();
     if (access.range.from !== claims.from || access.range.to !== claims.to) throw downloadUnavailable();
-    return { organization: access.organization, shareLinkId: access.link.id };
+    return { organization: access.organization, shareLinkId: access.link.id, uploadsOnlyBy: null, noExpenses: false };
   }
   // Review (MUT-314): bound to the session (MUT-593: or delegated grant) that minted it: ended since, the ticket dies too.
   if (!(await minterStillLive(claims, ctx))) throw downloadUnavailable();
@@ -56,7 +68,9 @@ export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): 
       throw err;
     }
   }
-  return { organization: access.organization, shareLinkId: null };
+  const role = access.access === 'member' ? firmRoleOf(access.organization, access.membership.role) : null;
+  const cell = role ? roleCell('expenses', role) : null;
+  return { organization: access.organization, shareLinkId: null, uploadsOnlyBy: cell === 'own' ? claims.sub : null, noExpenses: cell === 'none' };
 }
 
 async function minterStillLive(claims: TicketClaims, ctx: RecheckContext): Promise<boolean> {

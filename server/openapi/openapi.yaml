@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.321.0-mut1332
+  version: 1.322.0-mut1336
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -16076,7 +16076,7 @@ components:
       properties:
         ticket:
           type: string
-          maxLength: 2048
+          maxLength: 16384
         viewerToken:
           type: string
           maxLength: 256
@@ -20538,6 +20538,86 @@ components:
         - invoice_desc
         - invoice_asc
       description: "MUT-1335: by invoice date, receipts with none last; absent = newest upload first. A cursor works only with the sort it came from. Since 1.320.0-mut1335."
+    ReceiptZipTicket:
+      type: object
+      properties:
+        ticket:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        count:
+          type: integer
+          description: Files the zip will hold.
+        skipped:
+          type: integer
+          description: Matching receipts left out because they are not scanned clean yet.
+        bytes:
+          type: integer
+      required:
+        - ticket
+        - expiresAt
+        - count
+        - skipped
+        - bytes
+    ReceiptZipTicketRequest:
+      anyOf:
+        - type: object
+          properties:
+            ids:
+              type: array
+              items:
+                type: string
+                format: uuid
+              minItems: 1
+              maxItems: 200
+              description: "MUT-1336: the receipts to zip: 1–200 ids, no repeats."
+          required:
+            - ids
+          additionalProperties: false
+        - type: object
+          properties:
+            filter:
+              type: object
+              properties:
+                filingStatus:
+                  $ref: "#/components/schemas/ReceiptFilingStatus"
+                uploadedFrom:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
+                uploadedTo:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "MUT-1335: inclusive, on the upload day (receivedOn). Since 1.320.0-mut1335."
+                from:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedFrom.
+                  deprecated: true
+                to:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: Inclusive, on the upload day (receivedOn). Deprecated alias of uploadedTo.
+                  deprecated: true
+                invoiceFrom:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
+                invoiceTo:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: "MUT-1335: inclusive, on the invoice date; receipts with no invoice date are left out. Since 1.320.0-mut1335."
+                invoice:
+                  type: string
+                  enum:
+                    - none
+                  description: "MUT-1335: only receipts with no invoice date yet. Not with invoiceFrom/invoiceTo. Since 1.320.0-mut1335."
+              additionalProperties: false
+              description: "MUT-1336: every receipt the library lists under these filters (the same fields as GET /v1/receipts, minus paging and sort)."
+          required:
+            - filter
+          additionalProperties: false
     ReceiptCounts:
       type: object
       properties:
@@ -50270,6 +50350,65 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receipts/zip-ticket:
+    post:
+      tags:
+        - Receipts
+      summary: Start a zip of chosen receipts, or of every receipt matching the library filters
+      description: "MUT-1336 (ADR-248 addendum). `{ ids }` (1–200, no repeats) or `{ filter }` (the list's filters): a 120-second ticket for POST /v1/period-downloads/stream, which streams `mtb3a-receipts-<date>-<count>.zip` (one date range in the filter: `mtb3a-receipts-<from>_<to>.zip`): `receipts/<date>-<vendor or file name>-<n>.<ext>` and index.csv last. Checked here, before any file is read: an id the profile does not have 404 NOT_FOUND (details.reason RECEIPT_NOT_FOUND); over 200 files or the period download's byte cap 422 VALIDATION_FAILED (details.reason SELECTION_TOO_LARGE, { count, bytes, maxCount, maxBytes }); nothing downloadable 422 (NOTHING_TO_DOWNLOAD). Receipts not scanned clean are left out and counted in `skipped`. Needs `expenses:read` only, as GET /v1/receipts/{id}/download does (a firm submitter has no `attachments` scope). Read-only viewers and lapsed profiles download; a firm submitter zips only their own uploads. Shares the period downloads' 30 starts an hour. Since 1.322.0-mut1336."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptZipTicketRequest"
+      responses:
+        "200":
+          description: The ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptZipTicket"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
