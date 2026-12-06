@@ -276,7 +276,7 @@ test('the privacy policy says the website, our servers, the portal and the phone
  * MUT-1213 (ADR-433): the QA web server runs with VITE_PRIVACY_HOSTING=israel (qa.config.mjs), the staged wording that the
  * live site shows only after the web release right before the cutover. Without it the page still names europe-west1.
  */
-test('the privacy policy names me-west1 (Israel), the weekly copy at AWS in Tel Aviv, and the EU receipt AI that keeps nothing', { tag: '@web.legal.privacy-data-location' }, async ({ page, step }) => {
+test('the privacy policy names me-west1 (Israel), the weekly copy at AWS in Tel Aviv, and receipt AI on Anthropic only if turned on', { tag: '@web.legal.privacy-data-location' }, async ({ page, step }) => {
   const records = (title: string) => page.locator('section', { has: page.getByRole('heading', { level: 2, name: title }) });
 
   await step('Open the privacy policy in English and read "Where your records live"', async () => {
@@ -298,7 +298,7 @@ test('the privacy policy names me-west1 (Israel), the weekly copy at AWS in Tel 
     const section = records(privacy.ar.hostedAccounts.title);
     await expect(section).toContainText('منطقة me-west1 (تل أبيب، إسرائيل)');
     await expect(section).toContainText('Amazon Web Services في منطقتها il-central-1 (تل أبيب، إسرائيل)');
-    await expect(section).toContainText('ولا تحتفظ به');
+    await expect(section).toContainText('تعالج Anthropic الإيصال أو الفاتورة الناقصة الحقول، في أي منطقة تستخدمها Anthropic');
     await expect(section).not.toContainText('europe-west1');
   });
 });
