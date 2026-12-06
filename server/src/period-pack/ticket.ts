@@ -36,6 +36,9 @@ export type TicketClaims = z.infer<typeof ClaimsSchema>;
 
 const PayloadSchema = ClaimsSchema.extend({ v: z.literal(1), exp: z.number().int(), n: z.string() });
 
+/** An HMAC-SHA256 digest as `sessionDigest` writes it. */
+const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/;
+
 const sign = (pepper: string, payload: string) => sessionDigest(pepper, `period-download:${payload}`);
 
 export function mintTicket(pepper: string, claims: TicketClaims, now: Date): { ticket: string; expiresAt: Date } {
@@ -52,6 +55,9 @@ export function verifyTicket(pepper: string, ticket: string, now: Date): Verifie
   const parts = ticket.split('.');
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
   const [payload, signature] = parts as [string, string];
+  // MUT-955: only the canonical form (64 lowercase hex). Buffer.from(…, 'hex') is lenient: it reads uppercase, drops a
+  // trailing odd character and stops at the first non-hex one, so other spellings of a valid signature would pass.
+  if (!SIGNATURE_PATTERN.test(signature)) return null;
   const expected = Buffer.from(sign(pepper, payload), 'hex');
   const given = Buffer.from(signature, 'hex');
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
