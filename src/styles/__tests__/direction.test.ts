@@ -47,6 +47,9 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/shell/YouIsland.tsx': { auto: 1 },
   'src/hosted/pages/home/HomeInOut.tsx': { auto: 1 }, // MUT-657: a category's name (D)
   'src/hosted/pages/home/OverdueGroup.tsx': { auto: 1 }, // MUT-657: a client's name (D)
+  'src/hosted/pages/check/BooksCheck.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/BooksCheckPage.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 2 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   // MUT-562: the Client books desk, the accept-invite page and a share link's page (names, emails, months, PINs)
   'src/hosted/components/EntriesTable.tsx': { auto: 2 }, // an entry's title and category (D)
   'src/hosted/components/PinBoxes.tsx': { ltr: 1 }, // a PIN's digits run left to right in both languages (B)

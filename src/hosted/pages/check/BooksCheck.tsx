@@ -1,0 +1,514 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useNavigate } from '@tanstack/react-router';
+import { useAccountDrawers } from '../../shell/AccountDrawers';
+import { useLanguage } from '../../../lib/i18n/core';
+import { Button } from '../../../components/ui/Button';
+import { ApiError, type BooksCheckLatest } from '../../api/client';
+import { trackBooksCheck } from '../../analytics/portalAnalytics';
+import { Skeleton } from '../../components/QueryView';
+import { useToast } from '../../components/Toast';
+import { AlertIcon } from '../../components/Icons';
+import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row } from '../../data/booksCheckRules';
+import {
+  isBooksCheckOff,
+  staleReasonOf,
+  useApplyFinding,
+  useBooksCheckLatest,
+  useDismissFinding,
+  useFixAll,
+  useRestoreFinding,
+  useRunBooksCheck,
+  useUndoFinding,
+  useUndoFixAll,
+  dropFromReport,
+  booksCheckKey,
+} from '../../data/booksCheckQueries';
+import { clearBatch } from '../../data/booksCheckBatch';
+import { useAttachReceipt } from '../../data/bankStatementQueries';
+import { checkReceiptFile } from '../../data/receiptFileRules';
+import { useOnline } from '../../data/useOnline';
+import { useQueryClient } from '@tanstack/react-query';
+import { formatRunTime } from './booksCheckFormat';
+import { Amount, CandidateList, Chip, ReportGroup, SideCard, Spinner, StateScene } from './BooksCheckParts';
+import { useCauseText } from './useCauseText';
+import './booksCheck.css';
+
+/**
+ * The Books check report (MUT-1062, ux.md §4, Basel's pick A). It reads the server's report and applies its fixes; it
+ * never matches anything itself. Groups in severity order with needs-you rows first, a detail pane with both sides, the
+ * cause and the fix, one tap per fix, Fix all for the sure ones, Dismiss with a list to Restore from, and Undo in the
+ * toast (6 s). No confirm dialogs. `readOnly` (a lapsed profile, an accountant) shows the last report with no actions.
+ */
+
+const LAST_OPENED_KEY = 'mtb3a.booksCheck.lastOpened';
+
+interface BooksCheckProps {
+  profileId: string;
+  readOnly: boolean;
+  /** Where to go when the server has the check off or the role has none. */
+  leaveTo: string;
+  /** An accountant on a client's books: the teaser has no See plans (the client pays). */
+  accountant?: boolean;
+}
+
+export function BooksCheck({ profileId, readOnly, leaveTo, accountant = false }: BooksCheckProps) {
+  const latest = useBooksCheckLatest(profileId);
+  const queryClient = useQueryClient();
+  const { t } = useLanguage();
+  if (latest.isError && isBooksCheckOff(latest.error)) return <Navigate to={leaveTo} replace />;
+  if (latest.isPending) return <Skeleton rows={4} />;
+  if (latest.isError) {
+    return (
+      <div className="hp-bc-error" role="alert">
+        <AlertIcon />
+        <span>{t('hosted.booksCheck.failed')}</span>
+        <Button variant="secondary" size="sm" onClick={() => void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') })}>
+          {t('hosted.booksCheck.retry')}
+        </Button>
+      </div>
+    );
+  }
+  return <Report profileId={profileId} data={latest.data} readOnly={readOnly} accountant={accountant} />;
+}
+
+function readLastOpened(profileId: string): number | null {
+  try {
+    const value = Date.parse(localStorage.getItem(`${LAST_OPENED_KEY}.${profileId}`) ?? '');
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastOpened(profileId: string, at: number) {
+  try {
+    localStorage.setItem(`${LAST_OPENED_KEY}.${profileId}`, new Date(at).toISOString());
+  } catch {
+    // A convenience only
+  }
+}
+
+function Report({ profileId, data, readOnly, accountant }: { profileId: string; data: BooksCheckLatest; readOnly: boolean; accountant: boolean }) {
+  const { t, language } = useLanguage();
+  const showToast = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const online = useOnline();
+  const cause = useCauseText();
+  const run = useRunBooksCheck(profileId);
+  const apply = useApplyFinding(profileId);
+  const dismiss = useDismissFinding(profileId);
+  const restore = useRestoreFinding(profileId);
+  const undo = useUndoFinding(profileId);
+  const fixAll = useFixAll(profileId);
+  const undoFixAll = useUndoFixAll(profileId);
+  const attach = useAttachReceipt(profileId);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const addFor = useRef<Row | null>(null);
+
+  const state = pageStateOf(data);
+  const findings = useMemo(() => data.findings ?? [], [data.findings]);
+  const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(new Set());
+  const groups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
+  const summary = summaryOf(findings);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [changedIds, setChangedIds] = useState<ReadonlySet<string>>(new Set());
+  const [chosenExpense, setChosenExpense] = useState<Record<string, string>>({});
+  const [dismissedOpen, setDismissedOpen] = useState(false);
+
+  const allRows = groups.flatMap((g) => g.rows);
+  // The detail pane shows the picked row, else the first one that needs the person, else the first.
+  const selected = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  const running = data.running || run.isPending;
+  const idle = online && !running;
+  const canAct = !readOnly && idle;
+
+  // One count per visit: the report was opened (and how long since the last time).
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    clearBatch(profileId);
+    trackBooksCheck('books_check_report_opened', { access: data.access });
+    const before = readLastOpened(profileId);
+    if (before !== null) trackBooksCheck('books_check_returned', { days_bucket: daysBucket((Date.now() - before) / 86_400_000) });
+    writeLastOpened(profileId, Date.now());
+    if (data.access === 'counts') trackBooksCheck('books_check_teaser_seen');
+  }, [data.access, profileId]);
+
+  const startCheck = () =>
+    run.mutate(undefined, {
+      onSuccess: () => {
+        trackBooksCheck('books_check_run', { trigger: 'on_demand' });
+        setChangedIds(new Set());
+      },
+    });
+
+  const undoToast = (message: string, onAction: () => void) => showToast(message, { tone: 'info', motion: 'undo', action: { label: t('hosted.booksCheck.undo'), onAction } });
+
+  const onUndoOne = (findingId: string) =>
+    undo.mutate(findingId, {
+      onSuccess: (result) => showToast(t(result.undone ? 'hosted.booksCheck.toast.undone' : 'hosted.booksCheck.changed'), { tone: 'info' }),
+      onError: () => showToast(t('hosted.booksCheck.failed')),
+    });
+
+  const onApply = (row: Row) => {
+    const expenseId = chosenExpense[row.id];
+    const picked = expenseId && expenseId !== row.finding.actionArgs.expenseId ? expenseId : undefined;
+    apply.mutate(
+      { finding: row.finding, expenseId: picked },
+      {
+        onSuccess: () => {
+          trackBooksCheck('books_check_finding_applied', { rule: ruleEvent(row.finding.rule), confidence: row.exact ? 'exact' : 'suggested' });
+          setPickedId(null);
+          undoToast(t(`hosted.booksCheck.toast.${row.finding.rule}`), () => onUndoOne(row.finding.id));
+        },
+        onError: (error) => onRefused(row, error),
+      },
+    );
+  };
+
+  /** 409 STALE: records moved → the row says so and offers Check again; already done → the row just leaves. */
+  const onRefused = (row: Row, error: unknown) => {
+    const reason = staleReasonOf(error);
+    if (reason === 'CHANGED') setChangedIds((current) => new Set(current).add(row.id));
+    else if (reason === 'NOT_OPEN') {
+      dropFromReport(queryClient, profileId, [row.id]);
+      void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+    } else if (error instanceof ApiError && error.status === 403) showToast(t('hosted.booksCheck.failed'));
+    else showToast(t('hosted.booksCheck.failed'));
+  };
+
+  const onDismiss = (row: Row) =>
+    dismiss.mutate(row.finding, {
+      onSuccess: () => {
+        trackBooksCheck('books_check_finding_dismissed', { rule: ruleEvent(row.finding.rule) });
+        setPickedId(null);
+        undoToast(t('hosted.booksCheck.toast.dismissed'), () => restore.mutate(row.finding));
+      },
+      onError: (error) => onRefused(row, error),
+    });
+
+  const onFixAll = () => {
+    if (!data.run) return;
+    fixAll.mutate(data.run.id, {
+      onSuccess: (result) => {
+        const n = result.applied.length;
+        if (n === 0) return showToast(t('hosted.booksCheck.changed'), { tone: 'info' });
+        trackBooksCheck('books_check_fix_all', { count_bucket: countBucket(n) });
+        setPickedId(null);
+        undoToast(t('hosted.booksCheck.toast.all', { n }), () =>
+          undoFixAll.mutate(result.fixAll.id, {
+            onSuccess: (undone) => {
+              trackBooksCheck('books_check_fix_all_undone');
+              const total = undone.undone.length + undone.notUndone.length;
+              showToast(undone.notUndone.length === 0 ? t('hosted.booksCheck.toast.undone') : t('hosted.booksCheck.toast.undoPart', { a: undone.undone.length, b: total, c: undone.notUndone.length }), { tone: 'info' });
+            },
+            onError: () => showToast(t('hosted.booksCheck.failed')),
+          }),
+        );
+      },
+      onError: () => showToast(t('hosted.booksCheck.failed')),
+    });
+  };
+
+  const onOpen = (row: Row) => {
+    const action = row.action;
+    if (action.type === 'review') void navigate({ to: `/p/${profileId}/expenses/receipts/${action.receiptId}` } as never);
+    else if (action.type === 'expense') void navigate({ to: `/p/${profileId}/expenses`, search: { expense: action.expenseId } } as never);
+    else if (action.type === 'addReceipt') {
+      addFor.current = row;
+      fileInput.current?.click();
+    }
+  };
+
+  const onFilePicked = (file: File | undefined) => {
+    const row = addFor.current;
+    if (!file || !row || row.action.type !== 'addReceipt') return;
+    const problem = checkReceiptFile(file);
+    if (problem) return showToast(t(`hosted.receipts.errors.${problem}`, { name: file.name }));
+    attach.mutate(
+      { expenseId: row.action.expenseId, file },
+      {
+        onSuccess: () => {
+          dropFromReport(queryClient, profileId, [row.id]);
+          // The receipt is on the expense now; a new check says what that settles.
+          run.mutate();
+          showToast(t('hosted.booksCheck.toast.R4'), { tone: 'info' });
+        },
+        onError: () => showToast(t('hosted.statements.needs.attachFailed', { name: file.name })),
+      },
+    );
+  };
+
+  const header = (
+    <div className="hp-bc-head">
+      <h2>{t('hosted.booksCheck.title')}</h2>
+      {data.run?.finishedAt && (
+        <p className="hp-bc-checked">
+          {t('hosted.booksCheck.checked', { d: formatRunTime(data.run.finishedAt, language) })}
+          {running && <Spinner />}
+        </p>
+      )}
+      {state !== 'first' && !accountant && !readOnly && (
+        <Button variant="secondary" size="sm" onClick={startCheck} disabled={!online || running} isLoading={run.isPending} keepLabelWhileLoading>
+          {t('hosted.booksCheck.again')}
+        </Button>
+      )}
+      {state !== 'first' && (accountant || readOnly) && <span />}
+    </div>
+  );
+
+  const offline = !online && (
+    <p className="hp-bc-strip hp-bc-offline" role="status">
+      {t('hosted.booksCheck.offline')}
+    </p>
+  );
+
+  const runError = run.isError && (
+    <div className="hp-bc-error" role="alert">
+      <AlertIcon />
+      <span>{t('hosted.booksCheck.failed')}</span>
+      <Button variant="secondary" size="sm" onClick={startCheck}>
+        {t('hosted.booksCheck.retry')}
+      </Button>
+    </div>
+  );
+
+  // First run: the shelf and Check now. The run swaps it for the scan.
+  if (state === 'first' || (state === 'running' && !data.run)) {
+    return (
+      <div className="hp-bc">
+        <div className="hp-bc-state" data-state={state}>
+          <StateScene kind={state === 'first' ? 'first' : 'run'} />
+          <h2>{t('hosted.booksCheck.title')}</h2>
+          {state === 'running' ? (
+            <>
+              <p className="hp-bc-running" role="status">
+                {t('hosted.booksCheck.running')}
+              </p>
+              <Skeleton rows={2} />
+            </>
+          ) : (
+            !readOnly &&
+            !accountant && (
+              <Button variant="primary" onClick={startCheck} disabled={!online} isLoading={run.isPending} keepLabelWhileLoading>
+                {t('hosted.booksCheck.now')}
+              </Button>
+            )
+          )}
+          {offline}
+          {runError}
+        </div>
+      </div>
+    );
+  }
+
+  if (state === 'counts') return <Teaser data={data} accountant={accountant} header={header} offline={offline} />;
+
+  const dismissedFindings = data.dismissed ?? [];
+  const dismissedList = dismissedFindings.length > 0 && (
+    <section className="hp-bc-dismissed" aria-labelledby="hp-bc-dismissed-title">
+      <h3 id="hp-bc-dismissed-title">
+        <button type="button" className="hp-link-button" aria-expanded={dismissedOpen} onClick={() => setDismissedOpen((open) => !open)}>
+          {t('hosted.booksCheck.dismissedH', { n: dismissedFindings.length })}
+        </button>
+      </h3>
+      {dismissedOpen && (
+        <ul className="hp-bc-rows">
+          {dismissedFindings.map((finding) => {
+            const row = rowOf(finding, data.subjects);
+            return (
+              <li key={finding.id} className="hp-bc-dismissed-row">
+                <bdi dir="auto">{row.headline?.vendor ?? t('hosted.booksCheck.noVendor')}</bdi>
+                {row.headline && <Amount side={row.headline} />}
+                <span className="hp-bc-row-cause">{cause(row.cause)}</span>
+                {canAct && (
+                  <Button variant="secondary" size="sm" onClick={() => restore.mutate(finding)} disabled={restore.isPending}>
+                    {t('hosted.booksCheck.restore')}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+
+  if (state === 'empty') {
+    return (
+      <div className="hp-bc">
+        {header}
+        {offline}
+        {runError}
+        <div className="hp-bc-state" data-state="empty">
+          <StateScene kind="empty" />
+          <h2>{t('hosted.booksCheck.nothing')}</h2>
+        </div>
+        {dismissedList}
+      </div>
+    );
+  }
+
+  return (
+    <div className="hp-bc" data-state="report">
+      {header}
+      {offline}
+      {runError}
+      <div className="hp-bc-strip" role="group" aria-label={t('hosted.booksCheck.title')}>
+        {summary.fixAll > 0 && <span className="hp-bc-chip hp-bc-chip-exact">{t('hosted.booksCheck.exactN', { n: summary.fixAll })}</span>}
+        {summary.need > 0 && <span className="hp-bc-chip hp-bc-chip-possible">{t('hosted.booksCheck.needN', { n: summary.need })}</span>}
+        {/* With no exact finding there is nothing for Fix all to do: it isn't shown (MUT-1306), only the chips that remain. */}
+        {summary.fixAll > 0 && !readOnly && !accountant && (
+          <Button variant="primary" size="sm" onClick={onFixAll} disabled={!idle} isLoading={fixAll.isPending} keepLabelWhileLoading>
+            {t('hosted.booksCheck.fixAll', { n: summary.fixAll })}
+          </Button>
+        )}
+      </div>
+      <div className="hp-bc-body">
+        <div className="hp-bc-list">
+          {groups.map((group) => (
+            <ReportGroup
+              key={group.kind}
+              group={group}
+              selectedId={selected?.id ?? null}
+              changedIds={changedIds}
+              onSelect={setPickedId}
+              onExpand={() => setExpanded((current) => new Set(current).add(group.kind))}
+            />
+          ))}
+        </div>
+        {selected && (
+          <Pane
+            key={selected.id}
+            row={selected}
+            changed={changedIds.has(selected.id)}
+            chosen={chosenExpense[selected.id] ?? selected.candidates[0]?.expenseId ?? ''}
+            onChoose={(expenseId) => setChosenExpense((current) => ({ ...current, [selected.id]: expenseId }))}
+            readOnly={readOnly}
+            canAct={canAct}
+            busy={(apply.isPending && apply.variables?.finding.id === selected.id) || (attach.isPending && selected.action.type === 'addReceipt' && attach.variables?.expenseId === selected.action.expenseId)}
+            onApply={() => onApply(selected)}
+            onOpen={() => onOpen(selected)}
+            onDismiss={() => onDismiss(selected)}
+            onCheckAgain={startCheck}
+          />
+        )}
+      </div>
+      {dismissedList}
+      <input ref={fileInput} type="file" hidden data-testid="books-check-add-receipt" accept="image/jpeg,image/png,application/pdf" onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        onFilePicked(file);
+      }} />
+    </div>
+  );
+}
+
+function Pane({
+  row,
+  changed,
+  chosen,
+  onChoose,
+  readOnly,
+  canAct,
+  busy,
+  onApply,
+  onOpen,
+  onDismiss,
+  onCheckAgain,
+}: {
+  row: Row;
+  changed: boolean;
+  chosen: string;
+  onChoose: (expenseId: string) => void;
+  readOnly: boolean;
+  canAct: boolean;
+  busy: boolean;
+  onApply: () => void;
+  onOpen: () => void;
+  onDismiss: () => void;
+  onCheckAgain: () => void;
+}) {
+  const { t } = useLanguage();
+  const cause = useCauseText();
+  const action = row.action;
+  const choosing = row.candidates.length > 1 && !row.exact;
+  // The expense side is picked in the list below, so the pair shows the receipt and the chosen expense.
+  const sides = choosing ? row.sides.filter((side) => side.of !== 'expense') : row.sides;
+  const label = action.type === 'none' ? '' : t(`hosted.booksCheck.${action.labelKey}`, 'vars' in action && action.vars ? action.vars : {});
+  const pairLike = row.finding.rule === 'R1' || row.finding.rule === 'R2' || row.finding.rule === 'R5' || row.finding.rule === 'R6';
+  return (
+    <aside className="hp-bc-pane" aria-label={t('hosted.booksCheck.title')} data-rule={row.finding.rule}>
+      <div className="hp-bc-sides">
+        {sides.map((side) => (
+          <SideCard key={`${side.of}:${side.id}`} side={side} />
+        ))}
+      </div>
+      {choosing && <CandidateList candidates={row.candidates} chosen={chosen} onChoose={onChoose} disabled={!canAct} />}
+      <p className="hp-bc-pane-meta">
+        <Chip exact={row.exact} changed={changed} />
+        <span className="hp-bc-cause">{cause(row.cause)}</span>
+      </p>
+      {!readOnly && (
+        <div className="hp-bc-actions">
+          {changed ? (
+            <Button variant="primary" onClick={onCheckAgain} disabled={!canAct}>
+              {t('hosted.booksCheck.again')}
+            </Button>
+          ) : action.type === 'apply' ? (
+            <Button variant="primary" onClick={onApply} disabled={!canAct} isLoading={busy} keepLabelWhileLoading>
+              {label}
+            </Button>
+          ) : action.type === 'none' ? null : (
+            <Button variant="primary" onClick={onOpen} disabled={!canAct} isLoading={busy} keepLabelWhileLoading>
+              {label}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onDismiss} disabled={!canAct || changed}>
+            {t(pairLike ? 'hosted.booksCheck.notMatch' : 'hosted.booksCheck.dismiss')}
+          </Button>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function Teaser({ data, accountant, header, offline }: { data: BooksCheckLatest; accountant: boolean; header: React.ReactNode; offline: React.ReactNode }) {
+  const { t } = useLanguage();
+  const drawers = useAccountDrawers();
+  const counts = data.run?.counts ? kindCountsOf(data.run.counts.byRule) : null;
+  const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
+  return (
+    <div className="hp-bc" data-state="counts">
+      {header}
+      {offline}
+      <section className="hp-bc-teaser" aria-label={t('hosted.booksCheck.title')}>
+        <p className="hp-bc-teaser-total">
+          <span className="hp-bc-chip hp-bc-chip-possible">{t('hosted.booksCheck.toFix', { n: total })}</span>
+          <span className="hp-bc-chip hp-bc-chip-paid">{t('hosted.booksCheck.paidOnly')}</span>
+        </p>
+        <ul className="hp-bc-kinds">
+          {(counts ? (Object.entries(counts) as [Kind, number][]) : []).filter(([, n]) => n > 0).map(([kind, n]) => (
+            <li key={kind}>
+              <span>{t(`hosted.booksCheck.g.${kind}`)}</span>
+              <span className="hp-bc-kind-count">{n}</span>
+            </li>
+          ))}
+        </ul>
+        {!accountant && (
+          <Button
+            variant="primary"
+            onClick={() => {
+              trackBooksCheck('books_check_upgrade_clicked');
+              drawers.openBilling();
+            }}
+          >
+            {t('hosted.booksCheck.seePlans')}
+          </Button>
+        )}
+      </section>
+    </div>
+  );
+}

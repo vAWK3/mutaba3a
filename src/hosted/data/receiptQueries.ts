@@ -8,6 +8,7 @@ import { uploadExpenseReceipt, uploadLibraryReceipt } from './receiptUpload';
 import { BILLING_KEY } from './billingQueries';
 import { useSignedFile } from './signedFile';
 import type { ReceiptStatusFilter } from './filters';
+import { batchIdFor } from './booksCheckBatch';
 
 /**
  * The receipts library in the portal (MUT-260 over MUT-255's /v1/receipts): the gallery's pages, the counts that
@@ -190,6 +191,12 @@ export interface UploadOutcome {
   error: unknown | null;
 }
 
+export interface UploadResult {
+  outcomes: UploadOutcome[];
+  /** MUT-1062: the batch id the files carried, when the drop was a batch (three or more). */
+  batchId: string | undefined;
+}
+
 /**
  * Files upload one at a time (D9), each shown as an "Uploading…" card until it lands. Resolves with each file's
  * outcome; the list and counts refresh after every success, so a receipt appears under To review as soon as it is in.
@@ -198,7 +205,8 @@ export function useUploadReceipts(profileId: string) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<PendingUpload[]>([]);
 
-  const upload = async (files: File[]): Promise<UploadOutcome[]> => {
+  const upload = async (files: File[]): Promise<UploadResult> => {
+    const batchId = batchIdFor(files.length);
     const queued = files.map((file) => ({ file, key: crypto.randomUUID() }));
     setPending((current) => [...current, ...queued.map(({ file, key }) => ({ key, name: file.name }))]);
     const outcomes: UploadOutcome[] = [];
@@ -211,7 +219,7 @@ export function useUploadReceipts(profileId: string) {
         continue;
       }
       try {
-        await uploadLibraryReceipt(profileId, file, key);
+        await uploadLibraryReceipt(profileId, file, key, batchId);
         outcomes.push({ file, error: null });
         invalidateReceipts(queryClient, profileId);
         // MUT-731: a finished scan moves Starter's meter (Home's notice and Billing read it).
@@ -227,7 +235,7 @@ export function useUploadReceipts(profileId: string) {
         setPending((current) => current.filter((p) => p.key !== key));
       }
     }
-    return outcomes;
+    return { outcomes, batchId };
   };
 
   return { upload, pending, uploading: pending.length > 0 };

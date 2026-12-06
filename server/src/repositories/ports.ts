@@ -8328,10 +8328,14 @@ export interface BooksCheckRepository {
   versionsOf(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[]): Promise<Array<{ id: string; version: number }>>;
   /** OPEN → APPLIED with its undo steps (and its Fix all); false when it was no longer OPEN. */
   markApplied(id: string, change: { at: Date; userId: string; inverse: BooksCheckUndoStep[]; fixAllId?: string | null }): Promise<boolean>;
-  /** Sets a status: OPEN → STALE or DISMISSED, APPLIED → UNDONE. False when the finding was not in `from`. */
-  setFindingStatus(id: string, from: 'OPEN' | 'APPLIED', to: 'STALE' | 'DISMISSED' | 'UNDONE'): Promise<boolean>;
+  /** Sets a status: OPEN → STALE or DISMISSED, APPLIED → UNDONE, DISMISSED → OPEN (MUT-1062). False when the finding was not in `from`. */
+  setFindingStatus(id: string, from: 'OPEN' | 'APPLIED' | 'DISMISSED', to: 'STALE' | 'DISMISSED' | 'UNDONE' | 'OPEN'): Promise<boolean>;
   /** Upsert the profile's dismissal of a subject at this fingerprint. */
   dismiss(organizationId: string, subjectKey: string, dataFingerprint: string, userId: string, at: Date): Promise<void>;
+  /** MUT-1062: drops the profile's dismissal of a subject (Restore); nothing when there is none. */
+  undismiss(organizationId: string, subjectKey: string): Promise<void>;
+  /** MUT-1062: the findings behind the profile's dismissals that still hold (same fingerprint): DISMISSED, newest run first per subject, by rule then subjectKey. */
+  dismissedFindings(organizationId: string): Promise<BooksCheckFindingRecord[]>;
   /** The undo steps an applied finding stored (null before an apply). */
   inverseOf(id: string): Promise<BooksCheckUndoStep[] | null>;
   createFixAll(input: { runId: string; organizationId: string; userId: string; at: Date; findingIds: string[] }): Promise<BooksCheckFixAllRecord>;

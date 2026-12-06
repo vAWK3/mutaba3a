@@ -13416,7 +13416,7 @@ export interface paths {
         put?: never;
         /**
          * Apply one finding’s fix (MUT-1094)
-         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. Since 1.288.0-mut1094.
+         * @description Runs the finding’s action through the existing rules (filing limit, POSTED_BY_BILL, versions); never approves. 409 BOOKS_CHECK_STALE when its records changed since the check (the finding becomes STALE; `details.reason` CHANGED) or when it is not open any more (`details.reason` NOT_OPEN, applied or dismissed already, nothing moved). MUT-1219: an optional body `{expenseId}` files a SUGGESTED R5 (FILE_ONTO) onto that one of its `candidates` instead of the top one; an id that is not a candidate, a body on another action, or another expense on an EXACT one is 422 VALIDATION_FAILED (reason NOT_A_CANDIDATE). The Idempotency-Key covers the body. Since 1.310.0-mut1219. Since 1.288.0-mut1094.
          */
         post: {
             parameters: {
@@ -13519,6 +13519,104 @@ export interface paths {
         /**
          * Dismiss a finding (MUT-1094)
          * @description Hidden from the next checks until its records change. Since 1.288.0-mut1094.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckDismissed"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books-check/findings/{findingId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a dismissal back (MUT-1062)
+         * @description The finding is listed again: at once when it belongs to the latest report, through a new check otherwise. 409 BOOKS_CHECK_STALE when it is not dismissed any more (the records changed, or it was restored). Since 1.288.0-mut1094.
          */
         post: {
             parameters: {
@@ -50318,6 +50416,8 @@ export interface components {
             running: boolean;
             /** @description Open findings, by rule; only with full access. */
             findings?: components["schemas"]["BooksCheckFinding"][];
+            /** @description MUT-1062: the findings the person dismissed whose dismissal still holds (the data is unchanged), for the Dismissed list and Restore; only with full access, their records are in `subjects` too. Since 1.312.0-mut1062. */
+            dismissed?: components["schemas"]["BooksCheckFinding"][];
             subjects?: components["schemas"]["BooksCheckSubjects"];
         };
         BooksCheckFinding: {

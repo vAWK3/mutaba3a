@@ -131,6 +131,7 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.fileAsExpenseWithPair',
   'booksCheck.setFindingStatus',
   'booksCheck.dismiss',
+  'booksCheck.undismiss',
   'booksCheck.createFixAll',
   'booksCheck.markFixAllUndone',
   'booksCheck.deleteReceipt',

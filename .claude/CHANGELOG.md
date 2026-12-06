@@ -25,6 +25,17 @@
 
 ---
 
+## 2026-12-06 — Books check on the portal: report, tab, batch banner, teaser, Home count (MUT-1062, epic MUT-1055)
+**Why:** the books-check brain (MUT-1060/1061/1094/1219) had no portal view. Layout A is Basel's pick, the copy is the signed MUT-1056 deck (ar, en, he).
+- Portal: `pages/check/` (`BooksCheck`, `BooksCheckParts`, `BooksCheckPage`, `booksCheck.css`): Spent › Books check, a tab after Receipts with the D4 icon and the count that needs the person (nothing at 0), route `/p/:id/check` (a submitter or the switch off → Receipts); groups in severity order, needs-you rows first, exact rows folded after three, a detail pane with both sides, the cause label and the fix, a candidate picker for a possible match, Dismiss or Not a match, the Dismissed list with Restore, Fix all (hidden at zero exact findings, MUT-1306), Undo in the 6 s toast (apply, dismiss, Fix all with a partial-undo line), the first run (D3), running (D5 loop, the settled still under reduced motion), empty (D2), error, offline, read-only, and the free/trial teaser (counts per kind, See plans → Billing). 409 `BOOKS_CHECK_STALE` `CHANGED` marks the row and offers Check again; `NOT_OPEN` removes it silently.
+- Accountant: `/client-books/:profileId/check`, read-only, no See plans; a link on the client book.
+- Receipts: `components/BooksCheckBatchBanner.tsx`; uploads of three or more carry one `batchId` (`data/booksCheckBatch.ts`, `uploadLibraryReceipt`), the banner replaces that batch's upload toast, polls `GET /v1/books-check/batches/{id}` while reading, and goes when opened or when the batch has nothing to say. Home's Waiting lane gains `BooksCheckGroup` (a count, never an amount).
+- Data: `data/booksCheckRules.ts` (pure grouping and wording, no matching), `data/booksCheckQueries.ts`; events `books_check_*` (surface portal) through `trackBooksCheck`.
+- Server (needed by AC2/AC3, API 1.312.0-mut1062): `GET /v1/books-check/latest` gains `dismissed` (the dismissals that still hold, with their records in `subjects`), new `POST /v1/books-check/findings/{id}/restore` (a dismissal of the latest report is OPEN again at once, an older one comes back through a new check), store `undismiss` and `dismissedFindings`, and `BOOKS_CHECK_STALE` now carries `details.reason` `CHANGED` (records moved) or `NOT_OPEN` (applied or dismissed already). Undo of a fix marks the finding UNDONE, so the portal asks for a new check after it (under 3 s) and the row returns.
+- Art: the MUT-1058 mirror commit (8e3d918c0) is carried on this branch so the scenes and the icon exist; it merges clean beside MUT-1058's own.
+- QA: `qa/features/portal/books-check.yaml` (report, changed-since, teaser, empty, role), `qa/specs/portal/books-check.spec.ts`, `qa/support/booksCheckStub.ts` (the routes in memory, wired into FakeApi).
+- Files: `src/hosted/**` as above, `server/src/books-check/apply.ts`, `server/src/routes/books-check.ts`, `server/src/repositories/{ports,memory-books-check,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/openapi/openapi.yaml`, `src/hosted/i18n/{ar,en,he}.json`.
+
 ## 2026-12-06 — Books check: sure matches without a vendor; a statement filed onto several payments is not a copy (MUT-1306, epic MUT-1055) — TESTED (books-check unit + route suites; read-only rerun on 5 real profiles, outside the repo)
 **Why:** on real books no finding was EXACT, so Fix all would do nothing: every exact-amount R5 was held back by a vendor that couldn't be compared. R1 proposed deleting a statement PDF filed on purpose onto each payment it covers.
 - `rules/r5-receipt-expense.ts`: `isExact` (ADR-432 Amendment 2): with no vendor to compare, one `exact` candidate at most 1 day apart and no filed twin is EXACT; everything else as before.
@@ -43,6 +54,7 @@
 - `POST /v1/receipts/{id}/approve`: optional `fileWith` (exactly the other documents of an open R2 with `expenseId: null`); 422 NOT_IN_PAIR, 409 BOOKS_CHECK_STALE (finding STALE), 403 PLAN_REQUIRED on counts; response `filedWith`. Undo of the finding unfiles the others and keeps the approve.
 - API 1.310.0-mut1219; OpenAPI and `src/hosted/api/schema.d.ts` regenerated.
 - Files: `server/src/books-check/{subjects,approve-pair,apply,snapshot}.ts`, `server/src/routes/{books-check,receipts}.ts`, `server/src/repositories/{ports,memory,memory-books-check,prisma,prisma-books-check}.ts`, `server/src/auth/{store-guard,firm-roles}.ts`, `server/src/schemas.ts`, `server/src/app.ts`, tests.
+
 
 ## 2026-12-04 — Order emails without an attachment: shop and kind, schema.org markup, one filing per order (MUT-1074, API 1.283.0-mut1074) — PARTIAL, TESTED
 **Why:** AliExpress, Amazon, SHEIN, ASOS, eBay and Next put the total only in the HTML body (epic MUT-1067).

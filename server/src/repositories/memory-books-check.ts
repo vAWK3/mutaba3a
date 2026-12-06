@@ -210,6 +210,24 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     this.putDismissal(organizationId, subjectKey, dataFingerprint, at, userId);
   };
 
+  undismiss: BooksCheckRepository['undismiss'] = async (organizationId, subjectKey) => {
+    this.#dismissals.delete(`${organizationId}\n${subjectKey}`);
+  };
+
+  dismissedFindings: BooksCheckRepository['dismissedFindings'] = async (organizationId) => {
+    const held = new Map<string, string>();
+    for (const d of this.#dismissals.values()) if (d.organizationId === organizationId) held.set(d.subjectKey, d.dataFingerprint);
+    const started = (runId: string) => this.#runs.get(runId)?.startedAt.getTime() ?? 0;
+    const newestFirst = [...this.#findings.values()]
+      .filter((f) => f.organizationId === organizationId && f.status === 'DISMISSED' && held.get(f.subjectKey) === f.dataFingerprint)
+      .sort((a, b) => started(b.runId) - started(a.runId));
+    const seen = new Set<string>();
+    return newestFirst
+      .filter((f) => !seen.has(f.subjectKey) && seen.add(f.subjectKey))
+      .sort(byRuleThenKey)
+      .map((f) => structuredClone(f));
+  };
+
   inverseOf: BooksCheckRepository['inverseOf'] = async (id) => structuredClone(this.#inverse.get(id) ?? null);
 
   createFixAll: BooksCheckRepository['createFixAll'] = async (input) => {
