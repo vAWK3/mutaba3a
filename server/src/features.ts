@@ -17,8 +17,11 @@ import type { LedgerStore } from './repositories/ports.js';
  *   EMAIL_RECEIPTS is on. EMAIL_RECEIPTS_ALL_PAID opens it to everyone without the grant (stage 3).
  * `invoice_inbox`: the invoice inbox (MUT-1294, ADR-448 decision 29) opens for the person, while INVOICE_INBOX is on.
  *   INVOICE_INBOX_FOR_ALL opens it to everyone without the grant. Still only on profiles the inbox's gate opens.
+ * `invoice_inbox_off` (MUT-1339, override on ADR-448 decision 29): a DENY, not a grant. While the person holds it, the
+ *   invoice inbox and its copies address stay closed to them even with INVOICE_INBOX_FOR_ALL on (and the grant). Never
+ *   named in /v1/me's features. Existing items stay stored; removing the flag opens everything again.
  */
-export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox'] as const;
+export const FEATURES = ['agent_access', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {

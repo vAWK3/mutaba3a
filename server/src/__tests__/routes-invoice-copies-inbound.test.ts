@@ -310,6 +310,17 @@ describe('the door and the flood guard (decisions 8, 9)', () => {
     expect(await s.store.invoiceCopies.recent(profileId, new Date(0), 10)).toEqual([]);
   });
 
+  it('with INVOICE_INBOX_FOR_ALL, a copy for an owner the operator switched off is refused like an unknown address; the deny lifted, it files again (MUT-1339)', async () => {
+    const s = setup();
+    const { owner, profileId, address } = await owned(s.h);
+    await s.h.store.features.grant({ userId: owner.userId, feature: 'invoice_inbox_off', grantedBy: 'test', at: s.h.now(), audit: [] });
+    expect(await read(await devInbound(s.h, eml({ files: ['tax'] }), address!))).toMatchObject({ outcome: 'inbox_closed' });
+    expect(await s.store.invoiceCopies.recent(profileId, new Date(0), 10)).toEqual([]);
+    await s.h.store.features.revoke({ userId: owner.userId, feature: 'invoice_inbox_off', at: s.h.now(), audit: [] });
+    await devInbound(s.h, eml({ files: ['tax'] }), address!);
+    expect((await items(s, profileId)).length).toBe(1);
+  });
+
   it('a co-owner who turned it on and later left: the profile owner is filed for instead', async () => {
     const s = setup();
     const { owner, profileId, address } = await owned(s.h);

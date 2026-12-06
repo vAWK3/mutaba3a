@@ -112,6 +112,8 @@ async function doorOwner(deps: InvoiceCopiesDeps, addressOwnerUserId: string | n
   }
   owner ??= profileOwnerOf(organization);
   if (!owner) return null;
+  // MUT-1339: a person the operator switched off (`invoice_inbox_off`) has no door, with the inbox for everyone too.
+  if (await hasFeature(deps.store, owner, 'invoice_inbox_off')) return null;
   if (!deps.forAll && !(await hasFeature(deps.store, owner, 'invoice_inbox'))) return null;
   return owner;
 }

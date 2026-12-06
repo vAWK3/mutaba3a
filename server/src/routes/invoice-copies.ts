@@ -6,7 +6,7 @@ import { idempotent } from '../idempotency.js';
 import { INVOICE_COPIES_CREATED, INVOICE_COPIES_REPLACED, INVOICE_COPIES_TURNED_OFF, INVOICE_COPIES_TURNED_ON, INVOICE_COPY_ADDRESS_ENTITY } from '../income-invoices/audit.js';
 import { copiesAddressOf, newCopiesLocalPart } from '../income-invoices/copies-address.js';
 import { effectiveFieldsOf } from '../income-invoices/fields.js';
-import { invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
+import { invoiceInboxDenied, invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import type { InvoiceCopyAddressRecord, InvoiceCopyRecentEmail, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, InvoiceCopiesSchema, InvoiceCopyEmailsSchema, SetInvoiceCopiesEnabledRequestSchema } from '../schemas.js';
 import { PERSON } from './security.js';
@@ -83,6 +83,10 @@ export interface InvoiceCopiesRouteOptions {
 
 export function invoiceCopiesRoutes(store: LedgerStore, options: InvoiceCopiesRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
+  // MUT-1339: the operator's deny wins over the grant and over INVOICE_INBOX_FOR_ALL.
+  const denied = invoiceInboxDenied(store);
+  app.use(INVOICE_COPIES_PATH, denied);
+  app.use(`${INVOICE_COPIES_PATH}/*`, denied);
   if (!options.forAll) {
     const grantOnly = invoiceInboxGrantOnly(store);
     app.use(INVOICE_COPIES_PATH, grantOnly);

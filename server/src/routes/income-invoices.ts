@@ -13,7 +13,7 @@ import { ifMatch } from '../if-match.js';
 import { approveDaily, approveItem, refusedResult, type ApprovalContext, type ApproveItemResult } from '../income-invoices/approve.js';
 import { INCOME_INVOICE_DISCARDED, INCOME_INVOICE_EDITED, INCOME_INVOICE_MOVED, INCOME_INVOICE_UPLOADED } from '../income-invoices/audit.js';
 import { dailyGroupOf, dailyGroupTotals, editedFieldsOf, effectiveFieldsOf, issuerOf, mergedEdits, rateUnusualOf, type EditedFields } from '../income-invoices/fields.js';
-import { invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
+import { invoiceInboxDenied, invoiceInboxGrantOnly, invoiceInboxProfileOf } from '../income-invoices/gate.js';
 import { matchedCustomersOf, type MatchedCustomer } from '../income-invoices/matched-customer.js';
 import type { InvoiceReader } from '../income-invoices/reading/job.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
@@ -225,6 +225,10 @@ export function incomeInvoiceRoutes(store: LedgerStore, options: IncomeInvoiceRo
   const app = new OpenAPIHono<AppEnv>();
   const { storage, reader } = options;
   app.use(INCOME_INVOICE_READ_JOB_PATH, oidcAuth(options.verifier));
+  // MUT-1339: the operator's deny wins over the grant and over INVOICE_INBOX_FOR_ALL.
+  const denied = invoiceInboxDenied(store);
+  app.use('/v1/income-invoices', denied);
+  app.use('/v1/income-invoices/*', denied);
   if (!options.forAll) {
     // The read job is not a person's (MUT-1297: the rule is shared with the copies address's routes).
     const grantOnly = invoiceInboxGrantOnly(store);

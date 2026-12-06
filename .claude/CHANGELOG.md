@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Invoice inbox: a per-person OFF switch that wins while INVOICE_INBOX_FOR_ALL is on (MUT-1339, epic MUT-1294, ADR-466), server + operator console
+**Why:** Basel opens the inbox to everyone at the next release and still wants to switch one person off in the operator panel.
+- New closed-set feature `invoice_inbox_off` (no migration). Held: `/v1/me` drops `invoice_inbox` and `invoice_copies`; `/v1/income-invoices*` and `/v1/invoice-copies*` answer 404 (grant or for-all); email intake refuses the denied owner's mail like an unknown address (550 at the Worker). Items stay stored; removing it restores everything.
+- Operator › account › Features gets one switch (ar/en/he).
+- Code: `features.ts`, `income-invoices/gate.ts` (`invoiceInboxDenied`), `routes/{income-invoices,invoice-copies,me}.ts`, `email/inbound/invoice-copies.ts`, `OperatorFeaturesSection` text in `i18n/{ar,en,he}.json`.
+- Tests: `routes-income-invoices.test.ts` (+4), `routes-invoice-copies.test.ts` (+1), `routes-invoice-copies-inbound.test.ts` (+1), feature-list pins. QA: `qa/features/portal/operator.yaml` `invoice-inbox-off`. No API version bump (no contract change).
+
 ## 2026-12-06 — Receipts page: date filters, invoice-date sort, list on desktop and grid below (MUT-1334, epic MUT-1331, ADR-465), portal
 **Why:** at month or VAT-period end the owner hands over "the receipts of Sep–Oct"; Basel's cut: two date chips, one sort, layout by width, nothing stored.
 - Chips **Invoice date** and **Added** (presets with their real range, custom From/To, "No date yet" on Invoice date; popover from the chip at >= 1024 px, bottom sheet below), sort by invoice date (list header on desktop, a Sort entry below), count line with Clear filters; all in the URL (`inv`, `invFrom`/`invTo`, `added`, `addedFrom`/`addedTo`, `sort`).
