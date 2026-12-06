@@ -758,3 +758,9 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 - **Review.** The sheet (`InvoiceSheet`: daily-total rows, filters, cell edits with If-Match, actions, approve checked in batches of 50) and the wide drawer (`?invoice=`). The drawer's corrections travel with the approval; the sheet's cells PATCH.
 - **Polling.** The list and an item poll every 3 s while any item is read or checked, every 10 s after 30 s, and stop after 5 minutes.
 - **MUT-647.** The Document column on Owed and Received also shows with the inbox on; a daily total's originals are all kept.
+
+## MUT-1296 — "We issue invoices in another system" (2026-12-06, ADR-455, epic MUT-1294)
+- **What it is.** A Business profile's switch (`HostedProfile.issuesInvoicesElsewhere`; `organizations.issuesInvoicesElsewhere`, CHECK Business only), set by an owner or co-owner on the invoicing setup page, on signup's business screen or in New profile; written by `PATCH`/`POST /v1/profiles` (409 `NOT_BUSINESS`; a type change away from Business clears it), audited `organization.issues_elsewhere_changed`.
+- **While on.** The server's documents due is empty (so To issue, Issue all, settle-and-issue and statement due tags go quiet, old phone builds included); Get started skips the issuing steps. The portal hides every Issue entry point through `issuesElsewhere(profile)`; Attach (MUT-647), issued history, cancel and credit notes stay; issuing through the API is not refused. Nothing stored is changed, so off restores everything.
+- **With the inbox.** Income's tabs read Invoices · N, Owed and the pill opens `/owed/invoices`; Home shows «Invoices to review · N» in To issue's place. Without the inbox nothing replaces them. The setup page is reachable with the inbox alone and then holds only the switch.
+- **Signed out.** Stored by the memory store (no snapshot bump); no on-screen change (no invoicing or inbox there).

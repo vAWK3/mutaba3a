@@ -1903,7 +1903,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `components/ClientPicker.tsx`, `ProjectPicker.tsx` (MUT-44) | `EntityTypeahead` fed by the read-only `useCustomerDirectory`/`useProjectDirectory`; no create-new branch (MUT-42 D6: existing org records only) | `ExpenseDrawer` |
 | `components/ClientBusinessDetails.tsx` (MUT-642) | The client's VAT/company number and address card; `useBusinessLookup` fills the registry name and an empty address, `useUpdateCustomer` saves (If-Match); `completeNumber()` (customerQueries) reads 9 digits | `ClientDetailPage` |
 | `pages/invoicing/InvoicingSetupPage.tsx` (MUT-646) | You › Profiles › Invoicing: the intro cards, then `Letterhead` (the numbered regions are the steps) beside the open step's form (`InvoicingSteps.tsx`); progress from `useIssuingSetup` (`data/issuingQueries.ts`) | router `/p/:id/you/invoicing` |
-| `components/InvoicingEntryRow.tsx` (MUT-646) | The way into the invoicing setup; shown only when `GET /v1/issuing/setup` answers | `YouProfiles` |
+| `components/InvoicingEntryRow.tsx` (MUT-646) | The way into the invoicing setup; shown when `GET /v1/issuing/setup` answers or (MUT-1296) the invoice inbox serves the profile; sub-line «In another system» while the profile issues elsewhere | `YouProfiles` |
 | `components/IssueDocumentDrawer.tsx` (MUT-570) | Issue a document: client, type, lines, payment, live preview totals, draft PDF; `IssueStart` prefills (receipt for a tax invoice, credit note, similar, a client) | `IssuedDocumentsPage`, `IssuedDocumentPage` |
 | `components/AttachExternalInvoiceDrawer.tsx` (MUT-647) | Attach an invoice issued elsewhere: choose or drop the file, the server reads it, confirm or correct (amount mismatch said, never blocking); an attached one opens its file or is removed | `ExternalInvoiceColumn` |
 | `components/ExternalInvoiceColumn.tsx` (MUT-647) | `useExternalInvoiceColumn`: the Document column (Attach / Issued elsewhere), the row file drop, and the drawer, where issuing is on | `ReceivablesList`, `PaymentsList` |
@@ -2878,3 +2878,12 @@ Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, e
 - `EmailSourceMark` (src/hosted/components): email icon, words on hover/focus/tap; `interactive` = button, else labelled image for use inside links. `ForwardScene` (landing): the D4/D5 art.
 
 Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, eBay, MUT-1307: Decathlon, Microsoft, Apple, Trezor, government payments): total, currency, vendor, order number. Used by `readBody` after schema.org markup. Reuse for any new shop (add a table row); do not write a second order reader.
+
+## MUT-1296 — "We issue invoices in another system" (ADR-455)
+| Where | What | Used by |
+|---|---|---|
+| `src/hosted/data/issuingQueries.ts` | `issuesElsewhere(profile)`: the one client rule (`profile?.issuesInvoicesElsewhere === true`); every Issue entry point checks it | issuedQueries, setupHint, HomeTodo, ReceivablesList, PaymentsList, DocumentsDuePage, IssuedDocuments, DocumentsPreferenceField, incomeTabs, the setup page |
+| `src/hosted/pages/invoicing/IssuesElsewhereSection.tsx` | `IssuesElsewhereSection({ profile })`: RowGroup «Invoices» + RowSwitch over `useUpdateProfile`; pending value while saving, failure line and `/v1/me` re-read, inert for non-owners; the MUT-1297 row joins this group | `InvoicingSetupPage` |
+| `src/hosted/pages/home/InvoicesToReviewGroup.tsx` | `InvoicesToReviewGroup({ profileId, count })`: Home's «Invoices to review · N» on `HomeGroup`, See all → `/owed/invoices`, no amounts | `HomeTodo` (in To issue's place) |
+| `src/hosted/data/incomeInvoiceQueries.ts` | `useInboxWhileElsewhere(profile \| null)`: the inbox state asked only while the switch is on (no extra counts call otherwise) | `HostedShell` (incomeFirst), `HomeTodo` |
+| `src/hosted/shell/destinations.ts` | `destinationPath(id, destination, { incomeFirst })`: Income → `/owed/invoices` | `HostedShell` |

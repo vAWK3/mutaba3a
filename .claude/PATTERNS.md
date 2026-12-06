@@ -3070,3 +3070,9 @@ When a record is created by the save that uses it (an invoice approval creates i
 ## Per-shop rule table for an order email (MUT-1074)
 `SHOP_RULES` in `receipts/extract/shops/index.ts`: per shop a vendor name and the regexes for its order total and order number; `readShopOrder(shop, text)` is the one matcher (every occurrence must agree, two orders read nothing). Keywords for kinds live in `email/inbound/classify.ts`. A new shop adds data, not code, and arrives with anonymised real fixtures under `email/inbound/__tests__/fixtures/shop-mail/`.
 
+
+## A new optional field on a stored record without a local snapshot bump (MUT-1296, as MUT-307's requireApproval)
+An `Organization` field the local snapshot must carry is optional in `ports.ts`, read `=== true`, and written by the memory store only when true (`createOwned`), so existing records and the persisted-shape fingerprint stay as they were and an older file reads off. Use it for a default-false flag; a field with a real default or a non-boolean still needs a migration step in `src/hosted/local/migrations/`.
+
+## A lead-in that asks only while its flag is on (MUT-1296)
+Where a shared query would add a call on a busy page (Home, the shell), wrap it in a hook that turns the query on only while the flag says it matters (`useInboxWhileElsewhere`: `useIncomeInvoiceCounts` enabled only while the profile issues elsewhere) and share the state reducer with the full hook (`inboxStateOf`), so both read the same cached answer the same way.

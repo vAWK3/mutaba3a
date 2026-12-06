@@ -195,6 +195,7 @@ Use utility language: orientation, status, action. Arabic mirrors the English an
 - **Sheet:** cells are text buttons until edited; a day of walk-ins is one total row (`--surface-2`) with its receipts under it while open; a refused row is tinted `--error-subtle` and says its reason under the action. VAT and As fold away under 1100 px, the date under 760 px; the page never scrolls sideways.
 - **Review:** each field read and not changed says «From the invoice» (muted); a new client is a `hp-chip` «New», created only with the approval. One banner at a time: refusal, duplicate (warning), bill to you (info), still reading (status).
 - **No AI wording,** no totals beyond the row's own and the day's, no explainer lines.
+- **Invoicing setup, «We issue invoices in another system» (MUT-1296):** the first group on a Business profile's invoicing setup, a `RowGroup` «Invoices» with one `RowSwitch` (inert for non-owners, a failure line under it, no explainer); the same row under Country on signup's business screen and under the type in New profile (Business only). While on, the page drops the intro and the letterhead steps, Income's tabs put Invoices · N first, and Home's «Invoices to review · N» (`HomeGroup`, no amounts) takes To issue's place.
 
 ### Reminder voice (MUT-602)
 

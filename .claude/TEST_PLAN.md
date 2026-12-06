@@ -5823,3 +5823,11 @@ ForwardScene/ForwardSection, signupDoor emailReceipts, EmailSourceMark, approval
 - `src/pages/landing/__tests__/PrivacyPolicyPage.test.tsx`: live text names europe-west1 and the 6 December date; staged text (`VITE_PRIVACY_HOSTING=israel`) names me-west1, the weekly AWS il-central-1 copy and the EU receipt AI that keeps nothing, never europe-west1, en and ar.
 - `src/content/legal/__tests__/hostingPlace.test.ts`: the live switch is `europe`; only the exact override `israel` stages the text.
 - Release-QA `web.legal.privacy-data-location`, passed on the QA web build (15/15 of `legal.spec.ts`).
+
+## MUT-1296 — "We issue invoices in another system" (2026-12-06, ADR-455)
+Plan: `.claude/designs/mut-1296-issue-elsewhere-switch-tests.md` (T, L, P ids).
+- Server: `store-contract-profiles.ts` (T4–T9, not_business; both stores), `store-memory-profiles.test.ts` (T11 snapshot round trip, a missing field reads off), `store-prisma-profiles.test.ts` (T10 the CHECK), `documents-due.test.ts` (T1, T2), `routes-documents-due.test.ts` (T22–T26, T30), `routes-settle-and-issue.test.ts` (T28), `receivables-settle-batch.test.ts` (T29), `routes-get-started.test.ts` (T31), `routes-bank-statement-confirm.test.ts` (T32), `routes-external-invoices.test.ts` (T27), `routes-profiles.test.ts` (T12, T16–T21), `routes-profile-owners.test.ts` (T13, T14), `routes-member-sync.test.ts` (T15).
+- Signed out: `src/hosted/local/__tests__/issuesElsewhere.test.ts` (L1–L4: route, local /v1/me, snapshot at the same version, records file, documents due 404).
+- Portal: `issuesElsewhereHooks.test.ts` (P3, P4), `invoicingWorthAsking.test.ts` (P1), `setupHint.test.ts` (P2), `DocumentsDue.test.tsx` (P5–P10 incl. P6 Home's Invoices to review), `IncomeInvoices.test.tsx` (P11), `shell/__tests__/destinations.test.ts` (P12), `pages/invoicing/__tests__/IssuesElsewhereSection.test.tsx` (P13–P16, P19 Arabic RTL), `SignupPath.test.tsx` (P17), `ProfileCreateDrawer.test.tsx` (P18), i18n parity.
+- Release-QA (written, `release-qa lint` clean, not recorded): `portal.invoicing.issues-elsewhere-on`, `-no-offer`, `-off`; `portal.invoices.issues-elsewhere-first-tab`; `portal-selfservice.signup-path.signup-issues-elsewhere` (live local API with this migration).
+- Not covered: the phone part (not built); `test:db` beyond `store-prisma-profiles` was run against the epic QA DB only.
