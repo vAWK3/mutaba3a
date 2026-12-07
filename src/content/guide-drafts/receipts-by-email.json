@@ -11,19 +11,15 @@
       "scene": "guide-emailin-1"
     },
     {
-      "text": { "ar": "إن كنت سترسل من بريد غير بريد حسابك، فاضغط «أضف عنوانًا» واكتب ذلك البريد، ثم اضغط «أرسِل الرابط» وافتح الرابط من صندوق ذلك البريد.", "en": "If you will send from an address other than your account email, press Add address, type it, press Send link, then open the link from that email." },
+      "text": { "ar": "أعِد توجيه إيصال من عنوان موثَّق إلى عنوان الإيصالات. وإن طلب Gmail تأكيد إعادة التوجيه فاضغط «أكِّد في Gmail».", "en": "Forward a receipt from a verified address to the Receipts address. If Gmail asks to confirm forwarding, press Confirm in Gmail." },
       "scene": "guide-emailin-2"
     },
     {
-      "text": { "ar": "أعِد توجيه إيصال من عنوان موثَّق إلى عنوان الإيصالات. وإن طلب Gmail تأكيد إعادة التوجيه فاضغط «أكِّد في Gmail».", "en": "Forward a receipt from a verified address to the Receipts address. If Gmail asks to confirm forwarding, press Confirm in Gmail." },
-      "scene": "guide-emailin-3"
-    },
-    {
       "text": { "ar": "افتح «للمراجعة»، وراجع الإيصال الذي وصل وأدرِجه.", "en": "Open To review, check the receipt that arrived and file it." },
-      "scene": "guide-emailin-4"
+      "scene": "guide-emailin-3"
     }
   ],
-  "note": { "ar": "يظهر في «الإيصالات بالبريد» آخر الرسائل ونتيجة كل منها.", "en": "Receipts by email lists your recent emails and what happened to each." },
+  "note": { "ar": "ترسل من عنوان آخر؟ اضغط «أضف عنوانًا» ثم افتح الرابط الذي نرسله إليه.", "en": "Sending from another address? Press Add address, then open the link we send to it." },
   "ifStuck": {
     "ar": "إن ظهرت «بانتظار التأكيد» فوثّق العنوان أولًا ثم أعد الإرسال من Gmail. وإن ظهرت «اكتمل حدّ هذا الشهر» فتبقى الرسالة بانتظار التاريخ المعروض. وتعني «لا إيصال فيها» أن شيئًا لم يُضَف.",
     "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. No receipt in it means nothing was added."

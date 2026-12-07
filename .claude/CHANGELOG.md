@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Draft guides: the step splits and four new drafts (MUT-672, MUT-1381, MUT-1382, MUT-1383)
+**Why:** Basel approved the one-action-per-step rule and signed the copy deck (business word «العمل»); the drafts now match the drawn art, and three more features get guides.
+- **Splits:** `scan-a-receipt` (4 steps, scene `guide-scan-4`), `record-income-and-expenses` (Save is step 4; the add-later path is the note), `receipts-by-email` (3 steps), `connect-claude` (step 4 and note), `create-your-account-on-the-phone` (business path in steps 3 and 4, personal path in the note). The rule is in `src/content/guide-drafts/README.md`.
+- **New drafts + art briefs:** `convert-between-currencies`, `see-what-you-kept`, `see-where-your-money-went`, `invoices-issued-elsewhere` (`<id>-art-brief.md` beside each); their scenes are not drawn yet.
+- **Docs:** copy deck and rollout plan say «العمل», gate A signed, rollout table has the new rows. Copy for approval is on the Review Desk (`state/review/mut-672-*`, `mut-1381-*`, `mut-1382-*`, `mut-1383-*`).
+- **Files:** `src/content/guide-drafts/*`, `.claude/designs/guides-and-help/{copy-deck-first-three,guide-rollout-plan}.md`.
+
 ## 2026-12-07 — Guide art for seven guides from Claude Design (MUT-672, MUT-677)
 **Why:** the draft guides need their scenes before they can be promoted; this is the delivery of the 2026-12-07 pack (two prompts).
 - **Art:** `assets/illustrations/source/guide-{record,owed,emailin,coowner,signup,bookscheck}-*` and `guide-scan-4`: 29 scenes, 26 with `-rtl` twins. `guide-signup-hero`, `guide-signup-1` (the mark on a phone) and `guide-owed-2` (symmetric) are direction-neutral, as delivered.

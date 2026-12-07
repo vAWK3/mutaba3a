@@ -14,8 +14,12 @@
       "scene": "guide-scan-2"
     },
     {
-      "text": { "ar": "افتح الصف وراجع الحقول التي عليها «تحقّق» أو «مطلوب»، ثم اختر فئة واضغط «أضف مصروف».", "en": "Open the row, check the fields marked Check or Needed, choose a category and press Add expense." },
+      "text": { "ar": "افتح الصف وراجع الحقول التي عليها «تحقّق» أو «مطلوب».", "en": "Open the row and check the fields marked Check or Needed." },
       "scene": "guide-scan-3"
+    },
+    {
+      "text": { "ar": "اختر فئة ثم اضغط «أضف المصروف».", "en": "Choose a category and press Add expense." },
+      "scene": "guide-scan-4"
     }
   ],
   "note": { "ar": "يقرأ «متابعة» ما يستطيع. راجع كل حقل قبل الإدراج.", "en": "MTB3A reads what it can. Check every field before you file." },
