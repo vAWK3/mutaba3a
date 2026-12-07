@@ -3,6 +3,16 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Thirteen draft guides promoted to live (MUT-672, MUT-1375..1383, MUT-680, MUT-681)
+**Why:** Basel approved the wording on the Review Desk and said publish; all art is drawn.
+- **Moved:** `src/content/guide-drafts/*.json` to `src/content/guides/` (all but `share-your-partner-link`, parked).
+- **Analytics 2.47.0:** the `guide` enum of `guide_opened` and `guide_finished` lists every portal or phone guide (15 values); `PINNED_VERSIONS` row added; copied to Flutter.
+- **Website:** `GUIDE_CLUSTERS` topics, `GuideScene.tsx` art pairs (neutral scenes use one component twice), 13 prerendered `/help/<id>` pages in ar, en, he (he noindex, as the live ones). The draft help explainer `scan-a-receipt.json` was removed: the guide has that slug.
+- **Get started:** `expense` opens `record-income-and-expenses`, `claude` opens `connect-claude` (portal); the phone adds `expense` and `scan`.
+- **Phone:** bundle now ten guides, sha `c1a73fa9...`; the registry test counts phone guides in the contract.
+- **QA:** `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages`; both pass.
+- **Files:** `src/content/guides/*`, `docs/analytics/events.json`, `src/content/help/guidePages.ts`, `src/pages/landing/help/GuideScene.tsx`, `src/hosted/data/getStarted.ts`, `qa/*`, tests.
+
 
 ## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
 **Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
