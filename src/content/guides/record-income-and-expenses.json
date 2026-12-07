@@ -14,7 +14,7 @@
       "scene": "guide-record-2"
     },
     {
-      "text": { "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى عميل.", "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client." },
+      "text": { "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.", "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client." },
       "scene": "guide-record-3"
     },
     {

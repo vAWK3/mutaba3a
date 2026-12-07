@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
+**Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
+- **Changed:** `src/hosted/i18n/ar.json` (everything outside the accountant-side prefixes), `src/lib/i18n/translations/ar/{clients,common,landing}.json` (hero, clients chapter, phone, businesses FAQ), `content/help/ar/*.md` and `src/content/help/pages/*.json`, `src/content/guides/*.json`, `server/src/support/ai/guides.generated.ts` (regenerated), statements PDF labels, period-pack columns, `statementLinkCopy.ts`, expense preset `client_entertainment` (Arabic name), a users script line; tests and QA specs that read those words. Phone: `app_ar.arb` and `app_localizations_ar.dart` (see the phone CHANGELOG).
+- **Kept as عميل:** accountant desk, client books, accountant messages, accountant invite, accountant plan, partner programme, operator provisioning, emails and pushes to accountants, Malafat's own wording.
+- **Left alone:** legal texts (privacy, partner terms), past release notes, OCR keyword lists.
+- **Lint:** `scripts/i18n/glossary-lint.mjs` `arabicVocabularyProblems` fails the portal Arabic dictionary on زبون in an accountant-side key or عميل elsewhere (`ACCOUNTANT_KEY_PREFIXES`); test in `glossary-lint.test.mjs`. The Hebrew half of the CLI already fails on main (pre-existing, not touched). Glossary page 33849346 updated.
+
 ## 2026-12-08 — A message sent at night says when push and email go (MUT-1405, epic MUT-1403)
 **Why:** an accountant's message sent after 21:00 reached nobody by push or email until 08:30 and nothing said so; the send looked stuck. Quiet hours are unchanged: the app has it at once, push and email wait for 08:30.
 - **Server:** `holdUntil` (ISO or null, from `nextSendableAt`) on the recipients check response and on every send view (`routes/accountant-messages.ts`, `schemas.ts`, OpenAPI). `claimDue` (memory and Prisma) no longer retakes a SENDING send already written (`materializedAt` set): the 10-minute `sends: 1, messages: 0` run is gone.

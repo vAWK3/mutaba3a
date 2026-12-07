@@ -6014,3 +6014,6 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 ## MUT-1405: night sends (2026-12-08)
 - Server: `routes-accountant-messages.test.ts` "a send held for the morning says so" (22:00: `holdUntil` on Check, create and detail, the client's app list at once, no stale retake at +11 min and +2.5 h, delivery at 08:30; 12:00: null); store contract "a send already written is not taken again by the stale rule" (memory and Postgres).
 - Portal: `MessagesSend.test.tsx` hold line on Check and Send, and none when null. release-qa: `portal.accountant-messages.send-night-hold`.
+
+## MUT-1433: Arabic vocabulary (2026-12-08)
+- `scripts/i18n/glossary-lint.test.mjs`: wrong word in either direction fails; the portal Arabic dictionary passes. Root suites over `src/hosted`, `src/lib`, `src/content`, `src/pages` and server suites over statements, period-pack, expenses, support, email re-run green; guides:check and help-review clean.

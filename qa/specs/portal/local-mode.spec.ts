@@ -99,7 +99,7 @@ test('A first visit chooses this device on the welcome and opens the app in Arab
 
   await step('The nav has home and the same four destinations as signed in (MUT-424, MUT-657)', async () => {
     const links = page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link');
-    await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'العملاء']);
+    await expect(links).toHaveText(['الرئيسية', 'الدخل', 'المستلَم', 'المصروف', 'الزبائن']);
   });
 
   await step('You is this device\'s: Sign in, Your data and What is MTB3A?, then Language and the terms, nothing that needs an account', async () => {
