@@ -82,10 +82,16 @@ describe('home: the Get started card (MUT-676)', () => {
     expect(within(await card()).getByText('2 / 4')).toBeInTheDocument();
   });
 
-  it('a step with no guide opens its feature: Scan goes to the receipts, Claude opens its drawer over home', async () => {
+  it('a step with no portal guide opens its feature: Scan goes to the receipts', async () => {
+    const { router, user } = portal({ [STATE]: () => ok(state(steps(['scan', false], ['claude', false]))) });
+    await user.click(within(await card()).getByRole('button', { name: 'Scan your first receipt' }));
+    await waitFor(() => expect(locationOf(router)).toContain('/expenses/receipts'));
+  });
+
+  it('Connect Claude opens its guide over home since MUT-672', async () => {
     const { router, user } = portal({ [STATE]: () => ok(state(steps(['scan', false], ['claude', false]))) });
     await user.click(within(await card()).getByRole('button', { name: 'Connect Claude' }));
-    await waitFor(() => expect(locationOf(router)).toContain('connectClaude=true'));
+    await waitFor(() => expect(locationOf(router)).toContain('guide=connect-claude'));
     expect(locationOf(router)).toContain(HOME);
   });
 
