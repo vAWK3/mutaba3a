@@ -93,3 +93,8 @@ Server: validators (ID, company, withholding, VAT file; vectors incl. leading ze
 - One owner notice per accountant save that changed something (MUT-1410).
 - Send tracks delivery through Resend's webhook (MUT-1435 AC 7). Offline: Confirm and Send disabled, never queued. Hebrew COMPANY = חברה.
 - Wireframes: https://claude.ai/artifact/6X6vj3dPYdjf6ZG6Cszu6M (A recommended). UI tickets wait for Basel's pick; the moments pass follows it.
+
+## Basel's layout pick (2026-12-08) — supersedes everything above about confirmation
+- Desk table looks like design B (identifier columns), read-only; tapping a row opens a drawer with the client's key info and one button to the client's full details, where editing lives.
+- **No approve/confirm** anywhere: no confirm route or state, chip, filter, stamp or toast. Data: `fieldChanges` on the tax identity + `identitySeenAt` on the accountant's record → per-field "Changed by the client" (MUT-1406, 1407, 1410). Owner gets one notice per accountant save that changed something.
+- Tickets rewritten accordingly; UI tickets moved to Planned with the refined wireframe.

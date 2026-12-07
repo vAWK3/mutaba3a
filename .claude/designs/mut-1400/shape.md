@@ -9,7 +9,7 @@ Accountants with client books (desk on portal, phone and iPad); business owners 
 ## Jobs
 - When a client calls or a letter arrives with a number, I want to type any number or name I have and land on that client, so I don't scroll a list of display names.
 - When I take on a client, I want them numbered my way (by entity type, next free number), so MTB3A matches my office's files.
-- When a client set themselves up, I want to see what they declared, correct it and mark it confirmed, so reminders and documents follow the real registration.
+- When a client set themselves up, I want to see what they declared and correct it, so reminders and documents follow the real registration.
 - When I open a client, I want every identifier, contact and status on one card, with one-tap copy, so I can fill a form or call them.
 - When I open a business profile, I want one question about what I'm registered as, so the app sets itself up right; and my accountant can fix it if I get it wrong.
 - When I issue a document, I want to send it to my customer's email (or phone) in one action, so I don't download and forward it.
@@ -18,14 +18,14 @@ Accountants with client books (desk on portal, phone and iPad); business owners 
 - `client_search_used {matched_field}` and `client_card_opened` on the desk: accountants use number/ID search (target: most desk sessions with 10+ clients use search).
 - `client_number_set {source: proposed|typed}`: proposed numbers are accepted most of the time.
 - `tax_identity_answered {vat_status, at: setup|prompt|settings}` and `tax_identity_later`: share of new business profiles with a status within 7 days.
-- `tax_identity_confirmed {changed: bool}`: how often accountants correct what clients picked.
+- `tax_identity_edited {by: accountant}`: how often accountants correct what clients picked.
 - `document_sent {channel: email|sms}` vs today's downloads.
 No identifiers, names or numbers in any event (ADR-090 strict guard).
 
 ## v1
 1. A profile's **tax identity**: legal name, trade name, business type (licensed dealer, exempt dealer, company, partnership, nonprofit), income-tax track (regular, small business; company implied), ח.פ. / ת.ז. (sealed), withholding file, VAT file if different. One source of truth that invoicing setup and VAT periods read (MUT-1406, ADR-474).
 2. Setup asks the business type once (portal and phone), with Later → a Books check finding and one prompt on existing profiles (MUT-1409, phone ticket).
-3. The accountant corrects and confirms; a client edit resets confirmation; both sides told (MUT-1410).
+3. The accountant edits; the owner is told what changed; an owner's change of a registration field shows the accountant "Changed by the client" on that field until they open the client (MUT-1410). No approve step (Basel, 2026-12-08).
 4. Accountant client numbers and private notes, ranges as a per-accountant setting with the meeting's ranges as default (MUT-1407).
 5. Search clients by any name or number, folding Arabic and Hebrew spelling and digits, on the desk and the Who step (MUT-1408, phone ticket).
 6. One client card on the desk (portal, phone, iPad) (MUT-1412, phone ticket).
@@ -40,7 +40,7 @@ The Arabic عميل / زبون split everywhere (MUT-1433, epic MUT-1404); busin
 ## Risks
 - **PII:** ת.ז. is sensitive: sealed at rest (TokenBox, like payroll), digest for exact search, last 4 for display in lists, full number only on the card (audited), never in logs, audit metadata or analytics.
 - **Two sources of the VAT status** (issuer details vs tax identity) drifting: ADR-474 makes tax identity the source, issuer `dealerType` a mirror written in the same transaction, and a backfill from issuer details.
-- **Reminder behaviour change:** VAT periods start following the confirmed status; a profile whose status changes gets a new default period kind only when the accountant has not chosen one (ADR-343 d6 unchanged).
+- **Reminder behaviour change:** VAT periods follow the stored status; a profile whose status changes gets a new default period kind only when the accountant has not chosen one (ADR-343 d6 unchanged).
 - **Numbering collisions** between colleagues of one office: per accountant in v1; MUT-1368 moves it to the firm.
 - **Search scale:** client-side search over the desk list (hundreds of rows) is fine; a full ת.ז. is matched server-side by digest.
 - **Phone contract drift:** Flutter models are hand-written; each phone ticket names the API version it mirrors.
