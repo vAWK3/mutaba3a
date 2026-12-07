@@ -2134,6 +2134,11 @@
           "chooseBusinesses": "اختر الأنشطة التي تبقى فعّالة",
           "failed": "تعذّر تغيير برنامج الاشتراك"
         }
+      },
+      "accountantTrial": {
+        "chip": "تجربة",
+        "headline": "{plan} مجانًا حتى {date}",
+        "from": "من {name}"
       }
     },
     "selfService": {
@@ -5130,7 +5135,41 @@
         "filed": "مقدَّم"
       },
       "viaLink": "عبر رابطك",
-      "payslipsLine": "قسائم {month}: {n} من {total}"
+      "payslipsLine": "قسائم {month}: {n} من {total}",
+      "trial": {
+        "title": "تجربة مجانية",
+        "titlePlan": "تجربة مجانية · {plan}",
+        "plan": "الباقة",
+        "days": "عدد الأيام",
+        "upTo": "حتى {max} يومًا",
+        "upToStarted": "حتى {max} يومًا · بدأت في {date}",
+        "endsOn": "تنتهي في {date}",
+        "until": "تجربة حتى {date}",
+        "endsIn": {
+          "zero": "تنتهي التجربة اليوم",
+          "one": "تنتهي التجربة بعد يوم",
+          "two": "تنتهي التجربة بعد يومين",
+          "few": "تنتهي التجربة بعد {count} أيام",
+          "many": "تنتهي التجربة بعد {count} يومًا",
+          "other": "تنتهي التجربة بعد {count} يوم"
+        },
+        "endsToday": "تنتهي التجربة اليوم",
+        "otherFree": "مجاني حتى {date}",
+        "perMonth": "{price} شهريًا",
+        "given": "تجربة {plan} مجانية حتى {date}",
+        "change": "تغيير المدة",
+        "save": "حفظ",
+        "saving": "جارٍ الحفظ…",
+        "addWithout": "إضافة بلا تجربة",
+        "errors": {
+          "off": "التجارب المجانية متوقفة الآن.",
+          "range": "من 1 إلى {max} يومًا",
+          "min": "{min} يومًا على الأقل",
+          "plan": "اختر باقة",
+          "window": "لا يمكن تغيير تجارب البرنامج التجريبي بعد {date}.",
+          "otherGrant": "فترة مجانية أخرى تغطي هذا العميل."
+        }
+      }
     },
     "accountantChannel": {
       "code": {
