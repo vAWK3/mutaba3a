@@ -1,5 +1,5 @@
 {
-  "version": "2.45.0",
+  "version": "2.46.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -574,15 +574,15 @@
       }
     },
     "guide_opened": {
-      "emitters": ["portal"],
-      "description": "MUT-674: a guide was opened in its drawer (a button on the feature's screen, or its link). Once per opening; a re-render is not an opening.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-674: a guide was opened in its drawer (a button on the feature's screen, or its link). MUT-677: on the phone, its sheet (the feature's guide button, a Get started row or a tip). Once per opening; a re-render is not an opening.",
       "properties": {
         "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal guide, added with the guide's file." }
       }
     },
     "guide_finished": {
-      "emitters": ["portal"],
-      "description": "MUT-674: the person pressed Done at the foot of a guide. Closing it with the cross, Escape or the overlay counts nothing.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-674: the person pressed Done at the foot of a guide. Closing it with the cross, Escape or the overlay counts nothing. MUT-677: on the phone, Done on the sheet's last step; the cross, a drag down or Back counts nothing.",
       "properties": {
         "guide": { "type": "enum", "values": ["tax_authority", "issue_first_invoice", "accountant_access"], "description": "Which guide: its id (the file name in src/content/guides/ without .json) with dashes as underscores. One value per portal guide, added with the guide's file." }
       }
