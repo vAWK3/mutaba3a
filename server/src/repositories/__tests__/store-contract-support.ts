@@ -128,8 +128,8 @@ export function describeSupportStoreContract(name: string, makeStore: () => Prom
     it('settings: defaults until saved; a save round-trips', async () => {
       const store = await makeStore();
       const before = await store.support.settings();
-      const strip = ({ timezone, workingDays, startMinute, endMinute, holidays, replyName, retentionMonths, hourlyCostMinor }: SupportSettingsRecord): SupportSettingsInput => ({ timezone, workingDays, startMinute, endMinute, holidays, replyName, retentionMonths, hourlyCostMinor });
-      const save = strip({ ...defaultSupportSettings(), workingDays: [0, 1, 2, 3, 4], holidays: ['2026-12-25'], replyName: 'full_name', retentionMonths: 12, hourlyCostMinor: 7000 });
+      const strip = ({ timezone, workingDays, startMinute, endMinute, holidays, replyName, retentionMonths, screenshotRetentionMonths, hourlyCostMinor }: SupportSettingsRecord): SupportSettingsInput => ({ timezone, workingDays, startMinute, endMinute, holidays, replyName, retentionMonths, screenshotRetentionMonths, hourlyCostMinor });
+      const save = strip({ ...defaultSupportSettings(), workingDays: [0, 1, 2, 3, 4], holidays: ['2026-12-25'], replyName: 'full_name', retentionMonths: 12, screenshotRetentionMonths: 6, hourlyCostMinor: 7000 });
       try {
         const saved = await store.support.saveSettings(save, at(20));
         expect(saved).toEqual({ ...save, updatedAt: at(20) });

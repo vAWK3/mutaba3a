@@ -66,7 +66,7 @@ describe('Support desk: a person’s threads (MUT-1240 AC 2, 4, 5, 6)', () => {
     expect(res.status).toBe(201);
     const thread = await read(res);
     expect(thread).toMatchObject({ category: 'how_to', status: 'open', replyBy: '2026-10-28T09:00:00.000Z', firstReplyAt: null, unread: false });
-    expect(thread.messages).toEqual([expect.objectContaining({ from: 'you', body: 'How do I add an expense?', staffName: null })]);
+    expect(thread.messages).toEqual([expect.objectContaining({ from: 'you', body: 'How do I add an expense?', staffName: null, fromTeam: false })]);
     expect(thread).not.toHaveProperty('priority');
     const p1 = await read(await ask(h, p.token, { category: 'money', body: 'A total looks wrong' }));
     expect(p1.replyBy).toBe('2026-10-27T13:00:00.000Z');
@@ -219,7 +219,8 @@ describe('Support desk: the operator’s desk (MUT-1240 AC 7, 10)', () => {
     expect(replied).toMatchObject({ status: 'waiting_on_person', firstReplyAt: '2026-10-27T09:30:00.000Z' });
     mine = await read(await get(h, `/v1/support/threads/${id}`, p.token));
     expect(mine.messages.map((m: Loose) => m.from)).toEqual(['you', 'staff']);
-    expect(mine.messages[1].staffName).toBe('Basel');
+    expect(mine.messages[1]).toMatchObject({ staffName: null, fromTeam: true }); // the team, never the staff member
+    expect(JSON.stringify(mine)).not.toContain('Basel');
     expect(mine.unread).toBe(true);
     expect(JSON.stringify(mine)).not.toContain('Check their plan first');
     expect((await post(h, `/v1/support/threads/${id}/seen`, p.token)).status).toBe(204);
@@ -270,7 +271,7 @@ describe('Support desk: the operator’s desk (MUT-1240 AC 7, 10)', () => {
     const p = await signedIn(h);
     const op = await operator(h);
     const defaults = await read(await get(h, '/v1/operator/support/settings', op.token));
-    expect(defaults).toEqual({ timezone: 'Asia/Jerusalem', workingDays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1020, holidays: [], replyName: 'first_name', retentionMonths: 24, hourlyCostMinor: 6000, updatedAt: null });
+    expect(defaults).toEqual({ timezone: 'Asia/Jerusalem', workingDays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1020, holidays: [], replyName: 'team', retentionMonths: 24, screenshotRetentionMonths: 12, hourlyCostMinor: 6000, updatedAt: null });
     const put = (body: Loose) => h.app.request('/v1/operator/support/settings', json(body, withSession(op.token), 'PUT'));
     expect((await put({ ...defaults, updatedAt: undefined, workingDays: [] })).status).toBe(422);
     expect((await put({ ...defaults, updatedAt: undefined, endMinute: 500 })).status).toBe(422);
@@ -280,11 +281,30 @@ describe('Support desk: the operator’s desk (MUT-1240 AC 7, 10)', () => {
     expect(replyBy).toBe('2026-10-28T11:00:00.000Z'); // today is a holiday: Wednesday 09:00 + 4 h
   });
 
-  it('the name on my replies: support name, else the first name, or the full name by setting', async () => {
+  it('the name on replies: the team by default (people see no staff name); a support name or first name by setting', async () => {
     const h = harness(ON);
     const op = await operator(h);
-    expect(await read(await get(h, '/v1/operator/support/name', op.token))).toEqual({ supportName: null, shownAs: 'Basel' });
-    expect(await read(await h.app.request('/v1/operator/support/name', json({ supportName: 'Rami' }, withSession(op.token), 'PUT')))).toEqual({ supportName: 'Rami', shownAs: 'Rami' });
+    expect(await read(await get(h, '/v1/operator/support/name', op.token))).toEqual({ supportName: null, shownAs: null });
+    expect(await read(await h.app.request('/v1/operator/support/name', json({ supportName: 'Rami' }, withSession(op.token), 'PUT')))).toEqual({ supportName: 'Rami', shownAs: null });
+    const defaults = await read(await get(h, '/v1/operator/support/settings', op.token));
+    const put = (body: Loose) => h.app.request('/v1/operator/support/settings', json(body, withSession(op.token), 'PUT'));
+    expect((await put({ ...defaults, updatedAt: undefined, replyName: 'first_name' })).status).toBe(200);
+    expect(await read(await get(h, '/v1/operator/support/name', op.token))).toEqual({ supportName: 'Rami', shownAs: 'Rami' });
+    const p = await signedIn(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    await staff(h, op.token, id, { kind: 'reply', body: 'Like this.' });
+    expect((await read(await get(h, `/v1/support/threads/${id}`, p.token))).messages[1]).toMatchObject({ staffName: 'Rami', fromTeam: false });
+    expect((await put({ ...defaults, updatedAt: undefined, replyName: 'nickname' })).status).toBe(422);
+  });
+
+  it('the console still shows which staff member replied under the team name', async () => {
+    const h = harness(ON);
+    const p = await signedIn(h);
+    const op = await operator(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'How?' }));
+    await staff(h, op.token, id, { kind: 'reply', body: 'Like this.' });
+    const detail = await read(await get(h, `/v1/operator/support/threads/${id}`, op.token));
+    expect(detail.messages[1]).toMatchObject({ authorKind: 'staff', authorName: 'Basel' });
   });
 });
 

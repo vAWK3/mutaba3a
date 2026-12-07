@@ -102,6 +102,7 @@ CREATE TABLE "support_settings" (
     "holidays" TEXT[],
     "replyName" VARCHAR(16) NOT NULL,
     "retentionMonths" INTEGER NOT NULL,
+    "screenshotRetentionMonths" INTEGER NOT NULL DEFAULT 12,
     "hourlyCostMinor" INTEGER NOT NULL,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

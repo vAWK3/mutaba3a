@@ -2,6 +2,7 @@ import { z } from '@hono/zod-openapi';
 import { SUPPORT_BODY_MAX } from '../support/service.js';
 import { SUPPORT_CATEGORIES, SUPPORT_PRIORITIES } from '../support/priority.js';
 import { SUPPORT_CHANNELS, SUPPORT_OUTCOMES, SUPPORT_STATUSES } from '../support/records.js';
+import { SUPPORT_REPLY_NAMES } from '../support/settings.js';
 
 /** MUT-1240 (epic MUT-1238, ADR-470): the support desk's request and response shapes. */
 const Category = z.enum(SUPPORT_CATEGORIES).openapi('SupportCategory');
@@ -53,7 +54,8 @@ export const SupportMessageRequestSchema = z.object({ body: SupportBodySchema })
 const PersonMessage = z.object({
   id: z.string().uuid(),
   from: z.enum(['you', 'staff', 'system']),
-  staffName: z.string().nullable(),
+  staffName: z.string().nullable().openapi({ description: 'The staff member’s name; null under the team reply name (the default).' }),
+  fromTeam: z.boolean().openapi({ description: 'A staff message to show with the client’s own team label («دعم MTB3A», "MTB3A support", «התמיכה של MTB3A»); no staff name is sent.' }),
   body: z.string(),
   createdAt: Iso,
 });
@@ -142,8 +144,9 @@ export const SupportSettingsSchema = z
     startMinute: minuteOfDay,
     endMinute: minuteOfDay,
     holidays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(366),
-    replyName: z.enum(['first_name', 'full_name']),
-    retentionMonths: z.number().int().min(1).max(120),
+    replyName: z.enum(SUPPORT_REPLY_NAMES).openapi({ description: '`team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s.' }),
+    retentionMonths: z.number().int().min(1).max(120).openapi({ description: 'Threads are kept this many months after their last message (default 24).' }),
+    screenshotRetentionMonths: z.number().int().min(1).max(120).openapi({ description: 'Screenshots on a thread are kept this many months (default 12).' }),
     hourlyCostMinor: z.number().int().min(0).max(10_000_000),
     updatedAt: Iso.nullable(),
   })
@@ -156,7 +159,9 @@ export const SupportSettingsRequestSchema = SupportSettingsSchema.omit({ updated
   .openapi('SupportSettingsRequest');
 
 export const SupportNameRequestSchema = z.object({ supportName: z.string().trim().max(80).nullable() }).openapi('SupportNameRequest');
-export const SupportNameSchema = z.object({ supportName: z.string().nullable(), shownAs: z.string() }).openapi('SupportName');
+export const SupportNameSchema = z
+  .object({ supportName: z.string().nullable(), shownAs: z.string().nullable().openapi({ description: 'What people see on my replies; null under the team reply name (they see the team).' }) })
+  .openapi('SupportName');
 
 function isTimeZone(zone: string): boolean {
   try {

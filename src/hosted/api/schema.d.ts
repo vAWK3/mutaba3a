@@ -59693,7 +59693,10 @@ export interface components {
                 id: string;
                 /** @enum {string} */
                 from: "you" | "staff" | "system";
+                /** @description The staff member’s name; null under the team reply name (the default). */
                 staffName: string | null;
+                /** @description A staff message to show with the client’s own team label («دعم MTB3A», "MTB3A support", «התמיכה של MTB3A»); no staff name is sent. */
+                fromTeam: boolean;
                 body: string;
                 /** Format: date-time */
                 createdAt: string;
@@ -59924,9 +59927,15 @@ export interface components {
             startMinute: number;
             endMinute: number;
             holidays: string[];
-            /** @enum {string} */
-            replyName: "first_name" | "full_name";
+            /**
+             * @description `team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s.
+             * @enum {string}
+             */
+            replyName: "team" | "first_name" | "full_name";
+            /** @description Threads are kept this many months after their last message (default 24). */
             retentionMonths: number;
+            /** @description Screenshots on a thread are kept this many months (default 12). */
+            screenshotRetentionMonths: number;
             hourlyCostMinor: number;
             /** Format: date-time */
             updatedAt: string | null;
@@ -59938,14 +59947,21 @@ export interface components {
             startMinute: number;
             endMinute: number;
             holidays: string[];
-            /** @enum {string} */
-            replyName: "first_name" | "full_name";
+            /**
+             * @description `team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s.
+             * @enum {string}
+             */
+            replyName: "team" | "first_name" | "full_name";
+            /** @description Threads are kept this many months after their last message (default 24). */
             retentionMonths: number;
+            /** @description Screenshots on a thread are kept this many months (default 12). */
+            screenshotRetentionMonths: number;
             hourlyCostMinor: number;
         };
         SupportName: {
             supportName: string | null;
-            shownAs: string;
+            /** @description What people see on my replies; null under the team reply name (they see the team). */
+            shownAs: string | null;
         };
         SupportNameRequest: {
             supportName: string | null;

@@ -365,7 +365,7 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
   async function nameView(c: Context<AppEnv>) {
     const [names, settings] = await Promise.all([store.support.staffNames([operatorId(c)]), store.support.settings()]);
     const own = names[0] ?? { userId: operatorId(c), supportName: null, displayName: c.get('identity').user.displayName, email: c.get('identity').user.email };
-    return { supportName: own.supportName, shownAs: staffNameOf(own, settings.replyName) };
+    return { supportName: own.supportName, shownAs: settings.replyName === 'team' ? null : staffNameOf(own, settings.replyName) };
   }
 
   app.openapi(

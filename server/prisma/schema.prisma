@@ -4722,6 +4722,8 @@ model SupportSettings {
   holidays        String[]
   replyName       String   @db.VarChar(16)
   retentionMonths Int
+  /// MUT-1240 (Basel 2026-12-07): screenshots are kept 12 months; threads `retentionMonths` (24).
+  screenshotRetentionMonths Int @default(12)
   hourlyCostMinor Int
   updatedAt       DateTime
 

@@ -27019,6 +27019,10 @@ components:
               staffName:
                 type: string
                 nullable: true
+                description: The staff member’s name; null under the team reply name (the default).
+              fromTeam:
+                type: boolean
+                description: A staff message to show with the client’s own team label («دعم MTB3A», "MTB3A support", «התמיכה של MTB3A»); no staff name is sent.
               body:
                 type: string
               createdAt:
@@ -27028,6 +27032,7 @@ components:
               - id
               - from
               - staffName
+              - fromTeam
               - body
               - createdAt
       required:
@@ -27614,12 +27619,20 @@ components:
         replyName:
           type: string
           enum:
+            - team
             - first_name
             - full_name
+          description: "`team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s."
         retentionMonths:
           type: integer
           minimum: 1
           maximum: 120
+          description: Threads are kept this many months after their last message (default 24).
+        screenshotRetentionMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Screenshots on a thread are kept this many months (default 12).
         hourlyCostMinor:
           type: integer
           minimum: 0
@@ -27636,6 +27649,7 @@ components:
         - holidays
         - replyName
         - retentionMonths
+        - screenshotRetentionMonths
         - hourlyCostMinor
         - updatedAt
     SupportSettingsRequest:
@@ -27669,12 +27683,20 @@ components:
         replyName:
           type: string
           enum:
+            - team
             - first_name
             - full_name
+          description: "`team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s."
         retentionMonths:
           type: integer
           minimum: 1
           maximum: 120
+          description: Threads are kept this many months after their last message (default 24).
+        screenshotRetentionMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Screenshots on a thread are kept this many months (default 12).
         hourlyCostMinor:
           type: integer
           minimum: 0
@@ -27687,6 +27709,7 @@ components:
         - holidays
         - replyName
         - retentionMonths
+        - screenshotRetentionMonths
         - hourlyCostMinor
     SupportName:
       type: object
@@ -27696,6 +27719,8 @@ components:
           nullable: true
         shownAs:
           type: string
+          nullable: true
+          description: What people see on my replies; null under the team reply name (they see the team).
       required:
         - supportName
         - shownAs

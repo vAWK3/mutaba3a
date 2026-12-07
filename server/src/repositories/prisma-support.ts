@@ -57,6 +57,7 @@ const toSettings = (row: SupportSettings): SupportSettingsRecord => ({
   holidays: [...row.holidays],
   replyName: row.replyName as SupportReplyName,
   retentionMonths: row.retentionMonths,
+  screenshotRetentionMonths: row.screenshotRetentionMonths,
   hourlyCostMinor: row.hourlyCostMinor,
   updatedAt: row.updatedAt,
 });

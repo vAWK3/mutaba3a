@@ -45,14 +45,20 @@ export function personListItem(thread: SupportThreadRecord, messages: readonly S
   return { ...personSummary(thread, lastStaffReply(visible)), preview: (visible.at(-1)?.body ?? '').slice(0, PREVIEW_LENGTH) };
 }
 
-export function personThreadView(thread: SupportThreadRecord, messages: readonly SupportMessageRecord[], staffNames: Map<string, string>) {
+/**
+ * Under `replyName: 'team'` (the default) a staff message carries `staffName: null` and `fromTeam: true`, and the client
+ * shows its own localised team label («دعم MTB3A», "MTB3A support", «התמיכה של MTB3A»); no staff member's name leaves.
+ */
+export function personThreadView(thread: SupportThreadRecord, messages: readonly SupportMessageRecord[], staffNames: Map<string, string>, replyName: SupportSettingsRecord['replyName']) {
+  const team = replyName === 'team';
   const visible = messages.filter((m) => m.kind !== 'note');
   return {
     ...personSummary(thread, lastStaffReply(visible)),
     messages: visible.map((m) => ({
       id: m.id,
       from: m.authorKind === 'person' ? ('you' as const) : m.authorKind,
-      staffName: m.authorKind === 'staff' && m.authorUserId ? (staffNames.get(m.authorUserId) ?? null) : null,
+      staffName: m.authorKind === 'staff' && m.authorUserId && !team ? (staffNames.get(m.authorUserId) ?? null) : null,
+      fromTeam: m.authorKind === 'staff' && team,
       body: m.body,
       createdAt: m.createdAt.toISOString(),
     })),

@@ -18,6 +18,7 @@
 - **Rules:** `server/src/support/` (clock, context pack, priority, settings, service, views). Step-up exemption by prefix `/v1/operator/support/` (`auth/operator-gate.ts`).
 - **Config:** `SUPPORT_DESK_ENABLED` (off); Terraform `support_desk`. `/v1/me` names `support` in features while on.
 - **Tests:** `server/src/__tests__/support.test.ts`, `support/__tests__/{clock,context-pack,step-up-prefix}.test.ts`, store contract `store-contract-support.ts` (memory + test:db), `migration-mut1240.test.ts`, route-security, store-guard, purge catalogue; root `createLocalApp.test.ts` (local mode has no support route).
+- **Basel's answers (2026-12-07):** replies come from the team: `replyName` default `team`; the person's messages carry `staffName: null` and `fromTeam: true` (clients show «دعم MTB3A» / "MTB3A support" / «התמיכה של MTB3A»), the console keeps the staff member. Settings gain `screenshotRetentionMonths` (12; threads 24). Hours unchanged (Mon-Fri 09:00-17:00 Jerusalem).
 - **Docs:** ADR-470; `docs/operations/before-release.md`.
 
 ## 2026-12-07 — The end of an accountant's after-pilot trial: mail and push (MUT-1355, epic MUT-1351, ADR-469), server

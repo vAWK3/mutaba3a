@@ -4,11 +4,14 @@
  * is a constant anywhere else:
  *
  *   - working hours: Monday to Friday, 09:00 to 17:00, Asia/Jerusalem (plan's recommended answer, pending Basel);
- *   - the name on a reply: the operator's first name unless their support name is set (`replyName`);
+ *   - the name on a reply: `team` (Basel, 2026-12-07): the person sees the team («دعم MTB3A», "MTB3A support",
+ *     «התמיכה של MTB3A») on every staff reply, never a staff member; `first_name` / `full_name` stay possible;
+ *   - screenshots are kept 12 months (`screenshotRetentionMonths`; threads 24), everything goes at once on account closure;
  *   - retention: 24 months after the thread's last message (the sweep, MUT-1374, purges);
  *   - the hourly cost for the support numbers (MUT-1246): ₪60 = 6000 agorot.
  */
-export type SupportReplyName = 'first_name' | 'full_name';
+export const SUPPORT_REPLY_NAMES = ['team', 'first_name', 'full_name'] as const;
+export type SupportReplyName = (typeof SUPPORT_REPLY_NAMES)[number];
 
 export interface SupportSettingsRecord {
   timezone: string;
@@ -21,6 +24,8 @@ export interface SupportSettingsRecord {
   holidays: string[];
   replyName: SupportReplyName;
   retentionMonths: number;
+  /** Months a screenshot on a thread is kept (Basel 2026-12-07: 12); the thread itself keeps `retentionMonths`. */
+  screenshotRetentionMonths: number;
   hourlyCostMinor: number;
   updatedAt: Date | null;
 }
@@ -31,8 +36,9 @@ export const DEFAULT_SUPPORT_SETTINGS: Readonly<SupportSettingsRecord> = Object.
   startMinute: 9 * 60,
   endMinute: 17 * 60,
   holidays: [],
-  replyName: 'first_name',
+  replyName: 'team',
   retentionMonths: 24,
+  screenshotRetentionMonths: 12,
   hourlyCostMinor: 6000,
   updatedAt: null,
 });
@@ -41,7 +47,10 @@ export function defaultSupportSettings(): SupportSettingsRecord {
   return { ...DEFAULT_SUPPORT_SETTINGS, workingDays: [...DEFAULT_SUPPORT_SETTINGS.workingDays], holidays: [...DEFAULT_SUPPORT_SETTINGS.holidays] };
 }
 
-/** The name a person sees on a staff reply (plan D2): the support name when set, else the first or full display name. */
+/**
+ * A staff member's own name (plan D2): the support name when set, else the first or full display name. Under `team` the
+ * person never sees it (views.ts sends `fromTeam`); the operators' console still shows who replied, by first name.
+ */
 export function staffNameOf(user: { supportName: string | null; displayName: string; email: string }, style: SupportReplyName): string {
   const own = user.supportName?.trim();
   if (own) return own;

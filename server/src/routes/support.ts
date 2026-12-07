@@ -112,8 +112,8 @@ export function supportRoutes(options: SupportRouteOptions): OpenAPIHono<AppEnv>
 
   async function personView(thread: SupportThreadRecord) {
     const [messages, settings] = await Promise.all([store.support.messages(thread.id, { includeNotes: false }), store.support.settings()]);
-    const names = namesById(await store.support.staffNames(staffIdsOf(messages)), settings);
-    return personThreadView(thread, messages, names);
+    const names = settings.replyName === 'team' ? new Map<string, string>() : namesById(await store.support.staffNames(staffIdsOf(messages)), settings);
+    return personThreadView(thread, messages, names, settings.replyName);
   }
 
   app.openapi(
