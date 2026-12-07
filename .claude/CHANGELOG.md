@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — A business profile's tax identity (MUT-1406, epic MUT-1400, ADR-474), server, dark
+**Why:** accountants identify clients by registration numbers (ח.פ., ת.ז., תיק ניכויים) and need one place for the business type that issuing and VAT periods follow.
+- **API 1.327.0-mut1406:** `GET/PUT /v1/profiles/{id}/tax-identity` (owners and co-owners; If-Match; absent keeps, null clears; 422 `TAX_ID_INVALID | ID_NUMBER_INVALID | WITHHOLDING_FILE_INVALID | FIELD_NOT_FOR_TYPE | ISSUER_FIELD_REQUIRED`; warning `WITHHOLDING_FILE_UNUSUAL`), `GET …/id-number` (audited `tax_identity.id_revealed`), `POST …/later`, `POST …/seen`; job `POST /jobs/v1/tax-identity/backfill-ids`; `/v1/me` `profiles[].taxIdentityState` and feature `client_identity`; `POST /v1/profiles` `taxIdentity.businessType`.
+- **Store:** migration `20261208100000_mut1406_tax_identity` (enums `BusinessType`, `IncomeTaxTrack`, table `profile_tax_identities`, backfill from issuer details); `taxIdentities` repository (memory and Postgres); `putIssuer` syncs the identity in the same transaction and the identity write mirrors onto the issuer details; VAT periods read the identity's type first; purge catalogue; store guard.
+- **Shared:** `server/src/pii/sealed-id.ts` (payroll's sealing, parsing and digest moved here; payroll unchanged byte for byte); `jurisdictions/il/withholding-file.ts`; pack `dealer.vatTypeOf` (a partnership as licensed).
+- **Config:** `CLIENT_IDENTITY` (off), `PROFILE_PII_KEY`; Terraform `client_identity`, `client_identity.tf` (the key secret). Ops: `docs/operations/before-release.md` (run the backfill job once after turning it on).
+- **Tests:** `pii/__tests__/sealed-id.test.ts`, `tax-identity/__tests__/plan-write.test.ts`, `__tests__/routes-tax-identity.test.ts`, store contract `store-contract-tax-identities.ts` (memory and Postgres, with the migration backfill), store guard, boundary allowlist.
+
 ## 2026-12-08 — Partner program: Basel's answers recorded, partner terms 2026-12-08 follow them (MUT-585, epic MUT-579), docs and wording, dark
 **Why:** Basel decided questions 1 and 2 himself (no adviser's written advice); question 3 (which entity pays) stays open.
 - **Docs:** `docs/commercial/partner-program.md` (answers, question 3 open), `docs/legal/drafts/privacy-partner-attribution.md` (one new sentence per language), `docs/operations/before-release.md`.

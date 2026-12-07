@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { PrismaLedgerStore } from '../prisma.js';
 import { describeLedgerStoreTaxIdentityContract } from './store-contract-tax-identities.js';
@@ -33,7 +34,7 @@ if (!url) {
       }
       const personal = (await store.organizations.list()).find((o) => o.personalOwnerUserId === user.id)!;
       await store.issuing.putIssuer(personal.id, { legalName: 'Me', vatId: '123456782', dealerType: 'EXEMPT', vatIdScheme: 'IL_TAX_ID', country: 'IL', address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, defaultDocumentsPreference: 'ON_PAYMENT' }, null, at);
-      const prisma = (store as unknown as { prisma: import('@prisma/client').PrismaClient }).prisma;
+      const prisma = (store as unknown as { prisma: PrismaClient }).prisma;
       await prisma.profileTaxIdentity.deleteMany({ where: { organizationId: { in: [...ids, personal.id] } } });
       await prisma.$executeRawUnsafe(backfill);
       await prisma.$executeRawUnsafe(backfill); // idempotent (ON CONFLICT DO NOTHING)

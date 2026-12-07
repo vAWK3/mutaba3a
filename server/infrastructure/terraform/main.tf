@@ -682,6 +682,17 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-1406: seals business profiles' ID numbers; required on production while CLIENT_IDENTITY is on (config.ts), generated in client_identity.tf.
+        env {
+          name = "PROFILE_PII_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.profile_pii_key.secret_id
+              version = "latest"
+            }
+          }
+        }
+
         # MUT-434: OAuth for MCP agents stays off (503) until oauth_enabled; the key always holds a version.
         dynamic "env" {
           for_each = var.oauth_enabled ? toset(["OAUTH_DERIVE_KEY"]) : toset([])
@@ -950,6 +961,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-992 (ADR-395): payroll (employees and their documents); off = every payroll route answers 404.
         dynamic "env" {
           for_each = var.payroll ? { PAYROLL = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1406 (ADR-474): a business profile's tax identity; off = its routes answer 404 and /v1/me says nothing of it.
+        dynamic "env" {
+          for_each = var.client_identity ? { CLIENT_IDENTITY = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1378,6 +1397,8 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_two_factor_seal_key,
     google_secret_manager_secret_version.payroll_pii_key,
     google_secret_manager_secret_iam_member.api_reads_payroll_pii_key,
+    google_secret_manager_secret_version.profile_pii_key,
+    google_secret_manager_secret_iam_member.api_reads_profile_pii_key,
     google_secret_manager_secret_version.inbound_hmac_secret,
     google_secret_manager_secret_iam_member.api_reads_inbound_hmac_secret,
     google_secret_manager_secret_version.moments_holdout_salt,

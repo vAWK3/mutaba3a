@@ -439,6 +439,9 @@ describe('STORE_ACCESS', () => {
       'support.saveSettings',
       'support.savedReplies',
       'support.setSupportName',
+      // MUT-1406: the one-off ID backfill is a job on the store beneath the guard.
+      'taxIdentities.listIdBackfill',
+      'taxIdentities.setBackfilledId',
       // MUT-1151: the operator's list of issuers still without two-step sign-in.
       'twoFactor.issuingOwnersWithoutTwoFactor',
       // MUT-710: expired two-step challenges, pruned by the server's timer.

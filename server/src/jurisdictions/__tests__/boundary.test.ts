@@ -14,6 +14,7 @@ export const IL_IMPORT_ALLOWLIST: Readonly<Record<string, string>> = {
   'routes/tax-authority.ts': 'the Israel-only Tax Authority endpoints (/v1/tax-authority/*)',
   'routes/tax-authority-reminders.ts': 'the Israel-only reconnect-reminder doors',
   'repositories/memory.ts': 'models the Postgres CHECK on expenses.allocation_number (a schema rule of the Israeli column, not a pack rule)',
+  'tax-identity/plan-write.ts': 'a business profile\'s tax identity is Israel\'s registration (ח.פ., ת.ז., תיק ניכויים; MUT-1406, ADR-474): its numbers are checked by Israel\'s rules until a second country brings its own identity fields',
 };
 
 /**

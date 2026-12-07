@@ -96,6 +96,7 @@ run "every_location_is_me_west1" {
     bank_statements_enabled         = true
     email_receipts                  = true
     payroll                         = true
+    client_identity                 = true
     accountant_provisioning         = true
     partner_program                 = true
     accountant_messages             = true
@@ -149,6 +150,7 @@ run "every_location_is_me_west1" {
           google_secret_manager_secret.forwarder_token,
           google_secret_manager_secret.inbound_hmac_secret,
           google_secret_manager_secret.payroll_pii_key,
+          google_secret_manager_secret.profile_pii_key,
           google_secret_manager_secret.two_factor_seal_key,
         ],
         google_secret_manager_secret.sentry_dsn,
