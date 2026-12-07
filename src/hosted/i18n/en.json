@@ -2096,6 +2096,32 @@
       "scan": {
         "next": "Next",
         "cta": "Scan a receipt"
+      },
+      "plans": {
+        "label": "Plan",
+        "period": "Billing period",
+        "currency": "Currency",
+        "month": "Monthly",
+        "year": "Yearly",
+        "perMonth": "a month",
+        "perYear": "a year",
+        "free": "Free",
+        "recommended": "Recommended",
+        "save": "Save {percent}%",
+        "firstYear": "first year",
+        "then": "Then {price} a year",
+        "offer": "{percent}% off your first year",
+        "until": "until {date}",
+        "vat": "These prices do not include VAT",
+        "continueWith": "Continue with {plan}",
+        "partners": {
+          "one": "{count} partner",
+          "other": "{count} partners"
+        },
+        "members": {
+          "one": "{count} team member",
+          "other": "{count} team members"
+        }
       }
     },
     "recover": {

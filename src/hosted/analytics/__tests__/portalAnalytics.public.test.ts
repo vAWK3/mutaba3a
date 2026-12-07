@@ -18,6 +18,10 @@ const EVENTS: PublicPageEvent[] = [
   // MUT-565 (contract 2.8.0): the accept-invite page's 4th-client card and its Checkout
   { event: 'accountant_plan_offer_shown', properties: { place: 'invite' } },
   { event: 'billing_checkout_started', properties: { plan: 'accountant', interval: 'month', currency: 'USD' } },
+  // MUT-365 (contract 2.44.0): the /signup plan picker
+  { event: 'pricing_viewed', properties: { offer: true } },
+  { event: 'pricing_period_switched', properties: { period: 'month' } },
+  { event: 'pricing_plan_chosen', properties: { plan: 'solo', period: 'year', currency: 'ILS', offer: true } },
 ];
 
 const beforeSend = posthogInitOptions(() => ({ surface: 'portal', appVersion: '0.3.4', locale: 'en', cookieless: true, origin: 'https://portal.example' }), () => 'production')

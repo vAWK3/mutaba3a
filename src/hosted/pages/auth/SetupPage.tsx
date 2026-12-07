@@ -118,7 +118,7 @@ function SetupLink({ token }: { token: string }) {
       />
     );
   }
-  const form = { token, email: link.email, purpose: link.purpose, termsVersion: link.termsVersion, twoFactor: Boolean(link.twoFactor), onOutcome: setOutcome };
+  const form = { token, email: link.email, purpose: link.purpose, termsVersion: link.termsVersion, twoFactor: Boolean(link.twoFactor), onOutcome: setOutcome, wantedPlan: link.wantedPlan ?? null };
   if (link.claim) return <ClaimSetup claim={link.claim} form={form} />;
   if (link.purpose === 'SIGNUP') return <SignupFlow form={form} />;
   return <SetupForm {...form} />;
@@ -256,6 +256,15 @@ interface SetupFormProps {
   claim?: { code: string; context: ClaimContext; onCodeRefused: (locked: boolean) => void };
   /** MUT-788: a signup link's choice (the business flag at the redeem, and the path after sign-in). */
   choice?: SignupChoice;
+  /** MUT-365: the plan chosen with the sign-up (the website, the /signup picker): the path ends in Billing › Subscribe on it. */
+  wantedPlan?: WantedPlan | null;
+}
+
+type WantedPlan = NonNullable<Extract<SetupLinkCheck, { state: 'valid' }>['wantedPlan']>;
+
+/** MUT-365: the overlay that opens Billing › Subscribe on the chosen plan and period. */
+function subscribeOverlayOf(wanted: WantedPlan) {
+  return { billing: true, step: 'subscribe', billingPlan: wanted.plan, billingInterval: wanted.period } as const;
 }
 
 /** MUT-324: what the link's check says now, when a 409 didn't name the new terms version. */
@@ -270,7 +279,7 @@ async function recheckTermsVersion(token: string): Promise<RecheckedTerms> {
   }
 }
 
-function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim, choice }: SetupFormProps) {
+function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, twoFactor, onOutcome, claim, choice, wantedPlan = null }: SetupFormProps) {
   const t = useT();
   const tp = useTp();
   const queryClient = useQueryClient();
@@ -500,7 +509,7 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   }
 
   // MUT-788: the path after sign-in: the business screen, or the receipt tour.
-  if (pathStage) return <SignupPath stage={pathStage} onStage={setPathStage} />;
+  if (pathStage) return <SignupPath stage={pathStage} onStage={setPathStage} wantedPlan={wantedPlan} />;
 
   if (claimedNext) {
     return (
@@ -683,18 +692,22 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
 }
 
 /** MUT-788: the path after the passkey: the business screen, or one of the three receipt screens. */
-function SignupPath({ stage, onStage }: { stage: PathStage; onStage: (next: PathStage | null) => void }) {
+function SignupPath({ stage, onStage, wantedPlan }: { stage: PathStage; onStage: (next: PathStage | null) => void; wantedPlan: WantedPlan | null }) {
   const navigate = useNavigate();
+  // MUT-365: a plan chosen with the sign-up ends the path in Billing › Subscribe on it, not on the page itself.
+  const overlay = wantedPlan ? { search: subscribeOverlayOf(wantedPlan) } : {};
   if (stage === 'business') {
     return (
       <SetupLayout>
-        <SignupBusinessStep onCreated={(profile) => void navigate({ to: '/p/$profileId', params: { profileId: profile.id }, replace: true })} />
+        <SignupBusinessStep onCreated={(profile) => void navigate({ to: '/p/$profileId', params: { profileId: profile.id }, ...overlay, replace: true } as never)} />
       </SetupLayout>
     );
   }
+  // Home carries the overlay to the first profile (HomeRedirect); without a plan, the camera as before.
+  const onScan = () => void navigate((wantedPlan ? { to: '/', ...overlay, replace: true } : { to: '/capture', replace: true }) as never);
   return (
     <SetupLayout>
-      <SignupScanTour key={stage} stage={stage} onNext={() => onStage(nextScanStage(stage))} onScan={() => void navigate({ to: '/capture', replace: true })} />
+      <SignupScanTour key={stage} stage={stage} onNext={() => onStage(nextScanStage(stage))} onScan={onScan} />
     </SetupLayout>
   );
 }

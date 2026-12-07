@@ -2236,6 +2236,40 @@
       "scan": {
         "next": "التالي",
         "cta": "صوّر إيصالًا"
+      },
+      "plans": {
+        "label": "برنامج الاشتراك",
+        "period": "مدة الاشتراك",
+        "currency": "العملة",
+        "month": "شهري",
+        "year": "سنوي",
+        "perMonth": "شهريًا",
+        "perYear": "سنويًا",
+        "free": "مجانًا",
+        "recommended": "الأنسب لك",
+        "save": "وفّر {percent}%",
+        "firstYear": "للسنة الأولى",
+        "then": "ثم {price} سنويًا",
+        "offer": "خصم {percent}% على السنة الأولى",
+        "until": "حتى {date}",
+        "vat": "هذه الأسعار لا تشمل ضريبة القيمة المضافة",
+        "continueWith": "متابعة مع {plan}",
+        "partners": {
+          "zero": "{count} شريك",
+          "one": "شريك واحد",
+          "two": "شريكان",
+          "few": "{count} شركاء",
+          "many": "{count} شريكًا",
+          "other": "{count} شريك"
+        },
+        "members": {
+          "zero": "{count} عضو في الفريق",
+          "one": "عضو واحد في الفريق",
+          "two": "عضوان في الفريق",
+          "few": "{count} أعضاء في الفريق",
+          "many": "{count} عضوًا في الفريق",
+          "other": "{count} عضو في الفريق"
+        }
       }
     },
     "recover": {

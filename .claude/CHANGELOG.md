@@ -3,10 +3,21 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Prices on the landing and /signup; choosing a plan carries into Billing (MUT-365, epic MUT-701, ADR-467), server + website + portal
+**Why:** Basel wants public prices now, before the pilot ends (feedback and PostHog data on them), with the yearly saving and the launch offer shown, Solo recommended, and a choice that leads to paying. VAT is never on the site: one line, "These prices do not include VAT", in every country; Stripe adds it at Checkout.
+- **API 1.323.0-mut365:** `GET /v1/plans` gains `prices` per paid plan and currency (Stripe catalog, before VAT, whether or not plans are on sale) and `launch` (percent, end, first year per currency, while the coupon runs and plans are on sale); CORS `*`; a Stripe failure nulls them. `POST /v1/signups` takes an optional `wantedPlan {plan, period}`, kept on the SIGNUP link (migration `20261207100000_mut365_signup_wanted_plan`: `account_setup_tokens.wantedPlan`, `wantedPeriod`, both-or-neither CHECK) and returned by `POST /v1/account-setup/check`.
+- **Shared:** `src/lib/pricing/plans.ts` (`fetchPlans`, `yearlySaving`, `launchSaving` rounded down, `firstCurrency` ₪ only in Asia/Jerusalem, `formatPlanPrice`, `RECOMMENDED_PLAN` = Solo).
+- **Website:** `PricingSection` between the businesses chapter and the accountant: Yearly first, monthly × 12 struck, "Save N%", the launch band with its date, first-year price and "Then … a year", ₪/$ switch, Solo Recommended, Choose → the portal's `/choose-plan`, Start free → sign-up; no buttons while signup is closed; hidden without prices. The FAQ's free-plan answer (`aPrices`) points at the prices. Honesty tests flip for the pricing part only.
+- **Portal:** public `/choose-plan` (signed in → Home with Billing › Subscribe on the plan and period; signed out → `/signup?plan&period`); new overlay key `billingInterval`, which the Subscribe step opens on; the /signup plan picker (`SignupPlans`, not on /join) whose paid choice rides the sign-up as `wantedPlan` and names the button "Continue with <plan>"; setup ends in Billing › Subscribe on the link's `wantedPlan` (business path on the new profile, private path via Home).
+- **Analytics 2.44.0:** `pricing_viewed {offer}`, `pricing_period_switched {period}`, `pricing_plan_chosen {plan, period, currency, offer}`, landing and portal (cookieless public-page counter on the portal). The Flutter fixture copy is not updated (the phone sends none of them; it is behind at 2.42.0 already).
+- **Tests:** server `plans-public-prices`, `routes-signup-wanted-plan`; `src/lib/pricing/__tests__/plans`; landing `PricingSection`, `LandingPage` (MUT-365 block); portal `ChoosePlan`, `SignupPlans`, cases in `filters`, `BillingDrawer.mut703`, `SignupPath`, `portalAnalytics.public`; contract pin. QA: `web.landing.pricing*`; the `signupDoor` fixture answers `/v1/plans` and stands in for `/choose-plan`.
+- **Docs:** brief `.claude/designs/mut-365-site-prices.md`, tests `…-tests.md`, wireframe `.claude/designs/wireframes/mut-365-site-prices.html`; ADR-467 (overrides ADR-160 d8).
+
 ## 2026-12-07 — API startup probe: 40 x 3 s window and startup CPU boost (release 0.28.1), Terraform
 **Why:** The api 0.28.1 revision never answered `/health` inside Cloud Run's 32 s window (10 x 3 s) and logged nothing; production stayed on the old revision. The image grew (native thumbnail deps), so a slow cold start is the working guess.
 - `main.tf`: `startup_probe.failure_threshold` 10 -> 40 and `resources.startup_cpu_boost = true` on the `api` service only.
 - No code change. Revert once the cause is known if the longer window is not needed.
+
 
 ## 2026-12-07 — Invoice inbox: a per-person OFF switch that wins while INVOICE_INBOX_FOR_ALL is on (MUT-1339, epic MUT-1294, ADR-466), server + operator console
 **Why:** Basel opens the inbox to everyone at the next release and still wants to switch one person off in the operator panel.

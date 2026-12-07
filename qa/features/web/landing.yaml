@@ -275,3 +275,52 @@ features:
       - Again with the portal unreachable
     expect:
       - The hero's "Request an account" scrolls to the request form; nothing says "Create an account"
+  - id: pricing
+    title: 'The plans and their prices show from the catalog: Yearly first with the saving, the launch offer while it runs, Solo recommended, one VAT line (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/pages/landing/components/PricingSection.tsx
+      - src/pages/landing/components/PricingSection.css
+      - src/pages/landing/usePlans.ts
+      - src/lib/pricing/plans.ts
+    steps:
+      - With signup open and the launch offer running, open the landing page in Arabic and scroll to the plans
+      - Switch to Monthly, then back to Yearly; switch the currency
+      - With the launch offer ended, open it in English; then at 375 px in Arabic
+    expect:
+      - Starter is free; Solo, Business and Firm show monthly × 12 struck through, the saving and the price; with the offer, the band with its date, the first-year price and "Then … a year"
+      - Monthly shows the monthly prices and no saving; the currency switch flips ₪ and $
+      - Solo is Recommended; the only VAT wording is «هذه الأسعار لا تشمل ضريبة القيمة المضافة» / "These prices do not include VAT"
+      - Nothing scrolls sideways at 375 px
+  - id: pricing-currency
+    title: 'The prices open in shekels in Israel’s time zone and in dollars elsewhere (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/lib/pricing/plans.ts
+    steps:
+      - Open the landing page with the browser in Asia/Jerusalem, then in Asia/Hebron
+    expect:
+      - Asia/Jerusalem opens in ₪, Asia/Hebron in $
+  - id: pricing-hidden
+    title: 'Without prices from the portal there is no pricing section and the free-plan answer is today’s (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/pages/landing/LandingPage.tsx
+      - src/pages/landing/landingCopy.ts
+    steps:
+      - With GET /v1/plans carrying no prices, open the landing page
+    expect:
+      - No pricing section; nothing on the page names a price
+  - id: pricing-choose
+    title: 'Choose a plan opens the portal’s /choose-plan with the plan, period and language; Start free opens sign-up (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/pages/landing/components/PricingSection.tsx
+    steps:
+      - With signup open, press Choose Solo with Yearly on, then Start free
+    expect:
+      - A new tab opens /choose-plan?plan=solo&period=year&lang=en, then /signup?lang=en

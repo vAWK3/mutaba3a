@@ -1,5 +1,5 @@
 {
-  "version": "2.43.0",
+  "version": "2.44.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -941,6 +941,30 @@
       "description": "MUT-834 / MUT-1099 / MUT-1100: a profile's main owner changed through the app or the portal; sent by whoever completed it.",
       "properties": {
         "mode": { "type": "enum", "values": ["immediate", "accepted"], "description": "immediate = the main owner handed it over at once; accepted = the co-owner accepted a request." }
+      }
+    },
+    "pricing_viewed": {
+      "emitters": ["landing", "portal"],
+      "description": "MUT-365: the plan prices came into view (the landing's pricing section, or the /signup plan picker). Once per page view.",
+      "properties": {
+        "offer": { "type": "boolean", "description": "Whether the launch offer was showing." }
+      }
+    },
+    "pricing_period_switched": {
+      "emitters": ["landing", "portal"],
+      "description": "MUT-365: Monthly or Yearly was picked on the plan prices.",
+      "properties": {
+        "period": { "type": "enum", "values": ["month", "year"], "description": "The period picked." }
+      }
+    },
+    "pricing_plan_chosen": {
+      "emitters": ["landing", "portal"],
+      "description": "MUT-365: a plan was chosen: Choose or Start free on the landing, or a row of the /signup picker.",
+      "properties": {
+        "plan": { "type": "enum", "values": ["starter", "solo", "business", "firm"], "description": "The plan chosen." },
+        "period": { "type": "enum", "values": ["month", "year"], "description": "The billing period showing when it was chosen." },
+        "currency": { "type": "currency", "description": "The currency the prices were showing in (ILS or USD)." },
+        "offer": { "type": "boolean", "description": "Whether the launch offer was showing." }
       }
     }
   }

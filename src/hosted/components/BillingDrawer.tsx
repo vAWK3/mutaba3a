@@ -101,6 +101,8 @@ export interface BillingDrawerProps {
   step: BillingStep | undefined;
   /** MUT-705 / MUT-734: the plan an Upgrade asked for (`?billingPlan=`); the Subscribe step or Change plan opens on it. */
   wantedPlan?: PlanName | 'starter';
+  /** MUT-365: the period chosen on the website or the /signup picker (`?billingInterval=`); the Subscribe step opens on it. */
+  wantedInterval?: 'month' | 'year';
   checkout: 'success' | 'cancelled' | undefined;
   /** Back from the Customer Portal (`?portal=returned`). */
   portalReturned?: boolean;
@@ -118,13 +120,13 @@ type Failure = 'needsHelp' | 'alreadySubscribed' | 'tooMany' | 'changed' | 'sess
 type Awaiting = 'pause' | 'noPause' | 'cancel' | 'noCancel';
 
 /** One drawer frame for every state: switching loading → content, or status → Subscribe, swaps its body, never the frame. */
-export function BillingDrawer({ step, wantedPlan, checkout, portalReturned = false, cardUpdated = false, onStep, onClose }: BillingDrawerProps) {
+export function BillingDrawer({ step, wantedPlan, wantedInterval, checkout, portalReturned = false, cardUpdated = false, onStep, onClose }: BillingDrawerProps) {
   const t = useT();
   const billing = useQuery(billingQuery);
   const phase = useCheckoutReturn(checkout, billing.data);
   usePortalReturn(portalReturned, billing.data);
   useCardRetryOnReturn(cardUpdated);
-  const subscribe = useSubscribeForm(billing.data, wantedPlan);
+  const subscribe = useSubscribeForm(billing.data, wantedPlan, wantedInterval);
   const subscribing = step === 'subscribe' && billing.data !== undefined;
   const welcome = useTrialWelcome(step === 'welcome', billing.data, onStep, onClose);
   const welcomeTitle = step === 'welcome' && (billing.isPending || welcome.open);
@@ -989,7 +991,7 @@ function entitlementPanel(profile: BillingProfile): BillingPanel {
  * else Monthly), by a render-time adjustment; refetches never change it, only the person's tap does. DD4: an offer the
  * server says has ended is never shown or sent again in this drawer.
  */
-function useSubscribeForm(billing: BillingOverview | undefined, wantedPlan?: PlanName | 'starter') {
+function useSubscribeForm(billing: BillingOverview | undefined, wantedPlan?: PlanName | 'starter', wantedInterval?: 'month' | 'year') {
   const { pathname } = useLocation();
   const { language } = useLanguage();
   const [legacyCountry, setCountry] = useState('');
@@ -1012,8 +1014,10 @@ function useSubscribeForm(billing: BillingOverview | undefined, wantedPlan?: Pla
   // Render-time adjustment, not an effect (react-hooks v7): set once, on the first render with billing data.
   if (chosen === null && billing) {
     const opening = openingIntervalOf(billing, plan);
-    setBillingInterval(opening.interval);
-    setOpenedWith(opening.offerId);
+    // MUT-365: a period chosen before (the website, the /signup picker) wins; the launch offer rides only a yearly one.
+    const interval = wantedInterval ?? opening.interval;
+    setBillingInterval(interval);
+    setOpenedWith(interval === opening.interval ? opening.offerId : null);
   }
   const interval = chosen ?? 'month';
   const checkout = useStartCheckout();

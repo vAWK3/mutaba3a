@@ -808,6 +808,10 @@ model AccountSetupToken {
   /// MUT-580: SIGNUP only: the partner link the sign-up came through; the redeem attributes the new account to it.
   partnerLinkId     String?           @db.Uuid
   partnerLink       PartnerLink?      @relation(fields: [partnerLinkId], references: [id], onDelete: SetNull)
+  /// MUT-365: SIGNUP only: the paid plan ('solo' | 'business' | 'firm') and period ('month' | 'year') chosen with the
+  /// sign-up; both or neither (CHECK). The link's check returns them so the portal opens Billing › Subscribe on them.
+  wantedPlan        String?           @db.VarChar(16)
+  wantedPeriod      String?           @db.VarChar(8)
 
   @@index([userId])
   @@index([email])

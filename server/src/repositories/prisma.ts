@@ -64,6 +64,7 @@ import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedV
 import type { DealerType } from '../issuing/types.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { LimitedPlan, LimitField, PlanLimitRow } from '../billing/plan-limits.js';
+import type { PlanName } from '../billing/plans.js';
 import { cachedRows, type CachedRows } from '../billing/plan-limits-cache.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { NO_RECAP_COUNTS } from '../billing/recap.js';
@@ -116,6 +117,7 @@ import type {
   CreateUserInput,
   PersonSetupLinkRecord,
   SignupLinkRecord,
+  WantedPlan,
   SignupReviewRecord,
   SignupReviewRepository,
   SignupReviewRow,
@@ -3172,6 +3174,8 @@ export class PrismaLedgerStore implements LedgerStore {
               domainClass: input.domainClass,
               domainReasons: input.domainReasons,
               partnerLinkId: input.partnerLinkId ?? inherited?.partnerLinkId ?? null,
+              wantedPlan: input.wantedPlan?.plan ?? null,
+              wantedPeriod: input.wantedPlan?.period ?? null,
             },
           });
           return toSignupLink(row);
@@ -8123,7 +8127,12 @@ function toPersonSetupLink(row: Prisma.AccountSetupTokenGetPayload<object>): Per
 
 function toSignupLink(row: Prisma.AccountSetupTokenGetPayload<object>): SignupLinkRecord {
   if (row.purpose !== 'SIGNUP' || row.email === null || row.locale === null) throw new Error(`account_setup_tokens ${row.id} is not a signup link`);
-  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId };
+  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId, wantedPlan: wantedPlanOf(row) };
+}
+
+/** MUT-365: the CHECK keeps plan and period both set or both null, each from its list. */
+function wantedPlanOf(row: Prisma.AccountSetupTokenGetPayload<object>): WantedPlan | null {
+  return row.wantedPlan && row.wantedPeriod ? { plan: row.wantedPlan as PlanName, period: row.wantedPeriod as WantedPlan['period'] } : null;
 }
 
 function toSignupReview(row: Prisma.SignupReviewGetPayload<object>): SignupReviewRecord {

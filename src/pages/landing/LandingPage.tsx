@@ -7,6 +7,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useMetaDescription } from '../../hooks/useMetaDescription';
 import { useLandingAnalytics } from './analytics/landingAnalytics';
 import { useLandingDoors } from './signupDoor';
+import { usePlans } from './usePlans';
+import { hostedPortalUrl } from '../../lib/goHosted';
 import {
   LandingHeader,
   HeroSection,
@@ -24,6 +26,7 @@ import { BooksCheckSection } from './components/BooksCheckSection';
 import { ForwardSection } from './components/ForwardSection';
 import { LandingScene } from './components/LandingScene';
 import { PhoneCapture } from './components/PhoneCapture';
+import { PricingSection } from './components/PricingSection';
 import {
   ClientProfileMock,
   InvoiceDocMock,
@@ -38,7 +41,8 @@ const HERO_CTA_ROOT_MARGIN = '-72px 0px 0px 0px';
 /**
  * One idea per chapter (MUT-75, brief L7): the job, then the client page,
  * recording a payment, receipts read, invoices (only while the free Starter plan
- * is on: MUT-736 ships with it), many businesses, the accountant (small), what is
+ * is on: MUT-736 ships with it), many businesses, the plans and prices (MUT-365, once GET /v1/plans answers),
+ * the accountant (small), what is
  * Soon, privacy said once, how to get it, the phone and the portal (MUT-173),
  * Malafat (MUT-174), FAQ. The 2026-11 refresh added receipts, invoices, the
  * accountant card and the Soon strip.
@@ -57,6 +61,9 @@ export function LandingPage() {
   // MUT-731: `starter` once the portal also says the free Starter plan is on.
   const { language } = useLanguage();
   const { signupUrl, starter, emailReceipts, booksCheck } = useLandingDoors(language);
+  // MUT-365: the plans and prices from GET /v1/plans; null (no section) until it answers well.
+  const plans = usePlans();
+  const portalUrl = hostedPortalUrl();
 
   return (
     <div className="landing-page">
@@ -118,13 +125,14 @@ export function LandingPage() {
           body={t('landing.chapters.businesses.body')}
           visual={<ProfileSwitcherMock />}
         />
+        {plans && portalUrl && <PricingSection plans={plans} portalUrl={portalUrl} signupUrl={signupUrl} />}
         <AccountantSection />
         <SoonSection />
         <PrivacyBand />
         <GetItSection signupUrl={signupUrl} starter={starter} />
         <PhoneSection />
         <MalafatSection />
-        <FAQSection signupUrl={signupUrl} starter={starter} />
+        <FAQSection signupUrl={signupUrl} starter={starter} prices={plans !== null} />
       </main>
       <LandingFooter />
     </div>

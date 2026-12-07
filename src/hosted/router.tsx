@@ -7,6 +7,8 @@ import { SetupPage } from './pages/auth/SetupPage';
 import { MalafatOfficePage } from './pages/auth/malafat/MalafatOfficePage';
 import { MalafatReturnPage } from './pages/auth/malafat/MalafatReturnPage';
 import { SignupPage } from './pages/auth/SignupPage';
+import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
+import { parseChoosePlan } from './pages/auth/choosePlan';
 import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
 import { CarryOverPage } from './pages/carry-over/CarryOverPage';
@@ -174,7 +176,27 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const malafatReturnRoute = createRoute({ getParentRoute: () => rootRoute, path: '/malafat/return', component: MalafatReturnPage });
 
   /** MUT-368: the two self-service doors, public like sign-in; each asks GET /v1/self-service whether it is open. */
-  const signupRoute = createRoute({ getParentRoute: () => rootRoute, path: '/signup', component: SignupPage });
+  const signupRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/signup',
+    // MUT-365: the plan and period chosen on the website ride the link, so the picker opens on them.
+    validateSearch: parseChoosePlan,
+    component: function SignupWithPlan() {
+      // Parsed again: the root route passes the raw query through, so an odd plan would otherwise reach the page.
+      const chosen = parseChoosePlan(signupRoute.useSearch() as Raw);
+      return <SignupPage chosen={chosen} />;
+    },
+  });
+  /** MUT-365: the website's "Choose <plan>": Billing › Subscribe signed in, /signup with the plan signed out. */
+  const choosePlanRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/choose-plan',
+    validateSearch: parseChoosePlan,
+    component: function ChoosePlan() {
+      const chosen = parseChoosePlan(choosePlanRoute.useSearch() as Raw);
+      return <ChoosePlanPage {...chosen} />;
+    },
+  });
   /** MUT-1019: a partner's link; public, signed-out only, the code only in memory. */
   const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: '/join/$code', component: JoinPage });
   const recoverRoute = createRoute({ getParentRoute: () => rootRoute, path: '/recover', component: RecoverPage });
@@ -851,6 +873,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     malafatRoute,
     malafatReturnRoute,
     signupRoute,
+    choosePlanRoute,
     joinRoute,
     recoverRoute,
     carryOverRoute,
