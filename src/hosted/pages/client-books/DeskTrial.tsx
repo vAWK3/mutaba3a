@@ -5,7 +5,6 @@ import { Button } from '../../../components/ui/Button';
 import { Switch } from '../../../components/ui/Switch';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import type { Schemas } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { Amount } from '../../components/billingParts';
 import { mapDeskError, type DeskBanner } from '../../components/accountantErrors';
@@ -16,6 +15,7 @@ import { planPriceRowsOf } from '../../data/billingPlans';
 import { billingQuery } from '../../data/billingQueries';
 import { formatDay, trialLastDayOf, trialTodayOf } from '../../format/dates';
 import { trialBadgeOf, type DeskTrial } from './deskRules';
+import { daysOf, PLANS, type TrialFieldError, type TrialPlan, type TrialPolicy, type TrialValue } from './trialForm';
 
 /**
  * MUT-1353 (epic MUT-1351, ADR-469, wireframe A "One form"): the accountant's trial on the desk.
@@ -25,39 +25,6 @@ import { trialBadgeOf, type DeskTrial } from './deskRules';
  *   TrialBadge    the desk row's "Trial until <date>", butter "Trial ends in N days" in the last week.
  *   TrialSummary  the customer drawer's trial, with Change length in place (days from the first day, up to the cap).
  */
-export type TrialPolicy = NonNullable<Schemas['ProvisionedCustomers']['trialPolicy']>;
-export type TrialPlan = 'SOLO' | 'BUSINESS' | 'FIRM';
-const PLANS: readonly TrialPlan[] = ['SOLO', 'BUSINESS', 'FIRM'];
-
-export interface TrialValue {
-  on: boolean;
-  /** The field's text, so a half-typed number stays as typed. */
-  days: string;
-  plan: TrialPlan | null;
-}
-
-/** Q3 (Basel): on by default, at the cap; after the pilot no plan is chosen for the accountant (T16). */
-export function initialTrial(policy: TrialPolicy): TrialValue {
-  return { on: true, days: String(policy.maxDays), plan: policy.phase === 'pilot' ? 'BUSINESS' : null };
-}
-
-export type TrialFieldError = { field: 'days'; max: number } | { field: 'plan' } | null;
-
-/** The section's own checks before Add: 1..cap whole days, and a plan after the pilot. */
-export function checkTrial(policy: TrialPolicy, value: TrialValue): TrialFieldError {
-  if (!value.on) return null;
-  if (policy.phase === 'after' && !value.plan) return { field: 'plan' };
-  const days = Number(value.days);
-  if (!Number.isInteger(days) || days < 1 || days > policy.maxDays) return { field: 'days', max: policy.maxDays };
-  return null;
-}
-
-/** The request's `trial`, or undefined when it is off. In the pilot the plan is left out (always Business). */
-export function trialRequestOf(policy: TrialPolicy, value: TrialValue): Schemas['ProvisionCustomerRequest']['trial'] {
-  if (!value.on) return undefined;
-  return policy.phase === 'pilot' ? { days: Number(value.days) } : { days: Number(value.days), plan: value.plan! };
-}
-
 const planKey = (plan: string) => `hosted.plan.name.${plan.toLowerCase()}`;
 
 function useMonthlyPrice(country: string) {
@@ -74,7 +41,7 @@ export function TrialFields({ idPrefix, policy, value, error, country, onChange 
   const priceOf = useMonthlyPrice(country);
   const labelId = `${idPrefix}-trial-label`;
   const daysId = `${idPrefix}-trial-days`;
-  const days = Number(value.days);
+  const days = daysOf(value.days);
   const valid = Number.isInteger(days) && days >= 1 && days <= policy.maxDays;
   const lastDay = valid ? trialLastDayOf(trialTodayOf(), days) : null;
   return (
@@ -181,7 +148,7 @@ export function TrialSummary({ userId, trial }: { userId: string; trial: DeskTri
   const [fieldError, setFieldError] = useState<string | null>(null);
 
   const today = trialTodayOf();
-  const typed = Number(days);
+  const typed = daysOf(days);
   // The last day can't move before today.
   const minDays = Math.max(1, daysToToday(trial.startDay, today));
   const valid = Number.isInteger(typed) && typed >= minDays && typed <= trial.maxDays;

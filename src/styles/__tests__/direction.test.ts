@@ -60,6 +60,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-768 (accountant channel): the customer's and business's names (D), the email address (B).
   'src/hosted/pages/client-books/AddCustomerDrawer.tsx': { auto: 3, ltr: 1 }, // the two name inputs and "Link sent to <email>" (D); the email input (B)
   'src/hosted/pages/client-books/CustomerDrawer.tsx': { auto: 3, ltr: 2 }, // business, owner and "Link sent to <email>" (D); the email shown and the new-email input (B)
+  'src/hosted/pages/client-books/DeskTrial.tsx': { ltr: 2 }, // MUT-1353: the two Days inputs (Add client, Change length): digits typed left to right (B)
   'src/hosted/pages/client-books/TakeCardPane.tsx': { auto: 1, ltr: 1 }, // the street and city, one shared input (D); the postal code (B)
   'src/hosted/pages/client-books/ClientBookPage.tsx': { auto: 3, ltr: 2 }, // owner and profile names; the month inputs (D, B)
   'src/hosted/pages/client-books/ClientBooksPage.tsx': { auto: 3, ltr: 3 }, // owner and profile names (D); MUT-762: the contact column's email and phones (B)
