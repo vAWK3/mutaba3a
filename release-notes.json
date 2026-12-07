@@ -1,4 +1,24 @@
 {
+  "0.12.0": {
+    "en": [
+      "Receipts: filter by invoice date or upload date, sort by invoice date, and see them as a list or a grid.",
+      "Select receipts, or all that match a filter, and download them as one zip.",
+      "Delete a receipt with Undo, or move a filed receipt to another expense.",
+      "Business profiles: invoices you issue in another system come in for review under Owed › Invoices, also by email from your POS or ERP.",
+      "Accountants: give a client a free trial.",
+      "Optional AI reading for receipts our reader can't finish, once you agree in Settings.",
+      "Plan prices are on the website and at sign-up."
+    ],
+    "ar": [
+      "الإيصالات: صفِّها حسب تاريخ الفاتورة أو تاريخ الرفع، ورتّبها حسب تاريخ الفاتورة، واعرضها قائمةً أو شبكة.",
+      "حدّد إيصالات، أو كل ما يطابق التصفية، ونزّلها في ملف مضغوط واحد.",
+      "احذف إيصالًا مع إمكانية التراجع، أو انقل إيصالًا مسجّلًا إلى مصروف آخر.",
+      "ملفات العمل: الفواتير التي تصدرها من نظام آخر تصلك للمراجعة في «المستحق › الفواتير»، ويمكن إرسالها بالبريد من نظام نقاط البيع أو المحاسبة.",
+      "المحاسبون: امنح عميلك فترة تجربة مجانية.",
+      "قراءة اختيارية بالذكاء الاصطناعي للإيصالات التي لا يكمل قارئنا قراءتها، بعد موافقتك في الإعدادات.",
+      "أسعار الخطط معروضة على الموقع وعند التسجيل."
+    ]
+  },
   "0.11.0": {
     "en": [
       "Improvements and fixes."
