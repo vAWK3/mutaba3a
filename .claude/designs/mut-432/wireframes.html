@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From Claude Wireframes</title>
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--solid:#5E439E;--onp:#FDF8F0;--lav:#E0D7FF;--lavInk:#4D387E;
+  --mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--butter:#F6E8B3;--butterInk:#67450A;
+  --chrome:rgba(255,252,247,.86);--claude:#F4F1EA;--claudeInk:#2b2a27;--claudeLine:#e3ded3;--shadow:0 10px 40px rgba(57,47,75,.16);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--solid:#C8B7FF;--onp:#2B1F3F;--lav:#453A64;--lavInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+  --chrome:rgba(46,39,60,.86);--claude:#262624;--claudeInk:#eceae4;--claudeLine:#3a3936;--shadow:0 10px 40px rgba(0,0,0,.45);
+}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--solid:#C8B7FF;--onp:#2B1F3F;--lav:#453A64;--lavInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--butter:#57451E;--butterInk:#F0DE99;
+  --chrome:rgba(46,39,60,.86);--claude:#262624;--claudeInk:#eceae4;--claudeLine:#3a3936;--shadow:0 10px 40px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--canvas);color:var(--ink)}
+body{font:16px/1.5 "Thmanyah Sans",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;overflow-x:hidden}
+button,select,input{font:inherit;color:inherit}
+.num{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+.mute{color:var(--ink2)}.sm{font-size:13px}.xs{font-size:11px;font-weight:500}
+h1,h2,h3{font-family:"Thmanyah Serif Display",Georgia,serif;margin:0}
+/* control bar */
+.bar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar b{margin-inline-end:4px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:6px 11px;cursor:pointer;font-size:14px;min-height:34px}
+.seg button.on{background:var(--lav);color:var(--lavInk);font-weight:600}
+.thesis{padding:12px 16px 0;max-width:1400px}
+.thesis p{margin:4px 0}
+.subs{padding:10px 16px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stage{display:flex;flex-wrap:wrap;gap:24px;padding:16px;align-items:flex-start}
+.cap{font-size:13px;color:var(--ink2);margin:0 0 6px}
+/* desktop frame */
+.dkw{flex:1 1 760px;min-width:0;max-width:1180px}
+.dk{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--canvas);box-shadow:var(--shadow)}
+.dk-url{display:flex;gap:6px;align-items:center;padding:7px 12px;background:var(--field);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.dk-url i{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}
+.dk-url span{margin-inline-start:10px;direction:ltr;unicode-bidi:isolate}
+.dk-scroll{overflow-x:auto}
+.dk-in{min-width:760px;position:relative;min-height:640px;padding:0 0 24px}
+.chrome{display:flex;align-items:center;gap:10px;padding:14px 20px}
+.ic{width:38px;height:38px;border-radius:50%;background:var(--chrome);border:1px solid var(--line);display:grid;place-items:center;font-size:10px;color:var(--ink2);flex:none}
+.pill{display:flex;gap:2px;background:var(--chrome);border:1px solid var(--line);border-radius:999px;padding:4px}
+.pill span{padding:6px 14px;border-radius:999px;font-size:14px;color:var(--ink2)}
+.pill span.on{background:var(--lav);color:var(--lavInk);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--chrome);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.grow{flex:1}
+.island{width:40px;height:40px;border-radius:50%;background:var(--surface);border:3px solid #51B48D;display:grid;place-items:center;font-weight:700}
+.main{padding:6px 28px}
+.ph{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
+.ph h2{font-size:28px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs span{padding:8px 12px;color:var(--ink2);font-size:14px;cursor:default}
+.tabs span.on{color:var(--solid);border-bottom:2px solid var(--primary);font-weight:600}
+.tabs span.new{outline:2px dashed var(--primary);outline-offset:-4px;border-radius:8px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:500;color:var(--ink2);text-align:start;padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.amt,th.amt{text-align:end;white-space:nowrap}
+.sec{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--field);font-weight:600;font-size:14px}
+.badge{display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:500;white-space:nowrap}
+.b-info{background:var(--lav);color:var(--lavInk)}
+.b-ok{background:var(--mint);color:var(--mintInk)}
+.b-warn{background:var(--butter);color:var(--butterInk)}
+.b-err{background:var(--rose);color:var(--roseInk)}
+.b-neu{background:var(--field);color:var(--ink2)}
+.btn{border:0;border-radius:12px;padding:9px 16px;cursor:pointer;background:var(--solid);color:var(--onp);font-weight:600;min-height:40px}
+.btn.sec2{background:none;border:1px solid var(--line);color:var(--ink);font-weight:500}
+.btn.dan{background:var(--roseInk);color:var(--canvas)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.lnk{background:none;border:0;color:var(--solid);cursor:pointer;padding:0;font-size:14px}
+.lnk.dan{color:var(--roseInk)}
+select{background:var(--field);border:1px solid var(--line);border-radius:10px;padding:5px 8px;font-size:14px;max-width:180px}
+select.empty{border-color:var(--butterInk);border-style:dashed}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);background:var(--canvas)}
+.bulk{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--lav);color:var(--lavInk);font-size:14px}
+.banner{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;margin-bottom:12px;font-size:15px}
+.banner.err{background:var(--rose);color:var(--roseInk)}
+.banner.warn{background:var(--butter);color:var(--butterInk)}
+.banner.info{background:var(--lav);color:var(--lavInk)}
+.ph-ph{border:1.5px dashed var(--primary);border-radius:10px;padding:4px 8px;font-size:11px;color:var(--lavInk);background:var(--lav);display:inline-block}
+.note{font-size:12px;color:var(--ink2);border-inline-start:3px solid var(--primary);padding:4px 10px;margin:10px 0;background:var(--field);border-radius:0 8px 8px 0}
+.todo{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);font-size:15px}
+.todo:last-child{border-bottom:0}
+.todo .grow{min-width:0}
+/* drawer */
+.scrim{position:absolute;inset:0;background:rgba(34,27,45,.28)}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:480px;max-width:100%;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column}
+.dr-h{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);font-weight:600}
+.dr-b{padding:16px 20px;overflow:auto;flex:1}
+.rows{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);margin-bottom:14px}
+.r{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.r:last-child{border-bottom:0}
+.r .t{flex:1;min-width:0}.r .t div:last-child{font-size:13px;color:var(--ink2)}
+.r.hl{outline:2px dashed var(--primary);outline-offset:-3px}
+.chev::after{content:"›";color:var(--ink2);font-size:20px}
+[dir="rtl"] .chev::after{content:"‹"}
+.sw{width:50px;height:30px;border-radius:999px;background:var(--mintInk);position:relative;flex:none;border:0;cursor:pointer}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:24px;height:24px;border-radius:50%;background:var(--surface)}
+.sw.off{background:var(--line)}.sw.off::after{inset-inline-end:auto;inset-inline-start:3px}
+.copy{display:flex;gap:8px;align-items:center;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:4px 0 14px}
+.copy code{flex:1;direction:ltr;unicode-bidi:isolate;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dr-b h3{font-size:16px;font-family:inherit;margin:14px 0 6px}
+.dr-b ol{margin:0;padding-inline-start:20px;font-size:14px}
+.dr-b ol li{margin-bottom:6px}
+.conf{padding:12px 14px;background:var(--rose);color:var(--roseInk)}
+.conf p{margin:0 0 10px}
+.toast{position:absolute;bottom:18px;inset-inline-start:18px;background:var(--ink);color:var(--canvas);border-radius:14px;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:14px;box-shadow:var(--shadow)}
+.toast .lnk{color:var(--lav)}
+.drain{width:60px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}.drain i{display:block;height:100%;width:60%;background:var(--primary)}
+.sheet{position:absolute;top:62px;inset-inline-start:180px;width:300px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:8px;z-index:3}
+.sheet .r{border:0;border-radius:10px;min-height:44px}
+/* claude.ai mock */
+.cl{background:var(--claude);color:var(--claudeInk);min-height:640px;display:flex}
+.cl-side{width:200px;border-inline-end:1px solid var(--claudeLine);padding:14px;font-size:13px;opacity:.8;flex:none}
+.cl-side div{padding:6px 8px;border-radius:8px}.cl-side .on{background:var(--claudeLine)}
+.cl-main{flex:1;padding:20px 40px;max-width:820px;margin:0 auto}
+.u{background:var(--claudeLine);border-radius:16px;padding:10px 14px;margin:0 0 16px auto;max-width:70%;width:fit-content}
+[dir="rtl"] .u{margin:0 auto 16px 0}
+.file{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--claudeLine);border-radius:10px;padding:6px 10px;font-size:13px;margin-bottom:6px;background:var(--claude);direction:ltr}
+.tool{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--claudeLine);border-radius:8px;padding:3px 9px;font-size:12px;margin:0 0 6px 6px;opacity:.85;direction:ltr}
+.a{margin-bottom:16px}
+.a table{font-size:13px;border:1px solid var(--claudeLine);border-radius:10px;margin:8px 0}
+.a td,.a th{border-color:var(--claudeLine);padding:6px 10px}
+.words{font-size:11px;opacity:.7;border:1px dashed var(--claudeLine);border-radius:6px;padding:2px 6px;display:inline-block;margin-bottom:10px}
+.cta{display:inline-flex;gap:6px;align-items:center;background:var(--claudeInk);color:var(--claude);border-radius:10px;padding:8px 14px;border:0;cursor:pointer;font-weight:600}
+.composer{border:1px solid var(--claudeLine);border-radius:16px;padding:14px;margin-top:20px;opacity:.7;font-size:14px}
+/* phone */
+.phw{flex:none;width:390px;max-width:100%}
+.phone{width:390px;max-width:100%;height:844px;border-radius:48px;border:10px solid #15121b;background:var(--canvas);overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:var(--shadow)}
+.sb{display:flex;justify-content:space-between;padding:12px 26px 4px;font-size:14px;font-weight:600;direction:ltr}
+.ab{display:flex;align-items:center;gap:8px;padding:8px 16px 10px;min-height:52px}
+.ab .back{font-size:24px;color:var(--solid);width:28px}
+.ab h3{font-size:20px;flex:1}
+.pb{flex:1;overflow:auto;padding:0 14px 18px}
+.grp{background:var(--surface);border-radius:16px;overflow:hidden;margin-bottom:14px}
+.grp .r{min-height:56px}
+.gt{font-size:13px;color:var(--ink2);margin:14px 6px 6px}
+.card{background:var(--surface);border-radius:16px;padding:12px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+.card .t{flex:1;min-width:0}
+.pp{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;background:var(--field);cursor:pointer;white-space:nowrap}
+.pp.empty{border-style:dashed;border-color:var(--butterInk);color:var(--butterInk);background:none}
+.pfoot{padding:12px 14px 26px;background:var(--surface);border-top:1px solid var(--line)}
+.pfoot .btn{width:100%;min-height:50px;border-radius:16px;font-size:17px}
+.strip{display:flex;align-items:center;gap:8px;background:var(--lav);color:var(--lavInk);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-weight:600;font-size:15px;cursor:pointer}
+.lock{position:absolute;inset:0;background:linear-gradient(160deg,#3b2f57,#1d1726);color:#fff;padding:60px 14px 0;text-align:center}
+.lock .clock{font-size:76px;font-weight:300;direction:ltr}
+.notif{background:rgba(255,255,255,.18);backdrop-filter:blur(10px);border-radius:20px;padding:12px 14px;text-align:start;margin-top:40px;display:flex;gap:10px;cursor:pointer}
+.notif .ic2{width:36px;height:36px;border-radius:9px;background:#795DBA;flex:none;display:grid;place-items:center;font-size:9px}
+.psheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;box-shadow:var(--shadow);padding:10px 14px 30px}
+.psheet .r{border:0;border-radius:12px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.empty{padding:40px 16px;text-align:center;color:var(--ink2)}
+@media (max-width:860px){.cl-side{display:none}.cl-main{padding:16px}.stage{padding:16px}}
+@media (max-width:430px){.phone{height:760px;border-width:6px;border-radius:36px}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="thesis" id="thesis"></div>
+<div class="subs" id="subs"></div>
+<div class="stage" id="stage"></div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'mut432-wf';
+  var S = { alt: 'B', scene: 'chat', sub: {}, lang: 'ar', theme: '', prof: 'rana', choice: {}, sel: {}, filter: false, sheet: false, psheet: null };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || '{}'); ['alt', 'scene', 'lang', 'theme'].forEach(function (k) { if (saved[k]) S[k] = saved[k]; }); } catch (e) { /* sandboxed */ }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify({ alt: S.alt, scene: S.scene, lang: S.lang, theme: S.theme })); } catch (e) { /* sandboxed */ } }
+
+  function L(a, e) { return S.lang === 'ar' ? a : e; }
+
+  var P = {
+    rana: { ar: 'استوديو رنا', en: 'Rana Studio', dot: '#51B48D', mark: ['لك', 'Yours'] },
+    personal: { ar: 'شخصي', en: 'Personal', dot: '#795DBA', mark: ['شخصي', 'Personal'] },
+    haddad: { ar: 'مكتب حداد', en: 'Haddad Office', dot: '#4A90C2', mark: ['مشترك', 'Co-owned'] },
+    unsorted: { ar: 'غير مصنّف', en: 'Unsorted', dot: '#9b94a8' }
+  };
+  function pn(k) { return L(P[k].ar, P[k].en); }
+  function dot(k) { return '<i class="dot" style="background:' + P[k].dot + '"></i>'; }
+
+  var CAT = { fuel: ['وقود', 'Fuel'], groc: ['بقالة', 'Groceries'], soft: ['برمجيات', 'Software'], food: ['طعام', 'Food'], pharm: ['صيدلية', 'Pharmacy'], tel: ['اتصالات', 'Telecom'], cafe: ['قهوة', 'Café'], office: ['مكتب', 'Office'] };
+  var R = [
+    { id: 'r1', d: 2, v: 'Paz', a: '286.40', c: '₪', s: 'rana', k: 'add', cat: 'fuel' },
+    { id: 'r2', d: 3, v: 'Shufersal', a: '412.90', c: '₪', s: 'personal', k: 'add', cat: 'groc' },
+    { id: 'r3', d: 4, v: 'Aroma', a: '38.00', c: '₪', s: null, k: 'decide', cat: 'cafe', pick: 'personal' },
+    { id: 'r4', d: 5, v: 'Bezeq', a: '129.90', c: '₪', s: 'haddad', k: 'books', cat: 'tel', other: 'haddad' },
+    { id: 'r5', d: 6, v: 'Google Workspace', a: '14.00', c: '$', s: 'rana', k: 'add', cat: 'soft' },
+    { id: 'r6', d: 8, v: 'Wolt', a: '96.50', c: '₪', s: 'personal', k: 'add', cat: 'food' },
+    { id: 'r7', d: 11, v: 'Canva', a: '12.99', c: '$', s: null, k: 'decide', cat: 'soft', pick: 'rana' },
+    { id: 'r8', d: 12, v: 'Paz', a: '301.10', c: '₪', s: 'rana', k: 'add', cat: 'fuel' },
+    { id: 'r9', d: 15, v: 'Super-Pharm', a: '74.20', c: '₪', s: 'personal', k: 'add', cat: 'pharm' },
+    { id: 'r10', d: 18, v: 'Shufersal', a: '356.30', c: '₪', s: 'personal', k: 'add', cat: 'groc' },
+    { id: 'r14', d: 20, v: 'Shufersal', a: '−45.00', c: '₪', s: null, k: 'skip', cat: 'groc' },
+    { id: 'r11', d: 22, v: 'Paz', a: '275.00', c: '₪', s: 'rana', k: 'add', cat: 'fuel' },
+    { id: 'r12', d: 25, v: 'Wolt', a: '142.00', c: '₪', s: 'personal', k: 'add', cat: 'food' },
+    { id: 'r13', d: 27, v: 'Office Depot', a: '219.90', c: '₪', s: null, k: 'decide', cat: 'office', pick: 'rana' }
+  ];
+  function rowById(id) { for (var i = 0; i < R.length; i++) if (R[i].id === id) return R[i]; return null; }
+  function day(d, month) { var m = month === 12 ? ['كانون الأول', 'Dec'] : ['تشرين الثاني', 'Nov']; return S.lang === 'ar' ? d + ' ' + m[0] : d + ' ' + m[1]; }
+  function money(r) { return '<bdi class="num" dir="ltr">' + r.c + r.a + '</bdi>'; }
+  function vend(r) { return '<bdi dir="auto">' + r.v + '</bdi>'; }
+  function cat(r) { return L(CAT[r.cat][0], CAT[r.cat][1]); }
+  function claudeBadge() { return '<span class="badge b-info">' + L('أضافها <bdi>Claude</bdi>', 'Added by <bdi>Claude</bdi>') + '</span>'; }
+
+  function resetChoices() { S.choice = {}; R.forEach(function (r) { if (r.k === 'add') S.choice[r.id] = r.s; if (r.k === 'decide') S.choice[r.id] = ''; }); S.sel = {}; }
+  resetChoices();
+
+  var ALTS = {
+    A: { name: ['A · في المحادثة', 'A · In the chat'], thesis: ['أنت أصلًا تحكي مع Claude، فتوافق هناك مرة وحدة، والأسطر تنزل مباشرة في ملفاتها.', 'You are already talking to Claude, so you approve there once and rows go straight into their profiles.'], learns: ['يتعلّم من: موصل QuickBooks (يحفظ فورًا، تتحقق بعدها).', 'Learns from: the QuickBooks connector (saves at once, you check afterwards).'], best: ['الأفضل في: السرعة، بلا انتقال، أقل بناء.', 'Best at: speed, no hop, least to build.'], cost: ['الكلفة: جدول ٣٠ سطرًا في محادثة صعب المراجعة؛ الخطأ يدخل الدفاتر فورًا؛ لا تراجع جماعي.', 'Costs: a 30-row table in a chat is hard to check; mistakes land in the books at once; no batch undo.'] },
+    B: { name: ['B · مراجعة في متابعة', 'B · Review in MTB3A'], thesis: ['Claude يقرأ ويقترح؛ متابعة تعرض الدفعة مرة في مراجعة الكشف المعروفة، ولا شيء ينزل قبل تأكيدك.', 'Claude reads and suggests; MTB3A shows the batch once in the statement review you know, and nothing lands until you confirm.'], learns: ['يتعلّم من: صندوق Dext مع الاعتماد الجماعي، و«جاهز للمحاسب» في Morning.', 'Learns from: Dext’s costs inbox with batch approval, Morning’s “ready for the accountant”.'], best: ['الأفضل في: مراجعة أسطر كثيرة، تراجع واحد عبر الملفات، الهاتف بنفس المراجعة، خصوصية الملف المشترك.', 'Best at: checking many rows, one undo across profiles, the same review on the phone, privacy on a co-owned profile.'], cost: ['الكلفة: خطوة خارج المحادثة (رابط)، كائن جديد على الخادم، إشعار.', 'Costs: one hop out of the chat (a link), a new server object, a push.'] },
+    C: { name: ['C · مسودات في كل ملف', 'C · Drafts per profile'], thesis: ['أسطر Claude تنزل مسودات في ملفاتها، وكل ملف يعتمد مسوداته.', 'Claude’s rows land as drafts in their profiles; each profile approves its own.'], learns: ['يتعلّم من: تقارير Expensify لكل مساحة عمل، ومسودات Xero.', 'Learns from: Expensify’s per-workspace reports, Xero’s drafts.'], best: ['الأفضل في: كل ملف يراجعه شخص مختلف؛ لا خطوة خارج المحادثة.', 'Best at: a different checker per profile; no hop out of the chat.'], cost: ['الكلفة: حالة «مسودة» يجب أن تستثنيها كل المجاميع والتقارير والتصدير والضريبة؛ كشف واحد = اعتماد في كل ملف؛ «غير مصنّف» لا يظهر على البوابة.', 'Costs: a draft state every total, report, export and VAT must exclude; one statement = one approval per profile; Unsorted has no portal view.'] }
+  };
+  var SCENES = [
+    ['chat', '١ في Claude', '1 In Claude'],
+    ['approve', '٢ الاعتماد', '2 Approve'],
+    ['profile', '٣ داخل الملف', '3 Inside a profile'],
+    ['connect', '٤ ربط Claude', '4 Connect Claude'],
+    ['edges', '٥ حالات أخرى', '5 Edges']
+  ];
+  var SUBS = {
+    chat: { A: [], B: [], C: [] },
+    approve: {
+      A: [['proposal', 'الاقتراح', 'Proposal'], ['done', 'بعد «يلا»', 'After “go”']],
+      B: [['ready', 'جاهزة', 'Ready'], ['done', 'تمّ', 'Done'], ['offline', 'غير متصل', 'Offline'], ['failed', 'فشل التأكيد', 'Confirm failed']],
+      C: [['rana', P.rana.ar, 'Rana Studio'], ['personal', 'شخصي', 'Personal'], ['unsorted', 'غير مصنّف', 'Unsorted'], ['approved', 'بعد الاعتماد', 'Approved']]
+    },
+    profile: { all: [['spent', 'المصروف', 'Spent'], ['needs', 'ينقصها إيصال', 'Needs receipt'], ['home', 'الرئيسية', 'Home']] },
+    connect: { all: [['row', 'الصف', 'The row'], ['first', 'أول مرة', 'First time'], ['connected', 'مرتبط', 'Connected'], ['confirm', 'تأكيد الإيقاف', 'Turning off'], ['off', 'متوقف', 'Off'], ['refused', 'Claude وهو متوقف', 'Claude while off']] },
+    edges: {
+      A: [['filterEmpty', 'الفلتر فارغ', 'Filter empty'], ['closed', 'شهر مقفل', 'Closed month'], ['unreach', 'تعذّر الاتصال', 'Unreachable']],
+      B: [['gone', 'لم تعد موجودة', 'Gone'], ['other', 'أُكّدت من جهاز آخر', 'Confirmed elsewhere'], ['closed', 'شهر مقفل', 'Closed month'], ['unreach', 'تعذّر الاتصال', 'Unreachable']],
+      C: [['offline', 'غير متصل', 'Offline'], ['failed', 'فشل الاعتماد', 'Approve failed'], ['hidden', 'لا مسودات', 'No drafts'], ['unsortedGap', 'غير مصنّف', 'Unsorted gap']]
+    }
+  };
+  function subsFor() { var s = SUBS[S.scene]; return s.all || s[S.alt] || []; }
+  function curSub() { var list = subsFor(); var k = S.scene + S.alt; var v = S.sub[k]; if (!v || !list.some(function (x) { return x[0] === v; })) v = list.length ? list[0][0] : ''; return v; }
+  function setSub(v) { S.sub[S.scene + S.alt] = v; }
+
+  /* ---------- frames ---------- */
+  function seg(id, items, cur) {
+    return '<span class="seg">' + items.map(function (it) { return '<button data-act="' + id + '" data-arg="' + it[0] + '" class="' + (it[0] === cur ? 'on' : '') + '">' + it[1] + '</button>'; }).join('') + '</span>';
+  }
+  function desk(url, inner, cap) {
+    return '<div class="dkw"><p class="cap">' + (cap || L('البوابة · سطح المكتب', 'Portal · desktop')) + '</p><div class="dk"><div class="dk-url"><i></i><i></i><i></i><span>' + url + '</span></div><div class="dk-scroll"><div class="dk-in">' + inner + '</div></div></div></div>';
+  }
+  function phone(inner, cap) {
+    return '<div class="phw"><p class="cap">' + (cap || L('الهاتف · iPhone بالحجم الحقيقي', 'Phone · iPhone at real size')) + '</p><div class="phone"><div class="sb"><span>21:42</span><span>●●● 5G ▮</span></div>' + inner + '</div></div>';
+  }
+  function appBar(title, back) { return '<div class="ab">' + (back ? '<span class="back">' + L('›', '‹') + '</span>' : '') + '<h3>' + title + '</h3></div>'; }
+  function chrome(section, opts) {
+    opts = opts || {};
+    var dests = [['home', 'الرئيسية', 'Home'], ['income', 'الدخل', 'Income'], ['received', 'المستلَم', 'Received'], ['spent', 'المصروف', 'Spent'], ['clients', 'العملاء', 'Clients']];
+    var chipTxt = opts.allProfiles ? L('كل الملفات', 'All profiles') : pn(opts.prof || 'rana');
+    var chipDot = opts.allProfiles ? '' : dot(opts.prof || 'rana');
+    return '<div class="chrome"><span class="ic">[D? icon]</span><span class="pill">' + dests.map(function (d) { return '<span class="' + (d[0] === section ? 'on' : '') + '">' + L(d[1], d[2]) + '</span>'; }).join('') + '</span>' +
+      (opts.noChip ? '' : '<span class="chip" data-act="sheet">' + chipDot + chipTxt + ' ▾</span>') + '<span class="grow"></span><span class="island">ر</span></div>';
+  }
+  function chipSheet() {
+    var h = '<div class="sheet">';
+    ['rana', 'personal', 'haddad'].forEach(function (k) { h += '<div class="r" data-act="prof" data-arg="' + k + '">' + dot(k) + '<span class="t">' + pn(k) + '</span><span class="badge b-neu">' + L(P[k].mark[0], P[k].mark[1]) + '</span>' + (S.prof === k ? ' ✓' : '') + '</div>'; });
+    h += '<div class="gt">' + L('هذا الملف', 'This profile') + '</div><div class="r sm mute">' + L('المشاركة · الجدول · الإصدار · الفئات …', 'Sharing · Schedule · Invoicing · Categories …') + '</div>';
+    h += '<p class="note">' + L('لا أعداد في هذه القائمة (MUT-1389 AC2).', 'No counts in this sheet (MUT-1389 AC2).') + '</p></div>';
+    return h;
+  }
+  function spentTabs(opts) {
+    opts = opts || {};
+    var t = [['exp', 'المصاريف', 'Expenses'], ['groups', 'المجموعات', 'Groups'], ['receipts', 'الإيصالات', 'Receipts']];
+    if (opts.tray) t.push(['tray', 'من Claude · ' + opts.tray, 'From Claude · ' + opts.tray, 'new']);
+    t.push(['statements', 'كشوفات الحساب', 'Statements']);
+    if (opts.needs) t.push(['needs', 'ينقصها إيصال · ' + opts.needs, 'Needs receipt · ' + opts.needs]);
+    return '<div class="tabs">' + t.map(function (x) { return '<span class="' + (x[0] === opts.on ? 'on ' : '') + (x[3] || '') + '">' + L(x[1], x[2]) + '</span>'; }).join('') + '</div>';
+  }
+
+  /* ---------- Claude chat ---------- */
+  function claudeFrame(inner) {
+    return desk('claude.ai/chat/…', '<div class="cl"><div class="cl-side"><div><b>Claude</b></div><div class="on">' + L('كشف تشرين الثاني', 'November statement') + '</div><div>' + L('عرض سعر لنادي', 'Quote for Nadi') + '</div><div>' + L('خطة الأسبوع', 'Week plan') + '</div></div><div class="cl-main" dir="' + (S.lang === 'ar' ? 'rtl' : 'ltr') + '">' + inner + '<div class="composer">' + L('اكتب لـ Claude…', 'Reply to Claude…') + '</div></div></div>', L('Claude.ai · سطح المكتب (كلام Claude مثال، ليس نصّنا)', 'Claude.ai · desktop (Claude’s words are an example, not our copy)'));
+  }
+  function userMsg(txt, file) { return '<div class="u">' + (file ? '<div><span class="file">PDF · isracard-2026-11.pdf</span></div>' : '') + txt + '</div>'; }
+  function tools(list) { return '<div>' + list.map(function (t) { return '<span class="tool">MTB3A · ' + t + '</span>'; }).join('') + '</div>'; }
+  function chatTable(withPicks) {
+    var h = '<table><tr><th>' + L('التاريخ', 'Date') + '</th><th>' + L('البائع', 'Vendor') + '</th><th class="amt">' + L('المبلغ', 'Amount') + '</th><th>' + L('الملف', 'Profile') + '</th></tr>';
+    R.forEach(function (r) {
+      if (r.k === 'skip' || r.k === 'books') return;
+      var p = r.s || (withPicks ? r.pick : null);
+      h += '<tr><td>' + day(r.d) + '</td><td>' + vend(r) + '</td><td class="amt">' + money(r) + '</td><td>' + (p ? pn(p) : '<b>?</b>') + '</td></tr>';
+    });
+    return h + '</table>';
+  }
+  function chatA(stage) {
+    var h = userMsg(L('هاد كشف بطاقة تشرين الثاني. سجّله بمتابعة.', 'Here’s my November card statement. Put it in MTB3A.'), true);
+    h += '<div class="a"><span class="words">' + L('كلام Claude', 'Claude’s words') + '</span>' + tools(['list_profiles', 'suggest_profiles']) + '<p>' + L('قرأت 14 سطرًا. هيك بقترح:', 'I read 14 rows. Here’s what I suggest:') + '</p>' + chatTable(false) +
+      '<p>' + L('Bezeq ‏<bdi dir="ltr">₪129.90</bdi> موجودة في مكتب حداد، رح أتركها. استرجاع Shufersal متروك.<br><b>لأي ملف Aroma وCanva وOffice Depot؟</b>', 'Bezeq <bdi dir="ltr">₪129.90</bdi> is already in Haddad Office, so I’ll skip it. The Shufersal refund is skipped.<br><b>Which profile for Aroma, Canva and Office Depot?</b>') + '</p></div>';
+    if (stage === 'proposal') return h;
+    h += userMsg(L('Aroma شخصي، والباقي للاستوديو. يلا.', 'Aroma is personal, the other two the studio. Go.'));
+    h += '<div class="a">' + tools(['add_expense ×12']) + '<p>' + L('أضفت 12 مصروفًا: استوديو رنا 6 · شخصي 6. ولا واحد معه إيصال لسا.', 'Added 12 expenses: Rana Studio 6 · Personal 6. None has a receipt yet.') + '</p></div>';
+    return h;
+  }
+  function chatB() {
+    var h = userMsg(L('هاد كشف بطاقة تشرين الثاني. سجّله بمتابعة.', 'Here’s my November card statement. Put it in MTB3A.'), true);
+    h += '<div class="a"><span class="words">' + L('كلام Claude', 'Claude’s words') + '</span>' + tools(['list_profiles', 'suggest_profiles', 'send_for_review']) + '<p>' + L('بعتّ 13 سطرًا لمتابعة: 9 إلها ملف، 3 بدها ملف، وواحد موجود بدفاترك.', 'Sent 13 rows to MTB3A: 9 have a profile, 3 need one, 1 is already in your books.') + '</p>' +
+      '<button class="cta" data-act="scene" data-arg="approve">' + L('راجِع في متابعة ↗', 'Review in MTB3A ↗') + '</button></div>';
+    return h;
+  }
+  function chatC() {
+    var h = userMsg(L('هاد كشف بطاقة تشرين الثاني. سجّله بمتابعة.', 'Here’s my November card statement. Put it in MTB3A.'), true);
+    h += '<div class="a"><span class="words">' + L('كلام Claude', 'Claude’s words') + '</span>' + tools(['list_profiles', 'suggest_profiles', 'add_expense draft ×9', 'add_expense inbox ×3']) + '<p>' + L('ضفت مسودات: استوديو رنا 4 · شخصي 5 · غير مصنّف 3. Bezeq موجودة في مكتب حداد. اعتمدهم من «من Claude» بكل ملف.', 'Added drafts: Rana Studio 4 · Personal 5 · Unsorted 3. Bezeq is already in Haddad Office. Approve them under “From Claude” in each profile.') + '</p>' +
+      '<button class="cta" data-act="scene" data-arg="approve">' + L('افتح متابعة ↗', 'Open MTB3A ↗') + '</button></div>';
+    return h;
+  }
+
+  /* ---------- B review ---------- */
+  function countsB() {
+    var c = { rana: 0, personal: 0, haddad: 0 }, decide = 0;
+    R.forEach(function (r) { if (r.k === 'add' || r.k === 'decide') { var v = S.choice[r.id]; if (v === 'skip') return; if (!v) decide++; else c[v]++; } });
+    return { c: c, decide: decide };
+  }
+  function profSelect(r) {
+    var v = S.choice[r.id] || '';
+    var o = '<select data-act="pick" data-arg="' + r.id + '" class="' + (v ? '' : 'empty') + '" aria-label="' + L('الملف', 'Profile') + '">';
+    o += '<option value=""' + (v ? '' : ' selected') + '>' + L('اختر ملفًا', 'Choose profile') + '</option>';
+    ['rana', 'personal', 'haddad'].forEach(function (k) { o += '<option value="' + k + '"' + (v === k ? ' selected' : '') + '>' + pn(k) + '</option>'; });
+    o += '<option value="skip"' + (v === 'skip' ? ' selected' : '') + '>' + L('تخطٍّ', 'Skip') + '</option></select>';
+    if (v && v === r.s) o += ' <span class="badge b-neu">' + L('مقترح', 'Suggested') + '</span>';
+    return o;
+  }
+  function reviewRow(r, opts) {
+    var cb = opts.select ? '<td><input type="checkbox" data-act="sel" data-arg="' + r.id + '"' + (S.sel[r.id] ? ' checked' : '') + ' aria-label="' + L('تحديد السطر', 'Select row') + '"></td>' : '<td></td>';
+    var last;
+    if (r.k === 'books') last = '<span class="badge b-neu">' + L('موجود في ', 'Already in ') + pn(r.other) + '</span>';
+    else if (r.k === 'skip') last = '<span class="badge b-neu">' + L('استرجاع', 'Refund') + '</span>';
+    else last = profSelect(r);
+    var closed = opts.closed && S.choice[r.id] === 'haddad' ? ' <span class="badge b-warn">' + L('تشرين الثاني مقفل في مكتب حداد', 'November is closed in Haddad Office') + '</span>' : '';
+    return '<tr>' + cb + '<td>' + day(r.d) + '</td><td>' + vend(r) + '</td><td class="mute">' + cat(r) + '</td><td class="amt">' + money(r) + '</td><td>' + last + closed + '</td><td><span class="badge b-neu">' + L('بلا إيصال', 'No receipt') + '</span></td></tr>';
+  }
+  function reviewB(state) {
+    var n = countsB();
+    var h = chrome('home', { allProfiles: true }) + '<div class="main">';
+    h += '<div class="ph"><h2>' + L('من Claude', 'From Claude') + '</h2><span class="mute sm">' + L('أُرسل 7 كانون الأول 21:40 · بطاقة ••4417 · تشرين الثاني', 'Sent 7 Dec 21:40 · Card ••4417 · November') + '</span></div>';
+    if (state === 'offline') h += '<div class="banner warn">⚠ ' + L('غير متصل', 'Offline') + '</div>';
+    if (state === 'failed') h += '<div class="banner err">⚠ ' + L('لم يُضف شيء. حاول مجددًا.', 'Nothing was added. Try again.') + '</div>';
+    if (state === 'done') return h + doneB() + '</div>';
+    var selN = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length;
+    h += '<div class="box">';
+    if (selN) h += '<div class="bulk">' + L(selN + ' محدد', selN + ' selected') + ' · ' + L('نقل إلى', 'Move to') + ' <select data-act="bulk"><option value="">…</option><option value="rana">' + pn('rana') + '</option><option value="personal">' + pn('personal') + '</option><option value="haddad">' + pn('haddad') + '</option><option value="skip">' + L('تخطٍّ', 'Skip') + '</option></select></div>';
+    h += '<table><tr><th></th><th>' + L('التاريخ', 'Date') + '</th><th>' + L('الوصف', 'Description') + '</th><th>' + L('الفئة', 'Category') + '</th><th class="amt">' + L('المبلغ', 'Amount') + '</th><th>' + L('الملف', 'Profile') + '</th><th>' + L('الإيصال', 'Receipt') + '</th></tr>';
+    var secs = [['decide', 'لتقرّر', 'To decide'], ['add', 'للإضافة', 'To add'], ['books', 'موجودة في دفاترك', 'Already in your books'], ['skip', 'متروكة', 'Skipped']];
+    secs.forEach(function (s) {
+      var rows = R.filter(function (r) { return r.k === s[0]; });
+      h += '<tr><td colspan="7" class="sec">' + L(s[1], s[2]) + ' · ' + rows.length + '</td></tr>';
+      rows.forEach(function (r) { h += reviewRow(r, { select: s[0] === 'add' || s[0] === 'decide', closed: state === 'closed' }); });
+    });
+    h += '</table><div class="foot">';
+    ['rana', 'personal', 'haddad'].forEach(function (k) { if (n.c[k]) h += '<span>' + dot(k) + ' ' + pn(k) + ' <b class="num">' + n.c[k] + '</b></span>'; });
+    if (n.decide) h += '<span class="badge b-warn">' + L('لتقرّر ' + n.decide, 'To decide ' + n.decide) + '</span>';
+    h += '<span class="grow"></span><button class="btn" data-act="confirmB"' + (n.decide || state === 'offline' || state === 'closed' ? ' disabled' : '') + '>' + L('تأكيد', 'Confirm') + '</button></div></div>';
+    h += '<p class="note">' + L('نفس مراجعة الكشف (MUT-794) مع منتقي الملف لكل سطر (MUT-1359). تُرى لصاحبها فقط.', 'The statement review (MUT-794) with MUT-1359’s per-row picker. Only the sender sees it.') + '</p></div>';
+    return h;
+  }
+  function doneB() {
+    var per = { rana: 6, personal: 6 };
+    var h = '<div class="box" style="padding:22px;max-width:620px"><h2 style="font-size:24px;margin-bottom:10px">' + L('تمّ', 'Done') + '</h2>';
+    h += '<span class="ph-ph">[D? motion: rows settle into their profiles]</span>';
+    Object.keys(per).forEach(function (k) { h += '<div class="r" style="padding-inline:0">' + dot(k) + '<span class="t">' + pn(k) + ' · <span class="num">' + per[k] + '</span></span><button class="lnk">' + L('ينقصها إيصال · ' + per[k], 'Needs receipt · ' + per[k]) + '</button></div>'; });
+    h += '<div style="display:flex;gap:12px;align-items:center;margin-top:12px"><button class="btn sec2" data-act="undoB">' + L('تراجع', 'Undo') + '</button><span class="drain"><i></i></span></div></div>';
+    return h;
+  }
+  function phoneB(state) {
+    if (state === 'push') {
+      return phone('<div class="lock"><div class="clock">21:41</div><div>' + L('الأحد 7 كانون الأول', 'Sunday 7 December') + '</div><div class="notif" data-act="scene" data-arg="approve"><span class="ic2">[D? icon]</span><div><b>MTB3A</b><div>' + L('أرسل Claude ‏13 سطرًا للمراجعة', 'Claude sent 13 rows to review') + '</div></div></div></div>', L('الهاتف · إشعار واحد للدفعة', 'Phone · one push per batch'));
+    }
+    var n = countsB();
+    var body = appBar(L('من Claude', 'From Claude'), true) + '<div class="pb">';
+    if (state === 'offline') body += '<div class="banner warn">⚠ ' + L('غير متصل', 'Offline') + '</div>';
+    if (state === 'failed') body += '<div class="banner err">⚠ ' + L('لم يُضف شيء. حاول مجددًا.', 'Nothing was added. Try again.') + '</div>';
+    if (state === 'done' || state === 'other') {
+      body += '<div class="empty"><h2 style="font-size:26px;color:var(--ink)">' + L('تمّ', 'Done') + '</h2><p>' + pn('rana') + ' 6 · ' + pn('personal') + ' 6</p>' + (state === 'done' ? '<button class="btn sec2" data-act="undoB">' + L('تراجع', 'Undo') + '</button>' : '') + '</div></div>';
+      return phone(body);
+    }
+    body += '<div class="gt">' + L('لتقرّر', 'To decide') + ' · 3</div>';
+    R.filter(function (r) { return r.k === 'decide'; }).concat(R.filter(function (r) { return r.k === 'add'; })).forEach(function (r, i) {
+      if (i === 3) body += '<div class="gt">' + L('للإضافة', 'To add') + ' · 9</div>';
+      var v = S.choice[r.id];
+      body += '<div class="card"><div class="t"><div>' + vend(r) + '</div><div class="sm mute">' + day(r.d) + ' · ' + cat(r) + '</div></div><div style="text-align:end"><div>' + money(r) + '</div><span class="pp ' + (v ? '' : 'empty') + '" data-act="psheet" data-arg="' + r.id + '">' + (v && v !== 'skip' ? dot(v) + pn(v) : v === 'skip' ? L('تخطٍّ', 'Skip') : L('اختر ملفًا', 'Choose profile')) + '</span></div></div>';
+    });
+    body += '<div class="gt">' + L('موجودة في دفاترك', 'Already in your books') + ' · 1</div><div class="card"><div class="t">Bezeq<div class="sm mute">' + day(5) + '</div></div><span class="badge b-neu">' + L('موجود في مكتب حداد', 'Already in Haddad Office') + '</span></div>';
+    body += '</div><div class="pfoot"><button class="btn" data-act="confirmB"' + (n.decide || state === 'offline' ? ' disabled' : '') + '>' + L('اعتمِد ' + (12 - n.decide - skipCount()), 'Approve ' + (12 - n.decide - skipCount())) + '</button></div>';
+    if (S.psheet) body += profSheetPhone(S.psheet);
+    return phone(body);
+  }
+  function skipCount() { var c = 0; Object.keys(S.choice).forEach(function (k) { if (S.choice[k] === 'skip') c++; }); return c; }
+  function profSheetPhone(id) {
+    var r = rowById(id);
+    var h = '<div class="psheet"><div class="grab"></div><div class="gt">' + vend(r) + ' · ' + money(r) + '</div>';
+    ['rana', 'personal', 'haddad'].forEach(function (k) { h += '<div class="r" data-act="ppick" data-arg="' + id + ':' + k + '">' + dot(k) + '<span class="t">' + pn(k) + '</span>' + (r.s === k ? '<span class="badge b-neu">' + L('مقترح', 'Suggested') + '</span>' : '') + (S.choice[id] === k ? ' ✓' : '') + '</div>'; });
+    h += '<div class="r" data-act="ppick" data-arg="' + id + ':skip"><span class="t">' + L('تخطٍّ', 'Skip') + '</span></div></div>';
+    return h;
+  }
+
+  /* ---------- C tray ---------- */
+  var TRAY = { rana: ['r1', 'r5', 'r8', 'r11'], personal: ['r2', 'r6', 'r9', 'r10', 'r12'], unsorted: ['r3', 'r7', 'r13'] };
+  function trayC(prof, state) {
+    var ids = TRAY[prof] || [];
+    var approved = state === 'approved';
+    var h = chrome('spent', { prof: prof }) + '<div class="main"><div class="ph"><h2>' + L('المصروف', 'Spent') + '</h2></div>';
+    h += spentTabs({ on: approved ? 'exp' : 'tray', tray: approved ? 0 : ids.length, needs: approved ? 4 : 0 });
+    if (state === 'offline') h += '<div class="banner warn">⚠ ' + L('غير متصل', 'Offline') + '</div>';
+    if (state === 'failed') h += '<div class="banner err">⚠ ' + L('لم يُعتمد شيء. حاول مجددًا.', 'Nothing was approved. Try again.') + '</div>';
+    if (approved) {
+      h += expenseList('rana', 'C');
+      h += '<div class="toast">' + L('اعتُمدت 4', '4 approved') + ' <button class="lnk">' + L('تراجع', 'Undo') + '</button><span class="drain"><i></i></span></div>';
+      return h + '</div>';
+    }
+    h += '<div class="box"><div class="bulk">' + L('4 محدد', '4 selected') + ' · <button class="lnk">' + L('نقل إلى…', 'Move to…') + '</button></div><table><tr><th></th><th>' + L('التاريخ', 'Date') + '</th><th>' + L('الوصف', 'Description') + '</th><th>' + L('الفئة', 'Category') + '</th><th class="amt">' + L('المبلغ', 'Amount') + '</th><th>' + L('الإيصال', 'Receipt') + '</th><th></th></tr>';
+    ids.forEach(function (id) { var r = rowById(id); h += '<tr><td><input type="checkbox" checked aria-label="' + L('تحديد السطر', 'Select row') + '"></td><td>' + day(r.d) + '</td><td>' + vend(r) + '</td><td class="mute">' + cat(r) + '</td><td class="amt">' + money(r) + '</td><td><span class="badge b-neu">' + L('بلا إيصال', 'No receipt') + '</span></td><td><button class="lnk dan">' + L('حذف', 'Delete') + '</button></td></tr>'; });
+    h += '</table><div class="foot"><span class="grow"></span><button class="btn" data-act="approveC"' + (state === 'offline' ? ' disabled' : '') + '>' + L('اعتمِد ' + ids.length, 'Approve ' + ids.length) + '</button></div></div>';
+    h += '<p class="note">' + L('ترى المسودات أنت فقط، حتى في ملف مشترك.', 'Only the sender sees drafts, even in a co-owned profile.') + '</p></div>';
+    if (S.sheet) h += chipSheet();
+    return h;
+  }
+  function trayPortalUnsorted() {
+    return chrome('spent', { prof: 'rana' }) + '<div class="main"><div class="ph"><h2>' + L('غير مصنّف', 'Unsorted') + '</h2></div><div class="box empty"><p><b>' + L('لا يوجد عرض لـ«غير مصنّف» على البوابة اليوم.', 'The portal has no Unsorted view today.') + '</b></p><p class="sm">' + L('في C تحتاج البوابة واحدًا، أو تُعتمد هذه الأسطر من الهاتف فقط.', 'C needs one, or these rows can be approved on the phone only.') + '</p></div></div>';
+  }
+  function phoneC(prof, state) {
+    var body = appBar(L('الأخيرة', 'Recent'), false) + '<div class="pb">';
+    if (state === 'approved' || state === 'hidden') { body += recentList(); return phone(body + '</div>'); }
+    var ids = TRAY[prof] || TRAY.rana;
+    body += '<div class="strip">' + dot(prof === 'unsorted' ? 'unsorted' : prof) + L('من Claude · ' + ids.length, 'From Claude · ' + ids.length) + '<span class="grow"></span><span class="chev"></span></div>';
+    if (state === 'offline') body += '<div class="banner warn">⚠ ' + L('غير متصل', 'Offline') + '</div>';
+    ids.forEach(function (id) { var r = rowById(id); body += '<div class="card"><div class="t">' + vend(r) + '<div class="sm mute">' + day(r.d) + ' · ' + (prof === 'unsorted' ? L('غير مصنّف', 'Unsorted') : cat(r)) + '</div></div>' + money(r) + '</div>'; });
+    body += '</div><div class="pfoot"><button class="btn"' + (state === 'offline' ? ' disabled' : '') + ' data-act="approveC">' + (prof === 'unsorted' ? L('صنّف 3', 'Sort 3') : L('اعتمِد ' + ids.length, 'Approve ' + ids.length)) + '</button></div>';
+    return phone(body);
+  }
+
+  /* ---------- after landing ---------- */
+  function expenseList(prof, alt) {
+    var mine = [{ d: 1, m: 12, v: 'Ofek Print', a: '540.00', c: '₪', cat: 'office' }, { d: 29, v: 'Ace', a: '63.90', c: '₪', cat: 'office' }];
+    var fromClaude = alt === 'C' ? ['r1', 'r5', 'r8', 'r11'] : ['r1', 'r5', 'r7', 'r8', 'r11', 'r13'];
+    var rows = mine.map(function (x) { return { r: x, cl: false }; }).concat(fromClaude.map(function (id) { return { r: rowById(id), cl: true }; }));
+    rows.sort(function (a, b) { return (b.r.m || 11) * 100 + b.r.d - ((a.r.m || 11) * 100 + a.r.d); });
+    if (S.filter) rows = rows.filter(function (x) { return x.cl; });
+    var h = '';
+    if (alt === 'A') h += '<div style="margin-bottom:10px"><button class="badge ' + (S.filter ? 'b-info' : 'b-neu') + '" style="border:0;cursor:pointer;padding:6px 12px;font-size:13px" data-act="filter">' + L('من Claude', 'From Claude') + (S.filter ? ' ✕' : '') + '</button></div>';
+    if (!rows.length) return h + '<div class="box empty">' + L('لا شيء من Claude في هذه الفترة.', 'Nothing from Claude in this period.') + '</div>';
+    h += '<div class="box"><table><tr><th>' + L('التاريخ', 'Date') + '</th><th>' + L('الوصف', 'Description') + '</th><th>' + L('الفئة', 'Category') + '</th><th class="amt">' + L('المبلغ', 'Amount') + '</th></tr>';
+    rows.forEach(function (x) { var r = x.r; h += '<tr><td>' + day(r.d, r.m) + '</td><td>' + vend(r) + ' ' + (x.cl ? claudeBadge() : '') + '</td><td class="mute">' + cat(r) + '</td><td class="amt">' + money(r) + '</td></tr>'; });
+    return h + '</table></div>';
+  }
+  function needsList() {
+    var ids = ['r1', 'r5', 'r7', 'r8', 'r11', 'r13'];
+    var h = '<div class="box"><div class="sec">' + L('تشرين الثاني 2026', 'November 2026') + '</div><table>';
+    ids.forEach(function (id) { var r = rowById(id); h += '<tr><td>' + day(r.d) + '</td><td>' + vend(r) + ' ' + claudeBadge() + '</td><td class="amt">' + money(r) + '</td><td><button class="lnk">' + L('إرفاق', 'Attach') + '</button> · <button class="lnk">' + L('لا إيصال لها', 'No receipt') + '</button></td></tr>'; });
+    return h + '</table></div><p class="note">' + L('الإيصال يصل لاحقًا: إرفاق هنا، أو الهاتف، أو الإيصالات بالبريد، أو Claude Code.', 'Receipts come later: Attach here, the phone, receipts by email, or Claude Code.') + '</p>';
+  }
+  function homeTodos(alt) {
+    var h = chrome('home', { prof: 'rana' }) + '<div class="main"><div class="ph"><h2>' + L('الرئيسية', 'Home') + '</h2></div><div class="tabs"><span class="on">' + L('الإيصالات والمهام', 'Receipts & to-dos') + '</span><span>' + L('الداخل والخارج', 'In & out') + '</span></div><div class="box">';
+    if (alt === 'B') h += '<div class="todo">' + dot('rana') + '<span class="grow"><b>' + L('من Claude · 13 سطر للمراجعة', 'From Claude · 13 rows to review') + '</b><div class="sm mute">' + L('أُرسل 7 كانون الأول 21:40', 'Sent 7 Dec 21:40') + '</div></span><span class="chev"></span></div>';
+    if (alt === 'C') h += '<div class="todo">' + dot('rana') + '<span class="grow"><b>' + L('من Claude · 4', 'From Claude · 4') + '</b></span><span class="chev"></span></div>';
+    h += '<div class="todo"><span class="grow">' + L('ينقصها إيصال · 6', 'Needs receipt · 6') + '</span><span class="chev"></span></div><div class="todo"><span class="grow">' + L('الإيصالات · 2 للمراجعة', 'Receipts · 2 to review') + '</span><span class="chev"></span></div></div>';
+    h += '<p class="note">' + L('أعداد فقط، بلا مبالغ على الرئيسية.', 'Counts only; no money on Home.') + (alt === 'B' ? L(' تظهر في كل ملف تمسّه الدفعة، لصاحبها فقط. بعد التأكيد: «من Claude · تمّ» حتى تنتهي نافذة التراجع.', ' Shown in every profile the batch touches, to the sender only. After Confirm: “From Claude · Done” until the undo window ends.') : '') + '</p></div>';
+    return h;
+  }
+  function recentList() {
+    var h = '<div class="gt">' + L('اليوم', 'Today') + '</div>';
+    ['r11', 'r8', 'r5', 'r1'].forEach(function (id) { var r = rowById(id); h += '<div class="card"><div class="t">' + vend(r) + '<div class="sm">' + claudeBadge() + ' <span class="mute">' + day(r.d) + '</span></div></div>' + money(r) + '</div>'; });
+    return h;
+  }
+  function phoneNeeds() {
+    var body = appBar(L('ينقصها إيصال', 'Needs receipt'), true) + '<div class="pb"><div class="gt">' + L('تشرين الثاني 2026', 'November 2026') + '</div>';
+    ['r1', 'r5', 'r8', 'r11'].forEach(function (id) { var r = rowById(id); body += '<div class="card"><div class="t">' + vend(r) + '<div class="sm mute">' + day(r.d) + '</div><div style="margin-top:6px"><button class="pp">' + L('تصوير', 'Camera') + '</button> <button class="pp">' + L('ملفات', 'Files') + '</button> <button class="lnk sm">' + L('لا إيصال لها', 'No receipt') + '</button></div></div>' + money(r) + '</div>'; });
+    return phone(body + '</div>');
+  }
+
+  /* ---------- connect ---------- */
+  var APPS = [
+    { n: 'Claude', trust: ['Claude', 'Claude'], on: [2, 12], used: L('اليوم 21:40', 'today 21:40') },
+    { n: 'Claude Code', trust: ['تطبيق على جهازك', 'An app on your computer'], on: [28, 11], used: L('5 كانون الأول 18:05', '5 Dec 18:05') }
+  ];
+  function youPage(rowSub, hl) {
+    var h = chrome('', { noChip: true }) + '<div class="main"><div class="ph"><h2>' + L('رنا حداد', 'Rana Haddad') + '</h2></div>';
+    h += '<div class="tabs"><span class="on">' + L('الحساب', 'Account') + '</span><span>' + L('الإشعارات', 'Notifications') + '</span><span>' + L('التطبيق', 'App') + '</span><span>' + L('مساعدة', 'Help') + '</span></div>';
+    var rows = [[L('الاشتراك', 'Billing'), L('الأعمال · شهري', 'Business · monthly')], [L('بياناتك', 'Your data'), ''], [L('تغيير كلمة المرور', 'Change password'), ''], [L('الهاتف', 'Phone'), '<bdi dir="ltr">+972 52 418 3390</bdi>'], [L('مفاتيح المرور', 'Passkeys'), ''], [L('التحقق بخطوتين', 'Two-step'), L('مفعّل · تطبيق', 'On · app')], ['CLAUDE', rowSub], [L('الإيصالات بالبريد', 'Receipts by email'), L('12 من 100', '12 of 100')], [L('التطبيقات المرتبطة', 'Connected apps'), '']];
+    h += '<div class="rows" style="max-width:640px">' + rows.map(function (r) { var isC = r[0] === 'CLAUDE'; return '<div class="r' + (isC && hl ? ' hl' : '') + '"' + (isC ? ' data-act="sub" data-arg="connected"' : '') + '><span class="t"><div>' + (isC ? L('ربط <bdi>Claude</bdi>', 'Connect <bdi>Claude</bdi>') : r[0]) + '</div>' + (r[1] ? '<div>' + r[1] + '</div>' : '') + '</span><span class="chev"></span></div>'; }).join('') + '</div></div>';
+    return h;
+  }
+  function drawerConnect(state) {
+    var on = state !== 'off';
+    var h = '<div class="scrim"></div><div class="drawer"><div class="dr-h"><span>' + L('ربط <bdi>Claude</bdi>', 'Connect <bdi>Claude</bdi>') + '</span><span>✕</span></div><div class="dr-b">';
+    if (state === 'unreach') return h + '<div class="empty">' + L('تعذّر الاتصال.', 'Can’t reach MTB3A.') + '<br><br><button class="btn sec2">' + L('إعادة المحاولة', 'Retry') + '</button></div></div></div>';
+    h += '<div class="rows">';
+    if (state === 'confirm') h += '<div class="conf" role="group"><p>' + L('إيقاف Claude؟ يُفصل تطبيقان فورًا.', 'Turn off? 2 connected apps lose access now.') + '</p><button class="btn sec2" data-act="sub" data-arg="connected">' + L('إلغاء', 'Cancel') + '</button> <button class="btn dan" data-act="sub" data-arg="off">' + L('إيقاف', 'Turn off') + '</button></div>';
+    else h += '<div class="r"><span class="t"><div>' + L('السماح لـ <bdi>Claude</bdi>', 'Allow <bdi>Claude</bdi>') + '</div></span><button class="sw ' + (on ? '' : 'off') + '" role="switch" aria-checked="' + on + '" aria-label="' + L('السماح لـ Claude', 'Allow Claude') + '" data-act="sub" data-arg="' + (on ? (state === 'first' ? 'off' : 'confirm') : 'first') + '"></button></div>';
+    h += '</div>';
+    if (!on) return h + '</div></div>' + '<div class="toast">' + L('توقف <bdi>Claude</bdi>', '<bdi>Claude</bdi> is off') + '</div>';
+    h += '<label class="sm mute">' + L('عنوان MCP', 'MCP address') + '</label><div class="copy"><code>https://api.mtb3a.com/mcp</code><button class="lnk">' + L('نسخ', 'Copy') + '</button></div>';
+    h += '<h3>' + L('طريقة الربط', 'How to connect') + '</h3><ol><li>' + L('في Claude.ai: الإعدادات › الموصلات › إضافة موصل مخصص، ثم الصق هذا العنوان.', 'Claude.ai: Settings › Connectors › Add custom connector, then paste this address.') + '</li><li>' + L('في Claude Code: شغّل', 'Claude Code: run') + ' <code dir="ltr" class="sm">claude mcp add --transport http mtb3a https://api.mtb3a.com/mcp</code></li></ol>';
+    h += '<h3>' + L('التطبيقات المرتبطة', 'Connected apps') + '</h3>';
+    if (state === 'first') h += '<p class="mute">' + L('لا توجد تطبيقات مرتبطة بعد.', 'No apps connected yet.') + ' <span class="ph-ph">[D? still: maybe nothing]</span></p>';
+    else h += '<div class="rows">' + APPS.map(function (a) { return '<div class="r"><span class="t"><div><bdi dir="auto">' + a.n + '</bdi></div><div>' + L(a.trust[0], a.trust[1]) + ' · ' + L('رُبط ', 'Connected ') + day(a.on[0], a.on[1]) + ' · ' + L('آخر استخدام ', 'Last used ') + a.used + ' · ' + L('يقرأ ويضيف', 'Can read and add') + '</div></span><button class="lnk dan">' + L('فصل', 'Disconnect') + '</button></div>'; }).join('') + '</div>';
+    return h + '</div></div>';
+  }
+  function phoneSettings() {
+    var body = appBar(L('الإعدادات', 'Settings'), true) + '<div class="pb"><div class="grp"><div class="r"><span class="t"><div>' + L('الاشتراك', 'Plan') + '</div><div>' + L('الأعمال', 'Business') + '</div></span><span class="chev"></span></div></div>';
+    body += '<div class="grp"><div class="r"><span class="t">' + L('الإشعارات', 'Notifications') + '</span><span class="chev"></span></div><div class="r"><span class="t">' + L('الخصوصية', 'Privacy') + '</span><span class="chev"></span></div><div class="r hl" data-act="sub" data-arg="connected"><span class="ph-ph">[D? icon]</span><span class="t"><div><bdi>Claude</bdi></div><div>' + L('مفعّل · 2 مرتبط', 'On · 2 connected') + '</div></span><span class="chev"></span></div></div>';
+    body += '<div class="grp"><div class="r"><span class="t">' + L('اللغة', 'Language') + '</span><span class="mute">' + L('العربية', 'English') + '</span></div><div class="r"><span class="t">' + L('طرق التسجيل', 'Ways to log') + '</span><span class="chev"></span></div><div class="r"><span class="t">' + L('حول التطبيق', 'About') + '</span><span class="chev"></span></div></div>';
+    body += '<p class="note">' + L('Malafat في «التطبيقات المرتبطة» يبقى تحت تسجيل الدخول والأمان (انظر ux.md §9.2).', 'Malafat’s Connected apps stays under Sign-in & security (see ux.md §9.2).') + '</p></div>';
+    return phone(body);
+  }
+  function phoneClaude(state) {
+    var on = state !== 'off';
+    var body = appBar('<bdi>Claude</bdi>', true) + '<div class="pb">';
+    if (state === 'unreach') return phone(body + '<div class="empty">' + L('تعذّر التحميل.', 'Couldn’t load.') + '<br><br><button class="btn sec2">' + L('إعادة المحاولة', 'Retry') + '</button></div></div>');
+    body += '<div class="grp"><div class="r"><span class="t">' + L('السماح لـ <bdi>Claude</bdi>', 'Allow <bdi>Claude</bdi>') + '</span><button class="sw ' + (on ? '' : 'off') + '" role="switch" aria-checked="' + on + '" aria-label="Allow Claude" data-act="sub" data-arg="' + (on ? (state === 'first' ? 'off' : 'confirm') : 'first') + '"></button></div></div>';
+    if (on) {
+      body += '<div class="gt">' + L('عنوان MCP', 'MCP address') + '</div><div class="grp"><div class="r"><code class="t sm" dir="ltr">https://api.mtb3a.com/mcp</code><button class="lnk">' + L('نسخ', 'Copy') + '</button><button class="lnk">' + L('مشاركة', 'Share') + '</button></div></div>';
+      body += '<div class="gt">' + L('التطبيقات المرتبطة', 'Connected apps') + '</div>';
+      if (state === 'first') body += '<p class="mute sm" style="padding:0 6px">' + L('لا توجد تطبيقات مرتبطة بعد.', 'No apps connected yet.') + '</p>';
+      else body += '<div class="grp">' + APPS.map(function (a) { return '<div class="r"><span class="t"><div><bdi dir="auto">' + a.n + '</bdi></div><div>' + L('آخر استخدام ', 'Last used ') + a.used + '</div></span><button class="lnk dan">' + L('فصل', 'Disconnect') + '</button></div>'; }).join('') + '</div>';
+    }
+    body += '</div>';
+    if (state === 'confirm') body += '<div class="scrim" style="border-radius:38px"></div><div class="psheet"><div class="grab"></div><p style="font-weight:600">' + L('إيقاف Claude؟ يُفصل تطبيقان فورًا.', 'Turn off? 2 connected apps lose access now.') + '</p><button class="btn dan" style="width:100%;margin-bottom:8px" data-act="sub" data-arg="off">' + L('إيقاف', 'Turn off') + '</button><button class="btn sec2" style="width:100%" data-act="sub" data-arg="connected">' + L('إلغاء', 'Cancel') + '</button></div>';
+    return phone(body);
+  }
+  function refusedChat() {
+    var h = userMsg(L('سجّل إيصال Aroma هاد.', 'Log this Aroma receipt.'));
+    h += '<div class="a"><span class="words">' + L('كلام Claude (ينقل رفض متابعة)', 'Claude’s words (relaying MTB3A’s refusal)') + '</span>' + tools(['add_expense → refused']) + '<p>' + L('ربط Claude متوقف بحسابك بمتابعة. بتقدر تشغّله من: أنت › الحساب › ربط Claude.', 'Claude access is off for your MTB3A account. You can turn it on in You › Account › Connect Claude.') + '</p></div>';
+    return claudeFrame(h);
+  }
+  function phoneConsentOff() {
+    return phone('<div class="ab"><h3 class="sm mute" style="font-family:inherit;direction:ltr">app.mtb3a.com/connect/approve</h3></div><div class="pb"><div class="empty"><h2 style="font-size:22px;color:var(--ink);margin-bottom:12px">' + L('ربط <bdi>Claude</bdi> متوقف لحسابك.', 'Connecting <bdi>Claude</bdi> is off for your account.') + '</h2><button class="btn">' + L('فتح الحساب', 'Open Account') + '</button></div></div>', L('الهاتف · صفحة الموافقة وهو متوقف', 'Phone · consent page while off'));
+  }
+
+  /* ---------- scenes ---------- */
+  function sceneChat() {
+    var a = S.alt;
+    var d = claudeFrame(a === 'A' ? chatA('done') : a === 'B' ? chatB() : chatC());
+    var p;
+    if (a === 'A') p = phone(appBar(L('الأخيرة', 'Recent'), false) + '<div class="pb">' + recentList() + '</div>', L('الهاتف · النتيجة فقط', 'Phone · results only'));
+    else if (a === 'B') p = phoneB('push');
+    else p = phoneC('rana', 'list');
+    return d + p;
+  }
+  function sceneApprove() {
+    var a = S.alt, s = curSub();
+    if (a === 'A') {
+      var mob = appBar('<bdi>Claude</bdi>', false) + '<div class="pb" style="background:var(--claude);color:var(--claudeInk);padding-top:10px">' + chatA(s).replace(/<table>/g, '<table style="font-size:12px">') + '</div>';
+      return claudeFrame(chatA(s)) + phone(mob, L('الهاتف · تطبيق Claude (نفس الاعتماد)', 'Phone · the Claude app (same approval)'));
+    }
+    if (a === 'B') {
+      if (s === 'done') { /* show done */ }
+      return desk('app.mtb3a.com/from-claude/b7f3…', reviewB(s)) + phoneB(s);
+    }
+    var prof = s === 'approved' ? 'rana' : s;
+    if (s === 'unsorted') return desk('app.mtb3a.com/p/…/unsorted', trayPortalUnsorted()) + phoneC('unsorted', 'list');
+    return desk('app.mtb3a.com/p/rana/expenses/from-claude', trayC(prof, s)) + phoneC(prof, s === 'approved' ? 'approved' : 'list');
+  }
+  function sceneProfile() {
+    var a = S.alt, s = curSub();
+    if (s === 'home') {
+      var ph = appBar(L('الأخيرة', 'Recent'), false) + '<div class="pb">' + (a === 'B' ? '<div class="strip">' + L('من Claude · 13 للمراجعة', 'From Claude · 13 to review') + '<span class="grow"></span><span class="chev"></span></div>' : a === 'C' ? '<div class="strip">' + dot('rana') + L('من Claude · 4', 'From Claude · 4') + '<span class="grow"></span><span class="chev"></span></div>' : '') + '<div class="strip" style="background:var(--butter);color:var(--butterInk)">' + L('ينقصها إيصال · 6', 'Needs receipt · 6') + '<span class="grow"></span><span class="chev"></span></div>' + recentList() + '</div>';
+      return desk('app.mtb3a.com/p/rana', homeTodos(a)) + phone(ph);
+    }
+    if (s === 'needs') {
+      return desk('app.mtb3a.com/p/rana/expenses/needs-receipt', chrome('spent', { prof: 'rana' }) + '<div class="main"><div class="ph"><h2>' + L('المصروف', 'Spent') + '</h2></div>' + spentTabs({ on: 'needs', needs: 6 }) + needsList() + '</div>') + phoneNeeds();
+    }
+    var inner = chrome('spent', { prof: 'rana' }) + '<div class="main"><div class="ph"><h2>' + L('المصروف', 'Spent') + '</h2></div>' + spentTabs({ on: 'exp', needs: 6 }) + expenseList('rana', a);
+    inner += '<p class="note">' + (a === 'A' ? L('A: شريحة «من Claude» تظهر فقط إن كان في الملف شيء من Claude.', 'A: the “From Claude” chip shows only when the profile has any.') : a === 'B' ? L('B: بعد التأكيد هي أسطر عادية مع الشارة الموجودة. لا مكان منفصل.', 'B: after Confirm they are ordinary rows with the existing badge. No separate place.') : L('C: بعد الاعتماد يختفي التبويب؛ تبقى الشارة.', 'C: after approval the tab goes; the badge stays.')) + '</p></div>';
+    if (S.sheet) inner += chipSheet();
+    var p = appBar(L('الأخيرة', 'Recent'), false) + '<div class="pb">' + recentList() + '</div>';
+    return desk('app.mtb3a.com/p/rana/expenses', inner) + phone(p);
+  }
+  function sceneConnect() {
+    var s = curSub();
+    if (s === 'refused') return refusedChat() + phoneConsentOff();
+    if (s === 'row') return desk('app.mtb3a.com/p/rana/you', youPage(L('مفعّل · 2 مرتبط', 'On · 2 connected'), true)) + phoneSettings();
+    var sub = s === 'off' ? L('متوقف', 'Off') : s === 'first' ? L('مفعّل', 'On') : L('مفعّل · 2 مرتبط', 'On · 2 connected');
+    return desk('app.mtb3a.com/p/rana/you?connectClaude=1', youPage(sub, false) + drawerConnect(s)) + phoneClaude(s);
+  }
+  function sceneEdges() {
+    var a = S.alt, s = curSub();
+    if (a === 'A') {
+      if (s === 'filterEmpty') { var keep = S.filter; S.filter = true; var html = desk('app.mtb3a.com/p/haddad/expenses', chrome('spent', { prof: 'haddad' }) + '<div class="main"><div class="ph"><h2>' + L('المصروف', 'Spent') + '</h2></div>' + spentTabs({ on: 'exp' }) + '<div style="margin-bottom:10px"><span class="badge b-info" style="padding:6px 12px">' + L('من Claude ✕', 'From Claude ✕') + '</span></div><div class="box empty">' + L('لا شيء من Claude في هذه الفترة.', 'Nothing from Claude in this period.') + '</div></div>'); S.filter = keep; return html + phone(appBar(L('الأخيرة', 'Recent'), false) + '<div class="pb">' + recentList() + '</div>'); }
+      if (s === 'closed') return claudeFrame(userMsg(L('Bezeq لمكتب حداد كمان.', 'Bezeq goes to Haddad Office too.')) + '<div class="a"><span class="words">' + L('كلام Claude', 'Claude’s words') + '</span>' + tools(['add_expense → refused: closed month']) + '<p>' + L('ما قدرت: تشرين الثاني مقفل في مكتب حداد. بدك أحطها بغير مصنّف؟', 'I couldn’t: November is closed in Haddad Office. Put it in Unsorted instead?') + '</p></div>') + phone(appBar(L('الأخيرة', 'Recent'), false) + '<div class="pb">' + recentList() + '</div>');
+      return desk('app.mtb3a.com/p/rana/you?connectClaude=1', youPage(L('مفعّل', 'On'), false) + drawerConnect('unreach')) + phoneClaude('unreach');
+    }
+    if (a === 'B') {
+      if (s === 'gone') return desk('app.mtb3a.com/from-claude/b7f3…', chrome('home', { allProfiles: true }) + '<div class="main"><div class="box empty"><span class="ph-ph">[D? still: gone]</span><p><b>' + L('لم يعد هذا موجودًا.', 'This is no longer here.') + '</b></p><button class="btn sec2">' + L('الرئيسية', 'Home') + '</button></div></div>') + phone(appBar(L('من Claude', 'From Claude'), true) + '<div class="pb"><div class="empty">' + L('لم يعد هذا موجودًا.', 'This is no longer here.') + '</div></div>');
+      if (s === 'other') return desk('app.mtb3a.com/from-claude/b7f3…', reviewB('done').replace(/<button class="btn sec2" data-act="undoB">[^<]*<\/button><span class="drain"><i><\/i><\/span>/, '<span class="mute sm">' + L('أُكّد من الهاتف 21:44', 'Confirmed on the phone 21:44') + '</span>')) + phoneB('other');
+      if (s === 'closed') return desk('app.mtb3a.com/from-claude/b7f3…', (function () { var keep = S.choice.r13; S.choice.r13 = 'haddad'; S.choice.r3 = S.choice.r3 || 'personal'; S.choice.r7 = S.choice.r7 || 'rana'; var x = reviewB('closed'); S.choice.r13 = keep; return x; })()) + phoneB('ready');
+      return desk('app.mtb3a.com/from-claude/b7f3…', chrome('home', { allProfiles: true }) + '<div class="main"><div class="box empty">' + L('تعذّر الاتصال.', 'Can’t reach MTB3A.') + '<br><br><button class="btn sec2">' + L('إعادة المحاولة', 'Retry') + '</button></div></div>') + phoneB('offline');
+    }
+    if (s === 'hidden') return desk('app.mtb3a.com/p/rana/expenses', chrome('spent', { prof: 'rana' }) + '<div class="main"><div class="ph"><h2>' + L('المصروف', 'Spent') + '</h2></div>' + spentTabs({ on: 'exp' }) + expenseList('rana', 'C') + '<p class="note">' + L('لا مسودات: لا تبويب «من Claude».', 'No drafts: no “From Claude” tab.') + '</p></div>') + phoneC('rana', 'hidden');
+    if (s === 'unsortedGap') return desk('app.mtb3a.com/p/…/unsorted', trayPortalUnsorted()) + phoneC('unsorted', 'list');
+    return desk('app.mtb3a.com/p/rana/expenses/from-claude', trayC('rana', s)) + phoneC('rana', s === 'offline' ? 'offline' : 'list');
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    var html = document.documentElement;
+    html.lang = S.lang; html.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    if (S.theme) html.setAttribute('data-theme', S.theme); else html.removeAttribute('data-theme');
+    document.getElementById('bar').innerHTML = '<b>MUT-432</b>' +
+      seg('alt', ['A', 'B', 'C'].map(function (k) { return [k, L(ALTS[k].name[0], ALTS[k].name[1]) + (k === 'B' ? ' ★' : '')]; }), S.alt) +
+      seg('scene', SCENES.map(function (s) { return [s[0], L(s[1], s[2])]; }), S.scene) +
+      seg('lang', [['ar', 'ع'], ['en', 'EN']], S.lang) +
+      seg('theme', [['', L('النظام', 'System')], ['light', L('فاتح', 'Light')], ['dark', L('داكن', 'Dark')]], S.theme);
+    var A = ALTS[S.alt];
+    document.getElementById('thesis').innerHTML = '<p><b>' + L(A.name[0], A.name[1]) + (S.alt === 'B' ? L(' · المقترح', ' · recommended') : '') + ':</b> ' + L(A.thesis[0], A.thesis[1]) + '</p><p class="sm mute">' + L(A.best[0], A.best[1]) + ' ' + L(A.cost[0], A.cost[1]) + ' ' + L(A.learns[0], A.learns[1]) + '</p>' +
+      (S.scene === 'connect' ? '<p class="note">' + L('ربط Claude والمفتاح متطابقان في A وB وC.', 'Connect Claude and the switch are the same in A, B and C.') + '</p>' : '');
+    var list = subsFor();
+    document.getElementById('subs').innerHTML = list.length ? '<span class="sm mute">' + L('الحالة:', 'State:') + '</span>' + seg('sub', list.map(function (x) { return [x[0], L(x[1], x[2])]; }), curSub()) : '';
+    var out = '';
+    try {
+      out = S.scene === 'chat' ? sceneChat() : S.scene === 'approve' ? sceneApprove() : S.scene === 'profile' ? sceneProfile() : S.scene === 'connect' ? sceneConnect() : sceneEdges();
+    } catch (err) { out = '<div class="banner err">Render error: ' + String(err && err.message) + '</div>'; }
+    document.getElementById('stage').innerHTML = out;
+  }
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!el || el.tagName === 'SELECT') return;
+    var act = el.getAttribute('data-act'), arg = el.getAttribute('data-arg');
+    if (act === 'alt') { S.alt = arg; S.psheet = null; S.sheet = false; }
+    else if (act === 'scene') { S.scene = arg; S.psheet = null; S.sheet = false; }
+    else if (act === 'lang') S.lang = arg;
+    else if (act === 'theme') S.theme = arg;
+    else if (act === 'sub') setSub(arg);
+    else if (act === 'sel') { S.sel[arg] = el.checked; }
+    else if (act === 'confirmB') { setSub('done'); }
+    else if (act === 'undoB') { resetChoices(); setSub('ready'); }
+    else if (act === 'approveC') { setSub('approved'); }
+    else if (act === 'filter') S.filter = !S.filter;
+    else if (act === 'sheet') S.sheet = !S.sheet;
+    else if (act === 'prof') { S.sheet = false; if (S.scene === 'approve' && S.alt === 'C') setSub(arg === 'haddad' ? 'rana' : arg); }
+    else if (act === 'psheet') S.psheet = arg;
+    else if (act === 'ppick') { var p = arg.split(':'); S.choice[p[0]] = p[1]; S.psheet = null; }
+    else return;
+    persist(); render();
+  });
+  document.addEventListener('change', function (ev) {
+    var el = ev.target; var act = el.getAttribute && el.getAttribute('data-act');
+    if (act === 'pick') { S.choice[el.getAttribute('data-arg')] = el.value; render(); }
+    else if (act === 'bulk' && el.value) { Object.keys(S.sel).forEach(function (k) { if (S.sel[k]) S.choice[k] = el.value; }); S.sel = {}; render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
