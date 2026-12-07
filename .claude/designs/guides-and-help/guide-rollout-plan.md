@@ -6,7 +6,7 @@ For Basel's decision. Nothing here is published. The guide engine has no publish
 
 | Gate | What | Who | Blocks |
 |---|---|---|---|
-| A. Copy | MUT-673 copy deck signed off (Arabic read by a native speaker) | Basel | publishing any guide |
+| A. Copy | MUT-673 copy deck signed off (Arabic read by a native speaker). **Signed by Basel 2026-12-07**; business word «العمل», guides for business owners only | Basel | publishing any guide (open for each new draft's own wording) |
 | B. Art | Scenes drawn and delivered (`-rtl` twins) | Claude Design | promotion (a test refuses an undrawn scene) |
 | C. Feature live | The feature is switched on and released on the surface where the guide shows | release | that surface only |
 | D. Hebrew | MUT-689 approved copy | Basel, lawyer | Hebrew only; ar and en go without it |
@@ -20,15 +20,20 @@ For Basel's decision. Nothing here is published. The guide engine has no publish
 | tax-authority | live | portal, phone, web | yes (already) | drawn | A (copy refresh) | MUT-677 phone release |
 | issue-first-invoice | live | portal, web | **yes, add `phone`** | drawn | A | MUT-677 phone release (invoice income entry) |
 | accountant-access | live | portal, web | **yes, add `phone`** | drawn | A | MUT-677 phone release |
-| record-income-and-expenses | draft | portal, phone, web | yes | **to order** (brief 1) | A, B | MUT-677 phone release if art lands, else the next |
-| owed-and-payments | draft | portal, phone, web | yes | **to order** (brief 1) | A, B | same as above |
-| scan-a-receipt | draft | phone, web | **held for MUT-681** | drawn | A, 681 | with MUT-681 |
+| record-income-and-expenses | draft | portal, phone, web | yes | drawn | A | MUT-677 phone release |
+| owed-and-payments | draft | portal, phone, web | yes | drawn | A | same as above |
+| scan-a-receipt | draft | phone, web | **held for MUT-681** | drawn (hero + 4) | A, 681 | with MUT-681 |
 | share-a-bank-text | draft | phone, web | **held for MUT-681** | drawn | A, 681 | with MUT-681 |
 | connect-claude | draft | portal, web (on request) | no | drawn | A, copy for MUT-680 | next web release |
-| receipts-by-email | draft | portal, web (on request) | no (no phone screen) | **to order** (brief 2) | A, B, C (stage 1: granted per person) | web release after stage 2 or 3 opens it |
-| add-a-co-owner | draft | portal, web | no (not checked on phone) | **to order** (brief 2) | A, B | next web release |
+| receipts-by-email | draft | portal, web (on request) | no (no phone screen) | drawn (3 steps) | A, C (stage 1: granted per person) | web release after stage 2 or 3 opens it |
+| add-a-co-owner | draft | portal, web | no (not checked on phone) | drawn | A | next web release |
 | share-your-partner-link | draft | portal | no | **to order** (brief 2) | A, B | when partners are onboarded; never a public page |
-| create-your-account-on-the-phone | draft | phone, web | **no: change to `web` only** | **to order** (brief 2) | A, B, C (phone 0.6.0 unreleased), account fields unverified | web release after phone 0.6.0 ships |
+| create-your-account-on-the-phone | draft | phone, web | **no: change to `web` only** | drawn (hero + 4) | A, C (phone 0.6.0 unreleased), account fields unverified | web release after phone 0.6.0 ships |
+| books-check-after-upload (MUT-1380) | draft | portal, phone, web | yes | drawn (hero + 4) | A, C (Books check live) | MUT-677 phone release or the next |
+| convert-between-currencies (MUT-1381) | draft | phone, portal, web | yes (Convert sheet on Capture) | **to order** (brief) | A, B | next phone and web release |
+| see-what-you-kept (MUT-1382) | draft | phone, portal, web | yes (Reports tab) | **to order** (brief) | A, B | next phone and web release |
+| see-where-your-money-went (MUT-1382) | draft | portal, web | no (phone rows open Recent, not a profile report) | **to order** (brief) | A, B | next web release |
+| invoices-issued-elsewhere (MUT-1383) | draft | portal, web (on request) | no (no phone inbox) | **to order** (brief) | A, B, C (invoice inbox granted per person) | web release when the inbox opens wider |
 
 Why sign-up is web only: a phone guide opens from a screen after sign-in, so a person creating an account has no way to open it.
 
@@ -49,9 +54,9 @@ Editorial findings, none yet applied:
 
 1. **tax-authority (live) contradicts itself.** The lead says "Connect once and MTB3A gets it for you", the note says "Reconnect every 90 days". Suggested lead: "Some invoices need an allocation number from the Tax Authority. Connect and MTB3A requests it for you." Arabic: «اربط وتطلب لك «متابعة» الرقم.» Editing a live file needs your yes.
 2. **accountant-access (live): no change needed.** I first read it against the stale deck. The live step 3 already says "They see this profile's expenses, income and receipts", which matches the lead.
-3. **Steps with more than one action** break the MUT-673 rule "one action per step": receipts-by-email step 2 (four actions), scan-a-receipt step 3, record-income-and-expenses step 4, connect-claude step 4, create-your-account-on-the-phone step 3 (two paths). Split the step, or move the second action to the note. This changes the scene count, so decide before the art is ordered.
+3. **Steps with more than one action** broke the MUT-673 rule "one action per step". **Applied 2026-12-07 (Basel approved):** a required action is its own step, an optional or "only if" action is the note (README step 2). scan-a-receipt now has 4 steps, receipts-by-email 3, create-your-account-on-the-phone 4, record-income-and-expenses and connect-claude keep 4 with shorter steps. The art for the split guides was drawn to match (branch `feature/mut-672-guide-art`).
 4. The invoice guide's lead ("Issue your first document from MTB3A") is already narrowed, so the deck's old "tax invoice, receipt or credit note" claim for every dealer is gone from the live file; the deck itself is stale there.
-5. Open from the deck, unchanged: business word «المصلحة» or «العمل», and the Tax Authority source URL.
+5. Business word settled 2026-12-07: «العمل» (never «المصلحة»). Still open from the deck: the Tax Authority source URL.
 
 ## Arabic review (by hand, 2026-12-06)
 
@@ -68,4 +73,4 @@ Applied:
 
 Left as the app writes it, on purpose: «مدفوع جزئياً» and «دفاتر العملاء» (the app's spelling), and «ربط Claude» sentences copied from the app's own text.
 
-Still open for a native reader: the business word («المصلحة» or «العمل»), and whether «يقرأ «متابعة»» (masculine brand) should stay.
+Business word settled 2026-12-07: «العمل». Still open for a native reader: whether «يقرأ «متابعة»» (masculine brand) should stay.

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<rect x="52" y="32" width="56" height="96" rx="12" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 73,39 L 87,39" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 70.1,64.5 A 8.4,8.4 0 0,1 78.5,56.1 L 78.5,64.5 Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 78.5,67.5 L 78.5,68.76 A 7.14,7.14 0 0,1 71.36,75.9 L 70.1,75.9 A 8.4,8.4 0 0,1 78.5,67.5 Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 81.5,67.5 L 89.9,67.5 A 8.4,8.4 0 0,1 81.5,75.9 Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="85.7" cy="60.3" r="4.2" id="nuqta" fill="#E89960" stroke="none"/>
+<rect x="56" y="98" width="48" height="22" rx="11" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 5"/>
+<rect x="60" y="102" width="40" height="14" rx="7" fill="#795DBA" stroke="none"/>
+</svg>
