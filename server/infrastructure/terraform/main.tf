@@ -571,6 +571,8 @@ resource "google_cloud_run_v2_service" "api" {
             memory = "1Gi"
           }
           cpu_idle = true
+          # 2026-12-07: more CPU while the container starts (the heavier api image failed its first probe window).
+          startup_cpu_boost = true
         }
 
         env {
@@ -1164,7 +1166,9 @@ resource "google_cloud_run_v2_service" "api" {
           }
           initial_delay_seconds = 2
           period_seconds        = 3
-          failure_threshold     = 10
+          # 2026-12-07: api 0.28.1 did not answer /health in the old 32 s window (10 x 3 s) and logged nothing; 40 x 3 s
+          # gives a slow cold start of the heavier image (native thumbnail deps) room.
+          failure_threshold = 40
         }
 
         liveness_probe {

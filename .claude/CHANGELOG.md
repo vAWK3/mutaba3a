@@ -3,6 +3,11 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — API startup probe: 40 x 3 s window and startup CPU boost (release 0.28.1), Terraform
+**Why:** The api 0.28.1 revision never answered `/health` inside Cloud Run's 32 s window (10 x 3 s) and logged nothing; production stayed on the old revision. The image grew (native thumbnail deps), so a slow cold start is the working guess.
+- `main.tf`: `startup_probe.failure_threshold` 10 -> 40 and `resources.startup_cpu_boost = true` on the `api` service only.
+- No code change. Revert once the cause is known if the longer window is not needed.
+
 ## 2026-12-07 — Invoice inbox: a per-person OFF switch that wins while INVOICE_INBOX_FOR_ALL is on (MUT-1339, epic MUT-1294, ADR-466), server + operator console
 **Why:** Basel opens the inbox to everyone at the next release and still wants to switch one person off in the operator panel.
 - New closed-set feature `invoice_inbox_off` (no migration). Held: `/v1/me` drops `invoice_inbox` and `invoice_copies`; `/v1/income-invoices*` and `/v1/invoice-copies*` answer 404 (grant or for-all); email intake refuses the denied owner's mail like an unknown address (550 at the Worker). Items stay stored; removing it restores everything.
