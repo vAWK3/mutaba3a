@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<path d="M 66,40 L 76,40 M 84,40 L 94,40" fill="none" stroke="#795DBA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="62" cy="40" r="4.5" fill="#795DBA" stroke="none"/>
+<circle cx="80" cy="40" r="4.5" fill="#795DBA" stroke="none"/>
+<circle cx="98" cy="40" r="4.5" id="nuqta" fill="#E89960" stroke="none"/>
+<path d="M 80,89 L 70.5,72 A 11,11 0 1,1 89.5,72 Z" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="80" cy="66" r="4" fill="none" stroke="#795DBA" stroke-width="2.5"/>
+<rect x="34" y="94" width="92" height="20" rx="10" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 46,104 L 96,104" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 36,124 L 70,124" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+</svg>

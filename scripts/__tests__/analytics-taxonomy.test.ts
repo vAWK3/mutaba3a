@@ -116,6 +116,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.44.0': '951e2f3f85bacb0765a8468c069bd6d661ae3abda23908835732eb0089883ce7',
   // MUT-1353 (epic MUT-1351): desk_trial_given, desk_trial_changed, billing_accountant_trial_viewed (portal).
   '2.45.0': 'a94ce9aba42875827f492c6a88494374060080ae07e96ca0e037346114e6ebf4',
+  // MUT-677 (epic MUT-672): guide_opened and guide_finished are sent by the phone too (its guide sheet).
+  '2.46.0': '97b9825af63031e8413cede24cb6107bdeffaa656038a7efef5e0c3130548dd3',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -382,9 +384,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       pilot_checkout_started: ['portal'],
       pilot_converted: ['portal'],
       pilot_dropped_to_starter: ['portal', 'ios', 'android'],
-      // MUT-674: a guide's drawer opened, and Done pressed at its foot (the portal only; the phone joins with MUT-677).
-      guide_opened: ['portal'],
-      guide_finished: ['portal'],
+      // MUT-674: a guide's drawer opened, and Done pressed at its foot; MUT-677 (2.46.0): the phone's guide sheet too.
+      guide_opened: ['portal', 'ios', 'android'],
+      guide_finished: ['portal', 'ios', 'android'],
       daily_checkin_prompt_shown: ['portal', 'ios', 'android'],
       daily_checkin_prompt_answered: ['portal', 'ios', 'android'],
       push_permission_result: ['ios', 'android'],

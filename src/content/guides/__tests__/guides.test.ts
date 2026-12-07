@@ -79,10 +79,18 @@ describe('the guide files', () => {
     ).toEqual({ missing: [], stale: [] });
   });
 
-  it('both events are portal events with only the guide property', () => {
+  it('every phone guide is in the analytics contract too (MUT-677: the phone sends the same events)', () => {
+    const inContract = contract.events.guide_opened?.properties?.guide?.values ?? [];
+    const phoneGuides = guidesOf()
+      .filter((g) => g.surfaces.includes('phone'))
+      .map((g) => g.id.replaceAll('-', '_'));
+    expect(phoneGuides.filter((id) => !inContract.includes(id))).toEqual([]);
+  });
+
+  it('both events come from the portal and the phone, with only the guide property', () => {
     for (const name of ['guide_opened', 'guide_finished']) {
       const event = contract.events[name];
-      expect(event?.emitters, name).toEqual(['portal']);
+      expect(event?.emitters, name).toEqual(['portal', 'ios', 'android']);
       expect(Object.keys(event?.properties ?? {}), name).toEqual(['guide']);
     }
   });

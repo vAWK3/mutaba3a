@@ -14,9 +14,13 @@
       "scene": "guide-signup-2"
     },
     {
-      "text": { "ar": "للعمل التجاري أكمل الخطوات الثلاث: الاسم والعملة والبلد مع العنوان. للمصروفات الشخصية اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».", "en": "For a business, finish the three steps: name, currency, then country and address. For your own expenses, read the three screens, then press Scan a receipt." },
+      "text": { "ar": "للعمل التجاري أدخل الاسم والعملة.", "en": "For a business, enter the name and the currency." },
       "scene": "guide-signup-3"
+    },
+    {
+      "text": { "ar": "أضف البلد والعنوان.", "en": "Add the country and the address." },
+      "scene": "guide-signup-4"
     }
   ],
-  "note": { "ar": "بعدها تسجّل قيودك من شاشة التسجيل، وتظهر للعمل التجاري بطاقة «ابدأ» في الرئيسية.", "en": "You then start recording from Capture. A business also gets the Get started card on Home." }
+  "note": { "ar": "تتابع مصروفاتك الشخصية؟ اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».", "en": "Tracking your own expenses? Read the three screens, then press Scan a receipt." }
 }
