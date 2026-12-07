@@ -675,7 +675,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.322.0-mut1336';
+export const API_VERSION = '1.323.0-mut365';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1140,8 +1140,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', billingGiftRoutes(store));
   // MUT-731 (ADR-284): the person's Starter choices (continue free, the active business, the trial step shown).
   app.route('/', billingStarterRoutes(store));
-  // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes.
-  app.route('/', plansRoutes(store));
+  // MUT-950: the plans' limits (public) and the person's "seen" cursor for their changes. MUT-365: with their prices and launch offer.
+  app.route(
+    '/',
+    plansRoutes(store, { checkout: deps.stripe?.checkoutGateway ?? null, planSales: deps.planSales ?? false, logger: deps.logger, ...(deps.offers ? { offers: deps.offers } : {}) }),
+  );
   // MUT-441: the server's reader, on the unguarded store (a job, and the uploader's grant, act for no principal).
   // MUT-1009: the AI fallback's phase of the same job, only where RECEIPT_AI is on and a model is configured.
   const receiptAiReader =

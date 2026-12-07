@@ -28327,7 +28327,7 @@ export interface paths {
         };
         /**
          * What each plan includes: its limits in force and the changes announced
-         * @description MUT-950: public, no session, limits only (prices are in GET /v1/billing). Cached for 60 seconds (`Cache-Control`, `ETag`; a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`.
+         * @description MUT-950: public, no session. Cached for 60 seconds (`Cache-Control`, `ETag`; a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`. MUT-365: each paid plan’s list `prices` from the Stripe catalog (before VAT, whether or not plans are on sale) and, while plans are on sale, its yearly `launch` offer while the coupon runs; a Stripe failure makes them null rather than failing the read. CORS-open (`Access-Control-Allow-Origin: *`, no credentials) for the website.
          */
         get: {
             parameters: {
@@ -48602,6 +48602,7 @@ export interface components {
                 businessName: string | null;
                 codeLocked: boolean;
             };
+            wantedPlan?: components["schemas"]["WantedPlan"];
         } | {
             /** @enum {string} */
             state: "expired" | "used" | "superseded" | "invalid";
@@ -48611,6 +48612,12 @@ export interface components {
         };
         /** @enum {string} */
         SetupLinkPurpose: "SETUP" | "RESET" | "SIGNUP";
+        WantedPlan: {
+            /** @enum {string} */
+            plan: "solo" | "business" | "firm";
+            /** @enum {string} */
+            period: "month" | "year";
+        } | null;
         SetupLinkCheckRequest: {
             token: string;
         };
@@ -48676,6 +48683,7 @@ export interface components {
             locale?: components["schemas"]["UserLocale"] & unknown;
             turnstileToken: string;
             partnerCode?: string;
+            wantedPlan?: components["schemas"]["WantedPlan"];
         };
         AccountRecoveryRequest: {
             /** @description Normalised (trim, NFKC, lower-case) before use. */
@@ -54810,8 +54818,36 @@ export interface components {
                     /** Format: date-time */
                     effectiveFrom: string;
                 }[];
+                prices: components["schemas"]["PublicPlanPrices"];
+                launch: components["schemas"]["PublicPlanLaunch"];
             }[];
         };
+        /** @description MUT-365: null for Starter, and for every plan while the catalog cannot be read. */
+        PublicPlanPrices: {
+            ILS: {
+                month: number;
+                year: number;
+            } | null;
+            USD: {
+                month: number;
+                year: number;
+            } | null;
+        } | null;
+        /** @description MUT-365: null for Starter, when no launch coupon runs, or while plans are not on sale. */
+        PublicPlanLaunch: {
+            id: string;
+            percentOff: number;
+            /**
+             * Format: date-time
+             * @description The last moment a new Checkout gets it (an hour before the coupon’s redeem-by).
+             */
+            endsAt: string;
+            /** @description The first year after the coupon, minor units before VAT; null where that currency is not sold. */
+            firstYear: {
+                ILS: number | null;
+                USD: number | null;
+            };
+        } | null;
         PlanLimitsSeen: {
             /** Format: date-time */
             seenAt: string;

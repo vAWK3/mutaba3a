@@ -3641,6 +3641,7 @@ export class MemoryLedgerStore implements LedgerStore {
         domainClass: input.domainClass,
         domainReasons: [...input.domainReasons],
         partnerLinkId,
+        wantedPlan: input.wantedPlan ? { ...input.wantedPlan } : null,
       };
       this.setupLinks.set(record.id, record);
       return { ...record };

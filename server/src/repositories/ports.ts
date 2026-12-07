@@ -22,6 +22,7 @@ import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.
 import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { RecapCounts } from '../billing/recap.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
+import type { PlanName } from '../billing/plans.js';
 import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
 import type { PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
@@ -2751,6 +2752,14 @@ export interface SignupLinkRecord extends SetupLinkFields {
   domainReasons: string[];
   /** MUT-580: the partner link the sign-up was asked through; the redeem attributes the account to it. */
   partnerLinkId: string | null;
+  /** MUT-365: the plan chosen with the sign-up (the website or the /signup picker); its check returns it. */
+  wantedPlan: WantedPlan | null;
+}
+
+/** MUT-365: a paid plan and billing period chosen before the account existed. */
+export interface WantedPlan {
+  plan: PlanName;
+  period: 'month' | 'year';
 }
 
 export type AccountSetupTokenRecord = PersonSetupLinkRecord | SignupLinkRecord;
@@ -2800,6 +2809,8 @@ export interface IssueSignupLinkInput {
    * hands its own on (a second "send me the link" without the code keeps the referral).
    */
   partnerLinkId?: string | null;
+  /** MUT-365: the plan chosen with this ask; never inherited (the newest ask says what the person wants now). */
+  wantedPlan?: WantedPlan | null;
 }
 
 /** MUT-366: redeeming a SIGNUP link creates the account it was for. */

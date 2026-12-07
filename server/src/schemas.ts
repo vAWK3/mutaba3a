@@ -1,4 +1,5 @@
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
+import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
 import { NEWS_BODY_MAX, NEWS_SUBJECT_MAX } from './email/product-news.js';
 import { FEATURE_PROMPT_IDS } from './prompts/feature-catalog.js';
@@ -2278,6 +2279,12 @@ export const IssueSetupLinkResponseSchema = z
 
 export const SetupLinkCheckRequestSchema = z.object({ token: SetupTokenSchema }).openapi('SetupLinkCheckRequest');
 
+/** MUT-365: a paid plan and billing period a person chose before they had an account. */
+export const WantedPlanSchema = z
+  .object({ plan: z.enum(PLAN_NAMES), period: z.enum(['month', 'year']) })
+  .strict()
+  .openapi('WantedPlan');
+
 export const SetupLinkCheckResponseSchema = z
   .discriminatedUnion('state', [
     z.object({
@@ -2296,6 +2303,8 @@ export const SetupLinkCheckResponseSchema = z
        * after five wrong codes (ask the accountant for a new one). Additive since 1.160.0-mut765.
        */
       claim: z.object({ accountantName: z.string().nullable(), businessName: z.string().nullable(), codeLocked: z.boolean() }).optional(),
+      /** MUT-365: SIGNUP only: the plan chosen with the sign-up (null when none); absent on other links. Additive since 1.323.0-mut365. */
+      wantedPlan: WantedPlanSchema.nullable().optional(),
     }),
     z.object({
       state: z.enum(['expired', 'used', 'superseded', 'invalid']),
@@ -2719,6 +2728,11 @@ export const SignupRequestSchema = z
      * the same either way). Additive since 1.238.0-mut580.
      */
     partnerCode: z.string().max(32).optional(),
+    /**
+     * MUT-365: the plan chosen on the website or the /signup picker. Kept on the link and returned by its check, so the
+     * portal opens Billing › Subscribe on it after setup. A wish, never a price. Additive since 1.323.0-mut365.
+     */
+    wantedPlan: WantedPlanSchema.optional(),
   })
   .openapi('SignupRequest');
 

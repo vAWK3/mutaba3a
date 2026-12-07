@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.322.0-mut1336
+  version: 1.323.0-mut365
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1931,6 +1931,8 @@ components:
                 - accountantName
                 - businessName
                 - codeLocked
+            wantedPlan:
+              $ref: "#/components/schemas/WantedPlan"
           required:
             - state
             - email
@@ -1961,6 +1963,25 @@ components:
         - SETUP
         - RESET
         - SIGNUP
+    WantedPlan:
+      type: object
+      nullable: true
+      properties:
+        plan:
+          type: string
+          enum:
+            - solo
+            - business
+            - firm
+        period:
+          type: string
+          enum:
+            - month
+            - year
+      required:
+        - plan
+        - period
+      additionalProperties: false
     SetupLinkCheckRequest:
       type: object
       properties:
@@ -2125,6 +2146,8 @@ components:
         partnerCode:
           type: string
           maxLength: 32
+        wantedPlan:
+          $ref: "#/components/schemas/WantedPlan"
       required:
         - email
         - turnstileToken
@@ -18110,12 +18133,88 @@ components:
                     - value
                     - effectiveFrom
                 description: Announced changes, soonest first. A decrease lists here until the first of next month.
+              prices:
+                $ref: "#/components/schemas/PublicPlanPrices"
+              launch:
+                $ref: "#/components/schemas/PublicPlanLaunch"
             required:
               - plan
               - limits
               - scheduled
+              - prices
+              - launch
       required:
         - plans
+    PublicPlanPrices:
+      type: object
+      nullable: true
+      properties:
+        ILS:
+          type: object
+          nullable: true
+          properties:
+            month:
+              type: integer
+              minimum: 0
+            year:
+              type: integer
+              minimum: 0
+          required:
+            - month
+            - year
+        USD:
+          type: object
+          nullable: true
+          properties:
+            month:
+              type: integer
+              minimum: 0
+            year:
+              type: integer
+              minimum: 0
+          required:
+            - month
+            - year
+      required:
+        - ILS
+        - USD
+      description: "MUT-365: null for Starter, and for every plan while the catalog cannot be read."
+    PublicPlanLaunch:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+        percentOff:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 100
+        endsAt:
+          type: string
+          format: date-time
+          description: The last moment a new Checkout gets it (an hour before the coupon’s redeem-by).
+        firstYear:
+          type: object
+          properties:
+            ILS:
+              type: integer
+              nullable: true
+              minimum: 0
+            USD:
+              type: integer
+              nullable: true
+              minimum: 0
+          required:
+            - ILS
+            - USD
+          description: The first year after the coupon, minor units before VAT; null where that currency is not sold.
+      required:
+        - id
+        - percentOff
+        - endsAt
+        - firstYear
+      description: "MUT-365: null for Starter, when no launch coupon runs, or while plans are not on sale."
     PlanLimitsSeen:
       type: object
       properties:
@@ -47669,7 +47768,7 @@ paths:
       tags:
         - Plans
       summary: "What each plan includes: its limits in force and the changes announced"
-      description: "MUT-950: public, no session, limits only (prices are in GET /v1/billing). Cached for 60 seconds (`Cache-Control`, `ETag`; a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`."
+      description: "MUT-950: public, no session. Cached for 60 seconds (`Cache-Control`, `ETag`; a matching `If-None-Match` is 304). A limit increase is in `limits` at once; a decrease stays in `scheduled` until the first of the next Asia/Jerusalem month, then moves into `limits`. MUT-365: each paid plan’s list `prices` from the Stripe catalog (before VAT, whether or not plans are on sale) and, while plans are on sale, its yearly `launch` offer while the coupon runs; a Stripe failure makes them null rather than failing the read. CORS-open (`Access-Control-Allow-Origin: *`, no credentials) for the website."
       security: []
       responses:
         "200":
