@@ -1,9 +1,11 @@
+import { EXPORT_TERMS } from '../export-terms/terms.js';
 import type { UserLocale } from '../repositories/ports.js';
 
 /**
  * MUT-314 (ADR-248): every word a period download writes, in English, Arabic and Hebrew (the downloader's language, 13235):
  * sheet names, column headers and widths, the Summary's labels, the index's columns, and the few coded values a
  * reader sees (VAT treatment, payment method, source). The one place a column list lives (red flag 8).
+ * MUT-1206 (ADR-426): the money words (Revenue, Expenses) come from the export terms map; keys, order and widths are fixed.
  */
 export type Lang = UserLocale;
 type Words = Readonly<Record<Lang, string>>;
@@ -14,11 +16,14 @@ export interface Column {
   width: number;
 }
 
+/** A term in all three languages, from the export terms map. */
+const term = (name: 'revenue' | 'expenses'): Words => ({ en: EXPORT_TERMS.en[name], ar: EXPORT_TERMS.ar[name], he: EXPORT_TERMS.he[name] });
+
 const col = (key: string, en: string, ar: string, he: string, width: number): Column => ({ key, label: { en, ar, he }, width });
 
 export const SHEET_NAMES = {
-  expenses: { en: 'Expenses', ar: 'المصروفات', he: 'הוצאות' },
-  income: { en: 'Income', ar: 'الدخل', he: 'הכנסות' },
+  expenses: term('expenses'),
+  income: term('revenue'),
   summary: { en: 'Summary', ar: 'الملخص', he: 'סיכום' },
 } as const satisfies Record<string, Words>;
 
@@ -76,12 +81,12 @@ export const SUMMARY_LABELS = {
 /** The Summary's per-currency table: never summed across currencies (ADR-004). */
 export const SUMMARY_COLUMNS: readonly Column[] = [
   col('currency', 'Currency', 'العملة', 'מטבע', 14),
-  col('expenses', 'Expenses', 'المصروفات', 'הוצאות', 11),
+  col('expenses', EXPORT_TERMS.en.expenses, EXPORT_TERMS.ar.expenses, EXPORT_TERMS.he.expenses, 11),
   col('gross', 'Expenses gross', 'إجمالي المصروفات', 'הוצאות ברוטו', 16),
   col('net', 'Expenses net', 'صافي المصروفات', 'הוצאות נטו', 16),
   col('vat', 'Expenses VAT', 'ضريبة المصروفات', 'מע״מ הוצאות', 16),
-  col('income', 'Income', 'الدخل', 'הכנסות', 11),
-  col('incomeTotal', 'Income total', 'إجمالي الدخل', 'סה״כ הכנסות', 16),
+  col('income', EXPORT_TERMS.en.revenue, EXPORT_TERMS.ar.revenue, EXPORT_TERMS.he.revenue, 11),
+  col('incomeTotal', `${EXPORT_TERMS.en.revenue} total`, `إجمالي ${EXPORT_TERMS.ar.revenue}`, `סה״כ ${EXPORT_TERMS.he.revenue}`, 16),
 ];
 
 /** The receipts zip's index.csv (D8): one line per receipt file. */
