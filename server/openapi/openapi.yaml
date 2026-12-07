@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.324.0-mut1352
+  version: 1.326.0-mut1244
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, NO_ADDRESS, SETUP_LINK_UNUSABLE, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, ROLE_NOT_PERMITTED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, PLAN_LIMIT, OPERATION_IN_PROGRESS, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, NO_ADDRESS, SETUP_LINK_UNUSABLE, ADDRESS_NOT_ACCEPTING, VALIDATION_FAILED, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -101,6 +101,8 @@ tags:
     description: Resend's bounce and complaint webhook (MUT-359)
   - name: Admin
     description: "Operator provisioning: organizations, API keys, users and memberships"
+  - name: Support
+    description: "The support desk (MUT-1240): a person asks for help from inside MTB3A, or signed out by email; dark unless SUPPORT_DESK_ENABLED"
   - name: Operator
     description: "The portal's operator console (MUT-459): a signed-in operator, a passkey step-up on every write; 404 for everyone else"
 components:
@@ -1201,6 +1203,7 @@ components:
                 - TERMS_NOT_FINAL
                 - AI_AGREEMENT_REQUIRED
                 - PRODUCT_NEWS_SENT
+                - SUPPORT_OUTCOME_REQUIRED
                 - NO_ADDRESS
                 - SETUP_LINK_UNUSABLE
                 - ADDRESS_NOT_ACCEPTING
@@ -1231,6 +1234,7 @@ components:
                 - FX_RATES_UNAVAILABLE
                 - SIGNING_NOT_CONFIGURED
                 - SIGNING_UNAVAILABLE
+                - SUPPORT_DRAFT_UNAVAILABLE
                 - APP_UPDATE_REQUIRED
                 - MAINTENANCE
               description: One of x-extensible-enum. New codes are added without notice; treat an unknown code as a generic error for its HTTP status.
@@ -26972,6 +26976,803 @@ components:
         - source
         - surface
       additionalProperties: false
+    PersonSupportThread:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          $ref: "#/components/schemas/SupportCategory"
+        status:
+          $ref: "#/components/schemas/SupportStatus"
+        replyBy:
+          type: string
+          format: date-time
+        firstReplyAt:
+          type: string
+          nullable: true
+          format: date-time
+        lastMessageAt:
+          type: string
+          format: date-time
+        unread:
+          type: boolean
+          description: A staff reply came after the person last opened the thread.
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              from:
+                type: string
+                enum:
+                  - you
+                  - staff
+                  - system
+              staffName:
+                type: string
+                nullable: true
+                description: The staff member’s name; null under the team reply name (the default).
+              fromTeam:
+                type: boolean
+                description: A staff message to show with the client’s own team label («دعم MTB3A», "MTB3A support", «התמיכה של MTB3A»); no staff name is sent.
+              body:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+            required:
+              - id
+              - from
+              - staffName
+              - fromTeam
+              - body
+              - createdAt
+      required:
+        - id
+        - category
+        - status
+        - replyBy
+        - firstReplyAt
+        - lastMessageAt
+        - unread
+        - createdAt
+        - messages
+    SupportCategory:
+      type: string
+      enum:
+        - signin
+        - money
+        - tax_authority
+        - security
+        - how_to
+        - billing
+        - idea
+        - other
+    SupportStatus:
+      type: string
+      enum:
+        - open
+        - waiting_on_person
+        - closed
+    CreateSupportThreadRequest:
+      type: object
+      properties:
+        category:
+          $ref: "#/components/schemas/SupportCategory"
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text; rendered as text everywhere, never as HTML.
+        context:
+          type: object
+          nullable: true
+          additionalProperties:
+            nullable: true
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+        profileId:
+          type: string
+          format: uuid
+          description: The profile the person asked from; must be one of theirs (404 otherwise).
+        channel:
+          type: string
+          enum:
+            - ios
+            - android
+          description: The phone app says which store it came from; ignored for the portal (web).
+      required:
+        - category
+        - body
+    PersonSupportThreadList:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              category:
+                $ref: "#/components/schemas/SupportCategory"
+              status:
+                $ref: "#/components/schemas/SupportStatus"
+              replyBy:
+                type: string
+                format: date-time
+              firstReplyAt:
+                type: string
+                nullable: true
+                format: date-time
+              lastMessageAt:
+                type: string
+                format: date-time
+              unread:
+                type: boolean
+                description: A staff reply came after the person last opened the thread.
+              createdAt:
+                type: string
+                format: date-time
+              preview:
+                type: string
+            required:
+              - id
+              - category
+              - status
+              - replyBy
+              - firstReplyAt
+              - lastMessageAt
+              - unread
+              - createdAt
+              - preview
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - threads
+        - nextCursor
+    SupportMessageRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text; rendered as text everywhere, never as HTML.
+      required:
+        - body
+    PublicSupportResponse:
+      type: object
+      properties:
+        received:
+          type: boolean
+          enum:
+            - true
+        replyBy:
+          type: string
+          format: date-time
+      required:
+        - received
+        - replyBy
+    PublicSupportRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          format: email
+        category:
+          $ref: "#/components/schemas/SupportCategory"
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text; rendered as text everywhere, never as HTML.
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+        context:
+          type: object
+          nullable: true
+          additionalProperties:
+            nullable: true
+          description: "The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line."
+        turnstileToken:
+          type: string
+          minLength: 1
+          maxLength: 2048
+      required:
+        - email
+        - category
+        - body
+        - turnstileToken
+    OperatorSupportQueue:
+      type: object
+      properties:
+        threads:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              category:
+                $ref: "#/components/schemas/SupportCategory"
+              priority:
+                $ref: "#/components/schemas/SupportPriority"
+              status:
+                $ref: "#/components/schemas/SupportStatus"
+              outcome:
+                $ref: "#/components/schemas/SupportOutcome"
+              channel:
+                $ref: "#/components/schemas/SupportChannel"
+              ownerId:
+                type: string
+                nullable: true
+                format: uuid
+              ownerName:
+                type: string
+                nullable: true
+              requester:
+                type: object
+                properties:
+                  kind:
+                    type: string
+                    enum:
+                      - account
+                      - email
+                  userId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                  email:
+                    type: string
+                    nullable: true
+                  name:
+                    type: string
+                    nullable: true
+                required:
+                  - kind
+                  - userId
+                  - email
+                  - name
+              locale:
+                type: string
+                enum:
+                  - ar
+                  - en
+                  - he
+              replyBy:
+                type: string
+                format: date-time
+              dueState:
+                type: string
+                nullable: true
+                enum:
+                  - on_time
+                  - due_soon
+                  - late
+                  - null
+                description: For open threads only; null otherwise.
+              firstReplyAt:
+                type: string
+                nullable: true
+                format: date-time
+              lastMessageAt:
+                type: string
+                format: date-time
+              incidentLink:
+                type: string
+                nullable: true
+              createdAt:
+                type: string
+                format: date-time
+            required:
+              - id
+              - category
+              - priority
+              - status
+              - outcome
+              - channel
+              - ownerId
+              - ownerName
+              - requester
+              - locale
+              - replyBy
+              - dueState
+              - firstReplyAt
+              - lastMessageAt
+              - incidentLink
+              - createdAt
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - threads
+        - nextCursor
+    SupportPriority:
+      type: string
+      enum:
+        - P1
+        - P2
+        - P3
+    SupportOutcome:
+      type: string
+      nullable: true
+      enum:
+        - product_fix
+        - guide
+        - answer
+        - null
+    SupportChannel:
+      type: string
+      enum:
+        - web
+        - ios
+        - android
+        - email
+    OperatorSupportThread:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          $ref: "#/components/schemas/SupportCategory"
+        priority:
+          $ref: "#/components/schemas/SupportPriority"
+        status:
+          $ref: "#/components/schemas/SupportStatus"
+        outcome:
+          $ref: "#/components/schemas/SupportOutcome"
+        channel:
+          $ref: "#/components/schemas/SupportChannel"
+        ownerId:
+          type: string
+          nullable: true
+          format: uuid
+        ownerName:
+          type: string
+          nullable: true
+        requester:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - account
+                - email
+            userId:
+              type: string
+              nullable: true
+              format: uuid
+            email:
+              type: string
+              nullable: true
+            name:
+              type: string
+              nullable: true
+          required:
+            - kind
+            - userId
+            - email
+            - name
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+        replyBy:
+          type: string
+          format: date-time
+        dueState:
+          type: string
+          nullable: true
+          enum:
+            - on_time
+            - due_soon
+            - late
+            - null
+          description: For open threads only; null otherwise.
+        firstReplyAt:
+          type: string
+          nullable: true
+          format: date-time
+        lastMessageAt:
+          type: string
+          format: date-time
+        incidentLink:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        context:
+          type: object
+          nullable: true
+          additionalProperties:
+            nullable: true
+        account:
+          type: object
+          nullable: true
+          properties:
+            plan:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            profileCount:
+              type: integer
+          required:
+            - plan
+            - createdAt
+            - profileCount
+          description: "The requester’s account in brief: no money, no customer names. Null for a signed-out ask."
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              authorKind:
+                type: string
+                enum:
+                  - person
+                  - staff
+                  - system
+              authorName:
+                type: string
+                nullable: true
+              kind:
+                type: string
+                enum:
+                  - message
+                  - reply
+                  - note
+              body:
+                type: string
+              draftUsed:
+                type: boolean
+              createdAt:
+                type: string
+                format: date-time
+            required:
+              - id
+              - authorKind
+              - authorName
+              - kind
+              - body
+              - draftUsed
+              - createdAt
+      required:
+        - id
+        - category
+        - priority
+        - status
+        - outcome
+        - channel
+        - ownerId
+        - ownerName
+        - requester
+        - locale
+        - replyBy
+        - dueState
+        - firstReplyAt
+        - lastMessageAt
+        - incidentLink
+        - createdAt
+        - context
+        - account
+        - messages
+    OperatorSupportMessageRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - reply
+            - note
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text; rendered as text everywhere, never as HTML.
+        draftUsed:
+          type: boolean
+          description: The reply started from an AI draft (MUT-1244).
+      required:
+        - kind
+        - body
+    OperatorSupportAssignRequest:
+      type: object
+      properties:
+        ownerId:
+          type: string
+          nullable: true
+          format: uuid
+          description: An operator, or null to unassign.
+      required:
+        - ownerId
+    OperatorSupportStatusRequest:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/SupportStatus"
+        outcome:
+          $ref: "#/components/schemas/SupportOutcome"
+      required:
+        - status
+    OperatorSupportPriorityRequest:
+      type: object
+      properties:
+        priority:
+          $ref: "#/components/schemas/SupportPriority"
+      required:
+        - priority
+    SupportSavedReplyList:
+      type: object
+      properties:
+        replies:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupportSavedReply"
+      required:
+        - replies
+    SupportSavedReply:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body:
+          type: object
+          properties:
+            ar:
+              type: string
+              maxLength: 5000
+            en:
+              type: string
+              maxLength: 5000
+            he:
+              type: string
+              maxLength: 5000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - body
+        - createdAt
+        - updatedAt
+    CreateSupportSavedReplyRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: object
+          properties:
+            ar:
+              type: string
+              maxLength: 5000
+            en:
+              type: string
+              maxLength: 5000
+            he:
+              type: string
+              maxLength: 5000
+      required:
+        - title
+        - body
+    SupportSettings:
+      type: object
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        workingDays:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+          description: 0 = Sunday … 6 = Saturday.
+        startMinute:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        endMinute:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        holidays:
+          type: array
+          items:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          maxItems: 366
+        replyName:
+          type: string
+          enum:
+            - team
+            - first_name
+            - full_name
+          description: "`team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s."
+        retentionMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Threads are kept this many months after their last message (default 24).
+        screenshotRetentionMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Screenshots on a thread are kept this many months (default 12).
+        hourlyCostMinor:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+        updatedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - timezone
+        - workingDays
+        - startMinute
+        - endMinute
+        - holidays
+        - replyName
+        - retentionMonths
+        - screenshotRetentionMonths
+        - hourlyCostMinor
+        - updatedAt
+    SupportSettingsRequest:
+      type: object
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        workingDays:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+          description: 0 = Sunday … 6 = Saturday.
+        startMinute:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        endMinute:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        holidays:
+          type: array
+          items:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+          maxItems: 366
+        replyName:
+          type: string
+          enum:
+            - team
+            - first_name
+            - full_name
+          description: "`team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s."
+        retentionMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Threads are kept this many months after their last message (default 24).
+        screenshotRetentionMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: Screenshots on a thread are kept this many months (default 12).
+        hourlyCostMinor:
+          type: integer
+          minimum: 0
+          maximum: 10000000
+      required:
+        - timezone
+        - workingDays
+        - startMinute
+        - endMinute
+        - holidays
+        - replyName
+        - retentionMonths
+        - screenshotRetentionMonths
+        - hourlyCostMinor
+    SupportName:
+      type: object
+      properties:
+        supportName:
+          type: string
+          nullable: true
+        shownAs:
+          type: string
+          nullable: true
+          description: What people see on my replies; null under the team reply name (they see the team).
+      required:
+        - supportName
+        - shownAs
+    SupportNameRequest:
+      type: object
+      properties:
+        supportName:
+          type: string
+          nullable: true
+          maxLength: 80
+      required:
+        - supportName
+    SupportDraft:
+      type: object
+      properties:
+        text:
+          type: string
+          nullable: true
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              guideId:
+                type: string
+              title:
+                type: string
+            required:
+              - guideId
+              - title
+        refused:
+          type: string
+          nullable: true
+          enum:
+            - money_amount
+            - tax_advice
+            - refund
+            - account_change
+            - legal
+            - no_source
+            - null
+        locale:
+          type: string
+          enum:
+            - ar
+            - en
+            - he
+      required:
+        - text
+        - sources
+        - refused
+        - locale
     SetReceiptAiRequest:
       type: object
       properties:
@@ -43595,7 +44396,7 @@ paths:
       tags:
         - Issuing
       summary: Issue a tax invoice, invoice-receipt, receipt or credit note
-      description: "Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`) until the business details and the numbering answer are in."
+      description: "Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`) until the business details and the numbering answer are in. Owner or bookkeeper."
       security:
         - session: []
         - deviceSession: []
@@ -43812,7 +44613,7 @@ paths:
       tags:
         - Issuing
       summary: Cancel a payment request (MUT-662)
-      description: "D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST. Owner only. The same Idempotency-Key returns the same cancellation."
+      description: "D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation."
       security:
         - session: []
         - deviceSession: []
@@ -57762,6 +58563,878 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED, IDEMPOTENCY_KEY_REQUIRED or IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/support/threads:
+    post:
+      tags:
+        - Support
+      summary: "Ask for help: open a support thread (MUT-1240)"
+      description: "Category gives the priority (signin, money, tax_authority, security: P1; idea: P3; else P2) and the reply-by time in working hours. `profileId` names the profile the person asked from (404 when it is not theirs). The context pack is an allow-list (see the schema). Needs an Idempotency-Key. 404 while the support desk is off."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupportThreadRequest"
+      responses:
+        "201":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonSupportThread"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The desk is off, or the profile is not yours
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Support
+      summary: My support threads, latest message first (MUT-1240)
+      description: "`unread` = a staff reply came after the person last opened the thread. Keyset-paginated (`cursor` from `nextCursor`). 404 while the support desk is off."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 200
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: The threads
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonSupportThreadList"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The desk is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/support/threads/{id}:
+    get:
+      tags:
+        - Support
+      summary: One of my support threads with its messages (MUT-1240)
+      description: Staff notes are never part of it. Someone else’s thread answers 404. 404 while the support desk is off.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonSupportThread"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/support/threads/{id}/messages:
+    post:
+      tags:
+        - Support
+      summary: Write on one of my support threads (MUT-1240)
+      description: A message on a thread that is waiting on you or closed opens it again, with a new reply-by. Needs an Idempotency-Key. Someone else’s thread answers 404.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportMessageRequest"
+      responses:
+        "201":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonSupportThread"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/support/threads/{id}/seen:
+    post:
+      tags:
+        - Support
+      summary: Mark my support thread read (MUT-1240)
+      description: Clears `unread`. Idempotent. Someone else’s thread answers 404.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Marked
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/support/public:
+    post:
+      tags:
+        - Support
+      summary: Ask for help without an account (MUT-1240)
+      description: "For a signed-out person. Needs a Turnstile token for the `support` action (403 CHECK_FAILED) and the portal’s own origin (403 CROSS_SITE_REQUEST). At most 5 asks per address per hour (429 RATE_LIMITED, Retry-After). The answer says only that it was received and by when a person replies: nothing of the thread. 404 while the support desk is off."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicSupportRequest"
+      responses:
+        "202":
+          description: Received
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicSupportResponse"
+        "403":
+          description: CROSS_SITE_REQUEST or CHECK_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The desk is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads:
+    get:
+      tags:
+        - Operator
+      summary: The support queue, earliest reply-by first (MUT-1240)
+      description: "`filter`: all (default), mine, unassigned, p1. `status`: active (default: open and waiting on the person), open, waiting_on_person, closed. `dueState` only for open threads. Keyset-paginated."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - all
+              - mine
+              - unassigned
+              - p1
+            description: Default all.
+          required: false
+          description: Default all.
+          name: filter
+          in: query
+        - schema:
+            type: string
+            enum:
+              - active
+              - open
+              - waiting_on_person
+              - closed
+            description: Default active (open and waiting on the person).
+          required: false
+          description: Default active (open and waiting on the person).
+          name: status
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 200
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: The queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportQueue"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads/{id}:
+    get:
+      tags:
+        - Operator
+      summary: A support thread with its context, messages and notes, and the account in brief (MUT-1240)
+      description: Audited (`support.thread.viewed`) at most once an hour per operator and thread, when the thread belongs to a profile or an account.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads/{id}/messages:
+    post:
+      tags:
+        - Operator
+      summary: Reply to the person, or add a staff note (MUT-1240)
+      description: A reply leaves the thread waiting on the person; the first one sets `firstReplyAt`. A note is staff-only and changes nothing the person sees. No step-up (D3).
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportMessageRequest"
+      responses:
+        "201":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads/{id}/assign:
+    post:
+      tags:
+        - Operator
+      summary: Give the thread an owner, or none (MUT-1240)
+      description: The owner must be an operator (422 otherwise). No step-up (D3).
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportAssignRequest"
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads/{id}/status:
+    post:
+      tags:
+        - Operator
+      summary: Open, wait on the person, or close (MUT-1240)
+      description: "Closing needs an `outcome` (product_fix, guide, answer): 409 SUPPORT_OUTCOME_REQUIRED without one. Opening a thread that was not open starts a new reply-by. No step-up (D3)."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportStatusRequest"
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: SUPPORT_OUTCOME_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads/{id}/priority:
+    post:
+      tags:
+        - Operator
+      summary: Change the priority; the reply-by follows (MUT-1240)
+      description: The reply-by is recomputed from the thread’s opening while it has no reply, else from now. No step-up (D3).
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSupportPriorityRequest"
+      responses:
+        "200":
+          description: The thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorSupportThread"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/saved-replies:
+    get:
+      tags:
+        - Operator
+      summary: The saved replies (MUT-1240)
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The replies
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportSavedReplyList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Operator
+      summary: "Add a saved reply: a title and the text per language (MUT-1240)"
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupportSavedReplyRequest"
+      responses:
+        "201":
+          description: The reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportSavedReply"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/saved-replies/{id}:
+    delete:
+      tags:
+        - Operator
+      summary: Remove a saved reply (MUT-1240)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/settings:
+    get:
+      tags:
+        - Operator
+      summary: The desk’s settings (MUT-1240)
+      description: "Defaults until saved: Monday to Friday, 09:00-17:00 Asia/Jerusalem, no holidays, the first name on a reply, 24 months’ retention, ₪60 an hour."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportSettings"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Operator
+      summary: Change the desk’s settings (MUT-1240)
+      description: Applies to threads opened (or reopened, or re-prioritised) from now on; existing reply-by times stay. 422 for no working day, a day that ends before it starts, or an unknown time zone.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportSettingsRequest"
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportSettings"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/name:
+    get:
+      tags:
+        - Operator
+      summary: The name people see on my support replies (MUT-1240)
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportName"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Operator
+      summary: Set the name people see on my support replies (MUT-1240)
+      description: null or empty = the name from my account (first name, or full name per the desk’s settings).
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportNameRequest"
+      responses:
+        "200":
+          description: The name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportName"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/support/threads/{id}/draft:
+    post:
+      tags:
+        - Operator
+      summary: An AI draft of a reply, for staff to edit and send (MUT-1244)
+      description: "Grounded only in the thread’s words (no staff notes), its context pack and the published guides; never the person’s account, amounts or names. Never sent: staff put it in the reply box and send it with `draftUsed: true`. `refused` (money_amount, tax_advice, refund, account_change, legal, no_source) comes with no text. Logged on the thread as a staff-only note (model, tokens, sources). One per operator and thread a minute (429). 404 while SUPPORT_AI_DRAFTS_ENABLED is off. No step-up (D3)."
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: The draft, or a refusal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportDraft"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator, or no such thread
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "502":
+          description: SUPPORT_DRAFT_UNAVAILABLE
           content:
             application/json:
               schema:

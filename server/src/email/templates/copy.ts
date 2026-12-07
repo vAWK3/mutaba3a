@@ -1453,7 +1453,7 @@ const monthlySummary: Copy<'monthly-summary'> = {
     const panel = (p: MailSummaryProfile) => ({
       title: p.name,
       rows: [
-        { label: `Came in during ${name}`, value: p.cameIn.length > 0 ? amounts(p.cameIn) : 'Nothing recorded' },
+        { label: `Received in ${name}`, value: p.cameIn.length > 0 ? amounts(p.cameIn) : 'Nothing recorded' },
         // MUT-660: invoicing profiles only.
         ...(p.invoiceSplit
           ? [

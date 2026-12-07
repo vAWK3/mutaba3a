@@ -309,6 +309,8 @@ model Organization {
   /// MUT-308 (ADR-360): what a firm owes its vendors, and what it paid on it.
   bills              Bill[]
   billPayments       BillPayment[]
+  /// MUT-1240 (epic MUT-1238): support threads asked from inside this profile (CASCADE with the profile).
+  supportThreads     SupportThread[]
 
   @@index([ownerUserId])
   @@map("organizations")
@@ -616,6 +618,14 @@ model User {
   booksCheckFindingsApplied BooksCheckFinding[] @relation("BooksCheckFindingAppliedBy")
   booksCheckDismissals    BooksCheckDismissal[] @relation("BooksCheckDismissedBy")
   booksCheckFixAlls       BooksCheckFixAll[]    @relation("BooksCheckFixAllBy")
+  /// MUT-1240 (epic MUT-1238, ADR-470): the name a person sees on this operator's support replies; NULL = the first name.
+  supportName             String?               @db.VarChar(80)
+  /// MUT-1240: the person's support threads (CASCADE with the account), the threads this operator owns (SET NULL) and
+  /// the messages they wrote (SET NULL: a staff reply stays when the operator goes).
+  supportThreads          SupportThread[]       @relation("SupportThreadRequester")
+  supportThreadsOwned     SupportThread[]       @relation("SupportThreadOwner")
+  supportMessages         SupportMessage[]      @relation("SupportMessageAuthor")
+  supportThreadViews      SupportThreadView[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -4564,4 +4574,158 @@ model WalkInCustomer {
   createdAt      DateTime
 
   @@map("walk_in_customers")
+}
+
+// ---- MUT-1240 (epic MUT-1238, ADR-470): the support desk ------------------------------------------------------------
+
+enum SupportCategory {
+  signin
+  money
+  tax_authority
+  security
+  how_to
+  billing
+  idea
+  other
+}
+
+enum SupportPriority {
+  P1
+  P2
+  P3
+}
+
+enum SupportStatus {
+  open
+  waiting_on_person
+  closed
+}
+
+enum SupportOutcome {
+  product_fix
+  guide
+  answer
+}
+
+enum SupportChannel {
+  web
+  ios
+  android
+  email
+}
+
+enum SupportAuthorKind {
+  person
+  staff
+  system
+}
+
+enum SupportMessageKind {
+  message
+  reply
+  note
+}
+
+/// MUT-1240: one support conversation. A signed-in person's thread has `userId`; a signed-out ask has only
+/// `requesterEmail`. `replyBy` is the promise (support/clock.ts), recomputed only when the priority changes or a closed
+/// thread reopens. `context` is the allow-listed context pack (support/context-pack.ts); NULL = the person removed it.
+model SupportThread {
+  id             String          @id @default(uuid()) @db.Uuid
+  userId         String?         @db.Uuid
+  organizationId String?         @db.Uuid
+  requesterEmail String?         @db.VarChar(254)
+  locale         String          @default("ar") @db.VarChar(5)
+  category       SupportCategory
+  priority       SupportPriority
+  status         SupportStatus   @default(open)
+  outcome        SupportOutcome?
+  ownerId        String?         @db.Uuid
+  channel        SupportChannel
+  context        Json?
+  replyBy        DateTime
+  firstReplyAt   DateTime?
+  lastMessageAt  DateTime
+  personSeenAt   DateTime?
+  nudgedAt       DateTime?
+  lateNudgedAt   DateTime?
+  /// MUT-1242 (S3): the SHA-256 of the reply-by-email token; unused until then.
+  replyTokenHash String?         @unique @db.VarChar(64)
+  incidentLink   String?         @db.VarChar(300)
+  closedAt       DateTime?
+  createdAt      DateTime
+  updatedAt      DateTime
+
+  user         User?            @relation("SupportThreadRequester", fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?            @relation("SupportThreadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  messages     SupportMessage[]
+  views        SupportThreadView[]
+
+  @@index([status, replyBy])
+  @@index([ownerId, status])
+  @@index([userId, lastMessageAt(sort: Desc)])
+  @@map("support_threads")
+}
+
+/// MUT-1240: one message in a thread. `note` is staff-only and never reaches the person's view.
+model SupportMessage {
+  id           String             @id @default(uuid()) @db.Uuid
+  threadId     String             @db.Uuid
+  authorKind   SupportAuthorKind
+  authorUserId String?            @db.Uuid
+  kind         SupportMessageKind
+  body         String
+  draftUsed    Boolean            @default(false)
+  createdAt    DateTime
+
+  thread SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User?         @relation("SupportMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt])
+  @@map("support_messages")
+}
+
+/// MUT-1240 (plan D4): when an operator last had an audited read of a thread, so the audit gets at most one
+/// `support.thread.viewed` per operator, thread and hour (one conditional upsert claims the hour).
+model SupportThreadView {
+  threadId       String   @db.Uuid
+  operatorUserId String   @db.Uuid
+  viewedAt       DateTime
+
+  thread   SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  operator User          @relation(fields: [operatorUserId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, operatorUserId])
+  @@index([operatorUserId])
+  @@map("support_thread_views")
+}
+
+/// MUT-1240: the operators' saved replies, a body per locale ({ar, en, he}).
+model SupportSavedReply {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String   @db.VarChar(120)
+  body      Json
+  createdAt DateTime
+  updatedAt DateTime
+
+  @@map("support_saved_replies")
+}
+
+/// MUT-1240: the desk's settings, one row (id 1). No row = the defaults in support/settings.ts. Hours are minutes after
+/// local midnight in `timezone`; `workingDays` are 0 (Sunday) to 6; `holidays` are local dates (YYYY-MM-DD).
+model SupportSettings {
+  id              Int      @id @default(1)
+  timezone        String   @db.VarChar(64)
+  workingDays     Int[]
+  startMinute     Int
+  endMinute       Int
+  holidays        String[]
+  replyName       String   @db.VarChar(16)
+  retentionMonths Int
+  /// MUT-1240 (Basel 2026-12-07): screenshots are kept 12 months; threads `retentionMonths` (24).
+  screenshotRetentionMonths Int @default(12)
+  hourlyCostMinor Int
+  updatedAt       DateTime
+
+  @@map("support_settings")
 }

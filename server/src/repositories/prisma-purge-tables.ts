@@ -104,6 +104,8 @@ export const PURGE_PROFILE_TABLES = [
   // also ON DELETE CASCADE; kept originals are under the profile's prefix.
   'invoice_copy_emails',
   'invoice_copy_addresses',
+  // MUT-1240: support threads asked from inside the deleted profile (their messages cascade; also ON DELETE CASCADE).
+  'support_threads',
 ] as const;
 
 /** Tables with an "organizationId" column the profile delete deliberately leaves to the database or keeps. */
@@ -190,6 +192,12 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
+  // operator owned, and the replies they wrote, stay without their id (SET NULL).
+  'support_threads.userId': 'delete',
+  'support_threads.ownerId': 'anonymize',
+  'support_messages.authorUserId': 'anonymize',
+  'support_thread_views.operatorUserId': 'delete',
   // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
   'moment_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.

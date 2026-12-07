@@ -55,8 +55,8 @@ features:
       - Reload the page
     expect:
       - The new client is picked in the drawer, and the entry is listed under it
-      - After the payment the entry is Partly paid with 500.00 still owed
-      - After the reload it is still Partly paid with 500.00 owed, and Clients lists Ramallah Bakery
+      - After the payment the entry is Partly received with 500.00 still owed
+      - After the reload it is still Partly received with 500.00 owed, and Clients lists Ramallah Bakery
       - No request reached the server (the browser has already chosen this device, MUT-513)
   - id: matter-owed
     title: Signed out, add a client and a matter from the pickers, record money owed on the matter, reload, and both are there

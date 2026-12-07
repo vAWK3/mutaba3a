@@ -299,7 +299,7 @@ test('a payment request: issued as PR-0001, settled by two invoice-receipts, and
     await page.getByTestId('issue-submit').click();
     await page.getByRole('link', { name: 'Issued documents' }).click();
     await page.getByRole('link', { name: /Payment request PR-0001/ }).click();
-    await expect(page.getByTestId('issued-status')).toHaveText('Paid in full');
+    await expect(page.getByTestId('issued-status')).toHaveText('Settled');
     await expect(page.getByTestId('payment-request-pay')).toHaveCount(0);
   });
 

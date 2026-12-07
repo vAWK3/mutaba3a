@@ -330,7 +330,7 @@
         "PENDING": "Not yet due",
         "DUE": "Due",
         "OVERDUE": "Overdue",
-        "PARTIALLY_PAID": "Partly paid",
+        "PARTIALLY_PAID": "Partly received",
         "PAID": "Settled",
         "VOID": "Void",
         "CANCELLED": "Cancelled"
@@ -345,9 +345,9 @@
         "NONE": "No fee yet",
         "PENDING": "Not yet due",
         "OUTSTANDING": "Outstanding",
-        "PARTIALLY_PAID": "Partly paid",
+        "PARTIALLY_PAID": "Partly received",
         "OVERDUE": "Overdue",
-        "PAID_IN_FULL": "Paid in full",
+        "PAID_IN_FULL": "Settled",
         "UP_TO_DATE": "Up to date",
         "CANCELLED": "Cancelled",
         "SETTLED": "Settled"
@@ -471,7 +471,7 @@
         "settlement": {
           "OPEN": "Open",
           "PARTLY_PAID": "Partly paid",
-          "PAID": "Paid",
+          "PAID": "Settled",
           "CANCELLED": "Cancelled by credit note"
         }
       }
@@ -1119,7 +1119,7 @@
       "dueStays": "Due {date} — stays as it is",
       "dueMoves": "Due {date} — moves with the new date",
       "number": "Payment {number}",
-      "payments": "Payments on this entry",
+      "payments": "Received on this entry",
       "paymentLine": "{date} · {amount}",
       "seePayments": "See this client’s payments",
       "conflict": "This changed elsewhere. The latest date is shown: check it and save again.",
@@ -1310,7 +1310,7 @@
       "cause": {
         "R1": "Same file",
         "R2": "Same number · {no}",
-        "R5x": "By recorded conversion",
+        "R5x": "By recorded exchange",
         "R5s": "By estimated rate",
         "R6": "Same amount and date",
         "R7a": "Amount {a} → {b}",
@@ -2174,7 +2174,7 @@
           "clients": "Clients",
           "projects": "Projects",
           "income": "Income entries",
-          "payments": "Payments",
+          "payments": "Money in",
           "expenses": "Expenses",
           "receipts": "Receipts",
           "conversions": "Currency exchanges"
@@ -2232,7 +2232,7 @@
         "owed-no-client": "Unpaid amounts with no client went under “No client”",
         "project-currency-dropped": "Entries in another currency than their project kept their client, not the project",
         "due-date-moved": "Due dates before the entry's date were moved to that date",
-        "paid-before-entry-moved": "Payments dated before their entry were moved to the entry's date",
+        "paid-before-entry-moved": "Amounts received dated before their entry were moved to the entry's date",
         "owed-notes-dropped": "Notes on unpaid amounts aren't kept",
         "payment-notes-dropped": "Notes on payments aren't kept",
         "income-category-dropped": "Income categories aren't kept",
@@ -4164,7 +4164,7 @@
         "status": {
           "UNPAID": "Unpaid",
           "PARTLY_PAID": "Partly paid",
-          "PAID": "Paid in full",
+          "PAID": "Settled",
           "CANCELLED": "Cancelled"
         },
         "covered": "{covered} of {gross}",

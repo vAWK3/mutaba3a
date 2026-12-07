@@ -10,6 +10,50 @@
 - **Tests:** `profileSwitch.test.ts`, `ProfileSheet.test.tsx`, `youRoutes`, `YouPage`, `HostedShell`, `profileRules` (mark); release-qa: `portal.shell.profile-chip`, `portal.shell.profiles-redirect`, `portal.you.help-tab`, helper `openProfileSheet` in `qa/support/you.ts`, You and profile specs re-pointed.
 - **Phone (Flutter):** see the repo's CHANGELOG.
 
+## 2026-12-07 — AI drafts of support replies for staff (MUT-1244, epic MUT-1238, ADR-471), server, dark
+**Why:** staff answer faster from a draft grounded in the published help; a human edits and sends it, and money, tax, refunds, account changes and legal questions are refused.
+- **API 1.326.0-mut1244:** `POST /v1/operator/support/threads/{id}/draft` (`{text, sources, refused, locale}`; 404 off, 429 one a minute per operator and thread, 502 `SUPPORT_DRAFT_UNAVAILABLE`).
+- **Server:** `server/src/support/ai/` (draft.ts prompt + one-tool Claude call over the receipt reader's Messages client, refusals.ts pre-check, guides-corpus.ts pick, guides.generated.ts); `claudeMessagesClientFrom` in `receipts/ai/provider.ts`; `SupportEvents.draftRequested/draftUsed`; staff-only system note and `support.draft` audit per draft.
+- **Config:** `SUPPORT_AI_DRAFTS_ENABLED` (off), `SUPPORT_AI_MODEL` (claude-sonnet-5-5); Terraform `support_ai_drafts`, `support_ai_model` (`support_ai.tf`; Vertex role and API when on Vertex; the Anthropic key secret mounted when the receipt AI doesn't already).
+- **Scripts:** `npm --prefix server run guides:sync|guides:check`, `eval:support` (20 must-answer, 10 must-refuse; real model; not CI).
+- **Tests:** `support/ai/__tests__/{draft,refusals,guides-corpus,eval-cases}.test.ts`, `__tests__/support-drafts.test.ts`, config, route-security.
+
+## 2026-12-07 — The support desk's API and data model (MUT-1240, epic MUT-1238, ADR-470), server, dark
+**Why:** a person asks for help from inside MTB3A (or signed out), staff answer from the operator console, and every thread has an owner, a priority and a reply-by time. Person-scoped (Basel, "two handles").
+- **API 1.325.0-mut1240:** person `POST/GET /v1/support/threads`, `GET /v1/support/threads/{id}`, `POST …/{id}/messages`, `POST …/{id}/seen`; public `POST /v1/support/public` (Turnstile `support`, ip limit, 202); operator `GET /v1/operator/support/threads` (filter mine, unassigned, p1, status; reply-by ascending; keyset), `GET …/{id}` (context, account in brief), `POST …/{id}/messages|assign|status|priority`, saved replies CRUD, settings GET/PUT, `GET/PUT /v1/operator/support/name`. Error `SUPPORT_OUTCOME_REQUIRED` (409).
+- **Store:** migration `20261207180000_mut1240_support_desk` (seven enums, five tables, `users.supportName`); `support` repository in memory and Postgres; store guard; purge catalogue.
+- **Rules:** `server/src/support/` (clock, context pack, priority, settings, service, views). Step-up exemption by prefix `/v1/operator/support/` (`auth/operator-gate.ts`).
+- **Config:** `SUPPORT_DESK_ENABLED` (off); Terraform `support_desk`. `/v1/me` names `support` in features while on.
+- **Tests:** `server/src/__tests__/support.test.ts`, `support/__tests__/{clock,context-pack,step-up-prefix}.test.ts`, store contract `store-contract-support.ts` (memory + test:db), `migration-mut1240.test.ts`, route-security, store-guard, purge catalogue; root `createLocalApp.test.ts` (local mode has no support route).
+- **Basel's answers (2026-12-07):** replies come from the team: `replyName` default `team`; the person's messages carry `staffName: null` and `fromTeam: true` (clients show «دعم MTB3A» / "MTB3A support" / «התמיכה של MTB3A»), the console keeps the staff member. Settings gain `screenshotRetentionMonths` (12; threads 24). Hours unchanged (Mon-Fri 09:00-17:00 Jerusalem).
+- **Docs:** ADR-470; `docs/operations/before-release.md`.
+
+## 2026-12-07 — A bookkeeper issues documents and cancels a payment request (MUT-1260, epic MUT-566), server and portal
+**Why:** Basel 2026-12-04: bookkeepers issue invoices and credit notes, so they cancel payment requests too; submitters can't. `FIRM_ROLE_MATRIX` already said owners and bookkeepers issue, but every issuing write went through the owner-only gate.
+- **Server:** `issuingProfileOf(store, c, access)` takes `'read' | 'issue' | 'settings'` (`IssuingAccess`). `'issue'` = `canIssueOn` (new, `personal-profile.ts`: owner or BOOKKEEPER member) for POST /v1/issued-documents, its cancel and original-PDF routes, and documents-due issue, settle-and-issue and not-for-invoice. `'settings'` keeps `ownsProfile` (issuer, defaults, logo, numbering, starting numbers, intro-seen: 403 NOT_OWNER). A submitter still gets 403 (scope, then the explicit role check). OpenAPI cancel description: "Owner or bookkeeper". `payments/document-guard.ts` comment: "a credit note".
+- **Portal:** `src/hosted/data/issuingAccess.ts` (`canIssueOn`, `useCanIssue`: owned or `profile.role === 'BOOKKEEPER'`) replaces `owned === true` in IssuedDocuments (list and document) and DocumentsDuePage. Settings screens keep `owned`. Not changed: the issue-after-save and issue-with-payment offers still need the person's own `invoicing` feature.
+- **Tests:** routes-issuing (bookkeeper issues, prints the original, cancels; submitter 403 on both; bookkeeper 403 NOT_OWNER on PUT /v1/issuer and numbering), `issuingAccess.test.ts`. Release-QA: `portal.firm-roles.bookkeeper-issues-and-cancels`, `.submitter-no-issuing`.
+
+## 2026-12-07 — The business-seat words, the rest: landing, monthly mail, portal leftovers (MUT-1204, epic MUT-1201, ADR-426) — TESTED (root `src/hosted` + `src/pages/landing` 5,155 pass, server email 1,587 pass, typecheck, eslint on touched files); QA flows NOT re-recorded
+**Why:** MUT-1202 left money-arriving words that still said paid/payment. Words are Basel's approved Review Desk copy (2026-12-07, `epic-ops/state/review/mut-1201-vocabulary-copy.md` §1–§3), used as written.
+- **Landing (en, ar):** meta description, hero line and Starter line, clients chapter, "Received? Two taps.", Malafat section, sample row "Final milestone". Privacy policy and terms untouched.
+- **Monthly summary mail:** en "Received in {month}" (ar, he already said المستلَم, התקבל).
+- **Portal (en, ar, he):** `status.project.PAID_IN_FULL` and `status.item/project.PARTIALLY_PAID` (Settled, Partly received), `client.documentsTab.settlement.PAID`, `issue.paymentRequest.status.PAID`, `redate.payments`, `carryOver.receive.counts.payments` (Money in), `carryOver.changed.paid-before-entry-moved`, `booksCheck.cause.R5x` (By recorded exchange).
+- **Tests:** eight keys added to `src/hosted/i18n/__tests__/vocabulary.test.ts`; new `src/pages/landing/__tests__/vocabulary.test.ts` (landing.json en/ar fails on the retired words outside an allow-list); mail and portal tests and the QA specs that quote the old words follow.
+- **Left on purpose:** `landing.phone.body` ("what they've paid") and the payment-request `UNPAID`/`PARTLY_PAID` labels have no approved wording yet; the guard allow-lists the first.
+- Files: `src/lib/i18n/translations/{en,ar}/landing.json`, `src/hosted/i18n/{en,ar,he}.json`, `server/src/email/templates/copy.ts`, the tests above, `qa/specs/portal/{books-check,client-statement,income,invoicing,ledger,local-mode,shell}.spec.ts`, `qa/features/portal/{income,local-mode}.yaml`.
+
+## 2026-12-07 — Thirteen draft guides promoted to live (MUT-672, MUT-1375..1383, MUT-680, MUT-681)
+**Why:** Basel approved the wording on the Review Desk and said publish; all art is drawn.
+- **Moved:** `src/content/guide-drafts/*.json` to `src/content/guides/` (all but `share-your-partner-link`, parked).
+- **Analytics 2.47.0:** the `guide` enum of `guide_opened` and `guide_finished` lists every portal or phone guide (15 values); `PINNED_VERSIONS` row added; copied to Flutter.
+- **Website:** `GUIDE_CLUSTERS` topics, `GuideScene.tsx` art pairs (neutral scenes use one component twice), 13 prerendered `/help/<id>` pages in ar, en, he (he noindex, as the live ones). The draft help explainer `scan-a-receipt.json` was removed: the guide has that slug.
+- **Get started:** `expense` opens `record-income-and-expenses`, `claude` opens `connect-claude` (portal); the phone adds `expense` and `scan`.
+- **Phone:** bundle now ten guides, sha `c1a73fa9...`; the registry test counts phone guides in the contract.
+- **QA:** `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages`; both pass.
+- **Files:** `src/content/guides/*`, `docs/analytics/events.json`, `src/content/help/guidePages.ts`, `src/pages/landing/help/GuideScene.tsx`, `src/hosted/data/getStarted.ts`, `qa/*`, tests.
+
+
 ## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
 **Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
 - **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
@@ -30,6 +74,13 @@
 - **Not yet matching the drafts on mac-main:** the art follows the approved splits (Receipts by email 3 steps, Create your account on the phone 4, Scan a receipt 4); the draft JSON still has the old splits until the MUT-677 work lands. Not wired into `GuideScene` (website) until a draft is promoted.
 - **Pack 3 (same day):** `guide-convert-*`, `guide-glance-*`, `guide-reports-*`, `guide-elsewhere-*` for the MUT-1381..1383 drafts: 19 scenes, `guide-elsewhere-2` and `guide-reports-2` direction-neutral.
 - **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list (five scenes), like `guides.test.ts`.
+
+
+## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
+**Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
+- **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
+- **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
+- **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
 
 
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal

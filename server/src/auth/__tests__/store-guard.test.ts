@@ -430,6 +430,15 @@ describe('STORE_ACCESS', () => {
       // MUT-665: the public statement page reads a link by digest and counts opens beneath any guard.
       'statementLinks.findByTokenDigest',
       'statementLinks.recordOpen',
+      // MUT-1240 (ADR-470): the support queue, audited reads, saved replies, settings writes and support names: the
+      // operator console's desk on the base store.
+      'support.claimView',
+      'support.createSavedReply',
+      'support.deleteSavedReply',
+      'support.queue',
+      'support.saveSettings',
+      'support.savedReplies',
+      'support.setSupportName',
       // MUT-1151: the operator's list of issuers still without two-step sign-in.
       'twoFactor.issuingOwnersWithoutTwoFactor',
       // MUT-710: expired two-step challenges, pruned by the server's timer.

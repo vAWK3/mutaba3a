@@ -29,3 +29,6 @@ portal and, with `web` in `surfaces`, published as a help page on mtb3a.com. A d
 - a `phone` guide: nothing, the phone bundle (MUT-677) picks it up;
 - a step of Get started: one line in `GET_STARTED_GUIDES` (`src/hosted/data/getStarted.ts`);
 - art drawn: the generated scenes and their `-rtl` twins.
+
+## Status (2026-12-07)
+Thirteen drafts were promoted (MUT-672). Left here: `share-your-partner-link` (no art, accountant-side; parked).

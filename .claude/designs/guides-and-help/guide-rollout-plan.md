@@ -20,20 +20,20 @@ For Basel's decision. Nothing here is published. The guide engine has no publish
 | tax-authority | live | portal, phone, web | yes (already) | drawn | A (copy refresh) | MUT-677 phone release |
 | issue-first-invoice | live | portal, web | **yes, add `phone`** | drawn | A | MUT-677 phone release (invoice income entry) |
 | accountant-access | live | portal, web | **yes, add `phone`** | drawn | A | MUT-677 phone release |
-| record-income-and-expenses | draft | portal, phone, web | yes | drawn | A | MUT-677 phone release |
-| owed-and-payments | draft | portal, phone, web | yes | drawn | A | same as above |
-| scan-a-receipt | draft | phone, web | **held for MUT-681** | drawn (hero + 4) | A, 681 | with MUT-681 |
-| share-a-bank-text | draft | phone, web | **held for MUT-681** | drawn | A, 681 | with MUT-681 |
-| connect-claude | draft | portal, web (on request) | no | drawn | A, copy for MUT-680 | next web release |
-| receipts-by-email | draft | portal, web (on request) | no (no phone screen) | drawn (3 steps) | A, C (stage 1: granted per person) | web release after stage 2 or 3 opens it |
-| add-a-co-owner | draft | portal, web | no (not checked on phone) | drawn | A | next web release |
+| record-income-and-expenses | **live** (MUT-672 branch, 2026-12-07) | portal, phone, web | yes | drawn | A | MUT-677 phone release |
+| owed-and-payments | **live** (MUT-672 branch, 2026-12-07) | portal, phone, web | yes | drawn | A | same as above |
+| scan-a-receipt | **live** (MUT-672 branch, 2026-12-07) | phone, web | **held for MUT-681** | drawn | A, 681 | with MUT-681 |
+| share-a-bank-text | **live** (MUT-672 branch, 2026-12-07) | phone, web | **held for MUT-681** | drawn | A, 681 | with MUT-681 |
+| connect-claude | **live** (MUT-672 branch, 2026-12-07) | portal, web (on request) | no | drawn | A, copy for MUT-680 | next web release |
+| receipts-by-email | **live** (MUT-672 branch, 2026-12-07) | portal, web (on request) | no (no phone screen) | drawn | A, C (stage 1: granted per person) | web release after stage 2 or 3 opens it |
+| add-a-co-owner | **live** (MUT-672 branch, 2026-12-07) | portal, web | no (not checked on phone) | drawn | A | next web release |
 | share-your-partner-link | draft | portal | no | **to order** (brief 2) | A, B | when partners are onboarded; never a public page |
-| create-your-account-on-the-phone | draft | phone, web | **no: change to `web` only** | drawn (hero + 4) | A, C (phone 0.6.0 unreleased), account fields unverified | web release after phone 0.6.0 ships |
-| books-check-after-upload (MUT-1380) | draft | portal, phone, web | yes | drawn (hero + 4) | A, C (Books check live) | MUT-677 phone release or the next |
-| convert-between-currencies (MUT-1381) | draft | phone, portal, web | yes (Convert sheet on Capture) | **to order** (brief) | A, B | next phone and web release |
-| see-what-you-kept (MUT-1382) | draft | phone, portal, web | yes (Reports tab) | **to order** (brief) | A, B | next phone and web release |
-| see-where-your-money-went (MUT-1382) | draft | portal, web | no (phone rows open Recent, not a profile report) | **to order** (brief) | A, B | next web release |
-| invoices-issued-elsewhere (MUT-1383) | draft | portal, web (on request) | no (no phone inbox) | **to order** (brief) | A, B, C (invoice inbox granted per person) | web release when the inbox opens wider |
+| create-your-account-on-the-phone | **live** (MUT-672 branch, 2026-12-07) | phone, web | **no: change to `web` only** | drawn | A, C (phone 0.6.0 unreleased), account fields unverified | web release after phone 0.6.0 ships |
+| books-check-after-upload (MUT-1380) | **live** (MUT-672 branch, 2026-12-07) | portal, phone, web | yes | drawn | A, C (Books check live) | MUT-677 phone release or the next |
+| convert-between-currencies (MUT-1381) | **live** (MUT-672 branch, 2026-12-07) | phone, portal, web | yes (Convert sheet on Capture) | drawn | A, B | next phone and web release |
+| see-what-you-kept (MUT-1382) | **live** (MUT-672 branch, 2026-12-07) | phone, portal, web | yes (Reports tab) | drawn | A, B | next phone and web release |
+| see-where-your-money-went (MUT-1382) | **live** (MUT-672 branch, 2026-12-07) | portal, web | no (phone rows open Recent, not a profile report) | drawn | A, B | next web release |
+| invoices-issued-elsewhere (MUT-1383) | **live** (MUT-672 branch, 2026-12-07) | portal, web (on request) | no (no phone inbox) | drawn | A, B, C (invoice inbox granted per person) | web release when the inbox opens wider |
 
 Why sign-up is web only: a phone guide opens from a screen after sign-in, so a person creating an account has no way to open it.
 

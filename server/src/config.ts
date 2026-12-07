@@ -409,6 +409,19 @@ const envSchema = z.object({
    * switch), a set-up carrying `trial` is refused (422 TRIALS_OFF) and the desk offers none: today's product exactly.
    */
   ACCOUNTANT_TRIALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1240 (epic MUT-1238, ADR-470): the support desk's person-facing routes (/v1/support/*) and `support` in /v1/me
+   * features. Off (the default), those routes answer 404; the operator console's desk stays on so staff can test.
+   */
+  SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1244 (ADR-471): AI drafts of support replies for staff (POST /v1/operator/support/threads/{id}/draft). Off (the
+   * default) = 404. On, it calls Claude through the receipt reader's provider settings (RECEIPT_AI_PROVIDER with
+   * RECEIPT_AI_ANTHROPIC_API_KEY, or VERTEX_PROJECT), independent of RECEIPT_AI itself.
+   */
+  SUPPORT_AI_DRAFTS_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1244: the model that writes support drafts. Sonnet: refusal correctness matters more than the cents. */
+  SUPPORT_AI_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
   /** MUT-1352: the pilot window's end, read as 00:00 Asia/Jerusalem. Before it a trial is Business 1–60 days; from it a chosen plan, 1–30. */
   ACCOUNTANT_TRIAL_PILOT_ENDS_AT: z
     .string()
@@ -894,6 +907,9 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (callsModel && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key (Secret Manager); or set RECEIPT_AI=false');
   if (callsModel && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
   if (config.RECEIPT_AI_FAKE && deployedEnv) refuse('RECEIPT_AI_FAKE', `the fake model is for the dev server and local QA only, never ${config.NODE_ENV}`);
+  // MUT-1244: support drafts call the same provider with its own model.
+  if (config.SUPPORT_AI_DRAFTS_ENABLED && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'SUPPORT_AI_DRAFTS_ENABLED with RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key; or set SUPPORT_AI_DRAFTS_ENABLED=false');
+  if (config.SUPPORT_AI_DRAFTS_ENABLED && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'SUPPORT_AI_DRAFTS_ENABLED needs the Vertex AI project to call');
   if (deployedEnv && onVertex && config.VERTEX_LOCATION !== 'eu') refuse('VERTEX_LOCATION', `receipts are processed in the EU on ${config.NODE_ENV}: eu`);
   if (config.SERVER_OCR && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.READ_QUEUE) {
     refuse('READ_QUEUE', `SERVER_OCR on ${config.NODE_ENV} reads through Cloud Tasks; in-process reads are for the dev server and local QA only`);

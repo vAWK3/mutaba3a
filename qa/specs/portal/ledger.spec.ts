@@ -34,7 +34,7 @@ test('Receivables opens on what is still open, and its filters narrow it in the 
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await expect(table.getByRole('row')).toHaveCount(4);
     await expect(table.getByRole('row', { name: /Logo redesign/ })).toContainText('Overdue');
-    await expect(table.getByRole('row', { name: /Annual audit/ })).toContainText('Partly paid');
+    await expect(table.getByRole('row', { name: /Annual audit/ })).toContainText('Partly received');
     await expect(table.getByRole('row', { name: /Annual audit/ })).toContainText('500.00');
     await expect(page.getByRole('tab', { name: 'Open' })).toHaveAttribute('aria-selected', 'true');
     expect(api.last('GET', /^\/v1\/receivables$/)?.query.get('status')).toBe('OPEN');
