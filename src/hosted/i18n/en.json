@@ -2889,6 +2889,11 @@
           "label": "Invoice inbox off",
           "sub": "Stays closed while it is on for everyone.",
           "confirmOff": "{email} gets the invoice inbox back."
+        },
+        "trial_cap_90": {
+          "label": "Trial up to 90 days",
+          "sub": "Their accountant can extend the trial to 90 days.",
+          "confirmOff": "{email}'s trial goes back to a 60-day limit."
         }
       },
       "firms": {

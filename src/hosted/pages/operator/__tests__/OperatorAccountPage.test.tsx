@@ -279,6 +279,14 @@ describe('the account page (design 5A, 4A)', () => {
     expect(api.count('POST /v1/operator/step-up')).toBe(1);
   });
 
+  // MUT-1354 (epic MUT-1351, ADR-469): the operator's 90-day trial lift is one more named switch.
+  it('shows the “Trial up to 90 days” switch with its own words', async () => {
+    portal({ view: account({ availableFeatures: ['agent_access', 'trial_cap_90'] }) });
+    expect(await screen.findByText('Trial up to 90 days')).toBeInTheDocument();
+    expect(screen.getByText('Their accountant can extend the trial to 90 days.')).toBeInTheDocument();
+    expect(screen.queryByText('Trial cap 90')).not.toBeInTheDocument();
+  });
+
   // MUT-585: a partner's acceptance of the partner terms, one line in the features section.
   it('a partner’s features show the partner terms line: accepted with the date, or not accepted', async () => {
     const partner = (terms: { version: string; acceptedAt: string; current: boolean } | null) => ({ referral: null, partner: { active: true, link: null, counts: { signedUp: 0, paying: 0, expired: 0, void: 0 }, terms } });
