@@ -41321,6 +41321,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/billing/accountant-trial-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily end-of-trial notices for trials accountants gave (Cloud Scheduler)
+         * @description MUT-1355 (ADR-469). Mails, and pushes to the phones of, each person whose after-pilot accountant trial ends within 3 days (Asia/Jerusalem) or ended in the last 3: Subscribe to keep the plan, or "you are on Starter". Each stage once per trial grant; a person who pays, or whom another live grant covers, is skipped. Answers counts only. 404 while ACCOUNTANT_TRIALS is off. Additive since 1.324.0-mut1352.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccountantTrialMailSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ACCOUNTANT_TRIALS is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/billing/pilot-end": {
         parameters: {
             query?: never;
@@ -57794,6 +57860,21 @@ export interface components {
         };
         TrialMailRequest: {
             dryRun: boolean;
+        };
+        AccountantTrialMailSummary: {
+            dryRun: boolean;
+            checked: number;
+            due: number;
+            sent: number;
+            duplicate: number;
+            notSent: number;
+            pushed: number;
+            skipped: {
+                paying: number;
+                covered: number;
+                suppressed: number;
+            };
+            incomplete: boolean;
         };
         PilotEndMailSummary: {
             dryRun: boolean;

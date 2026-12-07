@@ -645,6 +645,7 @@ export const STORE_ACCESS: StoreAccess = {
     setTrialStart: 'operator',
     // MUT-419: the daily trial-mail run (the job and the operator), on the unguarded store.
     trialMailCandidates: 'operator',
+    accountantTrialCandidates: 'operator',
     offerRenewalCandidates: 'operator',
     // MUT-533: the hourly failed-card mail run.
     pastDueCandidates: 'operator',

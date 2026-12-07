@@ -68,6 +68,8 @@ locals {
   trial_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.billing_gate_enabled
   # MUT-1104 (ADR-388): the daily pilot-end mails need mail, Stripe (the per-tester offer and the Subscribe step) and PILOT_END.
   pilot_end_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.pilot_end
+  # MUT-1355 (ADR-469): the accountant-trial end notices need mail and ACCOUNTANT_TRIALS (their Subscribe step is the portal's).
+  accountant_trial_mail_enabled = var.mailer == "resend" && var.accountant_trials
   # MUT-525: the launch-offer renewal notices need mail and Stripe; they announce a price, not the lapse gate.
   renewal_mail_enabled = var.mailer == "resend" && var.stripe_enabled
   # MUT-533: the hourly failed-card mails need mail and Stripe (its open invoices decide who is mailed).
@@ -1487,6 +1489,37 @@ resource "google_cloud_scheduler_job" "pilot_end" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/pilot-end"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1355 (ADR-469): the daily end-of-trial notices for after-pilot trials accountants gave (3 to 1 days before the last
+# day, and 1 to 3 days after it), mail and push. At 09:40 Jerusalem time, after the pilot-end run. Each stage once per
+# trial grant (the mailer's send log), so retries and a missed day are safe; the run stops itself at about 200 s.
+resource "google_cloud_scheduler_job" "accountant_trial_mail" {
+  count = local.accountant_trial_mail_enabled ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-accountant-trial-mail${local.suffix}"
+  region           = var.region
+  description      = "Daily accountant-trial end notices (MUT-1355)."
+  schedule         = "40 9 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/billing/accountant-trial-mail"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

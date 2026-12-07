@@ -3190,6 +3190,14 @@ export type SaveBillingSubscriptionOutcome = 'created' | 'changed' | 'unchanged'
  */
 /** MUT-419: one person the trial-mail run considers. */
 /** MUT-419: an ACTIVE person, not closing (MUT-333), whose trial began in the window. */
+/** MUT-1355: one after-pilot accountant trial near its end, with the person to tell. */
+export interface AccountantTrialCandidate {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  grant: EntitlementGrantRecord;
+}
+
 export interface TrialMailCandidate {
   userId: string;
   email: string;
@@ -3391,6 +3399,11 @@ export interface BillingRepository {
    * trial-mail run looks at. PENDING_REVIEW people have no trial until approval; DISABLED people are never mailed.
    */
   trialMailCandidates(window: { startedAfter: Date; startedUpTo: Date }): Promise<TrialMailCandidate[]>;
+  /**
+   * MUT-1355 (ADR-469): unrevoked after-pilot trials an accountant gave (`givenByUserId` set, no cohort) whose expiry is in
+   * (endsAfter, endsUpTo], on ACTIVE people not closing their account, soonest end first.
+   */
+  accountantTrialCandidates(window: { endsAfter: Date; endsUpTo: Date }): Promise<AccountantTrialCandidate[]>;
   /**
    * MUT-525: subscriptions that carried an offer, `active` and not cancelling, whose period ends in (endsAfter,
    * endsUpTo], paid by a linked ACTIVE person who isn't closing their account; soonest renewal first.

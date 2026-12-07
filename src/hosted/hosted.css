@@ -1717,6 +1717,17 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-chip-count { color: var(--muted); }
 .hp-desk-next { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); margin: var(--space-3) 0; }
 .hp-desk-next .btn, .hp-desk-next button { min-height: 44px; }
+/* MUT-1353 (ADR-469, wireframe A): the trial section of Add client, its badge on the desk, and the drawer's summary. */
+.hp-desk-trial { border: 0; padding: 0; margin: var(--space-4) 0 0; min-inline-size: 0; }
+.hp-desk-trial-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 44px; margin-bottom: var(--space-2); }
+.hp-desk-trial-head .form-label { margin: 0; }
+.hp-desk-trial-plan { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; }
+.hp-desk-trial-plan .hp-muted { margin-inline-start: auto; }
+.hp-desk-trial-days { max-inline-size: 8rem; }
+.hp-desk-trial-skeleton { display: block; height: 88px; margin-top: var(--space-4); border-radius: var(--radius-lg); background: var(--surface-3); }
+.hp-desk-trial-summary { margin: var(--space-3) 0; }
+.hp-desk-trial-summary .btn { min-height: 44px; }
+.hp-desk-trial-badge { margin-top: var(--space-1); }
 /* MUT-771 (DR-10): a row's one next action is a 44 px target too */
 .hp-desk-row-action.btn { min-height: 44px; }
 /* MUT-771 (DR-9, DR-11): an ended row is faded by its muted ink alone; an opacity on top dropped its text below 4.5:1 (axe on the desk) */

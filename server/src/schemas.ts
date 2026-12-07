@@ -1122,6 +1122,21 @@ export const TrialMailRowSchema = z
   })
   .openapi('TrialMailRow');
 
+/** MUT-1355 (ADR-469): what the daily end-of-trial run for accountant trials did. Counts only. */
+export const AccountantTrialMailSummarySchema = z
+  .object({
+    dryRun: z.boolean(),
+    checked: z.number().int(),
+    due: z.number().int(),
+    sent: z.number().int(),
+    duplicate: z.number().int(),
+    notSent: z.number().int(),
+    pushed: z.number().int(),
+    skipped: z.object({ paying: z.number().int(), covered: z.number().int(), suppressed: z.number().int() }),
+    incomplete: z.boolean(),
+  })
+  .openapi('AccountantTrialMailSummary');
+
 export const TrialMailRunSchema = z.object({ summary: TrialMailSummarySchema, rows: z.array(TrialMailRowSchema) }).openapi('TrialMailRun');
 
 export const TrialMailRequestSchema = z.object({ dryRun: z.boolean() }).strict().openapi('TrialMailRequest');

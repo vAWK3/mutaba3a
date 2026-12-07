@@ -87,6 +87,7 @@ import type { MemoryMailTransport } from './email/transports/memory.js';
 import { NOOP_TRANSPORT } from './email/transports/noop.js';
 import { STRIPE_WEBHOOK_POLICY, stripeBillingRoutes } from './routes/stripe-billing.js';
 import { trialMailRoutes } from './routes/trial-mail.js';
+import { accountantTrialMailRoutes } from './routes/accountant-trial-mail.js';
 import { pilotEndMailRoutes } from './routes/pilot-end-mail.js';
 import { cardFailedMailRoutes } from './routes/card-failed-mail.js';
 import { taxAuthorityReminderRoutes } from './routes/tax-authority-reminders.js';
@@ -1407,6 +1408,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       planSales: deps.planSales ?? false,
     }),
   );
+  // MUT-1355 (ADR-469): the daily end-of-trial notices for accountant trials, dark unless ACCOUNTANT_TRIALS.
+  app.route('/', accountantTrialMailRoutes({ store: deps.store, mailer, logger: deps.logger, push: deps.push ?? DISABLED_PUSH, portalOrigin: sessions.portalOrigin, enabled: Boolean(deps.accountantTrials) }));
   // MUT-1104: the daily pilot-end mails (job + operator), on the unguarded store like the trial mails.
   app.route(
     '/',

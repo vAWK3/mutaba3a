@@ -25737,6 +25737,48 @@ components:
       required:
         - dryRun
       additionalProperties: false
+    AccountantTrialMailSummary:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        checked:
+          type: integer
+        due:
+          type: integer
+        sent:
+          type: integer
+        duplicate:
+          type: integer
+        notSent:
+          type: integer
+        pushed:
+          type: integer
+        skipped:
+          type: object
+          properties:
+            paying:
+              type: integer
+            covered:
+              type: integer
+            suppressed:
+              type: integer
+          required:
+            - paying
+            - covered
+            - suppressed
+        incomplete:
+          type: boolean
+      required:
+        - dryRun
+        - checked
+        - due
+        - sent
+        - duplicate
+        - notSent
+        - pushed
+        - skipped
+        - incomplete
     PilotEndMailSummary:
       type: object
       properties:
@@ -56420,6 +56462,39 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: BILLING_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/billing/accountant-trial-mail:
+    post:
+      tags:
+        - Billing
+      summary: Daily end-of-trial notices for trials accountants gave (Cloud Scheduler)
+      description: 'MUT-1355 (ADR-469). Mails, and pushes to the phones of, each person whose after-pilot accountant trial ends within 3 days (Asia/Jerusalem) or ended in the last 3: Subscribe to keep the plan, or "you are on Starter". Each stage once per trial grant; a person who pays, or whom another live grant covers, is skipped. Answers counts only. 404 while ACCOUNTANT_TRIALS is off. Additive since 1.324.0-mut1352.'
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountantTrialMailSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: ACCOUNTANT_TRIALS is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
           content:
             application/json:
               schema:

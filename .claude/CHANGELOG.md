@@ -3,6 +3,21 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — The end of an accountant's after-pilot trial: mail and push (MUT-1355, epic MUT-1351, ADR-469), server
+**Why:** an after-pilot trial drops to Starter at its end; the person hears it three days before and the day after, with Subscribe. Pilot trials keep the MUT-1101 series.
+- **Job:** `POST /jobs/v1/billing/accountant-trial-mail` (job token, 404 while `ACCOUNTANT_TRIALS` is off), `server/src/billing/accountant-trial-mail.ts`: windows 3–1 days before the last day (`accountant-trial-ending`) and 1–3 days after (`accountant-trial-ended`), Asia/Jerusalem days; each stage once per grant (send log `atrial:<grantId>:<stage>`), a push (`accountant_trial`, vars.days) only after a mail sent in that run; skips payers and people another live grant covers. Store `billing.accountantTrialCandidates` on both stores.
+- **Mail:** `server/src/email/templates/accountant-trial-copy.ts` (ar, en, he; draft on the Review Desk, `epic-ops/state/review/mut-1355-accountant-trial-copy.md`). Push words in `push/messages.ts`.
+- **Terraform:** `google_cloud_scheduler_job.accountant_trial_mail`, 09:40 Jerusalem, with mail and `accountant_trials`.
+- **Tests:** `__tests__/routes-accountant-trial-mail.test.ts`; the mail fixtures and the no-number rule (the last day allowed in the ending mail).
+
+## 2026-12-07 — Accountant trials in the portal and the operator console (MUT-1353, MUT-1354, epic MUT-1351, ADR-469)
+**Why:** wireframe A (Basel's pick): the accountant gives the trial inside Add client and changes it from the client's drawer; the client sees it in Billing; Basel lifts one client to 90 days.
+- **Portal:** `src/hosted/pages/client-books/DeskTrial.tsx` (`TrialFields`, `TrialBadge`, `TrialSummary`); Add client's trial section (on at the cap, a plan after the pilot with VAT-exclusive monthly prices, none preselected; Done only after a trial; "Add without trial" on TRIALS_OFF); the desk row's "Trial until <date>" (butter in the last week), no Take card and never Needs card while a trial runs; Change length in place; Billing's `accountantTrial` panel with Subscribe; the claim's card step waits under a trial (`claimStep.paysAlready`). `format/dates.ts` trial helpers; trial refusals in `accountantErrors`; error codes TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT.
+- **Operator:** the `trial_cap_90` switch's words (ar, en, he).
+- **Analytics 2.45.0:** `desk_trial_given {phase, days, plan}`, `desk_trial_changed {phase, days}`, `billing_accountant_trial_viewed {days_left}`.
+- **Release-QA:** `portal.accountant-desk.trial-give` and `.trial-change` (qa/specs/portal/accountant-desk.spec.ts; the stub API answers trials), both passed and recorded.
+- **Tests:** `DeskTrial.test.tsx`, `deskRules` (trial), `trialDates`, `claimStep`, `billingView` (trial panel), `OperatorAccountPage` (switch), analytics taxonomy.
+
 ## 2026-12-07 — Accountants give their clients a free trial at set-up (MUT-1352, epic MUT-1351, ADR-469), server
 **Why:** Basel wants accountants to onboard clients without the operator issuing each grant: in the pilot (to 1 Feb 2027) a Business trial of up to 60 days (the operator lifts one client to 90), after it up to 30 days on a plan the accountant chooses. Overrides ADR-296 d5 (MUT-752).
 - **API 1.324.0-mut1352:** `POST /v1/accountant/customers` takes `trial { days, plan? }` (422 VALIDATION_FAILED reasons TRIALS_OFF, TRIAL_DAYS_RANGE with `max`, TRIAL_PLAN_REQUIRED, TRIAL_PLAN_PILOT) and answers `trial`; `GET /v1/accountant/customers` rows carry `trial { phase, tier, startDay, lastDay, endsAt, days, maxDays, changeable }` and the page `trialPolicy`; new `PUT /v1/accountant/customers/{userId}/trial { days }` (Change length; 403 TRIAL_WINDOW_CLOSED, 409 TRIAL_OTHER_GRANT); `GET /v1/billing.accountantTrial`; `EntitlementGrant.givenByUserId`.

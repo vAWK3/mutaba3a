@@ -70,6 +70,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'pilot-end-d1': PILOT_END_SAMPLE,
   'pilot-end-end': PILOT_END_SAMPLE,
   'pilot-end-grace-over': PILOT_END_SAMPLE,
+  'accountant-trial-ending': { plan: 'business', lastDay: { year: 2027, month: 3, day: 4 }, accountantName: 'Nasser & Co', link: 'https://app.mtb3a.com/?billing=true&step=subscribe' },
+  'accountant-trial-ended': { plan: 'business', lastDay: { year: 2027, month: 3, day: 4 }, accountantName: 'Nasser & Co', link: 'https://app.mtb3a.com/?billing=true&step=subscribe' },
   'move-notice': { day: { year: 2026, month: 12, day: 12 }, from: '23:00', to: '00:15' },
   'daily-checkin': { variant: 2, link: 'https://portal.example.test/capture', offLink: 'https://portal.example.test/mail-off#tok_ABC123def' },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
@@ -108,6 +110,8 @@ const OFFER = { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } };
 const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   // MUT-1144: the receipts address is the one product address with a digit (the product's own name, not an amount).
   'paid-trial-welcome': ['receipts@mtb3a.cloud'],
+  // MUT-1355: the trial's last day, named in the mail three days before it.
+  'accountant-trial-ending': [pilotDay({ year: 2027, month: 3, day: 4 }, 'en'), pilotDay({ year: 2027, month: 3, day: 4 }, 'ar')],
   'upgrade-confirmed': ['receipts@mtb3a.cloud'],
   // MUT-1104 (ADR-388 override log): the pilot's last day, the day the tier stays to and the day Starter starts, the recap's counts and the offer's percent.
   ...Object.fromEntries(
@@ -413,6 +417,8 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'pilot-end-d1': { en: 'Your pilot ends tomorrow', ar: 'تنتهي تجربتك غدًا' },
   'pilot-end-end': { en: 'Your pilot ends today', ar: 'تنتهي تجربتك اليوم' },
   'pilot-end-grace-over': { en: "You're now on Starter", ar: 'أنت الآن على برنامج البداية' },
+  'accountant-trial-ending': { en: 'Your free Business trial ends Thursday, March 4, 2027', ar: 'تجربتك المجانية لبرنامج تجاري تنتهي يوم الخميس، 4 آذار 2027' },
+  'accountant-trial-ended': { en: 'Your free trial ended', ar: 'انتهت تجربتك المجانية' },
   'move-notice': { en: 'MTB3A will be unavailable on December 12, 2026, 23:00–00:15', ar: 'متابعة غير متاحة يوم 12 كانون الأول 2026 من 23:00 حتى 00:15' },
   'daily-checkin': { en: 'Paid for anything for work today?', ar: 'دفعت شيئًا للعمل اليوم؟' },
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },

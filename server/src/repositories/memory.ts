@@ -7514,6 +7514,14 @@ export class MemoryLedgerStore implements LedgerStore {
           return person && person.status === 'ACTIVE' && !person.closure && inWindow ? [{ userId, email: person.email, locale: person.locale, trialStartedAt }] : [];
         })
         .sort((a, b) => a.trialStartedAt.getTime() - b.trialStartedAt.getTime() || a.userId.localeCompare(b.userId)),
+    accountantTrialCandidates: async ({ endsAfter, endsUpTo }) =>
+      [...this.grants.values()]
+        .filter((g) => g.userId !== null && g.givenByUserId !== null && g.cohort === null && g.revokedAt === null && g.expiresAt !== null && g.expiresAt > endsAfter && g.expiresAt <= endsUpTo)
+        .flatMap((grant) => {
+          const person = this.people.get(grant.userId!);
+          return person && person.status === 'ACTIVE' && !person.closure ? [{ userId: person.id, email: person.email, locale: person.locale, grant: { ...grant } }] : [];
+        })
+        .sort((a, b) => a.grant.expiresAt!.getTime() - b.grant.expiresAt!.getTime() || a.grant.id.localeCompare(b.grant.id)),
     pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
       const pilotGrants = (userId: string) => [...this.grants.values()].filter((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT');
       const userIds = new Set([...this.grants.values()].filter((g) => g.userId !== null && g.cohort !== null && g.tier !== 'ACCOUNTANT' && g.expiresAt !== null && g.expiresAt > endsAfter && g.expiresAt <= endsUpTo).map((g) => g.userId!));

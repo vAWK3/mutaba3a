@@ -5970,6 +5970,14 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return people.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, trialStartedAt: p.trialStartedAt! }));
     },
+    accountantTrialCandidates: async ({ endsAfter, endsUpTo }) => {
+      const grants = await this.prisma.entitlementGrant.findMany({
+        where: { givenByUserId: { not: null }, cohort: null, revokedAt: null, userId: { not: null }, expiresAt: { gt: endsAfter, lte: endsUpTo }, user: { is: { status: 'ACTIVE', deleteAfter: null } } },
+        include: { user: { select: { id: true, email: true, locale: true } } },
+        orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
+      });
+      return grants.map(({ user, ...grant }) => ({ userId: user!.id, email: user!.email, locale: user!.locale as UserLocale, grant }));
+    },
     pilotEndCandidates: async ({ endsAfter, endsUpTo }) => {
       const ending = await this.prisma.entitlementGrant.findMany({
         where: { cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, userId: { not: null }, expiresAt: { gt: endsAfter, lte: endsUpTo }, user: { is: { status: 'ACTIVE', deleteAfter: null } } },
