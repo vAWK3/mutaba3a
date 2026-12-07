@@ -1,3 +1,4 @@
+import { EXPORT_TERMS } from '../../../export-terms/terms.js';
 import { DOC_TYPE_TITLES } from '../../../issuing/labels.js';
 import { IL_DOC_TYPE_CODES as DOC_TYPE_CODES } from '../documents.js';
 import type { UniformFile } from './export.js';
@@ -7,6 +8,7 @@ import type { RecordCode } from './layout.js';
  * MUT-569: what the software prints after producing the file (spec §2.6 b and appendix 4): the business, the folder, the
  * dates, the records written per type, and the documents report (count and shekel total per document type). A
  * self-contained HTML page in the person's language (ar | en | he), put in the download next to the files.
+ * MUT-1206 (ADR-426): the money words it prints come from the export terms map. Record codes and names stay as the spec has them.
  */
 export type ReportLanguage = 'ar' | 'en' | 'he';
 
@@ -47,7 +49,7 @@ const LABELS = {
     credit: 'دائن',
     closing: 'الختامي',
     entries: 'القيود',
-    foreign: 'مصروفات بعملة أخرى خارج القيود',
+    foreign: `${EXPORT_TERMS.ar.expenses} بعملة أخرى خارج القيود`,
     recordNames: { A100: 'سجل الافتتاح', B100: 'حركة قيد', C100: 'رأس مستند', D110: 'سطر مستند', D120: 'تفاصيل دفعة', B110: 'حساب', M100: 'صنف', Z900: 'سجل الإغلاق' },
   },
   en: {
@@ -78,7 +80,7 @@ const LABELS = {
     credit: 'Credit',
     closing: 'Closing',
     entries: 'Entries',
-    foreign: 'Expenses in other currencies, left out',
+    foreign: `${EXPORT_TERMS.en.expenses} in other currencies, left out`,
     recordNames: { A100: 'Opening record', B100: 'Journal line', C100: 'Document header', D110: 'Document line', D120: 'Payment details', B110: 'Account', M100: 'Item', Z900: 'Closing record' },
   },
   he: {
@@ -109,7 +111,7 @@ const LABELS = {
     credit: 'זכות',
     closing: 'סגירה',
     entries: 'פקודות יומן',
-    foreign: 'הוצאות במטבע אחר, מחוץ ליומן',
+    foreign: `${EXPORT_TERMS.he.expenses} במטבע אחר, מחוץ ליומן`,
     recordNames: { A100: 'רשומת פתיחה', B100: 'תנועת יומן', C100: 'כותרת מסמך', D110: 'שורת מסמך', D120: 'פרטי תשלום', B110: 'חשבון בהנהלת חשבונות', M100: 'פריט', Z900: 'רשומת סגירה' },
   },
 } as const;

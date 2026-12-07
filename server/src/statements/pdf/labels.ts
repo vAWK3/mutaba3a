@@ -1,10 +1,12 @@
 import type { DocumentLanguage } from '../../issuing/labels.js';
+import { EXPORT_TERMS } from '../../export-terms/terms.js';
 import type { Currency } from '../../money.js';
 
 /**
  * MUT-665: the words printed on a client statement, per language. Formal register, as the issued documents (MUT-640).
  * Hebrew wording is Basel's (D16): "כרטסת לקוח" with "דף חשבון לעיון · אינו מסמך מס". The business's dealer line reuses
- * the issued documents' `PDF_LABELS.issuerId`. Neither app has a Hebrew interface: Hebrew lives here and in the live page.
+ * the issued documents' `PDF_LABELS.issuerId`. MUT-1206: the money words (charge, payment, reversal, refund, credit note)
+ * come from the export terms map (ADR-426), the same words the period pack and the statement CSV print. Neither app has a Hebrew interface: Hebrew lives here and in the live page.
  */
 export interface StatementLabels {
   title: string;
@@ -67,14 +69,14 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     checkedBy: 'נבדק על ידי / חותמת',
     footer: 'הופק באמצעות MTB3A',
     page: (n, of) => `עמוד ${n} מתוך ${of}`,
-    charge: 'חיוב',
+    charge: EXPORT_TERMS.he.accountsReceivable,
     installment: (position, of) => `תשלום ${position} מתוך ${of}`,
     retainer: (month) => `ריטיינר · ${month}`,
     contingencyFee: 'שכר הצלחה',
-    credit: 'זיכוי',
-    payment: 'תשלום',
-    reversal: 'ביטול תשלום',
-    refund: 'החזר',
+    credit: EXPORT_TERMS.he.creditNote,
+    payment: EXPORT_TERMS.he.cashReceipts,
+    reversal: EXPORT_TERMS.he.receiptReversed,
+    refund: EXPORT_TERMS.he.refund,
     currencies: { ILS: 'שקל חדש (₪)', USD: 'דולר אמריקאי ($)', EUR: 'אירו (€)', JOD: 'דינר ירדני (JD)' },
   },
   ar: {
@@ -100,14 +102,14 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     checkedBy: 'دُقّق بواسطة / الختم',
     footer: 'أُعدّ عبر MTB3A',
     page: (n, of) => `صفحة ${n} من ${of}`,
-    charge: 'مستحق',
+    charge: EXPORT_TERMS.ar.accountsReceivable,
     installment: (position, of) => `دفعة ${position} من ${of}`,
     retainer: (month) => `اشتراك شهري · ${month}`,
     contingencyFee: 'أتعاب نجاح',
-    credit: 'إشعار دائن',
-    payment: 'دفعة',
-    reversal: 'إلغاء دفعة',
-    refund: 'استرداد',
+    credit: EXPORT_TERMS.ar.creditNote,
+    payment: EXPORT_TERMS.ar.cashReceipts,
+    reversal: EXPORT_TERMS.ar.receiptReversed,
+    refund: EXPORT_TERMS.ar.refund,
     currencies: { ILS: 'شيكل جديد (₪)', USD: 'دولار أمريكي ($)', EUR: 'يورو (€)', JOD: 'دينار أردني (JD)' },
   },
   en: {
@@ -133,14 +135,14 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     checkedBy: 'Checked by / stamp',
     footer: 'Prepared with MTB3A',
     page: (n, of) => `Page ${n} of ${of}`,
-    charge: 'Owed',
+    charge: EXPORT_TERMS.en.accountsReceivable,
     installment: (position, of) => `Installment ${position} of ${of}`,
     retainer: (month) => `Retainer · ${month}`,
     contingencyFee: 'Contingency fee',
-    credit: 'Credit note',
-    payment: 'Payment',
-    reversal: 'Payment reversed',
-    refund: 'Refund',
+    credit: EXPORT_TERMS.en.creditNote,
+    payment: EXPORT_TERMS.en.cashReceipts,
+    reversal: EXPORT_TERMS.en.receiptReversed,
+    refund: EXPORT_TERMS.en.refund,
     currencies: { ILS: 'new shekel (₪)', USD: 'US dollar ($)', EUR: 'euro (€)', JOD: 'Jordanian dinar (JD)' },
   },
 };

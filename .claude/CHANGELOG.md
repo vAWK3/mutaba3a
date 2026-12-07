@@ -15,7 +15,17 @@
 - **Art:** `assets/illustrations/source/guide-{record,owed,emailin,coowner,signup,bookscheck}-*` and `guide-scan-4`: 29 scenes, 26 with `-rtl` twins. `guide-signup-hero`, `guide-signup-1` (the mark on a phone) and `guide-owed-2` (symmetric) are direction-neutral, as delivered.
 - **Generated:** 55 scene components in `src/components/illustrations/generated/` (`npm run illustrations:generate`; every file passed the palette and transform checks).
 - **Not yet matching the drafts on mac-main:** the art follows the approved splits (Receipts by email 3 steps, Create your account on the phone 4, Scan a receipt 4); the draft JSON still has the old splits until the MUT-677 work lands. Not wired into `GuideScene` (website) until a draft is promoted.
-- **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list, like `guides.test.ts`.
+- **Pack 3 (same day):** `guide-convert-*`, `guide-glance-*`, `guide-reports-*`, `guide-elsewhere-*` for the MUT-1381..1383 drafts: 19 scenes, `guide-elsewhere-2` and `guide-reports-2` direction-neutral.
+- **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list (five scenes), like `guides.test.ts`.
+
+
+## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
+**Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
+- **Map:** `server/src/export-terms/terms.ts` (`EXPORT_TERMS`, `STATEMENT_MOVEMENT_TERM`), pinned by `export-terms/__tests__/terms.test.ts`.
+- **Readers:** ledger card PDF labels (`statements/pdf/labels.ts`: charge → Accounts receivable, payment → Cash receipts, reversal → Receipt reversed, refund, credit note), period pack (`period-pack/columns.ts`: sheet Income → Revenue, Summary columns), uniform file `report.ts` (expenses wording).
+- **Portal:** statement CSV reads new `hosted.ledger.export.kinds.*` and re-worded `csv.cols.billed|received` (en, ar, he); `hosted.ledger.kinds.*` stays on screen. Drift guard `src/hosted/i18n/__tests__/exportTerms.test.ts`.
+- **Unchanged:** record codes, field numbers, account codes, pack file names, column keys and order, `invoice_status`, CSV column order, BOM, CRLF, ISO dates.
+- **Release note:** the Excel pack's `Income` sheet is now `Revenue` (an accountant's macro keyed on the name needs the new one).
 
 ## 2026-12-07 — The end of an accountant's after-pilot trial: mail and push (MUT-1355, epic MUT-1351, ADR-469), server
 **Why:** an after-pilot trial drops to Starter at its end; the person hears it three days before and the day after, with Subscribe. Pilot trials keep the MUT-1101 series.
