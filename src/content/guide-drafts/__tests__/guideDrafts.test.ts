@@ -12,7 +12,7 @@ const files = import.meta.glob('../*.json', { eager: true, import: 'default' }) 
 const drafts = Object.entries(files).map(([path, raw]) => ({ id: path.replace(/^\.\.\/(.+)\.json$/, '$1'), raw }));
 const live = import.meta.glob('../../guides/*.json');
 /** A drawn scene with no `-rtl` twin is direction-neutral (the mark, a symmetric object), as Claude Design delivered it. */
-const NEUTRAL_SCENES: readonly string[] = ['guide-signup-hero', 'guide-signup-1', 'guide-owed-2'];
+const NEUTRAL_SCENES: readonly string[] = ['guide-signup-hero', 'guide-signup-1', 'guide-owed-2', 'guide-elsewhere-2', 'guide-reports-2'];
 
 describe('the draft guides', () => {
   it.each(drafts.map((d) => [d.id, d.raw] as const))('%s.json parses as a guide', (id, raw) => {
