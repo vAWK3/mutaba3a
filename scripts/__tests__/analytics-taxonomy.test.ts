@@ -118,7 +118,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.45.0': 'a94ce9aba42875827f492c6a88494374060080ae07e96ca0e037346114e6ebf4',
   // MUT-677 (epic MUT-672): guide_opened and guide_finished are sent by the phone too (its guide sheet).
   '2.46.0': '97b9825af63031e8413cede24cb6107bdeffaa656038a7efef5e0c3130548dd3',
+  // MUT-672: the guide enum lists the twelve guides promoted from the drafts (every portal or phone guide).
+  '2.47.0': 'd4ba5eedf44b85c264db91b4e486686280b5f99ca4758473b70990033823daaa',
 };
+
+/** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
+const GUIDE_VALUES = ['tax_authority', 'issue_first_invoice', 'accountant_access', 'record_income_and_expenses', 'owed_and_payments', 'receipts_by_email', 'add_a_co_owner', 'books_check_after_upload', 'convert_between_currencies', 'see_what_you_kept', 'see_where_your_money_went', 'invoices_issued_elsewhere', 'connect_claude', 'scan_a_receipt', 'share_a_bank_text'];
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
 const FORBIDDEN_EMITTERS = ['server', 'web', 'desktop'];
@@ -468,8 +473,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('pilot_converted')).toEqual({ plan: ['solo', 'business', 'firm'], interval: ['month', 'year'], offer: offers, stage: stages, cohort: cohorts });
     expect(shape('pilot_dropped_to_starter')).toEqual({ cohort: cohorts });
     // MUT-674: a guide file's id with dashes as underscores (snake_case, like every enum value), one per portal guide.
-    expect(shape('guide_opened')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
-    expect(shape('guide_finished')).toEqual({ guide: ['tax_authority', 'issue_first_invoice', 'accountant_access'] });
+    expect(shape('guide_opened')).toEqual({ guide: GUIDE_VALUES });
+    expect(shape('guide_finished')).toEqual({ guide: GUIDE_VALUES });
   });
 
   it('MUT-309: bill_payment_recorded carries the currency, whether it paid in full, which payment it is and where; never the amount or the vendor', () => {

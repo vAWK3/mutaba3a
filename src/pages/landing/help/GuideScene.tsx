@@ -27,6 +27,123 @@ import { GuideAccountant2Scene } from '../../../components/illustrations/generat
 import { GuideAccountant2RtlScene } from '../../../components/illustrations/generated/GuideAccountant2RtlScene';
 import { GuideAccountant3Scene } from '../../../components/illustrations/generated/GuideAccountant3Scene';
 import { GuideAccountant3RtlScene } from '../../../components/illustrations/generated/GuideAccountant3RtlScene';
+import { GuideCoownerHeroScene } from '../../../components/illustrations/generated/GuideCoownerHeroScene';
+import { GuideCoownerHeroRtlScene } from '../../../components/illustrations/generated/GuideCoownerHeroRtlScene';
+import { GuideCoowner1Scene } from '../../../components/illustrations/generated/GuideCoowner1Scene';
+import { GuideCoowner1RtlScene } from '../../../components/illustrations/generated/GuideCoowner1RtlScene';
+import { GuideCoowner2Scene } from '../../../components/illustrations/generated/GuideCoowner2Scene';
+import { GuideCoowner2RtlScene } from '../../../components/illustrations/generated/GuideCoowner2RtlScene';
+import { GuideCoowner3Scene } from '../../../components/illustrations/generated/GuideCoowner3Scene';
+import { GuideCoowner3RtlScene } from '../../../components/illustrations/generated/GuideCoowner3RtlScene';
+import { GuideBookscheckHeroScene } from '../../../components/illustrations/generated/GuideBookscheckHeroScene';
+import { GuideBookscheckHeroRtlScene } from '../../../components/illustrations/generated/GuideBookscheckHeroRtlScene';
+import { GuideBookscheck1Scene } from '../../../components/illustrations/generated/GuideBookscheck1Scene';
+import { GuideBookscheck1RtlScene } from '../../../components/illustrations/generated/GuideBookscheck1RtlScene';
+import { GuideBookscheck2Scene } from '../../../components/illustrations/generated/GuideBookscheck2Scene';
+import { GuideBookscheck2RtlScene } from '../../../components/illustrations/generated/GuideBookscheck2RtlScene';
+import { GuideBookscheck3Scene } from '../../../components/illustrations/generated/GuideBookscheck3Scene';
+import { GuideBookscheck3RtlScene } from '../../../components/illustrations/generated/GuideBookscheck3RtlScene';
+import { GuideBookscheck4Scene } from '../../../components/illustrations/generated/GuideBookscheck4Scene';
+import { GuideBookscheck4RtlScene } from '../../../components/illustrations/generated/GuideBookscheck4RtlScene';
+import { GuideClaudeHeroScene } from '../../../components/illustrations/generated/GuideClaudeHeroScene';
+import { GuideClaudeHeroRtlScene } from '../../../components/illustrations/generated/GuideClaudeHeroRtlScene';
+import { GuideClaude1Scene } from '../../../components/illustrations/generated/GuideClaude1Scene';
+import { GuideClaude1RtlScene } from '../../../components/illustrations/generated/GuideClaude1RtlScene';
+import { GuideClaude2Scene } from '../../../components/illustrations/generated/GuideClaude2Scene';
+import { GuideClaude2RtlScene } from '../../../components/illustrations/generated/GuideClaude2RtlScene';
+import { GuideClaude3Scene } from '../../../components/illustrations/generated/GuideClaude3Scene';
+import { GuideClaude3RtlScene } from '../../../components/illustrations/generated/GuideClaude3RtlScene';
+import { GuideClaude4Scene } from '../../../components/illustrations/generated/GuideClaude4Scene';
+import { GuideClaude4RtlScene } from '../../../components/illustrations/generated/GuideClaude4RtlScene';
+import { GuideConvertHeroScene } from '../../../components/illustrations/generated/GuideConvertHeroScene';
+import { GuideConvertHeroRtlScene } from '../../../components/illustrations/generated/GuideConvertHeroRtlScene';
+import { GuideConvert1Scene } from '../../../components/illustrations/generated/GuideConvert1Scene';
+import { GuideConvert1RtlScene } from '../../../components/illustrations/generated/GuideConvert1RtlScene';
+import { GuideConvert2Scene } from '../../../components/illustrations/generated/GuideConvert2Scene';
+import { GuideConvert2RtlScene } from '../../../components/illustrations/generated/GuideConvert2RtlScene';
+import { GuideConvert3Scene } from '../../../components/illustrations/generated/GuideConvert3Scene';
+import { GuideConvert3RtlScene } from '../../../components/illustrations/generated/GuideConvert3RtlScene';
+import { GuideConvert4Scene } from '../../../components/illustrations/generated/GuideConvert4Scene';
+import { GuideConvert4RtlScene } from '../../../components/illustrations/generated/GuideConvert4RtlScene';
+import { GuideSignupHeroScene } from '../../../components/illustrations/generated/GuideSignupHeroScene';
+import { GuideSignup1Scene } from '../../../components/illustrations/generated/GuideSignup1Scene';
+import { GuideSignup2Scene } from '../../../components/illustrations/generated/GuideSignup2Scene';
+import { GuideSignup2RtlScene } from '../../../components/illustrations/generated/GuideSignup2RtlScene';
+import { GuideSignup3Scene } from '../../../components/illustrations/generated/GuideSignup3Scene';
+import { GuideSignup3RtlScene } from '../../../components/illustrations/generated/GuideSignup3RtlScene';
+import { GuideSignup4Scene } from '../../../components/illustrations/generated/GuideSignup4Scene';
+import { GuideSignup4RtlScene } from '../../../components/illustrations/generated/GuideSignup4RtlScene';
+import { GuideElsewhereHeroScene } from '../../../components/illustrations/generated/GuideElsewhereHeroScene';
+import { GuideElsewhereHeroRtlScene } from '../../../components/illustrations/generated/GuideElsewhereHeroRtlScene';
+import { GuideElsewhere1Scene } from '../../../components/illustrations/generated/GuideElsewhere1Scene';
+import { GuideElsewhere1RtlScene } from '../../../components/illustrations/generated/GuideElsewhere1RtlScene';
+import { GuideElsewhere2Scene } from '../../../components/illustrations/generated/GuideElsewhere2Scene';
+import { GuideElsewhere3Scene } from '../../../components/illustrations/generated/GuideElsewhere3Scene';
+import { GuideElsewhere3RtlScene } from '../../../components/illustrations/generated/GuideElsewhere3RtlScene';
+import { GuideElsewhere4Scene } from '../../../components/illustrations/generated/GuideElsewhere4Scene';
+import { GuideElsewhere4RtlScene } from '../../../components/illustrations/generated/GuideElsewhere4RtlScene';
+import { GuideOwedHeroScene } from '../../../components/illustrations/generated/GuideOwedHeroScene';
+import { GuideOwedHeroRtlScene } from '../../../components/illustrations/generated/GuideOwedHeroRtlScene';
+import { GuideOwed1Scene } from '../../../components/illustrations/generated/GuideOwed1Scene';
+import { GuideOwed1RtlScene } from '../../../components/illustrations/generated/GuideOwed1RtlScene';
+import { GuideOwed2Scene } from '../../../components/illustrations/generated/GuideOwed2Scene';
+import { GuideOwed3Scene } from '../../../components/illustrations/generated/GuideOwed3Scene';
+import { GuideOwed3RtlScene } from '../../../components/illustrations/generated/GuideOwed3RtlScene';
+import { GuideOwed4Scene } from '../../../components/illustrations/generated/GuideOwed4Scene';
+import { GuideOwed4RtlScene } from '../../../components/illustrations/generated/GuideOwed4RtlScene';
+import { GuideEmailinHeroScene } from '../../../components/illustrations/generated/GuideEmailinHeroScene';
+import { GuideEmailinHeroRtlScene } from '../../../components/illustrations/generated/GuideEmailinHeroRtlScene';
+import { GuideEmailin1Scene } from '../../../components/illustrations/generated/GuideEmailin1Scene';
+import { GuideEmailin1RtlScene } from '../../../components/illustrations/generated/GuideEmailin1RtlScene';
+import { GuideEmailin2Scene } from '../../../components/illustrations/generated/GuideEmailin2Scene';
+import { GuideEmailin2RtlScene } from '../../../components/illustrations/generated/GuideEmailin2RtlScene';
+import { GuideEmailin3Scene } from '../../../components/illustrations/generated/GuideEmailin3Scene';
+import { GuideEmailin3RtlScene } from '../../../components/illustrations/generated/GuideEmailin3RtlScene';
+import { GuideRecordHeroScene } from '../../../components/illustrations/generated/GuideRecordHeroScene';
+import { GuideRecordHeroRtlScene } from '../../../components/illustrations/generated/GuideRecordHeroRtlScene';
+import { GuideRecord1Scene } from '../../../components/illustrations/generated/GuideRecord1Scene';
+import { GuideRecord1RtlScene } from '../../../components/illustrations/generated/GuideRecord1RtlScene';
+import { GuideRecord2Scene } from '../../../components/illustrations/generated/GuideRecord2Scene';
+import { GuideRecord2RtlScene } from '../../../components/illustrations/generated/GuideRecord2RtlScene';
+import { GuideRecord3Scene } from '../../../components/illustrations/generated/GuideRecord3Scene';
+import { GuideRecord3RtlScene } from '../../../components/illustrations/generated/GuideRecord3RtlScene';
+import { GuideRecord4Scene } from '../../../components/illustrations/generated/GuideRecord4Scene';
+import { GuideRecord4RtlScene } from '../../../components/illustrations/generated/GuideRecord4RtlScene';
+import { GuideScanHeroScene } from '../../../components/illustrations/generated/GuideScanHeroScene';
+import { GuideScanHeroRtlScene } from '../../../components/illustrations/generated/GuideScanHeroRtlScene';
+import { GuideScan1Scene } from '../../../components/illustrations/generated/GuideScan1Scene';
+import { GuideScan1RtlScene } from '../../../components/illustrations/generated/GuideScan1RtlScene';
+import { GuideScan2Scene } from '../../../components/illustrations/generated/GuideScan2Scene';
+import { GuideScan2RtlScene } from '../../../components/illustrations/generated/GuideScan2RtlScene';
+import { GuideScan3Scene } from '../../../components/illustrations/generated/GuideScan3Scene';
+import { GuideScan3RtlScene } from '../../../components/illustrations/generated/GuideScan3RtlScene';
+import { GuideScan4Scene } from '../../../components/illustrations/generated/GuideScan4Scene';
+import { GuideScan4RtlScene } from '../../../components/illustrations/generated/GuideScan4RtlScene';
+import { GuideGlanceHeroScene } from '../../../components/illustrations/generated/GuideGlanceHeroScene';
+import { GuideGlanceHeroRtlScene } from '../../../components/illustrations/generated/GuideGlanceHeroRtlScene';
+import { GuideGlance1Scene } from '../../../components/illustrations/generated/GuideGlance1Scene';
+import { GuideGlance1RtlScene } from '../../../components/illustrations/generated/GuideGlance1RtlScene';
+import { GuideGlance2Scene } from '../../../components/illustrations/generated/GuideGlance2Scene';
+import { GuideGlance2RtlScene } from '../../../components/illustrations/generated/GuideGlance2RtlScene';
+import { GuideGlance3Scene } from '../../../components/illustrations/generated/GuideGlance3Scene';
+import { GuideGlance3RtlScene } from '../../../components/illustrations/generated/GuideGlance3RtlScene';
+import { GuideReportsHeroScene } from '../../../components/illustrations/generated/GuideReportsHeroScene';
+import { GuideReportsHeroRtlScene } from '../../../components/illustrations/generated/GuideReportsHeroRtlScene';
+import { GuideReports1Scene } from '../../../components/illustrations/generated/GuideReports1Scene';
+import { GuideReports1RtlScene } from '../../../components/illustrations/generated/GuideReports1RtlScene';
+import { GuideReports2Scene } from '../../../components/illustrations/generated/GuideReports2Scene';
+import { GuideReports3Scene } from '../../../components/illustrations/generated/GuideReports3Scene';
+import { GuideReports3RtlScene } from '../../../components/illustrations/generated/GuideReports3RtlScene';
+import { GuideReports4Scene } from '../../../components/illustrations/generated/GuideReports4Scene';
+import { GuideReports4RtlScene } from '../../../components/illustrations/generated/GuideReports4RtlScene';
+import { GuideBanktextHeroScene } from '../../../components/illustrations/generated/GuideBanktextHeroScene';
+import { GuideBanktextHeroRtlScene } from '../../../components/illustrations/generated/GuideBanktextHeroRtlScene';
+import { GuideBanktext1Scene } from '../../../components/illustrations/generated/GuideBanktext1Scene';
+import { GuideBanktext1RtlScene } from '../../../components/illustrations/generated/GuideBanktext1RtlScene';
+import { GuideBanktext2Scene } from '../../../components/illustrations/generated/GuideBanktext2Scene';
+import { GuideBanktext2RtlScene } from '../../../components/illustrations/generated/GuideBanktext2RtlScene';
+import { GuideBanktext3Scene } from '../../../components/illustrations/generated/GuideBanktext3Scene';
+import { GuideBanktext3RtlScene } from '../../../components/illustrations/generated/GuideBanktext3RtlScene';
 import { directionOf } from '../seo/languages';
 import { useHelpLanguage } from './HelpShell';
 
@@ -53,6 +170,67 @@ const GUIDE_SCENES: Readonly<Record<string, Pair>> = {
   'guide-accountant-1': [GuideAccountant1Scene, GuideAccountant1RtlScene],
   'guide-accountant-2': [GuideAccountant2Scene, GuideAccountant2RtlScene],
   'guide-accountant-3': [GuideAccountant3Scene, GuideAccountant3RtlScene],
+  'guide-coowner-hero': [GuideCoownerHeroScene, GuideCoownerHeroRtlScene],
+  'guide-coowner-1': [GuideCoowner1Scene, GuideCoowner1RtlScene],
+  'guide-coowner-2': [GuideCoowner2Scene, GuideCoowner2RtlScene],
+  'guide-coowner-3': [GuideCoowner3Scene, GuideCoowner3RtlScene],
+  'guide-bookscheck-hero': [GuideBookscheckHeroScene, GuideBookscheckHeroRtlScene],
+  'guide-bookscheck-1': [GuideBookscheck1Scene, GuideBookscheck1RtlScene],
+  'guide-bookscheck-2': [GuideBookscheck2Scene, GuideBookscheck2RtlScene],
+  'guide-bookscheck-3': [GuideBookscheck3Scene, GuideBookscheck3RtlScene],
+  'guide-bookscheck-4': [GuideBookscheck4Scene, GuideBookscheck4RtlScene],
+  'guide-claude-hero': [GuideClaudeHeroScene, GuideClaudeHeroRtlScene],
+  'guide-claude-1': [GuideClaude1Scene, GuideClaude1RtlScene],
+  'guide-claude-2': [GuideClaude2Scene, GuideClaude2RtlScene],
+  'guide-claude-3': [GuideClaude3Scene, GuideClaude3RtlScene],
+  'guide-claude-4': [GuideClaude4Scene, GuideClaude4RtlScene],
+  'guide-convert-hero': [GuideConvertHeroScene, GuideConvertHeroRtlScene],
+  'guide-convert-1': [GuideConvert1Scene, GuideConvert1RtlScene],
+  'guide-convert-2': [GuideConvert2Scene, GuideConvert2RtlScene],
+  'guide-convert-3': [GuideConvert3Scene, GuideConvert3RtlScene],
+  'guide-convert-4': [GuideConvert4Scene, GuideConvert4RtlScene],
+  'guide-signup-hero': [GuideSignupHeroScene, GuideSignupHeroScene],
+  'guide-signup-1': [GuideSignup1Scene, GuideSignup1Scene],
+  'guide-signup-2': [GuideSignup2Scene, GuideSignup2RtlScene],
+  'guide-signup-3': [GuideSignup3Scene, GuideSignup3RtlScene],
+  'guide-signup-4': [GuideSignup4Scene, GuideSignup4RtlScene],
+  'guide-elsewhere-hero': [GuideElsewhereHeroScene, GuideElsewhereHeroRtlScene],
+  'guide-elsewhere-1': [GuideElsewhere1Scene, GuideElsewhere1RtlScene],
+  'guide-elsewhere-2': [GuideElsewhere2Scene, GuideElsewhere2Scene],
+  'guide-elsewhere-3': [GuideElsewhere3Scene, GuideElsewhere3RtlScene],
+  'guide-elsewhere-4': [GuideElsewhere4Scene, GuideElsewhere4RtlScene],
+  'guide-owed-hero': [GuideOwedHeroScene, GuideOwedHeroRtlScene],
+  'guide-owed-1': [GuideOwed1Scene, GuideOwed1RtlScene],
+  'guide-owed-2': [GuideOwed2Scene, GuideOwed2Scene],
+  'guide-owed-3': [GuideOwed3Scene, GuideOwed3RtlScene],
+  'guide-owed-4': [GuideOwed4Scene, GuideOwed4RtlScene],
+  'guide-emailin-hero': [GuideEmailinHeroScene, GuideEmailinHeroRtlScene],
+  'guide-emailin-1': [GuideEmailin1Scene, GuideEmailin1RtlScene],
+  'guide-emailin-2': [GuideEmailin2Scene, GuideEmailin2RtlScene],
+  'guide-emailin-3': [GuideEmailin3Scene, GuideEmailin3RtlScene],
+  'guide-record-hero': [GuideRecordHeroScene, GuideRecordHeroRtlScene],
+  'guide-record-1': [GuideRecord1Scene, GuideRecord1RtlScene],
+  'guide-record-2': [GuideRecord2Scene, GuideRecord2RtlScene],
+  'guide-record-3': [GuideRecord3Scene, GuideRecord3RtlScene],
+  'guide-record-4': [GuideRecord4Scene, GuideRecord4RtlScene],
+  'guide-scan-hero': [GuideScanHeroScene, GuideScanHeroRtlScene],
+  'guide-scan-1': [GuideScan1Scene, GuideScan1RtlScene],
+  'guide-scan-2': [GuideScan2Scene, GuideScan2RtlScene],
+  'guide-scan-3': [GuideScan3Scene, GuideScan3RtlScene],
+  'guide-scan-4': [GuideScan4Scene, GuideScan4RtlScene],
+  'guide-glance-hero': [GuideGlanceHeroScene, GuideGlanceHeroRtlScene],
+  'guide-glance-1': [GuideGlance1Scene, GuideGlance1RtlScene],
+  'guide-glance-2': [GuideGlance2Scene, GuideGlance2RtlScene],
+  'guide-glance-3': [GuideGlance3Scene, GuideGlance3RtlScene],
+  'guide-reports-hero': [GuideReportsHeroScene, GuideReportsHeroRtlScene],
+  'guide-reports-1': [GuideReports1Scene, GuideReports1RtlScene],
+  'guide-reports-2': [GuideReports2Scene, GuideReports2Scene],
+  'guide-reports-3': [GuideReports3Scene, GuideReports3RtlScene],
+  'guide-reports-4': [GuideReports4Scene, GuideReports4RtlScene],
+  'guide-banktext-hero': [GuideBanktextHeroScene, GuideBanktextHeroRtlScene],
+  'guide-banktext-1': [GuideBanktext1Scene, GuideBanktext1RtlScene],
+  'guide-banktext-2': [GuideBanktext2Scene, GuideBanktext2RtlScene],
+  'guide-banktext-3': [GuideBanktext3Scene, GuideBanktext3RtlScene],
 };
 
 export function GuideScene({ name, size, className }: { name: string; size: number; className?: string }) {

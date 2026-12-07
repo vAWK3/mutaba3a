@@ -3,6 +3,17 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Thirteen draft guides promoted to live (MUT-672, MUT-1375..1383, MUT-680, MUT-681)
+**Why:** Basel approved the wording on the Review Desk and said publish; all art is drawn.
+- **Moved:** `src/content/guide-drafts/*.json` to `src/content/guides/` (all but `share-your-partner-link`, parked).
+- **Analytics 2.47.0:** the `guide` enum of `guide_opened` and `guide_finished` lists every portal or phone guide (15 values); `PINNED_VERSIONS` row added; copied to Flutter.
+- **Website:** `GUIDE_CLUSTERS` topics, `GuideScene.tsx` art pairs (neutral scenes use one component twice), 13 prerendered `/help/<id>` pages in ar, en, he (he noindex, as the live ones). The draft help explainer `scan-a-receipt.json` was removed: the guide has that slug.
+- **Get started:** `expense` opens `record-income-and-expenses`, `claude` opens `connect-claude` (portal); the phone adds `expense` and `scan`.
+- **Phone:** bundle now ten guides, sha `c1a73fa9...`; the registry test counts phone guides in the contract.
+- **QA:** `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages`; both pass.
+- **Files:** `src/content/guides/*`, `docs/analytics/events.json`, `src/content/help/guidePages.ts`, `src/pages/landing/help/GuideScene.tsx`, `src/hosted/data/getStarted.ts`, `qa/*`, tests.
+
+
 ## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
 **Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
 - **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
@@ -23,6 +34,13 @@
 - **Not yet matching the drafts on mac-main:** the art follows the approved splits (Receipts by email 3 steps, Create your account on the phone 4, Scan a receipt 4); the draft JSON still has the old splits until the MUT-677 work lands. Not wired into `GuideScene` (website) until a draft is promoted.
 - **Pack 3 (same day):** `guide-convert-*`, `guide-glance-*`, `guide-reports-*`, `guide-elsewhere-*` for the MUT-1381..1383 drafts: 19 scenes, `guide-elsewhere-2` and `guide-reports-2` direction-neutral.
 - **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list (five scenes), like `guides.test.ts`.
+
+
+## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
+**Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
+- **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
+- **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
+- **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
 
 
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal

@@ -14,10 +14,21 @@ import { PHONE_GUIDES_FORMAT, phoneBundleOf, readGuides, serializeBundle, sha256
  *
  * and set the same hash in the phone's `test/domain/guides/guide_bundle_test.dart`.
  */
-const PINNED_SHA256 = 'a4c9d2f0ec2475b7867b2adac698fb1d3bd0a328382b9db5c1e59234b2e69ec7';
+const PINNED_SHA256 = 'c1a73fa920cb16b258321a3cb1147f7f08dffed22fe8d57c6d6ce31fd6d7261b';
 
-/** The live guides the phone ships (Basel, 2026-12-07). A draft joins only when he promotes it into src/content/guides/. */
-const PHONE_GUIDE_IDS = ['accountant-access', 'issue-first-invoice', 'tax-authority'];
+/** The live guides the phone ships (Basel, 2026-12-07; MUT-672 promoted seven more). A draft joins only when he promotes it into src/content/guides/. */
+const PHONE_GUIDE_IDS = [
+  'accountant-access',
+  'books-check-after-upload',
+  'convert-between-currencies',
+  'issue-first-invoice',
+  'owed-and-payments',
+  'record-income-and-expenses',
+  'scan-a-receipt',
+  'see-what-you-kept',
+  'share-a-bank-text',
+  'tax-authority',
+];
 
 describe('the phone guide bundle', () => {
   const text = serializeBundle(phoneBundleOf(readGuides()));
@@ -52,6 +63,6 @@ describe('the phone guide bundle', () => {
   });
 
   it('never reads the drafts folder', () => {
-    expect(readGuides().map((g) => g.id)).not.toContain('record-income-and-expenses');
+    expect(readGuides().map((g) => g.id)).not.toContain('share-your-partner-link');
   });
 });
