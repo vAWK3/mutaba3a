@@ -69,6 +69,8 @@ import { cachedRows, type CachedRows } from '../billing/plan-limits-cache.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { NO_RECAP_COUNTS } from '../billing/recap.js';
 import type {
+  CreateGrantInput,
+  EntitlementGrantRecord,
   VatClientView,
   FxDailyRateRepository,
 
@@ -1828,6 +1830,13 @@ export class PrismaLedgerStore implements LedgerStore {
             ];
             // MUT-580 (D-1): the customer's referral to this accountant, with the account.
             if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
+            // MUT-1352 (ADR-468): the trial the accountant gives, with the account.
+            if (input.trialGrant) {
+              const t = input.trialGrant;
+              await tx.entitlementGrant.create({
+                data: { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId },
+              });
+            }
             await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { kind: 'created', user, personalOrganization, organization, grant };
           }),
@@ -6040,19 +6049,22 @@ export class PrismaLedgerStore implements LedgerStore {
     createGrant: (input) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          const { id, userId, organizationId, tier, reason, expiresAt, grantedBy, at } = input;
-          const cohort = input.cohort ?? null;
-          const referredByUserId = input.referredByUserId ?? null;
-          // MUT-565: the same refusal the memory store gives; the CHECK stays the backstop for a raw insert.
-          if (tier === 'ACCOUNTANT' && userId === null) throw new StateConflict('entitlement_grant', 'ACCOUNTANT_PERSON_ONLY');
-          // MUT-752: the memory store's refusals for the two pilot CHECKs.
-          if (cohort !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'PILOT_NEEDS_EXPIRY');
-          if (referredByUserId !== null && cohort === null) throw new StateConflict('entitlement_grant', 'REFERRAL_NEEDS_PILOT');
-          const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId } });
-          if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
-          return grant;
+          return createGrantTx(tx, input);
         }),
       ),
+    replaceGrant: (revokeId, input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          // Only a live grant is replaced; of two changes racing, the second finds it revoked and writes nothing.
+          const { count } = await tx.entitlementGrant.updateMany({
+            where: { id: revokeId, revokedAt: null, givenByUserId: input.givenByUserId, OR: [{ expiresAt: null }, { expiresAt: { gt: input.at } }] },
+            data: { revokedAt: input.at },
+          });
+          if (count === 0) return { kind: 'gone' as const };
+          return { kind: 'replaced' as const, grant: await createGrantTx(tx, input) };
+        }),
+      ),
+    grantsOfUsers: (userIds) => (userIds.length === 0 ? Promise.resolve([]) : this.prisma.entitlementGrant.findMany({ where: { userId: { in: [...userIds] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })),
     revokeGrant: (id, at, audit) =>
       this.prisma.$transaction(async (tx) => {
         // Only an unrevoked grant changes; two revokes racing write one revokedAt and one audit row.
@@ -7154,6 +7166,26 @@ function toOAuthToken(row: Prisma.OAuthTokenGetPayload<object>): OAuthTokenRecor
 /** MUT-734: a billing_plan_changes row as the port shapes it (kind and state are varchar with CHECKs). */
 function toPlanChange(row: { id: string; userId: string; stripeSubscriptionId: string; fromTier: string; toTier: string; kind: string; state: string; effectiveAt: Date; amountMinor: number | null; currency: string | null; createdAt: Date; updatedAt: Date }): BillingPlanChangeRecord {
   return { ...row, kind: row.kind as BillingPlanChangeKindRecord, state: row.state as BillingPlanChangeStateRecord };
+}
+
+/**
+ * An operator grant and its audit rows, inside the caller's transaction (createGrant, replaceGrant). Refuses as the
+ * memory store does before writing; the CHECKs stay the backstop for a raw insert.
+ */
+async function createGrantTx(tx: Prisma.TransactionClient, input: CreateGrantInput): Promise<EntitlementGrantRecord> {
+  const { id, userId, organizationId, tier, reason, expiresAt, grantedBy, at } = input;
+  const cohort = input.cohort ?? null;
+  const referredByUserId = input.referredByUserId ?? null;
+  const givenByUserId = input.givenByUserId ?? null;
+  // MUT-565: the Accountant plan is a person's.
+  if (tier === 'ACCOUNTANT' && userId === null) throw new StateConflict('entitlement_grant', 'ACCOUNTANT_PERSON_ONLY');
+  // MUT-752: the two pilot CHECKs; MUT-1352: the trial CHECK.
+  if (cohort !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'PILOT_NEEDS_EXPIRY');
+  if (referredByUserId !== null && cohort === null) throw new StateConflict('entitlement_grant', 'REFERRAL_NEEDS_PILOT');
+  if (givenByUserId !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'TRIAL_NEEDS_EXPIRY');
+  const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId, givenByUserId } });
+  if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
+  return grant;
 }
 
 export function auditRows(events: AuditEventInput[], at: Date): Prisma.AuditEventCreateManyInput[] {

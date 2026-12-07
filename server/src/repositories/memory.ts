@@ -1904,6 +1904,11 @@ export class MemoryLedgerStore implements LedgerStore {
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
+      // MUT-1352 (ADR-468): the trial the accountant gives, with the account.
+      if (input.trialGrant) {
+        const t = input.trialGrant;
+        this.grants.set(t.id, { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, revokedAt: null, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId });
+      }
       // MUT-580 (D-1): the customer's referral to this accountant, with the account.
       if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
       this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, organizationId: owned.organization.id, grant: { ...grant } }), input.at);
@@ -7216,6 +7221,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, notice] of this.pilotEndNotices) if (notice.userId === id || !this.grants.has(notice.grantId)) this.pilotEndNotices.delete(key);
     // MUT-752: pilot grants this person referred lose the name (SET NULL).
     for (const grant of this.grants.values()) if (grant.referredByUserId === id) grant.referredByUserId = null;
+    for (const grant of this.grants.values()) if (grant.givenByUserId === id) grant.givenByUserId = null;
     for (const [key, grant] of this.featureGrants) if (grant.userId === id) this.featureGrants.delete(key);
     // MUT-559: the person's grants as an accountant (ON DELETE CASCADE), and invites to their address; those they sent
     // as an owner, on profiles that survive, lose their name (SET NULL).
@@ -7579,12 +7585,31 @@ export class MemoryLedgerStore implements LedgerStore {
       if (cohort !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'PILOT_NEEDS_EXPIRY');
       if (referredByUserId !== null && cohort === null) throw new StateConflict('entitlement_grant', 'REFERRAL_NEEDS_PILOT');
       if (referredByUserId !== null && !this.people.has(referredByUserId)) throw new ForeignKeyViolation('entitlement_grants.referredByUserId');
+      const givenByUserId = input.givenByUserId ?? null;
+      // MUT-1352: the trial CHECK (a trial always ends) and its foreign key.
+      if (givenByUserId !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'TRIAL_NEEDS_EXPIRY');
+      if (givenByUserId !== null && !this.people.has(givenByUserId)) throw new ForeignKeyViolation('entitlement_grants.givenByUserId');
       if (this.grants.has(id)) throw new UniqueViolation('entitlement_grants.id');
-      const grant: EntitlementGrantRecord = { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, revokedAt: null, cohort, referredByUserId };
+      const grant: EntitlementGrantRecord = { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, revokedAt: null, cohort, referredByUserId, givenByUserId };
       this.grants.set(grant.id, grant);
       for (const event of input.audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return { ...grant };
     },
+    replaceGrant: async (revokeId, input) => {
+      const old = this.grants.get(revokeId);
+      if (!old || old.revokedAt || old.givenByUserId !== input.givenByUserId || (old.expiresAt && old.expiresAt <= input.at)) return { kind: 'gone' };
+      // createGrant refuses before it writes; then the old grant's revoke is undone, so a refusal writes nothing.
+      old.revokedAt = input.at;
+      try {
+        const grant = await this.billing.createGrant(input);
+        return { kind: 'replaced', grant };
+      } catch (err) {
+        old.revokedAt = null;
+        throw err;
+      }
+    },
+    grantsOfUsers: async (userIds) =>
+      [...this.grants.values()].filter((g) => g.userId !== null && userIds.includes(g.userId)).map((g) => ({ ...g })),
     revokeGrant: async (id, at, audit) => {
       const grant = this.grants.get(id);
       if (!grant) return null;

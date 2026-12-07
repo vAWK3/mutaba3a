@@ -663,6 +663,9 @@ export const STORE_ACCESS: StoreAccess = {
     revokeGrant: 'operator',
     getGrant: 'operator',
     listGrants: 'operator',
+    // MUT-1352: an accountant's Change length and desk read; replaceGrant replaces only a trial the same accountant gave.
+    replaceGrant: 'provision',
+    grantsOfUsers: 'provision',
     linkAccount: 'operator',
     getAccount: 'operator',
     getSubscription: 'operator',

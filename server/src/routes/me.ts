@@ -263,6 +263,8 @@ export async function buildMe(
   // MUT-1339: the operator's deny wins over the switch for everyone; never named to clients.
   const inboxDenied = features.includes('invoice_inbox_off');
   if (inboxDenied) features.splice(features.indexOf('invoice_inbox_off'), 1);
+  // MUT-1352 (ADR-468): the operator's 90-day trial lift is the accountant's to use, never named to the client.
+  if (features.includes('trial_cap_90')) features.splice(features.indexOf('trial_cap_90'), 1);
   const inboxOpen = !inboxDenied && (invoiceInbox === 'all' || (invoiceInbox === 'granted' && inboxGranted));
   if (inboxOpen && loaded.some(({ organization, membership }) => invoiceInboxKindAllowed(organization) && ownsProfile(organization, user.id, membership.role))) {
     features.push('invoice_inbox');

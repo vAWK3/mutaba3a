@@ -405,6 +405,19 @@ const envSchema = z.object({
    */
   ACCOUNTANT_PROVISIONING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1352 (epic MUT-1351, ADR-468): an approved accountant gives the customer a free trial at set-up. Off (the kill
+   * switch), a set-up carrying `trial` is refused (422 TRIALS_OFF) and the desk offers none: today's product exactly.
+   */
+  ACCOUNTANT_TRIALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1352: the pilot window's end, read as 00:00 Asia/Jerusalem. Before it a trial is Business 1–60 days; from it a chosen plan, 1–30. */
+  ACCOUNTANT_TRIAL_PILOT_ENDS_AT: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'a real YYYY-MM-DD date')
+    .default('2027-02-01'),
+  /** MUT-1352: the cohort a pilot-phase trial's grant carries (a lowercase slug, billing/pilot.ts), so the pilot views and mails apply. */
+  ACCOUNTANT_TRIAL_COHORT: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/).default('accountant'),
+  /**
    * MUT-580 (epic MUT-579, ADR-374): the accountant partner program. Off, every partner route answers 404, GET
    * /v1/join/{code} answers {valid:false} and nothing is attributed (the server deploys dark). Only "true" turns it on.
    */

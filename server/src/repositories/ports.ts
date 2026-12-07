@@ -3004,6 +3004,8 @@ export interface EntitlementGrantRecord {
   cohort: string | null;
   /** MUT-752: the accountant who referred the pilot tester; null otherwise (or once that account is deleted). */
   referredByUserId: string | null;
+  /** MUT-1352 (ADR-468): the accountant who gave this trial at set-up (pilot or after); null otherwise or once deleted. */
+  givenByUserId: string | null;
 }
 
 /** A subscription as coverage sees it: with the paying person (null while the customer is unlinked). */
@@ -3096,6 +3098,8 @@ export interface CreateGrantInput {
   cohort?: string | null | undefined;
   /** MUT-752: the referring accountant (needs `cohort`: StateConflict REFERRAL_NEEDS_PILOT; ForeignKeyViolation if unknown). */
   referredByUserId?: string | null | undefined;
+  /** MUT-1352: the accountant who gave this trial (needs `expiresAt`: StateConflict TRIAL_NEEDS_EXPIRY; ForeignKeyViolation if unknown). */
+  givenByUserId?: string | null | undefined;
   at: Date;
   /** Written in the same transaction (MUT-358 §2.6: one row per profile the grant reaches). */
   audit: AuditEventInput[];
@@ -3416,6 +3420,15 @@ export interface BillingRepository {
   /** Sets revokedAt (never deletes); an already-revoked grant comes back unchanged and `audit` is not written. Null if unknown. */
   revokeGrant(id: string, at: Date, audit: AuditEventInput[]): Promise<{ grant: EntitlementGrantRecord; revoked: boolean } | null>;
   getGrant(id: string): Promise<EntitlementGrantRecord | null>;
+  /**
+   * MUT-1352 (ADR-468, plan T7): an accountant's Change length, one transaction. Revokes `revokeId` and creates `input`
+   * (with `input.audit`) in its place, only while that grant is unrevoked, unexpired at `input.at` and was given by
+   * `input.givenByUserId` (the same accountant); `gone` (nothing written) otherwise, so two changes racing never leave
+   * two live trials and no other grant can be replaced. ForeignKeyViolation as createGrant.
+   */
+  replaceGrant(revokeId: string, input: CreateGrantInput & { givenByUserId: string }): Promise<{ kind: 'replaced'; grant: EntitlementGrantRecord } | { kind: 'gone' }>;
+  /** MUT-1352 (plan T8): every grant on these people (their own, never a profile's), revoked and ended ones included; one read for a desk page. */
+  grantsOfUsers(userIds: readonly string[]): Promise<EntitlementGrantRecord[]>;
   /** Newest first; `activeAt` keeps only unrevoked grants that have not expired at that time. */
   listGrants(filter: { userId?: string | undefined; organizationId?: string | undefined; activeAt?: Date | undefined }): Promise<EntitlementGrantRecord[]>;
   /**
@@ -4267,6 +4280,11 @@ export interface ProvisionCustomerInput {
   at: Date;
   /** MUT-580 (D-1): the customer's referral to this accountant, when he is a partner; written in the same transaction. */
   referral?: ReferralDraft | null;
+  /**
+   * MUT-1352 (ADR-468, plan T4): the trial the accountant gives, a grant on the new person written in the same
+   * transaction (no account without its trial, no trial without its account). `givenByUserId` is the accountant.
+   */
+  trialGrant?: { id: string; tier: BillingTierRecord; reason: string; expiresAt: Date; cohort: string | null; referredByUserId: string | null } | null;
   /** Written in the same transaction, on the new BUSINESS profile. */
   auditFor(created: { userId: string; personalOrganizationId: string; organizationId: string; grant: AccountantGrantRecord }): AuditEventInput[];
 }
