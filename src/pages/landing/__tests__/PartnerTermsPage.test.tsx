@@ -14,8 +14,8 @@ import { fetchPartnerTermsStatus, partnerTermsDay } from '../partnerTermsStatus'
  * the version final, then "In force from <date>" (Levantine months in Arabic).
  */
 const PORTAL = 'https://app.example.test';
-const DRAFT_AR = 'مسودة بتاريخ 2 كانون الأول 2026 للمراجعة القانونية، غير سارية';
-const DRAFT_EN = 'Draft of December 2, 2026, for legal review; not in force';
+const DRAFT_AR = 'مسودة بتاريخ 8 كانون الأول 2026 للمراجعة القانونية، غير سارية';
+const DRAFT_EN = 'Draft of December 8, 2026, for legal review; not in force';
 
 function renderPage(language: 'en' | 'ar', search = '') {
   localStorage.setItem('mutaba3a-language', language);
@@ -64,7 +64,7 @@ describe('PartnerTermsPage (MUT-585)', () => {
 describe('PartnerTermsPage status (MUT-1065)', () => {
   it('FINAL: drops the draft line and shows "In force from <date>" in Arabic, Levantine month', async () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
-    const fetchFn = answer({ version: '2026-12-02', state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' });
+    const fetchFn = answer({ version: '2026-12-08', state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' });
     vi.stubGlobal('fetch', fetchFn);
     renderPage('ar');
     expect(await screen.findByText('سارية اعتبارًا من 12 كانون الثاني 2027')).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe('PartnerTermsPage status (MUT-1065)', () => {
 
   it('FINAL in English', async () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
-    vi.stubGlobal('fetch', answer({ version: '2026-12-02', state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' }));
+    vi.stubGlobal('fetch', answer({ version: '2026-12-08', state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' }));
     renderPage('en');
     expect(await screen.findByText('In force from January 12, 2027')).toBeInTheDocument();
     expect(screen.queryByText(DRAFT_EN)).toBeNull();
@@ -82,7 +82,7 @@ describe('PartnerTermsPage status (MUT-1065)', () => {
 
   it('DRAFT from the API keeps the draft line', async () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
-    vi.stubGlobal('fetch', answer({ version: '2026-12-02', state: 'DRAFT', finalAt: null }));
+    vi.stubGlobal('fetch', answer({ version: '2026-12-08', state: 'DRAFT', finalAt: null }));
     renderPage('en');
     await screen.findByRole('heading', { level: 2, name: en.sections[0]!.title });
     expect(await screen.findByText(DRAFT_EN)).toBeInTheDocument();
@@ -91,28 +91,28 @@ describe('PartnerTermsPage status (MUT-1065)', () => {
 
 describe('fetchPartnerTermsStatus (MUT-1065)', () => {
   it('reads FINAL only for this very version with a date', async () => {
-    expect(await fetchPartnerTermsStatus(PORTAL, '2026-12-02', answer({ version: '2026-12-02', state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' }))).toEqual({ state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' });
+    expect(await fetchPartnerTermsStatus(PORTAL, '2026-12-08', answer({ version: '2026-12-08', state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' }))).toEqual({ state: 'FINAL', finalAt: '2027-01-12T09:00:00.000Z' });
   });
 
   it.each([
     ['another version', answer({ version: '2027-03-01', state: 'FINAL', finalAt: '2027-03-02T09:00:00.000Z' })],
-    ['no date', answer({ version: '2026-12-02', state: 'FINAL', finalAt: null })],
+    ['no date', answer({ version: '2026-12-08', state: 'FINAL', finalAt: null })],
     ['an error', answer({ error: {} }, 500)],
     ['an odd body', answer('final')],
     ['a network failure', vi.fn(async () => Promise.reject(new TypeError('offline')))],
   ])('anything else reads as DRAFT: %s', async (_, fetchFn) => {
-    expect(await fetchPartnerTermsStatus(PORTAL, '2026-12-02', fetchFn)).toEqual({ state: 'DRAFT' });
+    expect(await fetchPartnerTermsStatus(PORTAL, '2026-12-08', fetchFn)).toEqual({ state: 'DRAFT' });
   });
 
   it('no portal URL: DRAFT without asking', async () => {
     const fetchFn = answer({});
-    expect(await fetchPartnerTermsStatus('', '2026-12-02', fetchFn)).toEqual({ state: 'DRAFT' });
+    expect(await fetchPartnerTermsStatus('', '2026-12-08', fetchFn)).toEqual({ state: 'DRAFT' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('formats the version day and the instant (Levantine in Arabic)', () => {
-    expect(partnerTermsDay('2026-12-02', 'ar')).toBe('2 كانون الأول 2026');
-    expect(partnerTermsDay('2026-12-02', 'en')).toBe('December 2, 2026');
+    expect(partnerTermsDay('2026-12-08', 'ar')).toBe('8 كانون الأول 2026');
+    expect(partnerTermsDay('2026-12-08', 'en')).toBe('December 8, 2026');
     // 23:30 UTC on 1 Feb is already 2 Feb in Israel.
     expect(partnerTermsDay('2027-02-01T23:30:00.000Z', 'en')).toBe('February 2, 2027');
   });

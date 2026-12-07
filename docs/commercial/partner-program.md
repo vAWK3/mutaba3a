@@ -2,7 +2,7 @@
 
 Rewards are cash, paid by hand against the partner's invoice, amounts set offline (Basel, 2026-11-07). **No cash goes to any partner before this page is filled and MUT-585 is Done.**
 
-Status: OPEN (question 3). Basel decided questions 1 and 2 himself on 2026-12-08, with no adviser's written advice; the source is Basel in the epic-builder session. If an adviser's written advice arrives later, it goes under the question with the adviser's name, the date and where it is kept. The partner terms (`src/content/legal/partner-terms/`, draft) and the privacy paragraph (`docs/legal/drafts/privacy-partner-attribution.md`) are reviewed against these answers.
+Status: ANSWERED. Basel decided all three questions himself on 2026-12-08, with no adviser's written advice; the source is Basel in the epic-builder session. If an adviser's written advice arrives later, it goes under the question with the adviser's name, the date and where it is kept. The partner terms (`src/content/legal/partner-terms/`, draft) and the privacy paragraph (`docs/legal/drafts/privacy-partner-attribution.md`) are reviewed against these answers.
 
 ## 1. CPA conduct rules (ICPAS)
 
@@ -36,7 +36,11 @@ Barmajiyat Ltd sells subscriptions on Stripe; Narabnd owns MTB3A (MUT-700).
 
 - Which entity pays the partner, and how the payment is booked.
 
-**Answer:** open: Basel to answer.
+**Answer (Basel, 2026-12-08):** Barmajiyat Ltd pays the partners. The terms name no payer ("the company that operates MTB3A"), so the text is unchanged.
+
+## Approval
+
+Basel approved the partner terms version 2026-12-08 as written, on 2026-12-08, and wants them final. The operator marks them final in Operator › Partners (MUT-1065) after this release deploys; it can only be set once this version is live.
 
 ## Where the answers change the product
 

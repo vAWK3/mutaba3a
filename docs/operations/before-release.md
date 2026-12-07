@@ -490,10 +490,11 @@ This section isn't printed by `make release` (only `## server` and `## web` are)
 ## MUT-585: partner terms (API 1.241.0-mut585, with MUT-580)
 - **Migration** `20261202150500_mut585_partner_terms` (additive, `partner_terms_acceptances`); deploys with the API. Dark behind `PARTNER_PROGRAM`.
 - **Web first:** `/partner-terms` lives on the website, which must be live before a partner can accept (the API names the version and its text fingerprints; `scripts/__tests__/partner-terms.test.ts` keeps them in step).
-- **Before any partner is paid:** `docs/commercial/partner-program.md` holds Basel's answers (questions 1 and 2, 2026-12-08; question 3, the paying entity, is still open), and the draft terms and privacy paragraph are reviewed (Basel). The page shows the draft line until the operator marks the terms final (MUT-1065).
+- **Before any partner is paid:** `docs/commercial/partner-program.md` holds Basel's answers (all three questions, 2026-12-08; Barmajiyat Ltd pays partners) and his approval of the terms 2026-12-08, and the draft terms and privacy paragraph are reviewed (Basel). The page shows the draft line until the operator marks the terms final (MUT-1065).
 
 ## MUT-585: partner terms 2026-12-08 (follows Basel's answers; web + API together)
 - New version, no migration: files `src/content/legal/partner-terms/2026-12-08.{ar,en,he}.json` and new pins in `CURRENT_PARTNER_TERMS`. DRAFT until the operator marks it final; every partner accepts it again (MUT-1065 rules).
+- **After this release deploys:** mark partner terms 2026-12-08 final in Operator › Partners (MUT-1065). Basel approved 2026-12-08. Final can only be set once this version is live.
 - Basel's review before marking final: own-profession standards, 10% withholding without a certificate, consent to "Your accountant is an MTB3A partner", liability limited to software and technology. The privacy paragraph's new sentence goes in with MUT-732's policy.
 
 ## MUT-1065: the operator makes the partner terms final, no deploy (API 1.240.0-partner, with MUT-585)
