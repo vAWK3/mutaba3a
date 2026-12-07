@@ -237,6 +237,38 @@ describe('timing: now, scheduled, cancelled', () => {
   });
 });
 
+describe('a send held for the morning says so (MUT-1405)', () => {
+  it('22:00: Check and the send carry the 08:30 hold, the client has it in the app at once, and the minute job leaves the send alone', async () => {
+    const d = await desk(1);
+    await registerPhone(d, d.owners[0]!, 'tok-0');
+    d.h.setNow(new Date('2026-11-06T20:00:00Z'));
+    const check = await recipients(d, { kind: 'all' }, { bodies: { en: TEXT } });
+    expect(check.holdUntil).toBe('2026-11-07T06:30:00.000Z');
+    const created = await sendNow(d);
+    expect(created.holdUntil).toBe('2026-11-07T06:30:00.000Z');
+    await drain(d);
+    expect((await read(await call(d, 'GET', '/v1/me', d.owners[0]!))).unreadAccountantMessages).toBe(1);
+    expect((await read(await call(d, 'GET', '/v1/me/accountant-messages', d.owners[0]!))).items).toHaveLength(1);
+    expect((await detail(d, created.id)).holdUntil).toBe('2026-11-07T06:30:00.000Z');
+    // Ten minutes and more on, the send is SENDING with only held rows: no claim, no work.
+    d.h.setNow(new Date('2026-11-06T20:11:00Z'));
+    expect(await dispatch(d)).toMatchObject({ sends: 0, messages: 0, delivered: { sent: 0, failed: 0, skipped: 0 } });
+    d.h.setNow(new Date('2026-11-06T22:30:00Z'));
+    expect((await dispatch(d)).sends).toBe(0);
+    d.h.setNow(new Date('2026-11-07T06:31:00Z'));
+    await drain(d);
+    expect(d.sender.deliveries).toHaveLength(1);
+    expect((await detail(d, created.id)).status).toBe('SENT');
+  });
+
+  it('12:00: nothing is held', async () => {
+    const d = await desk(1);
+    const check = await recipients(d, { kind: 'all' }, { bodies: { en: TEXT } });
+    expect(check.holdUntil).toBeNull();
+    expect((await sendNow(d)).holdUntil).toBeNull();
+  });
+});
+
 describe('delivery per client', () => {
   it('push with a phone (the deck line only); email without one, from the accountant, with its way out; mute keeps the app', async () => {
     const d = await desk(3);

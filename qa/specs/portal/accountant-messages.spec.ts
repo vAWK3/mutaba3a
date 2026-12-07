@@ -93,6 +93,29 @@ const withTemplate = (messages: MessagesStub) => {
   return messages;
 };
 
+test('A message sent at night says push and email go at 08:30, before and after sending', { tag: '@portal.accountant-messages.send-night-hold' }, async ({ page, step }) => {
+  const messages = withTemplate(new MessagesStub());
+  messages.holdUntil = '2099-01-15T06:30:00.000Z';
+  const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], messages });
+
+  await step('Press Send a message, pick Receipts and All clients: Check says push and email go at 08:30', async () => {
+    await openSendFlow(page, api);
+    await pickReceiptsAndAll(page);
+    await expect(page.getByTestId('hold-note')).toContainText('Push and email at 08:30');
+  });
+
+  await step('Next: Send now says the same, then send', async () => {
+    await page.getByTestId('send-next').click();
+    await expect(page.getByTestId('hold-note')).toContainText('Push and email at 08:30');
+    await page.getByTestId('send-submit').click();
+    await expect(page.getByTestId('msg-tab-sent')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  await step('Sent: the row says push and email go at 08:30', async () => {
+    await expect(page.getByTestId('send-row').first()).toContainText('Push and email at 08:30');
+  });
+});
+
 test('Send a template to all clients, check who goes, and see each client in Sent', { tag: '@portal.accountant-messages.send-now' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ clients: [RANA, LINA_ACTIVE], messages: withTemplate(new MessagesStub()) });
 

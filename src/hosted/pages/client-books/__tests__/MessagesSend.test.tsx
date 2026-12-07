@@ -27,7 +27,7 @@ const recipients = (extra: Record<string, unknown> = {}) => ({
   cap: { used: 38, scheduledThisMonth: 0, limit: 300, after: 40 },
   ...extra,
 });
-const sendRow = (over: Partial<MessageSend> = {}): MessageSend => ({ id: SEND_ID, status: 'SCHEDULED', failedReason: null, templateId: TEMPLATE, templateVersion: 1, bodies: { en: 'Hi there' }, filter: { kind: 'all' }, scheduledFor: '2026-12-10T07:00:00.000Z', whatsapp: false, recipientCount: 1, createdAt: '2026-12-03T09:00:00.000Z', sentAt: null, cancelledAt: null, ...over });
+const sendRow = (over: Partial<MessageSend> = {}): MessageSend => ({ id: SEND_ID, status: 'SCHEDULED', failedReason: null, templateId: TEMPLATE, templateVersion: 1, bodies: { en: 'Hi there' }, filter: { kind: 'all' }, scheduledFor: '2026-12-10T07:00:00.000Z', whatsapp: false, recipientCount: 1, createdAt: '2026-12-03T09:00:00.000Z', sentAt: null, cancelledAt: null, holdUntil: null, ...over });
 
 function portal(path: string, routes: Record<string, Handler> = {}) {
   const api = stubApi({
@@ -96,6 +96,20 @@ describe('the send drawer', () => {
     expect(sent.body).toEqual({ message: { templateId: TEMPLATE }, filter: { kind: 'all' }, confirmedIds: [RANA, LINA], sendAnyway: [LINA], whatsapp: false });
     await waitFor(() => expect(screen.queryByTestId('send-submit')).toBeNull());
     expect(trackPortal).toHaveBeenCalledWith('acct_msg_sent', { recipients_bucket: 'up_to_5', scheduled: false, used_template: true, channels: 'app_push_email' });
+  });
+
+  it('MUT-1405: a night send says push and email go at 08:30, on Check and on Send, and nothing when they go at once', async () => {
+    const { user } = portal('/client-books?send=1&view=messages', { 'POST /v1/clients/messages/recipients': () => ok(recipients({ holdUntil: '2026-12-09T06:30:00.000Z' })) });
+    await toCheck(user);
+    expect(screen.getByTestId('hold-note')).toHaveTextContent('Push and email at 08:30');
+    await user.click(screen.getByTestId('send-next'));
+    expect(await screen.findByTestId('hold-note')).toHaveTextContent('Push and email at 08:30');
+  });
+
+  it('MUT-1405: no hold line when push and email go at once', async () => {
+    const { user } = portal('/client-books?send=1&view=messages', { 'POST /v1/clients/messages/recipients': () => ok(recipients({ holdUntil: null })) });
+    await toCheck(user);
+    expect(screen.queryByTestId('hold-note')).toBeNull();
   });
 
   it('goes back to Check with the new list when the recipients changed', async () => {

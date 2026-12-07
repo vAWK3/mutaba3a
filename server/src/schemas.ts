@@ -8424,6 +8424,7 @@ export const MessageRecipientsResponseSchema = z
     count: z.number().int().openapi({ description: 'The client books it goes to (rows not excluded). The send compares its own list with the ids you confirm.' }),
     recipients: z.array(MessageRecipientSchema),
     cap: MessageCapSchema,
+    holdUntil: z.string().datetime().nullable().openapi({ description: 'MUT-1405: sent at that time, push and email wait until this instant (08:30 Jerusalem); null when they go at once. The app has it at once either way.' }),
   })
   .openapi('MessageRecipients');
 
@@ -8453,6 +8454,7 @@ export const MessageSendSchema = z
     createdAt: z.string().datetime(),
     sentAt: z.string().datetime().nullable(),
     cancelledAt: z.string().datetime().nullable(),
+    holdUntil: z.string().datetime().nullable().openapi({ description: 'MUT-1405: push and email of this send wait until this instant (08:30 Jerusalem, a send made 21:00 to 08:30); null when they went at once. The app has it at once either way.' }),
   })
   .openapi('MessageSend');
 

@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — A message sent at night says when push and email go (MUT-1405, epic MUT-1403)
+**Why:** an accountant's message sent after 21:00 reached nobody by push or email until 08:30 and nothing said so; the send looked stuck. Quiet hours are unchanged: the app has it at once, push and email wait for 08:30.
+- **Server:** `holdUntil` (ISO or null, from `nextSendableAt`) on the recipients check response and on every send view (`routes/accountant-messages.ts`, `schemas.ts`, OpenAPI). `claimDue` (memory and Prisma) no longer retakes a SENDING send already written (`materializedAt` set): the 10-minute `sends: 1, messages: 0` run is gone.
+- **Portal:** `messages/HoldNote.tsx` («Push and email at 08:30», key `hosted.msg.send.hold`, ar/en/he) on Check and Send; the Sent row shows it while held; a pending delivery pill shows its time. `jerusalemClock` in `messageRules.ts`.
+- **Tests:** `routes-accountant-messages.test.ts` (22:00 and 12:00, client sees it at once, no retake), store contract (written send not reclaimed), `MessagesSend.test.tsx`; release-qa `portal.accountant-messages.send-night-hold` (`MessagesStub.holdUntil`).
+- **Not done:** prod DB confirmations, the overdue-pending alert, a Send-at-08:30 default, the `dispatchSoon`/`minScale` check (still open on the ticket).
+
 ## 2026-12-07 — Navigation: two handles, a profile chip for the profile and the You island for the person (MUT-1389, epic MUT-1238, ADR-472), portal and phone
 **Why:** the You island held both the person and the profile; support needs a home that belongs to the person. Rule (Basel, Model 2): account = one person, held by the island; profile = a business or personal profile, held by the chip.
 - **Portal:** `shell/ProfileChip.tsx`, `shell/ProfileSheet.tsx` (every row of the old You › Profiles plus Categories, each profile marked Yours / Co-owned / Personal / Member / Invited), `shell/profileSwitch.ts` (`switchTarget(pathname, targetId, target)`: keeps the section, falls back to the list or home), `data/profileRules.ts` (`profileMarkOf`), `pages/you/YouHelp.tsx` (Guides), `?profiles=1` in `SHELL_OVERLAY_KEYS`. The You page lost its Profiles tab (`YOU_PARTS`: account, notifications, app, help, get-started, end); `/p/:id/you/profiles` and the bare `/p/:id/you` redirect to `/p/:id?profiles=1`, a bare `/you` to `/you/account`. `YouIsland` is an avatar with an `attention` dot prop (MUT-1384). `YouProfiles.tsx` removed.

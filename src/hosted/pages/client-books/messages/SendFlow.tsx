@@ -9,6 +9,7 @@ import { QueryView, Skeleton } from '../../../components/QueryView';
 import { useClientBooks } from '../../../data/clientBooksQueries';
 import { useMessageRecipients, useMessageStarters, useMessageTemplates, useSendMessage } from '../../../data/accountantMessageQueries';
 import { CheckStep } from './CheckStep';
+import { HoldNote } from './HoldNote';
 import { MessageFields } from './MessageFields';
 import { channelsKey, earliestScheduleDay, jerusalemInstant, recipientsBucket, scheduleTimes } from './messageRules';
 import { contentOf, filterOf, goingIds, initialSend, sendBody, sendReducer, type PeriodKind, type SendState, type Source, type Step, type WhoKind } from './sendRules';
@@ -129,7 +130,7 @@ export function SendFlow({ tpl, onClose, onSent }: { tpl: string | undefined; on
           {(result) => <CheckStep data={result} content={content} sendAnyway={state.sendAnyway} changed={changed} dispatch={dispatch} />}
         </QueryView>
       )}
-      {state.step === 4 && <SendStep state={state} dispatch={dispatch} going={going.length} />}
+      {state.step === 4 && <SendStep state={state} dispatch={dispatch} going={going.length} holdUntil={data?.holdUntil ?? null} />}
     </Drawer>
   );
 }
@@ -208,7 +209,7 @@ function WhoStep({ state, dispatch, data, loading }: { state: SendState; dispatc
 }
 
 /** Step 4: now, or a day and a half-hour between 08:30 and 20:30 (Jerusalem). */
-function SendStep({ state, dispatch, going }: { state: SendState; dispatch: Dispatch; going: number }) {
+function SendStep({ state, dispatch, going, holdUntil }: { state: SendState; dispatch: Dispatch; going: number; holdUntil: string | null }) {
   const { t } = useLanguage();
   const min = earliestScheduleDay(new Date());
   return (
@@ -237,6 +238,7 @@ function SendStep({ state, dispatch, going }: { state: SendState; dispatch: Disp
           </label>
                   </div>
       )}
+      {state.when === 'now' && <HoldNote holdUntil={holdUntil} />}
       {going === 0 && <p className="hp-muted">{t('hosted.msg.send.nobody')}</p>}
     </div>
   );

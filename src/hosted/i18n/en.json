@@ -6283,6 +6283,7 @@
         "time": "Time",
         "button": "Send to {n} clients",
         "scheduleButton": "Schedule for {n} clients",
+        "hold": "Push and email at {time}",
         "nobody": "No one to send to",
         "failed": "Not sent. Try again",
         "limit": "This month's message limit reached: {n} of {cap}",

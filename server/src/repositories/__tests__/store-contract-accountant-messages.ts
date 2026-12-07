@@ -236,6 +236,14 @@ export function describeLedgerStoreAccountantMessagesContract(name: string, make
       expect((await store.usage.countersFor(`user:${acc.id}`, ['2026-12'])).find((c) => c.meter === 'ACCT_MESSAGES')?.count).toBe(2);
     });
 
+    it('MUT-1405: a send already written (only held rows left) is not taken again by the stale rule', async () => {
+      const store = await makeStore();
+      const acc = await person(store, 'Hadi');
+      const a = await person(store);
+      const { send } = await materialized(store, acc.id, [a]);
+      expect(own(await store.accountantMessages.claimDue({ now: plus(11 * MIN), staleBefore: plus(MIN), limit: ALL }), [send.id])).toEqual([]);
+    });
+
     it('two dispatchers never hold the same delivery; a finished send is SENT', async () => {
       const store = await makeStore();
       const acc = await person(store, 'Hadi');
