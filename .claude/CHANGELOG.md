@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
+**Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
+- **Map:** `server/src/export-terms/terms.ts` (`EXPORT_TERMS`, `STATEMENT_MOVEMENT_TERM`), pinned by `export-terms/__tests__/terms.test.ts`.
+- **Readers:** ledger card PDF labels (`statements/pdf/labels.ts`: charge → Accounts receivable, payment → Cash receipts, reversal → Receipt reversed, refund, credit note), period pack (`period-pack/columns.ts`: sheet Income → Revenue, Summary columns), uniform file `report.ts` (expenses wording).
+- **Portal:** statement CSV reads new `hosted.ledger.export.kinds.*` and re-worded `csv.cols.billed|received` (en, ar, he); `hosted.ledger.kinds.*` stays on screen. Drift guard `src/hosted/i18n/__tests__/exportTerms.test.ts`.
+- **Unchanged:** record codes, field numbers, account codes, pack file names, column keys and order, `invoice_status`, CSV column order, BOM, CRLF, ISO dates.
+- **Release note:** the Excel pack's `Income` sheet is now `Revenue` (an accountant's macro keyed on the name needs the new one).
+
 ## 2026-12-07 — The end of an accountant's after-pilot trial: mail and push (MUT-1355, epic MUT-1351, ADR-469), server
 **Why:** an after-pilot trial drops to Starter at its end; the person hears it three days before and the day after, with Subscribe. Pilot trials keep the MUT-1101 series.
 - **Job:** `POST /jobs/v1/billing/accountant-trial-mail` (job token, 404 while `ACCOUNTANT_TRIALS` is off), `server/src/billing/accountant-trial-mail.ts`: windows 3–1 days before the last day (`accountant-trial-ending`) and 1–3 days after (`accountant-trial-ended`), Asia/Jerusalem days; each stage once per grant (send log `atrial:<grantId>:<stage>`), a push (`accountant_trial`, vars.days) only after a mail sent in that run; skips payers and people another live grant covers. Store `billing.accountantTrialCandidates` on both stores.
