@@ -949,8 +949,9 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-signup-plans-switches { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; }
 .hp-signup-plans-rows { grid-template-columns: 1fr; }
 .hp-signup-plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.hp-signup-plan-badge { font-size: var(--text-micro); font-weight: 600; border-radius: 999px; padding: 0 var(--space-2); background: var(--accent-solid); color: var(--on-accent-solid, var(--surface)); }
-.hp-signup-plan-price { display: block; font-variant-numeric: tabular-nums; }
+.hp-signup-plan-badge { font-size: var(--text-micro); font-weight: 600; border-radius: var(--radius-pill); padding: 0 var(--space-2); background: var(--accent-solid); color: var(--on-accent); }
+.hp-signup-plan-price { display: block; }
+.hp-signup-plan-price bdi { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-signup-plan-price bdi { font-weight: 600; }
 [aria-invalid='true'] > .hp-type-card { border-color: var(--error-muted); }
 .hp-type-group { border-top: 1px solid var(--divider); padding-top: var(--space-4); }

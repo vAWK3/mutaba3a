@@ -93,7 +93,7 @@ describe('MUT-365 GET /v1/plans prices', () => {
   });
 
   it('is readable from the website’s origin (CORS-open, no credentials)', async () => {
-    const res = await harness().app.request('/v1/plans', { headers: { origin: 'https://mtb3a.com' } });
+    const res = await harness().app.request('/v1/plans', { headers: { origin: 'https://website.example' } });
     expect(res.headers.get('access-control-allow-origin')).toBe('*');
     expect(res.headers.get('access-control-allow-credentials')).toBeNull();
   });
