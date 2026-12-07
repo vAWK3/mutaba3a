@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1201 · Income on the phone: three alternatives</title>
+<style>
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--onp:#FDF8F0;--lav:#E0D7FF;--lavInk:#4D387E;--mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300}
+.dark{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--onp:#221B2D;--lav:#4D387E;--lavInk:#E0D7FF;--mint:#00513E;--mintInk:#BAEBD4;--rose:#742B35;--roseInk:#FFCED5;--peach:#723300;--peachInk:#FED4B9}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 -apple-system,"SF Pro Text","Segoe UI",Tahoma,sans-serif;background:var(--canvas);color:var(--ink)}
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header h1{font-size:15px;margin:0 12px 0 0}
+button{font:inherit;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+button.on{background:var(--primary);color:var(--onp);border-color:var(--primary)}
+main{display:flex;flex-wrap:wrap;gap:24px;padding:20px;justify-content:center}
+.col{max-width:380px}
+.note{font-size:13px;color:var(--ink2);margin:8px 2px 0}
+.note b{color:var(--ink)}
+.phone{width:375px;height:740px;border:10px solid #111;border-radius:44px;background:var(--canvas);position:relative;overflow:hidden;display:flex;flex-direction:column}
+.status{height:40px}
+.bar{padding:6px 16px 8px;font-weight:700;font-size:28px}
+.seg{display:flex;margin:0 16px 10px;background:var(--field);border-radius:10px;padding:2px}
+.seg span{flex:1;text-align:center;padding:6px 0;border-radius:8px;font-size:13px;color:var(--ink2)}
+.seg span.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.chips{display:flex;gap:6px;padding:0 16px 10px}
+.chip{font-size:13px;padding:5px 12px;border-radius:999px;background:var(--field);color:var(--ink2)}
+.chip.on{background:var(--lav);color:var(--lavInk);font-weight:600}
+.list{flex:1;overflow:auto;padding:0 16px}
+.row{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.r1{display:flex;justify-content:space-between;font-weight:600}
+.r2{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink2);margin-top:4px;gap:8px}
+.tag{font-size:11.5px;padding:2px 8px;border-radius:999px}
+.t-over{background:var(--rose);color:var(--roseInk)}.t-due{background:var(--peach);color:var(--peachInk)}.t-set{background:var(--mint);color:var(--mintInk)}.t-part{background:var(--lav);color:var(--lavInk)}
+.amt{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.tabbar{margin:8px 16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:999px;display:flex;padding:6px}
+.tabbar span{flex:1;text-align:center;font-size:11.5px;padding:6px 0;border-radius:999px;color:var(--ink2)}
+.tabbar span.on{background:var(--lav);color:var(--lavInk);font-weight:600}
+.home{padding:16px}
+.toggle{display:flex;background:var(--field);border-radius:12px;padding:3px;margin-bottom:14px}
+.toggle span{flex:1;text-align:center;padding:8px;border-radius:10px;color:var(--ink2)}
+.toggle span.on{background:var(--surface);color:var(--ink);font-weight:600}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.keypad span{background:var(--surface);border:1px solid var(--line);border-radius:12px;text-align:center;padding:12px 0;font-size:20px}
+.big{font-size:44px;text-align:center;font-weight:300;margin:14px 0}
+.link{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.link b{font-weight:600}
+.count{background:var(--lav);color:var(--lavInk);border-radius:999px;padding:2px 9px;font-size:12px}
+.back{color:var(--primary);padding:8px 16px 0;font-size:15px}
+.rec{font-size:12px;background:var(--mint);color:var(--mintInk);border-radius:999px;padding:2px 8px;margin-inline-start:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="h">Income on the phone</h1>
+  <button id="bA" class="on" onclick="pick('A')">A</button>
+  <button id="bB" onclick="pick('B')">B</button>
+  <button id="bC" onclick="pick('C')">C</button>
+  <button id="bAll" onclick="pick('all')" data-t="all">All three</button>
+  <span style="flex:1"></span>
+  <button onclick="lang()" id="lang">العربية</button>
+  <button onclick="document.body.classList.toggle('dark')" data-t="theme">Dark</button>
+</header>
+<main id="main"></main>
+<script>
+const T={en:{h:'Income on the phone',all:'All three',theme:'Dark',recent:'Recent',entries:'Entries',income:'Income',clients:'Clients',owed:'Owed',settled:'Settled',allv:'All',account:'Account',reports:'Reports',books:'Client books',expense:'Expense',received:'Received',back:'‹ Back',billed:'Billed',rec:'Received',over:'Overdue',due:'Due',part:'Partly received',
+ rows:[['Nour Design','Logo refresh','₪ 4,800','₪ 0','over','12 Nov'],['Atelier Haddad','Website, phase 2','$ 2,400','$ 1,000','part','20 Dec'],['Sami K.','Consultation','₪ 900','₪ 0','due','30 Dec'],['Karmel Studio','Brand book','€ 1,500','€ 1,500','set','2 Dec']],
+ A:'<b>A · A third segment in Recent</b> <span class="rec">Recommended</span><br>Recent reads Entries · Income · Clients. Income opens on Owed; Settled and All are one tap away. Income rows already live in Recent, so nothing moves and no tab is added.',
+ B:'<b>B · An Income tab in the bottom bar</b><br>The floating tab bar gains Income beside Account, Reports and Client books. Same list as A. Client books shows only for accountants, so the bar is 3 or 4 tabs.',
+ C:'<b>C · An Income link on the log screen</b><br>Choosing Income on the log screen shows one line, "Owed · 3", that opens the Income list as its own screen. A count only, never an amount. Recent and the tab bar stay as they are.'},
+ar:{h:'الدخل على الهاتف',all:'الثلاثة',theme:'داكن',recent:'الأخيرة',entries:'القيود',income:'الدخل',clients:'العملاء',owed:'المستحق',settled:'مسدّد',allv:'الكل',account:'الحساب',reports:'التقارير',books:'دفاتر العملاء',expense:'مصروف',received:'المستلَم',back:'› رجوع',billed:'المفوتَر',rec:'المستلَم',over:'متأخر',due:'مستحق',part:'مستلَم جزئيًا',
+ rows:[['نور للتصميم','تحديث الشعار','₪ 4,800','₪ 0','over','12 تشرين الثاني'],['أتيليه حداد','الموقع، المرحلة 2','$ 2,400','$ 1,000','part','20 كانون الأول'],['سامي ك.','استشارة','₪ 900','₪ 0','due','30 كانون الأول'],['ستوديو كرمل','دليل الهوية','€ 1,500','€ 1,500','set','2 كانون الأول']],
+ A:'<b>أ · قسم ثالث في «الأخيرة»</b> <span class="rec">المقترح</span><br>تصبح «الأخيرة»: القيود · الدخل · العملاء. يفتح الدخل على «المستحق»، و«مسدّد» و«الكل» بنقرة. قيود الدخل موجودة في «الأخيرة» أصلًا، فلا ينتقل شيء ولا يُضاف تبويب.',
+ B:'<b>ب · تبويب «الدخل» في الشريط السفلي</b><br>يُضاف «الدخل» إلى الشريط العائم بجانب الحساب والتقارير ودفاتر العملاء. القائمة نفسها كما في (أ). دفاتر العملاء للمحاسبين فقط، فيصير الشريط 3 أو 4 تبويبات.',
+ C:'<b>ج · رابط «الدخل» في شاشة التسجيل</b><br>عند اختيار «دخل» في شاشة التسجيل يظهر سطر واحد «المستحق · 3» يفتح قائمة الدخل في شاشة مستقلة. عدد فقط، بلا مبالغ. «الأخيرة» والشريط كما هما.'}};
+let L='en',P='A';
+const tagCls={over:'t-over',due:'t-due',part:'t-part',set:'t-set'};
+function list(t){return t.rows.filter(r=>r[4]!=='set').map(r=>`<div class="row"><div class="r1"><span>${r[0]}</span><span class="tag ${tagCls[r[4]]}">${t[r[4]]}</span></div><div class="r2"><span>${r[1]} · ${r[5]}</span><span>${t.billed} <span class="amt">${r[2]}</span> · ${t.rec} <span class="amt">${r[3]}</span></span></div></div>`).join('')}
+function chips(t){return `<div class="chips"><span class="chip on">${t.owed}</span><span class="chip">${t.settled}</span><span class="chip">${t.allv}</span></div>`}
+function A(t){return `<div class="phone"><div class="status"></div><div class="bar">${t.recent}</div><div class="seg"><span>${t.entries}</span><span class="on">${t.income}</span><span>${t.clients}</span></div>${chips(t)}<div class="list">${list(t)}</div></div>`}
+function B(t){return `<div class="phone"><div class="status"></div><div class="bar">${t.income}</div>${chips(t)}<div class="list">${list(t)}</div><div class="tabbar"><span>${t.account}</span><span class="on">${t.income}</span><span>${t.reports}</span><span>${t.books}</span></div></div>`}
+function C(t){return `<div class="phone"><div class="status"></div><div class="home"><div class="toggle"><span>${t.expense}</span><span class="on">${t.income}</span></div><div class="link"><b>${t.owed}</b><span class="count">3</span></div><div class="toggle"><span class="on">${t.received}</span><span>${t.owed}</span></div><div class="big amt">₪ 0</div><div class="keypad">${[1,2,3,4,5,6,7,8,9,'.',0,'⌫'].map(k=>`<span>${k}</span>`).join('')}</div></div></div><div class="phone" style="margin-top:16px"><div class="status"></div><div class="back">${t.back}</div><div class="bar">${t.income}</div>${chips(t)}<div class="list">${list(t)}</div></div>`}
+function render(){const t=T[L];document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);document.getElementById('lang').textContent=L==='en'?'العربية':'English';
+ const alts=P==='all'?['A','B','C']:[P];const f={A,B,C};
+ document.getElementById('main').innerHTML=alts.map(a=>`<div class="col">${f[a](t)}<p class="note">${t[a]}</p></div>`).join('');
+ ['A','B','C','All'].forEach(k=>document.getElementById('b'+k).classList.toggle('on',(k==='All'?'all':k)===P));}
+function pick(p){P=p;render()}function lang(){L=L==='en'?'ar':'en';render()}
+render();
+</script>
+</body>
+</html>
