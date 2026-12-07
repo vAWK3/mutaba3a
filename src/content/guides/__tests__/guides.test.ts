@@ -15,7 +15,7 @@ const fileIdOf = (path: string) => path.replace(/^\.\.\/(.+)\.json$/, '$1');
 const entries = Object.entries(files).map(([path, raw]) => ({ id: fileIdOf(path), raw }));
 
 /** A scene with no `-rtl` twin is direction-neutral (an object, not a reading direction): it is declared here, with its guide. */
-const NEUTRAL_SCENES: readonly string[] = ['guide-invoice-2'];
+const NEUTRAL_SCENES: readonly string[] = ['guide-invoice-2', 'guide-signup-hero', 'guide-signup-1', 'guide-owed-2', 'guide-elsewhere-2', 'guide-reports-2'];
 const hasRtlTwin = (scene: string) => Object.hasOwn(SCENE_ART, `${scene}-rtl`) || NEUTRAL_SCENES.includes(scene);
 
 const contract = JSON.parse(readFileSync(resolve(__dirname, '../../../../docs/analytics/events.json'), 'utf8')) as {
@@ -60,7 +60,7 @@ describe('the guide files', () => {
     expect(offending).toEqual([]);
   });
 
-  it('every portal guide is in the analytics contract, and the contract names no guide without a file', () => {
+  it('every portal or phone guide is in the analytics contract, and the contract names no guide without a file', () => {
     const opened = contract.events.guide_opened?.properties?.guide;
     const finished = contract.events.guide_finished?.properties?.guide;
     expect(opened?.type).toBe('enum');
@@ -68,7 +68,7 @@ describe('the guide files', () => {
     // The contract's enum values are snake_case: a guide's id with dashes as underscores (`trackGuide`).
     const inContract = [...(opened?.values ?? [])].sort();
     const portalGuides = guidesOf()
-      .filter((g) => g.surfaces.includes('portal'))
+      .filter((g) => g.surfaces.includes('portal') || g.surfaces.includes('phone'))
       .map((g) => g.id.replaceAll('-', '_'))
       .sort();
     const missing = portalGuides.filter((id) => !inContract.includes(id));
