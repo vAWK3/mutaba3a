@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Guide art for seven guides from Claude Design (MUT-672, MUT-677)
+**Why:** the draft guides need their scenes before they can be promoted; this is the delivery of the 2026-12-07 pack (two prompts).
+- **Art:** `assets/illustrations/source/guide-{record,owed,emailin,coowner,signup,bookscheck}-*` and `guide-scan-4`: 29 scenes, 26 with `-rtl` twins. `guide-signup-hero`, `guide-signup-1` (the mark on a phone) and `guide-owed-2` (symmetric) are direction-neutral, as delivered.
+- **Generated:** 55 scene components in `src/components/illustrations/generated/` (`npm run illustrations:generate`; every file passed the palette and transform checks).
+- **Not yet matching the drafts on mac-main:** the art follows the approved splits (Receipts by email 3 steps, Create your account on the phone 4, Scan a receipt 4); the draft JSON still has the old splits until the MUT-677 work lands. Not wired into `GuideScene` (website) until a draft is promoted.
+- **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list, like `guides.test.ts`.
+
 ## 2026-12-07 — The end of an accountant's after-pilot trial: mail and push (MUT-1355, epic MUT-1351, ADR-469), server
 **Why:** an after-pilot trial drops to Starter at its end; the person hears it three days before and the day after, with Subscribe. Pilot trials keep the MUT-1101 series.
 - **Job:** `POST /jobs/v1/billing/accountant-trial-mail` (job token, 404 while `ACCOUNTANT_TRIALS` is off), `server/src/billing/accountant-trial-mail.ts`: windows 3–1 days before the last day (`accountant-trial-ending`) and 1–3 days after (`accountant-trial-ended`), Asia/Jerusalem days; each stage once per grant (send log `atrial:<grantId>:<stage>`), a push (`accountant_trial`, vars.days) only after a mail sent in that run; skips payers and people another live grant covers. Store `billing.accountantTrialCandidates` on both stores.
