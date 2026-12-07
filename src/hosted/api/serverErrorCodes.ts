@@ -102,6 +102,8 @@ export const SERVER_ERROR_CODES = [
   'CLAIM_CODE_WRONG',
   'CLAIM_CODE_LOCKED',
   'CUSTOMER_CLAIMED',
+  'TRIAL_WINDOW_CLOSED',
+  'TRIAL_OTHER_GRANT',
   'VAT_PERIOD_STATE',
   // MUT-1297: the copies address not made yet (409); the inbound webhook's refusal of a closed copies address (410).
   'NO_ADDRESS',

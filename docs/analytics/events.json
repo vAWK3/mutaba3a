@@ -1,5 +1,5 @@
 {
-  "version": "2.44.0",
+  "version": "2.45.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -227,6 +227,30 @@
       "description": "MUT-565: the Accountant plan was offered: the 4th-client card on the invite, a locked client's prompt, or the plan's line in Billing. Once per view per place. Never amounts, ids or the address.",
       "properties": {
         "place": { "type": "enum", "values": ["invite", "client_books", "billing"], "description": "invite = the accept page's 4th-client card; client_books = a locked client's prompt on the client list; billing = the Accountant plan line in Billing. Named place because surface is a shared property." }
+      }
+    },
+    "desk_trial_given": {
+      "emitters": ["portal"],
+      "description": "MUT-1353 (epic MUT-1351, ADR-469): an accountant set up a client with a free trial (the server answered 201 with a trial). Never the client, the business or a date.",
+      "properties": {
+        "phase": { "type": "enum", "values": ["pilot", "after"], "description": "pilot = before the pilot window closed (Business); after = a chosen plan." },
+        "days": { "type": "integer", "description": "The trial's length in days, 1 to 90." },
+        "plan": { "type": "enum", "values": ["solo", "business", "firm"], "description": "The trial's plan, in lower case." }
+      }
+    },
+    "desk_trial_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1353: an accountant changed the length of a trial they gave (the server answered 200). Never the client or a date.",
+      "properties": {
+        "phase": { "type": "enum", "values": ["pilot", "after"], "description": "The trial's phase." },
+        "days": { "type": "integer", "description": "The new length in days, counted from the trial's first day." }
+      }
+    },
+    "billing_accountant_trial_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-1353: a client opened Billing while an after-pilot trial from their accountant covers them. Once per drawer opening. Never the accountant or the plan's price.",
+      "properties": {
+        "days_left": { "type": "integer", "description": "Whole days from today to the trial's last day (0 on the last day)." }
       }
     },
     "member_invited": {

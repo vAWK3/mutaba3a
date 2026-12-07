@@ -4842,7 +4842,7 @@
           "range": "1 to {max} days",
           "min": "At least {min} days",
           "plan": "Choose a plan",
-          "window": "Pilot trials can't be changed after {date}.",
+          "window": "Pilot trials can't be changed any more.",
           "otherGrant": "Another free period covers this client."
         }
       }

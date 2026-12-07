@@ -14,6 +14,7 @@ import { useAttemptKey } from '../../data/attemptKey';
 import { DeskBadge } from './DeskBadge';
 import { canTakeCardFor, type DeskRow } from './deskRules';
 import { TakeCardPane } from './TakeCardPane';
+import { TrialSummary } from './DeskTrial';
 
 /**
  * MUT-768 (accountant channel, DR-3): one customer's drawer on `?customer=`. Resend link and New code (one server
@@ -110,6 +111,8 @@ export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerPro
       <p>
         <DeskBadge state={row.state} />
       </p>
+      {/* MUT-1353 (ADR-469): the trial this accountant gave, with Change length while it can change. */}
+      {customer.trial && <TrialSummary key={`${customer.trial.lastDay}-${customer.trial.maxDays}`} userId={customer.userId} trial={customer.trial} />}
       {showSpot && <Scene name="claimed-spot" size={96} />}
       {pane === 'card' && canTakeCard ? (
         <TakeCardPane userId={customer.userId} onBack={() => onPane(undefined)} />
