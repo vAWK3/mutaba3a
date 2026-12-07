@@ -70,6 +70,73 @@
         "body": "Invite them read-only or send a PIN link. End access any time."
       }
     },
+    "pricing": {
+      "title": "Plans",
+      "periodLabel": "Billing period",
+      "month": "Monthly",
+      "year": "Yearly",
+      "currencyLabel": "Currency",
+      "perMonth": "a month",
+      "perYear": "a year",
+      "firstYear": "first year",
+      "free": "Free",
+      "recommended": "Recommended",
+      "save": "Save {percent}%",
+      "then": "Then {price} a year",
+      "offer": "{percent}% off your first year",
+      "until": "until {date}",
+      "choose": "Choose {plan}",
+      "startFree": "Start free",
+      "vat": "These prices do not include VAT",
+      "plans": {
+        "starter": "Starter",
+        "solo": "Solo",
+        "business": "Business",
+        "firm": "Firm"
+      },
+      "limits": {
+        "businesses": {
+          "zero": "{count} businesses",
+          "one": "{count} business",
+          "two": "{count} businesses",
+          "few": "{count} businesses",
+          "many": "{count} businesses",
+          "other": "{count} businesses"
+        },
+        "partners": {
+          "zero": "{count} partners",
+          "one": "{count} partner",
+          "two": "{count} partners",
+          "few": "{count} partners",
+          "many": "{count} partners",
+          "other": "{count} partners"
+        },
+        "members": {
+          "zero": "{count} team members",
+          "one": "{count} team member",
+          "two": "{count} team members",
+          "few": "{count} team members",
+          "many": "{count} team members",
+          "other": "{count} team members"
+        },
+        "documents": {
+          "zero": "{count} documents a month",
+          "one": "{count} document a month",
+          "two": "{count} documents a month",
+          "few": "{count} documents a month",
+          "many": "{count} documents a month",
+          "other": "{count} documents a month"
+        },
+        "scans": {
+          "zero": "{count} scans a month",
+          "one": "{count} scan a month",
+          "two": "{count} scans a month",
+          "few": "{count} scans a month",
+          "many": "{count} scans a month",
+          "other": "{count} scans a month"
+        }
+      }
+    },
     "sample": {
       "clientName": "Furniture Co.",
       "client2": "Digital Agency",
@@ -133,7 +200,8 @@
         "q": "Is there a free plan?",
         "a": "Plans are by offer: request an account and we'll reply with one.",
         "aOpen": "Plans are by offer: create an account with your email address, or request one and we'll reply with an offer for your organization.",
-        "aStarter": "Yes, Starter: one business besides your personal profile, and 3 documents and 12 receipt scans a month. Solo, Business and Firm hold more."
+        "aStarter": "Yes, Starter: one business besides your personal profile, and 3 documents and 12 receipt scans a month. Solo, Business and Firm hold more.",
+        "aPrices": "Starter is free. Solo, Business and Firm are paid monthly or yearly; the prices are above."
       },
       "try": {
         "q": "Can I try it without an account?",

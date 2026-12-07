@@ -51,8 +51,8 @@ function FAQItem({ id, question, answer, isOpen, onToggle }: FAQItemProps) {
   );
 }
 
-/** The answers follow signup (MUT-369) and the free Starter plan (MUT-731); see `faqFor`. */
-export function FAQSection({ signupUrl = null, starter = false }: { signupUrl?: string | null; starter?: boolean }) {
+/** The answers follow signup (MUT-369), the free Starter plan (MUT-731) and the prices shown (MUT-365); see `faqFor`. */
+export function FAQSection({ signupUrl = null, starter = false, prices = false }: { signupUrl?: string | null; starter?: boolean; prices?: boolean }) {
   const t = useT();
   const { language } = useLanguage();
   const baseId = useId();
@@ -67,12 +67,12 @@ export function FAQSection({ signupUrl = null, starter = false }: { signupUrl?: 
       Object.values(CURRENCY_NAME_KEYS).map((key) => t(key)),
       getLocale(language)
     );
-    return faqFor({ signupOpen: Boolean(signupUrl), starter }).map((item) => ({
+    return faqFor({ signupOpen: Boolean(signupUrl), starter, prices }).map((item) => ({
       id: item.id,
       question: t(item.questionKey),
       answer: t(item.answerKey, item.id === FAQ_CURRENCY_ID ? { currencies } : undefined),
     }));
-  }, [t, language, signupUrl, starter]);
+  }, [t, language, signupUrl, starter, prices]);
 
   return (
     <section data-part="faq" aria-labelledby="faq-title" className="landing-section landing-faq">

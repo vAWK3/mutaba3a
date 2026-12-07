@@ -112,6 +112,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.42.0': 'a1e56c3491f9eb047c8838f6e291694b540fb03a438f699d0170cde4c6866751',
   // MUT-1332/1333/1334 (epic MUT-1331): the Receipts page: receipt_preview_opened, receipts_filtered, receipts_selected_downloaded, receipts_zip_refused.
   '2.43.0': '8cd449505553e05446a7cefa0781c9452b0b5d2c202a9142b278e10db5db4675',
+  // MUT-365: pricing_viewed, pricing_period_switched, pricing_plan_chosen (landing and the /signup picker).
+  '2.44.0': '951e2f3f85bacb0765a8468c069bd6d661ae3abda23908835732eb0089883ce7',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -330,6 +332,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       handover_declined: ['portal', 'ios', 'android'],
       handover_accepted: ['portal', 'ios', 'android'],
       profile_handed_over: ['portal', 'ios', 'android'],
+      pricing_viewed: ['landing', 'portal'],
+      pricing_period_switched: ['landing', 'portal'],
+      pricing_plan_chosen: ['landing', 'portal'],
       accountant_invited: ['portal'],
       accountant_revoked: ['portal'],
       accountant_accepted: ['portal', 'ios', 'android'],

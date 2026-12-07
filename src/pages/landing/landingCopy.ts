@@ -15,12 +15,14 @@ export const CURRENCY_NAME_KEYS: Record<Currency, string> = {
 
 /**
  * One FAQ question: `landing.faq.<id>.q` and its answer `.a`. An entry with `open` answers `.aOpen` while signup is
- * open (MUT-369); one with `starter` answers `.aStarter` while the free Starter plan is on (MUT-731), which wins.
+ * open (MUT-369); one with `starter` answers `.aStarter` while the free Starter plan is on (MUT-731), which wins;
+ * one with `prices` answers `.aPrices` while the page shows the plans' prices (MUT-365), which wins over both.
  */
 export interface FaqEntry {
   id: string;
   open?: true;
   starter?: true;
+  prices?: true;
   /** Asked only while the free Starter plan is on: invoicing for everyone ships with it (MUT-736). */
   starterOnly?: true;
 }
@@ -30,7 +32,7 @@ export interface FaqEntry {
  * asked: the page is for people with an account, and the answers lived in the portal.
  */
 export const FAQ_ENTRIES: readonly FaqEntry[] = [
-  { id: 'free', open: true, starter: true },
+  { id: 'free', open: true, starter: true, prices: true },
   { id: 'invoices', starterOnly: true },
   { id: 'receipts' },
   { id: 'bills' },
@@ -48,12 +50,14 @@ export const FAQ_CURRENCY_ID = 'currencies';
 export interface LandingState {
   signupOpen: boolean;
   starter: boolean;
+  /** MUT-365: the pricing section is showing. */
+  prices?: boolean;
 }
 
 /** The questions this page asks, each with the key of the answer it gives. */
-export function faqFor({ signupOpen, starter }: LandingState): { id: string; questionKey: string; answerKey: string }[] {
+export function faqFor({ signupOpen, starter, prices = false }: LandingState): { id: string; questionKey: string; answerKey: string }[] {
   return FAQ_ENTRIES.filter((entry) => starter || !entry.starterOnly).map((entry) => {
-    const variant = starter && entry.starter ? 'aStarter' : signupOpen && entry.open ? 'aOpen' : 'a';
+    const variant = prices && entry.prices ? 'aPrices' : starter && entry.starter ? 'aStarter' : signupOpen && entry.open ? 'aOpen' : 'a';
     return { id: entry.id, questionKey: `landing.faq.${entry.id}.q`, answerKey: `landing.faq.${entry.id}.${variant}` };
   });
 }

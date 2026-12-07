@@ -6,6 +6,7 @@ import { LandingPage } from '../LandingPage';
 import { malafatUrl } from '../../../content/malafatLinks';
 import { FakeIntersectionObserver, installFakeIntersectionObserver } from '../../../test/intersectionObserver';
 import { resetSignupDoorForTests } from '../signupDoor';
+import { resetPlansForTests } from '../usePlans';
 
 // The store config, swapped per case through a getter so every reassignment is seen
 const apps = vi.hoisted(() => ({
@@ -68,6 +69,7 @@ beforeEach(() => {
   apps.links = { ios: { available: true, url: null }, android: { available: false, url: null } };
   // One doors question per page load (MUT-369): each test is a fresh page
   resetSignupDoorForTests();
+  resetPlansForTests();
 });
 
 function pageParts(): (string | null)[] {
@@ -554,7 +556,8 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     const fetchFn = makeFetch();
     vi.stubGlobal('fetch', fetchFn);
     renderLanding('en');
-    await waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(1));
+    // MUT-365: the page also asks for the plans; one doors question is what counts here.
+    await waitFor(() => expect(fetchFn.mock.calls.filter(([url]) => String(url).endsWith('/v1/self-service'))).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', '#get-it');
     expect(part('hero')).toHaveTextContent('Request an account');
@@ -811,5 +814,88 @@ describe('LandingPage refresh chapters (2026-11)', () => {
     renderLanding('en');
     expect(within(part('chapter-receipts')).getAllByRole('img')).toHaveLength(1);
     expect(within(part('soon')).getAllByRole('img')).toHaveLength(1);
+  });
+});
+
+/**
+ * MUT-365 (Basel, 2026-12-07: public prices): once the portal's GET /v1/plans answers, the page shows the plans with
+ * their prices, between the businesses chapter and the accountant. The honesty rule flips here and only here: the
+ * pricing section names amounts, and each equals the served plans; every other part still names none.
+ */
+describe('LandingPage prices (MUT-365)', () => {
+  const PORTAL = 'https://portal.test';
+  const LIMITS = { businesses: 1, partners: 0, documentsPerMonth: 50, scansPerMonth: 100, aiReadsPerMonth: 100, emailReceiptsPerMonth: 50, accountantMessagesPerMonth: 300, members: 0, employees: 1_000_000 };
+  const pair = (month: number) => ({ month, year: month * 10 });
+  const PLANS = {
+    plans: [
+      { plan: 'starter', limits: { ...LIMITS, documentsPerMonth: 3, scansPerMonth: 12 }, scheduled: [], prices: null, launch: null },
+      { plan: 'solo', limits: LIMITS, scheduled: [], prices: { ILS: pair(3900), USD: pair(1200) }, launch: null },
+      { plan: 'business', limits: { ...LIMITS, businesses: 3, partners: 2 }, scheduled: [], prices: { ILS: pair(8900), USD: pair(2700) }, launch: null },
+      { plan: 'firm', limits: { ...LIMITS, businesses: 6, partners: 2, members: 5 }, scheduled: [], prices: { ILS: pair(24900), USD: pair(7500) }, launch: null },
+    ],
+  };
+  const routed = (plans: unknown) =>
+    vi.fn(async (url: string) =>
+      url.endsWith('/v1/plans')
+        ? new Response(JSON.stringify(plans), { status: 200 })
+        : new Response(JSON.stringify({ signup: true, starterPlan: true }), { status: 200 }),
+    );
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function renderPriced(language: 'en' | 'ar', plans: unknown = PLANS) {
+    vi.stubGlobal('__PORTAL_URL__', PORTAL);
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Asia/Jerusalem' } as Intl.ResolvedDateTimeFormatOptions);
+    vi.stubGlobal('fetch', routed(plans));
+    renderLanding(language);
+    await waitFor(() => expect(document.querySelector('main [data-part="pricing"]')).not.toBeNull());
+  }
+
+  it('shows the plans between the businesses chapter and the accountant', async () => {
+    await renderPriced('en');
+    const parts = pageParts();
+    expect(parts.indexOf('pricing')).toBe(parts.indexOf('chapter-businesses') + 1);
+    expect(parts[parts.indexOf('pricing') + 1]).toBe('chapter-accountant');
+  });
+
+  it('names only the served amounts, and nothing else on the page names a price', async () => {
+    await renderPriced('en');
+    const pricing = part('pricing');
+    const amounts = (pricing.textContent ?? '').match(/₪[\d,]+/g) ?? [];
+    const served = new Set(PLANS.plans.flatMap((p) => (p.prices ? [p.prices.ILS.month * 12, p.prices.ILS.year] : [])).map((minor) => `₪${(minor / 100).toLocaleString('en-US')}`));
+    expect(amounts.length).toBeGreaterThan(0);
+    for (const amount of amounts) expect(served).toContain(amount);
+    // The illustrations' sample amounts are not prices: only a part's own words count.
+    const words = (name: string) => {
+      const copy = part(name).cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('.hero-visual, .landing-mock, [data-part="devices-mock"], [aria-hidden="true"]').forEach((el) => el.remove());
+      return copy.textContent ?? '';
+    };
+    for (const name of pageParts().filter((n) => n !== 'pricing' && n !== null)) {
+      expect(`${name}: ${words(name!)}`).not.toMatch(/[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)|\/month|per month|checkout|trial/i);
+    }
+  });
+
+  it('answers the free-plan question with the prices above', async () => {
+    await renderPriced('en');
+    fireEvent.click(screen.getByRole('button', { name: 'Is there a free plan?' }));
+    expect(part('faq')).toHaveTextContent('Starter is free. Solo, Business and Firm are paid monthly or yearly; the prices are above.');
+  });
+
+  it('shows no section, and today’s answer, when the plans have no prices', async () => {
+    vi.stubGlobal('__PORTAL_URL__', PORTAL);
+    const unpriced = { plans: PLANS.plans.map((p) => ({ ...p, prices: null })) };
+    const fetchFn = routed(unpriced);
+    vi.stubGlobal('fetch', fetchFn);
+    renderLanding('en');
+    await waitFor(() => expect(fetchFn.mock.calls.some(([url]) => String(url).endsWith('/v1/plans'))).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(pageParts()).not.toContain('pricing');
+  });
+
+  it('keeps Arabic prices in Latin digits, with the Arabic VAT line', async () => {
+    await renderPriced('ar');
+    expect(part('pricing').textContent).not.toMatch(/[٠-٩]/);
+    expect(part('pricing')).toHaveTextContent('هذه الأسعار لا تشمل ضريبة القيمة المضافة');
   });
 });
