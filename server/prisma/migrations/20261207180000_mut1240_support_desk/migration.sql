@@ -1,8 +1,8 @@
--- MUT-1240 (epic MUT-1238, ADR-470): the support desk. Additive: seven enums, four tables and one nullable users column;
+-- MUT-1240 (epic MUT-1238, ADR-470): the support desk. Additive: seven enums, five tables and one nullable users column;
 -- nothing existing changes and old code ignores them. The person-facing routes stay dark behind SUPPORT_DESK_ENABLED
 -- (default false). Threads cascade with the account and the profile (the existing purge path); a signed-out ask
 -- (requesterEmail, no user) stays until the retention sweep (MUT-1374).
--- Rollback: DROP TABLE "support_messages", "support_threads", "support_saved_replies", "support_settings";
+-- Rollback: DROP TABLE "support_messages", "support_threads", "support_saved_replies", "support_settings", "support_thread_views";
 --   ALTER TABLE "users" DROP COLUMN "supportName"; DROP TYPE the seven "Support*" enums.
 
 -- CreateEnum
@@ -73,6 +73,15 @@ CREATE TABLE "support_messages" (
 );
 
 -- CreateTable
+CREATE TABLE "support_thread_views" (
+    "threadId" UUID NOT NULL,
+    "operatorUserId" UUID NOT NULL,
+    "viewedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "support_thread_views_pkey" PRIMARY KEY ("threadId","operatorUserId")
+);
+
+-- CreateTable
 CREATE TABLE "support_saved_replies" (
     "id" UUID NOT NULL,
     "title" VARCHAR(120) NOT NULL,
@@ -114,6 +123,9 @@ CREATE INDEX "support_threads_userId_lastMessageAt_idx" ON "support_threads"("us
 -- CreateIndex
 CREATE INDEX "support_messages_threadId_createdAt_idx" ON "support_messages"("threadId", "createdAt");
 
+-- CreateIndex
+CREATE INDEX "support_thread_views_operatorUserId_idx" ON "support_thread_views"("operatorUserId");
+
 -- AddForeignKey
 ALTER TABLE "support_threads" ADD CONSTRAINT "support_threads_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -128,4 +140,10 @@ ALTER TABLE "support_messages" ADD CONSTRAINT "support_messages_threadId_fkey" F
 
 -- AddForeignKey
 ALTER TABLE "support_messages" ADD CONSTRAINT "support_messages_authorUserId_fkey" FOREIGN KEY ("authorUserId") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "support_thread_views" ADD CONSTRAINT "support_thread_views_threadId_fkey" FOREIGN KEY ("threadId") REFERENCES "support_threads"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "support_thread_views" ADD CONSTRAINT "support_thread_views_operatorUserId_fkey" FOREIGN KEY ("operatorUserId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 

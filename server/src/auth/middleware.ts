@@ -134,6 +134,8 @@ export type AppEnv = {
     invoiceInbox: InvoiceInboxDoor;
     /** MUT-1297 (app.ts, from INVOICE_COPIES with the inbox): the copies address is offered wherever the inbox is. */
     invoiceCopies: boolean;
+    /** MUT-1240 (app-shell.ts, from SUPPORT_DESK_ENABLED): /v1/me names `support` in features. */
+    supportDesk: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */

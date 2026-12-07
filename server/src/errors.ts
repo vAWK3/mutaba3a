@@ -187,6 +187,8 @@ export const ERROR_CODES = {
   AI_AGREEMENT_REQUIRED: 409,
   /** MUT-1233: the product-news month was already sent; its text can no longer be changed. */
   PRODUCT_NEWS_SENT: 409,
+  /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
+  SUPPORT_OUTCOME_REQUIRED: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
   NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */

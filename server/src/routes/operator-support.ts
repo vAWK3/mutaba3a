@@ -1,0 +1,389 @@
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
+import type { AppEnv } from '../auth/middleware.js';
+import { ApiError } from '../errors.js';
+import type { Logger } from '../logger.js';
+import { ownedProfilesOf } from '../personal-profile.js';
+import type { LedgerStore, UserLocale } from '../repositories/ports.js';
+import { ErrorEnvelopeSchema } from '../schemas.js';
+import type { SupportStatus, SupportThreadRecord } from '../support/records.js';
+import { auditOperatorView, auditSupport, setPriority, setStatus, staffWrites, type SupportEvents } from '../support/service.js';
+import { staffNameOf } from '../support/settings.js';
+import { namesById, operatorContext, operatorMessages, operatorSummary, savedReplyView, settingsView, staffIdsOf, type RequesterInfo } from '../support/views.js';
+import { personPlanOf } from '../usage/plan-of.js';
+import { decodeSupportCursor, encodeSupportCursor } from './support.js';
+import {
+  CreateSupportSavedReplyRequestSchema,
+  OperatorSupportAssignRequestSchema,
+  OperatorSupportMessageRequestSchema,
+  OperatorSupportPriorityRequestSchema,
+  OperatorSupportQueueQuerySchema,
+  OperatorSupportQueueSchema,
+  OperatorSupportStatusRequestSchema,
+  OperatorSupportThreadSchema,
+  SupportNameRequestSchema,
+  SupportNameSchema,
+  SupportSavedReplyIdParamSchema,
+  SupportSavedReplyListSchema,
+  SupportSavedReplySchema,
+  SupportSettingsRequestSchema,
+  SupportSettingsSchema,
+  SupportThreadIdParamSchema,
+} from './support-schemas.js';
+
+/**
+ * MUT-1240 (epic MUT-1238, ADR-470): the operator console's support desk. Behind the /v1 authenticate() and the
+ * operator gate (a non-operator gets 404), on the unguarded base store. Unlike every other operator write, these need no
+ * passkey step-up (D3: OPERATOR_STEP_UP_EXEMPT_PREFIXES in operator-gate.ts): answering a person is not an account
+ * action. An account action started from a thread still goes through its own operator route and its step-up.
+ * They stay on while SUPPORT_DESK_ENABLED is off, so staff can test.
+ *
+ *   GET    /v1/operator/support/threads                  the queue, reply-by first (filter: all|mine|unassigned|p1)
+ *   GET    /v1/operator/support/threads/{id}             a thread: context, messages and notes, the account in brief
+ *   POST   /v1/operator/support/threads/{id}/messages    reply or note
+ *   POST   /v1/operator/support/threads/{id}/assign      owner (an operator) or null
+ *   POST   /v1/operator/support/threads/{id}/status      open | waiting_on_person | closed (closing needs an outcome)
+ *   POST   /v1/operator/support/threads/{id}/priority    P1 | P2 | P3 (recomputes the reply-by)
+ *   GET    /v1/operator/support/saved-replies            the saved replies
+ *   POST   /v1/operator/support/saved-replies            add one
+ *   DELETE /v1/operator/support/saved-replies/{id}       remove one
+ *   GET    /v1/operator/support/settings                 hours, days, holidays, the name on a reply, retention, cost
+ *   PUT    /v1/operator/support/settings                 change them
+ *   GET    /v1/operator/support/name                     the name people see on my replies
+ *   PUT    /v1/operator/support/name                     set it (null = my first name, or full name per settings)
+ *
+ * Reads of a thread that belongs to a profile are audited once an hour per operator (D4); every write is audited.
+ */
+export const OPERATOR_SUPPORT_ROUTES: ReadonlySet<string> = new Set([
+  'GET /v1/operator/support/threads',
+  'GET /v1/operator/support/threads/:id',
+  'POST /v1/operator/support/threads/:id/messages',
+  'POST /v1/operator/support/threads/:id/assign',
+  'POST /v1/operator/support/threads/:id/status',
+  'POST /v1/operator/support/threads/:id/priority',
+  'GET /v1/operator/support/saved-replies',
+  'POST /v1/operator/support/saved-replies',
+  'DELETE /v1/operator/support/saved-replies/:id',
+  'GET /v1/operator/support/settings',
+  'PUT /v1/operator/support/settings',
+  'GET /v1/operator/support/name',
+  'PUT /v1/operator/support/name',
+]);
+
+const SESSION = [{ session: [] }];
+const QUEUE_DEFAULT = 50;
+const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+const jsonBody = <T extends z.ZodTypeAny>(schema: T) => ({ required: true, content: { 'application/json': { schema } } });
+const WRITE_ERRORS = { 401: errorResponse('Not signed in'), 403: errorResponse('CROSS_SITE_REQUEST'), 404: errorResponse('Not an operator, or no such thread'), 422: errorResponse('VALIDATION_FAILED') };
+
+export interface OperatorSupportOptions {
+  store: LedgerStore;
+  logger: Pick<Logger, 'info' | 'warn'>;
+  events: SupportEvents;
+}
+
+const STATUS_FILTER: Readonly<Record<string, readonly SupportStatus[]>> = {
+  active: ['open', 'waiting_on_person'],
+  open: ['open'],
+  waiting_on_person: ['waiting_on_person'],
+  closed: ['closed'],
+};
+
+export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIHono<AppEnv> {
+  const { store, events } = options;
+  const app = new OpenAPIHono<AppEnv>();
+  const operatorId = (c: Context<AppEnv>) => c.get('identity').user.id;
+
+  async function threadOr404(id: string): Promise<SupportThreadRecord> {
+    const thread = await store.support.getThread(id);
+    if (!thread) throw new ApiError('NOT_FOUND', 'Not found');
+    return thread;
+  }
+
+  async function requesters(threads: readonly SupportThreadRecord[]): Promise<Map<string, RequesterInfo>> {
+    const ids = [...new Set(threads.flatMap((t) => (t.userId ? [t.userId] : [])))];
+    const users = await Promise.all(ids.map((id) => store.users.getById(id)));
+    return new Map(users.flatMap((u) => (u ? [[u.id, { email: u.email, name: u.displayName.trim() || null }] as const] : [])));
+  }
+
+  async function detail(c: Context<AppEnv>, thread: SupportThreadRecord) {
+    const now = c.get('now')();
+    const [messages, settings, people] = await Promise.all([store.support.messages(thread.id, { includeNotes: true }), store.support.settings(), requesters([thread])]);
+    const names = namesById(await store.support.staffNames(staffIdsOf(messages, thread.ownerId)), settings);
+    const requester = (thread.userId && people.get(thread.userId)) || { email: null, name: null };
+    return {
+      ...operatorSummary(thread, { now, settings, staffNames: names, requester }),
+      context: operatorContext(thread),
+      account: thread.userId ? await accountSummary(thread.userId, now) : null,
+      messages: operatorMessages(messages, names, requester.name),
+    };
+  }
+
+  /** The requester's account in brief: the plan, when it was made, how many profiles they own. No money, no customers. */
+  async function accountSummary(userId: string, now: Date) {
+    const user = await store.users.getById(userId);
+    if (!user) return null;
+    const [plan, owned] = await Promise.all([personPlanOf(store, userId, now), ownedProfilesOf(store, userId)]);
+    return { plan, createdAt: user.createdAt.toISOString(), profileCount: owned.length };
+  }
+
+  async function audited(c: Context<AppEnv>, thread: SupportThreadRecord, action: string, metadata: Record<string, string | boolean | null> = {}) {
+    await auditSupport(store, thread, { action, actorType: 'USER', actorId: operatorId(c), requestId: c.get('requestId') ?? null, metadata });
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/support/threads',
+      tags: ['Operator'],
+      summary: 'The support queue, earliest reply-by first (MUT-1240)',
+      description: '`filter`: all (default), mine, unassigned, p1. `status`: active (default: open and waiting on the person), open, waiting_on_person, closed. `dueState` only for open threads. Keyset-paginated.',
+      security: SESSION,
+      request: { query: OperatorSupportQueueQuerySchema },
+      responses: {
+        200: { description: 'The queue', content: { 'application/json': { schema: OperatorSupportQueueSchema } } },
+        401: errorResponse('Not signed in'),
+        404: errorResponse('Not an operator'),
+        422: errorResponse('VALIDATION_FAILED'),
+      },
+    }),
+    async (c) => {
+      const { filter = 'all', status = 'active', limit = QUEUE_DEFAULT, cursor } = c.req.valid('query');
+      const after = decodeSupportCursor(cursor);
+      const rows = await store.support.queue({
+        statuses: STATUS_FILTER[status]!,
+        ...(filter === 'mine' ? { ownerId: operatorId(c) } : {}),
+        ...(filter === 'unassigned' ? { unassigned: true } : {}),
+        ...(filter === 'p1' ? { priority: 'P1' as const } : {}),
+        limit: limit + 1,
+        after: after ? { replyBy: after.at, id: after.id } : null,
+      });
+      const page = rows.slice(0, limit);
+      const now = c.get('now')();
+      const [settings, people] = await Promise.all([store.support.settings(), requesters(page)]);
+      const names = namesById(await store.support.staffNames([...new Set(page.flatMap((t) => (t.ownerId ? [t.ownerId] : [])))]), settings);
+      const threads = page.map((t) => operatorSummary(t, { now, settings, staffNames: names, requester: (t.userId && people.get(t.userId)) || { email: null, name: null } }));
+      const last = page.at(-1);
+      return c.json({ threads, nextCursor: rows.length > page.length && last ? encodeSupportCursor(last.replyBy, last.id) : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/support/threads/{id}',
+      tags: ['Operator'],
+      summary: 'A support thread with its context, messages and notes, and the account in brief (MUT-1240)',
+      description: 'Audited (`support.thread.viewed`) at most once an hour per operator and thread, when the thread belongs to a profile or an account.',
+      security: SESSION,
+      request: { params: SupportThreadIdParamSchema },
+      responses: {
+        200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } },
+        401: errorResponse('Not signed in'),
+        404: errorResponse('Not an operator, or no such thread'),
+      },
+    }),
+    async (c) => {
+      const thread = await threadOr404(c.req.valid('param').id);
+      await auditOperatorView(store, thread, operatorId(c), c.get('now')(), c.get('requestId') ?? null);
+      return c.json(await detail(c, thread), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/threads/{id}/messages',
+      tags: ['Operator'],
+      summary: 'Reply to the person, or add a staff note (MUT-1240)',
+      description: 'A reply leaves the thread waiting on the person; the first one sets `firstReplyAt`. A note is staff-only and changes nothing the person sees. No step-up (D3).',
+      security: SESSION,
+      request: { params: SupportThreadIdParamSchema, body: jsonBody(OperatorSupportMessageRequestSchema) },
+      responses: { 201: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS },
+    }),
+    async (c) => {
+      const thread = await threadOr404(c.req.valid('param').id);
+      const { kind, body, draftUsed = false } = c.req.valid('json');
+      const result = await staffWrites(store, events, thread, { kind, body, operatorUserId: operatorId(c), draftUsed, now: c.get('now')() });
+      await audited(c, result.thread, kind === 'reply' ? 'support.reply' : 'support.note', { messageId: result.message.id, draftUsed });
+      return c.json(await detail(c, result.thread), 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/threads/{id}/assign',
+      tags: ['Operator'],
+      summary: 'Give the thread an owner, or none (MUT-1240)',
+      description: 'The owner must be an operator (422 otherwise). No step-up (D3).',
+      security: SESSION,
+      request: { params: SupportThreadIdParamSchema, body: jsonBody(OperatorSupportAssignRequestSchema) },
+      responses: { 200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS },
+    }),
+    async (c) => {
+      const thread = await threadOr404(c.req.valid('param').id);
+      const { ownerId } = c.req.valid('json');
+      if (ownerId !== null && !(await store.users.getById(ownerId))?.operatorAt) throw new ApiError('VALIDATION_FAILED', 'The owner must be an operator', { field: 'ownerId' });
+      const updated = await store.support.updateThread(thread.id, { ownerId }, c.get('now')());
+      if (!updated) throw new ApiError('NOT_FOUND', 'Not found');
+      await audited(c, updated, 'support.assign', { ownerId });
+      return c.json(await detail(c, updated), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/threads/{id}/status',
+      tags: ['Operator'],
+      summary: 'Open, wait on the person, or close (MUT-1240)',
+      description: 'Closing needs an `outcome` (product_fix, guide, answer): 409 SUPPORT_OUTCOME_REQUIRED without one. Opening a thread that was not open starts a new reply-by. No step-up (D3).',
+      security: SESSION,
+      request: { params: SupportThreadIdParamSchema, body: jsonBody(OperatorSupportStatusRequestSchema) },
+      responses: { 200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS, 409: errorResponse('SUPPORT_OUTCOME_REQUIRED') },
+    }),
+    async (c) => {
+      const thread = await threadOr404(c.req.valid('param').id);
+      const { status, outcome } = c.req.valid('json');
+      const updated = await setStatus(store, events, thread, { status, outcome: outcome ?? null, now: c.get('now')() });
+      await audited(c, updated, 'support.status', { status, outcome: updated.outcome });
+      return c.json(await detail(c, updated), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/threads/{id}/priority',
+      tags: ['Operator'],
+      summary: 'Change the priority; the reply-by follows (MUT-1240)',
+      description: 'The reply-by is recomputed from the thread’s opening while it has no reply, else from now. No step-up (D3).',
+      security: SESSION,
+      request: { params: SupportThreadIdParamSchema, body: jsonBody(OperatorSupportPriorityRequestSchema) },
+      responses: { 200: { description: 'The thread', content: { 'application/json': { schema: OperatorSupportThreadSchema } } }, ...WRITE_ERRORS },
+    }),
+    async (c) => {
+      const thread = await threadOr404(c.req.valid('param').id);
+      const { priority } = c.req.valid('json');
+      const updated = await setPriority(store, thread, priority, c.get('now')());
+      if (updated !== thread) await audited(c, updated, 'support.priority', { from: thread.priority, to: priority });
+      return c.json(await detail(c, updated), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/support/saved-replies',
+      tags: ['Operator'],
+      summary: 'The saved replies (MUT-1240)',
+      security: SESSION,
+      responses: { 200: { description: 'The replies', content: { 'application/json': { schema: SupportSavedReplyListSchema } } }, 401: errorResponse('Not signed in'), 404: errorResponse('Not an operator') },
+    }),
+    async (c) => c.json({ replies: (await store.support.savedReplies()).map(savedReplyView) }, 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/saved-replies',
+      tags: ['Operator'],
+      summary: 'Add a saved reply: a title and the text per language (MUT-1240)',
+      security: SESSION,
+      request: { body: jsonBody(CreateSupportSavedReplyRequestSchema) },
+      responses: { 201: { description: 'The reply', content: { 'application/json': { schema: SupportSavedReplySchema } } }, ...WRITE_ERRORS },
+    }),
+    async (c) => {
+      const { title, body } = c.req.valid('json');
+      const clean = Object.fromEntries(Object.entries(body).filter((e): e is [string, string] => (e[1] ?? '').trim().length > 0)) as Partial<Record<UserLocale, string>>;
+      return c.json(savedReplyView(await store.support.createSavedReply({ title, body: clean, at: c.get('now')() })), 201);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/operator/support/saved-replies/{id}',
+      tags: ['Operator'],
+      summary: 'Remove a saved reply (MUT-1240)',
+      security: SESSION,
+      request: { params: SupportSavedReplyIdParamSchema },
+      responses: { 204: { description: 'Removed' }, ...WRITE_ERRORS },
+    }),
+    async (c) => {
+      if (!(await store.support.deleteSavedReply(c.req.valid('param').id))) throw new ApiError('NOT_FOUND', 'Not found');
+      return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/support/settings',
+      tags: ['Operator'],
+      summary: 'The desk’s settings (MUT-1240)',
+      description: 'Defaults until saved: Monday to Friday, 09:00-17:00 Asia/Jerusalem, no holidays, the first name on a reply, 24 months’ retention, ₪60 an hour.',
+      security: SESSION,
+      responses: { 200: { description: 'The settings', content: { 'application/json': { schema: SupportSettingsSchema } } }, 401: errorResponse('Not signed in'), 404: errorResponse('Not an operator') },
+    }),
+    async (c) => c.json(settingsView(await store.support.settings()), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/operator/support/settings',
+      tags: ['Operator'],
+      summary: 'Change the desk’s settings (MUT-1240)',
+      description: 'Applies to threads opened (or reopened, or re-prioritised) from now on; existing reply-by times stay. 422 for no working day, a day that ends before it starts, or an unknown time zone.',
+      security: SESSION,
+      request: { body: jsonBody(SupportSettingsRequestSchema) },
+      responses: { 200: { description: 'The settings', content: { 'application/json': { schema: SupportSettingsSchema } } }, ...WRITE_ERRORS },
+    }),
+    async (c) => {
+      const input = c.req.valid('json');
+      const saved = await store.support.saveSettings({ ...input, workingDays: [...new Set(input.workingDays)].sort(), holidays: [...new Set(input.holidays)].sort() }, c.get('now')());
+      options.logger.info({ requestId: c.get('requestId'), event: 'support_settings_saved', by: `operator:${operatorId(c)}` }, 'support settings saved');
+      return c.json(settingsView(saved), 200);
+    },
+  );
+
+  async function nameView(c: Context<AppEnv>) {
+    const [names, settings] = await Promise.all([store.support.staffNames([operatorId(c)]), store.support.settings()]);
+    const own = names[0] ?? { userId: operatorId(c), supportName: null, displayName: c.get('identity').user.displayName, email: c.get('identity').user.email };
+    return { supportName: own.supportName, shownAs: staffNameOf(own, settings.replyName) };
+  }
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/support/name',
+      tags: ['Operator'],
+      summary: 'The name people see on my support replies (MUT-1240)',
+      security: SESSION,
+      responses: { 200: { description: 'The name', content: { 'application/json': { schema: SupportNameSchema } } }, 401: errorResponse('Not signed in'), 404: errorResponse('Not an operator') },
+    }),
+    async (c) => c.json(await nameView(c), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/operator/support/name',
+      tags: ['Operator'],
+      summary: 'Set the name people see on my support replies (MUT-1240)',
+      description: 'null or empty = the name from my account (first name, or full name per the desk’s settings).',
+      security: SESSION,
+      request: { body: jsonBody(SupportNameRequestSchema) },
+      responses: { 200: { description: 'The name', content: { 'application/json': { schema: SupportNameSchema } } }, ...WRITE_ERRORS },
+    }),
+    async (c) => {
+      const { supportName } = c.req.valid('json');
+      await store.support.setSupportName(operatorId(c), supportName?.trim() ? supportName.trim() : null);
+      return c.json(await nameView(c), 200);
+    },
+  );
+
+  return app;
+}

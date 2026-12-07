@@ -409,6 +409,11 @@ const envSchema = z.object({
    * switch), a set-up carrying `trial` is refused (422 TRIALS_OFF) and the desk offers none: today's product exactly.
    */
   ACCOUNTANT_TRIALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1240 (epic MUT-1238, ADR-470): the support desk's person-facing routes (/v1/support/*) and `support` in /v1/me
+   * features. Off (the default), those routes answer 404; the operator console's desk stays on so staff can test.
+   */
+  SUPPORT_DESK_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1352: the pilot window's end, read as 00:00 Asia/Jerusalem. Before it a trial is Business 1–60 days; from it a chosen plan, 1–30. */
   ACCOUNTANT_TRIAL_PILOT_ENDS_AT: z
     .string()

@@ -355,6 +355,8 @@ const app = createApp({
   // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
   moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
+  // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
+  supportDesk: config.SUPPORT_DESK_ENABLED,
   // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,

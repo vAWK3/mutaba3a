@@ -625,6 +625,7 @@ model User {
   supportThreads          SupportThread[]       @relation("SupportThreadRequester")
   supportThreadsOwned     SupportThread[]       @relation("SupportThreadOwner")
   supportMessages         SupportMessage[]      @relation("SupportMessageAuthor")
+  supportThreadViews      SupportThreadView[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -4658,6 +4659,7 @@ model SupportThread {
   organization Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   owner        User?            @relation("SupportThreadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   messages     SupportMessage[]
+  views        SupportThreadView[]
 
   @@index([status, replyBy])
   @@index([ownerId, status])
@@ -4681,6 +4683,21 @@ model SupportMessage {
 
   @@index([threadId, createdAt])
   @@map("support_messages")
+}
+
+/// MUT-1240 (plan D4): when an operator last had an audited read of a thread, so the audit gets at most one
+/// `support.thread.viewed` per operator, thread and hour (one conditional upsert claims the hour).
+model SupportThreadView {
+  threadId       String   @db.Uuid
+  operatorUserId String   @db.Uuid
+  viewedAt       DateTime
+
+  thread   SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  operator User          @relation(fields: [operatorUserId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, operatorUserId])
+  @@index([operatorUserId])
+  @@map("support_thread_views")
 }
 
 /// MUT-1240: the operators' saved replies, a body per locale ({ar, en, he}).

@@ -36,6 +36,8 @@ export interface ApiShellDependencies {
   invoiceInbox?: InvoiceInboxDoor;
   /** MUT-1297 (INVOICE_COPIES): the copies address beside the inbox. Absent = off. */
   invoiceCopies?: boolean;
+  /** MUT-1240 (SUPPORT_DESK_ENABLED): whether /v1/me names `support` in features. Absent = off (the portal's local mode). */
+  supportDesk?: boolean;
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap. Absent = off, no cap. */
   accountantPlan?: AccountantPlanConfig;
   /** MUT-710 (D10, TWO_FACTOR_ISSUING_GATE_ENABLED): whether issuing needs two-step sign-in. Absent = off. */
@@ -106,6 +108,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('moments', deps.moments ?? false);
     c.set('invoiceInbox', deps.invoiceInbox ?? 'off');
     c.set('invoiceCopies', deps.invoiceCopies ?? false);
+    c.set('supportDesk', deps.supportDesk ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it
     // leaves a trace even where the reporter is a no-op (local mode, tests).

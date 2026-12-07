@@ -197,6 +197,7 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'support_threads.userId': 'delete',
   'support_threads.ownerId': 'anonymize',
   'support_messages.authorUserId': 'anonymize',
+  'support_thread_views.operatorUserId': 'delete',
   // MUT-1224 (ADR-441): the person's moments ledger (also ON DELETE CASCADE).
   'moment_events.userId': 'delete',
   // MUT-1002: the daily check-in send log.
