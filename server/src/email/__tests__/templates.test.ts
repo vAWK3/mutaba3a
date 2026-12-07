@@ -641,7 +641,7 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
 
   it('shows each profile’s month per currency, never summed or converted, with its overview link', () => {
     expect(en.text).toContain('Sader Studio');
-    expect(en.text).toContain('Came in during November: ₪12,400 · $900');
+    expect(en.text).toContain('Received in November: ₪12,400 · $900');
     expect(en.text).toContain('Still owed: ₪3,200 · $450.50');
     expect(en.text).toContain('Overdue: ₪1,100 · $200 (3 entries)');
     expect(en.text).toContain('Open Sader Studio: https://portal.example.test/p/0b7d4f2e-6a1c-4c8e-9f3a-2d5b7e9c1a40');
@@ -660,7 +660,7 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
 
   it('names what is empty rather than leaving a row blank', () => {
     const empty = renderMail('monthly-summary', 'en', { ...vars, profiles: [{ ...vars.profiles[0]!, cameIn: [], overdue: [], overdueCount: 0 }] }, FRAME);
-    expect(empty.text).toContain('Came in during November: Nothing recorded');
+    expect(empty.text).toContain('Received in November: Nothing recorded');
     expect(empty.text).toContain('Overdue: Nothing overdue');
     const arEmpty = renderMail('monthly-summary', 'ar', { ...vars, profiles: [{ ...vars.profiles[0]!, owed: [], overdue: [], overdueCount: 0 }] }, FRAME);
     expect(arEmpty.text).toContain('المتأخر: لا شيء متأخر');

@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — The business-seat words, the rest: landing, monthly mail, portal leftovers (MUT-1204, epic MUT-1201, ADR-426) — TESTED (root `src/hosted` + `src/pages/landing` 5,155 pass, server email 1,587 pass, typecheck, eslint on touched files); QA flows NOT re-recorded
+**Why:** MUT-1202 left money-arriving words that still said paid/payment. Words are Basel's approved Review Desk copy (2026-12-07, `epic-ops/state/review/mut-1201-vocabulary-copy.md` §1–§3), used as written.
+- **Landing (en, ar):** meta description, hero line and Starter line, clients chapter, "Received? Two taps.", Malafat section, sample row "Final milestone". Privacy policy and terms untouched.
+- **Monthly summary mail:** en "Received in {month}" (ar, he already said المستلَم, התקבל).
+- **Portal (en, ar, he):** `status.project.PAID_IN_FULL` and `status.item/project.PARTIALLY_PAID` (Settled, Partly received), `client.documentsTab.settlement.PAID`, `issue.paymentRequest.status.PAID`, `redate.payments`, `carryOver.receive.counts.payments` (Money in), `carryOver.changed.paid-before-entry-moved`, `booksCheck.cause.R5x` (By recorded exchange).
+- **Tests:** eight keys added to `src/hosted/i18n/__tests__/vocabulary.test.ts`; new `src/pages/landing/__tests__/vocabulary.test.ts` (landing.json en/ar fails on the retired words outside an allow-list); mail and portal tests and the QA specs that quote the old words follow.
+- **Left on purpose:** `landing.phone.body` ("what they've paid") and the payment-request `UNPAID`/`PARTLY_PAID` labels have no approved wording yet; the guard allow-lists the first.
+- Files: `src/lib/i18n/translations/{en,ar}/landing.json`, `src/hosted/i18n/{en,ar,he}.json`, `server/src/email/templates/copy.ts`, the tests above, `qa/specs/portal/{books-check,client-statement,income,invoicing,ledger,local-mode,shell}.spec.ts`, `qa/features/portal/{income,local-mode}.yaml`.
+
 ## 2026-12-07 — The end of an accountant's after-pilot trial: mail and push (MUT-1355, epic MUT-1351, ADR-469), server
 **Why:** an after-pilot trial drops to Starter at its end; the person hears it three days before and the day after, with Subscribe. Pilot trials keep the MUT-1101 series.
 - **Job:** `POST /jobs/v1/billing/accountant-trial-mail` (job token, 404 while `ACCOUNTANT_TRIALS` is off), `server/src/billing/accountant-trial-mail.ts`: windows 3–1 days before the last day (`accountant-trial-ending`) and 1–3 days after (`accountant-trial-ended`), Asia/Jerusalem days; each stage once per grant (send log `atrial:<grantId>:<stage>`), a push (`accountant_trial`, vars.days) only after a mail sent in that run; skips payers and people another live grant covers. Store `billing.accountantTrialCandidates` on both stores.

@@ -196,7 +196,7 @@ describe('Receivables', () => {
     expect(first.getByText('Oct 1, 2026')).toBeInTheDocument();
     expect(first.getAllByText('₪1,170.00')).toHaveLength(2);
     expect(first.getByText('Overdue')).toBeInTheDocument();
-    expect(within(rowsOf(table)[1]).getByText('Partly paid')).toBeInTheDocument();
+    expect(within(rowsOf(table)[1]).getByText('Partly received')).toBeInTheDocument();
   });
 
   it('explains the read-only reason and offers no edit affordance', async () => {
@@ -433,7 +433,7 @@ describe('Income writes on a personal profile (MUT-133)', () => {
     await user.type(amount, '500');
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(within(rowsOf(screen.getByRole('table', { name: 'Owed' }))[0]).getByText('Partly paid')).toBeInTheDocument());
+    await waitFor(() => expect(within(rowsOf(screen.getByRole('table', { name: 'Owed' }))[0]).getByText('Partly received')).toBeInTheDocument());
     await waitFor(() => expect(document.activeElement).toHaveAccessibleName('Record payment for Al-Quds Bakery, remaining: ₪670.00'));
   });
 

@@ -125,11 +125,11 @@ describe('the report (AC2)', () => {
 
   it('a click on an exact row shows both sides, the chip, the cause and the fix', async () => {
     const { user } = portal(CHECK);
-    await user.click(await screen.findByRole('button', { name: /AWS.*Exact.*By recorded conversion/ }));
+    await user.click(await screen.findByRole('button', { name: /AWS.*Exact.*By recorded exchange/ }));
     const pane = screen.getByRole('complementary');
     expect(within(pane).getByText('Receipt')).toBeInTheDocument();
     expect(within(pane).getByText('Expense')).toBeInTheDocument();
-    expect(within(pane).getByText('By recorded conversion')).toBeInTheDocument();
+    expect(within(pane).getByText('By recorded exchange')).toBeInTheDocument();
     expect(within(pane).getByRole('button', { name: 'File onto expense' })).toBeEnabled();
     expect(within(pane).getByRole('button', { name: 'Not a match' })).toBeEnabled();
   });

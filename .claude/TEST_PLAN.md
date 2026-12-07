@@ -5973,3 +5973,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Operator (MUT-1354) | `src/hosted/pages/operator/__tests__/OperatorAccountPage.test.tsx` | the switch's words |
 | Release-QA (portal) | `qa/specs/portal/accountant-desk.spec.ts` | `trial-give`, `trial-change` |
 
+
+## MUT-1204 (2026-12-07): business-seat vocabulary, landing and leftovers
+- `src/pages/landing/__tests__/vocabulary.test.ts`: landing.json (en, ar) has no paid/payment/دفع words outside an allow-list; pins the chapter title and sample row.
+- `src/hosted/i18n/__tests__/vocabulary.test.ts`: nine more portal keys pinned in en, ar, he.
+- Mail: `Received in {month}` in the server email and monthly-summary tests.

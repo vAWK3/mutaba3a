@@ -220,7 +220,7 @@ test('Signed out, on this device, the same download works and nothing is sent to
     await pay.getByLabel('Amount (ILS)').fill('400');
     await pay.getByRole('button', { name: 'Record payment' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(row).toContainText('Partly paid');
+    await expect(row).toContainText('Partly received');
   });
 
   await step('Open the client and press Statement: signed out, only the spreadsheet', async () => {

@@ -68,7 +68,7 @@ describe('R5: Is it this expense?', () => {
     const card = await screen.findByTestId('review-match');
     expect(within(card).getByRole('heading', { name: 'Is it this expense?' })).toBeInTheDocument();
     expect(within(card).getByText('Exact')).toBeInTheDocument();
-    expect(within(card).getByText('By recorded conversion')).toBeInTheDocument();
+    expect(within(card).getByText('By recorded exchange')).toBeInTheDocument();
     expect(within(card).getByText('AWS')).toBeInTheDocument();
     // asking first: the form is not on the screen
     expect(screen.queryByLabelText(/Amount/)).toBeNull();
