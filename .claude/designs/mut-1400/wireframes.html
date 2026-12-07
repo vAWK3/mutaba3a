@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1400 Wireframes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Sans+Hebrew:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#FCF6ED;--surface:#FFFCF7;--surface-2:#F4F2FB;--line:#E6E2ED;--text:#392F4B;--muted:#564E68;--placeholder:#8C849C;
+  --accent:#795DBA;--accent-solid:#5E439E;--accent-text:#5E439E;--on-accent:#FDF8F0;--focus:#866EC5;
+  --lav:#E0D7FF;--lav-ink:#4D387E;--mint:#BAEBD4;--mint-ink:#00513E;--butter:#F6E8B3;--butter-ink:#67450A;--rose:#FFCED5;--rose-ink:#742B35;
+  --overlay:rgba(34,27,45,.32);--shadow:0 12px 40px rgba(57,47,75,.16);
+  --font:"IBM Plex Sans Arabic","Noto Sans Hebrew",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8F879E;
+    --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#2B1F3F;--focus:#B39EF2;
+    --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+    --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#221B2D;--surface:#2E273C;--surface-2:#3B334C;--line:#4B435A;--text:#F4EEE4;--muted:#BAB3C8;--placeholder:#8F879E;
+  --accent:#BCA9F7;--accent-solid:#C8B7FF;--accent-text:#C8B7FF;--on-accent:#2B1F3F;--focus:#B39EF2;
+  --lav:#453A64;--lav-ink:#DBCEFF;--mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+  --overlay:rgba(0,0,0,.5);--shadow:0 12px 40px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 var(--font);overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+.bar{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.bar h1{font-size:18px;margin:0 12px 0 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:6px 14px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);font-weight:700}
+.seg-label{font-size:13px;color:var(--muted);margin-inline-end:4px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 20px;margin:16px 0}
+.thesis h2{margin:0 0 6px;font-size:20px}
+.thesis dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:8px 0 0;font-size:14px}
+.thesis dt{color:var(--muted)}
+.thesis dd{margin:0}
+.rec{display:inline-block;background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;margin-inline-start:8px}
+h2.sec{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:28px 0 10px}
+.scroller{overflow-x:auto;padding-bottom:8px}
+.frame{border:1px solid var(--line);border-radius:14px;background:var(--bg);position:relative;overflow:hidden}
+.desk-frame{width:1280px;height:800px}
+.ipad-frame{width:1180px;height:820px;border-radius:28px;border:10px solid #1d1726}
+.phones{display:flex;gap:24px;flex-wrap:nowrap}
+.phone-col{flex:0 0 auto}
+.phone-col h3{font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:500}
+.phone-frame{width:390px;height:844px;border-radius:44px;border:10px solid #1d1726}
+.ph-notch{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:700}
+.ph-body{position:absolute;inset:44px 0 0 0;overflow:auto;padding:0 16px 96px}
+.ph-sheet{position:absolute;inset:60px 0 0 0;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:5}
+.ph-sheet-body{flex:1;overflow:auto;padding:12px 16px 16px}
+.ph-sheet-foot{border-top:1px solid var(--line);padding:12px 16px 28px;display:flex;gap:8px;background:var(--bg)}
+.ph-sheet-foot .btn{flex:1}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:8px auto}
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:4}
+/* portal chrome */
+.chrome{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 20px}
+.chip-prof{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#E89960;display:inline-block}
+.pill{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.pill span{padding:8px 14px;border-radius:999px;font-size:14px}
+.pill span.on{background:var(--lav);color:var(--lav-ink)}
+.you{width:44px;height:44px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:700;border:1px solid var(--line)}
+.main{padding:8px 32px;height:calc(100% - 68px);overflow:auto;position:relative}
+.ptitle{font-size:28px;font-weight:700;margin:6px 0 12px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px;min-width:320px}
+.search input{border:0;background:transparent;outline:none;flex:1;min-height:42px}
+.search input::placeholder{color:var(--placeholder)}
+.search.big{min-height:52px;font-size:18px;border-radius:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.fchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font-size:14px}
+.fchip[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:700}
+table.t{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+.t th{font-size:13px;color:var(--muted);font-weight:500;text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.t td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.t tr:last-child td{border-bottom:0}
+.t tr.click{cursor:pointer}
+.t tr.click:hover td,.t tr.sel td{background:var(--surface-2)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+bdi.num,.f .v bdi[dir="ltr"]{white-space:nowrap}
+.no{font-family:var(--mono);font-weight:500;background:var(--surface-2);border-radius:8px;padding:2px 8px;display:inline-block;min-width:44px;text-align:center}
+.no.empty{color:var(--muted)}
+.sub{font-size:13px;color:var(--muted)}
+.matched{display:inline-flex;gap:4px;align-items:center;font-size:12px;background:var(--lav);color:var(--lav-ink);border-radius:999px;padding:1px 8px;margin-top:2px}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:500;white-space:nowrap}
+.b-ok{background:var(--mint);color:var(--mint-ink)}
+.b-warn{background:var(--butter);color:var(--butter-ink)}
+.b-none{background:var(--surface-2);color:var(--muted)}
+.b-err{background:var(--rose);color:var(--rose-ink)}
+.b-info{background:var(--lav);color:var(--lav-ink)}
+.btn{border:1px solid transparent;border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn-p{background:var(--accent-solid);color:var(--on-accent)}
+.btn-s{background:var(--surface);border-color:var(--line)}
+.btn-g{background:transparent;color:var(--accent-text)}
+.btn-sm{min-height:36px;padding:0 10px;font-size:14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--accent-text);cursor:pointer;padding:0 4px;min-height:32px;font-size:14px}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:10;animation:din .22s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes din{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}
+[dir="rtl"] .drawer{animation-name:dinr}
+@keyframes dinr{from{transform:translateX(-30px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.drawer{animation:none}.btn{transition:none}}
+.d-head{display:flex;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.d-head h3{margin:0;font-size:17px;flex:1}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:transparent;cursor:pointer;font-size:20px;color:var(--muted)}
+.d-body{flex:1;overflow:auto;padding:16px 20px}
+.d-foot{border-top:1px solid var(--line);background:var(--bg);padding:12px 20px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.card-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.card-name{font-size:20px;font-weight:700;line-height:1.3}
+.big-no{font-family:var(--mono);font-size:22px;font-weight:500;background:var(--surface-2);border-radius:12px;padding:6px 12px;min-width:72px;text-align:center}
+.grp{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:12px 0;overflow:hidden}
+.grp h4{margin:0;padding:8px 14px;font-size:13px;color:var(--muted);font-weight:500;background:var(--surface-2);display:flex;align-items:center;gap:6px}
+.f{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);min-height:48px}
+.f:first-of-type{border-top:0}
+.f .k{flex:0 0 42%;font-size:14px;color:var(--muted)}
+.f .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.f input,.f select,.f textarea{width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:6px 10px}
+.f.changed .k::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--butter-ink);margin-inline-start:6px;vertical-align:middle}
+.was{font-size:12px;color:var(--muted);text-decoration:line-through}
+.copy{border:0;background:transparent;color:var(--accent-text);cursor:pointer;min-height:36px;min-width:44px;font-size:13px}
+.stamp{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mint-ink);background:var(--mint);border-radius:10px;padding:6px 10px;margin:8px 0}
+.note{width:100%;min-height:72px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:8px 10px;resize:vertical}
+.ph{display:flex;align-items:center;justify-content:center;text-align:center;border:1.5px dashed var(--accent);color:var(--accent-text);border-radius:12px;font-size:12px;padding:8px;background:color-mix(in srgb,var(--lav) 40%,transparent)}
+.banner{border-radius:12px;padding:10px 14px;margin:8px 0;font-size:14px;display:flex;gap:8px;align-items:center}
+.banner.err{background:var(--rose);color:var(--rose-ink)}
+.banner.info{background:var(--lav);color:var(--lav-ink)}
+.banner.warn{background:var(--butter);color:var(--butter-ink)}
+.toast{position:absolute;bottom:20px;inset-inline-start:20px;background:var(--text);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:30;font-size:14px;box-shadow:var(--shadow)}
+.toast .link{color:var(--lav)}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);min-height:48px;cursor:pointer;background:var(--surface)}
+.opt:first-child{border-top:0}
+.opt .r{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:0 0 auto}
+.opt[aria-checked="true"] .r{border:6px solid var(--accent-solid)}
+.opt[aria-checked="true"]{background:var(--surface-2)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:12px;min-height:96px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:start}
+.tile[aria-pressed="true"]{border:2px solid var(--accent-solid);background:var(--surface-2)}
+.tile .ph{min-height:40px;font-size:10px;padding:4px}
+.segc{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:3px}
+.segc button{flex:1;border:0;background:transparent;border-radius:10px;min-height:40px;cursor:pointer}
+.segc button[aria-pressed="true"]{background:var(--surface);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.lbl{font-size:14px;color:var(--muted);margin:14px 0 6px;display:block}
+.inp{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:8px 12px}
+.ferr{color:var(--rose-ink);font-size:13px;margin-top:4px}
+.panes{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;height:100%}
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.pane-cap{font-size:12px;color:var(--muted);padding:8px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+.pane-body{flex:1;overflow:auto;padding:14px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 32px;margin-top:-4px}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;border-bottom:3px solid transparent;min-height:44px}
+.tabs button[aria-selected="true"]{border-color:var(--accent);color:var(--accent-text);font-weight:700}
+.ft{font-size:12px;color:var(--muted)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);min-height:56px;cursor:pointer}
+.li:first-child{border-top:0}
+.li.sel{background:var(--surface-2)}
+.li-main{flex:1;min-width:0}
+.li-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.queue{background:var(--butter);color:var(--butter-ink);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin:12px 0}
+.queue strong{flex:1}
+.queue .btn{background:var(--butter-ink);color:var(--butter)}
+.progress{height:4px;background:var(--surface-2);border-radius:2px;overflow:hidden;margin:6px 0 12px}
+.progress i{display:block;height:100%;background:var(--accent)}
+.split{display:grid;grid-template-columns:400px 1fr;gap:20px;height:calc(100% - 70px)}
+.split>div{overflow:auto}
+.detail{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 20px;position:relative}
+.doc{display:grid;grid-template-columns:1fr 340px;gap:20px}
+.pdf{background:#fff;color:#222;border-radius:8px;border:1px solid var(--line);min-height:420px;padding:20px;font-size:12px}
+.pdf .ln{height:8px;background:#e8e6ee;border-radius:4px;margin:8px 0}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:14px;margin:12px 0}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+.menu{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:260px;z-index:20;overflow:hidden}
+.menu button{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;padding:12px 14px;min-height:48px;cursor:pointer;text-align:start;border-top:1px solid var(--line)}
+.menu button:first-child{border-top:0}
+.menu button[disabled]{color:var(--muted);cursor:not-allowed}
+.sw{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;border:0;cursor:pointer;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+.sw[aria-checked="true"]{background:var(--accent-solid)}
+.sw[aria-checked="true"]::after{inset-inline-start:21px}
+.exp td{background:var(--surface-2)}
+.expgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 24px}
+.kv{display:flex;flex-direction:column;padding:6px 0}
+.kv .k{font-size:12px;color:var(--muted)}
+.cellbtn{border:1px dashed transparent;background:none;cursor:pointer;border-radius:8px;padding:2px 6px;min-height:32px}
+.cellbtn:hover{border-color:var(--line)}
+.cellsel{min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);padding:2px 6px;font-size:14px}
+.cellin{width:70px;min-height:32px;border:1px solid var(--accent);border-radius:8px;background:var(--surface-2);padding:2px 6px;font-family:var(--mono)}
+.ipad-body{display:grid;grid-template-columns:1fr 340px;height:100%}
+.ipad-body.noinsp{grid-template-columns:1fr}
+.ipad-main{overflow:auto;padding:16px 20px}
+.ipad-insp{border-inline-start:1px solid var(--line);background:var(--surface);overflow:auto;padding:14px 16px;position:relative}
+.offbar{background:var(--butter);color:var(--butter-ink);font-size:13px;text-align:center;padding:4px}
+.mt0{margin-top:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.icon-i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--surface-2);color:var(--muted);font-size:11px;cursor:help}
+.lock{font-size:12px}
+.note-pane{font-size:13px;color:var(--muted);margin-top:16px}
+@media (max-width:700px){.bar h1{width:100%}}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="wrap" id="app"></div>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- storage (sandbox-safe) ---------- */
+  function sget(k, d) { try { var v = window.localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function sset(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* sandboxed */ } }
+
+  /* ---------- copy deck ---------- */
+  var T = {
+    ar: {
+      desk: 'دفاتر العملاء', search: 'اسم، رقم، هوية أو هاتف', all: 'الكل', toConfirm: 'للتأكيد', noType: 'بلا نوع', confirmed: 'مؤكَّد',
+      colNo: 'رقم', colClient: 'العميل', colType: 'النوع', colReg: 'الهوية / الشركة', colWh: 'ملف الخصومات', colConf: 'التأكيد', colPhone: 'الهاتف', colLast: 'آخر تقديم',
+      clientNo: 'رقم العميل', legalName: 'الاسم القانوني', tradeName: 'الاسم التجاري', businessType: 'نوع المصلحة', track: 'مسار ضريبة الدخل',
+      companyNo: 'رقم الشركة (ח.פ.)', idNo: 'رقم الهوية', wh: 'ملف الخصومات', vatFile: 'ملف ضريبة القيمة المضافة', diffVat: 'ملف ضريبة مختلف',
+      owner: 'المالك', phone: 'الهاتف', email: 'البريد الإلكتروني', address: 'العنوان', notes: 'ملاحظاتك', onlyYou: 'لك وحدك',
+      reg: 'التسجيل', contact: 'التواصل', copy: 'نسخ', copied: 'نُسخ', edit: 'تعديل', cancel: 'إلغاء', save: 'حفظ', confirm: 'تأكيد', close: 'إغلاق',
+      confirmedBy: 'أكّدته {name} · {date}', changedByClient: 'غيّره العميل', was: 'كان: {v}', undo: 'تراجع', confirmedToast: 'تمّ التأكيد',
+      LICENSED: 'مشتغل مرخّص', EXEMPT: 'مشتغل معفى', COMPANY: 'شركة', PARTNERSHIP: 'شراكة', NONPROFIT: 'جمعية',
+      REGULAR: 'عادي', SMALL: 'صاحب مصلحة صغيرة', noResult: 'لا دفتر يطابق «{q}».', lookingUp: 'نبحث برقم الهوية…',
+      emptyDesk: 'لا عملاء بعد', unreachable: 'تعذّر الوصول.', retry: 'أعد المحاولة', offline: 'غير متصل', waiting: 'بانتظار الاتصال',
+      taken: 'الرقم {n} مستخدم', invalid: 'رقم غير صحيح', confirmFailed: 'لم يُحفَظ التأكيد.',
+      start: 'ابدأ', ofN: '{i} من {n}', confirmNext: 'تأكيد والتالي', skip: 'تخطٍّ', allDone: 'كل العملاء مؤكَّدون', correct: 'تصحيح', setType: 'حدّد النوع',
+      newProfile: 'ملف جديد', name: 'الاسم', personal: 'شخصي', business: 'أعمال', registeredAs: 'بماذا أنت مسجَّل؟', later: 'لاحقًا', create: 'إنشاء',
+      whatIs: 'ما هذا الملف؟', notSure: 'أعمال، لست متأكدًا', accountantFills: 'محاسبي يعبّئه', continue: 'متابعة',
+      bizDetails: 'تفاصيل المصلحة', setupDone: 'تمّ إنشاء {name}', bcFinding: 'نوع المصلحة غير محدد', set: 'حدّد',
+      updatedByAcc: 'عدّل محاسبك تفاصيل المصلحة', byAccountant: 'عدّلته {name}', home: 'الرئيسية',
+      details: 'التفاصيل', idOrCompany: 'رقم الهوية أو الشركة', sendEmail: 'أرسل بالبريد', sms: 'رسالة نصية', soon: 'قريبًا', download: 'تحميل', share: 'مشاركة', send: 'أرسل', sendMenu: 'إرسال',
+      consent: 'وافق على استلام المستندات بالبريد', sentTo: 'أُرسلت إلى {email} · {time}', sent: 'أُرسلت', notSent: 'لم تُرسَل. حاول مجددًا.', to: 'إلى',
+      doc: 'فاتورة ضريبية/إيصال 1042', customer: 'الزبون', date: 'التاريخ', total: 'المجموع', issueSend: 'أصدِر وأرسِل', issue: 'أصدِر', emailTo: 'بالبريد إلى {email}', issued: 'صدر {doc}',
+      documents: 'المستندات', profiles: 'الملفات', clients: 'العملاء', income: 'الدخل', spent: 'المصاريف', status: 'الحالة', filedAgo: 'قبل {n} أيام', accountantOffice: 'مكتب سهى خطيب',
+      noEmailYet: 'لا بريد بعد'
+    },
+    en: {
+      desk: 'Client books', search: 'Name, number, ID or phone', all: 'All', toConfirm: 'To confirm', noType: 'No type', confirmed: 'Confirmed',
+      colNo: 'No.', colClient: 'Client', colType: 'Type', colReg: 'ID / Company', colWh: 'Withholding', colConf: 'Confirmation', colPhone: 'Phone', colLast: 'Last filed',
+      clientNo: 'Client no.', legalName: 'Legal name', tradeName: 'Trade name', businessType: 'Business type', track: 'Income tax track',
+      companyNo: 'Company number (ח.פ.)', idNo: 'ID number', wh: 'Withholding file', vatFile: 'VAT file', diffVat: 'Different VAT file',
+      owner: 'Owner', phone: 'Phone', email: 'Email', address: 'Address', notes: 'Your notes', onlyYou: 'Only you',
+      reg: 'Registration', contact: 'Contact', copy: 'Copy', copied: 'Copied', edit: 'Edit', cancel: 'Cancel', save: 'Save', confirm: 'Confirm', close: 'Close',
+      confirmedBy: 'Confirmed by {name} · {date}', changedByClient: 'Changed by client', was: 'Was: {v}', undo: 'Undo', confirmedToast: 'Confirmed',
+      LICENSED: 'Licensed dealer', EXEMPT: 'Exempt dealer', COMPANY: 'Company', PARTNERSHIP: 'Partnership', NONPROFIT: 'Nonprofit',
+      REGULAR: 'Regular', SMALL: 'Small business', noResult: 'No client book matches “{q}”.', lookingUp: 'Looking up ID…',
+      emptyDesk: 'No clients yet', unreachable: 'Couldn’t reach MTB3A.', retry: 'Retry', offline: 'Offline', waiting: 'Waiting for connection',
+      taken: '{n} is taken', invalid: 'Not a valid number', confirmFailed: 'Not confirmed.',
+      start: 'Start', ofN: '{i} of {n}', confirmNext: 'Confirm & next', skip: 'Skip', allDone: 'All clients confirmed', correct: 'Correct', setType: 'Set type',
+      newProfile: 'New profile', name: 'Name', personal: 'Personal', business: 'Business', registeredAs: 'What are you registered as?', later: 'Later', create: 'Create',
+      whatIs: 'What is this profile?', notSure: 'Business, not sure', accountantFills: 'My accountant fills it', continue: 'Continue',
+      bizDetails: 'Business details', setupDone: '{name} created', bcFinding: 'Business type not set', set: 'Set',
+      updatedByAcc: 'Your accountant updated your business details', byAccountant: 'Changed by {name}', home: 'Home',
+      details: 'Details', idOrCompany: 'ID or company number', sendEmail: 'Send by email', sms: 'Text message', soon: 'Soon', download: 'Download', share: 'Share', send: 'Send', sendMenu: 'Send',
+      consent: 'Agreed to get documents by email', sentTo: 'Sent to {email} · {time}', sent: 'Sent', notSent: 'Not sent. Try again.', to: 'To',
+      doc: 'Tax invoice/receipt 1042', customer: 'Customer', date: 'Date', total: 'Total', issueSend: 'Issue and send', issue: 'Issue', emailTo: 'Email to {email}', issued: '{doc} issued',
+      documents: 'Documents', profiles: 'Profiles', clients: 'Clients', income: 'Income', spent: 'Spent', status: 'Status', filedAgo: '{n} days ago', accountantOffice: 'Suha Khatib office',
+      noEmailYet: 'No email yet'
+    },
+    he: {
+      desk: 'כרטסות לקוחות', search: 'שם, מספר, ת.ז. או טלפון', all: 'הכול', toConfirm: 'לאישור', noType: 'ללא סוג', confirmed: 'מאושר',
+      colNo: 'מס׳', colClient: 'לקוח', colType: 'סוג', colReg: 'ת.ז. / ח.פ.', colWh: 'תיק ניכויים', colConf: 'אישור', colPhone: 'טלפון', colLast: 'תיוק אחרון',
+      clientNo: 'מס׳ לקוח', legalName: 'שם משפטי', tradeName: 'שם מסחרי', businessType: 'סוג העסק', track: 'מסלול מס הכנסה',
+      companyNo: 'ח.פ.', idNo: 'מספר זהות', wh: 'תיק ניכויים', vatFile: 'תיק מע״מ', diffVat: 'תיק מע״מ שונה',
+      owner: 'בעלים', phone: 'טלפון', email: 'דוא״ל', address: 'כתובת', notes: 'ההערות שלך', onlyYou: 'רק לך',
+      reg: 'רישום', contact: 'קשר', copy: 'העתקה', copied: 'הועתק', edit: 'עריכה', cancel: 'ביטול', save: 'שמירה', confirm: 'אישור', close: 'סגירה',
+      confirmedBy: 'אושר ע״י {name} · {date}', changedByClient: 'שונה ע״י הלקוח', was: 'היה: {v}', undo: 'ביטול', confirmedToast: 'אושר',
+      LICENSED: 'עוסק מורשה', EXEMPT: 'עוסק פטור', COMPANY: 'חברה', PARTNERSHIP: 'שותפות', NONPROFIT: 'עמותה',
+      REGULAR: 'רגיל', SMALL: 'בעל עסק זעיר', noResult: 'אין כרטסת שמתאימה ל-“{q}”.', lookingUp: 'מחפש ת.ז.…',
+      emptyDesk: 'אין לקוחות עדיין', unreachable: 'אין גישה ל-MTB3A.', retry: 'ניסיון חוזר', offline: 'אין חיבור', waiting: 'ממתין לחיבור',
+      taken: 'המספר {n} תפוס', invalid: 'מספר לא תקין', confirmFailed: 'האישור לא נשמר.',
+      start: 'התחלה', ofN: '{i} מתוך {n}', confirmNext: 'אישור והבא', skip: 'דילוג', allDone: 'כל הלקוחות מאושרים', correct: 'תיקון', setType: 'הגדרת סוג',
+      newProfile: 'פרופיל חדש', name: 'שם', personal: 'אישי', business: 'עסקי', registeredAs: 'איך העסק רשום?', later: 'אחר כך', create: 'יצירה',
+      whatIs: 'מה הפרופיל הזה?', notSure: 'עסקי, לא בטוח', accountantFills: 'רואה החשבון ימלא', continue: 'המשך',
+      bizDetails: 'פרטי העסק', setupDone: '{name} נוצר', bcFinding: 'סוג העסק לא הוגדר', set: 'הגדרה',
+      updatedByAcc: 'רואה החשבון עדכן את פרטי העסק', byAccountant: 'שונה ע״י {name}', home: 'בית',
+      details: 'פרטים', idOrCompany: 'ת.ז. או ח.פ.', sendEmail: 'שליחה במייל', sms: 'SMS', soon: 'בקרוב', download: 'הורדה', share: 'שיתוף', send: 'שליחה', sendMenu: 'שליחה',
+      consent: 'הסכים לקבל מסמכים במייל', sentTo: 'נשלח אל {email} · {time}', sent: 'נשלח', notSent: 'לא נשלח. נסו שוב.', to: 'אל',
+      doc: 'חשבונית מס/קבלה 1042', customer: 'לקוח', date: 'תאריך', total: 'סה״כ', issueSend: 'הפקה ושליחה', issue: 'הפקה', emailTo: 'במייל אל {email}', issued: '{doc} הופקה',
+      documents: 'מסמכים', profiles: 'פרופילים', clients: 'לקוחות', income: 'הכנסות', spent: 'הוצאות', status: 'סטטוס', filedAgo: 'לפני {n} ימים', accountantOffice: 'משרד סוהא ח׳טיב',
+      noEmailYet: 'אין דוא״ל עדיין'
+    }
+  };
+  var ACC = { ar: 'سهى خطيب', en: 'Suha Khatib', he: 'סוהא ח׳טיב' };
+  var MONTHS = {
+    ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    he: ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳']
+  };
+  var TYPES = ['LICENSED', 'EXEMPT', 'COMPANY', 'PARTNERSHIP', 'NONPROFIT'];
+  var RANGE = { COMPANY: 100, LICENSED: 200, EXEMPT: 300, PARTNERSHIP: 400, NONPROFIT: 500 };
+
+  /* ---------- seed (names as people typed them; numbers pass the check digit) ---------- */
+  function seed() {
+    return [
+      { id: 'c1', no: 101, name: 'نصّار للمقاولات م.ض.', trade: 'נסאר קבלנות', type: 'COMPANY', reg: '518089032', wh: '942933946', owner: 'أمير نصّار', phone: '052-6418827', email: 'office@nassar-build.co.il', conf: 'ok', at: [3, 12, 10, 14], last: 3 },
+      { id: 'c2', no: 102, name: 'أبو شحادة للتجارة م.ض.', trade: '', type: 'COMPANY', reg: '513700583', wh: '938599479', owner: 'سامر أبو شحادة', phone: '054-7730192', email: 'samer@abushhadeh.com', conf: 'to', changed: { legalName: 'أبو شحادة للتجارة والتوزيع م.ض.' }, last: 9 },
+      { id: 'c3', no: 103, name: 'Galil Tech Solutions Ltd', trade: 'גליל טק', type: 'COMPANY', reg: '518510813', wh: '949192090', owner: 'Rami Haddad', phone: '04-6012233', email: 'finance@galiltech.io', conf: 'ok', at: [28, 11, 16, 40], last: 5 },
+      { id: 'c4', no: 201, name: 'محمود دراوشة', trade: 'كراج الصفا', type: 'LICENSED', track: 'REGULAR', reg: '203439922', wh: '937833820', owner: 'محمود دراوشة', phone: '050-8817264', email: 'alsafa.garage@gmail.com', conf: 'ok', at: [1, 12, 9, 5], last: 2 },
+      { id: 'c5', no: 202, name: 'רונית לוי', trade: 'סטודיו רונית', type: 'LICENSED', track: 'REGULAR', reg: '035201078', wh: '', owner: 'רונית לוי', phone: '052-3390415', email: 'ronit@studio-ronit.co.il', conf: 'ok', at: [2, 12, 13, 22], last: 6 },
+      { id: 'c6', no: 203, name: 'يوسف زعبي', trade: 'زعبي للكهرباء', type: 'LICENSED', track: 'SMALL', reg: '303890578', wh: '', owner: 'يوسف زعبي', phone: '053-2208819', email: 'zoabi.elec@gmail.com', conf: 'to', changed: { type: 'EXEMPT' }, last: 12 },
+      { id: 'c7', no: 301, name: 'ريم حداد', trade: 'Reem Design', type: 'EXEMPT', track: 'SMALL', reg: '318581857', wh: '', owner: 'ريم حداد', phone: '054-9921730', email: 'hello@reemdesign.co', conf: 'to', changed: {}, isNew: true, last: 0 },
+      { id: 'c8', no: 302, name: 'אבי כהן', trade: '', type: 'EXEMPT', track: 'SMALL', reg: '025772641', wh: '', owner: 'אבי כהן', phone: '058-7711402', email: 'avi.cohen.photo@gmail.com', conf: 'ok', at: [20, 11, 11, 3], last: 14 },
+      { id: 'c9', no: 401, name: 'مطعم البيت – شراكة', trade: 'מסעדת אל-בית', type: 'PARTNERSHIP', reg: '559806005', wh: '945051712', owner: 'خالد عثامنة', phone: '04-6563120', email: 'albeit.rest@gmail.com', conf: 'ok', at: [25, 11, 15, 0], last: 4 },
+      { id: 'c10', no: 501, name: 'جمعية الأمل للثقافة', trade: '', type: 'NONPROFIT', reg: '584963706', wh: '', owner: 'هالة سليمان', phone: '04-9871155', email: 'alamal.culture@gmail.com', conf: 'ok', at: [18, 11, 12, 30], last: 20 },
+      { id: 'c11', no: null, name: 'سلمى عودة', trade: 'حلويات سلمى', type: null, reg: '', wh: '', owner: 'سلمى عودة', phone: '052-4419087', email: 'salma.sweets@gmail.com', conf: 'none', last: 0 }
+    ];
+  }
+  var individual = function (c) { return c.type === 'LICENSED' || c.type === 'EXEMPT'; };
+
+  /* ---------- state ---------- */
+  var S = {
+    alt: sget('mut1400.alt', 'A'), lang: sget('mut1400.lang', 'ar'), theme: sget('mut1400.theme', 'light'), mode: 'normal',
+    portalTab: 'desk', clients: seed(), toast: null, ui: {}
+  };
+  function ui(frame) {
+    if (!S.ui[frame]) S.ui[frame] = { q: '', filter: 'all', open: null, editing: false, draft: null, numDraft: null, err: null, queue: null, menu: false, copied: null,
+      setup: { name: 'كراج الصفا', kind: 'BUSINESS', type: null, done: false, later: false, choice: null }, prompt: { type: null, done: false, later: false },
+      cust: { email: '', consent: false, sending: false, sent: null, asking: false, err: false, sw: true, issued: false } };
+    return S.ui[frame];
+  }
+  function resetFrames() { S.ui = {}; S.toast = null; S.clients = seed(); }
+
+  /* ---------- helpers ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function t(k, v) {
+    var s = (T[S.lang] && T[S.lang][k]) || T.en[k] || k;
+    if (v) Object.keys(v).forEach(function (n) { s = s.split('{' + n + '}').join(v[n]); });
+    return s;
+  }
+  function te(k, v) { return esc(t(k, v)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fdate(a) { return a[0] + ' ' + MONTHS[S.lang][a[1] - 1] + ' ' + pad(a[2]) + ':' + pad(a[3]); }
+  function ltr(s) { return '<bdi dir="ltr" class="num">' + esc(s) + '</bdi>'; }
+  function auto(s) { return '<bdi dir="auto">' + esc(s) + '</bdi>'; }
+  function mask(s) { return s ? '••••' + s.slice(-4) : ''; }
+  function isCompanyReg(c) { return c.type === 'COMPANY' || c.type === 'PARTNERSHIP' || c.type === 'NONPROFIT'; }
+  function regLabel(c) { return isCompanyReg(c) ? t('companyNo') : t('idNo'); }
+  function regShort(c) { if (!c.reg) return '—'; return isCompanyReg(c) ? ltr(c.reg) : ltr(mask(c.reg)); }
+  function checkOk(s) {
+    if (!/^\d{1,9}$/.test(s)) return false; s = ('000000000' + s).slice(-9); var tot = 0;
+    for (var i = 0; i < 9; i++) { var d = +s[i] * ((i % 2) + 1); if (d > 9) d -= 9; tot += d; } return tot % 10 === 0;
+  }
+  function nextFree(type) {
+    if (!type) return null; var base = RANGE[type], used = {};
+    S.clients.forEach(function (c) { if (c.no) used[c.no] = 1; }); for (var n = base + 1; n < base + 100; n++) if (!used[n]) return n; return null;
+  }
+  function fold(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+      .replace(/ך/g, 'כ').replace(/ם/g, 'מ').replace(/ן/g, 'נ').replace(/ף/g, 'פ').replace(/ץ/g, 'צ').replace(/[״׳"'.\-–]/g, '')
+      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); }).replace(/\s+/g, ' ').trim();
+  }
+  function digits(s) { return String(s || '').replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); }).replace(/\D/g, ''); }
+  /* returns {field, show} or null; a full 9-digit ID is matched "server-side" by digest */
+  function matchOf(c, q) {
+    var dq = digits(q), fq = fold(q);
+    if (!q.trim()) return { field: null };
+    if (dq && dq.length === fq.replace(/\s/g, '').length) {
+      if (c.no && String(c.no).indexOf(dq) === 0) return { field: 'clientNo', show: String(c.no) };
+      if (dq.length >= 3 && c.reg && isCompanyReg(c) && c.reg.indexOf(dq) >= 0) return { field: 'companyNo', show: c.reg };
+      if (c.reg && !isCompanyReg(c) && dq.length <= 4 && c.reg.slice(-4).indexOf(dq) === 0 && dq.length >= 3) return { field: 'idNo', show: mask(c.reg) };
+      if (c.reg && !isCompanyReg(c) && dq.length === 9 && c.reg === dq) return { field: 'idNo', show: mask(c.reg), server: true };
+      if (dq.length >= 3 && c.wh && c.wh.indexOf(dq) >= 0) return { field: 'wh', show: c.wh };
+      if (dq.length >= 3 && digits(c.phone).indexOf(dq) >= 0) return { field: 'phone', show: c.phone };
+      return null;
+    }
+    if (fold(c.name).indexOf(fq) >= 0) return { field: 'name' };
+    if (c.trade && fold(c.trade).indexOf(fq) >= 0) return { field: 'tradeName', show: c.trade };
+    if (fold(c.owner).indexOf(fq) >= 0) return { field: 'owner', show: c.owner };
+    if (c.email.toLowerCase().indexOf(q.trim().toLowerCase()) >= 0) return { field: 'email', show: c.email };
+    return null;
+  }
+  function rowsFor(frame) {
+    var u = ui(frame), out = [];
+    if (S.mode === 'empty') return out;
+    S.clients.forEach(function (c) {
+      var m = matchOf(c, u.q); if (!m) return;
+      if (u.filter === 'to' && c.conf !== 'to') return;
+      if (u.filter === 'none' && c.type) return;
+      out.push({ c: c, m: m });
+    });
+    out.sort(function (a, b) { return (a.c.no || 999) - (b.c.no || 999); });
+    return out;
+  }
+  function counts() { var to = 0, none = 0; S.clients.forEach(function (c) { if (c.conf === 'to') to++; if (!c.type) none++; }); return { all: S.clients.length, to: to, none: none }; }
+  function byId(id) { for (var i = 0; i < S.clients.length; i++) if (S.clients[i].id === id) return S.clients[i]; return null; }
+  function confBadge(c) {
+    if (c.conf === 'ok') return '<span class="badge b-ok" title="' + te('confirmedBy', { name: ACC[S.lang], date: fdate(c.at) }) + '">✓ ' + te('confirmed') + '</span>';
+    if (c.conf === 'to') return '<span class="badge b-warn">' + te('toConfirm') + '</span>';
+    return '<span class="badge b-none">' + te('noType') + '</span>';
+  }
+  function matchedChip(m) {
+    if (!m || !m.field || m.field === 'name') return '';
+    return '<div><span class="matched">' + te(m.field) + (m.show ? ' · ' + (/^[\d•]/.test(m.show) || m.field === 'email' || m.field === 'phone' ? ltr(m.show) : auto(m.show)) : '') + '</span></div>';
+  }
+  function noCell(c) { return c.no ? '<span class="no">' + c.no + '</span>' : '<span class="no empty">—</span>'; }
+
+  /* ---------- shared pieces ---------- */
+  function searchBox(frame, big) {
+    return '<label class="search' + (big ? ' big' : '') + '"><span aria-hidden="true">⌕</span><span class="vh">' + te('search') + '</span><input data-in="q" data-frame="' + frame + '" value="' + esc(ui(frame).q) + '" placeholder="' + te('search') + '" inputmode="search"></label>';
+  }
+  function filterChips(frame) {
+    var u = ui(frame), n = counts();
+    function ch(k, label, cnt) { return '<button class="fchip" data-act="filter" data-frame="' + frame + '" data-v="' + k + '" aria-pressed="' + (u.filter === k) + '">' + esc(label) + ' · <span class="num">' + cnt + '</span></button>'; }
+    return '<div class="chips" role="group">' + ch('all', t('all'), n.all) + ch('to', t('toConfirm'), n.to) + ch('none', t('noType'), n.none) + '</div>';
+  }
+  function deskState(frame) {
+    if (S.mode === 'error') return '<div class="banner err" role="alert">⚠ ' + te('unreachable') + ' <button class="link" data-act="mode" data-v="normal">' + te('retry') + '</button></div>';
+    if (S.mode === 'empty') return '<div style="text-align:center;padding:48px 0"><div class="ph" style="width:160px;height:160px;margin:0 auto 12px">[D? still: empty desk]</div><strong>' + te('emptyDesk') + '</strong></div>';
+    return '';
+  }
+  function noMatch(frame) {
+    var q = ui(frame).q;
+    if (digits(q).length === 9 && checkOk(digits(q))) return '<p class="sub">' + te('lookingUp') + '</p>';
+    return '<p class="sub">' + te('noResult', { q: q }) + '</p>';
+  }
+  function copyBtn(frame, key, val) {
+    var done = ui(frame).copied === key;
+    return '<button class="copy" data-act="copy" data-frame="' + frame + '" data-v="' + key + '" aria-label="' + te('copy') + ' ' + esc(val) + '">' + (done ? '✓ ' + te('copied') : te('copy')) + '</button>';
+  }
+
+  /* ---------- the client card (A drawer / sheet / iPad inspector; C detail) ---------- */
+  function field(frame, c, key, label, valHtml, raw, opts) {
+    opts = opts || {}; var u = ui(frame), ch = c.changed && Object.prototype.hasOwnProperty.call(c.changed, key);
+    var cls = 'f' + (ch && c.conf === 'to' ? ' changed' : '');
+    var inner;
+    if (u.editing && opts.edit) inner = opts.edit;
+    else inner = '<span class="v">' + valHtml + (ch && c.conf === 'to' && c.changed[key] ? '<div class="was">' + te('was', { v: key === 'type' ? t(c.changed[key]) : c.changed[key] }) + '</div>' : '') + '</span>' + (raw ? copyBtn(frame, c.id + key, raw) : '');
+    return '<div class="' + cls + '"' + (ch && c.conf === 'to' ? ' title="' + te('changedByClient') + '"' : '') + '><span class="k">' + esc(label) + '</span>' + inner + '</div>';
+  }
+  function typeSelect(frame, cur) {
+    var o = '<select data-in="dtype" data-frame="' + frame + '"><option value="">—</option>';
+    TYPES.forEach(function (k) { o += '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + te(k) + '</option>'; });
+    return o + '</select>';
+  }
+  function trackSelect(frame, cur) {
+    return '<select data-in="dtrack" data-frame="' + frame + '"><option value="REGULAR"' + (cur === 'REGULAR' ? ' selected' : '') + '>' + te('REGULAR') + '</option><option value="SMALL"' + (cur === 'SMALL' ? ' selected' : '') + '>' + te('SMALL') + '</option></select>';
+  }
+  function draftOf(frame, c) {
+    var u = ui(frame);
+    if (!u.draft || u.draft.id !== c.id) u.draft = { id: c.id, type: c.type, track: c.track || (c.type === 'EXEMPT' ? 'SMALL' : 'REGULAR'), reg: c.reg, wh: c.wh, name: c.name, no: c.no || nextFree(c.type) };
+    return u.draft;
+  }
+  function cardBody(frame, c) {
+    var u = ui(frame), d = u.editing ? draftOf(frame, c) : null, typ = d ? d.type : c.type;
+    var isInd = typ === 'LICENSED' || typ === 'EXEMPT';
+    var h = '';
+    h += '<div class="card-head"><div class="grow"><div class="card-name">' + auto(c.name) + '</div>' + (c.trade ? '<div class="sub">' + auto(c.trade) + '</div>' : '') + '<div style="margin-top:6px">' + confBadge(c) + '</div></div>';
+    if (u.editing) {
+      var numErr = d.no && S.clients.some(function (o) { return o.no === +d.no && o.id !== c.id; });
+      h += '<div style="width:110px"><span class="sub">' + te('clientNo') + '</span><input class="inp num" data-in="dno" data-frame="' + frame + '" value="' + esc(d.no || '') + '" inputmode="numeric" dir="ltr">' + (numErr ? '<div class="ferr">' + te('taken', { n: d.no }) + '</div>' : '') + '</div>';
+    } else {
+      h += '<div style="text-align:center"><div class="sub">' + te('clientNo') + '</div><div class="big-no">' + (c.no || '—') + '</div></div>';
+    }
+    h += '</div>';
+    if (c.conf === 'ok' && !u.editing) h += '<div class="stamp">✓ ' + te('confirmedBy', { name: ACC[S.lang], date: fdate(c.at) }) + '<span class="grow"></span><span class="ph" style="padding:2px 6px;font-size:10px">[D? motion: stamp]</span></div>';
+    if (u.err) h += '<div class="banner err" role="alert">⚠ ' + te('confirmFailed') + '</div>';
+    h += '<div class="grp"><h4>' + te('reg') + '</h4>';
+    h += field(frame, c, 'legalName', t('legalName'), auto(c.name), null, { edit: '<input class="v" data-in="dname" data-frame="' + frame + '" value="' + esc(d ? d.name : '') + '" dir="auto">' });
+    h += field(frame, c, 'type', t('businessType'), c.type ? te(c.type) : '<span class="sub">—</span>', null, { edit: '<span class="v">' + typeSelect(frame, typ) + '</span>' });
+    if (isInd) h += field(frame, c, 'track', t('track'), c.track ? te(c.track) : '—', null, { edit: '<span class="v">' + trackSelect(frame, d ? d.track : c.track) + '</span>' });
+    var regLab = typ && !isInd ? t('companyNo') : t('idNo');
+    var regInvalid = d && d.reg && !checkOk(d.reg);
+    h += field(frame, c, 'reg', regLab, c.reg ? ltr(c.reg) : '<span class="sub">—</span>', c.reg || null, { edit: '<span class="v"><input data-in="dreg" data-frame="' + frame + '" value="' + esc(d ? d.reg : '') + '" dir="ltr" inputmode="numeric">' + (regInvalid ? '<div class="ferr">' + te('invalid') + '</div>' : '') + '</span>' });
+    if (c.wh || u.editing) h += field(frame, c, 'wh', t('wh'), c.wh ? ltr(c.wh) : '—', c.wh || null, { edit: '<span class="v"><input data-in="dwh" data-frame="' + frame + '" value="' + esc(d ? d.wh : '') + '" dir="ltr" inputmode="numeric"></span>' });
+    if (u.editing) h += '<div class="f"><button class="link" data-act="noop">+ ' + te('diffVat') + '</button></div>';
+    h += '</div>';
+    h += '<div class="grp"><h4>' + te('contact') + '</h4>';
+    h += field(frame, c, 'owner', t('owner'), auto(c.owner), null);
+    h += field(frame, c, 'phone', t('phone'), ltr(c.phone), c.phone);
+    h += field(frame, c, 'email', t('email'), '<bdi dir="ltr">' + esc(c.email) + '</bdi>', c.email);
+    h += '</div>';
+    h += '<div class="grp"><h4>' + te('notes') + ' <span class="lock" title="' + te('onlyYou') + '" aria-label="' + te('onlyYou') + '">🔒</span></h4><div style="padding:10px 14px"><textarea class="note" data-in="note" data-frame="' + frame + '" dir="auto">' + esc(c.note || (c.id === 'c2' ? 'يدفع آخر الشهر. يفضّل واتساب.' : '')) + '</textarea></div></div>';
+    return h;
+  }
+  function cardFoot(frame, c) {
+    var u = ui(frame), off = S.mode === 'offline';
+    if (u.editing) return '<button class="btn btn-s" data-act="cancelEdit" data-frame="' + frame + '">' + te('cancel') + '</button><button class="btn btn-p" data-act="confirm" data-frame="' + frame + '" data-id="' + c.id + '"' + (off ? ' disabled' : '') + '>' + te('confirm') + '</button>';
+    var h = '<button class="btn btn-s" data-act="edit" data-frame="' + frame + '">' + te('edit') + '</button>';
+    if (c.conf !== 'ok') h += '<button class="btn btn-p" data-act="confirm" data-frame="' + frame + '" data-id="' + c.id + '"' + (off || !c.type ? ' disabled' : '') + '>' + (off ? te('waiting') : te('confirm')) + '</button>';
+    return h;
+  }
+
+  /* ---------- portal: desk ---------- */
+  function portalChrome(active) {
+    return '<div class="chrome"><span class="chip-prof"><span class="dot"></span>' + te('accountantOffice') + ' ▾</span><span class="pill">' +
+      ['home', 'clients', 'income', 'spent', 'documents'].map(function (k) { return '<span class="' + (k === active ? 'on' : '') + '">' + (k === 'clients' && active === 'clients' ? te('desk') : te(k)) + '</span>'; }).join('') +
+      '</span><span class="you">س</span></div>';
+  }
+  function deskA(frame) {
+    var u = ui(frame), rows = rowsFor(frame), h = '';
+    h += '<div class="row"><div class="ptitle grow">' + te('desk') + '</div>' + searchBox(frame) + '</div>' + filterChips(frame) + deskState(frame);
+    if (S.mode !== 'error' && S.mode !== 'empty') {
+      if (!rows.length) h += noMatch(frame);
+      else {
+        h += '<table class="t"><thead><tr><th>' + te('colNo') + '</th><th>' + te('colClient') + '</th><th>' + te('colType') + '</th><th>' + te('colConf') + '</th><th>' + te('colLast') + '</th></tr></thead><tbody>';
+        rows.forEach(function (r) {
+          var c = r.c;
+          h += '<tr class="click' + (u.open === c.id ? ' sel' : '') + '" data-act="open" data-frame="' + frame + '" data-id="' + c.id + '"><td>' + noCell(c) + '</td><td><div>' + auto(c.name) + '</div>' + (c.trade ? '<div class="sub">' + auto(c.trade) + '</div>' : '') + matchedChip(r.m) + '</td><td>' + (c.type ? te(c.type) : '—') + '</td><td>' + confBadge(c) + '</td><td class="sub">' + (c.last ? te('filedAgo', { n: c.last }) : '—') + '</td></tr>';
+        });
+        h += '</tbody></table>';
+      }
+    }
+    var c = u.open && byId(u.open);
+    if (c) h += '<aside class="drawer" role="dialog" aria-label="' + esc(c.name) + '"><div class="d-head"><h3>' + auto(c.name) + '</h3><button class="x" data-act="close" data-frame="' + frame + '" aria-label="' + te('close') + '">✕</button></div><div class="d-body">' + cardBody(frame, c) + '</div><div class="d-foot">' + cardFoot(frame, c) + '</div></aside>';
+    return h;
+  }
+  function deskB(frame) {
+    var u = ui(frame), rows = rowsFor(frame), h = '', off = S.mode === 'offline';
+    h += '<div class="row"><div class="ptitle grow">' + te('desk') + '</div>' + searchBox(frame) + '</div>' + filterChips(frame) + deskState(frame);
+    if (S.mode === 'error' || S.mode === 'empty') return h;
+    if (!rows.length) return h + noMatch(frame);
+    h += '<table class="t"><thead><tr><th>' + te('colNo') + '</th><th>' + te('colClient') + '</th><th>' + te('colType') + '</th><th>' + te('colReg') + '</th><th>' + te('colWh') + '</th><th>' + te('colPhone') + '</th><th>' + te('colConf') + '</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var c = r.c, editingNo = u.numDraft && u.numDraft.id === c.id;
+      var noHtml = editingNo ? '<input class="cellin" data-in="cellno" data-frame="' + frame + '" value="' + esc(u.numDraft.v) + '" dir="ltr" inputmode="numeric"> <button class="link" data-act="saveNo" data-frame="' + frame + '">' + te('save') + '</button>'
+        : '<button class="cellbtn" data-act="editNo" data-frame="' + frame + '" data-id="' + c.id + '">' + noCell(c) + '</button>';
+      var typeHtml = '<select class="cellsel" data-in="celltype" data-frame="' + frame + '" data-id="' + c.id + '"><option value="">—</option>' + TYPES.map(function (k) { return '<option value="' + k + '"' + (c.type === k ? ' selected' : '') + '>' + te(k) + '</option>'; }).join('') + '</select>' + (c.changed && c.changed.type && c.conf === 'to' ? '<div class="was">' + te('was', { v: t(c.changed.type) }) + '</div>' : '');
+      var conf = c.conf === 'ok' ? confBadge(c) : '<button class="btn btn-p btn-sm" data-act="confirm" data-frame="' + frame + '" data-id="' + c.id + '"' + (off || !c.type ? ' disabled' : '') + '>' + (off ? te('waiting') : te('confirm')) + '</button>';
+      h += '<tr' + (u.open === c.id ? ' class="sel"' : '') + '><td>' + noHtml + '</td><td><button class="cellbtn" style="text-align:start" data-act="toggle" data-frame="' + frame + '" data-id="' + c.id + '" aria-expanded="' + (u.open === c.id) + '"><span style="display:block">' + (u.open === c.id ? '▾ ' : '▸ ') + auto(c.name) + '</span>' + (c.trade ? '<span class="sub" style="display:block">' + auto(c.trade) + '</span>' : '') + '</button>' + matchedChip(r.m) + '</td><td>' + typeHtml + '</td><td>' + regShort(c) + '</td><td>' + (c.wh ? ltr(c.wh) : '—') + '</td><td>' + ltr(c.phone) + '</td><td>' + conf + '</td></tr>';
+      if (u.open === c.id) {
+        h += '<tr class="exp"><td></td><td colspan="6"><div class="expgrid">' +
+          kv(t('legalName'), auto(c.name)) + kv(regLabel(c), (c.reg ? ltr(c.reg) + copyBtn(frame, c.id + 'reg', c.reg) : '—')) + kv(t('wh'), c.wh ? ltr(c.wh) + copyBtn(frame, c.id + 'wh', c.wh) : '—') +
+          (individual(c) ? kv(t('track'), te(c.track)) : kv(t('tradeName'), c.trade ? auto(c.trade) : '—')) + kv(t('owner'), auto(c.owner)) + kv(t('email'), '<bdi dir="ltr">' + esc(c.email) + '</bdi>' + copyBtn(frame, c.id + 'em', c.email)) +
+          '</div>' + (c.conf === 'ok' ? '<div class="stamp" style="display:inline-flex">✓ ' + te('confirmedBy', { name: ACC[S.lang], date: fdate(c.at) }) + '</div>' : '') +
+          '<label class="lbl">' + te('notes') + ' 🔒</label><textarea class="note" data-in="note" data-frame="' + frame + '" dir="auto"></textarea></td></tr>';
+      }
+    });
+    return h + '</tbody></table>';
+  }
+  function kv(k, v) { return '<div class="kv"><span class="k">' + esc(k) + '</span><span>' + v + '</span></div>'; }
+
+  /* C: proactive queue + master/detail */
+  function queueIds() { return S.clients.filter(function (c) { return c.conf === 'to' || !c.type; }).map(function (c) { return c.id; }); }
+  function reviewParts(frame) {
+    var u = ui(frame), q = u.queue, h = '';
+    if (q.i >= q.ids.length) return { body: '<div style="text-align:center;padding:40px 0"><div class="ph" style="width:160px;height:160px;margin:0 auto 12px">[D? motion: queue done]</div><strong>' + te('allDone') + '</strong></div>', foot: '<button class="btn btn-s" data-act="endQueue" data-frame="' + frame + '">' + te('close') + '</button>' };
+    var c = byId(q.ids[q.i]); u.editing = true; var d = draftOf(frame, c);
+    h += '<div class="row"><strong class="grow">' + te('toConfirm') + '</strong><span class="sub num">' + te('ofN', { i: q.i + 1, n: q.ids.length }) + '</span><button class="x" data-act="endQueue" data-frame="' + frame + '" aria-label="' + te('close') + '">✕</button></div>';
+    h += '<div class="progress"><i style="width:' + Math.round((q.i / q.ids.length) * 100) + '%"></i></div>';
+    h += cardBody(frame, c);
+    return { body: h, foot: '<button class="btn btn-g" data-act="skip" data-frame="' + frame + '">' + te('skip') + '</button><button class="btn btn-p" data-act="confirmNext" data-frame="' + frame + '" data-id="' + c.id + '"' + (S.mode === 'offline' || !d.type ? ' disabled' : '') + '>' + (S.mode === 'offline' ? te('waiting') : te('confirmNext')) + '</button>' };
+  }
+  function reviewPane(frame) {
+    var p = reviewParts(frame);
+    return p.body + '<div class="d-foot" style="margin:0 -20px -16px;border-radius:0 0 18px 18px">' + p.foot + '</div>';
+  }
+  function deskC(frame) {
+    var u = ui(frame), rows = rowsFor(frame), n = counts(), h = '';
+    h += '<div class="ptitle">' + te('desk') + '</div>' + deskState(frame);
+    if (S.mode === 'error' || S.mode === 'empty') return h;
+    h += '<div class="split"><div>' + searchBox(frame, true);
+    if (n.to + n.none > 0 && !u.queue && !u.q) h += '<div class="queue"><strong>' + te('toConfirm') + ' · <span class="num">' + (n.to + n.none) + '</span></strong><button class="btn btn-sm" data-act="startQueue" data-frame="' + frame + '">' + te('start') + '</button></div>';
+    h += '<div class="list" style="margin-top:12px">';
+    if (!rows.length) h += '<div style="padding:12px">' + noMatch(frame) + '</div>';
+    rows.forEach(function (r) {
+      var c = r.c;
+      h += '<div class="li' + (u.open === c.id ? ' sel' : '') + '" data-act="open" data-frame="' + frame + '" data-id="' + c.id + '" role="button" tabindex="0">' + noCell(c) + '<div class="li-main"><div class="li-name">' + auto(c.name) + '</div>' + matchedChip(r.m) + '</div>' + (c.conf === 'ok' ? '' : confBadge(c)) + '</div>';
+    });
+    h += '</div></div><div class="detail">';
+    if (u.queue) h += reviewPane(frame);
+    else {
+      var c = u.open && byId(u.open);
+      if (c) h += cardBody(frame, c) + '<div class="d-foot" style="margin:0 -20px -16px;border-radius:0 0 18px 18px">' + cardFoot(frame, c) + '</div>';
+      else h += '<div class="ph" style="height:200px">[D? still: pick a client]</div>';
+    }
+    return h + '</div></div>';
+  }
+
+  /* ---------- portal: setup ---------- */
+  function typeOptions(frame, cur, act, extra) {
+    var h = '<div class="list" role="radiogroup">';
+    TYPES.forEach(function (k) { h += '<div class="opt" role="radio" tabindex="0" aria-checked="' + (cur === k) + '" data-act="' + act + '" data-frame="' + frame + '" data-v="' + k + '"><span class="r"></span>' + te(k) + '</div>'; });
+    return h + (extra || '') + '</div>';
+  }
+  function setupNew(frame, phone) {
+    var u = ui(frame), s = u.setup, h = '';
+    if (s.done) {
+      h += '<div style="text-align:center;padding:24px 0"><div class="ph" style="width:120px;height:96px;margin:0 auto 10px">[D? still: profile created]</div><strong>' + te('setupDone', { name: s.name }) + '</strong>' + (s.type ? '<div class="sub">' + te(s.type) + '</div>' : '') + '</div>';
+      if (s.later) h += '<div class="grp"><h4>' + te('documents') + ' · Books check</h4><div class="f"><span class="badge b-warn">!</span><span class="v">' + te('bcFinding') + '</span><button class="link" data-act="noop">' + te('set') + '</button></div></div>';
+      h += '<button class="btn btn-s" data-act="resetSetup" data-frame="' + frame + '" style="width:100%">↺</button>';
+      return h;
+    }
+    if (S.alt === 'B') {
+      h += '<label class="lbl mt0">' + te('name') + '</label><input class="inp" dir="auto" value="' + esc(s.name) + '">';
+      h += '<label class="lbl">' + te('whatIs') + '</label><div class="list" role="radiogroup">';
+      [['PERSONAL', t('personal')]].concat(TYPES.map(function (k) { return [k, t(k)]; })).concat([['UNSURE', t('notSure')]]).forEach(function (p) {
+        h += '<div class="opt" role="radio" tabindex="0" aria-checked="' + (s.choice === p[0]) + '" data-act="setupChoice" data-frame="' + frame + '" data-v="' + p[0] + '"><span class="r"></span>' + esc(p[1]) + '</div>';
+      });
+      h += '</div>';
+      return h;
+    }
+    if (S.alt === 'C' && s.step === 2) {
+      h += '<div class="sub">2 / 2</div><div class="card-name" style="margin:6px 0 14px">' + te('registeredAs') + '</div><div class="tiles">';
+      TYPES.forEach(function (k) { h += '<button class="tile" aria-pressed="' + (s.type === k) + '" data-act="setupType" data-frame="' + frame + '" data-v="' + k + '"><span class="ph">[D? still: ' + k.toLowerCase() + ']</span><strong>' + te(k) + '</strong></button>'; });
+      h += '<button class="tile" aria-pressed="' + (s.choice === 'ACC') + '" data-act="setupAcc" data-frame="' + frame + '"><span class="ph">[D? still: accountant]</span><strong>' + te('accountantFills') + '</strong></button></div>';
+      return h;
+    }
+    h += '<label class="lbl mt0">' + te('name') + '</label><input class="inp" dir="auto" value="' + esc(s.name) + '">';
+    h += '<label class="lbl">&nbsp;</label><div class="segc"><button aria-pressed="' + (s.kind === 'PERSONAL') + '" data-act="setupKind" data-frame="' + frame + '" data-v="PERSONAL">' + te('personal') + '</button><button aria-pressed="' + (s.kind === 'BUSINESS') + '" data-act="setupKind" data-frame="' + frame + '" data-v="BUSINESS">' + te('business') + '</button></div>';
+    if (s.kind === 'BUSINESS' && S.alt === 'A') h += '<label class="lbl">' + te('registeredAs') + '</label>' + typeOptions(frame, s.type, 'setupType');
+    return h;
+  }
+  function setupFoot(frame) {
+    var u = ui(frame), s = u.setup;
+    if (s.done) return '';
+    if (S.alt === 'A') return '<button class="btn btn-g" data-act="setupLater" data-frame="' + frame + '"' + (s.kind !== 'BUSINESS' ? ' hidden' : '') + '>' + te('later') + '</button><span class="grow"></span><button class="btn btn-p" data-act="setupCreate" data-frame="' + frame + '"' + (s.kind === 'BUSINESS' && !s.type ? ' disabled' : '') + '>' + te('create') + '</button>';
+    if (S.alt === 'B') return '<span class="grow"></span><button class="btn btn-p" data-act="setupCreate" data-frame="' + frame + '"' + (!s.choice ? ' disabled' : '') + '>' + te('create') + '</button>';
+    if (s.step === 2) return '<button class="btn btn-g" data-act="setupLater" data-frame="' + frame + '">' + te('later') + '</button><span class="grow"></span><button class="btn btn-p" data-act="setupCreate" data-frame="' + frame + '"' + (!s.type && s.choice !== 'ACC' ? ' disabled' : '') + '>' + te('create') + '</button>';
+    return '<span class="grow"></span><button class="btn btn-p" data-act="setupNext" data-frame="' + frame + '">' + (s.kind === 'BUSINESS' ? te('continue') : te('create')) + '</button>';
+  }
+  function promptExisting(frame) {
+    var u = ui(frame), p = u.prompt, h = '';
+    if (p.done) return '<div class="stamp">✓ ' + (p.type ? te(p.type) : te('later')) + '</div>' + (p.later ? '<div class="grp"><div class="f"><span class="badge b-warn">!</span><span class="v">' + te('bcFinding') + '</span><button class="link" data-act="promptReset" data-frame="' + frame + '">' + te('set') + '</button></div></div>' : '') + '<button class="btn btn-s btn-sm" data-act="promptReset" data-frame="' + frame + '">↺</button>';
+    if (S.alt === 'A') {
+      h += '<div class="grp" style="padding:14px"><div class="row"><span class="dot"></span><strong class="grow">كراج الصفا</strong></div><div class="card-name" style="font-size:17px;margin:8px 0">' + te('registeredAs') + '</div>';
+      h += '<div class="chips">' + TYPES.map(function (k) { return '<button class="fchip" data-act="promptType" data-frame="' + frame + '" data-v="' + k + '">' + te(k) + '</button>'; }).join('') + '</div><button class="link" data-act="promptLater" data-frame="' + frame + '">' + te('later') + '</button></div>';
+      return '<div class="sub" style="margin-bottom:6px">' + te('home') + '</div>' + h;
+    }
+    if (S.alt === 'B') {
+      h += '<div class="list"><div class="li"><span class="dot"></span><div class="li-main"><div class="li-name">كراج الصفا</div><div class="sub">' + te('business') + '</div></div></div><div class="li" style="display:block"><div class="sub" style="margin-bottom:6px">' + te('whatIs') + '</div><select class="cellsel" style="width:100%;min-height:44px" data-in="promptSel" data-frame="' + frame + '"><option value="">' + te('notSure') + '</option>' + TYPES.map(function (k) { return '<option value="' + k + '">' + te(k) + '</option>'; }).join('') + '</select></div></div>';
+      return '<div class="sub" style="margin-bottom:6px">● ' + te('profiles') + ' ▾</div>' + h;
+    }
+    h += '<div class="sub" style="margin-bottom:6px">Books check</div><div class="grp"><div class="f"><span class="badge b-warn">!</span><span class="v">' + te('bcFinding') + '</span></div><div style="padding:10px 14px">' + typeOptions(frame, p.type, 'promptType') + '</div></div>';
+    return h;
+  }
+  function bizDetails(frame) {
+    var c = byId('c4');
+    return '<div class="card-name" style="font-size:17px">' + te('bizDetails') + '</div><div class="stamp">✓ ' + te('confirmedBy', { name: ACC[S.lang], date: fdate(c.at) }) + '</div>' +
+      '<div class="grp"><div class="f"><span class="k">' + te('legalName') + '</span><span class="v">' + auto(c.name) + '</span></div><div class="f"><span class="k">' + te('tradeName') + '</span><span class="v">' + auto(c.trade) + '</span></div>' +
+      '<div class="f"><span class="k">' + te('businessType') + '</span><span class="v">' + te('LICENSED') + '</span></div><div class="f"><span class="k">' + te('track') + ' <span class="icon-i" title="' + te('byAccountant', { name: ACC[S.lang] }) + '" aria-label="' + te('byAccountant', { name: ACC[S.lang] }) + '">i</span></span><span class="v">' + te('REGULAR') + '</span></div>' +
+      '<div class="f"><span class="k">' + te('idNo') + '</span><span class="v">' + ltr(c.reg) + '</span></div><div class="f"><span class="k">' + te('wh') + '</span><span class="v">' + ltr(c.wh) + '</span></div><div class="f"><button class="link" data-act="noop">+ ' + te('diffVat') + '</button></div></div>' +
+      '<div class="d-foot" style="margin:0 -14px -14px"><button class="btn btn-p">' + te('save') + '</button></div>';
+  }
+  function portalSetup() {
+    var f = 'ps', cap2 = S.alt === 'A' ? 'Existing profile · one prompt on Home (moments)' : S.alt === 'B' ? 'Existing profile · question on the profile chip sheet' : 'Existing profile · Books check finding';
+    return '<div class="panes" style="padding:16px 32px 24px;height:calc(100% - 130px)">' +
+      '<div class="pane"><div class="pane-cap">' + (S.alt === 'C' ? 'New profile · step 2 asks the type' : 'New profile drawer (?newProfile=1)') + '</div><div class="d-head"><h3>' + te('newProfile') + '</h3><button class="x" aria-label="' + te('close') + '">✕</button></div><div class="pane-body">' + setupNew(f) + '</div><div class="d-foot">' + setupFoot(f) + '</div></div>' +
+      '<div class="pane"><div class="pane-cap">' + cap2 + '</div><div class="pane-body">' + promptExisting(f) + '</div></div>' +
+      '<div class="pane"><div class="pane-cap">Profile chip › ' + te('bizDetails') + ' (owner, after the accountant confirmed)</div><div class="pane-body">' + bizDetails(f) + '</div></div></div>';
+  }
+
+  /* ---------- customer + send ---------- */
+  var CUST = { name: 'رامي خوري', id: '059028233', phone: '050-2214406', addr: 'شارع الحدائق 12، حيفا' };
+  function custCard(frame, compact) {
+    var u = ui(frame), em = u.cust.email;
+    return '<div class="grp"><h4>' + te('details') + '<span class="grow"></span><button class="link" data-act="noop">' + te('edit') + '</button></h4>' +
+      '<div class="f"><span class="k">' + te('name') + '</span><span class="v">' + auto(CUST.name) + '</span></div>' +
+      '<div class="f"><span class="k">' + te('idOrCompany') + '</span><span class="v">' + ltr(CUST.id) + '</span>' + copyBtn(frame, 'cid', CUST.id) + '</div>' +
+      '<div class="f"><span class="k">' + te('email') + '</span><span class="v">' + (em ? '<bdi dir="ltr">' + esc(em) + '</bdi>' : '<span class="sub">' + te('noEmailYet') + '</span>') + '</span></div>' +
+      '<div class="f"><span class="k">' + te('phone') + '</span><span class="v">' + ltr(CUST.phone) + '</span>' + copyBtn(frame, 'cph', CUST.phone) + '</div>' +
+      (compact ? '' : '<div class="f"><span class="k">' + te('address') + '</span><span class="v">' + auto(CUST.addr) + '</span></div>') + '</div>';
+  }
+  function sendForm(frame) {
+    var u = ui(frame), c = u.cust, off = S.mode === 'offline';
+    var h = '<label class="lbl mt0">' + te('to') + '</label><input class="inp" type="email" dir="ltr" data-in="custEmail" data-frame="' + frame + '" value="' + esc(c.email) + '" placeholder="name@example.com">';
+    if (!c.consentSaved) h += '<label class="opt" style="border:1px solid var(--line);border-radius:12px;margin-top:10px" role="checkbox" tabindex="0" aria-checked="' + c.consent + '" data-act="consent" data-frame="' + frame + '"><span class="r" style="border-radius:6px"></span>' + te('consent') + '</label>';
+    if (c.err || S.mode === 'error') h += '<div class="banner err" role="alert">⚠ ' + te('notSent') + '</div>';
+    h += '<div class="opt" style="border:1px solid var(--line);border-radius:12px;margin-top:10px;opacity:.55;cursor:not-allowed" aria-disabled="true">✉ ' + te('sms') + '<span class="grow"></span><span class="badge b-none">' + te('soon') + '</span></div>';
+    return { body: h, foot: '<button class="btn btn-s" data-act="sendCancel" data-frame="' + frame + '">' + te('cancel') + '</button><button class="btn btn-p" data-act="sendGo" data-frame="' + frame + '"' + (off || !/@/.test(c.email) || (!c.consentSaved && !c.consent) ? ' disabled' : '') + '>' + (off ? te('waiting') : te('send')) + '</button>' };
+  }
+  function docFacts(frame) {
+    var c = ui(frame).cust;
+    return '<dl class="facts"><dt>' + te('customer') + '</dt><dd>' + auto(CUST.name) + '</dd><dt>' + te('date') + '</dt><dd>8 ' + esc(MONTHS[S.lang][11]) + '</dd><dt>' + te('total') + '</dt><dd><bdi class="num">₪1,404.20</bdi></dd>' +
+      (c.sent ? '<dt>' + te('sent') + '</dt><dd><span title="' + te('sentTo', { email: c.sent, time: '14:32' }) + '">✓ <bdi dir="ltr">' + esc(c.sent) + '</bdi> · <span class="num">14:32</span></span></dd>' : '') + '</dl>';
+  }
+  function pdfMock() { return '<div class="pdf"><strong>كراج الصفا</strong><div class="ln" style="width:40%"></div><div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:55%"></div><div class="ln"></div><div class="ln" style="width:30%"></div></div>'; }
+  function portalCustomer() {
+    var f = 'pc', u = ui(f), c = u.cust, h = '<div style="padding:8px 32px">';
+    if (S.alt === 'C' && !c.issued) {
+      h += '<div class="doc"><div>' + pdfMock() + '</div><div class="pane" style="height:auto"><div class="d-head"><h3>' + te('issue') + ' · ' + te('doc') + '</h3></div><div class="pane-body">' + custCard(f, true) +
+        '<div class="grp"><div class="f"><span class="v">' + (c.email ? te('emailTo', { email: c.email }) : te('sendEmail')) + '</span><button class="sw" role="switch" aria-checked="' + c.sw + '" data-act="sw" data-frame="' + f + '" aria-label="' + te('sendEmail') + '"></button></div>' +
+        (c.sw && !c.email ? '<div style="padding:10px 14px"><input class="inp" type="email" dir="ltr" data-in="custEmail" data-frame="' + f + '" placeholder="name@example.com"></div>' : '') +
+        (c.sw && !c.consentSaved ? '<div class="opt" role="checkbox" tabindex="0" aria-checked="' + c.consent + '" data-act="consent" data-frame="' + f + '"><span class="r" style="border-radius:6px"></span>' + te('consent') + '</div>' : '') +
+        '<div class="opt" style="opacity:.55;cursor:not-allowed" aria-disabled="true">' + te('sms') + '<span class="grow"></span><span class="badge b-none">' + te('soon') + '</span></div></div></div>' +
+        '<div class="d-foot"><button class="btn btn-p" data-act="issueGo" data-frame="' + f + '"' + (c.sw && (!/@/.test(c.email) || (!c.consentSaved && !c.consent)) ? ' disabled' : '') + '>' + (c.sw ? te('issueSend') : te('issue')) + '</button></div></div></div>';
+      return h + '</div>';
+    }
+    if (S.alt === 'C' && c.issued) h += '<div class="banner info" role="status"><span class="ph" style="padding:2px 6px;font-size:10px">[D? motion: issued + sent]</span>' + te('issued', { doc: t('doc') }) + '</div>';
+    h += '<div class="doc"><div><div class="row"><h2 class="grow" style="margin:0;font-size:22px">' + te('doc') + '</h2>';
+    if (S.alt === 'A') h += '<button class="btn btn-p" data-act="sendOpen" data-frame="' + f + '">✉ ' + te('sendEmail') + '</button><button class="btn btn-s">' + te('download') + '</button>';
+    if (S.alt === 'B') h += '<div style="position:relative"><button class="btn btn-p" data-act="menu" data-frame="' + f + '" aria-expanded="' + u.menu + '">' + te('sendMenu') + ' ▾</button>' + (u.menu ? '<div class="menu" style="inset-inline-end:0;top:48px"><button data-act="sendOpen" data-frame="' + f + '">✉ ' + te('sendEmail') + (c.email ? ' · <bdi dir="ltr">' + esc(c.email) + '</bdi>' : '') + '</button><button disabled>' + te('sms') + ' · ' + te('soon') + '</button><button data-act="menu" data-frame="' + f + '">' + te('download') + '</button><button data-act="menu" data-frame="' + f + '">' + te('share') + '</button></div>' : '') + '</div>';
+    if (S.alt === 'C') h += '<button class="btn btn-s" data-act="sendOpen" data-frame="' + f + '">✉ ' + te('sendEmail') + '</button><button class="btn btn-s">' + te('download') + '</button>';
+    h += '</div>' + docFacts(f);
+    if (S.alt === 'B' && c.asking) { var sf = sendForm(f); h += '<div class="grp" style="padding:14px">' + sf.body + '<div class="row" style="margin-top:10px;justify-content:flex-end">' + sf.foot + '</div></div>'; }
+    h += pdfMock() + '</div><div><div class="sub">' + te('customer') + '</div>' + custCard(f) + '</div></div>';
+    if ((S.alt === 'A' || S.alt === 'C') && c.asking) { var s2 = sendForm(f); h += '<aside class="drawer" role="dialog" aria-label="' + te('sendEmail') + '"><div class="d-head"><h3>' + te('sendEmail') + '</h3><button class="x" data-act="sendCancel" data-frame="' + f + '" aria-label="' + te('close') + '">✕</button></div><div class="d-body">' + s2.body + '</div><div class="d-foot">' + s2.foot + '</div></aside>'; }
+    return h + '</div>';
+  }
+
+  /* ---------- phone ---------- */
+  function phoneShell(inner, overlay) {
+    return '<div class="frame phone-frame">' + (S.mode === 'offline' ? '<div class="offbar">' + te('offline') + '</div>' : '') + '<div class="ph-notch"><span class="num">14:32</span><span>●●● ▮</span></div><div class="ph-body">' + inner + '</div>' + (overlay || '') + '</div>';
+  }
+  function phoneDesk() {
+    var f = 'hd', u = ui(f), rows = rowsFor(f), h = '<div class="ptitle" style="font-size:24px">' + te('desk') + '</div>';
+    if (S.alt === 'C' && u.queue) {
+      var qp = reviewParts(f);
+      return phoneShell('', '<div class="scrim"></div><div class="ph-sheet" role="dialog" aria-label="' + te('toConfirm') + '"><div class="grab"></div><div class="ph-sheet-body">' + qp.body + '</div><div class="ph-sheet-foot">' + qp.foot + '</div></div>' + toastFor(f));
+    }
+    h += searchBox(f, S.alt === 'C') + (S.alt === 'C' ? '' : filterChips(f)) + deskState(f);
+    if (S.alt === 'C' && !u.q && S.mode === 'normal' && counts().to + counts().none > 0) { var n = counts(); h += '<div class="queue"><strong>' + te('toConfirm') + ' · <span class="num">' + (n.to + n.none) + '</span></strong><button class="btn btn-sm" data-act="startQueue" data-frame="' + f + '">' + te('start') + '</button></div>'; }
+    if (S.mode !== 'error' && S.mode !== 'empty') {
+      if (!rows.length) h += noMatch(f);
+      else {
+        h += '<div class="list" style="margin-top:8px">';
+        rows.forEach(function (r) {
+          var c = r.c;
+          h += '<div class="li" data-act="' + (S.alt === 'B' ? 'toggle' : 'open') + '" data-frame="' + f + '" data-id="' + c.id + '" role="button" tabindex="0">' + noCell(c) + '<div class="li-main"><div class="li-name">' + auto(c.name) + '</div>' + (c.trade ? '<div class="sub li-name">' + auto(c.trade) + '</div>' : '') + matchedChip(r.m) + '</div>';
+          if (S.alt === 'B' && c.conf !== 'ok') h += '<button class="btn btn-p btn-sm" data-act="confirm" data-frame="' + f + '" data-id="' + c.id + '"' + (!c.type || S.mode === 'offline' ? ' disabled' : '') + '>' + te('confirm') + '</button>';
+          else h += (c.conf === 'ok' ? '<span class="badge b-ok" aria-label="' + te('confirmed') + '">✓</span>' : confBadge(c));
+          h += '</div>';
+          if (S.alt === 'B' && u.open === c.id) h += '<div style="padding:4px 12px 12px;background:var(--surface-2)">' + kv(regLabel(c), c.reg ? ltr(c.reg) + copyBtn(f, c.id + 'reg', c.reg) : '—') + kv(t('wh'), c.wh ? ltr(c.wh) + copyBtn(f, c.id + 'wh', c.wh) : '—') + kv(t('phone'), '<a href="#" data-act="noop">' + ltr(c.phone) + '</a>') + kv(t('businessType'), c.type ? te(c.type) : '—') + '</div>';
+        });
+        h += '</div>';
+      }
+    }
+    var ov = '';
+    var oc = (S.alt !== 'B') && u.open && byId(u.open);
+    if (oc) ov = '<div class="scrim" data-act="close" data-frame="' + f + '"></div><div class="ph-sheet" role="dialog" aria-label="' + esc(oc.name) + '"><div class="grab"></div><div class="row" style="padding:0 8px"><span class="grow"></span><button class="x" data-act="close" data-frame="' + f + '" aria-label="' + te('close') + '">✕</button></div><div class="ph-sheet-body">' + cardBody(f, oc) + '</div><div class="ph-sheet-foot">' + cardFoot(f, oc) + '</div></div>';
+    return phoneShell(h, ov + toastFor(f));
+  }
+  function phoneSetup() {
+    var f = 'hs', u = ui(f), h = '<div class="row" style="margin:6px 0 10px"><button class="link">' + te('cancel') + '</button><strong class="grow" style="text-align:center">' + te('newProfile') + '</strong><span style="width:56px"></span></div>';
+    h += setupNew(f, true);
+    var foot = setupFoot(f);
+    h += '<div class="note-pane">' + (S.alt === 'A' ? 'Existing profiles: one Home card (moments).' : S.alt === 'B' ? 'Existing profiles: the profile sheet asks.' : 'Existing profiles: Books check finding.') + '</div>';
+    return phoneShell(h, foot ? '<div class="ph-sheet-foot" style="position:absolute;bottom:0;left:0;right:0">' + foot + '</div>' : '');
+  }
+  function phoneCustomer() {
+    var f = 'hc', u = ui(f), c = u.cust, h = '';
+    if (S.alt === 'C' && !c.issued) {
+      h += '<div class="row" style="margin:6px 0 10px"><button class="link">‹</button><strong class="grow" style="text-align:center">' + te('issue') + '</strong><span style="width:40px"></span></div><div class="sub">3 / 3</div>' + custCard(f, true);
+      h += '<div class="grp"><div class="f"><span class="v">' + te('sendEmail') + '</span><button class="sw" role="switch" aria-checked="' + c.sw + '" data-act="sw" data-frame="' + f + '" aria-label="' + te('sendEmail') + '"></button></div>' + (c.sw && !c.email ? '<div style="padding:10px 14px"><input class="inp" type="email" dir="ltr" data-in="custEmail" data-frame="' + f + '" placeholder="name@example.com"></div>' : '') + (c.sw && !c.consentSaved ? '<div class="opt" role="checkbox" tabindex="0" aria-checked="' + c.consent + '" data-act="consent" data-frame="' + f + '"><span class="r" style="border-radius:6px"></span>' + te('consent') + '</div>' : '') + '</div>';
+      return phoneShell(h, '<div class="ph-sheet-foot" style="position:absolute;bottom:0;left:0;right:0"><button class="btn btn-p" data-act="issueGo" data-frame="' + f + '"' + (c.sw && (!/@/.test(c.email) || (!c.consentSaved && !c.consent)) ? ' disabled' : '') + '>' + (c.sw ? te('issueSend') : te('issue')) + '</button></div>');
+    }
+    h += '<div class="row" style="margin:6px 0 10px"><button class="link">‹</button><strong class="grow" style="text-align:center">' + te('doc') + '</strong><span style="width:40px"></span></div>';
+    if (S.alt === 'C' && c.issued) h += '<div class="banner info" role="status">' + te('issued', { doc: t('doc') }) + '</div>';
+    h += docFacts(f) + '<div style="transform:scale(.9);transform-origin:top center">' + pdfMock() + '</div>' + custCard(f);
+    var foot;
+    if (S.alt === 'B') foot = '<button class="btn btn-p" data-act="menu" data-frame="' + f + '">' + te('sendMenu') + ' …</button>';
+    else foot = '<button class="btn btn-p" data-act="sendOpen" data-frame="' + f + '">✉ ' + te('sendEmail') + '</button><button class="btn btn-s" style="flex:0 0 auto">' + te('download') + '</button>';
+    var ov = '<div class="ph-sheet-foot" style="position:absolute;bottom:0;left:0;right:0">' + foot + '</div>';
+    if (S.alt === 'B' && u.menu) ov += '<div class="scrim" data-act="menu" data-frame="' + f + '"></div><div class="ph-sheet" style="top:auto;bottom:0;height:auto"><div class="grab"></div><div class="menu" style="position:static;box-shadow:none;border:0"><button data-act="sendOpen" data-frame="' + f + '">✉ ' + te('sendEmail') + '</button><button disabled>' + te('sms') + ' · ' + te('soon') + '</button><button data-act="menu" data-frame="' + f + '">' + te('share') + ' (share_plus)</button><button data-act="menu" data-frame="' + f + '">' + te('download') + '</button></div><div style="height:24px"></div></div>';
+    if (c.asking) { var sf = sendForm(f); ov += '<div class="scrim" data-act="sendCancel" data-frame="' + f + '"></div><div class="ph-sheet" style="top:auto;bottom:0;max-height:80%" role="dialog" aria-label="' + te('sendEmail') + '"><div class="grab"></div><div class="ph-sheet-body"><strong>' + te('sendEmail') + '</strong><div style="height:8px"></div>' + sf.body + '</div><div class="ph-sheet-foot">' + sf.foot + '</div></div>'; }
+    return phoneShell(h, ov);
+  }
+
+  /* ---------- iPad ---------- */
+  function ipadDesk() {
+    var f = 'id', u = ui(f), rows = rowsFor(f), insp = '', main = '';
+    if (!u.open && !u.queue && rows.length && S.alt !== 'B') u.open = rows[0].c.id;
+    main += '<div class="row"><div class="ptitle grow" style="font-size:24px">' + te('desk') + '</div>' + searchBox(f) + '</div>';
+    if (S.alt === 'C' && !u.queue && S.mode === 'normal' && counts().to + counts().none > 0) { var n = counts(); main += '<div class="queue"><strong>' + te('toConfirm') + ' · <span class="num">' + (n.to + n.none) + '</span></strong><button class="btn btn-sm" data-act="startQueue" data-frame="' + f + '">' + te('start') + '</button></div>'; }
+    if (S.alt !== 'C') main += filterChips(f);
+    main += deskState(f);
+    if (S.mode !== 'error' && S.mode !== 'empty') {
+      if (!rows.length) main += noMatch(f);
+      else if (S.alt === 'B') { main += deskB(f).replace(/^[\s\S]*?(<table)/, '$1'); }
+      else {
+        main += '<table class="t"><thead><tr><th>' + te('colNo') + '</th><th>' + te('colClient') + '</th><th>' + te('colType') + '</th><th>' + te('colConf') + '</th></tr></thead><tbody>';
+        rows.forEach(function (r) { var c = r.c; main += '<tr class="click' + (u.open === c.id ? ' sel' : '') + '" data-act="open" data-frame="' + f + '" data-id="' + c.id + '"><td>' + noCell(c) + '</td><td>' + auto(c.name) + matchedChip(r.m) + '</td><td>' + (c.type ? te(c.type) : '—') + '</td><td>' + confBadge(c) + '</td></tr>'; });
+        main += '</tbody></table>';
+      }
+    }
+    if (S.alt === 'B') return '<div class="frame ipad-frame">' + (S.mode === 'offline' ? '<div class="offbar">' + te('offline') + '</div>' : '') + '<div class="ipad-body noinsp"><div class="ipad-main">' + main + '</div></div>' + toastFor(f) + '</div>';
+    if (u.queue) insp = reviewPane(f);
+    else { var c = u.open && byId(u.open); if (c) insp = cardBody(f, c) + '<div class="row" style="margin-top:8px;justify-content:flex-end">' + cardFoot(f, c) + '</div>'; }
+    return '<div class="frame ipad-frame">' + (S.mode === 'offline' ? '<div class="offbar">' + te('offline') + '</div>' : '') + '<div class="ipad-body"><div class="ipad-main">' + main + '</div><div class="ipad-insp">' + insp + '</div></div>' + toastFor(f) + '</div>';
+  }
+
+  /* ---------- page ---------- */
+  var THESIS = {
+    A: { name: 'A · The client card', thesis: 'The desk stays a list; every identifier, the number and Confirm live on one client card that opens as a drawer (portal), a sheet (phone) or the inspector (iPad).', best: 'The hundredth visit: search → card → copy a number or confirm. Matches drawer-first and today\'s desk shape; least new UI.', cost: 'Confirming 40 new clients is 40 open-confirm-close loops. The number is one tap deeper than in B.', learns: 'Karbon / TaxDome client record (contact + business on one card); Xero Practice Manager identifiers by entity type; Green Invoice customer card.' },
+    B: { name: 'B · The spreadsheet desk', thesis: 'The desk becomes the accountant\'s Excel: number, type, ID/company, withholding and phone are columns, edited in the cell; Confirm is a button in the row; a row expands in place for the rest.', best: 'Offices that live in Hashavshevet and Excel; scanning and fixing many clients at once; nothing opens.', cost: 'Wide table: on a phone it collapses to rows with inline Confirm, losing the card. Inline editing invites accidental changes; masked IDs in a column read as noise. Setup merges Personal/Business with the dealer type into one 7-option list.', learns: 'Hashavshevet card list with sort codes; Finbot card index; the accountants\' own Excel sheet.' },
+    C: { name: 'C · The To-confirm queue', thesis: 'The desk leads with work: a "To confirm · N" queue walks the accountant through each unconfirmed client one at a time (what changed, the proposed number, Confirm & next); search is a big field that jumps straight to a client in a master/detail split.', best: 'The first week with a new office (dozens of clients to classify) and every client edit afterwards. Setup lets the owner hand the question to the accountant.', cost: 'A second mode on the desk (queue vs browse). After onboarding the queue is usually empty, so its space is wasted; the send flow moves into the issue drawer, a bigger change to issuing.', learns: 'Inbox-zero review queues (Karbon Work, Gmail); the VAT period drawer\'s Confirm / Ask for more; Green Invoice\'s send-at-issue.' }
+  };
+  function bar() {
+    function seg(label, key, opts) { return '<span class="seg-label">' + label + '</span><span class="seg" role="group" aria-label="' + label + '">' + opts.map(function (o) { return '<button data-act="set" data-k="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (S[key] === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</span>'; }
+    return '<h1>MUT-1400 · Clients and profiles</h1>' + seg('Alternative', 'alt', [['A', 'A'], ['B', 'B'], ['C', 'C']]) + seg('Language', 'lang', [['ar', 'عربي'], ['en', 'EN'], ['he', 'עברית']]) + seg('Theme', 'theme', [['light', 'Light'], ['dark', 'Dark']]) + seg('State', 'mode', [['normal', 'Normal'], ['empty', 'Empty'], ['error', 'Error'], ['offline', 'Offline']]) + '<button class="btn btn-s btn-sm" data-act="reset">Reset</button>';
+  }
+  function page() {
+    var th = THESIS[S.alt], dir = S.lang === 'en' ? 'ltr' : 'rtl';
+    var h = '<section class="thesis"><h2>' + esc(th.name) + (S.alt === 'A' ? '<span class="rec">Recommended</span>' : '') + '</h2><p style="margin:0">' + esc(th.thesis) + '</p><dl><dt>Best at</dt><dd>' + esc(th.best) + '</dd><dt>Costs</dt><dd>' + esc(th.cost) + '</dd><dt>Learns from</dt><dd>' + esc(th.learns) + '</dd></dl>' +
+      '<p class="sub" style="margin:8px 0 0">Try searching: <b>1</b> (client numbers 1xx), <b>5185</b> (company number), <b>9922</b> (ID last 4), <b>203439922</b> (full ID, server match), <b>9385</b> (withholding), <b>دراوشه</b> (ة/ه folded), <b>סטודיו</b>, <b>054</b>; open <b>يوسف زعبي</b> or <b>سلمى عودة</b> and Confirm; edit a number to <b>101</b> (taken).</p></section>';
+    h += '<h2 class="sec">Portal · desktop (1280 × 800)</h2><div class="scroller"><div class="frame desk-frame" dir="' + dir + '" lang="' + S.lang + '">' + portalChrome('clients') +
+      '<div class="tabs" role="tablist">' + [['desk', t('desk')], ['setup', t('newProfile') + ' / ' + t('bizDetails')], ['customer', t('customer') + ' · ' + t('sendEmail')]].map(function (p) { return '<button role="tab" data-act="ptab" data-v="' + p[0] + '" aria-selected="' + (S.portalTab === p[0]) + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
+    if (S.portalTab === 'desk') h += '<div class="main">' + (S.alt === 'A' ? deskA('pd') : S.alt === 'B' ? deskB('pd') : deskC('pd')) + '</div>' + toastFor('pd');
+    else if (S.portalTab === 'setup') h += portalSetup();
+    else h += '<div class="main">' + portalCustomer() + '</div>';
+    h += '</div></div>';
+    h += '<h2 class="sec">Phone · iPhone 16 (390 × 844)</h2><div class="scroller"><div class="phones" dir="' + dir + '" lang="' + S.lang + '">' +
+      '<div class="phone-col"><h3>Desk: search, numbers, card, confirm</h3>' + phoneDesk() + '</div>' +
+      '<div class="phone-col"><h3>Profile setup: business type</h3>' + phoneSetup() + '</div>' +
+      '<div class="phone-col"><h3>Customer card and send by email</h3>' + phoneCustomer() + '</div></div></div>';
+    h += '<h2 class="sec">iPad · landscape (1180 × 820): desk</h2><div class="scroller"><div dir="' + dir + '" lang="' + S.lang + '">' + ipadDesk() + '</div></div>';
+    return h;
+  }
+  function toastFor(frame) {
+    if (!S.toast || S.toast.frame !== frame) return '';
+    return '<div class="toast" role="status">' + te('confirmedToast') + ' · ' + esc(S.toast.name) + '<button class="link" data-act="undo">' + te('undo') + '</button></div>';
+  }
+
+  /* ---------- render ---------- */
+  var appEl = document.getElementById('app'), barEl = document.getElementById('bar');
+  function render(focus) {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    barEl.innerHTML = bar();
+    appEl.innerHTML = page();
+    if (focus) {
+      var el = appEl.querySelector('[data-in="' + focus.k + '"][data-frame="' + focus.f + '"]');
+      if (el) { el.focus(); try { var L = el.value.length; el.setSelectionRange(L, L); } catch (e) { /* not a text input */ } }
+    }
+  }
+
+  /* ---------- actions ---------- */
+  var toastTimer = null;
+  function doConfirm(frame, id) {
+    var u = ui(frame), c = byId(id); if (!c || S.mode === 'offline') return;
+    if (S.mode === 'error') { u.err = true; return; }
+    var prev = JSON.parse(JSON.stringify(c));
+    if (u.editing && u.draft && u.draft.id === id) {
+      var d = u.draft;
+      if (d.no && S.clients.some(function (o) { return o.no === +d.no && o.id !== id; })) return;
+      if (d.reg && !checkOk(d.reg)) return;
+      c.type = d.type; c.track = (d.type === 'LICENSED' || d.type === 'EXEMPT') ? d.track : null; c.reg = d.reg; c.wh = d.wh; c.name = d.name; c.no = d.no ? +d.no : c.no;
+    }
+    if (!c.type) return;
+    if (!c.no) c.no = nextFree(c.type);
+    c.conf = 'ok'; c.at = [8, 12, 14, 32]; c.changed = null;
+    u.editing = false; u.draft = null; u.err = null;
+    S.toast = { frame: frame, id: id, prev: prev, name: c.name };
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { S.toast = null; render(); }, 6000);
+  }
+  var ACTIONS = {
+    set: function (el) { S[el.getAttribute('data-k')] = el.getAttribute('data-v'); sset('mut1400.' + el.getAttribute('data-k'), el.getAttribute('data-v')); if (el.getAttribute('data-k') === 'alt') resetFrames(); },
+    reset: function () { resetFrames(); S.mode = 'normal'; },
+    mode: function (el) { S.mode = el.getAttribute('data-v'); },
+    ptab: function (el) { S.portalTab = el.getAttribute('data-v'); },
+    filter: function (el, f) { ui(f).filter = el.getAttribute('data-v'); },
+    open: function (el, f) { var u = ui(f); u.open = el.getAttribute('data-id'); u.editing = false; u.draft = null; u.err = null; u.queue = null; },
+    toggle: function (el, f) { var u = ui(f), id = el.getAttribute('data-id'); u.open = u.open === id ? null : id; },
+    close: function (el, f) { var u = ui(f); u.open = null; u.editing = false; u.draft = null; u.err = null; },
+    edit: function (el, f) { ui(f).editing = true; },
+    cancelEdit: function (el, f) { var u = ui(f); u.editing = false; u.draft = null; },
+    confirm: function (el, f) { doConfirm(f, el.getAttribute('data-id')); },
+    undo: function () { if (!S.toast) return; var p = S.toast.prev; for (var i = 0; i < S.clients.length; i++) if (S.clients[i].id === p.id) S.clients[i] = p; S.toast = null; },
+    copy: function (el, f) { var u = ui(f); u.copied = el.getAttribute('data-v'); setTimeout(function () { if (u.copied) { u.copied = null; render(); } }, 1500); },
+    editNo: function (el, f) { var c = byId(el.getAttribute('data-id')); ui(f).numDraft = { id: c.id, v: String(c.no || nextFree(c.type) || '') }; },
+    saveNo: function (el, f) { var u = ui(f), nd = u.numDraft; if (!nd) return; if (S.clients.some(function (o) { return o.no === +nd.v && o.id !== nd.id; })) return; byId(nd.id).no = +nd.v || null; u.numDraft = null; },
+    startQueue: function (el, f) { var u = ui(f); u.queue = { ids: queueIds(), i: 0 }; u.open = null; u.draft = null; },
+    endQueue: function (el, f) { var u = ui(f); u.queue = null; u.editing = false; u.draft = null; },
+    skip: function (el, f) { var u = ui(f); u.queue.i++; u.draft = null; },
+    confirmNext: function (el, f) { var u = ui(f); u.editing = true; doConfirm(f, el.getAttribute('data-id')); if (byId(el.getAttribute('data-id')).conf === 'ok') { u.queue.i++; u.draft = null; } },
+    setupKind: function (el, f) { ui(f).setup.kind = el.getAttribute('data-v'); },
+    setupType: function (el, f) { var s = ui(f).setup; s.type = el.getAttribute('data-v'); s.choice = null; },
+    setupAcc: function (el, f) { var s = ui(f).setup; s.choice = 'ACC'; s.type = null; },
+    setupChoice: function (el, f) { ui(f).setup.choice = el.getAttribute('data-v'); },
+    setupNext: function (el, f) { var s = ui(f).setup; if (s.kind === 'BUSINESS') s.step = 2; else s.done = true; },
+    setupLater: function (el, f) { var s = ui(f).setup; s.later = true; s.type = null; s.done = true; },
+    setupCreate: function (el, f) { var s = ui(f).setup; if (S.alt === 'B') { if (s.choice === 'UNSURE') s.later = true; else if (s.choice !== 'PERSONAL') s.type = s.choice; } if (s.choice === 'ACC') s.later = true; s.done = true; },
+    resetSetup: function (el, f) { var u = ui(f); u.setup = { name: 'كراج الصفا', kind: 'BUSINESS', type: null, done: false, later: false, choice: null }; },
+    promptType: function (el, f) { var p = ui(f).prompt; p.type = el.getAttribute('data-v'); p.done = true; p.later = false; },
+    promptLater: function (el, f) { var p = ui(f).prompt; p.done = true; p.later = true; p.type = null; },
+    promptReset: function (el, f) { ui(f).prompt = { type: null, done: false, later: false }; },
+    sendOpen: function (el, f) { var u = ui(f); u.menu = false; u.cust.asking = true; u.cust.err = false; },
+    sendCancel: function (el, f) { ui(f).cust.asking = false; },
+    sendGo: function (el, f) { var c = ui(f).cust; if (S.mode === 'error') { c.err = true; return; } c.sent = c.email; c.consentSaved = true; c.asking = false; },
+    consent: function (el, f) { var c = ui(f).cust; c.consent = !c.consent; },
+    sw: function (el, f) { var c = ui(f).cust; c.sw = !c.sw; },
+    issueGo: function (el, f) { var c = ui(f).cust; c.issued = true; if (c.sw) { c.sent = c.email; c.consentSaved = true; } },
+    menu: function (el, f) { var u = ui(f); u.menu = !u.menu; },
+    noop: function () {}
+  };
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null; if (!el) return;
+    if (el.tagName === 'A') e.preventDefault();
+    var act = el.getAttribute('data-act'), f = el.getAttribute('data-frame');
+    if (e.target.closest('input,select,textarea') && act !== 'consent') return;
+    if (ACTIONS[act]) { ACTIONS[act](el, f); render(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('role') && e.target.hasAttribute('data-act') && e.target.tagName !== 'BUTTON') { e.preventDefault(); e.target.click(); }
+    if (e.key === 'Escape') { Object.keys(S.ui).forEach(function (k) { var u = S.ui[k]; u.open = null; u.menu = false; u.cust.asking = false; u.editing = false; }); render(); }
+  });
+  document.addEventListener('input', function (e) {
+    var el = e.target, k = el.getAttribute && el.getAttribute('data-in'); if (!k) return;
+    var f = el.getAttribute('data-frame'), u = ui(f), v = el.value;
+    if (k === 'q') { u.q = v; render({ k: 'q', f: f }); return; }
+    if (k === 'custEmail') { u.cust.email = v.trim(); render({ k: k, f: f }); return; }
+    if (k === 'cellno') { u.numDraft.v = v.replace(/\D/g, ''); render({ k: k, f: f }); return; }
+    if (k === 'dno' || k === 'dreg' || k === 'dwh' || k === 'dname') {
+      var c = byId(u.open || (u.queue && u.queue.ids[u.queue.i])); var d = draftOf(f, c);
+      if (k === 'dno') d.no = v.replace(/\D/g, ''); if (k === 'dreg') d.reg = v.replace(/\D/g, ''); if (k === 'dwh') d.wh = v.replace(/\D/g, ''); if (k === 'dname') d.name = v;
+      render({ k: k, f: f });
+    }
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target, k = el.getAttribute && el.getAttribute('data-in'); if (!k) return;
+    var f = el.getAttribute('data-frame'), u = ui(f), v = el.value;
+    if (k === 'dtype' || k === 'dtrack') {
+      var c = byId(u.open || (u.queue && u.queue.ids[u.queue.i])), d = draftOf(f, c);
+      if (k === 'dtype') { d.type = v || null; if (!c.no) d.no = nextFree(d.type); if (v === 'EXEMPT') d.track = 'SMALL'; }
+      else d.track = v;
+      render(); return;
+    }
+    if (k === 'celltype') { var cc = byId(el.getAttribute('data-id')); cc.type = v || null; if (!cc.no && cc.type) cc.no = nextFree(cc.type); if (cc.conf === 'ok') cc.conf = 'to'; render(); return; }
+    if (k === 'promptSel') { var p = u.prompt; if (v) { p.type = v; p.done = true; } else { p.done = true; p.later = true; } render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
