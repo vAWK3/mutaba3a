@@ -1,6 +1,8 @@
 # MUT-432 UX: log receipts and card statements from your own Claude
 
 epic-ops ux-architect, 2026-12-07. Inputs: the epic's Shape, MUT-1158, MUT-1389, MUT-1390, MUT-1358, MUT-1359, MUT-1362, `research.md` in this folder, and today's code (`ConnectClaudeDrawer.tsx`, `YouAccount.tsx`, `CaptureSourceBadge.tsx`, `pages/statements/*`, `DESIGN.md`; phone `settings_screen.dart`, `account_security_screen.dart`, `connected_apps_screen.dart`, `statements/*`, `MColors`).
+**Status: Basel picked B (2026-12-07). §11 is the post-pick refinement and overrides anything above it where they differ.**
+
 Wireframes: `wireframes.html` (one page; A/B/C switcher, ar/en with RTL, light/dark, portal and phone side by side). Hebrew is in the copy deck below, not in the page.
 
 Fixed and not reopened here: Model 2 (the person on the You island, the profile under the chip), the switch is the person's and on by default, off revokes every connected agent, `suggest_profiles` suggests from the person's own vendor history only, Claude.ai cannot send us files, MUT-1359's per-row picker is the only per-row picker, and a cross-profile duplicate names the other profile only.
@@ -35,7 +37,7 @@ Fixed and not reopened here: Model 2 (the person on the You island, the profile 
 
 | Thing | Belongs to | Portal | Phone |
 |---|---|---|---|
-| Allow Claude switch, Connect Claude, connected apps | the person | You › Account › Connect Claude (drawer, `?connectClaude=1`) | Account › Settings › Claude (new row and screen) |
+| Allow Claude switch, Connect Claude, connected apps | the person | You › Account › Connect Claude (drawer, `?connectClaude=1`) | Account › Sign-in & security › Claude (new row next to Connected apps; decided after the pick) |
 | The receipts-by-email address (a way to attach later) | the person | You › Account › Receipts by email (exists) | Account › Settings (exists) |
 | Where each row lands; the suggestion | the profile (per row) | the per-row picker (MUT-1359) | the profile pill per row |
 | What Claude added, after it lands | the profile | Spent › Expenses (badge), Spent › Needs receipt | Recent (badge), Needs receipt |
@@ -47,8 +49,8 @@ Fixed and not reopened here: Model 2 (the person on the You island, the profile 
 - **Claude itself** (the main door; principle 1). The person is already in Claude with the PDF or the folder. Every alternative starts there.
 - **The link Claude returns** (B): `reviewUrl` in the tool result; Claude shows it as a link.
 - **Home to-do** (B, C): a count, never money (memory: no totals on home).
-- **Phone push** (B): one per batch, under the existing reminder caps.
-- **You › Account › Connect Claude** and **Account › Settings › Claude**: only for setup and the switch.
+- **Phone push** (B): at most one per batch; rules in §11.2.
+- **You › Account › Connect Claude** and **Account › Sign-in & security › Claude**: only for setup and the switch.
 - **Guide MUT-680** (with MUT-672) and the `how_to` tool (MUT-1157): how to connect, from inside Claude.
 
 ---
@@ -63,7 +65,7 @@ Fixed and not reopened here: Model 2 (the person on the You island, the profile 
 |---|---|---|---|
 | In Claude | Claude shows the table with a profile per row, asks once about the 3 unknown; Rana answers in one message; rows are written | Claude sends the batch and gives a link; nothing is written | Claude writes 9 drafts to their profiles, 3 to Unsorted; says so |
 | Approving | done in the chat | one screen, portal or phone; pick 3 profiles; Confirm | per profile: Spent › From Claude › Approve 4; then Personal; then Unsorted on the phone |
-| Afterwards in each profile | ordinary rows with «أضافها Claude»; Spent filter «من Claude» | ordinary rows with the badge; the batch stays reachable from Home until its Undo window ends | the tab empties and disappears; rows keep the badge |
+| Afterwards in each profile | ordinary rows with «أضافها Claude»; Spent filter «من Claude» | ordinary rows with the badge; the Home to-do leaves on Confirm | the tab empties and disappears; rows keep the badge |
 | Receipts | Needs receipt per profile | Needs receipt per profile (links per profile on the Done screen) | Needs receipt per profile, after approval |
 
 **Receipts later.** Claude.ai can't hand us the photos (research §5). The rows land as Needs receipt in their profiles. Rana attaches them on the phone (camera, existing), forwards them to her receipts address (existing), or, in Claude Code, Claude uploads them itself (signed URL, works today).
@@ -100,7 +102,7 @@ Fixed and not reopened here: Model 2 (the person on the You island, the profile 
 
 **F5 Disconnect one app.** Existing row confirm and toast. Unchanged.
 
-**F6 Phone settings.** Account › Settings › «Claude» (sub as on the portal) → screen: switch; when on: connected apps (Disconnect with the existing destructive dialog, `ConfirmDeleteDialog`), MCP address with Copy and Share (to send it to the laptop). Connecting happens in Claude, not on the phone. Off with agents: the same sentence as the portal, in a dialog.
+**F6 Phone settings.** Account › Sign-in & security › «Claude» (next to Connected apps) (sub as on the portal) → screen: switch; when on: connected apps (Disconnect with the existing destructive dialog, `ConfirmDeleteDialog`), MCP address with Copy and Share (to send it to the laptop). Connecting happens in Claude, not on the phone. Off with agents: the same sentence as the portal, in a dialog.
 
 **F7 One receipt** (any alternative, today's behaviour kept). In Claude: "add this Aroma receipt". Claude calls `suggest_profiles` with one line, proposes "Personal?" and writes on yes (`add_expense`, destination required). A single receipt doesn't need a review screen in any alternative.
 
@@ -128,9 +130,9 @@ B2. Claude: "Sent 13 rows to MTB3A: 9 have a profile, 3 need one, 1 is already i
 B3. The link opens `/from-claude/$batchId`: the statement review (MUT-794) with MUT-1359's per-row profile picker. Sections as today: «لتقرّر» 3 · «للإضافة» 9 · «موجودة في دفاترك» 1 (Bezeq, «موجود في مكتب حداد») · «متروكة» 1 (a refund, out of scope).
 B4. Rana picks a profile for the 3 (select rows → «نقل إلى…» bulk, or per row). Footer counts per profile; Confirm.
 B5. Done pane: «تمّ» · counts per profile, each a link to that profile's Needs receipt · Undo (all or nothing across profiles, MUT-1358's rule).
-B6. In each profile afterwards: ordinary rows with «أضافها Claude». The batch stays on Home as «من Claude · تمّ» until its Undo window ends, then leaves.
+B6. In each profile afterwards: ordinary rows with «أضافها Claude». The Home to-do leaves on Confirm; Undo lives on the Done pane (30 s).
 - *Phone*: one push «أرسل Claude ‏13 سطرًا للمراجعة» → the From Claude screen (the invoice inbox's pattern: rows, a profile pill each, «اعتمِد 12»). Same review, same server object, so whichever device approves first wins and the other shows «تمّ».
-- *Edge, the person never opens it*: Home keeps the to-do (no repeat push). After 30 days the batch is discarded quietly (nothing was written). Claude can see it's still waiting (`list_reviews`, read-only) and says so next time.
+- *Edge, the person never opens it*: Home keeps the to-do (no repeat push). After 7 days (the statement read's own expiry) the batch is deleted quietly (nothing was written). Claude can see it's still waiting (`list_reviews`, read-only) and says so next time.
 - *Edge, Claude sends the same statement twice*: the second batch shows those rows in «موجودة في دفاترك» / "In another review" and adds nothing twice.
 - *Edge, offline*: the review keeps the choices on the device; Confirm is disabled with «غير متصل»; back online, Confirm returns.
 - *Edge, confirm failed*: existing banner «لم يُضف شيء. حاول مجددًا.» (one transaction).
@@ -160,11 +162,11 @@ C5. Unsorted drafts: on the phone (Recent › «غير مصنّف»). The portal
 | You › Account row «ربط Claude» | on, no apps «مفعّل» · on with n «مفعّل · 2 مرتبط» · off «متوقف» · server OAuth off: row hidden · local mode: hidden |
 | Connect Claude drawer | loading (Skeleton) · first time (switch on, address, steps, empty list) · connected (list) · confirming off (in-place) · off (switch only) · turning off failed (banner) · revoke-one confirming / failed (exist) · unreachable (Retry; switch disabled) · server off («غير متاح بعد») |
 | Consent page while off | refusal line + «فتح الحساب» |
-| Phone Settings row «Claude» | same subs as the portal row |
+| Phone Sign-in & security row «Claude» | same subs as the portal row |
 | Phone Claude screen | loading · on/no apps · on/connected · off · off-confirm dialog · load error (Retry) · offline (switch disabled, banner) |
 | A · Spent toolbar chip «من Claude» | hidden (none in profile) · off · on (filtered) · on/empty «لا شيء من Claude في هذه الفترة.» |
 | B · Review `/from-claude/$id` | loading · ready with To decide · ready, all decided · confirming (busy) · confirm failed (banner) · offline (Confirm disabled) · closed month (row notice) · done (counts, Undo with drain) · undo too late · gone/discarded «لم يعد هذا موجودًا.» · already confirmed on another device «تمّ» |
-| B · Home to-do | «من Claude · n للمراجعة» · «من Claude · تمّ» (until undo window ends) · none |
+| B · Home to-do | «من Claude · n للمراجعة» · none (see §11.6 for the final list) |
 | B · Phone From Claude screen | list · a row's profile sheet · approving · done · offline · error |
 | C · Spent › From Claude tab | hidden (no drafts) · list · selected (bulk bar) · approving · approved (tab gone, toast with Undo) · offline · approve failed |
 | C · Phone Recent strip | hidden · «من Claude · n» · Unsorted drafts |
@@ -197,7 +199,6 @@ Minimal; no explainer lines. Existing keys are reused where they exist (marked *
 | connect.intro *exists, change* | drop it (says "approve in the chat", only true in A) | | |
 | fromClaude.title | من Claude | From Claude | מ-Claude |
 | fromClaude.homeTodo.one / other | من Claude · سطر واحد للمراجعة / من Claude · {n} سطر للمراجعة | From Claude · {n} row(s) to review | מ-Claude · {n} שורות לבדיקה |
-| fromClaude.homeDone | من Claude · تمّ | From Claude · Done | מ-Claude · הושלם |
 | fromClaude.sentAt | أُرسل {date} {time} | Sent {date} {time} | נשלח {date} {time} |
 | fromClaude.suggested | مقترح | Suggested | מוצע |
 | fromClaude.chooseProfile | اختر ملفًا | Choose profile | בחירת פרופיל |
@@ -273,13 +274,13 @@ What would change the recommendation: if Basel wants the epic's literal "Done wh
 ## 9. Rule conflicts and gaps noticed (for the planner)
 
 1. **Epic "Done when" says "approves rows in chat".** B moves approval into MTB3A. If B is picked, the Done-when line needs rewording.
-2. **Phone placement.** The brief says Account › Settings; today the phone's Connected apps (Malafat) sits in Account › Sign-in & security (`account_security_screen.dart`). The wireframes follow the brief (Settings › Claude) and keep Malafat's list where it is. Two places for "connected apps" on the phone, unless the planner moves Malafat's into the Claude screen (or the Claude row into Sign-in & security, matching the portal, where both rows sit in You › Account).
+2. **Phone placement. SETTLED after the pick:** the Claude row goes under Account › Sign-in & security, next to Connected apps. (Was: the brief said Account › Settings; today the phone's Connected apps (Malafat) sits in Account › Sign-in & security (`account_security_screen.dart`). The wireframes follow the brief (Settings › Claude) and keep Malafat's list where it is. Two places for "connected apps" on the phone, …). The wireframe's phone row now sits there.
 3. **Two Arabic names for one concept on the portal:** `connect.appsTitle` «التطبيقات المرتبطة» vs `connectedApps.title` «التطبيقات المتصلة». The phone uses «المرتبطة». Recommend «التطبيقات المرتبطة» everywhere.
 4. **`connect.intro` says "when you approve it in the chat"**: true only in A. Drop it (minimal copy).
 5. **MUT-1389 AC2** forbids counts in the chip sheet, so C's seed "chip › This profile › From Claude" is moved to Spent and Home.
 6. **The portal has no Unsorted view.** A and B don't need one (unknowns are asked or decided in the review); C does.
 7. **MCP tool descriptions** say "destination has no default: ask every time"; with suggestions (MUT-1390) they say "propose the suggestion, ask once for the set". In B the batch tool asks nothing in the chat.
-8. **Push in B** must sit under the existing reminder cap rules (MUT-601) and respect Notifications settings; one per batch, none for single receipts.
+8. **Push in B. SETTLED in §11.2.**
 
 ## 10. Placeholders for the moments-designer
 
@@ -288,3 +289,110 @@ What would change the recommendation: if Basel wants the epic's literal "Done wh
 - `[D? motion: B's Done pane: rows settle into their profiles' counts]`, reduced-motion: counts appear.
 - `[D? haptic: phone Approve N success]`: the existing save haptic.
 - `[D? still: B's "gone/discarded" empty state]`.
+
+---
+
+## 11. Post-pick refinement: B (2026-12-07)
+
+Basel picked **B · Review in MTB3A**. A and C stay on the page behind the switcher, marked "Not refined", exactly as he saw them. B is the default.
+
+### 11.1 The server object: a "From Claude" review is a statement read with no file
+
+I reuse MUT-790's `BankStatementRead` rather than add a model, so the review, choices, Confirm, row keys, Undo and Needs receipt all come for free.
+
+| Field / rule | Upload today | From Claude |
+|---|---|---|
+| `source` (new column, `'upload'` default) | `'upload'` | `'agent'` |
+| `storageKey` | the file | `NULL` (no file; Claude.ai can't send one) |
+| `fileSha256` | the file's hash | SHA-256 of the canonical lines (date, amount minor, currency, description, sorted). The same lines sent again to the same anchor profile return the same review: no second batch. |
+| `status` | `PENDING` → `DONE` after OCR | `DONE` at creation; `result` holds the rows Claude sent, in the existing `StatementReading` shape, each with its `suggestedProfileId` from `suggest_profiles`. `printedTotal` is optional and drives the existing total-mismatch line. |
+| `organizationId` (anchor) | the profile uploaded in | the profile most rows were suggested into; a tie or no suggestion falls back to the person's most recently opened writable profile. The anchor only says where the record lives. Every row has its own target (MUT-1358). |
+| `uploadedByUserId` | the uploader | the person whose Claude sent it |
+| Who sees it | everyone who can see the profile's statements | **the sender only.** The list and read routes filter `source='agent'` reads to `uploadedByUserId = me`. Co-owners, accountants and Malafat never see it, even on the anchor profile. It isn't listed in Spent › Statements. |
+| Rows | ≤ 2,000 (existing `too_many_rows`) | the batch tool takes ≤ 500 lines per call. A larger set becomes more than one review. |
+| Choices | `BankStatementChoice` | same, plus MUT-1358's `targetProfileId`. A row with no choice follows its suggestion; a row with no suggestion waits in «لتقرّر». |
+| Confirm | MUT-1135 + MUT-1358 | the same transaction across target profiles. Entries carry `captureSource 'mcp'`, so the existing «أضافها Claude» badge shows. Row keys are recorded per target profile, so uploading the real statement later shows those rows as «موجودة في دفاترك». Closed-month refusal checked per target. **No scan metered**: there was no OCR. |
+| Receipts | none | rows staged by Claude Code (`start_receipt_upload` before the batch) carry their receipt id; Confirm attaches it. The others land in each profile's Needs receipt. |
+| Expiry | `expiresAt` 7 days | the same 7 days. On expiry it is deleted with nothing written. The tool result returns `reviewUrl` and `expiresAt`. A read-only `list_reviews` lets Claude say "still waiting" next time. |
+| Undo | 30 s, all or nothing | the same (MUT-1358: all profiles or none, 409 `UNDO_TOO_LATE`). |
+| Route | `/p/$id/expenses/statements/$readId` | `/from-claude/$readId`, outside any profile (like `/capture`). The chip is hidden there (MUT-1389 hides it on person-level routes). A back link names the profile you came from. |
+
+Telemetry (server sink, counts only): `mcp_tool_called {tool:'send_for_review', lines, suggested}`, then `statement_confirmed {source:'agent', rows, profiles, suggestion_taken}` through the existing statement events.
+
+### 11.2 The push: at most one per batch, under MUT-601
+
+- **Only if unopened.** The push goes 15 minutes after the batch arrives, and only if the person hasn't opened the review on any device. The common case is Rana at her laptop clicking Claude's link, so no push is sent.
+- **Quiet hours** (21:00–08:30, `quiet-hours.ts`): a batch that becomes due inside them waits until 08:30, and only if it's still unopened then.
+- **Caps:** it counts as a system push under `REMINDER_CAP_PER_DAY/WEEK`, or `MOMENTS_PUSH_PER_*` when `MOMENTS_ENGINE` is on. When the cap is spent there is no push, and the Home to-do still carries it.
+- **Respects Notifications:** it uses the reminders category, so turning reminders off silences it.
+- **Lock-screen text is a count only:** «أرسل Claude ‏13 سطرًا للمراجعة». No vendor, no amount (MUT-601: no money on a lock screen).
+- Never a second push for the same batch. None for a single receipt (F7).
+
+### 11.3 Home to-do in every profile the batch touches
+
+- **Touched** means the anchor, plus every profile that is a row's current target (suggested or chosen).
+- **Same item everywhere:** «من Claude · 13 سطر للمراجعة» plus «أُرسل 7 كانون الأول 19:40», in each touched profile's Home › Receipts & to-dos and on the phone's Recent strip. The count is the whole batch, so it reads the same everywhere. Counts only, no money.
+- **Sender only**, like the review.
+- **Ends:** it disappears on Confirm, on discard, or at expiry. The earlier «من Claude · تمّ» row is dropped, because a 30 s Undo doesn't outlive a Home visit.
+
+### 11.4 Undo across profiles
+
+The Done pane shows «تمّ», one line per profile with its count (each linking to that profile's Needs receipt), and «تراجع» with the 30 s drain bar. This is the statement review's own rule (`UNDO_WINDOW_MS`, familiarity). Undo removes every entry in every profile or none; if any entry changed meanwhile, «لا يمكن التراجع الآن» (exists). After the window, fixes go through the expense drawer's Move and Delete (F9).
+
+### 11.5 apple-design pass on B (each finding names its principle)
+
+| # | Finding | Principle (apple-design) | Changes the plan? |
+|---|---|---|---|
+| 1 | The review must say where you came from and how to get out: a back link naming the profile, the title «من Claude» and the sent time. The chip is hidden (there's no single profile here). | Wayfinding (§16) | **Yes**: back link, chip hidden (was «كل الملفات»). |
+| 2 | «موجودة في دفاترك» and «متروكة» start folded. «لتقرّر» comes first and open, so the one thing to do is the most obvious. | Simplicity, not minimalism: show the common path first (§16.6) | **Yes**: folded sections. |
+| 3 | With no file to compare against, the person can't check Claude's reading. When Claude passes the statement's printed total, show the existing «الأسطر … · في الكشف …» line. | Responsibility: previews and checks with AI (§16.3) | **Yes**: optional `printedTotal` on the batch tool. |
+| 4 | No "are you sure?" before Confirm. Undo for 30 s instead, all or nothing. | Agency: forgiveness over confirmation (§16.2) | No (kept). |
+| 5 | A push the person doesn't need is noise: only if unopened for 15 min, never in quiet hours, under caps. | Multimodal: Utility, feedback only where it earns its place (§13) | **Yes**: §11.2 (was "one per batch"). |
+| 6 | Changing a row's profile updates the footer counts and Confirm's state on the same frame. Confirm's press shows on pointer-down. The busy state appears only if the save takes over ~400 ms. | Response (§1) | No (build note). |
+| 7 | Phone: the per-row profile sheet rises from the tapped pill's row and returns there. The bulk «نقل إلى…» sheet rises from the footer button. | Spatial consistency: anchored origins (§7) | No (build note for the moments-designer). |
+| 8 | Phone bulk move: a «تحديد» mode as in the invoice inbox, cards become selectable, and the footer turns into «نقل n إلى…». Without it, moving 3 rows means 3 sheets. | Familiarity (phone invoice inbox) + Simplicity (§16.4, §16.6) | **Yes**: phone Select mode added. |
+| 9 | Keep each platform's own verb: portal «تأكيد» (statement review), phone «اعتمِد n» (invoice inbox). | Familiarity: same thing, same place, per platform (§16.4) | No (decided, noted). |
+| 10 | A closed month shows on the row the moment that profile is picked, not only when Confirm refuses. The person picks another profile there. | Feedback: warn before problems, validate inline (§16) | No (MUT-1200 notice reused; placement made explicit). |
+| 11 | Done pane: rows settle into per-profile lines with a critically damped spring (damping 1.0, response ~0.4). Reduced motion: a cross-fade. Phone success haptic on the same frame as «تمّ». | Springs (§4), Reduced motion (§14), Harmony (§13) | No: placeholders for the moments-designer. |
+| 12 | Phone cards keep 44 pt targets. The whole pill row is the tap target. At the largest Dynamic Type the amount wraps under the vendor instead of truncating. | Flexibility (§16.5) | No (build note). |
+
+### 11.6 Final state inventory (B)
+
+| Screen | States |
+|---|---|
+| Review `/from-claude/$id` (portal) | loading · ready (To decide open; Already in your books and Skipped folded) · totals line (only with `printedTotal`; mismatch uses the existing wording) · rows selected (bulk «نقل إلى…») · all decided (Confirm enabled) · a row targets a closed month (row notice, Confirm disabled) · confirming (busy after 400 ms) · confirm failed (banner) · offline (banner, Confirm disabled, choices kept on the server as they're made) · done (per-profile counts + Needs receipt links + Undo 30 s) · undo too late · confirmed on another device («تمّ», no Undo) · gone / expired («لم يعد هذا موجودًا.» + back) · unreachable (Retry) · not yours (404, same as gone) |
+| Phone From Claude screen | list (To decide first) · profile sheet for a row · Select mode · bulk «نقل n إلى…» sheet · approving · done (+ Undo) · confirmed elsewhere · offline · error · gone |
+| Phone push | sent (count only) · held for quiet hours to 08:30 · not sent (opened already, or cap spent) |
+| Home to-do (each touched profile, sender only) | «من Claude · n سطر للمراجعة» · none |
+| Phone Recent strip | same as the Home to-do |
+| Phone Account › Sign-in & security › Claude | on «مفعّل» · on with n «مفعّل · n مرتبط» · off «متوقف» |
+| Connect Claude (portal drawer and phone screen) | unchanged from §4 |
+
+### 11.7 Copy additions and changes (B)
+
+| Key | Arabic | English | Hebrew | |
+|---|---|---|---|---|
+| fromClaude.back | ‹ {profile} | ‹ {profile} | ‹ {profile} | new |
+| fromClaude.select (phone) | تحديد | Select | בחירה | reuses invoiceInboxSelect |
+| fromClaude.moveN (phone) | نقل {n} إلى… | Move {n} to… | העברת {n} אל… | new |
+| fromClaude.moveSelected (sheet title) | نقل المحدد إلى | Move selected to | העברת הנבחרים אל | new |
+| fromClaude.homeTodo | من Claude · {n} سطر للمراجعة | From Claude · {n} rows to review | מ-Claude · {n} שורות לבדיקה | plural forms per locale |
+| fromClaude.push | أرسل Claude ‏{n} سطرًا للمراجعة | Claude sent {n} rows to review | Claude שלח {n} שורות לבדיקה | unchanged; count only |
+| statements.totalMismatch | الأسطر: {read} · في الكشف: {printed} | Rows read: {read} · Statement says {printed} | השורות: {read} · בדף החשבון: {printed} | exists (he to check) |
+| statements.undoTooLate | لا يمكن التراجع الآن | Can't undo now | אי אפשר לבטל עכשיו | exists |
+| fromClaude.homeDone | removed | | | dropped |
+
+Agent-facing (English; Claude relays): the batch tool's description says "Use for more than 3 lines. Nothing is written until the person confirms in MTB3A. Show reviewUrl as a link. Pass printedTotal when the statement prints one." The result includes `reviewUrl`, `expiresAt`, and counts `{suggested, toDecide, alreadyInBooks}`.
+
+### 11.8 What changed from what Basel saw (B)
+
+1. **Phone row moved** from Account › Settings to Account › Sign-in & security, next to Connected apps.
+2. **Review header:** a back link to the profile you came from. The profile chip is hidden (was «كل الملفات»).
+3. **Folded sections:** «موجودة في دفاترك» and «متروكة» start folded.
+4. **Totals line:** shown when Claude passes the statement's printed total.
+5. **Phone Select mode** with bulk «نقل n إلى…» (the profile sheet now also serves several rows).
+6. **Push rules:** only if unopened after 15 minutes, held through 21:00–08:30, under the MUT-601 / moments caps. The seeded times moved from 21:40 to 19:40 (push 19:55), because 21:40 falls in quiet hours. A new Edges state, «بعد 21:00», shows the 08:30 push.
+7. **Home:** the «من Claude · تمّ» row is gone; the to-do leaves on Confirm.
+8. **Expiry:** an unconfirmed batch is deleted after 7 days (was 30), matching the statement read.
+9. **Server object settled:** a statement read with `source='agent'`, no file, sender-only, not listed in Statements, not metered, `captureSource 'mcp'`.
+10. **A and C** are marked "Not refined" on the page.
