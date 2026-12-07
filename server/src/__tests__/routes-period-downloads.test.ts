@@ -54,7 +54,7 @@ describe('2. the period, end to end (MUT-314)', () => {
 
     const wb = await workbookOf(await download(h, p, profileId));
     expect(rowsOf(wb.getWorksheet('Expenses')!).slice(1).map((r) => r[3])).toEqual(['first', 'last']);
-    expect(rowsOf(wb.getWorksheet('Income')!).slice(1).map((r) => r[13])).toEqual([kept.id]);
+    expect(rowsOf(wb.getWorksheet('Revenue')!).slice(1).map((r) => r[13])).toEqual([kept.id]);
   });
 
   it('a span of months runs from the first day of `from` to the last day of `to`', async () => {
@@ -147,7 +147,7 @@ describe('5. the Excel report (MUT-314)', () => {
     const { p, profileId } = await owner(h, { locale: 'ar' });
     await expenseOn(h, p, profileId, { title: 'قهوة الصباح ☕️', vendor: 'קפה ירושלים', notes: '=1+1' });
     const wb = await workbookOf(await download(h, p, profileId, { lang: 'ar' }));
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['المصروفات', 'الدخل', 'الملخص']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['المصروفات', 'الإيرادات', 'الملخص']);
     const ws = wb.worksheets[0]!;
     expect(ws.views[0]).toMatchObject({ rightToLeft: true });
     expect(rowsOf(ws)[0]!.slice(0, 3)).toEqual(['رقم القيد', 'التاريخ', 'المورّد']);
@@ -161,9 +161,9 @@ describe('5. the Excel report (MUT-314)', () => {
     const { p, profileId } = await owner(h);
     await expenseOn(h, p, profileId, { title: 'Paper' });
     const wb = await workbookOf(await download(h, p, profileId));
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Expenses', 'Income', 'Summary']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Expenses', 'Revenue', 'Summary']);
     expect(wb.worksheets[0]!.views[0]?.rightToLeft ?? false).toBe(false);
-    expect(rowsOf(wb.getWorksheet('Income')!)).toEqual([['Ref', 'Date received', 'Client', 'Project', 'Currency', 'Amount', 'Method', 'Reference', 'Receipt number', 'Notes', 'Source', 'Logged by', 'Logged at', 'Id']]);
+    expect(rowsOf(wb.getWorksheet('Revenue')!)).toEqual([['Ref', 'Date received', 'Client', 'Project', 'Currency', 'Amount', 'Method', 'Reference', 'Receipt number', 'Notes', 'Source', 'Logged by', 'Logged at', 'Id']]);
     expect(rowsOf(wb.worksheets[0]!)[1]![16]).toBe('Basel Sader');
   });
 });
@@ -602,7 +602,7 @@ describe('14. performance (MUT-314, AC4)', () => {
     const wb = await workbookOf(report);
     expect(performance.now() - started).toBeLessThan(10_000);
     expect(wb.getWorksheet('Expenses')!.rowCount).toBe(601);
-    expect(wb.getWorksheet('Income')!.rowCount).toBe(401);
+    expect(wb.getWorksheet('Revenue')!.rowCount).toBe(401);
 
     started = performance.now();
     const zip = await download(h, p, profileId, { type: 'receipts' });
@@ -666,7 +666,7 @@ describe('review fixes (MUT-314)', () => {
     const report = await read(await linkMint(h, { viewerToken: viewer, type: 'report', lang: 'en' }));
     const wb = await workbookOf(await streamRequest(h, { ticket: report.ticket, viewerToken: viewer }));
     expect(rowsOf(wb.getWorksheet('Expenses')!)[0]).toEqual(['Ref', 'Date', 'Vendor', 'Description', 'Category', 'Client', 'Project', 'Currency', 'Amount', 'Net', 'VAT', 'VAT rate %', 'VAT treatment', 'Notes', 'Receipts', 'Receipt files', 'Logged at', 'Receipt time']);
-    expect(rowsOf(wb.getWorksheet('Income')!)[0]).toEqual(['Ref', 'Date received', 'Client', 'Project', 'Currency', 'Amount', 'Method', 'Reference', 'Receipt number', 'Notes', 'Source', 'Logged at']);
+    expect(rowsOf(wb.getWorksheet('Revenue')!)[0]).toEqual(['Ref', 'Date received', 'Client', 'Project', 'Currency', 'Amount', 'Method', 'Reference', 'Receipt number', 'Notes', 'Source', 'Logged at']);
     const bytes = new Uint8Array(await (await streamRequest(h, { ticket: (await read(await linkMint(h, { viewerToken: viewer, type: 'report' }))).ticket, viewerToken: viewer })).arrayBuffer());
     expect(new TextDecoder().decode(bytes)).not.toContain(a.id);
     const zip = await read(await linkMint(h, { viewerToken: viewer, type: 'receipts', lang: 'en' }));

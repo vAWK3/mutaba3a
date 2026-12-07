@@ -4440,8 +4440,8 @@
             "number": "Number",
             "matter": "Matter",
             "details": "Details",
-            "billed": "Billed",
-            "received": "Received",
+            "billed": "Billed amount",
+            "received": "Cash receipts",
             "balance": "Balance"
           },
           "opening": "Opening balance",
@@ -4496,6 +4496,15 @@
           "undo": "Undo",
           "failed": "Couldn't update the link. Try again.",
           "restoreFailed": "The link can't come back. Create a new one."
+        }
+      },
+      "export": {
+        "kinds": {
+          "CHARGE": "Accounts receivable",
+          "CREDIT": "Credit note",
+          "PAYMENT": "Cash receipts",
+          "PAYMENT_REVERSAL": "Receipt reversed",
+          "REFUND": "Refund"
         }
       }
     },
