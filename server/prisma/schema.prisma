@@ -276,6 +276,8 @@ model Organization {
   /// MUT-782 (ADR-343): the accountant's chosen VAT period kind, and each announced period's reminder state.
   vatPeriodSetting   VatPeriodSetting?
   vatPeriodRecords   VatPeriodRecord[]
+  /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
+  taxIdentity        ProfileTaxIdentity?
   /// MUT-992: the business's employees and their checklist items (ON DELETE CASCADE).
   employees          Employee[]
   employeeChecklistItems EmployeeChecklistItem[]
@@ -3116,6 +3118,60 @@ enum DealerType {
   EXEMPT
   COMPANY
   NONPROFIT
+}
+
+/// MUT-1406 (ADR-474 d1): what a business profile is registered as. PARTNERSHIP is read as LICENSED by issuing and VAT
+/// periods (`dealerTypeOf`); issuer details keep the four dealer types.
+enum BusinessType {
+  LICENSED
+  EXEMPT
+  COMPANY
+  PARTNERSHIP
+  NONPROFIT
+}
+
+/// MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none.
+enum IncomeTaxTrack {
+  REGULAR
+  SMALL_BUSINESS
+  COMPANY
+}
+
+/// MUT-1406 (ADR-474): a business profile's tax identity, the source of truth for its business type and legal name
+/// (issuer details mirror both, written in the same transaction). One row per business profile, created on first write.
+model ProfileTaxIdentity {
+  organizationId        String          @id @db.Uuid
+  organization          Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  legalName             String?         @db.VarChar(200)
+  tradeName             String?         @db.VarChar(200)
+  businessType          BusinessType?
+  incomeTaxTrack        IncomeTaxTrack?
+  /// ח.פ. (or a nonprofit's or partnership's number): 9 digits with the check digit. A business identifier, kept plain.
+  companyNumber         String?         @db.VarChar(9)
+  /// ת.ז., sealed (PROFILE_PII_KEY, context mutaba3a/profile-pii/v1). Never logged, never in an audit row or analytics.
+  idNumberSealed        String?
+  /// HMAC-SHA256 of the number (session pepper, context profile-id): the exact search by ID.
+  idNumberDigest        String?         @db.VarChar(64)
+  idNumberLast4         String?         @db.VarChar(4)
+  /// תיק ניכויים: 9 digits.
+  withholdingFileNumber String?         @db.VarChar(9)
+  /// The VAT file number, when it differs from the company or ID number.
+  vatFileNumber         String?         @db.VarChar(9)
+  /// Per registration field, its last change: { field: { at, by: OWNER | ACCOUNTANT } }. The trade name is not tracked.
+  fieldChanges          Json            @default("{}")
+  /// When the business type was first given, and by whom (a plain id, PURGE_UNKEYED_USER_COLUMNS).
+  answeredAt            DateTime?
+  answeredByUserId      String?         @db.Uuid
+  /// The owner chose Later on the business-type question.
+  laterAt               DateTime?
+  /// The owner last opened Business details: an accountant's change after this is marked for them (MUT-1406 AC 11).
+  ownerSeenAt           DateTime?
+  version               Int             @default(1)
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@index([idNumberDigest])
+  @@map("profile_tax_identities")
 }
 
 /// The business details printed on a profile's documents; snapshotted onto each document at issue.

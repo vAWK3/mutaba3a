@@ -20,6 +20,8 @@ import { MemoryInvoiceCopies } from './memory-invoice-copies.js';
 import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
+import { MemoryTaxIdentities } from './memory-tax-identities.js';
+import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { MemoryMoments } from './memory-moments.js';
 import { MemoryProductNews } from './memory-product-news.js';
 import { MemorySupport } from './memory-support.js';
@@ -348,7 +350,7 @@ import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { blocksCancel, paymentRequestFacts, referringToRequest, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
-import { DOC_TYPE_RANK } from '../issuing/types.js';
+import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -1677,7 +1679,7 @@ export class MemoryLedgerStore implements LedgerStore {
           .flatMap((g) => this.vatPerson(g.accountantUserId!) ?? []);
         if (owners.length === 0 || (accountants.length === 0 && this.vatKinds.get(organizationId)?.setBy !== 'OWNER')) continue;
         const org = this.orgs.get(organizationId)!;
-        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.issuerMap.get(organizationId)?.dealerType ?? null, chosenKind: this.chosenKindOf(organizationId), owners, accountants });
+        out.push({ organizationId, name: org.name, timezone: org.timezone, country: this.issuerMap.get(organizationId)?.country ?? null, dealerType: this.vatDealerTypeOf(organizationId), chosenKind: this.chosenKindOf(organizationId), owners, accountants });
       }
       return out;
     },
@@ -1715,7 +1717,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const organizationId of organizationIds) {
         const issuer = this.issuerMap.get(organizationId);
         const rhythm = this.vatKinds.get(organizationId);
-        out.set(organizationId, { chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: issuer?.dealerType ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        out.set(organizationId, { chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: this.vatDealerTypeOf(organizationId), country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
       }
       return out;
     },
@@ -2108,6 +2110,19 @@ export class MemoryLedgerStore implements LedgerStore {
     return r;
   }
 
+  /** MUT-1406 (ADR-474 d2): VAT periods read the tax identity's business type first, the issuer's dealer type after. */
+  private vatDealerTypeOf(organizationId: string): DealerType | null {
+    const type = this.taxIdentities.businessTypeOf(organizationId);
+    return type ? dealerTypeOf(type) : (this.issuerMap.get(organizationId)?.dealerType ?? null);
+  }
+
+  /** MUT-1406 (ADR-474 d2): issuer details were saved; a business profile's tax identity takes their name and type. */
+  private syncTaxIdentity(organizationId: string, issuer: IssuerDetailsRecord, at: Date): void {
+    const org = this.orgs.get(organizationId);
+    if (!org || org.personalOwnerUserId !== null || org.profileType === 'PERSONAL') return;
+    this.taxIdentities.syncFromIssuer(organizationId, issuer, at);
+  }
+
   readonly issuing: IssuingRepository = {
     getIssuer: async (organizationId) => {
       const r = this.issuerMap.get(organizationId);
@@ -2119,11 +2134,13 @@ export class MemoryLedgerStore implements LedgerStore {
         if (existing) return { kind: 'stale', record: { ...existing } };
         const record: IssuerDetailsRecord = { organizationId, ...input, version: 1, createdAt: at, updatedAt: at };
         this.issuerMap.set(organizationId, record);
+        this.syncTaxIdentity(organizationId, record, at);
         return { kind: 'created', record: { ...record } };
       }
       if (!existing) return { kind: 'not_found' };
       if (existing.version !== expectedVersion) return { kind: 'stale', record: { ...existing } };
       Object.assign(existing, input, { version: existing.version + 1, updatedAt: at });
+      this.syncTaxIdentity(organizationId, existing, at);
       return { kind: 'updated', record: { ...existing } };
     },
     getSetup: async (organizationId) => {
@@ -6484,6 +6501,15 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly billingInvoices = new MemoryBillingInvoices();
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = new MemoryConsents();
+  /** MUT-1406 (ADR-474): business profiles' tax identities; issuer details mirror their legal name and business type. */
+  readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
+    vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,
+    mirror: (organizationId, legalName, dealerType, at) => {
+      const issuer = this.issuerMap.get(organizationId);
+      if (!issuer || (issuer.legalName === legalName && issuer.dealerType === dealerType)) return;
+      Object.assign(issuer, { legalName, dealerType, version: issuer.version + 1, updatedAt: at });
+    },
+  });
   /** MUT-1224 (ADR-441): the moments ledger and switches. */
   readonly moments = new MemoryMoments();
   /** MUT-1232 (ADR-444): when people did the things the goals count, from the same maps the Postgres reads join. */
@@ -7148,6 +7174,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
     this.payroll.dropProfiles(deleted);
+    // MUT-1406: the deleted profiles' tax identities (ON DELETE CASCADE).
+    this.taxIdentities.dropProfiles(deleted);
     // MUT-507: the deleted profiles' invoice-inbox items (their files go with the profile's prefix).
     this.incomeInvoices.dropProfiles(deleted);
     // MUT-1297: the deleted profiles' copies addresses and emails (ON DELETE CASCADE).

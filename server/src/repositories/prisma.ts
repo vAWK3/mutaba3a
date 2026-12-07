@@ -22,6 +22,7 @@ import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalE
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { prismaConsents } from './prisma-consents.js';
+import { prismaTaxIdentities, syncTaxIdentityFromIssuer } from './prisma-tax-identities.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
@@ -63,6 +64,7 @@ import { firmAuditRow, firmEnableRefusal, firmOwnersOf, firmUnchanged, invitatio
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
+import { dealerTypeOf } from '../tax-identity/business-type.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { LimitedPlan, LimitField, PlanLimitRow } from '../billing/plan-limits.js';
 import type { PlanName } from '../billing/plans.js';
@@ -1566,14 +1568,19 @@ export class PrismaLedgerStore implements LedgerStore {
           },
         });
         if (orgs.length === 0) break;
-        const issuers = await this.prisma.issuerDetails.findMany({ where: { organizationId: { in: orgs.map((o) => o.id) } }, select: { organizationId: true, dealerType: true, country: true } });
+        const [issuers, identities] = await Promise.all([
+          this.prisma.issuerDetails.findMany({ where: { organizationId: { in: orgs.map((o) => o.id) } }, select: { organizationId: true, dealerType: true, country: true } }),
+          // MUT-1406 (ADR-474 d2): the tax identity's business type first, the issuer's dealer type after.
+          this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: orgs.map((o) => o.id) }, businessType: { not: null } }, select: { organizationId: true, businessType: true } }),
+        ]);
         const issuerOf = new Map(issuers.map((i) => [i.organizationId, i]));
+        const typeOf = new Map(identities.map((t) => [t.organizationId, dealerTypeOf(t.businessType!)]));
         for (const o of orgs) {
           cursor = o.id;
           const accountants = o.accountantGrants.flatMap((g) => (g.accountant ? [person(g.accountant)] : []));
           if (o.memberships.length === 0 || (accountants.length === 0 && o.vatPeriodSetting?.setBy !== 'OWNER')) continue;
           const chosenKind = o.vatPeriodSetting && o.vatPeriodSetting.setBy !== 'OWNER_UNSURE' ? (o.vatPeriodSetting.kind as VatPeriodKind) : null;
-          out.push({ organizationId: o.id, name: o.name, timezone: o.timezone, country: issuerOf.get(o.id)?.country ?? null, dealerType: (issuerOf.get(o.id)?.dealerType as DealerType | undefined) ?? null, chosenKind, owners: o.memberships.map((m) => person(m.user)), accountants });
+          out.push({ organizationId: o.id, name: o.name, timezone: o.timezone, country: issuerOf.get(o.id)?.country ?? null, dealerType: typeOf.get(o.id) ?? (issuerOf.get(o.id)?.dealerType as DealerType | undefined) ?? null, chosenKind, owners: o.memberships.map((m) => person(m.user)), accountants });
           if (out.length >= limit) break;
         }
         if (orgs.length < batch) break;
@@ -1609,17 +1616,20 @@ export class PrismaLedgerStore implements LedgerStore {
       const out = new Map<string, VatClientView>();
       if (organizationIds.length === 0) return out;
       const ids = [...organizationIds];
-      const [settings, issuers, latest] = await Promise.all([
+      const [settings, issuers, latest, identities] = await Promise.all([
         this.prisma.vatPeriodSetting.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, kind: true, setBy: true, recordsDueDay: true } }),
         this.prisma.issuerDetails.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, dealerType: true, country: true } }),
         this.vatPeriods.latestOf(ids),
+        // MUT-1406 (ADR-474 d2): the tax identity's business type first, the issuer's dealer type after.
+        this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: ids }, businessType: { not: null } }, select: { organizationId: true, businessType: true } }),
       ]);
       const settingOf = new Map(settings.map((r) => [r.organizationId, r]));
       const issuerOf = new Map(issuers.map((r) => [r.organizationId, r]));
+      const typeOf = new Map(identities.map((t) => [t.organizationId, dealerTypeOf(t.businessType!)]));
       for (const organizationId of ids) {
         const issuer = issuerOf.get(organizationId);
         const setting = settingOf.get(organizationId);
-        out.set(organizationId, { chosenKind: setting && setting.setBy !== 'OWNER_UNSURE' ? (setting.kind as VatPeriodKind) : null, setBy: setting?.setBy ?? null, recordsDueDay: setting?.recordsDueDay ?? null, dealerType: (issuer?.dealerType as DealerType | undefined) ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        out.set(organizationId, { chosenKind: setting && setting.setBy !== 'OWNER_UNSURE' ? (setting.kind as VatPeriodKind) : null, setBy: setting?.setBy ?? null, recordsDueDay: setting?.recordsDueDay ?? null, dealerType: typeOf.get(organizationId) ?? (issuer?.dealerType as DealerType | undefined) ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
       }
       return out;
     },
@@ -2041,10 +2051,17 @@ export class PrismaLedgerStore implements LedgerStore {
    */
   readonly issuing: IssuingRepository = {
     getIssuer: (organizationId) => this.prisma.issuerDetails.findUnique({ where: { organizationId } }),
+    // MUT-1406 (ADR-474 d2): the save and the tax identity's sync (legal name, business type) are one transaction.
     putIssuer: async (organizationId, input, expectedVersion, at) => {
       if (expectedVersion === null) {
         try {
-          const record = await translate(() => this.prisma.issuerDetails.create({ data: { organizationId, ...input, createdAt: at, updatedAt: at } }));
+          const record = await translate(() =>
+            this.prisma.$transaction(async (tx) => {
+              const created = await tx.issuerDetails.create({ data: { organizationId, ...input, createdAt: at, updatedAt: at } });
+              await syncTaxIdentityFromIssuer(tx, organizationId, created, at);
+              return created;
+            }),
+          );
           return { kind: 'created', record };
         } catch (err) {
           if (!(err instanceof UniqueViolation)) throw err;
@@ -2052,10 +2069,14 @@ export class PrismaLedgerStore implements LedgerStore {
           return record ? { kind: 'stale', record } : { kind: 'not_found' };
         }
       }
-      const { count } = await this.prisma.issuerDetails.updateMany({ where: { organizationId, version: expectedVersion }, data: { ...input, version: { increment: 1 }, updatedAt: at } });
-      const record = await this.prisma.issuerDetails.findUnique({ where: { organizationId } });
-      if (!record) return { kind: 'not_found' };
-      return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
+      return this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.issuerDetails.updateMany({ where: { organizationId, version: expectedVersion }, data: { ...input, version: { increment: 1 }, updatedAt: at } });
+        const record = await tx.issuerDetails.findUnique({ where: { organizationId } });
+        if (!record) return { kind: 'not_found' as const };
+        if (count !== 1) return { kind: 'stale' as const, record };
+        await syncTaxIdentityFromIssuer(tx, organizationId, record, at);
+        return { kind: 'updated' as const, record };
+      });
     },
     getSetup: (organizationId) => this.prisma.issuingSetup.findUnique({ where: { organizationId }, select: SETUP_SELECT }),
     logoOrganizationIds: async (organizationIds) => {
@@ -5603,6 +5624,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly billingInvoices = prismaBillingInvoices(() => this.prisma);
   /** MUT-1112 (ADR-386): consent answers and the anonymous counters. */
   readonly consents = prismaConsents(() => this.prisma);
+  /** MUT-1406 (ADR-474): business profiles' tax identities. */
+  readonly taxIdentities = prismaTaxIdentities(() => this.prisma);
   readonly moments = prismaMoments(() => this.prisma);
   /** MUT-1232 (ADR-444): when people did the things the goals count. */
   readonly goalFacts = prismaGoalFacts(() => this.prisma);

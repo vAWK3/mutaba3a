@@ -1,0 +1,62 @@
+import type { SealedIdNumber } from '../repositories/ports.js';
+import type { FieldChanges } from './business-type.js';
+import type { TaxIdentityPlainValues } from './plan-write.js';
+
+/** MUT-1406 (ADR-474): a business profile's tax identity as stored (`profile_tax_identities`). */
+export interface TaxIdentityRecord extends TaxIdentityPlainValues, SealedIdNumber {
+  organizationId: string;
+  fieldChanges: FieldChanges;
+  answeredAt: Date | null;
+  answeredByUserId: string | null;
+  laterAt: Date | null;
+  ownerSeenAt: Date | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One write: the new plain values, the ID columns when they change, the whole `fieldChanges` map, the answered stamp. */
+export interface TaxIdentityWrite extends TaxIdentityPlainValues {
+  /** Present = replace the three ID columns (all null clears them); absent = keep them. */
+  sealed?: SealedIdNumber;
+  fieldChanges: FieldChanges;
+  /** Stamped only when the row has none yet. */
+  answered: { at: Date; userId: string } | null;
+}
+
+export type TaxIdentityPutResult = { kind: 'created' | 'updated'; record: TaxIdentityRecord } | { kind: 'stale'; record: TaxIdentityRecord } | { kind: 'not_found' };
+
+export interface TaxIdentityState {
+  answeredAt: Date | null;
+  laterAt: Date | null;
+}
+
+/** A business profile whose issuer number is a person's, waiting for the one-off sealing job (MUT-1406 AC 2). */
+export interface TaxIdentityIdBackfill {
+  organizationId: string;
+  vatId: string;
+}
+
+/**
+ * MUT-1406 (ADR-474). Session only, like payroll: the owner's door (`ownedProfileOf`) and the accountant's (MUT-1410)
+ * check who may act before any call; the backfill job runs on the store beneath the guard.
+ */
+export interface TaxIdentityRepository {
+  get(organizationId: string): Promise<TaxIdentityRecord | null>;
+  /** One read for /v1/me: the answered and Later stamps of the profiles that have a row. */
+  statesOf(organizationIds: readonly string[]): Promise<Map<string, TaxIdentityState>>;
+  /**
+   * `expectedVersion` null creates the row (stale when one exists); otherwise the write applies only at that version.
+   * In the same transaction, when the profile has issuer details, their legal name and dealer type (`dealerTypeOf`) are
+   * set to the identity's and their version goes up (ADR-474 d2).
+   */
+  put(organizationId: string, write: TaxIdentityWrite, expectedVersion: number | null, at: Date): Promise<TaxIdentityPutResult>;
+  /** The owner chose Later: stamps `laterAt` (the row is created when absent). The version stays. */
+  markLater(organizationId: string, at: Date): Promise<TaxIdentityRecord>;
+  /** The owner opened Business details: stamps `ownerSeenAt` (the row is created when absent). The version stays. */
+  markOwnerSeen(organizationId: string, at: Date): Promise<TaxIdentityRecord>;
+  /** Rows with no ID and no company number whose issuer number is a person's (not 51, 52 or 58), by profile id. */
+  listIdBackfill(after: string | null, limit: number): Promise<TaxIdentityIdBackfill[]>;
+  /** Seals the backfilled ID onto a row that still has none and no company number; false when it already has one. */
+  setBackfilledId(organizationId: string, sealed: SealedIdNumber, at: Date): Promise<boolean>;
+}
