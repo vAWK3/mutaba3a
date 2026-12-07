@@ -5978,3 +5978,7 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 - `src/pages/landing/__tests__/vocabulary.test.ts`: landing.json (en, ar) has no paid/payment/دفع words outside an allow-list; pins the chapter title and sample row.
 - `src/hosted/i18n/__tests__/vocabulary.test.ts`: nine more portal keys pinned in en, ar, he.
 - Mail: `Received in {month}` in the server email and monthly-summary tests.
+
+## MUT-672 — thirteen guides promoted (2026-12-07)
+- `guides.test.ts`: neutral scenes carried over (six); the contract check counts portal and phone guides. `analytics-taxonomy.test.ts`: 2.47.0 pinned, the guide enum shape. `phone-guides.test.ts`: ten phone guides, new sha pin. `getStarted.test.ts`: expense and claude open their guides, scan and client do not. `howto.test.mjs`: 16 web guides are how-to pages, each prerendered.
+- QA: `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages` (passing); phone `ios.guides.sheet` gained a Scan step (to record).

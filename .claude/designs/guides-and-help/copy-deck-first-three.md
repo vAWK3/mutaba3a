@@ -69,7 +69,7 @@ Facts it rests on: read-only grant (ADR-245); an accountant sees only expenses t
 - **Tax Authority:** step 1's path against the real Invoicing page; the "Connect again" label on an expired connection; the real approval screen on the Tax Authority's side, in the sandbox (MUT-679 AC1). The 90 days is the connection's real lifetime.
 - **Invoice:** which of Invoicing's five steps are required before issuing (`invoicing.required`, `issue.refusals.ISSUING_SETUP_INCOMPLETE`), so step 1 can name them if the screen needs it; that the Issue a document button is on the profile's own screens; that an exempt dealer sees receipts only (the guide must not claim every type for everyone: check whether the lead should name fewer types).
 - **Accountant:** the labels in You › Profiles; that the three things in step 3 are exactly what the accountant's session shows (ADR-245 scopes plus ADR-258); that Stop is on the same screen as Invite.
-- **All three:** the Arabic read aloud by a native speaker; "المصلحة" versus "العمل" for the business, and «الملف» for the profile, as the portal's own Arabic uses them.
+- **All three:** the Arabic read aloud by a native speaker; the business is «العمل» (Basel, 2026-12-07; never «المصلحة»), and «الملف» is the profile, as the portal's own Arabic uses them.
 
 ## Decisions for Basel
 

@@ -12,6 +12,46 @@
 - **Left on purpose:** `landing.phone.body` ("what they've paid") and the payment-request `UNPAID`/`PARTLY_PAID` labels have no approved wording yet; the guard allow-lists the first.
 - Files: `src/lib/i18n/translations/{en,ar}/landing.json`, `src/hosted/i18n/{en,ar,he}.json`, `server/src/email/templates/copy.ts`, the tests above, `qa/specs/portal/{books-check,client-statement,income,invoicing,ledger,local-mode,shell}.spec.ts`, `qa/features/portal/{income,local-mode}.yaml`.
 
+## 2026-12-07 — Thirteen draft guides promoted to live (MUT-672, MUT-1375..1383, MUT-680, MUT-681)
+**Why:** Basel approved the wording on the Review Desk and said publish; all art is drawn.
+- **Moved:** `src/content/guide-drafts/*.json` to `src/content/guides/` (all but `share-your-partner-link`, parked).
+- **Analytics 2.47.0:** the `guide` enum of `guide_opened` and `guide_finished` lists every portal or phone guide (15 values); `PINNED_VERSIONS` row added; copied to Flutter.
+- **Website:** `GUIDE_CLUSTERS` topics, `GuideScene.tsx` art pairs (neutral scenes use one component twice), 13 prerendered `/help/<id>` pages in ar, en, he (he noindex, as the live ones). The draft help explainer `scan-a-receipt.json` was removed: the guide has that slug.
+- **Get started:** `expense` opens `record-income-and-expenses`, `claude` opens `connect-claude` (portal); the phone adds `expense` and `scan`.
+- **Phone:** bundle now ten guides, sha `c1a73fa9...`; the registry test counts phone guides in the contract.
+- **QA:** `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages`; both pass.
+- **Files:** `src/content/guides/*`, `docs/analytics/events.json`, `src/content/help/guidePages.ts`, `src/pages/landing/help/GuideScene.tsx`, `src/hosted/data/getStarted.ts`, `qa/*`, tests.
+
+
+## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
+**Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
+- **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
+- **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
+- **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
+
+## 2026-12-07 — Draft guides: the step splits and four new drafts (MUT-672, MUT-1381, MUT-1382, MUT-1383)
+**Why:** Basel approved the one-action-per-step rule and signed the copy deck (business word «العمل»); the drafts now match the drawn art, and three more features get guides.
+- **Splits:** `scan-a-receipt` (4 steps, scene `guide-scan-4`), `record-income-and-expenses` (Save is step 4; the add-later path is the note), `receipts-by-email` (3 steps), `connect-claude` (step 4 and note), `create-your-account-on-the-phone` (business path in steps 3 and 4, personal path in the note). The rule is in `src/content/guide-drafts/README.md`.
+- **New drafts + art briefs:** `convert-between-currencies`, `see-what-you-kept`, `see-where-your-money-went`, `invoices-issued-elsewhere` (`<id>-art-brief.md` beside each); their scenes are not drawn yet.
+- **Docs:** copy deck and rollout plan say «العمل», gate A signed, rollout table has the new rows. Copy for approval is on the Review Desk (`state/review/mut-672-*`, `mut-1381-*`, `mut-1382-*`, `mut-1383-*`).
+- **Files:** `src/content/guide-drafts/*`, `.claude/designs/guides-and-help/{copy-deck-first-three,guide-rollout-plan}.md`.
+
+## 2026-12-07 — Guide art for seven guides from Claude Design (MUT-672, MUT-677)
+**Why:** the draft guides need their scenes before they can be promoted; this is the delivery of the 2026-12-07 pack (two prompts).
+- **Art:** `assets/illustrations/source/guide-{record,owed,emailin,coowner,signup,bookscheck}-*` and `guide-scan-4`: 29 scenes, 26 with `-rtl` twins. `guide-signup-hero`, `guide-signup-1` (the mark on a phone) and `guide-owed-2` (symmetric) are direction-neutral, as delivered.
+- **Generated:** 55 scene components in `src/components/illustrations/generated/` (`npm run illustrations:generate`; every file passed the palette and transform checks).
+- **Not yet matching the drafts on mac-main:** the art follows the approved splits (Receipts by email 3 steps, Create your account on the phone 4, Scan a receipt 4); the draft JSON still has the old splits until the MUT-677 work lands. Not wired into `GuideScene` (website) until a draft is promoted.
+- **Pack 3 (same day):** `guide-convert-*`, `guide-glance-*`, `guide-reports-*`, `guide-elsewhere-*` for the MUT-1381..1383 drafts: 19 scenes, `guide-elsewhere-2` and `guide-reports-2` direction-neutral.
+- **Tests:** `guideDrafts.test.ts` takes a `NEUTRAL_SCENES` list (five scenes), like `guides.test.ts`.
+
+
+## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
+**Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
+- **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
+- **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
+- **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
+
+
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
 **Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
 - **Map:** `server/src/export-terms/terms.ts` (`EXPORT_TERMS`, `STATEMENT_MOVEMENT_TERM`), pinned by `export-terms/__tests__/terms.test.ts`.

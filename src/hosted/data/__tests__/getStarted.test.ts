@@ -56,9 +56,14 @@ describe('targetOf', () => {
     expect(targetOf(step('accountant'), { me: account, profile: studio, hasGuide: ALL_GUIDES })).toEqual({ kind: 'guide', id: 'accountant-access' });
   });
 
-  it('a step with no guide of its own (scan, claude) never names one, even when every file exists', () => {
+  it('MUT-672: the expense and Claude steps open their guides', () => {
+    expect(targetOf(step('expense'), { me: account, profile: studio, hasGuide: ALL_GUIDES })).toEqual({ kind: 'guide', id: 'record-income-and-expenses' });
+    expect(targetOf(step('claude'), { me: account, profile: studio, hasGuide: ALL_GUIDES })).toEqual({ kind: 'guide', id: 'connect-claude' });
+  });
+
+  it('a step with no portal guide of its own (scan: phone-only, client) never names one, even when every file exists', () => {
     expect(GET_STARTED_GUIDES.scan).toBeUndefined();
-    expect(GET_STARTED_GUIDES.claude).toBeUndefined();
+    expect(GET_STARTED_GUIDES.client).toBeUndefined();
     expect(targetOf(step('scan'), { me: account, profile: studio, hasGuide: ALL_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/expenses/receipts` });
   });
 
@@ -68,8 +73,8 @@ describe('targetOf', () => {
     expect(targetOf(step('accountant'), { me: account, profile: studio, hasGuide: NO_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/you/sharing` });
   });
 
-  it('Claude opens the Connect Claude drawer over the current page', () => {
-    expect(targetOf(step('claude'), { me: account, profile: studio, hasGuide: ALL_GUIDES })).toEqual({ kind: 'overlay', key: 'connectClaude' });
+  it('Claude opens the Connect Claude drawer over the current page when its guide file does not exist', () => {
+    expect(targetOf(step('claude'), { me: account, profile: studio, hasGuide: NO_GUIDES })).toEqual({ kind: 'overlay', key: 'connectClaude' });
   });
 
   it('takes the first profile that can do it when the open one cannot (a personal profile never issues)', () => {
@@ -82,7 +87,7 @@ describe('targetOf', () => {
 
   it('MUT-788: "Add a client" and "Record an expense" open their drawers on the person\'s own business, from any page', () => {
     expect(targetOf(step('client'), { me: account, profile: studio, hasGuide: ALL_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/clients`, search: { newClient: true } });
-    expect(targetOf(step('expense'), { me: account, profile: personal, hasGuide: ALL_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/expenses`, search: { newExpense: true } });
+    expect(targetOf(step('expense'), { me: account, profile: personal, hasGuide: NO_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/expenses`, search: { newExpense: true } });
     expect(targetOf(step('client'), { me: account, profile: null, hasGuide: NO_GUIDES })).toEqual({ kind: 'route', to: `/p/${ORG_B}/clients`, search: { newClient: true } });
   });
 
