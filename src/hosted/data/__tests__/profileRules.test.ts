@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canCreateProfile, changedFields, createdBy, firmRequestState, isShared, mayMoveExpensesFrom, ownerActions, ownersSectionVisible, ownsItsRecords, profileEditability, profileKindKey, sharedWith } from '../profileRules';
+import { canCreateProfile, changedFields, createdBy, firmRequestState, isShared, mayMoveExpensesFrom, ownerActions, ownersSectionVisible, ownsItsRecords, profileEditability, profileKindKey, profileMarkOf, sharedWith } from '../profileRules';
 import { canAddClient, incomeAffordancesFor } from '../incomeAffordances';
 import { me, profile } from '../../__tests__/harness';
 
@@ -164,5 +164,24 @@ describe("a person's own profile they connected to Malafat (MUT-61, MUT-596)", (
     const own = profile({ owned: true, managedInMalafat: false, writerOfRecord: 'MALAFAT', type: 'BUSINESS', isPersonalDefault: false });
     expect(ownsItsRecords(own)).toBe(true);
     expect(mayMoveExpensesFrom(own)).toBe(false);
+  });
+});
+
+/** MUT-1389: the one mark beside a profile in the chip's sheet. */
+describe('profileMarkOf', () => {
+  const owner = { userId: 'u1', name: 'Nour', email: 'n@x.ps' };
+  it('is Member for a firm where the person holds a role (not owned)', () => {
+    expect(profileMarkOf(firm)).toBe('member');
+  });
+  it('is Co-owned when another owner shares it', () => {
+    expect(profileMarkOf({ ...ownedBusiness, owners: [owner, { ...owner, userId: 'u2' }] })).toBe('coOwned');
+  });
+  it('is Personal for the built-in and for a Personal type', () => {
+    expect(profileMarkOf(builtIn)).toBe('personal');
+    expect(profileMarkOf(ownedPersonal)).toBe('personal');
+  });
+  it('is Yours for an owned Business profile nobody shares', () => {
+    expect(profileMarkOf(ownedBusiness)).toBe('yours');
+    expect(profileMarkOf({ ...ownedBusiness, owners: [owner] })).toBe('yours');
   });
 });

@@ -9061,3 +9061,16 @@ Basel, 2026-12-07 (MUT-1351 shape; Q1–Q4 answered in session mini-crm-d1, MUT-
 9. **No card with a trial** (Basel Q2, narrows ADR-295): the portal ends the set-up at the code when a trial is given; the server's activation Checkout is unchanged. The trial is on by default at the cap (Q3) and starts at set-up (Q4); both are portal behaviour (MUT-1353).
 
 **Consequences:** `givenBy.name` is the accountant's display name (the plan's office-name fallback needs a profile choice that doesn't exist; revisit if accountants ask). API 1.324.0-mut1352.
+
+## ADR-472: Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07
+Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`). Number: ADR-470 and ADR-471 are taken by other branches; renumber at merge if another took this one.
+
+**Rule.** Account = one person, one email, one sign-in: the You island holds only the person's things. Profile = a business (owned or co-owned) or a personal profile: the profile chip switches it and holds what belongs to it.
+1. **Placements.** You: plan and billing, Receipts by email, Your data, Sign in with Malafat (You › App), sign-in and security, Help. Chip sheet › This profile: Sharing, Accountant messages, Schedule, Invoicing, Employees, Categories, Malafat members; firm invitations stay in its profile list. Reports Glance and Client books keep their corners.
+2. **Marks.** Yours (owned, not shared), Co-owned (more than one owner), Personal (the built-in or a Personal profile), Member (not owned: a firm where the person holds a role), Invited (a firm invitation). `profileMarkOf`.
+3. **Switching keeps the section** when the target has it; a record or a sub-page falls back to the section's list, Firm to home on a profile with no Firm, a firm submitter's Expenses only. This replaces MUT-657 E-3 ("a switch always lands on home").
+4. **The sheet's state is the URL** (`?profiles=1`, a shell overlay key): Back closes it and the old You › Profiles address redirects into it. A drawer key opened from the sheet replaces it.
+5. **The island carries no profile**: the ring colour and the name moved to the chip. The reply dot is the island's (`attention`; MUT-1384).
+6. **Not moved**: the `/p/:id/you/{sharing,employees,invoicing}` addresses (links in mail and the phone); the chip is hidden there. A follow-up can move them under the profile.
+7. **Accountant messages** show in the sheet for every profile where the person has received any: the API has no profile on a message.
+

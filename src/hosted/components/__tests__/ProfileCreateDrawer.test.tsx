@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, openYou, type Handler, type StubRequest } from '../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler, type StubRequest, openProfileSheet } from '../../__tests__/harness';
 import type { HostedProfile } from '../../api/client';
 import { SLOW_UNDER_COVERAGE } from '../../../test/timeouts';
 
@@ -22,7 +22,7 @@ function portal(path: string, routes: Record<string, Handler> = {}, profiles: Ho
 const posts = (calls: StubRequest[]) => calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/profiles');
 
 async function openFromSwitcher(user: ReturnType<typeof renderPortal>['user']) {
-  await openYou(user);
+  await openProfileSheet(user);
   await user.click(await screen.findByRole('button', { name: /New profile/ }));
   return screen.findByRole('dialog', { name: 'New profile' });
 }

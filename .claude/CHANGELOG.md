@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — Navigation: two handles, a profile chip for the profile and the You island for the person (MUT-1389, epic MUT-1238, ADR-472), portal and phone
+**Why:** the You island held both the person and the profile; support needs a home that belongs to the person. Rule (Basel, Model 2): account = one person, held by the island; profile = a business or personal profile, held by the chip.
+- **Portal:** `shell/ProfileChip.tsx`, `shell/ProfileSheet.tsx` (every row of the old You › Profiles plus Categories, each profile marked Yours / Co-owned / Personal / Member / Invited), `shell/profileSwitch.ts` (`switchTarget(pathname, targetId, target)`: keeps the section, falls back to the list or home), `data/profileRules.ts` (`profileMarkOf`), `pages/you/YouHelp.tsx` (Guides), `?profiles=1` in `SHELL_OVERLAY_KEYS`. The You page lost its Profiles tab (`YOU_PARTS`: account, notifications, app, help, get-started, end); `/p/:id/you/profiles` and the bare `/p/:id/you` redirect to `/p/:id?profiles=1`, a bare `/you` to `/you/account`. `YouIsland` is an avatar with an `attention` dot prop (MUT-1384). `YouProfiles.tsx` removed.
+- **Not changed:** Sharing, Employees and Invoicing keep their `/p/:id/you/…` addresses (so the island stays lit and the chip hidden there; their back link opens the sheet). Accountant messages are the person's list (the API has no profile on a message), shown in the sheet.
+- **Tests:** `profileSwitch.test.ts`, `ProfileSheet.test.tsx`, `youRoutes`, `YouPage`, `HostedShell`, `profileRules` (mark); release-qa: `portal.shell.profile-chip`, `portal.shell.profiles-redirect`, `portal.you.help-tab`, helper `openProfileSheet` in `qa/support/you.ts`, You and profile specs re-pointed.
+- **Phone (Flutter):** see the repo's CHANGELOG.
+
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
 **Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
 - **Map:** `server/src/export-terms/terms.ts` (`EXPORT_TERMS`, `STATEMENT_MOVEMENT_TERM`), pinned by `export-terms/__tests__/terms.test.ts`.

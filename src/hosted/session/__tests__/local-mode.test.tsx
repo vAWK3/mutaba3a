@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler } from '../../__tests__/harness';
+import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { LocalRecordsFileRefused, type PendingRestore } from '../localBackendContract';
 import { MODE_KEY, setMode, setUnhintedMode } from '../mode';
@@ -266,7 +266,7 @@ describe('the shell signed out', () => {
   it('shows "On this device", never the placeholder email', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user);
+    await openProfileSheet(user);
     const page = screen.getByRole('main');
     expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('On this device');
     expect(page).not.toHaveTextContent('local@device.invalid');
@@ -319,7 +319,7 @@ describe('the shell signed out', () => {
   it('drops the "Hosted" chip and the old local-app note from You › Profiles', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user);
+    await openProfileSheet(user);
     const page = await screen.findByRole('main');
     await within(page).findByRole('button', { name: /Personal/ });
     expect(screen.queryByText('Hosted')).toBeNull();

@@ -4,9 +4,9 @@ import type { BillingEntitlement, Me } from '../../../api/client';
 import { ORG_A, ORG_B, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi } from '../../../__tests__/harness';
 
 /**
- * MUT-425: the You page replaces the profile switcher and the account menu. Every item from both is here (the
- * wireframe's "Nothing lost" table), and each row opens today's drawer by its URL key. MUT-657 (E-3): switching
- * always lands on the picked profile's home; `?from=` stays only for the island's way back.
+ * MUT-425: the You page replaces the profile switcher and the account menu; each row opens today's drawer by its URL key.
+ * MUT-1389 (Model 2): the page is the person's only (Account · Notifications · App · Help); the profiles and what belongs to
+ * a profile are the chip's sheet (ProfileSheet.test). `?from=` stays only for the island's way back.
  */
 
 const TERMS_URL = 'https://mutaba3a.example/terms';
@@ -25,101 +25,80 @@ const part = (name: string) => screen.getByRole('navigation', { name: 'You' }).q
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('the You page (MUT-425)', () => {
-  it('opens on Profiles, with the person in the header and the four parts as links', async () => {
-    portal(`/p/${ORG_A}/you`);
+describe('the You page (MUT-425, MUT-1389: the person only)', () => {
+  it('opens on Account, with the person in the header and Account · Notifications · App · Help as links; no Profiles part', async () => {
+    portal(`/p/${ORG_A}/you/account`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' })).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getByText('nour@firm.ps')).toHaveAttribute('dir', 'ltr');
     const tabs = within(screen.getByRole('navigation', { name: 'You' })).getAllByRole('link');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
-    expect(part('Profiles')).toBe(true);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help']);
+    expect(part('Account')).toBe(true);
   });
 
   it('still opens when Get started answers without steps (a page of items from a stub), with no Get started part', async () => {
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me([personal, studio])), 'GET /v1/me/get-started': () => ok({ items: [], nextCursor: null }) });
-    renderPortal(`/p/${ORG_A}/you`);
+    renderPortal(`/p/${ORG_A}/you/account`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' })).toBeInTheDocument();
     const tabs = within(screen.getByRole('navigation', { name: 'You' })).getAllByRole('link');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help']);
   });
 
-  it('Profiles lists each profile with its kind, and marks the open one', async () => {
-    portal(`/p/${ORG_B}/you`);
-    const open = await screen.findByRole('button', { name: /Nour Studio/ });
-    expect(open).toHaveAttribute('aria-current', 'true');
-    expect(open).toHaveTextContent('Business');
-    expect(screen.getByRole('button', { name: /^Personal/ })).not.toHaveAttribute('aria-current');
+  it('holds no profile rows: they are the chip’s sheet (MUT-1389 AC6)', async () => {
+    portal(`/p/${ORG_B}/you/account`);
+    await screen.findByRole('heading', { level: 1, name: 'Nour Haddad' });
+    expect(screen.queryByRole('button', { name: /Manage profiles/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /New profile/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Profile:/ })).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['+ New profile', 'newProfile=true'],
-    ['Manage profiles', 'manageProfiles=true'],
-  ])('Profiles › %s opens its drawer by URL', async (name, key) => {
-    const { user, router } = portal(`/p/${ORG_A}/you`);
-    await user.click(await screen.findByRole('button', { name: new RegExp(name.replace('+', '\\+')) }));
-    expect(locationOf(router)).toContain(key);
-  });
-
-  it('at the cap, New profile says so and opens nothing', async () => {
-    const full = { ...me([personal, studio]), limits: { ownedProfiles: 6, maxOwnedProfiles: 6 } };
-    const { user, router } = portal(`/p/${ORG_A}/you`, full);
-    const row = await screen.findByRole('button', { name: /New profile/ });
-    expect(row).toHaveAttribute('aria-disabled', 'true');
-    expect(row).toHaveTextContent('6 of 6');
-    await user.click(row);
-    expect(locationOf(router)).not.toContain('newProfile');
-  });
-
-  it('under the lapse gate, New profile says why it is off', async () => {
-    const lapsed = { ...me([{ ...personal, billing: ent('READ_ONLY', 'TRIAL') }]), billingStanding: 'read-only' as const };
-    portal(`/p/${ORG_A}/you`, lapsed);
-    expect(await screen.findByRole('button', { name: /New profile/ })).toHaveTextContent('Subscribe to add a profile: your plan has ended.');
-  });
-
-  describe('switching lands on home (MUT-657 E-3, replacing eng review D3/D4)', () => {
-    it('goes to the picked profile home, whatever section the person came from', async () => {
-      const { user, router } = portal(`/p/${ORG_A}/you?from=payments`);
-      await user.click(await screen.findByRole('button', { name: /Nour Studio/ }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
+  describe('Help (MUT-1389)', () => {
+    it('lists the portal’s guides, each opening in its drawer by URL, with no Ask while the server has no support', async () => {
+      const { user, router } = portal(`/p/${ORG_A}/you/help`);
+      const group = await screen.findByRole('region', { name: 'Guides' });
+      expect(part('Help')).toBe(true);
+      const rows = await within(group).findAllByRole('button');
+      expect(rows.length).toBeGreaterThan(0);
+      expect(screen.queryByText(/Ask for help|Your questions/)).not.toBeInTheDocument();
+      await user.click(rows[0]);
+      expect(locationOf(router)).toMatch(/\/you\/help\?guide=[a-z0-9-]+/);
     });
 
-    it('goes to the profile home without a from, or with one it does not know', async () => {
-      const { user, router } = portal(`/p/${ORG_A}/you?from=bogus`);
-      await user.click(await screen.findByRole('button', { name: /Nour Studio/ }));
-      await waitFor(() => expect(locationOf(router)).toMatch(new RegExp(`^/p/${ORG_B}/?$`)));
+    it('works signed out on this device, where the guides are static content', async () => {
+      portal('/you/help', me([]));
+      expect(await screen.findByRole('region', { name: 'Guides' })).toBeInTheDocument();
+    });
+  });
+
+  describe('the old Profiles address (MUT-1389 AC5)', () => {
+    it.each([`/p/${ORG_A}/you/profiles`, `/p/${ORG_A}/you`])('%s opens the profile with the chip’s sheet', async (path) => {
+      const { router } = portal(path);
+      expect(await screen.findByRole('dialog', { name: 'Profiles' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe(`/p/${ORG_A}?profiles=1`);
     });
 
-    it('the open profile goes to its home the same way, never through history', async () => {
-      const { user, router } = portal(`/p/${ORG_B}/you?from=clients`);
-      const back = vi.spyOn(router.history, 'back');
-      await user.click(await screen.findByRole('button', { name: /Nour Studio/ }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
-      expect(back).not.toHaveBeenCalled();
+    it('without a profile there is no sheet: /you/account', async () => {
+      const { router } = portal('/you', me([]));
+      await waitFor(() => expect(locationOf(router)).toBe('/you/account'));
+    });
+  });
+
+  describe('the island (MUT-426 C3, MUT-1389)', () => {
+    it('carries the section the person is in, and the part tabs pass it on', async () => {
+      const { user, router } = portal(`/p/${ORG_B}/payments`);
+      await user.click(await screen.findByRole('link', { name: 'You' }));
+      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/account?from=payments`));
+      await user.click(screen.getByRole('link', { name: 'Notifications' }));
+      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/notifications?from=payments`));
+      expect(screen.getByRole('link', { name: 'Notifications' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('link', { name: 'You' })).toHaveAttribute('aria-current', 'page');
     });
 
-    it('keeps from across the part tabs and a drawer opening and closing', async () => {
-      const { user, router } = portal(`/p/${ORG_A}/you?from=expenses`);
-      await user.click(await screen.findByRole('link', { name: 'Account' }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?from=expenses`));
-      await user.click(screen.getByRole('button', { name: /Change password/ }));
+    it('keeps from across a drawer opening and closing', async () => {
+      const { user, router } = portal(`/p/${ORG_A}/you/account?from=expenses`);
+      await user.click(await screen.findByRole('button', { name: /Change password/ }));
       expect(locationOf(router)).toContain('changePassword=true');
       await user.click(await screen.findByRole('button', { name: 'Close' }));
       await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account?from=expenses`));
-      await user.click(screen.getByRole('link', { name: 'Profiles' }));
-      await user.click(await screen.findByRole('button', { name: /Nour Studio/ }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
-    });
-
-    it('the island carries the section the person is in, and the part tabs pass it on (MUT-426, C3)', async () => {
-      const { user, router } = portal(`/p/${ORG_B}/payments`);
-      await user.click(await screen.findByRole('link', { name: 'You · Nour Studio' }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you?from=payments`));
-      // On the You page the part tabs pass the kept section on (outside voice O1)
-      await user.click(screen.getByRole('link', { name: 'Account' }));
-      await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/you/account?from=payments`));
-      // One current part, and the island lit while on You
-      expect(screen.getByRole('link', { name: 'Account' })).toHaveAttribute('aria-current', 'page');
-      expect(screen.getByRole('link', { name: 'You · Nour Studio' })).toHaveAttribute('aria-current', 'page');
     });
   });
 
