@@ -1,3 +1,4 @@
+import { BUSINESS_TYPES, INCOME_TAX_TRACKS } from './tax-identity/business-type.js';
 import { MEMBER_SYNC_MAX } from './malafat-members.js';
 import { PLAN_NAMES } from './billing/plans.js';
 import { OPT_OUT_MAILS } from './email/unsubscribe.js';
@@ -1551,6 +1552,13 @@ export const HandoverOfferSchema = z
   })
   .openapi('HandoverOffer');
 
+/** MUT-1406 (ADR-474): what a business profile is registered as. PARTNERSHIP issues and files VAT as LICENSED. */
+export const BusinessTypeSchema = z.enum(BUSINESS_TYPES).openapi('BusinessType');
+/** MUT-1406: how the business's income is taxed. COMPANY only (and always) for a company; a nonprofit has none. */
+export const IncomeTaxTrackSchema = z.enum(INCOME_TAX_TRACKS).openapi('IncomeTaxTrack');
+/** MUT-1406: where a business profile's tax identity stands: never asked or skipped, Later chosen, business type given. */
+export const TaxIdentityStateSchema = z.enum(['MISSING', 'LATER', 'ANSWERED']).openapi('TaxIdentityState');
+
 /** One organization the signed-in user may open (hosted-portal.md §6). Local profiles never reach the server. */
 export const HostedProfileSchema = z
   .object({
@@ -1627,6 +1635,12 @@ export const HostedProfileSchema = z
      * /v1/profiles/{id}. Additive since 1.316.0-mut1296.
      */
     issuesInvoicesElsewhere: z.boolean(),
+    /**
+     * MUT-1406 (ADR-474): a business profile's tax identity: MISSING (never answered, or nothing chosen), LATER (the owner
+     * chose Later), ANSWERED (a business type was given). On GET /v1/me only, while CLIENT_IDENTITY is on; absent on
+     * personal profiles and everywhere else. Additive since 1.327.0-mut1406.
+     */
+    taxIdentityState: TaxIdentityStateSchema.optional(),
     /**
      * MUT-358 (ADR-160): whether this profile is entitled, and why. On GET /v1/me (and the sign-in responses) it is
      * always present: null only where billing doesn't apply (the portal's signed-out mode). POST/PATCH /v1/profiles
@@ -2180,9 +2194,15 @@ export const CreateProfileRequestSchema = z
     address: OrganizationAddressSchema.optional(),
     /** MUT-1296: the business issues its invoices in another system. True only with `type: 'BUSINESS'`. Additive since 1.316.0-mut1296. */
     issuesInvoicesElsewhere: z.boolean().optional(),
+    /**
+     * MUT-1406 (ADR-474): a BUSINESS profile's business type, asked at setup (the income-tax track is set later; a company's
+     * is COMPANY). Refused on a PERSONAL profile; ignored while CLIENT_IDENTITY is off. Additive since 1.327.0-mut1406.
+     */
+    taxIdentity: z.object({ businessType: BusinessTypeSchema }).strict().optional(),
   })
   .strict()
   .refine((body) => body.address === undefined || body.type === 'BUSINESS', { message: 'an address belongs to a BUSINESS profile', path: ['address'] })
+  .refine((body) => body.taxIdentity === undefined || body.type === 'BUSINESS', { message: 'a business type belongs to a BUSINESS profile', path: ['taxIdentity'] })
   .refine((body) => body.issuesInvoicesElsewhere !== true || body.type === 'BUSINESS', { message: 'only a BUSINESS profile issues its invoices in another system', path: ['issuesInvoicesElsewhere'] })
   .openapi('CreateProfileRequest');
 

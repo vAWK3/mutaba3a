@@ -1,3 +1,4 @@
+import { answerAtSetup } from '../tax-identity/service.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -103,7 +104,7 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/profiles',
       tags: ['Profiles'],
       summary: 'Create a standalone profile you own',
-      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it.`,
+      description: `Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to ${MAX_OWNED_PROFILES} owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: \`taxIdentity.businessType\` answers the business-type question for a BUSINESS profile (CLIENT_IDENTITY on). MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless \`carriedOver\`. MUT-787: a BUSINESS profile gives you the business role (/v1/me \`user.roles.business\`) when you don't have it.`,
       security: SESSION_ONLY,
       middleware: [identityIdempotent(store, 'profiles.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateProfileRequestSchema) },
@@ -144,6 +145,8 @@ export function profileRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
       // MUT-787 (ADR-363): a business profile gives its creator the business role (the first time is kept).
       if (body.type === 'BUSINESS') await store.users.markBusiness(user.id, now);
+      // MUT-1406 (ADR-474): setup's one question, the business type; ignored while CLIENT_IDENTITY is off.
+      if (body.taxIdentity && c.get('clientIdentity')) await answerAtSetup(store, result.organization.id, user.id, body.taxIdentity.businessType, now);
       return c.json(await profileView(result.organization, user, result.membership, c.get('ownerInvites') ? c.get('now')() : null), 201);
     },
   );

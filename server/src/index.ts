@@ -2,6 +2,7 @@ import { momentsSettingsFrom } from './moments/settings.js';
 import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
+import { profileIdVault } from './pii/sealed-id.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
 import { assertPacksFor, HttpTaxAuthorityClient, RegistryLookup, TokenBox } from './jurisdictions/index.js';
 import { AGENT_PERSON_REQUESTS_PER_MINUTE, AGENT_REQUESTS_PER_MINUTE, createApp } from './app.js';
@@ -344,6 +345,8 @@ const app = createApp({
     : null,
   // MUT-992: payroll, dark unless PAYROLL; ID numbers sealed with PAYROLL_PII_KEY (dev: derived from the pepper).
   payroll: config.PAYROLL ? { vault: new IdNumberVault(config.PAYROLL_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
+  // MUT-1406: a business profile's tax identity, dark unless CLIENT_IDENTITY; ID numbers sealed with PROFILE_PII_KEY (dev: derived from the pepper).
+  clientIdentity: config.CLIENT_IDENTITY ? { vault: profileIdVault(config.PROFILE_PII_KEY ?? `pepper:${config.SESSION_TOKEN_PEPPER}`, config.SESSION_TOKEN_PEPPER) } : null,
   // MUT-1072: receipts by email, dark unless EMAIL_RECEIPTS.
   emailReceipts: { on: config.EMAIL_RECEIPTS, allPaid: config.EMAIL_RECEIPTS_ALL_PAID },
   // MUT-1224: with MOMENTS_ENGINE the push budget (MOMENTS_PUSH_PER_*) replaces REMINDER_CAP_PER_* in period-status, so old phones plan to it.

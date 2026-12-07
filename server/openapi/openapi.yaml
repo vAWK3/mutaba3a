@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.326.0-mut1244
+  version: 1.327.0-mut1406
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -690,6 +690,8 @@ components:
           type: boolean
         issuesInvoicesElsewhere:
           type: boolean
+        taxIdentityState:
+          $ref: "#/components/schemas/TaxIdentityState"
         billing:
           type: object
           nullable: true
@@ -850,6 +852,12 @@ components:
         - BOOKKEEPER
         - SUBMITTER
         - null
+    TaxIdentityState:
+      type: string
+      enum:
+        - MISSING
+        - LATER
+        - ANSWERED
     ProfileLimits:
       type: object
       properties:
@@ -15833,6 +15841,14 @@ components:
           $ref: "#/components/schemas/OrganizationAddress"
         issuesInvoicesElsewhere:
           type: boolean
+        taxIdentity:
+          type: object
+          properties:
+            businessType:
+              $ref: "#/components/schemas/BusinessType"
+          required:
+            - businessType
+          additionalProperties: false
       required:
         - name
         - type
@@ -15867,6 +15883,14 @@ components:
         - city
         - country
       additionalProperties: false
+    BusinessType:
+      type: string
+      enum:
+        - LICENSED
+        - EXEMPT
+        - COMPANY
+        - PARTNERSHIP
+        - NONPROFIT
     UpdateProfileResponse:
       type: object
       properties:
@@ -24768,6 +24792,18 @@ components:
         - files
         - failed
         - kept
+    TaxIdentityBackfillSummary:
+      type: object
+      properties:
+        sealed:
+          type: integer
+          description: Rows whose issuer number was sealed as the ID number this run.
+        skipped:
+          type: integer
+          description: Rows left as they were (the number is not a valid ID, or the row changed meanwhile).
+      required:
+        - sealed
+        - skipped
     DailyCheckinSweepSummary:
       type: object
       properties:
@@ -29587,6 +29623,165 @@ components:
       required:
         - month
         - items
+    TaxIdentity:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+        tradeName:
+          type: string
+          nullable: true
+        businessType:
+          allOf:
+            - $ref: "#/components/schemas/BusinessType"
+            - nullable: true
+        incomeTaxTrack:
+          $ref: "#/components/schemas/IncomeTaxTrack"
+        companyNumber:
+          type: string
+          nullable: true
+        idNumber:
+          type: object
+          nullable: true
+          properties:
+            last4:
+              type: string
+          required:
+            - last4
+        withholdingFileNumber:
+          type: string
+          nullable: true
+        vatFileNumber:
+          type: string
+          nullable: true
+        answeredAt:
+          type: string
+          nullable: true
+          format: date-time
+        laterAt:
+          type: string
+          nullable: true
+          format: date-time
+        fieldChanges:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              at:
+                type: string
+                format: date-time
+              by:
+                type: string
+                enum:
+                  - OWNER
+                  - ACCOUNTANT
+            required:
+              - at
+              - by
+          description: Keyed by TaxIdentityField.
+        changedByAccountant:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxIdentityField"
+        version:
+          type: integer
+          minimum: 0
+        warnings:
+          type: array
+          items:
+            type: string
+            enum:
+              - WITHHOLDING_FILE_UNUSUAL
+      required:
+        - legalName
+        - tradeName
+        - businessType
+        - incomeTaxTrack
+        - companyNumber
+        - idNumber
+        - withholdingFileNumber
+        - vatFileNumber
+        - answeredAt
+        - laterAt
+        - fieldChanges
+        - changedByAccountant
+        - version
+        - warnings
+    IncomeTaxTrack:
+      type: string
+      nullable: true
+      enum:
+        - REGULAR
+        - SMALL_BUSINESS
+        - COMPANY
+        - null
+    TaxIdentityField:
+      type: string
+      enum:
+        - businessType
+        - incomeTaxTrack
+        - legalName
+        - companyNumber
+        - idNumber
+        - withholdingFileNumber
+        - vatFileNumber
+    UpdateTaxIdentityRequest:
+      type: object
+      properties:
+        legalName:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: The registered name (at most 200 characters after trimming). Can’t be cleared once invoicing is set up.
+        tradeName:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: The name customers know (at most 200 characters).
+        businessType:
+          allOf:
+            - $ref: "#/components/schemas/BusinessType"
+            - nullable: true
+        incomeTaxTrack:
+          type: string
+          nullable: true
+          enum:
+            - REGULAR
+            - SMALL_BUSINESS
+            - COMPANY
+            - null
+          description: A company’s is COMPANY (set for it); a nonprofit has none; others REGULAR or SMALL_BUSINESS.
+        companyNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "ח.פ. (a company’s, nonprofit’s or partnership’s number): 9 digits with the check digit; shorter is left-padded, dashes ignored."
+        idNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "ת.ז.: 9 digits with the check digit. Sealed at rest; answered back only as its last 4."
+        withholdingFileNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "תיק ניכויים: 9 digits. One that doesn’t start with 9 saves with the warning WITHHOLDING_FILE_UNUSUAL."
+        vatFileNumber:
+          type: string
+          nullable: true
+          maxLength: 400
+          description: "The VAT file number, when it differs from the company or ID number: 9 digits with the check digit."
+      additionalProperties: false
+    TaxIdentityIdNumber:
+      type: object
+      properties:
+        idNumber:
+          type: string
+          nullable: true
+          description: The full ID number, or null when none is kept.
+      required:
+        - idNumber
     UploadLinkCheck:
       type: object
       properties:
@@ -46357,7 +46552,7 @@ paths:
       tags:
         - Profiles
       summary: Create a standalone profile you own
-      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it."
+      description: "Hosted entirely on MTB3A: never a Malafat organization, never keyed or shared. Fully writable by its owner, like the personal profile. Up to 6 owned profiles per person, the personal one included (409 CONFLICT, details.reason PROFILE_LIMIT). The type picks the expense categories. MUT-1406: `taxIdentity.businessType` answers the business-type question for a BUSINESS profile (CLIENT_IDENTITY on). MUT-731: on Starter, one business beside the personal profile (409 PLAN_LIMIT, details.limit businesses), unless `carriedOver`. MUT-787: a BUSINESS profile gives you the business role (/v1/me `user.roles.business`) when you don't have it."
       security:
         - session: []
         - deviceSession: []
@@ -56585,6 +56780,33 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/tax-identity/backfill-ids:
+    post:
+      tags:
+        - Tax identity
+      summary: Seal the backfilled ID numbers (one-off, after the MUT-1406 migration)
+      description: Run once after the migration; safe to repeat. Counts only, never a number. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxIdentityBackfillSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: This is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/daily-checkin/sweep:
     post:
       tags:
@@ -62335,6 +62557,194 @@ paths:
                 $ref: "#/components/schemas/PayrollMonthStatus"
         "404":
           description: Payroll is off on this server (PAYROLL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/tax-identity:
+    get:
+      tags:
+        - Tax identity
+      summary: The business profile’s tax identity
+      description: Owners and co-owners. All null with version 0 until something is saved. The ID number appears as its last 4; `changedByAccountant` names the registration fields the accountant changed since the owner last opened Business details. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The tax identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxIdentity"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile for you, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Tax identity
+      summary: Edit the business profile’s tax identity
+      description: "Owners and co-owners. If-Match: the version read (absent, or 0, when nothing is saved yet). A field left out keeps its value; null clears it. A company’s income-tax track is COMPANY. When invoicing is set up, the legal name and business type are also written to the business details printed on documents, in the same write (a partnership prints as a licensed dealer). Each registration field changed is recorded with who changed it and when (`fieldChanges`). Audited tax_identity.updated with the field names only. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaxIdentityRequest"
+      responses:
+        "200":
+          description: Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxIdentity"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile for you, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details.reason TAX_ID_INVALID | ID_NUMBER_INVALID | WITHHOLDING_FILE_INVALID | FIELD_NOT_FOR_TYPE | ISSUER_FIELD_REQUIRED, details.field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/tax-identity/id-number:
+    get:
+      tags:
+        - Tax identity
+      summary: The full ID number
+      description: Owners and co-owners. Every read is audited (tax_identity.id_revealed, without the number). MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The number, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxIdentityIdNumber"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile for you, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/tax-identity/later:
+    post:
+      tags:
+        - Tax identity
+      summary: Answer the business-type question later
+      description: Owners and co-owners. /v1/me shows the profile LATER until a business type is given. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The tax identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxIdentity"
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile for you, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/tax-identity/seen:
+    post:
+      tags:
+        - Tax identity
+      summary: The owner opened Business details
+      description: Owners and co-owners. Clears `changedByAccountant` until the accountant changes something again. MUT-1406 (ADR-474). Additive since 1.327.0-mut1406.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "204":
+          description: Stamped
+        "403":
+          description: READ_ONLY_PROFILE, details.reason NOT_OWNER (a firm’s bookkeeper or submitter)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such business profile for you, or this is off on this server (CLIENT_IDENTITY)
           content:
             application/json:
               schema:

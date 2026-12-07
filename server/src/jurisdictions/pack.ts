@@ -1,4 +1,5 @@
 import type { DealerType, IssuedDocType } from '../issuing/types.js';
+import type { BusinessType } from '../tax-identity/business-type.js';
 import type { IssuedDocumentRecord, IssuerDetailsRecord } from '../repositories/ports.js';
 import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAllocationNumber } from './il/allocation-number.js';
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
@@ -45,6 +46,8 @@ export interface JurisdictionPack {
     readonly exemptFromVat: (dealer: DealerType) => boolean;
     /** Why this dealer may not issue this document, or null when it may. */
     readonly refusal: (dealer: DealerType, docType: IssuedDocType) => { readonly reason: string; readonly message: string } | null;
+    /** MUT-1406 (ADR-474 d2): the dealer type a profile's business type issues and files VAT as (Israel: a partnership as licensed). */
+    readonly vatTypeOf: (businessType: BusinessType) => DealerType;
   };
   readonly vat: {
     /** The standard rate in basis points on a document date (YYYY-MM-DD). */

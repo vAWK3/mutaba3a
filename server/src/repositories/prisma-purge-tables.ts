@@ -80,6 +80,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-994: the payslips (before the employees they name; also ON DELETE CASCADE).
   'payslips',
   'employees',
+  // MUT-1406 (ADR-474): the business profile's tax identity (also ON DELETE CASCADE).
+  'profile_tax_identities',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
   'bank_statement_reads',
   // MUT-792: the rows the profile took from statements, as hashed keys (also ON DELETE CASCADE).
@@ -291,4 +293,6 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'employee_upload_links.createdByUserId',
   // MUT-994: the accountant who filed a payslip; a plain id.
   'payslips.uploadedByUserId',
+  // MUT-1406: who first gave a business profile's type; a plain id.
+  'profile_tax_identities.answeredByUserId',
 ] as const;

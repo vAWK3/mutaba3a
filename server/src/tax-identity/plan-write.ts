@@ -27,9 +27,16 @@ export interface TaxIdentityCurrent extends TaxIdentityPlainValues {
   idNumberDigest: string | null;
 }
 
-export type TaxIdentityPatch = Partial<{ [K in keyof TaxIdentityPlainValues]: K extends 'businessType' ? BusinessType | null : K extends 'incomeTaxTrack' ? IncomeTaxTrack | null : string | null }> & {
-  idNumber?: string | null;
-};
+export interface TaxIdentityPatch {
+  legalName?: string | null | undefined;
+  tradeName?: string | null | undefined;
+  businessType?: BusinessType | null | undefined;
+  incomeTaxTrack?: IncomeTaxTrack | null | undefined;
+  companyNumber?: string | null | undefined;
+  idNumber?: string | null | undefined;
+  withholdingFileNumber?: string | null | undefined;
+  vatFileNumber?: string | null | undefined;
+}
 
 export type TaxIdentityWarning = 'WITHHOLDING_FILE_UNUSUAL';
 

@@ -129,6 +129,11 @@ const envSchema = z.object({
    */
   PAYROLL_PII_KEY: secret('PAYROLL_PII_KEY').optional(),
   /**
+   * MUT-1406 (ADR-474 d3): seals business profiles' ID numbers (the tax identity, AES-256-GCM). Outside production and
+   * staging, derived from the session pepper when unset; required there while CLIENT_IDENTITY is on.
+   */
+  PROFILE_PII_KEY: secret('PROFILE_PII_KEY').optional(),
+  /**
    * MUT-710 (ADR-274 D4): seals two-step sign-in's authenticator secrets (AES-256-GCM) and keys its recovery-code digests.
    * Required on production and staging with no fallback (Terraform generates it, two_factor.tf); elsewhere derived
    * from the session pepper when unset.
@@ -473,6 +478,8 @@ const envSchema = z.object({
   BOOKS_CHECK_PUBLIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-992 (epic MUT-989, ADR-395): payroll (employees, their documents). Off: every payroll route answers 404. */
   PAYROLL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1406 (epic MUT-1400, ADR-474): a business profile's tax identity. Off: its routes answer 404 and /v1/me says nothing of it. */
+  CLIENT_IDENTITY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-603 (epic MUT-601, plan TD-11): the phone and portal reminders. Read by the apps from period-status
    * `reminderDefaults.flags.reminders`; off (the default, until the privacy policy MUT-616 is approved) the apps plan none.
@@ -927,6 +934,9 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
       for (const name of ['TAX_AUTHORITY_BASE_URL', 'TAX_AUTHORITY_FILES_BASE_URL', 'TAX_AUTHORITY_SOFTWARE_NUMBER', 'TAX_AUTHORITY_TOKEN_KEY'] as const) if (!config[name]) refuse(name, 'the production Tax Authority takes no sandbox defaults: set it');
     }
     if ((config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.TAX_AUTHORITY_TOKEN_KEY) refuse('TAX_AUTHORITY_TOKEN_KEY', `stored tokens need their own key on ${config.NODE_ENV}`);
+  }
+  if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
+    refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
   if (config.PAYROLL && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PAYROLL_PII_KEY) {
     refuse('PAYROLL_PII_KEY', `employees' ID numbers need their own key on ${config.NODE_ENV}`);
