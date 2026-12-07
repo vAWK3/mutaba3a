@@ -305,37 +305,36 @@ describe('Documents', () => {
 /** MUT-425: the profile switcher became You › Profiles; the You island opens it (MUT-426). */
 const profileRows = () => within(document.querySelector<HTMLElement>('.hp-you-box')!).getAllByRole('button');
 
-describe('Profile switcher (You › Profiles)', () => {
+describe('Profile switcher (the profile chip’s sheet, MUT-1389)', () => {
   const both = [profile(), profile({ id: ORG_B, name: 'Nour — personal', writerOfRecord: null })];
 
   it('shows each profile with its source, and marks the open one', async () => {
     const { user } = portal(`/p/${ORG_A}`, {}, both);
-    await user.click(await screen.findByRole('link', { name: 'You · Haddad & Partners' }));
-    await screen.findByRole('navigation', { name: 'You' });
+    await user.click(await screen.findByRole('button', { name: /^Profile:/ }));
+    await screen.findByRole('dialog', { name: 'Profiles' });
     const [first, second] = profileRows();
     expect(first).toHaveAttribute('aria-current', 'true');
-    expect(first).toHaveTextContent('Haddad & PartnersIncome recorded by Malafat');
-    expect(second).toHaveTextContent('Nour — personalExpenses only');
+    expect(first).toHaveTextContent('Haddad & PartnersMember');
+    expect(second).toHaveTextContent('Nour — personalMember');
   });
 
-  it('lands on the new profile home (MUT-657), sends its header, and never shows the old figures', async () => {
+  it('keeps the section (MUT-1389), sends the new profile’s header, and never shows the old figures', async () => {
     const { user, router, api } = portal(
       `/p/${ORG_A}/receivables`,
       {
-        'GET /v1/receivables': () => ok(page(RECEIVABLES)),
+        'GET /v1/receivables': ({ headers }) => (headers.get('x-mutaba3a-profile') === ORG_A ? ok(page(RECEIVABLES)) : never()),
         'GET /v1/summaries/organization': ({ headers }) => (headers.get('x-mutaba3a-profile') === ORG_A ? ok(organizationSummary()) : never()),
       },
       both,
     );
     const before = await screen.findByRole('table', { name: 'Owed' });
     expect(within(before).getByText('Lease dispute')).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: /^You/ }));
+    await user.click(screen.getByRole('button', { name: /^Profile:/ }));
     await user.click(await screen.findByRole('button', { name: /Nour — personal/ }));
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}`));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/receivables`));
     expect(screen.queryByRole('table', { name: 'Owed' })).toBeNull();
     expect(document.body.textContent).not.toContain('1,170.00');
-    await waitFor(() => expect(api.calls.some((c) => c.url.pathname === '/v1/summaries/organization' && c.headers.get('x-mutaba3a-profile') === ORG_B)).toBe(true));
+    await waitFor(() => expect(api.calls.some((c) => c.url.pathname === '/v1/receivables' && c.headers.get('x-mutaba3a-profile') === ORG_B)).toBe(true));
   });
 });
 
@@ -716,22 +715,17 @@ describe('Shell overlay keys never reach a list (MUT-183 R1)', () => {
   });
 });
 
-describe('Profile switcher entries (MUT-183; You › Profiles since MUT-425)', () => {
+describe('Profile switcher entries (MUT-183; the chip’s sheet since MUT-1389)', () => {
   const builtIn = profile({ id: ORG_B, name: 'Personal', writerOfRecord: null, owned: true, type: 'PERSONAL', isPersonalDefault: true });
   const business = profile({ id: 'c3333333-3333-4333-8333-333333333333', name: 'Nour Studio', writerOfRecord: null, owned: true, type: 'BUSINESS' });
   const writerNullFirm = profile({ id: 'c4444444-4444-4444-8444-444444444444', name: 'Khalil Accounting', writerOfRecord: null });
 
   it('SW1/SW4: lists the profiles with their kind, then New profile and Manage profiles', async () => {
     const { user } = portal(`/p/${ORG_A}`, {}, [profile(), business, writerNullFirm, builtIn]);
-    await user.click(await screen.findByRole('link', { name: 'You · Haddad & Partners' }));
-    await screen.findByRole('navigation', { name: 'You' });
-    expect(profileRows().map((r) => r.textContent)).toEqual([
-      '✓Haddad & PartnersIncome recorded by Malafat',
-      'Nour StudioBusiness',
-      'Khalil AccountingExpenses only',
-      'PersonalYour built-in profile',
-    ]);
-    const actions = within(document.querySelectorAll<HTMLElement>('.hp-you-box')[1]).getAllByRole('button');
+    await user.click(await screen.findByRole('button', { name: /^Profile:/ }));
+    await screen.findByRole('dialog', { name: 'Profiles' });
+    expect(profileRows().map((r) => r.textContent)).toEqual(['✓Haddad & PartnersMember', 'Nour StudioYours', 'Khalil AccountingMember', 'PersonalPersonal']);
+    const actions = within(screen.getByRole('dialog', { name: 'Profiles' })).getAllByRole('button').filter((b) => b.classList.contains('hp-you-row--action'));
     expect(actions.map((item) => item.textContent)).toEqual(['+ New profile', 'Manage profiles']);
   });
 
@@ -740,21 +734,21 @@ describe('Profile switcher entries (MUT-183; You › Profiles since MUT-425)', (
       profile({ id: `6666666${i}-6666-4666-8666-666666666666`, name: `Owned ${i}`, writerOfRecord: null, owned: true, type: 'BUSINESS' }),
     );
     const { user, router } = portal(`/p/${owned[0].id}`, {}, owned);
-    await user.click(await screen.findByRole('link', { name: /^You/ }));
+    await user.click(await screen.findByRole('button', { name: /^Profile:/ }));
     const item = await screen.findByRole('button', { name: /New profile/ });
     expect(item).toHaveAttribute('aria-disabled', 'true');
     expect(item).toHaveTextContent("You've used 6 of 6 profiles");
     await user.click(item);
-    expect(router.state.location.pathname).toBe(`/p/${owned[0].id}/you`);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe(`/p/${owned[0].id}`);
+    expect(locationOf(router)).not.toContain('newProfile');
   });
 
   it('SW3: Manage profiles opens the Manage drawer', async () => {
     const { user, router } = portal(`/p/${ORG_A}`, {}, [profile(), builtIn]);
-    await user.click(await screen.findByRole('link', { name: /^You/ }));
+    await user.click(await screen.findByRole('button', { name: /^Profile:/ }));
     await user.click(await screen.findByRole('button', { name: 'Manage profiles' }));
     expect(await screen.findByRole('dialog', { name: 'Profiles' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you`);
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}`);
     expect(locationOf(router)).toContain('manageProfiles=true');
   });
 });

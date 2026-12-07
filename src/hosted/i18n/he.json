@@ -244,8 +244,20 @@
         "newProfile": "+ פרופיל חדש",
         "manage": "ניהול פרופילים"
       },
-      "island": "אני · {name}",
-      "language": "שפה"
+      "language": "שפה",
+      "chip": {
+        "label": "פרופיל: {name}",
+        "sheet": "פרופילים",
+        "allProfiles": "כל הפרופילים",
+        "thisProfile": "הפרופיל הזה",
+        "mark": {
+          "yours": "שלך",
+          "coOwned": "משותף",
+          "personal": "אישי",
+          "member": "חבר"
+        }
+      },
+      "attention": "תשובה חדשה"
     },
     "destinations": {
       "home": "ראשי",
@@ -270,9 +282,9 @@
     "you": {
       "title": "אני",
       "parts": {
-        "profiles": "פרופילים",
         "account": "חשבון",
         "app": "האפליקציה",
+        "help": "עזרה",
         "getStarted": "התחלה",
         "notifications": "התראות"
       },
@@ -280,6 +292,9 @@
       "groups": {
         "preferences": "העדפות",
         "more": "עוד"
+      },
+      "help": {
+        "guides": "מדריכים"
       }
     },
     "states": {

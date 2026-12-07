@@ -19,7 +19,7 @@ features:
       - src/hosted/session/AuthGate.tsx
       - src/hosted/pages/you/YouAccount.tsx
       - src/hosted/shell/HostedShell.tsx
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
     steps:
       - Open the portal for the first time, with nobody signed in, and choose Try it on this device on the welcome (MUT-513)
       - Open You › Account, then You › App

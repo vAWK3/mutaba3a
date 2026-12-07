@@ -76,7 +76,7 @@ import { parseClientBookSearch, type ClientBookSearch } from './pages/client-boo
 import { parseConsentSearch } from './pages/connect/consentSearch';
 import { HostedShell } from './shell/HostedShell';
 import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageMotion';
-import { YOU_PARTS, parseYouSearch, youPath } from './shell/youRoutes';
+import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, parseYouSearch, profileSheetPath, youPath } from './shell/youRoutes';
 import { useMe, useProfile } from './session/me';
 import { useIsOperator } from './session/features';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
@@ -580,6 +580,26 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   });
 
   /**
+   * MUT-1389 (Model 2): the You page lost its Profiles tab. `/p/:id/you/profiles` and the bare `/p/:id/you` (which was that
+   * tab) go to the profile with the chip's sheet open (`?profiles=1`), the way a bare `/you` goes to Account; without a profile
+   * there is no sheet, so `/` decides where the person lands. The drawer keys (`?newProfile`, `?manageProfiles`, `?schedule`,
+   * `?categories`) are not on these addresses: they stay on the page they open over.
+   */
+  const youProfilesRedirects = [LEGACY_PROFILES_SEGMENT, ''].map((segment) => {
+    const path = segment ? `/you/${segment}` : '/you';
+    const inProfile = createRoute({
+      getParentRoute: () => profileRoute,
+      path,
+      component: function YouProfilesRedirect() {
+        const profile = useProfile();
+        return <Navigate {...profileSheetPath(profile.id)} replace />;
+      },
+    });
+    const noProfile = createRoute({ getParentRoute: () => authedRoute, path, component: () => <Navigate to={segment ? '/' : youPath(null, 'account')} replace /> });
+    return { inProfile, noProfile };
+  });
+
+  /**
    * MUT-562 (layout C): the accountant's Client books desk, outside any profile, with its own pill. Signed out (local
    * mode) there are no client books: sign in first. Only the desk's own search keys reach the page (AC3: no drawer).
    */
@@ -910,6 +930,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorFirmsRoute,
       operatorYouRoute,
       ...youRoutes.map((route) => route.noProfile),
+      ...youProfilesRedirects.map((route) => route.noProfile),
       profileRoute.addChildren([
         homeRoute,
         overviewRoute,
@@ -936,6 +957,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         approvalRoute,
         conversionsRoute,
         ...youRoutes.map((route) => route.inProfile),
+        ...youProfilesRedirects.map((route) => route.inProfile),
         sharingRoute,
         employeesRoute,
         invoicingRoute,

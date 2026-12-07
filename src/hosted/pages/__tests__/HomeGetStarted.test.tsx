@@ -162,7 +162,7 @@ describe('You › Get started (MUT-676)', () => {
   it('is a fifth part and lists every step with its state', async () => {
     portal({ [STATE]: () => ok(state(FOUR)) }, YOU);
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App', 'Get started']));
+    await waitFor(() => expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help', 'Get started']));
     const rows = within(screen.getByRole('main')).getAllByRole('button');
     expect(words(rows)).toEqual(['Invoicing details Done', 'Connect the Tax Authority', 'Scan your first receipt Done', 'Connect Claude']);
   });
@@ -181,11 +181,11 @@ describe('You › Get started (MUT-676)', () => {
     expect(locationOf(router)).toContain('guide=tax-authority');
   });
 
-  it('is not offered with no steps, and arriving by address goes to Profiles', async () => {
+  it('is not offered with no steps, and arriving by address goes to Account', async () => {
     const { router } = portal({ [STATE]: () => ok(state([])) }, YOU);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you`));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/you/account`));
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
+    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help']);
   });
 
   it('reads in Arabic, right to left, with the Arabic tab and step names', async () => {
@@ -200,6 +200,6 @@ describe('You › Get started (MUT-676)', () => {
   it('the other parts show no Get started tab until the state says there are steps', async () => {
     portal({}, `/p/${ORG_A}/you/app`);
     const tabs = within(await screen.findByRole('navigation', { name: 'You' }));
-    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Profiles', 'Account', 'Notifications', 'App']);
+    expect(tabs.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Account', 'Notifications', 'App', 'Help']);
   });
 });

@@ -2,13 +2,21 @@ import { expect, type Page } from '@playwright/test';
 import type { Step } from './qa';
 
 /**
- * MUT-425: the profile switcher and the account menu became the You page; MUT-426's You island opens it on Profiles,
- * and the other parts are a tab away. By class, not by name, so a spec reads the same in Arabic. Shared by the
- * stubbed portal specs and the live ones.
+ * MUT-425: the account menu became the You page; MUT-426's You island opens it, and the parts are a tab away. MUT-1389
+ * (Model 2): the island opens Account and the page is the person's only; the profile switcher and everything that
+ * belongs to a profile are the profile chip's sheet (`openProfileSheet`). By class, not by name, so a spec reads the
+ * same in Arabic. Shared by the stubbed portal specs and the live ones.
  */
 
-export type YouPart = 'profiles' | 'account' | 'notifications' | 'app';
-const PART_INDEX: Record<YouPart, number> = { profiles: 0, account: 1, notifications: 2, app: 3 };
+export type YouPart = 'account' | 'notifications' | 'app' | 'help';
+const PART_INDEX: Record<YouPart, number> = { account: 0, notifications: 1, app: 2, help: 3 };
+
+/** MUT-1389: the profile chip's sheet (switch profile, «This profile», New and Manage profiles). Already open: left open. */
+export async function openProfileSheet(page: Page): Promise<void> {
+  const chip = page.locator('#hp-profile-chip');
+  if ((await chip.getAttribute('aria-expanded')) !== 'true') await chip.click();
+  await expect(page.getByRole('dialog').locator('.hp-you-box').first()).toBeVisible();
+}
 
 export async function openYou(page: Page, part: YouPart = 'account'): Promise<void> {
   const island = page.locator('.hp-island');

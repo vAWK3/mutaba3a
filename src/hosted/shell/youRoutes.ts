@@ -1,6 +1,6 @@
 /**
- * The You page's paths (MUT-425): `/p/:id/you`, `/you/account`, `/you/app`, and the same three without a profile
- * (`/you`, for a person with no profile or on one they lost). Pure, so every rule is a unit test.
+ * The You page's paths (MUT-425; MUT-1389 removed the Profiles tab and added Help): `/p/:id/you/account`, `/you/notifications`,
+ * `/you/app`, `/you/help`, and the same without a profile (`/you/…`, for a person with no profile or on one they lost). Pure, so every rule is a unit test.
  *
  * A profile switch from the page keeps the section the person came from (eng review D3): the links into the page
  * carry it as `?from=<section>`, the part tabs and the drawers keep it, and only a known section survives the parse.
@@ -12,7 +12,7 @@
  * The You page's parts. `end` is the second screen of Account (Sign out and Close my account): its own route, under
  * the Account tab, and not a tab of its own.
  */
-export const YOU_PARTS = ['profiles', 'account', 'notifications', 'app', 'get-started', 'end'] as const;
+export const YOU_PARTS = ['account', 'notifications', 'app', 'help', 'get-started', 'end'] as const;
 export type YouPart = (typeof YOU_PARTS)[number];
 
 /**
@@ -24,7 +24,7 @@ export type SectionSegment = (typeof SECTION_SEGMENTS)[number];
 
 const SECTION_SEGMENT_INDEX = 3; // '' / 'p' / ':id' / section
 const YOU_SEGMENT = 'you';
-const PART_SUFFIX: Record<YouPart, string> = { profiles: '', account: '/account', notifications: '/notifications', app: '/app', 'get-started': '/get-started', end: '/account/end' };
+const PART_SUFFIX: Record<YouPart, string> = { account: '/account', notifications: '/notifications', app: '/app', help: '/help', 'get-started': '/get-started', end: '/account/end' };
 
 function isSection(value: unknown): value is SectionSegment {
   return typeof value === 'string' && (SECTION_SEGMENTS as readonly string[]).includes(value);
@@ -75,12 +75,12 @@ export function sectionPath(profileId: string, from: SectionSegment | undefined)
   return from ? `/p/${profileId}/${from}` : `/p/${profileId}`;
 }
 
-/**
- * Where picking a profile goes: always its home, the open profile too (MUT-657 E-3, replacing MUT-426 D8's kept
- * section). Home is where a visit starts, whichever page the person was on.
- */
-export function switchTarget(profileId: string): string {
-  return `/p/${profileId}`;
+/** The old Profiles tab's addresses (`/you`, `/you/profiles`): the profile chip's sheet holds them now (MUT-1389). */
+export const LEGACY_PROFILES_SEGMENT = 'profiles';
+
+/** The profile's home with the chip's sheet open (`?profiles=1`): where the old You › Profiles links go (MUT-1389). */
+export function profileSheetPath(profileId: string): { to: string; search: { profiles: 1 } } {
+  return { to: `/p/${profileId}`, search: { profiles: 1 } };
 }
 
 /** Where the island's second press leaves the You page for: the exact page in this profile, else the kept section. */

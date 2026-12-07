@@ -5972,6 +5972,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Portal (MUT-1353) | `src/hosted/pages/client-books/__tests__/DeskTrial.test.tsx`, `deskRules.test.ts`, `format/__tests__/trialDates.test.ts`, `auth/__tests__/claimStep.test.ts`, `data/__tests__/billingView.test.ts` | Add client trial (pilot default, cap, off, TRIALS_OFF retry, after-pilot plan + prices); desk badge and last week; Change length (cap, first day, min, refusal); card step; Billing panel |
 | Operator (MUT-1354) | `src/hosted/pages/operator/__tests__/OperatorAccountPage.test.tsx` | the switch's words |
 | Release-QA (portal) | `qa/specs/portal/accountant-desk.spec.ts` | `trial-give`, `trial-change` |
+| Navigation, two handles (MUT-1389) | `src/hosted/shell/__tests__/profileSwitch.test.ts`, `ProfileSheet.test.tsx`, `youRoutes.test.ts`, `HostedShell.test.tsx`, `src/hosted/pages/you/__tests__/YouPage.test.tsx`, `src/hosted/data/__tests__/profileRules.test.ts` | switch keeps the section, falls back to the list and to home, Firm and submitter rules; the chip (dialog button, Esc returns focus, arrow keys, Tab trap, All profiles); the marks; the redirects; Help lists guides; no Profiles tab |
+| Release-QA (portal, MUT-1389) | `qa/specs/portal/shell.spec.ts`, `you.spec.ts` (+ profiles, sharing, invoicing, malafat, payroll, client-messages, malafat-delegation re-pointed) | `shell.profile-chip`, `shell.profiles-redirect`, `you.help-tab` new; the You and profile flows through `openProfileSheet` |
+
 
 
 ## MUT-1240 — support desk API and data model, server (2026-12-07)

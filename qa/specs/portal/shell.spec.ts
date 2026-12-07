@@ -6,7 +6,7 @@ import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, OFFICE_B, customer, malafatFirm, office, openSignedInPortal } from '../../support/portal';
 import { FakeApi, currencyBlock, currentVerdict, customerSummary, payment, project, receivable, attachment, uid } from '../../support/portalApi';
-import { openYou } from '../../support/you';
+import { openYou, openProfileSheet } from '../../support/you';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 
 /**
@@ -171,7 +171,7 @@ test('from Income, Received and Clients, the Owed list, Currency exchange and Do
   });
 });
 
-test('switching profile from You › Profiles lands on that profile’s home, and a profile that is not yours says so', { tag: '@portal.shell.switch-profile' }, async ({ page, step }) => {
+test('the profile chip’s sheet lists each profile with its mark, switching keeps the section (MUT-1389), and a profile that is not yours says so', { tag: '@portal.shell.switch-profile' }, async ({ page, step }) => {
   const api = seeded();
 
   await step('Open Payments on Nour Studio', async () => {
@@ -179,21 +179,22 @@ test('switching profile from You › Profiles lands on that profile’s home, an
     await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
   });
 
-  const main = page.getByRole('main');
-  await step('Open You › Profiles from the profile name: each profile with what kind it is, and the local-profiles footer', async () => {
-    await openYou(page, 'profiles');
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you\\?from=payments$`));
-    await expect(main.getByRole('button', { name: /Nour Studio/ })).toHaveAttribute('aria-current', 'true');
-    await expect(main.getByRole('button', { name: /Nour Accounting/ })).toContainText('Business');
-    await expect(main.getByRole('button', { name: /Haddad & Partners/ })).toContainText('Income recorded by Malafat');
+  const sheet = page.getByRole('dialog', { name: 'Profiles' });
+  await step('Open the profile chip: each profile with one mark, the open one ticked', async () => {
+    await openProfileSheet(page);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/payments\\?profiles=1$`));
+    await expect(sheet.getByRole('button', { name: /Nour Studio/ })).toHaveAttribute('aria-current', 'true');
+    await expect(sheet.getByRole('button', { name: /Nour Studio/ })).toContainText('Yours');
+    await expect(sheet.getByRole('button', { name: /Nour Accounting/ })).toContainText('Yours');
+    await expect(sheet.getByRole('button', { name: /Haddad & Partners/ })).toContainText('Member');
   });
 
-  await step('Switch to Nour Accounting: on its home (MUT-657), its figures read for that profile', async () => {
-    await main.getByRole('button', { name: /Nour Accounting/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
-    await expect(page.getByRole('link', { name: 'You · Nour Accounting' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect.poll(() => api.last('GET', /^\/v1\/summaries\/organization$/)?.headers['x-mutaba3a-profile']).toBe(OFFICE_B);
+  await step('Switch to Nour Accounting: Received stays Received, its figures read for that profile', async () => {
+    await sheet.getByRole('button', { name: /Nour Accounting/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/payments$`));
+    await expect(page.locator('#hp-profile-chip')).toContainText('Nour Accounting');
+    await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
+    await expect.poll(() => api.last('GET', /^\/v1\/payments$/)?.headers['x-mutaba3a-profile']).toBe(OFFICE_B);
   });
 
   await step('Open a profile id that is not on the account', async () => {
@@ -205,6 +206,80 @@ test('switching profile from You › Profiles lands on that profile’s home, an
     await page.getByRole('button', { name: 'Go to Nour Studio' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+  });
+});
+
+test('the profile chip names the open profile, opens its sheet in one tap, keeps Spent when switching, and closes with Escape back onto the chip', { tag: '@portal.shell.profile-chip' }, async ({ page, step }) => {
+  const api = seeded();
+  const chip = page.locator('#hp-profile-chip');
+  const sheet = page.getByRole('dialog', { name: 'Profiles' });
+
+  await step('Open Spent on Nour Studio: the chip shows the profile and is a dialog button', async () => {
+    await page.setViewportSize(DESKTOP);
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(chip).toContainText('Nour Studio');
+    await expect(chip).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(chip).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  await step('One tap opens the sheet: each profile with exactly one mark, then This profile, then New and Manage profiles', async () => {
+    await chip.click();
+    await expect(sheet).toBeVisible();
+    await expect(chip).toHaveAttribute('aria-expanded', 'true');
+    await expect(sheet.getByRole('button', { name: /Haddad & Partners/ })).toContainText(/^Haddad & Partners\s*Member$/);
+    await expect(sheet.getByText('This profile', { exact: true })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '+ New profile' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Manage profiles' })).toBeVisible();
+    await attachScreenshot(page, 'portal-profile-sheet-en');
+  });
+
+  await step('The arrow keys walk the profiles, and Tab stays inside the sheet', async () => {
+    await page.keyboard.press('ArrowDown');
+    await expect(sheet.getByRole('button', { name: /Nour Accounting/ })).toBeFocused();
+    for (let i = 0; i < 20; i += 1) await page.keyboard.press('Tab');
+    expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  });
+
+  await step('Escape closes the sheet and focus returns to the chip', async () => {
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(chip).toBeFocused();
+  });
+
+  await step('Reopen and switch to Nour Accounting: Spent stays Spent', async () => {
+    await chip.click();
+    await sheet.getByRole('button', { name: /Nour Accounting/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/expenses$`));
+    await expect(chip).toContainText('Nour Accounting');
+  });
+
+  await step('On a phone the chip is at the start of the bottom bar and the sheet rises from the bottom', async () => {
+    await page.setViewportSize(PHONE);
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    const [bar, chipBox] = [await boxOf(page, '.hp-chrome-bar'), await boxOf(page, '.hp-profile-chip')];
+    expect(Math.abs(chipBox.x - bar.x)).toBeLessThan(NEAR);
+    await chip.click();
+    const box = await boxOf(page, '.hp-sheet');
+    expect(Math.abs(PHONE.height - (box.y + box.height))).toBeLessThan(NEAR);
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await attachScreenshot(page, 'portal-profile-sheet-phone-en');
+  });
+});
+
+test('the old the profile chip’s sheet address opens the profile with the chip’s sheet, and the drawer keys still open their drawers', { tag: '@portal.shell.profiles-redirect' }, async ({ page, step }) => {
+  const api = seeded();
+
+  await step('Open /p/<id>/you/profiles', async () => {
+    await api.open(page, `/p/${OFFICE_A}/you/profiles`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?profiles=1$`));
+    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
+  });
+
+  await step('?newProfile and ?manageProfiles open their drawers over the page', async () => {
+    await page.goto(`/p/${OFFICE_A}?newProfile=true`);
+    await expect(page.getByRole('dialog', { name: 'New profile' })).toBeVisible();
+    await page.goto(`/p/${OFFICE_A}?manageProfiles=true`);
+    await expect(page.getByRole('dialog', { name: 'Profiles' })).toBeVisible();
   });
 });
 
@@ -527,9 +602,9 @@ test('the pill, the You island and Reports float over the page at every width, m
     expect(Math.abs(PHONE.width - GAP - (reports.x + reports.width))).toBeLessThan(NEAR);
     expect(Math.abs(reports.y - GAP)).toBeLessThan(NEAR);
     expect(Math.abs(PHONE.height - GAP - (pill.y + pill.height))).toBeLessThan(island.height);
-    expect(island.x).toBeGreaterThan(pill.x + pill.width - NEAR);
-    await expect(page.locator('.hp-island-name')).toBeHidden();
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You · Nour Studio');
+    expect(island.x, JSON.stringify({ pill, island })).toBeGreaterThan(pill.x + pill.width - NEAR);
+    await expect(page.locator('.hp-profile-chip-name')).toHaveText('Nour Studio');
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
     expect(await noSidewaysScroll(page)).toBe(true);
     await attachScreenshot(page, 'portal-chrome-phone-en');
   });
@@ -570,31 +645,34 @@ test('the pill, the You island and Reports float over the page at every width, m
       await api.open(page, `/p/${OFFICE_B}/clients`, language);
       const [reports, pill, island] = [await boxOf(page, '.hp-reports'), await boxOf(page, '.hp-pill'), await boxOf(page, '.hp-island')];
       expect([overlaps(island, pill), overlaps(reports, pill)]).toEqual([false, false]);
-      await expect(page.locator('.hp-island-name')).toBeVisible();
+      await expect(page.locator('.hp-profile-chip-name')).toBeVisible();
+      const chip = await boxOf(page, '.hp-profile-chip');
+      expect([overlaps(chip, pill), overlaps(chip, island), overlaps(chip, reports)]).toEqual([false, false, false]);
       expect(await noSidewaysScroll(page)).toBe(true);
       await attachScreenshot(page, `portal-chrome-768-${language}`);
     });
   }
 });
 
-test('the You island names the profile, opens You › Profiles lit, and a second press returns to the exact page', { tag: '@portal.shell.island' }, async ({ page, step }) => {
+test('the You island is the person only, opens You › Account lit, and a second press returns to the exact page', { tag: '@portal.shell.island' }, async ({ page, step }) => {
   const api = seeded();
   const island = page.locator('.hp-island');
 
-  await step('Open a client: the island shows the profile name and its ring', async () => {
+  await step('Open a client: the island is the avatar, with no profile name or ring; the profile is the chip’s', async () => {
     await page.setViewportSize(DESKTOP);
     await api.open(page, `/p/${OFFICE_A}/clients/${C1}`);
-    await expect(page.locator('.hp-island-name')).toHaveText('Nour Studio');
-    // The outer 4px ring is a profile colour (a --profile-ring-* token), not the neutral one
-    expect(await page.locator('.hp-island-avatar').evaluate((el) => getComputedStyle(el).boxShadow)).toMatch(/oklch\([^)]+\) 0px 0px 0px 4px$/);
+    await expect(island).toHaveAttribute('aria-label', 'You');
+    await expect(island).not.toContainText('Nour Studio');
+    await expect(page.locator('#hp-profile-chip')).toContainText('Nour Studio');
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
 
-  await step('Press the island: You › Profiles opens and the island is lit', async () => {
+  await step('Press the island: You › Account opens and the island is lit; the chip is gone', async () => {
     await island.click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you\\?from=clients&back=`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you/account\\?from=clients&back=`));
     await expect(island).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('nav.hp-section-tabs--segmented').getByRole('link').first()).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#hp-profile-chip')).toHaveCount(0);
     await attachScreenshot(page, 'portal-island-on-en');
   });
 
@@ -611,15 +689,16 @@ test('the You island names the profile, opens You › Profiles lit, and a second
     await expect(island).not.toHaveAttribute('aria-current', 'page');
   });
 
-  await step('From a profile’s Reports (through the Glance), switching profile lands on the other profile’s home (MUT-657 E-3)', async () => {
+  await step('From a profile’s Reports (through the Glance), the chip reads All profiles and switching lands on that profile’s Reports', async () => {
     await page.locator('.hp-reports').click();
     await expect(page).toHaveURL(/\/reports\?back=/);
+    await expect(page.locator('#hp-profile-chip')).toContainText('All profiles');
     await page.getByRole('list', { name: 'Your profiles' }).getByRole('link', { name: /^Nour Studio,/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/reports\\?`));
     await expect(page.locator('.hp-reports')).toHaveAttribute('aria-current', 'page');
-    await openYou(page, 'profiles');
-    await page.getByRole('main').getByRole('button', { name: /Nour Accounting/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}$`));
+    await openProfileSheet(page);
+    await page.getByRole('dialog', { name: 'Profiles' }).getByRole('button', { name: /Nour Accounting/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/reports$`));
   });
 });
 
@@ -689,7 +768,7 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 
   await step('Opening a drawer starts no transition: drawers never fade the page', async () => {
-    await page.locator('nav.hp-section-tabs--segmented').getByRole('link').nth(1).click();
+    // MUT-1389: the island opens Account, where Billing is
     const before = (await transitions(page)).length;
     await page.getByRole('button', { name: /^Billing/ }).click();
     await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
@@ -742,7 +821,7 @@ test('with reduced transparency the pill and the island are solid, with no blur'
   });
 });
 
-test('the keyboard meets Reports, Home and the four tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
+test('the keyboard meets Reports, the profile chip, Home and the four tabs, then the island, each with a visible focus ring', { tag: '@portal.shell.keyboard' }, async ({ page, step }) => {
   const api = seeded();
   const focused = () =>
     page.evaluate(() => {
@@ -756,14 +835,14 @@ test('the keyboard meets Reports, Home and the four tabs, then the island, each 
     await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     const seen = [];
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       await page.keyboard.press('Tab');
       const now = await focused();
       expect(now.ring, `${now.name} shows a focus ring`).not.toBe('none');
       seen.push(now);
     }
-    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You · Nour Studio']);
-    expect(seen.map((item) => item.current)).toEqual([null, null, null, 'page', null, null, null]);
+    expect(seen.map((item) => item.name)).toEqual(['Reports', 'Profile: Nour Studio', 'Home', 'Income', 'Received', 'Spent', 'Clients', 'You']);
+    expect(seen.map((item) => item.current)).toEqual([null, null, null, null, 'page', null, null, null]);
   });
 
   await step('Enter on the island opens You, where the island is aria-current', async () => {

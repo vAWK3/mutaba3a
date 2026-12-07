@@ -1,6 +1,6 @@
 app: portal
 area: invoicing
-title: Issuing documents — the invoicing setup (You › Profiles › Invoicing)
+title: Issuing documents — the invoicing setup (the profile chip's sheet › Invoicing)
 tier: secondary
 # MUT-646 (epic MUT-566, round 3 variant 2): the letterhead is the map of the setup. Its five numbered regions are the
 # steps (details, logo, defaults, numbering, Tax Authority); each saves on its own; issuing waits for the details and
@@ -25,9 +25,9 @@ features:
     tier: secondary
     tickets: [MUT-646]
     paths:
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
     steps:
-      - Open You › Profiles on Nour Studio and choose Invoicing
+      - Open the profile chip's sheet on Nour Studio and choose Invoicing
       - Read the three cards and choose Begin setup
       - Type the company number; the registry fills the legal name and address; choose Next
       - Choose a PNG logo, then Next
@@ -47,12 +47,12 @@ features:
     tier: secondary
     tickets: [MUT-646]
     paths:
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
     steps:
-      - Open You › Profiles on a server where issuing is off for the person
+      - Open the profile chip's sheet on a server where issuing is off for the person
       - Open the invoicing page's address directly
     expect:
-      - There is no Invoicing row, and the page's address sends the person back to You › Profiles
+      - There is no Invoicing row, and the page's address sends the person back to the profile chip's sheet
   - id: issue-invoice
     title: Issue a tax invoice, then a receipt for part of it and a credit note, each final and numbered (MUT-570)
     tier: core
@@ -381,7 +381,7 @@ features:
     paths:
       - src/hosted/pages/invoicing/InvoicingSteps.tsx
     steps:
-      - As a Starter person, open You › Profiles › Invoicing on Nour Studio and choose step 5, the Tax Authority
+      - As a Starter person, open the profile chip's sheet › Invoicing on Nour Studio and choose step 5, the Tax Authority
       - Choose Upgrade to Solo
       - As a Starter person whose connection was made on a paid plan, open step 5 again
       - Choose Disconnect
@@ -399,7 +399,7 @@ features:
     paths:
       - src/hosted/pages/invoicing/InvoicingSteps.tsx
     steps:
-      - As a Solo person, open You › Profiles › Invoicing on Nour Studio and choose step 5, the Tax Authority
+      - As a Solo person, open the profile chip's sheet › Invoicing on Nour Studio and choose step 5, the Tax Authority
       - Choose Connect to the Tax Authority and approve on its site
       - Open Issue a document, choose Client 1 and a line of 6,000, and Issue
     expect:
@@ -473,7 +473,7 @@ features:
       - server/src/routes/profiles.ts
     steps:
       - Nour Studio has invoicing set up and two Owed due a tax invoice
-      - Open You › Profiles › Invoicing and turn on «We issue invoices in another system»
+      - Open the profile chip's sheet › Invoicing and turn on «We issue invoices in another system»
       - Open Home
       - Open Owed
       - Open Documents
@@ -504,7 +504,7 @@ features:
       - src/hosted/pages/views/ReceivablesList.tsx
       - server/src/issuing/documents-due.ts
     steps:
-      - With the switch on, open You › Profiles › Invoicing and turn it off
+      - With the switch on, open the profile chip's sheet › Invoicing and turn it off
       - Open Home
       - Open Owed
     expect:

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { address, appCode, chooseLanguage, enableTwoFactor, grantFeature, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
 import { connectMalafat, malafatAs, malafatSeat, OFFICE, startMalafatSignIn, type MalafatPerson } from '../../support/malafat';
-import { openYou, youRow } from '../../support/you';
+import { openYou, youRow, openProfileSheet } from '../../support/you';
 
 /**
  * MUT-596 (brief §12): Malafat runs MTB3A through the lawyer's own access, on the live dev API and the Malafat stub
@@ -64,7 +64,7 @@ test('A lawyer new to MTB3A signs in with Malafat; the consent creates the accou
   await step('Signed in, with the office beside the personal profile', async () => {
     const me = await meOf(page);
     expect(me.profiles.map((p) => p.id)).toContain(person.organizationId);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     await expect(youRow(page, OFFICE.name)).toBeVisible();
   });
   await step('Open the office, an associate cannot see Home: they land on Spent, which offers a second way to sign in, beside Malafat', async () => {
@@ -160,7 +160,7 @@ test('A partner invites the office’s accountant from the portal; an associate 
     const associate = await malafatSeat('ASSOCIATE', 'omar');
     await firstSignIn(associatePage, associate);
     await grantFeature((await meOf(associatePage)).user.id, 'accountant_access');
-    await associatePage.goto(`/p/${associate.organizationId}/you`);
+    await associatePage.goto(`/p/${associate.organizationId}?profiles=1`);
     await expect(youRow(associatePage, OFFICE.name)).toBeVisible();
     await expect(associatePage.getByRole('link', { name: /Share with your accountant/ })).toHaveCount(0);
     await other.close();
@@ -244,11 +244,12 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
   const partner = await malafatSeat('PARTNER', 'salma');
   const pending = await malafatSeat('INTERN', 'tariq');
   await firstSignIn(page, partner);
-  await step("On the office's profile, open You › Profiles", async () => {
-    await page.goto(`/p/${partner.organizationId}/you`);
+  await step("On the office's profile, open the profile chip’s sheet", async () => {
+    await page.goto(`/p/${partner.organizationId}?profiles=1`);
   });
   await step('Members with their Malafat roles, managed in Malafat, and no controls', async () => {
-    const section = page.locator('section', { has: page.getByRole('heading', { name: 'Members' }) });
+    // the members block inside the sheet's «This profile» section (which also has buttons of its own)
+    const section = page.locator('section.hp-you-members');
     await expect(section.getByText("This office's name and members are managed in Malafat.")).toBeVisible();
     await expect(section.getByText(partner.name)).toBeVisible();
     await expect(section.getByText('(you)')).toBeVisible();

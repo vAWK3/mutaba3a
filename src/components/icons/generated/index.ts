@@ -33,6 +33,8 @@ export { ForwardIcon } from './ForwardIcon';
 export { GetStartedIcon } from './GetStartedIcon';
 export { GridIcon } from './GridIcon';
 export { GuideIcon } from './GuideIcon';
+export { HelpArIcon } from './HelpArIcon';
+export { HelpIcon } from './HelpIcon';
 export { HomeIcon } from './HomeIcon';
 export { InboxIcon } from './InboxIcon';
 export { IncomeIcon } from './IncomeIcon';

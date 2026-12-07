@@ -91,6 +91,19 @@ export function profileKindKey(profile: HostedProfile): string {
   return profile.type === 'BUSINESS' ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal';
 }
 
+export type ProfileMark = 'yours' | 'coOwned' | 'personal' | 'member';
+
+/**
+ * MUT-1389: the one word beside a profile in the chip's sheet. Not owned = a firm where the person holds a role (Member);
+ * owned and shared with another owner = Co-owned; the built-in or a Personal profile = Personal; any other owned one = Yours.
+ */
+export function profileMarkOf(profile: HostedProfile): ProfileMark {
+  if (!profile.owned) return 'member';
+  if ((profile.owners?.length ?? 0) > 1) return 'coOwned';
+  if (profile.isPersonalDefault || profile.type === 'PERSONAL') return 'personal';
+  return 'yours';
+}
+
 export interface ProfileEditValues {
   name: string;
   defaultCurrency: HostedCurrency;

@@ -243,8 +243,20 @@
         "newProfile": "+ New profile",
         "manage": "Manage profiles"
       },
-      "island": "You · {name}",
-      "language": "Language"
+      "language": "Language",
+      "chip": {
+        "label": "Profile: {name}",
+        "sheet": "Profiles",
+        "allProfiles": "All profiles",
+        "thisProfile": "This profile",
+        "mark": {
+          "yours": "Yours",
+          "coOwned": "Co-owned",
+          "personal": "Personal",
+          "member": "Member"
+        }
+      },
+      "attention": "New reply"
     },
     "destinations": {
       "home": "Home",
@@ -269,9 +281,9 @@
     "you": {
       "title": "You",
       "parts": {
-        "profiles": "Profiles",
         "account": "Account",
         "app": "App",
+        "help": "Help",
         "getStarted": "Get started",
         "notifications": "Notifications"
       },
@@ -279,6 +291,9 @@
       "groups": {
         "preferences": "Preferences",
         "more": "More"
+      },
+      "help": {
+        "guides": "Guides"
       }
     },
     "states": {

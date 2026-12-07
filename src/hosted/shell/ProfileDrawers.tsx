@@ -20,10 +20,13 @@ type Raw = Record<string, unknown>;
 export function useProfileDrawers() {
   const navigate = useNavigate();
   const state = parseProfileDrawer(useSearch({ strict: false }) as Raw);
+  // MUT-1389: a drawer opened from the chip's sheet takes the sheet's history entry, so Back returns to the page, not to the sheet
   const go = (next: ProfileDrawerSearch, replace: boolean) =>
-    void navigate({ to: '.', search: (prev: Raw) => ({ ...omitShellOverlay(prev), ...next }), replace } as never);
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...omitShellOverlay(prev), ...next }), replace: replace || state.profiles === true } as never);
   return {
     state,
+    /** MUT-1389: the profile chip's sheet (`?profiles=1`). */
+    openProfiles: () => go({ profiles: 1 }, false),
     openNew: () => go({ newProfile: true }, false),
     openManage: () => go({ manageProfiles: true }, false),
     /** Within the Manage drawer: swap panes in place, no extra history entry. */

@@ -73,7 +73,7 @@ features:
       - src/hosted/components/SharingEntryRow.tsx
     steps:
       - As a partner, open the office's Sharing and invite an accountant
-      - As an associate in the same office, open You › Profiles
+      - As an associate in the same office, open the profile chip's sheet
     expect:
       - The partner's invite is listed as sent
       - The associate sees no Share with your accountant
@@ -118,10 +118,10 @@ features:
     tier: secondary
     paths:
       - src/hosted/components/MalafatMembersSection.tsx
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
       - server/src/routes/members.ts
     steps:
-      - On the office's profile, open You › Profiles
+      - On the office's profile, open the profile chip's sheet
     expect:
       - Members with their Malafat roles, "managed in Malafat", and someone who hasn't signed in yet
       - No control to add, remove or change anyone

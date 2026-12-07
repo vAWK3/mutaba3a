@@ -24,8 +24,10 @@ import { PilotWelcomeOpener } from './PilotWelcomeOpener';
 import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
+import { ProfileChip } from './ProfileChip';
+import { ProfileSheet } from './ProfileSheet';
 import { YouIsland } from './YouIsland';
-import { backOf, sectionOf } from './youRoutes';
+import { backOf, isYouPath, sectionOf } from './youRoutes';
 
 /**
  * `HostedShell` (hosted-portal.md §7.1, MUT-426): no sidebar and no header bar. Three glass objects float over the
@@ -65,6 +67,8 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   // MUT-448: the Reports icon opens the Glance with the page it was pressed on, and a second press returns there
   const backParam = useLocation({ select: (location) => (location.search as Record<string, unknown>).back });
   const onGlance = pathname === GLANCE_PATH;
+  // MUT-1389: the profile chip is on a profile's pages and the Glance; never on the You pages (the person's) or the operator console
+  const chip = profile !== null && !isYouPath(pathname) && !pathname.startsWith('/operator');
   // MUT-424 (E6): one map lights the destination, so /receivables lights Owed without being nested under it
   const lit = destinationOf(pathname);
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
@@ -120,32 +124,39 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
         )}
         <div className="hp-chrome-bar">
           {pill}
-          {!pill && sections && (
-            <nav className="hp-pill hp-glass" aria-label={t('hosted.shell.sections')}>
-              {/* MUT-305 (DR2): a firm submitter's nav is Expenses only */}
-              {destinationsFor(profile).map((destination) => (
-                <Link
-                  key={destination.key}
-                  to={destinationPath(profile.id, destination.key, { incomeFirst })}
-                  // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
-                  // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
-                  activeOptions={{ exact: true, includeSearch: false }}
-                  className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
-                  aria-current={lit === destination.key ? 'page' : undefined}
-                  // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
-                  aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
-                >
-                  {destination.key === 'home' && (
-                    <span className="hp-tab-icon" aria-hidden="true">
-                      <HomeIcon size={18} />
-                    </span>
-                  )}
-                  <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
-                </Link>
-              ))}
-            </nav>
+          {!pill && (chip || sections) && (
+            <div className={sections ? "hp-pillrow" : "hp-pillrow hp-pillrow--solo"}>
+              {/* MUT-1389: the profile chip at the pill's start; its sheet is under the drawers below. A locked profile has
+                  no sections, and the chip is then the way to the person's other profiles. */}
+              {chip && <ProfileChip profile={profile} glance={onGlance} />}
+              {sections && (
+                <nav className="hp-pill hp-glass" aria-label={t('hosted.shell.sections')}>
+                  {/* MUT-305 (DR2): a firm submitter's nav is Expenses only */}
+                  {destinationsFor(profile).map((destination) => (
+                    <Link
+                      key={destination.key}
+                      to={destinationPath(profile.id, destination.key, { incomeFirst })}
+                      // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
+                      // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
+                      activeOptions={{ exact: true, includeSearch: false }}
+                      className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
+                      aria-current={lit === destination.key ? 'page' : undefined}
+                      // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
+                      aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
+                    >
+                      {destination.key === 'home' && (
+                        <span className="hp-tab-icon" aria-hidden="true">
+                          <HomeIcon size={18} />
+                        </span>
+                      )}
+                      <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
+                    </Link>
+                  ))}
+                </nav>
+              )}
+            </div>
           )}
-          {/* MUT-425: the You page holds everything the profile switcher and the account menu did */}
+          {/* MUT-1389: the You island is the person only (Account, Notifications, App, Help); the profile is the chip's */}
           <YouIsland profile={profile} />
         </div>
       </nav>
@@ -155,8 +166,10 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
       {/* MUT-1115: the usage ask (MUT-155's banner, replaced), a drawer on Home until answered. MUT-1226: the moments arbiter
           chooses when (consent.usage_analytics); with it off, the ask shows as it always did. */}
       {askUsage && <UsageAskMoment />}
-      {/* MUT-183: New profile / Manage profiles, opened by URL from You › Profiles or the empty state. */}
+      {/* MUT-183: New profile / Manage profiles, opened by URL from the chip's sheet or the empty state. */}
       <ProfileDrawers active={profile} />
+      {/* MUT-1389: the profile chip's sheet (`?profiles=1`). */}
+      {chip && <ProfileSheet active={onGlance ? null : profile} />}
       {/* MUT-237: Change password and the other account drawers, opened by URL from You › Account. */}
       <AccountDrawers />
       {/* MUT-418: the first-run trial step for a first sign-in that didn't come through /setup. */}

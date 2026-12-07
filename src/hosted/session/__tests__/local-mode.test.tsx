@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler } from '../../__tests__/harness';
+import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, openYou, openYouEnd, type Handler, openProfileSheet } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { LocalRecordsFileRefused, type PendingRestore } from '../localBackendContract';
 import { MODE_KEY, setMode, setUnhintedMode } from '../mode';
@@ -316,14 +316,14 @@ describe('the shell signed out', () => {
     expect(within(deeper).getByRole('link', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
   });
 
-  it('drops the "Hosted" chip and the old local-app note from You › Profiles', async () => {
+  it('drops the "Hosted" chip and the old local-app note from the profile chip’s sheet', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    await openYou(user);
-    const page = await screen.findByRole('main');
-    await within(page).findByRole('button', { name: /Personal/ });
+    await openProfileSheet(user);
+    const sheet = await screen.findByRole('dialog', { name: 'Profiles' });
+    await within(sheet).findByRole('button', { name: /Personal/ });
     expect(screen.queryByText('Hosted')).toBeNull();
-    expect(youRows(page)).toEqual(['✓Personal' + 'Your built-in profile', '+ New profile', 'Manage profiles']);
+    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Categories', '+ New profile', 'Manage profiles']);
   });
 
   it('shows no Malafat suggestion even on an owned business profile (AC5)', async () => {
@@ -454,12 +454,12 @@ describe('moving between modes', () => {
     setMode('local');
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
     const { queryClient } = renderPortal(`/p/${ORG_A}`);
-    expect(await screen.findByRole('link', { name: 'You · Personal' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Personal' })).toBeInTheDocument();
     queryClient.setQueryData(['p', 'device-profile', 'payments'], { items: [] });
 
     otherTabSets('remote');
 
-    await waitFor(() => expect(screen.getByRole('link', { name: 'You · Haddad & Partners' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Profile: Haddad & Partners' })).toBeInTheDocument());
     expect(queryClient.getQueryData(['p', 'device-profile', 'payments'])).toBeUndefined();
   });
 
@@ -467,11 +467,11 @@ describe('moving between modes', () => {
     setMode('remote');
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
     renderPortal(`/p/${ORG_A}`);
-    expect(await screen.findByRole('link', { name: 'You · Haddad & Partners' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Haddad & Partners' })).toBeInTheDocument();
 
     otherTabSets('local');
 
-    await waitFor(() => expect(screen.getByRole('link', { name: 'You · Personal' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Profile: Personal' })).toBeInTheDocument());
     expect(screen.queryByText('Nour Haddad')).toBeNull();
   });
 

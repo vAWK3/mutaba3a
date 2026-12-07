@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, me, ok, openYou, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler, openProfileSheet } from '../../../__tests__/harness';
 import type { HostedProfile, IssuingSetup } from '../../../api/client';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
@@ -119,25 +119,25 @@ describe('MUT-1296: reaching the page without invoicing (P15)', () => {
     expect(screen.queryByTestId('setup-progress')).toBeNull();
   });
 
-  it('neither: back to Profiles', async () => {
+  it('neither: back to the profile', async () => {
     const { router } = portal(SETUP_PATH, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/you`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}`));
   });
 });
 
-describe('MUT-1296: the way in from You › Profiles (P16)', () => {
+describe('MUT-1296: the way in from the profile chip’s sheet (P16)', () => {
   const INBOX = { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND'), 'GET /v1/income-invoices/counts': () => ok({ toReview: 0, reading: 0 }) };
 
   it('shows with the inbox only, and says «In another system» while on', async () => {
     const { user } = portal(`/p/${ORG_A}`, shop({ issuesInvoicesElsewhere: true }), INBOX, ['invoice_inbox']);
-    await openYou(user);
+    await openProfileSheet(user);
     const row = await screen.findByRole('link', { name: /^Invoicing/ });
     expect(row).toHaveTextContent('In another system');
   });
 
   it('is not there with neither invoicing nor the inbox', async () => {
     const { user } = portal(`/p/${ORG_A}`, shop(), { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') }, []);
-    await openYou(user);
+    await openProfileSheet(user);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Invoicing/ })).toBeNull();
   });

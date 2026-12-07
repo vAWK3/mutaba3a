@@ -4,7 +4,7 @@ import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, customerSummary, payment, receivable, type DueSeed } from '../../support/portalApi';
-import { openYou } from '../../support/you';
+import { openProfileSheet } from '../../support/you';
 
 /**
  * MUT-646: the invoicing setup (round 3, variant 2): the letterhead is the map of the five steps, each saved on its
@@ -28,9 +28,9 @@ test('set up issuing: three cards, then each step saved on its own until the let
   const paper = page.getByTestId('letterhead');
   const region = (n: number) => paper.getByRole('button', { name: new RegExp(`^Step ${n}:`) });
 
-  await step('Open You › Profiles on Nour Studio and choose Invoicing', async () => {
+  await step('Open the profile chip’s sheet on Nour Studio and choose Invoicing', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     const entry = page.getByRole('link', { name: /^Invoicing/ });
     await expect(entry).toContainText('Set up issuing tax invoices and receipts');
     await entry.click();
@@ -122,18 +122,18 @@ test('set up issuing: three cards, then each step saved on its own until the let
 });
 
 test('only a business profile whose owner issues documents has the way in', { tag: '@portal.invoicing.setup-hidden' }, async ({ page, step }) => {
-  await step('Open You › Profiles on a server where issuing is off for the person', async () => {
+  await step('Open the profile chip’s sheet on a server where issuing is off for the person', async () => {
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await off.open(page, `/p/${OFFICE_A}/payments`);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     await expect(page.getByRole('link', { name: /Manage profiles/ }).or(page.getByRole('button', { name: /Manage profiles/ }))).toBeVisible();
     await expect(page.getByRole('link', { name: /^Invoicing/ })).toHaveCount(0);
   });
 
-  await step("Open the invoicing page's address directly: back to You › Profiles", async () => {
+  await step("Open the invoicing page's address directly: back to the profile", async () => {
     const off = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
     await off.open(page, setupPath);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/you$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
   });
 });
 
@@ -1257,9 +1257,9 @@ const elsewhereWorld = (on: boolean) =>
 test('turning on «We issue invoices in another system» hides To issue and every Issue offer; Attach stays', { tag: '@portal.invoicing.issues-elsewhere-on' }, async ({ page, step }) => {
   const api = elsewhereWorld(false);
 
-  await step('Open You › Profiles › Invoicing and turn on «We issue invoices in another system»', async () => {
+  await step('Open the profile chip’s sheet › Invoicing and turn on «We issue invoices in another system»', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await openYou(page, 'profiles');
+    await openProfileSheet(page);
     await page.getByRole('link', { name: /^Invoicing/ }).click();
     await expect(page).toHaveURL(new RegExp(`${setupPath}$`));
     const toggle = page.getByRole('switch', { name: ELSEWHERE_TOGGLE });

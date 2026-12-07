@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { OFFICE_A, OFFICE_B, malafatFirm, office, openSignedInPortal } from '../../support/portal';
-import { openYou, youRow } from '../../support/you';
+import { openYou, youRow, openProfileSheet } from '../../support/you';
 
 /**
  * Malafat suggestions in the hosted portal (MUT-191, epic MUT-189). The portal
@@ -108,8 +108,8 @@ test('See Malafat on the Clients card opens malafat.app in a new tab and retires
 test('a new business profile opens with a one-line Malafat note', { tag: '@portal.malafat.created' }, async ({ page, step }) => {
   await openSignedInPortal(page, { profiles: [office(OFFICE_A, 'Nour Studio')], path: `/p/${OFFICE_A}` });
 
-  await step('Create a Business profile from You › Profiles', async () => {
-    await openYou(page, 'profiles');
+  await step('Create a Business profile from the profile chip’s sheet', async () => {
+    await openProfileSheet(page);
     await youRow(page, '+ New profile').click();
     const drawer = page.getByRole('dialog', { name: 'New profile' });
     await drawer.getByLabel('Name').fill('Nour Legal');

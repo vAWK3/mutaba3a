@@ -7,7 +7,7 @@ import { Skeleton } from '../../components/QueryView';
 import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
 import { issuesElsewhere, useIntroSeen, useIssuer, useIssuerLogoUrl, useIssuingCounters, useIssuingSetup } from '../../data/issuingQueries';
 import { useWritableFor } from '../../session/me';
-import { youPath } from '../../shell/youRoutes';
+import { profileSheetPath } from '../../shell/youRoutes';
 import { isolate } from '../sharing/sharingRules';
 import { DefaultsStep, DetailsStep, LogoStep, NumberingStep, TaxAuthorityStep } from './InvoicingSteps';
 import { IntroArt, ReadyArt } from './InvoicingArt';
@@ -32,7 +32,7 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
   const issuer = useIssuer(profile.id);
   const inbox = useInvoiceInboxAvailability(profile).availability;
   const noIssuing = setup.error instanceof ApiError && setup.error.status === 404;
-  if (noIssuing && inbox === 'off') return <Navigate to={youPath(profile.id, 'profiles')} replace />;
+  if (noIssuing && inbox === 'off') return <Navigate to={`/p/${profile.id}`} replace />;
   const elsewhere = issuesElsewhere(profile);
   const ready = setup.data && issuer.data !== undefined;
   // Review fix: a failed read says so and offers a retry, never an endless skeleton.
@@ -42,7 +42,7 @@ export function InvoicingSetupPage({ profile, initialStep }: { profile: HostedPr
 
   return (
     <div className="hp-setup">
-      <Link className="hp-link hp-sharing-back" to={youPath(profile.id, 'profiles')}>
+      <Link className="hp-link hp-sharing-back" {...profileSheetPath(profile.id)}>
         <span className="hp-sharing-back-arrow" aria-hidden="true">
           ‹
         </span>{' '}

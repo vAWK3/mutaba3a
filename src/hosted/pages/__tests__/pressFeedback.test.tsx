@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, openYou } from '../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, openYou, openProfileSheet } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { CUSTOMERS, PROJECTS, page, payment } from './fixtures';
 
@@ -43,7 +43,9 @@ describe('every portal button presses (L10)', () => {
     expect(await screen.findByRole('button', { name: /^Sign out/ })).toBeInTheDocument();
     expect(unpressable()).toEqual([]);
 
-    await user.click(screen.getByRole('link', { name: 'Profiles' }));
+    // MUT-1389: the profiles are the chip's sheet; the lit island returns to the page it came from
+    await user.click(screen.getByRole('link', { name: 'You' }));
+    await openProfileSheet(user);
     expect(await screen.findByRole('button', { name: /Second firm/ })).toBeInTheDocument();
     expect(unpressable()).toEqual([]);
   });
