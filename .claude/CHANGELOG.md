@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+
+## 2026-12-07 — The phone's guide bundle (MUT-677, epic MUT-672)
+**Why:** the phone shows the same guides as the portal; its words must come from the shared files, never be copied by hand.
+- **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
+- **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
+- **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
+
 ## 2026-12-07 — Draft guides: the step splits and four new drafts (MUT-672, MUT-1381, MUT-1382, MUT-1383)
 **Why:** Basel approved the one-action-per-step rule and signed the copy deck (business word «العمل»); the drafts now match the drawn art, and three more features get guides.
 - **Splits:** `scan-a-receipt` (4 steps, scene `guide-scan-4`), `record-income-and-expenses` (Save is step 4; the add-later path is the note), `receipts-by-email` (3 steps), `connect-claude` (step 4 and note), `create-your-account-on-the-phone` (business path in steps 3 and 4, personal path in the note). The rule is in `src/content/guide-drafts/README.md`.
@@ -24,6 +31,7 @@
 - **Script:** `scripts/build-phone-guides.ts` (`npm run guides:phone [-- --out <file>]`) reads `src/content/guides/*.json` (never `guide-drafts/`), keeps `surfaces` with `phone`, parses each with `parseGuide`, writes one stable `guides.json` (`{format: 1, guides}` sorted by id) and prints its sha256.
 - **Pin:** `scripts/__tests__/phone-guides.test.ts` pins the bundle's sha256 and the three live phone guides (tax-authority, issue-first-invoice, accountant-access); the phone keeps a byte-identical copy at `assets/guides/guides.json` with the same pin. A phone guide edit moves both pins and re-copies the file.
 - **Analytics 2.46.0:** `guide_opened` and `guide_finished` are sent by `ios` and `android` too (the phone's guide sheet); `guides.test.ts` checks every phone guide is in the `guide` enum.
+
 
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
 **Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
