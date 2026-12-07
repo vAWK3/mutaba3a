@@ -13,7 +13,8 @@ import { HttpOcrClient } from './receipts/ocr-client.js';
 import { CloudTasksDispatcher } from './receipts/reading/cloud-tasks.js';
 import { InlineDispatcher } from './receipts/reading/dispatcher.js';
 import { createRenderSandbox } from './receipts/thumbnails/sandbox.js';
-import { receiptAiModelFrom } from './receipts/ai/provider.js';
+import { claudeMessagesClientFrom, receiptAiModelFrom } from './receipts/ai/provider.js';
+import { ClaudeSupportDraftModel } from './support/ai/draft.js';
 import { STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { INCOME_INVOICE_READ_JOB_PATH } from './routes/income-invoices.js';
 import { BOOKS_CHECK_JOB_PATH } from './books-check/batch.js';
@@ -357,6 +358,8 @@ const app = createApp({
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
+  // MUT-1244 (ADR-471): AI drafts for staff, dark unless SUPPORT_AI_DRAFTS_ENABLED.
+  ...(config.SUPPORT_AI_DRAFTS_ENABLED ? { supportDraftModel: new ClaudeSupportDraftModel(claudeMessagesClientFrom(config), config.SUPPORT_AI_MODEL) } : {}),
   // MUT-1073: receipts@mtb3a.cloud's intake; the task rides the read queue, on its own job route.
   inboundEmail: {
     secret: config.INBOUND_HMAC_SECRET ?? null,

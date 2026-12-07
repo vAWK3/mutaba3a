@@ -153,7 +153,7 @@ resource "google_project_service" "apis" {
     # MUT-441: the read queue, and the sidecar's locked network (receipt_ocr.tf).
     local.ocr_enabled ? ["cloudtasks.googleapis.com", "compute.googleapis.com"] : [],
     # MUT-1014: Claude on Vertex AI (receipt_ai.tf); MUT-1319: not for the anthropic provider.
-    local.ai_on_vertex ? ["aiplatform.googleapis.com"] : [],
+    local.ai_on_vertex || local.support_drafts_on_vertex ? ["aiplatform.googleapis.com"] : [],
     # MUT-511: the budget (budget.tf) takes its quota from this project.
     var.billing_account_id == null ? [] : ["billingbudgets.googleapis.com"],
     # MUT-641: the issued-document signing key (signing.tf).
@@ -1059,6 +1059,27 @@ resource "google_cloud_run_v2_service" "api" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+        # MUT-1244 (ADR-471): AI drafts for staff (support_ai.tf); off = nothing set and the draft route answers 404.
+        dynamic "env" {
+          for_each = local.support_drafts_api_env
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1244: Anthropic's key for drafts when the receipt AI doesn't already mount it. The secret must hold a version.
+        dynamic "env" {
+          for_each = local.support_drafts_secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
           }
         }
         # MUT-580 (ADR-374): the accountant partner program; off = partner routes 404 and nothing is attributed.

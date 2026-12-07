@@ -717,6 +717,18 @@ variable "support_desk" {
   default     = false
 }
 
+variable "support_ai_drafts" {
+  description = "MUT-1244 (epic MUT-1238, ADR-471): sets SUPPORT_AI_DRAFTS_ENABLED=true: staff can ask for an AI draft of a support reply (POST /v1/operator/support/threads/{id}/draft), written by Claude through receipt_ai_provider (the Anthropic key secret, or Vertex in the EU). false (default) = 404. Turn on only after `npm --prefix server run eval:support` passes (must-refuse 10/10, must-answer at least 16/20)."
+  type        = bool
+  default     = false
+}
+
+variable "support_ai_model" {
+  description = "MUT-1244: the model that writes support drafts (SUPPORT_AI_MODEL)."
+  type        = string
+  default     = "claude-sonnet-5-5"
+}
+
 variable "partner_program" {
   description = "MUT-580 (ADR-374): sets PARTNER_PROGRAM=true: approved partners (the per-user partner_program feature) get a /join link, the accounts created through it, the customers they create and the pilot testers they bring become their referrals, and the daily partner-referral-sweep job expires unpaid ones after 90 days. false (default) = partner routes answer 404, /v1/join answers {valid:false}, nothing is attributed and no sweep job exists. Turn on after the /join page and Partner page ship (MUT-1019, MUT-583) and MUT-585's terms (docs/operations/before-release.md)."
   type        = bool

@@ -3,6 +3,14 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — AI drafts of support replies for staff (MUT-1244, epic MUT-1238, ADR-471), server, dark
+**Why:** staff answer faster from a draft grounded in the published help; a human edits and sends it, and money, tax, refunds, account changes and legal questions are refused.
+- **API 1.326.0-mut1244:** `POST /v1/operator/support/threads/{id}/draft` (`{text, sources, refused, locale}`; 404 off, 429 one a minute per operator and thread, 502 `SUPPORT_DRAFT_UNAVAILABLE`).
+- **Server:** `server/src/support/ai/` (draft.ts prompt + one-tool Claude call over the receipt reader's Messages client, refusals.ts pre-check, guides-corpus.ts pick, guides.generated.ts); `claudeMessagesClientFrom` in `receipts/ai/provider.ts`; `SupportEvents.draftRequested/draftUsed`; staff-only system note and `support.draft` audit per draft.
+- **Config:** `SUPPORT_AI_DRAFTS_ENABLED` (off), `SUPPORT_AI_MODEL` (claude-sonnet-5-5); Terraform `support_ai_drafts`, `support_ai_model` (`support_ai.tf`; Vertex role and API when on Vertex; the Anthropic key secret mounted when the receipt AI doesn't already).
+- **Scripts:** `npm --prefix server run guides:sync|guides:check`, `eval:support` (20 must-answer, 10 must-refuse; real model; not CI).
+- **Tests:** `support/ai/__tests__/{draft,refusals,guides-corpus,eval-cases}.test.ts`, `__tests__/support-drafts.test.ts`, config, route-security.
+
 ## 2026-12-07 — The support desk's API and data model (MUT-1240, epic MUT-1238, ADR-470), server, dark
 **Why:** a person asks for help from inside MTB3A (or signed out), staff answer from the operator console, and every thread has an owner, a priority and a reply-by time. Person-scoped (Basel, "two handles").
 - **API 1.325.0-mut1240:** person `POST/GET /v1/support/threads`, `GET /v1/support/threads/{id}`, `POST …/{id}/messages`, `POST …/{id}/seen`; public `POST /v1/support/public` (Turnstile `support`, ip limit, 202); operator `GET /v1/operator/support/threads` (filter mine, unassigned, p1, status; reply-by ascending; keyset), `GET …/{id}` (context, account in brief), `POST …/{id}/messages|assign|status|priority`, saved replies CRUD, settings GET/PUT, `GET/PUT /v1/operator/support/name`. Error `SUPPORT_OUTCOME_REQUIRED` (409).

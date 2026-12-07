@@ -44860,6 +44860,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/support/threads/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An AI draft of a reply, for staff to edit and send (MUT-1244)
+         * @description Grounded only in the thread’s words (no staff notes), its context pack and the published guides; never the person’s account, amounts or names. Never sent: staff put it in the reply box and send it with `draftUsed: true`. `refused` (money_amount, tax_advice, refund, account_change, legal, no_source) comes with no text. Logged on the thread as a staff-only note (model, tokens, sources). One per operator and thread a minute (429). 404 while SUPPORT_AI_DRAFTS_ENABLED is off. No step-up (D3).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft, or a refusal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportDraft"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUPPORT_DRAFT_UNAVAILABLE */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/receipt-ai": {
         parameters: {
             query?: never;
@@ -59854,6 +59949,17 @@ export interface components {
         };
         SupportNameRequest: {
             supportName: string | null;
+        };
+        SupportDraft: {
+            text: string | null;
+            sources: {
+                guideId: string;
+                title: string;
+            }[];
+            /** @enum {string|null} */
+            refused: "money_amount" | "tax_advice" | "refund" | "account_change" | "legal" | "no_source" | null;
+            /** @enum {string} */
+            locale: "ar" | "en" | "he";
         };
         SetReceiptAiRequest: {
             on: boolean;

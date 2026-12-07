@@ -32,6 +32,8 @@ function recordingEvents() {
     threadOpened: (payload) => seen.push({ name: 'support_thread_opened', payload }),
     firstReply: (payload) => seen.push({ name: 'support_first_reply', payload }),
     threadClosed: (payload) => seen.push({ name: 'support_thread_closed', payload }),
+    draftRequested: (payload) => seen.push({ name: 'support_draft_requested', payload }),
+    draftUsed: (payload) => seen.push({ name: 'support_draft_used', payload }),
   };
   return { seen, events };
 }

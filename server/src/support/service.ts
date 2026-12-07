@@ -37,6 +37,10 @@ export interface SupportEvents {
   threadOpened(event: { channel: SupportChannel; category: SupportCategory; has_context: boolean }): void;
   firstReply(event: { working_minutes: number; within_promise: boolean; priority: SupportPriorityLevel }): void;
   threadClosed(event: { outcome: SupportOutcome }): void;
+  /** MUT-1244: staff asked for an AI draft; `refused` when it came back without text. */
+  draftRequested(event: { refused: boolean }): void;
+  /** MUT-1244: a reply was sent from an AI draft. */
+  draftUsed(event: Record<string, never>): void;
 }
 
 export function loggedSupportEvents(logger: Pick<Logger, 'info'>): SupportEvents {
@@ -44,10 +48,12 @@ export function loggedSupportEvents(logger: Pick<Logger, 'info'>): SupportEvents
     threadOpened: (e) => logger.info({ event: 'support_thread_opened', ...e }, 'support_thread_opened'),
     firstReply: (e) => logger.info({ event: 'support_first_reply', ...e }, 'support_first_reply'),
     threadClosed: (e) => logger.info({ event: 'support_thread_closed', ...e }, 'support_thread_closed'),
+    draftRequested: (e) => logger.info({ event: 'support_draft_requested', ...e }, 'support_draft_requested'),
+    draftUsed: () => logger.info({ event: 'support_draft_used' }, 'support_draft_used'),
   };
 }
 
-export const SILENT_SUPPORT_EVENTS: SupportEvents = { threadOpened: () => {}, firstReply: () => {}, threadClosed: () => {} };
+export const SILENT_SUPPORT_EVENTS: SupportEvents = { threadOpened: () => {}, firstReply: () => {}, threadClosed: () => {}, draftRequested: () => {}, draftUsed: () => {} };
 
 // ---- audit (D4) --------------------------------------------------------------------------------------------------
 
@@ -144,6 +150,7 @@ export async function staffWrites(
   if (input.kind === 'reply') Object.assign(patch, { lastMessageAt: input.now, status: 'waiting_on_person', closedAt: null, outcome: null, ...(first ? { firstReplyAt: input.now } : {}) } satisfies SupportThreadPatch);
   const result = await store.support.appendMessage({ threadId: thread.id, message: { authorKind: 'staff', authorUserId: input.operatorUserId, kind: input.kind, body: input.body, draftUsed: input.draftUsed, createdAt: input.now }, patch });
   if (!result) throw new ApiError('NOT_FOUND', 'Not found');
+  if (input.kind === 'reply' && input.draftUsed) events.draftUsed({});
   if (first) {
     const settings = await store.support.settings();
     events.firstReply({ working_minutes: workingMinutesBetween(thread.createdAt, input.now, settings), within_promise: input.now.getTime() <= thread.replyBy.getTime(), priority: thread.priority });

@@ -166,3 +166,13 @@ function isTimeZone(zone: string): boolean {
     return false;
   }
 }
+
+/** MUT-1244 (ADR-471): an AI draft for staff to edit and send; never sent on its own. A refusal has no text. */
+export const SupportDraftSchema = z
+  .object({
+    text: z.string().nullable(),
+    sources: z.array(z.object({ guideId: z.string(), title: z.string() })),
+    refused: z.enum(['money_amount', 'tax_advice', 'refund', 'account_change', 'legal', 'no_source']).nullable(),
+    locale: z.enum(['ar', 'en', 'he']),
+  })
+  .openapi('SupportDraft');

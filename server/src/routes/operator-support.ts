@@ -10,6 +10,11 @@ import type { SupportStatus, SupportThreadRecord } from '../support/records.js';
 import { auditOperatorView, auditSupport, setPriority, setStatus, staffWrites, type SupportEvents } from '../support/service.js';
 import { staffNameOf } from '../support/settings.js';
 import { namesById, operatorContext, operatorMessages, operatorSummary, savedReplyView, settingsView, staffIdsOf, type RequesterInfo } from '../support/views.js';
+import type { RateLimiter } from '../rate-limit.js';
+import { aiErrorOf } from '../receipts/ai/model.js';
+import { storedContextPack } from '../support/context-pack.js';
+import { draftReply, guidesFor, type SupportDraftModel } from '../support/ai/draft.js';
+import type { SupportGuide } from '../support/ai/guides-corpus.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import { decodeSupportCursor, encodeSupportCursor } from './support.js';
 import {
@@ -27,6 +32,7 @@ import {
   SupportSavedReplyListSchema,
   SupportSavedReplySchema,
   SupportSettingsRequestSchema,
+  SupportDraftSchema,
   SupportSettingsSchema,
   SupportThreadIdParamSchema,
 } from './support-schemas.js';
@@ -51,6 +57,7 @@ import {
  *   PUT    /v1/operator/support/settings                 change them
  *   GET    /v1/operator/support/name                     the name people see on my replies
  *   PUT    /v1/operator/support/name                     set it (null = my first name, or full name per settings)
+ *   POST   /v1/operator/support/threads/{id}/draft       an AI draft of a reply (MUT-1244; 404 while SUPPORT_AI_DRAFTS_ENABLED is off)
  *
  * Reads of a thread that belongs to a profile are audited once an hour per operator (D4); every write is audited.
  */
@@ -68,7 +75,11 @@ export const OPERATOR_SUPPORT_ROUTES: ReadonlySet<string> = new Set([
   'PUT /v1/operator/support/settings',
   'GET /v1/operator/support/name',
   'PUT /v1/operator/support/name',
+  'POST /v1/operator/support/threads/:id/draft',
 ]);
+
+/** MUT-1244: one draft per operator and thread a minute. */
+export const SUPPORT_DRAFTS_PER_MINUTE = 1;
 
 const SESSION = [{ session: [] }];
 const QUEUE_DEFAULT = 50;
@@ -80,6 +91,8 @@ export interface OperatorSupportOptions {
   store: LedgerStore;
   logger: Pick<Logger, 'info' | 'warn'>;
   events: SupportEvents;
+  /** MUT-1244 (SUPPORT_AI_DRAFTS_ENABLED, ADR-471). Absent or `model: null` = off: the draft route answers 404. */
+  drafts?: { model: SupportDraftModel | null; corpus: readonly SupportGuide[]; limiter: RateLimiter };
 }
 
 const STATUS_FILTER: Readonly<Record<string, readonly SupportStatus[]>> = {
@@ -382,6 +395,53 @@ export function operatorSupportRoutes(options: OperatorSupportOptions): OpenAPIH
       const { supportName } = c.req.valid('json');
       await store.support.setSupportName(operatorId(c), supportName?.trim() ? supportName.trim() : null);
       return c.json(await nameView(c), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/support/threads/{id}/draft',
+      tags: ['Operator'],
+      summary: 'An AI draft of a reply, for staff to edit and send (MUT-1244)',
+      description:
+        'Grounded only in the thread’s words (no staff notes), its context pack and the published guides; never the person’s account, amounts or names. Never sent: staff put it in the reply box and send it with `draftUsed: true`. `refused` (money_amount, tax_advice, refund, account_change, legal, no_source) comes with no text. Logged on the thread as a staff-only note (model, tokens, sources). One per operator and thread a minute (429). 404 while SUPPORT_AI_DRAFTS_ENABLED is off. No step-up (D3).',
+      security: SESSION,
+      request: { params: SupportThreadIdParamSchema },
+      responses: {
+        200: { description: 'The draft, or a refusal', content: { 'application/json': { schema: SupportDraftSchema } } },
+        ...WRITE_ERRORS,
+        429: errorResponse('RATE_LIMITED'),
+        502: errorResponse('SUPPORT_DRAFT_UNAVAILABLE'),
+      },
+    }),
+    async (c) => {
+      const drafts = options.drafts;
+      if (!drafts?.model) throw new ApiError('NOT_FOUND', 'Not found');
+      const thread = await threadOr404(c.req.valid('param').id);
+      const now = c.get('now')();
+      const gate = await drafts.limiter.check(`${operatorId(c)}:${thread.id}`, now);
+      if (!gate.allowed) {
+        c.header('Retry-After', String(gate.retryAfterSeconds));
+        throw new ApiError('RATE_LIMITED', 'One draft a minute for a thread', { retryAfterSeconds: gate.retryAfterSeconds });
+      }
+      const messages = await store.support.messages(thread.id, { includeNotes: false });
+      const context = storedContextPack(thread.context);
+      const guides = guidesFor(drafts.corpus, messages, context);
+      let answer;
+      try {
+        answer = await draftReply(drafts.model, { locale: thread.locale, messages, context, guides });
+      } catch (err) {
+        options.logger.warn({ requestId: c.get('requestId'), event: 'support_draft_failed', code: aiErrorOf(err).code }, 'support draft failed');
+        throw new ApiError('SUPPORT_DRAFT_UNAVAILABLE', 'The draft could not be written; try again or answer yourself');
+      }
+      const sources = answer.sources.map((s) => s.guideId);
+      const note = `AI draft · ${answer.model ?? 'pre-check'} · ${answer.usage.inputTokens} in / ${answer.usage.outputTokens} out tokens · sources: ${sources.join(', ') || 'none'} · refused: ${answer.refused ?? 'no'}`;
+      await store.support.appendMessage({ threadId: thread.id, message: { authorKind: 'system', authorUserId: operatorId(c), kind: 'note', body: note, draftUsed: false, createdAt: now }, patch: {} });
+      options.logger.info({ requestId: c.get('requestId'), event: 'support_draft', model: answer.model, inputTokens: answer.usage.inputTokens, outputTokens: answer.usage.outputTokens, refused: answer.refused }, 'support draft');
+      events.draftRequested({ refused: answer.refused !== null });
+      await audited(c, thread, 'support.draft', { refused: answer.refused });
+      return c.json({ text: answer.text, sources: answer.sources, refused: answer.refused, locale: thread.locale }, 200);
     },
   );
 

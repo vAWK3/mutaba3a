@@ -3,7 +3,10 @@ import { momentsGoalsJobRoutes } from './routes/moments-goals-job.js';
 import { momentsLearnJobRoutes } from './routes/moments-learn-job.js';
 import { OPERATOR_PRODUCT_NEWS_ROUTES, operatorProductNewsRoutes } from './routes/operator-product-news.js';
 import { SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, SUPPORT_PUBLIC_PER_IP_PER_HOUR, SUPPORT_PUBLIC_WINDOW_MS, supportRoutes } from './routes/support.js';
-import { OPERATOR_SUPPORT_ROUTES, operatorSupportRoutes } from './routes/operator-support.js';
+import { OPERATOR_SUPPORT_ROUTES, operatorSupportRoutes, SUPPORT_DRAFTS_PER_MINUTE } from './routes/operator-support.js';
+import type { SupportDraftModel } from './support/ai/draft.js';
+import type { SupportGuide } from './support/ai/guides-corpus.js';
+import { PUBLISHED_GUIDES } from './support/ai/guides.generated.js';
 import { loggedSupportEvents, type SupportEvents } from './support/service.js';
 import { productNewsSendRoutes } from './routes/product-news-send.js';
 import { accountantSweepRoutes } from './routes/accountant-sweep.js';
@@ -500,6 +503,12 @@ export interface AppDependencies {
   supportDesk?: boolean;
   /** MUT-1240: where the desk's product events go. Absent = a structured log line (the API has no PostHog client). */
   supportEvents?: SupportEvents;
+  /** MUT-1244 (SUPPORT_AI_DRAFTS_ENABLED, ADR-471): the model behind support drafts. Absent = drafts off (404). */
+  supportDraftModel?: SupportDraftModel;
+  /** MUT-1244: one draft per operator and thread a minute (a test passes its own). */
+  supportDraftLimiter?: RateLimiter;
+  /** MUT-1244: the published guides drafts lean on (tests pass their own; default the generated copy). */
+  supportGuides?: readonly SupportGuide[];
   /** MUT-1240: the signed-out Ask's limit per ip. Absent = 5 an hour. */
   supportPublicLimiter?: RateLimiter;
   /**
@@ -690,7 +699,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.325.0-mut1240';
+export const API_VERSION = '1.326.0-mut1244';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1535,7 +1544,15 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       events: supportEvents,
     }),
   );
-  app.route('/', operatorSupportRoutes({ store: deps.store, logger: deps.logger, events: supportEvents }));
+  app.route(
+    '/',
+    operatorSupportRoutes({
+      store: deps.store,
+      logger: deps.logger,
+      events: supportEvents,
+      drafts: { model: deps.supportDraftModel ?? null, corpus: deps.supportGuides ?? PUBLISHED_GUIDES, limiter: deps.supportDraftLimiter ?? new SlidingWindowRateLimiter(SUPPORT_DRAFTS_PER_MINUTE, 60_000) },
+    }),
+  );
   app.route('/', receiptAiRoutes({ sessionStore: store, store: deps.store, requester: deps.receiptAiRequester ?? receiptAiReader?.requester ?? null }));
   // MUT-571 AC3: the daily Tax Authority re-consent reminders (job + operator), on the unguarded store like the trial mails.
   app.route(
