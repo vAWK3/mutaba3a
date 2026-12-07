@@ -383,7 +383,7 @@ test('The privacy policy covers sharing with an accountant and share links, in E
 
 /** MUT-1065: the partner terms' text (the hashed file) and the site's status lines, read from disk like the terms above. */
 const partnerText = (language: 'en' | 'ar') =>
-  JSON.parse(readFileSync(new URL(`../../../src/content/legal/partner-terms/2026-12-02.${language}.json`, import.meta.url), 'utf8')) as { title: string; sections: Array<{ title: string }> };
+  JSON.parse(readFileSync(new URL(`../../../src/content/legal/partner-terms/2026-12-08.${language}.json`, import.meta.url), 'utf8')) as { title: string; sections: Array<{ title: string }> };
 const partnerCopy = { en: enCopy.landing.partnerTerms, ar: arCopy.landing.partnerTerms };
 
 test('/partner-terms shows the draft line until the operator makes the terms final, then "In force from <date>" (MUT-1065)', { tag: '@web.legal.partner-terms-status' }, async ({ page, step, partnerTermsStatus }) => {
@@ -393,7 +393,7 @@ test('/partner-terms shows the draft line until the operator makes the terms fin
     const text = partnerText('ar');
     await expect(page.getByRole('heading', { level: 1, name: text.title })).toBeVisible();
     for (const section of text.sections) await expect(page.getByRole('heading', { level: 2, name: section.title })).toBeVisible();
-    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '2 كانون الأول 2026'))).toBeVisible();
+    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '8 كانون الأول 2026'))).toBeVisible();
     expect(partnerTermsStatus!.requests()).toBeGreaterThanOrEqual(1);
   });
 
@@ -401,7 +401,7 @@ test('/partner-terms shows the draft line until the operator makes the terms fin
     partnerTermsStatus!.set({ state: 'FINAL', finalAt: '2026-12-03T09:00:00.000Z' });
     await page.reload();
     await expect(page.getByText(partnerCopy.ar.inForce.replace('{date}', '3 كانون الأول 2026'))).toBeVisible();
-    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '2 كانون الأول 2026'))).toHaveCount(0);
+    await expect(page.getByText(partnerCopy.ar.draft.replace('{date}', '8 كانون الأول 2026'))).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
   });
 
