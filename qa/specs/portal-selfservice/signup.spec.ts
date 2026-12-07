@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { expectNoHorizontalOverflow } from '../../support/brand';
+import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
+import { plansBody } from '../../support/signupDoor';
 import { address, chooseLanguage, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
 import { stubTurnstile } from '../../support/turnstile';
@@ -322,5 +323,31 @@ test('At 375 px in Arabic, every signup screen fits with nothing scrolling sidew
     await page.getByRole('button', { name: COPY.ar.create }).click();
     await expectHomeAfterSetup(page, 'ar');
     await expectNoHorizontalOverflow(page, 'Home at 375 px');
+  });
+});
+
+/** MUT-365: the plan picker under /signup's form, in Hebrew at the narrowest phone width; GET /v1/plans is answered here (no Stripe catalog in this env). */
+test('The /signup plan picker shows in Hebrew at 375 px, right to left, and picking Solo changes the button', { tag: '@portal-selfservice.signup.plans' }, async ({ page, step }) => {
+  await page.addInitScript(() => localStorage.setItem('mutaba3a-portal-language', 'he'));
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.route((url) => url.pathname === '/v1/plans', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(plansBody('priced')) }),
+  );
+  const picker = page.getByTestId('signup-plans');
+  await step('Open /signup in Hebrew: under the form, the switches, four plans and the VAT line, right to left', async () => {
+    await page.goto('/signup');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await picker.scrollIntoViewIfNeeded();
+    await expect(picker.getByRole('radio', { name: 'חודשי' })).toBeVisible();
+    await expect(picker.getByRole('radio', { name: /^שנתי/ })).toBeChecked();
+    await expect(picker.locator('input[name="signup-plan"]')).toHaveCount(4);
+    await expect(picker.getByText('המחירים אינם כוללים מע״מ')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await attachScreenshot(page, 'signup-plans-he-375');
+  });
+  await step('Press Solo: the button says "המשך עם Solo"', async () => {
+    await picker.locator('label.hp-signup-plan').filter({ hasText: 'Solo' }).click();
+    await expect(page.getByRole('button', { name: 'המשך עם Solo' })).toBeVisible();
+    await attachScreenshot(page, 'signup-plans-he-solo');
   });
 });

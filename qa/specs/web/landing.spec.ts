@@ -1010,17 +1010,17 @@ test('The plans and their prices show from the catalog, Yearly first, with the l
   });
 
   await step('Switch to Monthly: the monthly prices, no saving, no offer band; back to Yearly', async () => {
-    await pricing(page).getByText(ar.landing.pricing.month, { exact: true }).click();
+    await pricing(page).getByRole('radio', { name: ar.landing.pricing.month, exact: true }).check();
     const solo = planCard(page, ar.landing.pricing.plans.solo);
     await expect(solo).toContainText('39');
     await expect(solo.locator('s')).toHaveCount(0);
     await expect(pricing(page)).not.toContainText('شباط');
     await attachScreenshot(page, 'pricing-monthly-ar');
-    await pricing(page).getByText(ar.landing.pricing.year, { exact: true }).click();
+    await pricing(page).getByRole('radio', { name: new RegExp(ar.landing.pricing.year) }).check();
   });
 
   await step('Switch the currency to $: Solo’s first year is $60', async () => {
-    await pricing(page).getByText('$', { exact: true }).click();
+    await pricing(page).getByRole('radio', { name: '$', exact: true }).check();
     await expect(planCard(page, ar.landing.pricing.plans.solo)).toContainText('60');
   });
 
@@ -1033,7 +1033,8 @@ test('The plans and their prices show from the catalog, Yearly first, with the l
     await expect(solo).toContainText('Save 16%');
     await expect(solo).toContainText('₪390');
     await expect(pricing(page)).not.toContainText('first year');
-    expect(((await page.locator('main').textContent()) ?? '').match(/VAT/g)).toHaveLength(1);
+    // The invoices chapter's sample document says VAT too: the one-line rule is the pricing section's own.
+    expect(((await pricing(page).textContent()) ?? '').match(/VAT/g)).toHaveLength(1);
     await attachScreenshot(page, 'pricing-en');
   });
 
@@ -1066,7 +1067,7 @@ test('Without prices from the portal there is no pricing section and no price on
     signupDoor!.set('starter');
     signupDoor!.setPlans('none');
     await openLanding(page, 'en');
-    await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
+    await expect(heroCta(page)).toContainText(en.landing.hero.ctaStarter);
     await expect(pricing(page)).toHaveCount(0);
     await page.getByRole('button', { name: en.landing.faq.free.q }).click();
     await expect(page.getByText(en.landing.faq.free.aStarter)).toBeVisible();

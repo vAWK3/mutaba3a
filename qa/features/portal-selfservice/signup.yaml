@@ -125,3 +125,17 @@ features:
       - At 375 px in Arabic, go through signup with a webmail address up to Home
     expect:
       - No page scrolls sideways at any step, and the check's box fits inside the card
+  - id: plans
+    title: 'The /signup plan picker in Hebrew at 375 px: the switches, four plans and the VAT line under the form, right to left; picking Solo changes the button (MUT-365)'
+    tier: secondary
+    tickets: [MUT-365]
+    paths:
+      - src/hosted/pages/auth/SignupPlans.tsx
+      - src/hosted/pages/auth/signupPick.ts
+      - src/lib/pricing/plans.ts
+    steps:
+      - Open /signup in Hebrew on a 375 px screen, with GET /v1/plans carrying the catalog
+      - Press Solo
+    expect:
+      - Under the form, the Monthly and Yearly switch, the currency switch, four plan rows (Starter free, Solo recommended, Business, Firm) and «המחירים אינם כוללים מע״מ», right to left, nothing scrolling sideways
+      - The button says «המשך עם Solo»
