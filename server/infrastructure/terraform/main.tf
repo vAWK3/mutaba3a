@@ -1053,6 +1053,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1240 (ADR-470): the support desk's person-facing routes; off = they answer 404 (the operator's desk stays on).
+        dynamic "env" {
+          for_each = var.support_desk ? { SUPPORT_DESK_ENABLED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-580 (ADR-374): the accountant partner program; off = partner routes 404 and nothing is attributed.
         dynamic "env" {
           for_each = var.partner_program ? { PARTNER_PROGRAM = "true" } : {}

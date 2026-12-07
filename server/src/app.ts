@@ -690,7 +690,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.324.0-mut1352';
+export const API_VERSION = '1.325.0-mut1240';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1758,6 +1758,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       { name: 'Your data', description: 'Download my records: a profile as the records file the signed-out portal restores, and its receipt files (sessions only)' },
       { name: 'Email', description: 'Resend\'s bounce and complaint webhook (MUT-359)' },
       { name: 'Admin', description: 'Operator provisioning: organizations, API keys, users and memberships' },
+      { name: 'Support', description: 'The support desk (MUT-1240): a person asks for help from inside MTB3A, or signed out by email; dark unless SUPPORT_DESK_ENABLED' },
       { name: 'Operator', description: 'The portal\'s operator console (MUT-459): a signed-in operator, a passkey step-up on every write; 404 for everyone else' },
     ],
   });

@@ -711,6 +711,12 @@ variable "accountant_trials" {
   default     = false
 }
 
+variable "support_desk" {
+  description = "MUT-1240 (epic MUT-1238, ADR-470): sets SUPPORT_DESK_ENABLED=true: people can ask for help from inside MTB3A (/v1/support/*, `support` in /v1/me features) and signed out (POST /v1/support/public, Turnstile). false (default) = those routes answer 404; the operator console's desk stays on so staff can test. Turn on once S1a-S1d are merged and the security review is done."
+  type        = bool
+  default     = false
+}
+
 variable "partner_program" {
   description = "MUT-580 (ADR-374): sets PARTNER_PROGRAM=true: approved partners (the per-user partner_program feature) get a /join link, the accounts created through it, the customers they create and the pilot testers they bring become their referrals, and the daily partner-referral-sweep job expires unpaid ones after 90 days. false (default) = partner routes answer 404, /v1/join answers {valid:false}, nothing is attributed and no sweep job exists. Turn on after the /join page and Partner page ship (MUT-1019, MUT-583) and MUT-585's terms (docs/operations/before-release.md)."
   type        = bool
