@@ -11,6 +11,9 @@ import { CheckingSession } from './BootScreens';
 import { CheckEmailNotice, SentenceWithEmail } from './CheckEmailNotice';
 import { EmailLinkForm } from './EmailLinkForm';
 import { SignedOutOnly } from './SignedOutOnly';
+import type { ChoosePlanSearch } from './choosePlan';
+import { SignupPlans } from './SignupPlans';
+import { usePublicPlans, useSignupPick, wantedPlanOf } from './signupPick';
 
 /**
  * `/signup` (MUT-368, ADR-159 §3): an email and the bot check, then "Check your email". The link in the mail opens
@@ -25,10 +28,10 @@ function hostedOfferHref(): string {
   return typeof __HOSTED_OFFER_URL__ !== 'undefined' ? __HOSTED_OFFER_URL__ : '';
 }
 
-export function SignupPage() {
+export function SignupPage({ chosen }: { chosen?: ChoosePlanSearch } = {}) {
   return (
     <SignedOutOnly>
-      <Signup />
+      <Signup choosePlan chosen={chosen} />
     </SignedOutOnly>
   );
 }
@@ -42,13 +45,20 @@ export interface SignupFlowProps {
   invited?: boolean;
   /** Shown under the form (the store badges on a phone browser). */
   below?: ReactNode;
+  /** MUT-365: /signup shows the plan picker under the form (not /join); `chosen` is the website's Choose. */
+  choosePlan?: boolean;
+  chosen?: ChoosePlanSearch;
 }
 
-export function Signup({ partnerCode, invited = false, below }: SignupFlowProps = {}) {
+export function Signup({ partnerCode, invited = false, below, choosePlan = false, chosen }: SignupFlowProps = {}) {
   const t = useT();
   const { language } = useLanguage();
   const doors = useQuery(selfServiceQuery);
   const [phase, setPhase] = useState<Phase>({ kind: 'form', email: '' });
+  const plans = usePublicPlans();
+  const [pick, setPick] = useSignupPick(chosen);
+  const wantedPlan = choosePlan ? wantedPlanOf(pick) : undefined;
+  const shownPlans = choosePlan && phase.kind === 'form' ? (plans.data ?? null) : null;
 
   if (doors.isPending) return <CheckingSession />;
   if (doors.isError) return <DoorsUnreachable onRetry={() => void doors.refetch()} retrying={doors.isFetching} />;
@@ -69,10 +79,10 @@ export function Signup({ partnerCode, invited = false, below }: SignupFlowProps 
           action="signup"
           title={t('hosted.signup.title')}
           lead={t('hosted.signup.lead')}
-          submitLabel={t('hosted.signup.submit')}
+          submitLabel={wantedPlan ? t('hosted.signup.plans.continueWith', { plan: t(`hosted.plan.name.${wantedPlan.plan}`) }) : t('hosted.signup.submit')}
           initialEmail={phase.email}
           eyebrow={invited ? t('hosted.join.invited') : undefined}
-          send={partnerCode ? (body) => api.signup({ ...body, partnerCode }) : api.signup}
+          send={(body) => api.signup({ ...body, ...(partnerCode ? { partnerCode } : {}), ...(wantedPlan ? { wantedPlan } : {}) })}
           onSent={(email) => setPhase({ kind: 'sent', email, sentAt: Date.now() })}
           onClosed={() => setPhase({ kind: 'closed' })}
         >
@@ -85,6 +95,7 @@ export function Signup({ partnerCode, invited = false, below }: SignupFlowProps 
           )}
         </EmailLinkForm>
       )}
+      {shownPlans && <SignupPlans plans={shownPlans} pick={pick} onPick={setPick} />}
       <HaveAnAccount />
       {below}
     </AuthLayout>

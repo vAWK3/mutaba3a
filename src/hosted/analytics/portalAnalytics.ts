@@ -239,7 +239,11 @@ export type PublicPageEvent =
   | { event: 'sign_in_code_refused'; properties: { reason: 'wrong' | 'expired' | 'too_many_tries' | 'rate_limited' | 'under_review' } }
   // MUT-582 (contract 2.19.0): a partner's /join page, and a sign-up completed through it or not. Never the code or the partner.
   | { event: 'partner_link_opened'; properties: Record<string, never> }
-  | { event: 'partner_signup_attributed'; properties: { referred: boolean } };
+  | { event: 'partner_signup_attributed'; properties: { referred: boolean } }
+  // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
+  | { event: 'pricing_viewed'; properties: { offer: boolean } }
+  | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
+  | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } };
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
   if (!POSTHOG_KEY) return;

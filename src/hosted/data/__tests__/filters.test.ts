@@ -130,6 +130,15 @@ describe('shell overlay keys (MUT-183 R1)', () => {
     expect(pickShellOverlay(search)).toEqual({ billing: 'true', checkout: 'cancelled' });
   });
 
+  it('parses and carries the billing period a chosen plan opens Subscribe on (MUT-365)', () => {
+    expect(parseProfileDrawer({ billing: 'true', step: 'subscribe', billingPlan: 'solo', billingInterval: 'year' })).toEqual({ billing: true, step: 'subscribe', billingPlan: 'solo', billingInterval: 'year' });
+    expect(parseProfileDrawer({ billing: 'true', billingInterval: 'month' })).toEqual({ billing: true, billingInterval: 'month' });
+    for (const bad of ['week', 'YEAR', '', 1, true]) expect(parseProfileDrawer({ billing: 'true', billingInterval: bad }), String(bad)).toEqual({ billing: true });
+    const search = { status: 'OPEN', billing: 'true', billingInterval: 'year' };
+    expect(omitShellOverlay(search)).toEqual({ status: 'OPEN' });
+    expect(pickShellOverlay(search)).toEqual({ billing: 'true', billingInterval: 'year' });
+  });
+
   it('parses ?guide=<id> as a lower-case slug and drops anything else (MUT-674)', () => {
     expect(parseProfileDrawer({ guide: 'tax-authority' })).toEqual({ guide: 'tax-authority' });
     expect(parseProfileDrawer({ guide: 'guide-2' })).toEqual({ guide: 'guide-2' });

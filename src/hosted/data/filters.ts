@@ -451,6 +451,8 @@ export interface ProfileDrawerSearch {
   step?: 'subscribe' | 'welcome' | 'switch' | 'cancel' | 'change';
   /** MUT-705 / MUT-734: the plan an Upgrade asked for: the Subscribe step or the Change plan pane opens on it. */
   billingPlan?: 'starter' | 'solo' | 'business' | 'firm';
+  /** MUT-365: the billing period chosen on the website or the /signup picker: the Subscribe step opens on it. */
+  billingInterval?: 'month' | 'year';
   /** MUT-362: how the person came back from Stripe Checkout (its success_url / cancel_url). */
   checkout?: 'success' | 'cancelled';
   /**
@@ -459,7 +461,7 @@ export interface ProfileDrawerSearch {
    */
   portal?: 'returned' | 'card';
 }
-export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'checkout', 'portal'] as const;
+export const SHELL_OVERLAY_KEYS = ['newProfile', 'manageProfiles', 'editProfile', 'schedule', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal'] as const;
 
 /** MUT-674: a guide id is a lower-case slug (a guide file's name). Whether a guide with that id exists is the drawer's to say. */
 const guideId = (value: unknown): string | undefined => (typeof value === 'string' && GUIDE_ID_SHAPE.test(value) ? value : undefined);
@@ -535,6 +537,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     guide: guideId(raw.guide),
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
+    billingInterval: raw.billingInterval === 'month' || raw.billingInterval === 'year' ? raw.billingInterval : undefined,
     checkout: raw.checkout === 'success' || raw.checkout === 'cancelled' ? raw.checkout : undefined,
     portal: raw.portal === 'returned' || raw.portal === 'card' ? raw.portal : undefined,
   });

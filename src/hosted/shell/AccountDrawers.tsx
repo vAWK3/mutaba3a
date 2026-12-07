@@ -94,7 +94,7 @@ export function AccountDrawers() {
   // MUT-755: an account's, on a pilot (the drawer closes itself otherwise).
   if (drawers.state.pilotWelcome && !local) return <PilotWelcomeDrawer onClose={drawers.close} />;
   if (drawers.state.billing && !local) {
-    return <BillingDrawer step={drawers.state.step} wantedPlan={drawers.state.billingPlan} checkout={drawers.state.checkout} portalReturned={drawers.state.portal !== undefined} cardUpdated={drawers.state.portal === 'card'} onStep={(step, replace) => (step ? drawers.openBilling(step, replace) : drawers.leaveBillingStep())} onClose={drawers.close} />;
+    return <BillingDrawer step={drawers.state.step} wantedPlan={drawers.state.billingPlan} wantedInterval={drawers.state.billingInterval} checkout={drawers.state.checkout} portalReturned={drawers.state.portal !== undefined} cardUpdated={drawers.state.portal === 'card'} onStep={(step, replace) => (step ? drawers.openBilling(step, replace) : drawers.leaveBillingStep())} onClose={drawers.close} />;
   }
   return null;
 }

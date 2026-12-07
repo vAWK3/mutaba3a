@@ -293,3 +293,48 @@ describe('a link already used or dead keeps its own copy', () => {
     expect(screen.queryByRole('button', { name: 'For a business' })).toBeNull();
   });
 });
+
+describe('MUT-365: a plan chosen with the sign-up', () => {
+  const chosen = { [CHECK]: ok200({ ...signupLink(), wantedPlan: { plan: 'business', period: 'year' } }) };
+
+  it('the business path lands on the new business with Billing › Subscribe open on that plan and period', async () => {
+    const business = profile({ id: ORG_B, name: 'Nour Trading', type: 'BUSINESS', defaultCurrency: 'ILS' });
+    const { user, router } = await openSignup({
+      ...chosen,
+      [SIGN_IN]: () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' })])),
+      [CREATE_PROFILE]: () => ok(business),
+      'GET /v1/me': () => ok(me([profile({ id: ORG_A, isPersonalDefault: true, type: 'PERSONAL' }), business])),
+    });
+    await chooseTile(user, 'For a business');
+    await passwordStep(user);
+    await user.type(await screen.findByLabelText('Business name'), 'Nour Trading');
+    await user.type(screen.getByLabelText('Address'), '12 Omar Street');
+    await user.type(screen.getByLabelText('City'), 'Ramallah');
+    await user.selectOptions(screen.getByLabelText('Country'), 'PS');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => {
+      const href = locationOf(router);
+      expect(href).toContain(`/p/${ORG_B}`);
+      expect(href).toContain('step=subscribe');
+      expect(href).toContain('billingPlan=business');
+      expect(href).toContain('billingInterval=year');
+    });
+  });
+
+  it('the private path’s "Scan a receipt" opens Billing › Subscribe on the first profile instead of the camera', async () => {
+    const api = stubApi(routes({ ...chosen, 'GET /v1/me': () => ok(me()) }));
+    const view = renderPortal(`/setup#${TOKEN}`);
+    await chooseTile(view.user, 'For my own expenses');
+    await passwordStep(view.user);
+    await view.user.click(await screen.findByRole('button', { name: 'Next' }));
+    await view.user.click(await screen.findByRole('button', { name: 'Next' }));
+    await view.user.click(await screen.findByRole('button', { name: 'Scan a receipt' }));
+    await waitFor(() => {
+      const href = locationOf(view.router);
+      expect(href).toMatch(/\/p\/[0-9a-f-]{36}/);
+      expect(href).toContain('billingPlan=business');
+      expect(href).not.toContain('/expenses');
+    });
+    expect(api.calls.length).toBeGreaterThan(0);
+  });
+});

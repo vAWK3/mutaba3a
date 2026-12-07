@@ -2156,6 +2156,34 @@
       "scan": {
         "next": "הבא",
         "cta": "סריקת קבלה"
+      },
+      "plans": {
+        "label": "מסלול",
+        "period": "תקופת חיוב",
+        "currency": "מטבע",
+        "month": "חודשי",
+        "year": "שנתי",
+        "perMonth": "בחודש",
+        "perYear": "בשנה",
+        "free": "חינם",
+        "recommended": "מומלץ",
+        "save": "חיסכון {percent}%",
+        "firstYear": "לשנה הראשונה",
+        "then": "אחר כך {price} בשנה",
+        "offer": "{percent}% הנחה על השנה הראשונה",
+        "until": "עד {date}",
+        "vat": "המחירים אינם כוללים מע״מ",
+        "continueWith": "המשך עם {plan}",
+        "partners": {
+          "one": "{count} שותף",
+          "two": "{count} שותפים",
+          "other": "{count} שותפים"
+        },
+        "members": {
+          "one": "{count} חבר צוות",
+          "two": "{count} חברי צוות",
+          "other": "{count} חברי צוות"
+        }
       }
     },
     "recover": {
