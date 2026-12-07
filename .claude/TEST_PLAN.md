@@ -5973,3 +5973,14 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Operator (MUT-1354) | `src/hosted/pages/operator/__tests__/OperatorAccountPage.test.tsx` | the switch's words |
 | Release-QA (portal) | `qa/specs/portal/accountant-desk.spec.ts` | `trial-give`, `trial-change` |
 
+
+## MUT-1240 — support desk API and data model, server (2026-12-07)
+| Layer | File | Covers |
+|---|---|---|
+| Unit | `server/src/support/__tests__/clock.test.ts` | P1 inside hours, P1 at 16:30, after and before hours, weekend, holiday, DST spring and autumn, a Sun-Thu week, no working time never loops; working minutes; on time / due soon / late |
+| Unit | `server/src/support/__tests__/context-pack.test.ts`, `step-up-prefix.test.ts` | allow-list, caps, server-set plan and locale, null kept; the exemption is the prefix only |
+| Store contract | `server/src/repositories/__tests__/store-contract-support.ts` (memory + Postgres) | create with first message, signed-out thread, appendMessage + patch, notes filtered, updateThread, listMine and queue keysets and filters, claimView window, settings round-trip, saved replies, staff names |
+| Migration | `server/src/repositories/__tests__/migration-mut1240.test.ts` | additive only, category enum = code, cascades, queue indexes |
+| Route | `server/src/__tests__/support.test.ts` | switch off/on, person threads (priority, reply-by, idempotency, body cap, foreign profile 404, IDOR 404, context allow-list, security link), public Ask (Turnstile, origin, 429, cap), operator queue and filters, owner must be an operator, account in brief, reply/note, first reply, close needs outcome, reopen, priority, saved replies, settings, support name, step-up both sides, audit, events carry no text |
+| Contract | `route-security.test.ts`, `store-guard.test.ts`, `prisma-account-purge-catalog.test.ts` | the new routes' surface; guard levels; the desk's tables known to the purge |
+| Root | `src/hosted/local/__tests__/createLocalApp.test.ts` | local mode registers no support route |

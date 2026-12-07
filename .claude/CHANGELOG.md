@@ -3,6 +3,15 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — The support desk's API and data model (MUT-1240, epic MUT-1238, ADR-470), server, dark
+**Why:** a person asks for help from inside MTB3A (or signed out), staff answer from the operator console, and every thread has an owner, a priority and a reply-by time. Person-scoped (Basel, "two handles").
+- **API 1.325.0-mut1240:** person `POST/GET /v1/support/threads`, `GET /v1/support/threads/{id}`, `POST …/{id}/messages`, `POST …/{id}/seen`; public `POST /v1/support/public` (Turnstile `support`, ip limit, 202); operator `GET /v1/operator/support/threads` (filter mine, unassigned, p1, status; reply-by ascending; keyset), `GET …/{id}` (context, account in brief), `POST …/{id}/messages|assign|status|priority`, saved replies CRUD, settings GET/PUT, `GET/PUT /v1/operator/support/name`. Error `SUPPORT_OUTCOME_REQUIRED` (409).
+- **Store:** migration `20261207180000_mut1240_support_desk` (seven enums, five tables, `users.supportName`); `support` repository in memory and Postgres; store guard; purge catalogue.
+- **Rules:** `server/src/support/` (clock, context pack, priority, settings, service, views). Step-up exemption by prefix `/v1/operator/support/` (`auth/operator-gate.ts`).
+- **Config:** `SUPPORT_DESK_ENABLED` (off); Terraform `support_desk`. `/v1/me` names `support` in features while on.
+- **Tests:** `server/src/__tests__/support.test.ts`, `support/__tests__/{clock,context-pack,step-up-prefix}.test.ts`, store contract `store-contract-support.ts` (memory + test:db), `migration-mut1240.test.ts`, route-security, store-guard, purge catalogue; root `createLocalApp.test.ts` (local mode has no support route).
+- **Docs:** ADR-470; `docs/operations/before-release.md`.
+
 ## 2026-12-07 — The end of an accountant's after-pilot trial: mail and push (MUT-1355, epic MUT-1351, ADR-469), server
 **Why:** an after-pilot trial drops to Starter at its end; the person hears it three days before and the day after, with Subscribe. Pilot trials keep the MUT-1101 series.
 - **Job:** `POST /jobs/v1/billing/accountant-trial-mail` (job token, 404 while `ACCOUNTANT_TRIALS` is off), `server/src/billing/accountant-trial-mail.ts`: windows 3–1 days before the last day (`accountant-trial-ending`) and 1–3 days after (`accountant-trial-ended`), Asia/Jerusalem days; each stage once per grant (send log `atrial:<grantId>:<stage>`), a push (`accountant_trial`, vars.days) only after a mail sent in that run; skips payers and people another live grant covers. Store `billing.accountantTrialCandidates` on both stores.
