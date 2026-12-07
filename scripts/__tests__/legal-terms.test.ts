@@ -34,6 +34,11 @@ const RELEASED_TERMS: Readonly<Record<string, { en: string; ar: string }>> = {
     en: 'c81b2eaa8d880f8a2742e6aa588de421fbb0491828f7b45fa142b74fe9663669',
     ar: 'b5362228222b06304e81f3fe91d932b0c43a2e8360a368aab029753db15e8b88',
   },
+  // MUT-732: the rewrite under Israeli law; Barmajiyat Ltd is the party; everyone accepts again.
+  '2026-12-07': {
+    en: '16daa67aec6c808c4b1f33eaea73c64cca7973f088e489f28c5fa1254304d303',
+    ar: 'c03d13ef95098d72c82ae25032ebc808200ceb4237239155819d6081836103cc',
+  },
 };
 
 describe('legal terms (MUT-324)', () => {
@@ -164,8 +169,8 @@ describe('releasing the terms web first (MUT-324)', () => {
 });
 
 /**
- * The legal pages rewrite (2026-11-25): a draft legal text, one with [TODO] notes for the lawyer, never ships. The drafts
- * live in docs/legal/drafts/, which neither the site nor the server loads and the guard does not scan.
+ * The legal pages rewrite (2026-11-25): a draft legal text, one with [TODO] notes for the lawyer, never ships. MUT-732
+ * published it as terms 2026-12-07 and the live privacy policy once Basel answered the notes (2026-12-07).
  */
 describe('the web preflight refuses draft legal text', () => {
   const preflight = readFileSync(join(__dirname, '../preflight.sh'), 'utf8');
@@ -179,9 +184,13 @@ describe('the web preflight refuses draft legal text', () => {
     expect(guard).not.toMatch(/SKIP_|fail_or_/);
   });
 
-  it('keeps the unpublished 2026-11-25 drafts out of the published set', () => {
+  it('published the 2026-11-25 rewrite (MUT-732) with no lawyer notes and no draft copies left behind', () => {
     expect(readdirSync(DIR).some((name) => name.startsWith('2026-11-25'))).toBe(false);
-    expect(readdirSync(join(__dirname, '../../docs/legal/drafts')).filter((n) => n.startsWith('terms-2026-11-25'))).toHaveLength(2);
+    expect(readdirSync(join(__dirname, '../../docs/legal/drafts')).filter((n) => /^(terms|privacy-policy)-2026-11-25/.test(n))).toHaveLength(0);
+    for (const name of readdirSync(DIR)) expect(readFileSync(join(DIR, name), 'utf8')).not.toContain('[TODO');
+    for (const locale of ['en', 'ar']) {
+      expect(readFileSync(join(__dirname, `../../src/lib/i18n/translations/${locale}/landing.json`), 'utf8')).not.toContain('[TODO');
+    }
   });
 });
 

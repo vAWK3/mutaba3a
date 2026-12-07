@@ -5961,3 +5961,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Contract | `scripts/__tests__/analytics-taxonomy.test.ts` | contract 2.44.0 pinned; the three pricing events with landing and portal emitters |
 | Release-QA (web) | `qa/specs/web/landing.spec.ts` | `pricing`, `pricing-currency`, `pricing-hidden`, `pricing-choose`; the `signupDoor` fixture answers `/v1/plans` (no prices by default) and stands in for `/choose-plan` |
 
+## MUT-732 (2026-12-07): published privacy policy and terms 2026-12-07
+- **`scripts/__tests__/legal-terms.test.ts`**: frozen row for 2026-12-07; `CURRENT_TERMS` matches it; no `[TODO` in any published terms file or `landing.json`; no 2026-11-25 draft copies left in `docs/legal/drafts/`.
+- **`PrivacyPolicyPage.test.tsx`** (MUT-732 block): Barmajiyat Ltd responsible and owner of the account database, no Narabnd, no `[TODO`; pilot recordings 90 days in Google Cloud in Israel; "Information stored outside Israel" names europe-west1 and the own-risk AI line live, me-west1 once `VITE_PRIVACY_HOSTING=israel` (ar).
+- **`TermsPage.test.tsx`**: latest is 2026-12-07; Israeli law and Jerusalem courts (en, ar).
+- **QA `web.legal.*`**: reads 2026-12-07 as the latest version; the manifest lists three versions.
+

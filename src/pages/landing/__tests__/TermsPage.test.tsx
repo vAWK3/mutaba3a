@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { LanguageProvider } from '../../../lib/i18n';
 import { ThemeProvider } from '../../../lib/theme';
 import { LATEST_TERMS_VERSION } from '../../../content/legal/terms';
-import en from '../../../content/legal/terms/2026-10-26.en.json';
-import ar from '../../../content/legal/terms/2026-10-26.ar.json';
+import en from '../../../content/legal/terms/2026-12-07.en.json';
+import ar from '../../../content/legal/terms/2026-12-07.ar.json';
 import enFrozen from '../../../content/legal/terms/2026-10-19.en.json';
 import { TermsPage } from '../TermsPage';
 
@@ -35,7 +35,7 @@ describe('TermsPage (MUT-324)', () => {
     renderPage('en');
     await loaded(en);
     expect(screen.getByRole('heading', { level: 1, name: en.title })).toBeInTheDocument();
-    expect(LATEST_TERMS_VERSION).toBe('2026-10-26');
+    expect(LATEST_TERMS_VERSION).toBe('2026-12-07');
     for (const section of en.sections) expect(screen.getByRole('heading', { level: 2, name: section.title })).toBeInTheDocument();
     expect(screen.getByText(en.updated)).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
@@ -65,14 +65,16 @@ describe('TermsPage (MUT-324)', () => {
     await loaded(en);
     const text = document.querySelector('main')?.textContent ?? '';
     expect(text).toContain('English text prevails');
-    expect(text).toContain('England and Wales');
+    // MUT-732: Israeli law and Jerusalem courts (Basel, 2026-12-07)
+    expect(text).toContain('the law of the State of Israel');
+    expect(text).toContain('courts in Jerusalem');
   });
 
-  it('says the same in Arabic: the law of England and Wales, and the English text prevails', async () => {
+  it('says the same in Arabic: Israeli law, and the English text prevails', async () => {
     renderPage('ar');
     await loaded(ar);
     const text = document.querySelector('main')?.textContent ?? '';
-    expect(text).toContain('قانون إنجلترا وويلز');
+    expect(text).toContain('قانون دولة إسرائيل');
     expect(text).toContain('يسود النص الإنجليزي');
   });
 

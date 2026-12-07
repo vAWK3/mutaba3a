@@ -60,8 +60,8 @@ describe('PrivacyPolicyPage', () => {
     expect(section).toMatch(/a random internal ID, never your name or email/);
     expect(section).toMatch(/invoices for what you paid/);
     // MUT-644 (ADR-277 D1/D7 as amended 2026-11-25): each issued document outlives the account by 7 years from its date.
-    expect(section).toMatch(/the invoices and receipts you issued with MTB3A, each for 7 years from its date as tax law requires/);
-    expect(section).toMatch(/write to us and we'll send you a copy/);
+    expect(section).toMatch(/the tax documents you issued with MTB3A and the business details printed on them, each for 7 years from its own date/);
+    expect(section).toMatch(/write to us and we'll send you the full archive/);
     expect(section).toMatch(/once you have it, you can ask us to delete them sooner/);
     expect(section).toMatch(/before version 0\.1\.13/);
     // Closing is self-service now, and uninstalling never promised to clear the Keychain (MUT-382 #1, #4)
@@ -322,7 +322,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 6, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 7, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -374,7 +374,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 6 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 7 كانون الأول 2026');
   });
 });
 
@@ -400,7 +400,9 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     expect(create).toContain('public DNS records');
     expect(create).toContain('RDAP');
     expect(create).toMatch(/Only the domain name is sent in these lookups, never the rest of your address/);
-    expect(create).toMatch(/reviewed by our team before the account opens/);
+    // MUT-737 (ADR-289): open sign-up, no review; MUT-732 dropped the review sentence
+    expect(create).not.toMatch(/reviewed by our team/);
+    expect(create).toMatch(/We keep the result of these checks/);
     expect(create).toMatch(/24 hours/);
   });
 
@@ -413,7 +415,7 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     expect(email).toMatch(/never include amounts or your records/);
     expect(email).toMatch(/don't track whether you open any of them or click their links/);
     // MUT-535 (ADR-259): the one mail that carries amounts, named, with how to turn it off.
-    expect(email).toMatch(/Once a month, while you pay or try MTB3A, we email you a summary of the month before/);
+    expect(email).toMatch(/Once a month, while you pay, try or use the free Starter plan, we email you a summary of the month before/);
     expect(email).toMatch(/turn it off with the link in it or in You › Notifications/);
     expect(email).toMatch(/bounces permanently or you mark it as spam/);
   });
@@ -422,7 +424,7 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     renderPage('en');
     expect(sectionOf(/Who else handles your data/)).toMatch(/Cloudflare carries the connections .* Resend sends our emails/);
     const network = sectionOf(/What reaches the network/);
-    expect(network).toMatch(/asks our servers whether sign-up is open/);
+    expect(network).toMatch(/asks our servers whether sign-up and the free plan are open/);
     expect(network).toMatch(/connect to Cloudflare Turnstile/);
     expect(sectionOf(/iPhone and Android: your account/)).not.toMatch(/no public sign-up/);
   });
@@ -437,14 +439,16 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     renderPage('en');
     const email = sectionOf(/Emails we send/);
     expect(email).toContain('«פרסומת»');
-    expect(email).toContain('Narabnd Studio Ltd');
+    // MUT-732 (ADR-286): Barmajiyat Ltd is the sender
+    expect(email).toContain('Barmajiyat Ltd, our address and how to contact us');
+    expect(email).not.toContain('Narabnd');
     expect(email).toMatch(/Unsubscribe link, which also works with your email app's own unsubscribe button/);
     expect(email).not.toContain('[TODO');
     cleanup();
     renderPage('ar');
     const ar = sectionOf('الرسائل التي نرسلها');
     expect(ar).toContain('«פרסומת»');
-    expect(ar).toContain('Narabnd Studio Ltd');
+    expect(ar).toContain('Barmajiyat Ltd');
   });
 
   it('names the product MTB3A throughout the English text (MUT-400 D4: this is the next real revision)', () => {
@@ -463,7 +467,7 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     expect(email).toContain('الاتحاد الأوروبي (أيرلندا)');
     expect(email).toContain('في الولايات المتحدة');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('Cloudflare');
-    expect(sectionOf('ما يصل إلى الشبكة')).toContain('إن كان التسجيل مفتوحًا');
+    expect(sectionOf('ما يصل إلى الشبكة')).toContain('إن كان التسجيل والخطة المجانية متاحين');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('وعند ظهور تذكير التجربة المجانية بإضافة بطاقة');
     expect(sectionOf(/iPhone وAndroid: حسابك/)).not.toContain('لا يوجد تسجيل عام');
   });
@@ -550,6 +554,39 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
     expect(sectionOf('الرسائل التي نرسلها')).toContain('أخبار المنتج');
   });
 
+  describe('the 2026-11-25 rewrite, published (MUT-732)', () => {
+    const abroadOf = () => screen.getByRole('heading', { level: 2, name: /Information stored outside Israel|المعلومات المحفوظة خارج إسرائيل/ }).parentElement?.textContent ?? '';
+
+    it('names Barmajiyat Ltd as responsible, no lawyer notes and no software house yet', () => {
+      renderPage('en');
+      const main = document.querySelector('main')?.textContent ?? '';
+      expect(sectionOf('Who is responsible for your information')).toContain('Barmajiyat Ltd');
+      expect(sectionOf('Who is responsible for your information')).toContain('we are the owner of that database');
+      expect(main).not.toContain('[TODO');
+      expect(main).not.toContain('Narabnd');
+    });
+
+    it('keeps pilot recordings 90 days in Google Cloud in Israel', () => {
+      renderPage('en');
+      expect(sectionOf('Watched pilot sessions')).toContain('90 days after the session, in Google Cloud in Israel');
+    });
+
+    it('says data abroad and AI reading at the person’s own risk, naming europe-west1 until the switch flips', () => {
+      renderPage('en');
+      expect(abroadOf()).toContain("Google Cloud's europe-west1 region in Belgium");
+      expect(abroadOf()).not.toContain('me-west1');
+      expect(abroadOf()).toContain('at your own risk');
+    });
+
+    it('names me-west1 and the AWS copy once staged, in Arabic too', () => {
+      vi.stubEnv('VITE_PRIVACY_HOSTING', 'israel');
+      renderPage('ar');
+      expect(abroadOf()).toContain('منطقة me-west1 لدى Google Cloud في تل أبيب');
+      expect(abroadOf()).toContain('على مسؤوليتك');
+      expect(abroadOf()).not.toContain('europe-west1');
+    });
+  });
+
   describe('where the records live (MUT-1213, ADR-433): the staged Israel wording', () => {
     const hostedOf = () => screen.getByRole('heading', { level: 2, name: /Where your records live|أين تُحفظ سجلّاتك/ }).parentElement?.textContent ?? '';
 
@@ -558,7 +595,7 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       expect(hostedOf()).toContain('europe-west1 region (Belgium)');
       expect(hostedOf()).not.toContain('me-west1');
       expect(hostedOf()).not.toContain('il-central-1');
-      expect(document.querySelector('main')?.textContent).toContain('Last updated December 6, 2026');
+      expect(document.querySelector('main')?.textContent).toContain('Last updated December 7, 2026');
     });
 
     it('names me-west1, the weekly AWS copy in Tel Aviv and receipt AI by Anthropic (off by default), and never europe-west1, once staged (en)', () => {

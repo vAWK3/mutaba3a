@@ -15,7 +15,7 @@ const text = (language: 'en' | 'ar', version = '2026-10-19'): TermsText =>
 const en = text('en');
 const ar = text('ar');
 /** The latest version, which /terms shows (MUT-382); 2026-10-19 stays published at its own address. */
-const latest = { en: text('en', '2026-10-26'), ar: text('ar', '2026-10-26') };
+const latest = { en: text('en', '2026-12-07'), ar: text('ar', '2026-12-07') };
 /** The privacy policy's copy, from the app's own translation files, so a copy change needs no spec change. */
 const privacy = { en: enCopy.landing.privacyPolicy, ar: arCopy.landing.privacyPolicy };
 
@@ -321,11 +321,11 @@ test('the terms are linked from the footer and the /hosted form, and the privacy
 });
 
 test('the website publishes the list of released terms versions', { tag: '@web.legal.terms-manifest' }, async ({ page, step }) => {
-  await step('Fetch /legal/terms-versions.json: 2026-10-19 and 2026-10-26, each with an English and an Arabic sha256', async () => {
+  await step('Fetch /legal/terms-versions.json: 2026-10-19, 2026-10-26 and 2026-12-07, each with an English and an Arabic sha256', async () => {
     const res = await page.request.get('/legal/terms-versions.json');
     expect(res.ok()).toBe(true);
     const manifest = (await res.json()) as { versions: Array<{ version: string; sha256: Record<string, string> }> };
-    for (const version of ['2026-10-19', '2026-10-26']) {
+    for (const version of ['2026-10-19', '2026-10-26', '2026-12-07']) {
       const entry = manifest.versions.find((v) => v.version === version);
       expect(entry?.sha256.en, version).toMatch(/^[0-9a-f]{64}$/);
       expect(entry?.sha256.ar, version).toMatch(/^[0-9a-f]{64}$/);

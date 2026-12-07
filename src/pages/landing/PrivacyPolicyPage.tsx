@@ -11,7 +11,10 @@ import { LegalPage } from './LegalPage';
  */
 
 const SECTION_KEYS = [
+  // MUT-732 (approved by Basel 2026-12-07): the 2026-11-25 rewrite under Israeli law, with the sections added since
   'scope',
+  'whoWeAre',
+  'lawAndPurposes',
   'mobile',
   'hostedAccounts',
   // MUT-369: self-service signup (Turnstile, the DNS/RDAP domain check) and the account emails (Resend)
@@ -20,12 +23,17 @@ const SECTION_KEYS = [
   'whatYouEnter',
   // MUT-1079 (approved by Basel 2026-12-03): receipts forwarded by email, Cloudflare named
   'receiptsByEmail',
+  'localMode',
+  'issuedDocuments',
+  'connectedApps',
   'network',
   'sharing',
   // MUT-382 (epic MUT-558): accountant access (MUT-559), share links (MUT-560) and their downloads (MUT-314)
   'accountant',
   'shareLinks',
+  'abroad',
   'security',
+  'dataSecurity',
   'noTracking',
   'usageAnalytics',
   // MUT-616 (epic MUT-601): reminders, the reporting rhythm, push tokens for reminders, the daily check-in. Basel approves the wording.
@@ -33,12 +41,19 @@ const SECTION_KEYS = [
   'errorReports',
   // MUT-1234 (epic MUT-1222): the moments ledger and what times tips. Wording pending Basel's approval; MUT-1230 and MUT-1233 stay off until then.
   'moments',
+  'pilotSessions',
+  'cookies',
+  'retention',
   'mobileDeletion',
+  'yourRights',
   'children',
   'changes',
   'hostedRequest',
   'contact',
 ] as const;
+
+/** Sections whose wording waits for the move to me-west1 (`<key>Israel`, MUT-1213, MUT-732). */
+const STAGED_FOR_ISRAEL: ReadonlySet<string> = new Set(['hostedAccounts', 'abroad']);
 
 /**
  * The policy for every Mutaba3a app: hosted-only, account-based — the web portal and the
@@ -49,9 +64,9 @@ const SECTION_KEYS = [
 export function PrivacyPolicyPage({ search = '' }: { search?: string }) {
   const linked = legalLanguageOf(search);
   const t = useTIn(linked);
-  // MUT-1213: the hosted-accounts section and the date follow the staged hosting place (src/content/legal/hostingPlace.ts)
+  // MUT-1213: the hosted-accounts and abroad sections and the date follow the staged hosting place (src/content/legal/hostingPlace.ts)
   const israel = hostingPlaceOf() === 'israel';
-  const keyOf = (key: string) => (israel && key === 'hostedAccounts' ? 'hostedAccountsIsrael' : key);
+  const keyOf = (key: string) => (israel && STAGED_FOR_ISRAEL.has(key) ? `${key}Israel` : key);
   return (
     <LegalPage
       textLanguage={linked ?? undefined}

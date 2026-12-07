@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — The rewritten privacy policy and terms are published: terms 2026-12-07, everyone accepts again (MUT-732, epic MUT-566, ADR-468), website + server
+**Why:** Basel approved publishing them with the lawyer's answers; publishing them comes before filing MUT-567 with the Tax Authority.
+- **Terms 2026-12-07** (`src/content/legal/terms/2026-12-07.{en,ar}.json`): the 2026-11-25 rewrite with every lawyer note resolved: Israeli law and Jerusalem courts, the card-trial reminder emails promised (3 days before, on the day before the charge, after it), no software house named. `server/src/legal.ts` `CURRENT_TERMS` and `scripts/__tests__/legal-terms.test.ts` carry its fingerprints.
+- **Privacy policy:** the rewrite's sections (who is responsible, law and purposes, local mode, issued documents, connected apps, data outside Israel, security, pilot sessions, cookies, retention, your rights) merged with the sections that went live after it (receipts by email, reminders, moments, the FCM line, the product-news mail). Barmajiyat Ltd is the promotional mail's sender. "Information stored outside Israel" is staged like where-records-live (`abroad` / `abroadIsrael`, `STAGED_FOR_ISRAEL` in `PrivacyPolicyPage.tsx`). Last updated December 7, 2026.
+- `docs/legal/drafts/{terms,privacy-policy}-2026-11-25.*.json` removed (published); the other drafts there stay.
+- **Tests:** `PrivacyPolicyPage` (MUT-732 block, wording pins moved), `TermsPage`, `legal-terms` (new frozen row; the drafts guard now checks nothing is left behind). QA: `web.legal` reads the new version.
+
 ## 2026-12-07 — Prices on the landing and /signup; choosing a plan carries into Billing (MUT-365, epic MUT-701, ADR-467), server + website + portal
 **Why:** Basel wants public prices now, before the pilot ends (feedback and PostHog data on them), with the yearly saving and the launch offer shown, Solo recommended, and a choice that leads to paying. VAT is never on the site: one line, "These prices do not include VAT", in every country; Stripe adds it at Checkout.
 - **API 1.323.0-mut365:** `GET /v1/plans` gains `prices` per paid plan and currency (Stripe catalog, before VAT, whether or not plans are on sale) and `launch` (percent, end, first year per currency, while the coupon runs and plans are on sale); CORS `*`; a Stripe failure nulls them. `POST /v1/signups` takes an optional `wantedPlan {plan, period}`, kept on the SIGNUP link (migration `20261207100000_mut365_signup_wanted_plan`: `account_setup_tokens.wantedPlan`, `wantedPeriod`, both-or-neither CHECK) and returned by `POST /v1/account-setup/check`.
