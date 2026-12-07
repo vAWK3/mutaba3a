@@ -5947,3 +5947,17 @@ Release-QA specs (portal): `select-zip`, `select-all-matching`, `zip-over-cap` r
 | Component | `src/hosted/components/__tests__/ReceiptSelection.test.tsx` | the bar (counts, Select all, All N, over 200, over 500 MB, preparing, failure, Arabic plurals, hidden when closed), the table's and the card's checkboxes (names, Shift, row click picks in selection mode) |
 | Release-QA (portal) | `qa/specs/portal/receipts.spec.ts` | `select-zip`, `select-range`, `select-all-matching`, `download-these`, `zip-over-cap`, `select-read-only`, `select-arabic-phone`; the specs save the download and unzip it |
 
+## MUT-365 — prices on the landing and /signup (2026-12-07)
+
+Plan: `.claude/designs/mut-365-site-prices-tests.md`.
+
+| Layer | Where | What it proves |
+|---|---|---|
+| Server | `server/src/__tests__/plans-public-prices.test.ts` | prices per plan and currency from the catalog, public whether or not on sale, a changed price shows, a missing currency is null, Stripe failure or no Stripe is 200 with nulls, CORS `*`, the ETag covers prices; the launch offer per plan while the coupon runs and plans are on sale, gone after redeem-by, hidden on a coupon read failure |
+| Server | `server/src/__tests__/routes-signup-wanted-plan.test.ts` | a chosen plan and period come back on the link's check; none is null; the newest ask wins; Starter, unknown values and extra keys are 422 |
+| Unit | `src/lib/pricing/__tests__/plans.test.ts` | savings rounded down (16, 58), time zone → currency, price format (no .00, Latin digits), fetch: good body, errors, a missing price nulls the list, a half launch is dropped |
+| Component | `src/pages/landing/__tests__/PricingSection.test.tsx` | Yearly first, struck monthly × 12, offer band and date, first year, Then … a year; Monthly; currency by zone and switch; Starter free with limits; Solo Recommended; VAT once; Choose → /choose-plan, Start free → signup; no buttons while signup is closed; Arabic RTL, Levantine month, Latin digits |
+| Page | `src/pages/landing/__tests__/LandingPage.test.tsx` (MUT-365 block) | the section's place; only served amounts in it and no price word elsewhere (the honesty flip); the FAQ's `aPrices`; no section without prices |
+| Contract | `scripts/__tests__/analytics-taxonomy.test.ts` | contract 2.44.0 pinned; the three pricing events with landing and portal emitters |
+| Release-QA (web) | `qa/specs/web/landing.spec.ts` | `pricing`, `pricing-currency`, `pricing-hidden`, `pricing-choose`; the `signupDoor` fixture answers `/v1/plans` (no prices by default) and stands in for `/choose-plan` |
+

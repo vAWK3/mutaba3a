@@ -2906,3 +2906,7 @@ Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, e
 | `components/ReceiptSelectionBar.tsx` (MUT-1333) | `ReceiptSelectionBar`: the floating bar at the bottom while receipts are picked (count live region, Select all N, Clear, Download zip, over-200 notice, over-500 MB notice, failure with Try again); stays mounted and slides away | `ReceiptsGallery` |
 | `data/receiptSelection.ts`, `data/receiptZip.ts` (MUT-1333) | `useReceiptSelection(key, loaded)` (pure `selectionReducer`), `useReceiptsZip(profileId, signature)`, `zipFilterOf`, `zipProblemOf`; `ReceiptCard` gained `select`, `ReceiptsTable` gained `select` (checkbox column) | the Receipts page |
 
+## PricingSection (website) and `src/lib/pricing/plans.ts` (shared) — MUT-365
+**Purpose**: the plans and their prices on the landing (`src/pages/landing/components/PricingSection.tsx`, data from `usePlans()`), and the helpers the portal's /signup picker shares: `fetchPlans` (GET /v1/plans, CORS-simple, null on any doubt), `yearlySaving` / `launchSaving` (against monthly × 12, rounded down), `firstCurrency` (₪ only in Asia/Jerusalem), `formatPlanPrice` (no .00), `RECOMMENDED_PLAN` (Solo). Never adds VAT (ADR-467). Imports neither portal nor server code.
+Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/PricingSection.test.tsx`; QA `web.landing.pricing*`.
+
