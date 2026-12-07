@@ -11,14 +11,16 @@ export type GetStartedStepView = Schemas['GetStartedStep'];
 export type GetStartedStepId = GetStartedStepView['id'];
 
 /**
- * The guide each step teaches, by file name (`src/content/guides/<id>.json`). A step with no entry has no guide yet:
- * Scan's is phone-first (MUT-681) and Claude's waits for its copy (MUT-680). A row opens the guide only when the file
+ * The guide each step teaches, by file name (`src/content/guides/<id>.json`). A step with no entry has no portal guide:
+ * Scan's is phone-only (`scan-a-receipt`, MUT-681) and Add a client has none. A row opens the guide only when the file
  * exists (`hasGuide`), so adding a guide file and one line here is all a later story needs.
  */
 export const GET_STARTED_GUIDES: Partial<Record<GetStartedStepId, string>> = {
   invoicing: 'issue-first-invoice',
   tax_authority: 'tax-authority',
   accountant: 'accountant-access',
+  expense: 'record-income-and-expenses',
+  claude: 'connect-claude',
 };
 
 export function progressOf(steps: readonly GetStartedStepView[]): { done: number; total: number } {

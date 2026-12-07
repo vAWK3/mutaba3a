@@ -1,0 +1,27 @@
+{
+  "id": "see-where-your-money-went",
+  "surfaces": ["portal", "web"],
+  "title": { "ar": "اعرف أين ذهب مالك ومن دفع", "en": "See where your money went and who paid" },
+  "lead": { "ar": "يعرض تقرير الملف المصروفات حسب الفئة والعملاء الذين دفعوا في الفترة.", "en": "A profile's report shows spending by category and the clients who paid in the period." },
+  "hero": "guide-reports-hero",
+  "steps": [
+    {
+      "text": { "ar": "اضغط «التقارير» ثم اضغط صف الملف.", "en": "Press Reports, then press the profile's row." },
+      "scene": "guide-reports-1"
+    },
+    {
+      "text": { "ar": "اختر «أسبوع» أو «شهر» أو «سنة».", "en": "Choose Week, Month or Year." },
+      "scene": "guide-reports-2"
+    },
+    {
+      "text": { "ar": "تحت «أين ذهب المال» اقرأ الفئات. الفئة الأكثر تغيّرًا عليها «أكبر تغيّر».", "en": "Under Where it went, read the categories. The one that changed most is marked biggest change." },
+      "scene": "guide-reports-3"
+    },
+    {
+      "text": { "ar": "تحت «من دفع» اقرأ العملاء والمدة التي يدفعون فيها عادةً.", "en": "Under Who paid, read the clients and how long they typically take." },
+      "scene": "guide-reports-4"
+    }
+  ],
+  "note": { "ar": "اضغط «كل الملفات» لجمع ملفاتك في تقرير واحد.", "en": "Press All profiles to combine your profiles in one report." },
+  "ifStuck": { "ar": "إن ظهرت «تبدأ تقاريرك مع أول دفعة أو مصروف» فسجّل أولًا دفعة أو مصروفًا.", "en": "If it says Your reports start with your first payment or expense, log one first." }
+}

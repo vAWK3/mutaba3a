@@ -5993,3 +5993,12 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Route | `server/src/__tests__/support-drafts.test.ts` | off 404; draft + sources + staff-only system note, person sees nothing; draftUsed on the reply and the events; refusal; 429 a minute; 502 with nothing written or leaked; person 404, unknown thread 404 |
 | Config | `server/src/__tests__/config.test.ts` | off by default; on needs the provider's key or project, independent of RECEIPT_AI |
 | Eval (manual) | `npm --prefix server run eval:support` | real model: must-refuse 10/10, must-answer ≥ 16/20 before `support_ai_drafts` goes on |
+
+## MUT-1204 (2026-12-07): business-seat vocabulary, landing and leftovers
+- `src/pages/landing/__tests__/vocabulary.test.ts`: landing.json (en, ar) has no paid/payment/دفع words outside an allow-list; pins the chapter title and sample row.
+- `src/hosted/i18n/__tests__/vocabulary.test.ts`: nine more portal keys pinned in en, ar, he.
+- Mail: `Received in {month}` in the server email and monthly-summary tests.
+
+## MUT-672 — thirteen guides promoted (2026-12-07)
+- `guides.test.ts`: neutral scenes carried over (six); the contract check counts portal and phone guides. `analytics-taxonomy.test.ts`: 2.47.0 pinned, the guide enum shape. `phone-guides.test.ts`: ten phone guides, new sha pin. `getStarted.test.ts`: expense and claude open their guides, scan and client do not. `howto.test.mjs`: 16 web guides are how-to pages, each prerendered.
+- QA: `portal.guides.promoted-guides-open`, `web-built.help.promoted-guide-pages` (passing); phone `ios.guides.sheet` gained a Scan step (to record).

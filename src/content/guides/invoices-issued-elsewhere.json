@@ -1,0 +1,31 @@
+{
+  "id": "invoices-issued-elsewhere",
+  "surfaces": ["portal", "web"],
+  "title": { "ar": "فواتير أصدرتها في نظام آخر", "en": "Invoices issued in another system" },
+  "lead": { "ar": "أضف فواتيرك من نظام آخر كدخل بعد أن تعتمد كل واحدة.", "en": "Add invoices from another system as income once you approve each one." },
+  "availability": "on-request",
+  "hero": "guide-elsewhere-hero",
+  "steps": [
+    {
+      "text": { "ar": "افتح «الدخل» واختر «الفواتير».", "en": "Open Income and select Invoices." },
+      "scene": "guide-elsewhere-1"
+    },
+    {
+      "text": { "ar": "أفلِت ملفات الفواتير، أو اضغط «اختر ملفات».", "en": "Drop your invoice files, or press Choose files." },
+      "scene": "guide-elsewhere-2"
+    },
+    {
+      "text": { "ar": "تحت «للمراجعة» افتح كل صف وراجع ما قُرئ.", "en": "Under To review, open each row and check what was read." },
+      "scene": "guide-elsewhere-3"
+    },
+    {
+      "text": { "ar": "اضغط «اعتمِد والتالي».", "en": "Press Approve and next." },
+      "scene": "guide-elsewhere-4"
+    }
+  ],
+  "note": { "ar": "تُصدر كل فواتيرك خارج «متابعة»؟ تحت «أنت» افتح «الفوترة» وفعّل «نُصدر الفواتير في نظام آخر».", "en": "Issue all your invoices elsewhere? Under You, open Invoicing and turn on We issue invoices in another system." },
+  "ifStuck": {
+    "ar": "الصف الذي يطابق قيدًا في «المستحق» أو «المستلَم» يعرض «إرفاق والتالي». والفاتورة الموجودة مسبقًا عليها «مكرّرة».",
+    "en": "A row that matches an Owed or Received entry offers Attach and next. An invoice already here is marked Duplicate."
+  }
+}

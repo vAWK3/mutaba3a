@@ -11,6 +11,8 @@ import { parseGuide } from '../../guides/guideSchema';
 const files = import.meta.glob('../*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const drafts = Object.entries(files).map(([path, raw]) => ({ id: path.replace(/^\.\.\/(.+)\.json$/, '$1'), raw }));
 const live = import.meta.glob('../../guides/*.json');
+/** A drawn scene with no `-rtl` twin is direction-neutral (the mark, a symmetric object), as Claude Design delivered it. */
+const NEUTRAL_SCENES: readonly string[] = ['guide-signup-hero', 'guide-signup-1', 'guide-owed-2', 'guide-elsewhere-2', 'guide-reports-2'];
 
 describe('the draft guides', () => {
   it.each(drafts.map((d) => [d.id, d.raw] as const))('%s.json parses as a guide', (id, raw) => {
@@ -34,7 +36,7 @@ describe('the draft guides', () => {
       const result = parseGuide(raw, id);
       if (!result.ok) continue;
       for (const scene of [result.guide.hero, ...result.guide.steps.map((s) => s.scene)]) {
-        if (Object.hasOwn(SCENE_ART, scene) && !Object.hasOwn(SCENE_ART, `${scene}-rtl`)) problems.push(`${id}: "${scene}" has no -rtl drawing`);
+        if (Object.hasOwn(SCENE_ART, scene) && !Object.hasOwn(SCENE_ART, `${scene}-rtl`) && !NEUTRAL_SCENES.includes(scene)) problems.push(`${id}: "${scene}" has no -rtl drawing`);
       }
     }
     expect(problems).toEqual([]);
