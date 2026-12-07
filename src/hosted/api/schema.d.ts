@@ -43582,6 +43582,1379 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/support/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My support threads, latest message first (MUT-1240)
+         * @description `unread` = a staff reply came after the person last opened the thread. Keyset-paginated (`cursor` from `nextCursor`). 404 while the support desk is off.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The threads */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonSupportThreadList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The desk is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask for help: open a support thread (MUT-1240)
+         * @description Category gives the priority (signin, money, tax_authority, security: P1; idea: P3; else P2) and the reply-by time in working hours. `profileId` names the profile the person asked from (404 when it is not theirs). The context pack is an allow-list (see the schema). Needs an Idempotency-Key. 404 while the support desk is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateSupportThreadRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonSupportThread"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The desk is off, or the profile is not yours */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of my support threads with its messages (MUT-1240)
+         * @description Staff notes are never part of it. Someone else’s thread answers 404. 404 while the support desk is off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonSupportThread"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/threads/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write on one of my support threads (MUT-1240)
+         * @description A message on a thread that is waiting on you or closed opens it again, with a new reply-by. Needs an Idempotency-Key. Someone else’s thread answers 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupportMessageRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PersonSupportThread"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/threads/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark my support thread read (MUT-1240)
+         * @description Clears `unread`. Idempotent. Someone else’s thread answers 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for help without an account (MUT-1240)
+         * @description For a signed-out person. Needs a Turnstile token for the `support` action (403 CHECK_FAILED) and the portal’s own origin (403 CROSS_SITE_REQUEST). At most 5 asks per address per hour (429 RATE_LIMITED, Retry-After). The answer says only that it was received and by when a person replies: nothing of the thread. 404 while the support desk is off.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PublicSupportRequest"];
+                };
+            };
+            responses: {
+                /** @description Received */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicSupportResponse"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST or CHECK_FAILED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description The desk is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support queue, earliest reply-by first (MUT-1240)
+         * @description `filter`: all (default), mine, unassigned, p1. `status`: active (default: open and waiting on the person), open, waiting_on_person, closed. `dueState` only for open threads. Keyset-paginated.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Default all. */
+                    filter?: "all" | "mine" | "unassigned" | "p1";
+                    /** @description Default active (open and waiting on the person). */
+                    status?: "active" | "open" | "waiting_on_person" | "closed";
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportQueue"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A support thread with its context, messages and notes, and the account in brief (MUT-1240)
+         * @description Audited (`support.thread.viewed`) at most once an hour per operator and thread, when the thread belongs to a profile or an account.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to the person, or add a staff note (MUT-1240)
+         * @description A reply leaves the thread waiting on the person; the first one sets `firstReplyAt`. A note is staff-only and changes nothing the person sees. No step-up (D3).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorSupportMessageRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the thread an owner, or none (MUT-1240)
+         * @description The owner must be an operator (422 otherwise). No step-up (D3).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorSupportAssignRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open, wait on the person, or close (MUT-1240)
+         * @description Closing needs an `outcome` (product_fix, guide, answer): 409 SUPPORT_OUTCOME_REQUIRED without one. Opening a thread that was not open starts a new reply-by. No step-up (D3).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorSupportStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUPPORT_OUTCOME_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads/{id}/priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the priority; the reply-by follows (MUT-1240)
+         * @description The reply-by is recomputed from the thread’s opening while it has no reply, else from now. No step-up (D3).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorSupportPriorityRequest"];
+                };
+            };
+            responses: {
+                /** @description The thread */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorSupportThread"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/saved-replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved replies (MUT-1240) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The replies */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportSavedReplyList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a saved reply: a title and the text per language (MUT-1240) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateSupportSavedReplyRequest"];
+                };
+            };
+            responses: {
+                /** @description The reply */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportSavedReply"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/saved-replies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a saved reply (MUT-1240) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The desk’s settings (MUT-1240)
+         * @description Defaults until saved: Monday to Friday, 09:00-17:00 Asia/Jerusalem, no holidays, the first name on a reply, 24 months’ retention, ₪60 an hour.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportSettings"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change the desk’s settings (MUT-1240)
+         * @description Applies to threads opened (or reopened, or re-prioritised) from now on; existing reply-by times stay. 422 for no working day, a day that ends before it starts, or an unknown time zone.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupportSettingsRequest"];
+                };
+            };
+            responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportSettings"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The name people see on my support replies (MUT-1240) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportName"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set the name people see on my support replies (MUT-1240)
+         * @description null or empty = the name from my account (first name, or full name per the desk’s settings).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupportNameRequest"];
+                };
+            };
+            responses: {
+                /** @description The name */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportName"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/support/threads/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An AI draft of a reply, for staff to edit and send (MUT-1244)
+         * @description Grounded only in the thread’s words (no staff notes), its context pack and the published guides; never the person’s account, amounts or names. Never sent: staff put it in the reply box and send it with `draftUsed: true`. `refused` (money_amount, tax_advice, refund, account_change, legal, no_source) comes with no text. Logged on the thread as a staff-only note (model, tokens, sources). One per operator and thread a minute (429). 404 while SUPPORT_AI_DRAFTS_ENABLED is off. No step-up (D3).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft, or a refusal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportDraft"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator, or no such thread */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUPPORT_DRAFT_UNAVAILABLE */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/receipt-ai": {
         parameters: {
             query?: never;
@@ -58299,6 +59672,310 @@ export interface components {
             source: "prompt" | "settings" | "legacy";
             /** @enum {string} */
             surface: "ios" | "android" | "portal";
+        };
+        PersonSupportThread: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["SupportCategory"];
+            status: components["schemas"]["SupportStatus"];
+            /** Format: date-time */
+            replyBy: string;
+            /** Format: date-time */
+            firstReplyAt: string | null;
+            /** Format: date-time */
+            lastMessageAt: string;
+            /** @description A staff reply came after the person last opened the thread. */
+            unread: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            messages: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                from: "you" | "staff" | "system";
+                /** @description The staff member’s name; null under the team reply name (the default). */
+                staffName: string | null;
+                /** @description A staff message to show with the client’s own team label («دعم MTB3A», "MTB3A support", «התמיכה של MTB3A»); no staff name is sent. */
+                fromTeam: boolean;
+                body: string;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
+        /** @enum {string} */
+        SupportCategory: "signin" | "money" | "tax_authority" | "security" | "how_to" | "billing" | "idea" | "other";
+        /** @enum {string} */
+        SupportStatus: "open" | "waiting_on_person" | "closed";
+        CreateSupportThreadRequest: {
+            category: components["schemas"]["SupportCategory"];
+            /** @description Plain text; rendered as text everywhere, never as HTML. */
+            body: string;
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            context?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Format: uuid
+             * @description The profile the person asked from; must be one of theirs (404 otherwise).
+             */
+            profileId?: string;
+            /**
+             * @description The phone app says which store it came from; ignored for the portal (web).
+             * @enum {string}
+             */
+            channel?: "ios" | "android";
+        };
+        PersonSupportThreadList: {
+            threads: {
+                /** Format: uuid */
+                id: string;
+                category: components["schemas"]["SupportCategory"];
+                status: components["schemas"]["SupportStatus"];
+                /** Format: date-time */
+                replyBy: string;
+                /** Format: date-time */
+                firstReplyAt: string | null;
+                /** Format: date-time */
+                lastMessageAt: string;
+                /** @description A staff reply came after the person last opened the thread. */
+                unread: boolean;
+                /** Format: date-time */
+                createdAt: string;
+                preview: string;
+            }[];
+            nextCursor: string | null;
+        };
+        SupportMessageRequest: {
+            /** @description Plain text; rendered as text everywhere, never as HTML. */
+            body: string;
+        };
+        PublicSupportResponse: {
+            /** @enum {boolean} */
+            received: true;
+            /** Format: date-time */
+            replyBy: string;
+        };
+        PublicSupportRequest: {
+            /** Format: email */
+            email: string;
+            category: components["schemas"]["SupportCategory"];
+            /** @description Plain text; rendered as text everywhere, never as HTML. */
+            body: string;
+            /** @enum {string} */
+            locale?: "ar" | "en" | "he";
+            /** @description The context pack (allow-list): platform (web|ios|android), appVersion, route, screen, lastErrorId, lastRequestIds (max 5), guideId. Unknown keys are dropped and strings cut to 200 characters; plan and locale are set by the server. null = the person removed the line. */
+            context?: {
+                [key: string]: unknown;
+            } | null;
+            turnstileToken: string;
+        };
+        OperatorSupportQueue: {
+            threads: {
+                /** Format: uuid */
+                id: string;
+                category: components["schemas"]["SupportCategory"];
+                priority: components["schemas"]["SupportPriority"];
+                status: components["schemas"]["SupportStatus"];
+                outcome: components["schemas"]["SupportOutcome"];
+                channel: components["schemas"]["SupportChannel"];
+                /** Format: uuid */
+                ownerId: string | null;
+                ownerName: string | null;
+                requester: {
+                    /** @enum {string} */
+                    kind: "account" | "email";
+                    /** Format: uuid */
+                    userId: string | null;
+                    email: string | null;
+                    name: string | null;
+                };
+                /** @enum {string} */
+                locale: "ar" | "en" | "he";
+                /** Format: date-time */
+                replyBy: string;
+                /**
+                 * @description For open threads only; null otherwise.
+                 * @enum {string|null}
+                 */
+                dueState: "on_time" | "due_soon" | "late" | null;
+                /** Format: date-time */
+                firstReplyAt: string | null;
+                /** Format: date-time */
+                lastMessageAt: string;
+                incidentLink: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            nextCursor: string | null;
+        };
+        /** @enum {string} */
+        SupportPriority: "P1" | "P2" | "P3";
+        /** @enum {string|null} */
+        SupportOutcome: "product_fix" | "guide" | "answer" | null;
+        /** @enum {string} */
+        SupportChannel: "web" | "ios" | "android" | "email";
+        OperatorSupportThread: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["SupportCategory"];
+            priority: components["schemas"]["SupportPriority"];
+            status: components["schemas"]["SupportStatus"];
+            outcome: components["schemas"]["SupportOutcome"];
+            channel: components["schemas"]["SupportChannel"];
+            /** Format: uuid */
+            ownerId: string | null;
+            ownerName: string | null;
+            requester: {
+                /** @enum {string} */
+                kind: "account" | "email";
+                /** Format: uuid */
+                userId: string | null;
+                email: string | null;
+                name: string | null;
+            };
+            /** @enum {string} */
+            locale: "ar" | "en" | "he";
+            /** Format: date-time */
+            replyBy: string;
+            /**
+             * @description For open threads only; null otherwise.
+             * @enum {string|null}
+             */
+            dueState: "on_time" | "due_soon" | "late" | null;
+            /** Format: date-time */
+            firstReplyAt: string | null;
+            /** Format: date-time */
+            lastMessageAt: string;
+            incidentLink: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            context: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The requester’s account in brief: no money, no customer names. Null for a signed-out ask. */
+            account: {
+                plan: string;
+                /** Format: date-time */
+                createdAt: string;
+                profileCount: number;
+            } | null;
+            messages: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                authorKind: "person" | "staff" | "system";
+                authorName: string | null;
+                /** @enum {string} */
+                kind: "message" | "reply" | "note";
+                body: string;
+                draftUsed: boolean;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
+        OperatorSupportMessageRequest: {
+            /** @enum {string} */
+            kind: "reply" | "note";
+            /** @description Plain text; rendered as text everywhere, never as HTML. */
+            body: string;
+            /** @description The reply started from an AI draft (MUT-1244). */
+            draftUsed?: boolean;
+        };
+        OperatorSupportAssignRequest: {
+            /**
+             * Format: uuid
+             * @description An operator, or null to unassign.
+             */
+            ownerId: string | null;
+        };
+        OperatorSupportStatusRequest: {
+            status: components["schemas"]["SupportStatus"];
+            outcome?: components["schemas"]["SupportOutcome"];
+        };
+        OperatorSupportPriorityRequest: {
+            priority: components["schemas"]["SupportPriority"];
+        };
+        SupportSavedReplyList: {
+            replies: components["schemas"]["SupportSavedReply"][];
+        };
+        SupportSavedReply: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            body: {
+                ar?: string;
+                en?: string;
+                he?: string;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateSupportSavedReplyRequest: {
+            title: string;
+            body: {
+                ar?: string;
+                en?: string;
+                he?: string;
+            };
+        };
+        SupportSettings: {
+            timezone: string;
+            /** @description 0 = Sunday … 6 = Saturday. */
+            workingDays: number[];
+            startMinute: number;
+            endMinute: number;
+            holidays: string[];
+            /**
+             * @description `team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s.
+             * @enum {string}
+             */
+            replyName: "team" | "first_name" | "full_name";
+            /** @description Threads are kept this many months after their last message (default 24). */
+            retentionMonths: number;
+            /** @description Screenshots on a thread are kept this many months (default 12). */
+            screenshotRetentionMonths: number;
+            hourlyCostMinor: number;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        SupportSettingsRequest: {
+            timezone: string;
+            /** @description 0 = Sunday … 6 = Saturday. */
+            workingDays: number[];
+            startMinute: number;
+            endMinute: number;
+            holidays: string[];
+            /**
+             * @description `team` (default): people see the team’s name on every staff reply; `first_name` / `full_name`: the staff member’s.
+             * @enum {string}
+             */
+            replyName: "team" | "first_name" | "full_name";
+            /** @description Threads are kept this many months after their last message (default 24). */
+            retentionMonths: number;
+            /** @description Screenshots on a thread are kept this many months (default 12). */
+            screenshotRetentionMonths: number;
+            hourlyCostMinor: number;
+        };
+        SupportName: {
+            supportName: string | null;
+            /** @description What people see on my replies; null under the team reply name (they see the team). */
+            shownAs: string | null;
+        };
+        SupportNameRequest: {
+            supportName: string | null;
+        };
+        SupportDraft: {
+            text: string | null;
+            sources: {
+                guideId: string;
+                title: string;
+            }[];
+            /** @enum {string|null} */
+            refused: "money_amount" | "tax_advice" | "refund" | "account_change" | "legal" | "no_source" | null;
+            /** @enum {string} */
+            locale: "ar" | "en" | "he";
         };
         SetReceiptAiRequest: {
             on: boolean;

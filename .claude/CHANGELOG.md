@@ -3,6 +3,24 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — AI drafts of support replies for staff (MUT-1244, epic MUT-1238, ADR-471), server, dark
+**Why:** staff answer faster from a draft grounded in the published help; a human edits and sends it, and money, tax, refunds, account changes and legal questions are refused.
+- **API 1.326.0-mut1244:** `POST /v1/operator/support/threads/{id}/draft` (`{text, sources, refused, locale}`; 404 off, 429 one a minute per operator and thread, 502 `SUPPORT_DRAFT_UNAVAILABLE`).
+- **Server:** `server/src/support/ai/` (draft.ts prompt + one-tool Claude call over the receipt reader's Messages client, refusals.ts pre-check, guides-corpus.ts pick, guides.generated.ts); `claudeMessagesClientFrom` in `receipts/ai/provider.ts`; `SupportEvents.draftRequested/draftUsed`; staff-only system note and `support.draft` audit per draft.
+- **Config:** `SUPPORT_AI_DRAFTS_ENABLED` (off), `SUPPORT_AI_MODEL` (claude-sonnet-5-5); Terraform `support_ai_drafts`, `support_ai_model` (`support_ai.tf`; Vertex role and API when on Vertex; the Anthropic key secret mounted when the receipt AI doesn't already).
+- **Scripts:** `npm --prefix server run guides:sync|guides:check`, `eval:support` (20 must-answer, 10 must-refuse; real model; not CI).
+- **Tests:** `support/ai/__tests__/{draft,refusals,guides-corpus,eval-cases}.test.ts`, `__tests__/support-drafts.test.ts`, config, route-security.
+
+## 2026-12-07 — The support desk's API and data model (MUT-1240, epic MUT-1238, ADR-470), server, dark
+**Why:** a person asks for help from inside MTB3A (or signed out), staff answer from the operator console, and every thread has an owner, a priority and a reply-by time. Person-scoped (Basel, "two handles").
+- **API 1.325.0-mut1240:** person `POST/GET /v1/support/threads`, `GET /v1/support/threads/{id}`, `POST …/{id}/messages`, `POST …/{id}/seen`; public `POST /v1/support/public` (Turnstile `support`, ip limit, 202); operator `GET /v1/operator/support/threads` (filter mine, unassigned, p1, status; reply-by ascending; keyset), `GET …/{id}` (context, account in brief), `POST …/{id}/messages|assign|status|priority`, saved replies CRUD, settings GET/PUT, `GET/PUT /v1/operator/support/name`. Error `SUPPORT_OUTCOME_REQUIRED` (409).
+- **Store:** migration `20261207180000_mut1240_support_desk` (seven enums, five tables, `users.supportName`); `support` repository in memory and Postgres; store guard; purge catalogue.
+- **Rules:** `server/src/support/` (clock, context pack, priority, settings, service, views). Step-up exemption by prefix `/v1/operator/support/` (`auth/operator-gate.ts`).
+- **Config:** `SUPPORT_DESK_ENABLED` (off); Terraform `support_desk`. `/v1/me` names `support` in features while on.
+- **Tests:** `server/src/__tests__/support.test.ts`, `support/__tests__/{clock,context-pack,step-up-prefix}.test.ts`, store contract `store-contract-support.ts` (memory + test:db), `migration-mut1240.test.ts`, route-security, store-guard, purge catalogue; root `createLocalApp.test.ts` (local mode has no support route).
+- **Basel's answers (2026-12-07):** replies come from the team: `replyName` default `team`; the person's messages carry `staffName: null` and `fromTeam: true` (clients show «دعم MTB3A» / "MTB3A support" / «התמיכה של MTB3A»), the console keeps the staff member. Settings gain `screenshotRetentionMonths` (12; threads 24). Hours unchanged (Mon-Fri 09:00-17:00 Jerusalem).
+- **Docs:** ADR-470; `docs/operations/before-release.md`.
+
 ## 2026-12-07 — A bookkeeper issues documents and cancels a payment request (MUT-1260, epic MUT-566), server and portal
 **Why:** Basel 2026-12-04: bookkeepers issue invoices and credit notes, so they cancel payment requests too; submitters can't. `FIRM_ROLE_MATRIX` already said owners and bookkeepers issue, but every issuing write went through the owner-only gate.
 - **Server:** `issuingProfileOf(store, c, access)` takes `'read' | 'issue' | 'settings'` (`IssuingAccess`). `'issue'` = `canIssueOn` (new, `personal-profile.ts`: owner or BOOKKEEPER member) for POST /v1/issued-documents, its cancel and original-PDF routes, and documents-due issue, settle-and-issue and not-for-invoice. `'settings'` keeps `ownsProfile` (issuer, defaults, logo, numbering, starting numbers, intro-seen: 403 NOT_OWNER). A submitter still gets 403 (scope, then the explicit role check). OpenAPI cancel description: "Owner or bookkeeper". `payments/document-guard.ts` comment: "a credit note".

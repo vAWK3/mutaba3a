@@ -1,3 +1,4 @@
+import type { SupportRepository } from '../support/records.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
 import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
 import type { ConsentSurface } from '../consent/catalog.js';
@@ -3778,6 +3779,8 @@ export interface LedgerStore {
   momentProfiles: MomentProfileRepository;
   /** MUT-1233: the monthly product-news issues (operator and the send job; never a person's request). */
   productNews: ProductNewsRepository;
+  /** MUT-1240 (epic MUT-1238, ADR-470): the support desk's threads, messages, saved replies and settings. */
+  support: SupportRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */

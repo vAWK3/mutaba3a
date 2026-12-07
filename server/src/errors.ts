@@ -187,6 +187,8 @@ export const ERROR_CODES = {
   AI_AGREEMENT_REQUIRED: 409,
   /** MUT-1233: the product-news month was already sent; its text can no longer be changed. */
   PRODUCT_NEWS_SENT: 409,
+  /** MUT-1240: closing a support thread needs an outcome (product_fix, guide or answer). */
+  SUPPORT_OUTCOME_REQUIRED: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */
   NO_ADDRESS: 409,
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
@@ -245,6 +247,8 @@ export const ERROR_CODES = {
   SIGNING_NOT_CONFIGURED: 503,
   /** MUT-641: the signing key or the time-stamp authority failed; nothing was sent, a retry with the same key may work. */
   SIGNING_UNAVAILABLE: 503,
+  /** MUT-1244: the AI model failed to write a support draft (timeout, quota, outage); nothing was written to the thread. */
+  SUPPORT_DRAFT_UNAVAILABLE: 502,
   /** MUT-293: the calling phone build is below the configured floor for its platform; details carry { platform, minimumBuild }. */
   APP_UPDATE_REQUIRED: 426,
   /** MUT-551 (release gate RF-2): MAINTENANCE_MODE is on; every phone request (X-App-Platform) answers this until it's off. */

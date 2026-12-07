@@ -219,6 +219,25 @@ export const STORE_ACCESS: StoreAccess = {
   momentProfiles: { of: 'sessionOnly', dueForLearning: 'operator', save: 'operator' },
   // MUT-1233: the product-news issues are the operator's and the send job's (unguarded store); the arbiter reads the sent ones
   // for the discovery hold on a person's own request, so `sentSince` is open to a session (it names no one).
+  // MUT-1240 (ADR-470): a person's own threads are `sessionOnly` (the routes check the thread is theirs: 404 otherwise);
+  // the queue, audited reads, settings writes, saved replies and support names are the operator's (unguarded base store).
+  support: {
+    createThread: 'sessionOnly',
+    getThread: 'sessionOnly',
+    listMine: 'sessionOnly',
+    queue: 'operator',
+    messages: 'sessionOnly',
+    appendMessage: 'sessionOnly',
+    updateThread: 'sessionOnly',
+    claimView: 'operator',
+    settings: 'sessionOnly',
+    saveSettings: 'operator',
+    savedReplies: 'operator',
+    createSavedReply: 'operator',
+    deleteSavedReply: 'operator',
+    staffNames: 'sessionOnly',
+    setSupportName: 'operator',
+  },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.

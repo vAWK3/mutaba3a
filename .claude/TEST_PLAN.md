@@ -5974,6 +5974,26 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Release-QA (portal) | `qa/specs/portal/accountant-desk.spec.ts` | `trial-give`, `trial-change` |
 
 
+## MUT-1240 — support desk API and data model, server (2026-12-07)
+| Layer | File | Covers |
+|---|---|---|
+| Unit | `server/src/support/__tests__/clock.test.ts` | P1 inside hours, P1 at 16:30, after and before hours, weekend, holiday, DST spring and autumn, a Sun-Thu week, no working time never loops; working minutes; on time / due soon / late |
+| Unit | `server/src/support/__tests__/context-pack.test.ts`, `step-up-prefix.test.ts` | allow-list, caps, server-set plan and locale, null kept; the exemption is the prefix only |
+| Store contract | `server/src/repositories/__tests__/store-contract-support.ts` (memory + Postgres) | create with first message, signed-out thread, appendMessage + patch, notes filtered, updateThread, listMine and queue keysets and filters, claimView window, settings round-trip, saved replies, staff names |
+| Migration | `server/src/repositories/__tests__/migration-mut1240.test.ts` | additive only, category enum = code, cascades, queue indexes |
+| Route | `server/src/__tests__/support.test.ts` | switch off/on, person threads (priority, reply-by, idempotency, body cap, foreign profile 404, IDOR 404, context allow-list, security link), public Ask (Turnstile, origin, 429, cap), operator queue and filters, owner must be an operator, account in brief, reply/note, first reply, close needs outcome, reopen, priority, saved replies, settings, support name, step-up both sides, audit, events carry no text |
+| Contract | `route-security.test.ts`, `store-guard.test.ts`, `prisma-account-purge-catalog.test.ts` | the new routes' surface; guard levels; the desk's tables known to the purge |
+| Root | `src/hosted/local/__tests__/createLocalApp.test.ts` | local mode registers no support route |
+
+## MUT-1244 — AI drafts of support replies, server (2026-12-07)
+| Layer | File | Covers |
+|---|---|---|
+| Unit | `server/src/support/ai/__tests__/draft.test.ts` | the prompt holds the thread without notes, the allowed context lines and the guides, never amounts, names or ids; only given sources returned; pre-check refusal never calls the model; model refusal and empty text carry no text; tag escape; the Claude adapter's one tool call, token use and no_source fallbacks |
+| Unit | `refusals.test.ts`, `guides-corpus.test.ts`, `eval-cases.test.ts` | five reasons in ar/en/he and "how do I" let through; generated guides up to date; pick order, Arabic folding, at most 3; eval set 20 + 10, both languages, no must-answer pre-refused |
+| Route | `server/src/__tests__/support-drafts.test.ts` | off 404; draft + sources + staff-only system note, person sees nothing; draftUsed on the reply and the events; refusal; 429 a minute; 502 with nothing written or leaked; person 404, unknown thread 404 |
+| Config | `server/src/__tests__/config.test.ts` | off by default; on needs the provider's key or project, independent of RECEIPT_AI |
+| Eval (manual) | `npm --prefix server run eval:support` | real model: must-refuse 10/10, must-answer ≥ 16/20 before `support_ai_drafts` goes on |
+
 ## MUT-1260 — a bookkeeper issues and cancels (2026-12-07)
 - `server/src/__tests__/routes-issuing.test.ts`: a BOOKKEEPER member issues, prints the original and cancels a payment request (CX-0001); a SUBMITTER gets 403 on issue and cancel; a bookkeeper gets 403 NOT_OWNER on PUT /v1/issuer and /v1/issuing/numbering; the MUT-662 accountant 403 stays.
 - `src/hosted/data/__tests__/issuingAccess.test.ts`: `canIssueOn` for owner, bookkeeper, submitter, no role.
