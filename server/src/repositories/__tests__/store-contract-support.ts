@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LedgerStore } from '../ports.js';
-import type { NewSupportMessage, NewSupportThread, SupportThreadRecord } from '../../support/records.js';
-import { defaultSupportSettings } from '../../support/settings.js';
+import type { NewSupportMessage, NewSupportThread, SupportSettingsInput, SupportThreadRecord } from '../../support/records.js';
+import { defaultSupportSettings, type SupportSettingsRecord } from '../../support/settings.js';
 
 /**
  * MUT-1240 (epic MUT-1238, ADR-470) storage contract: the support desk behaves the same in memory and on Postgres.
@@ -128,15 +128,14 @@ export function describeSupportStoreContract(name: string, makeStore: () => Prom
     it('settings: defaults until saved; a save round-trips', async () => {
       const store = await makeStore();
       const before = await store.support.settings();
-      const input = { ...defaultSupportSettings(), workingDays: [0, 1, 2, 3, 4], holidays: ['2026-12-25'], replyName: 'full_name' as const, retentionMonths: 12, hourlyCostMinor: 7000 };
-      const { updatedAt: _ignored, ...save } = input;
+      const strip = ({ timezone, workingDays, startMinute, endMinute, holidays, replyName, retentionMonths, hourlyCostMinor }: SupportSettingsRecord): SupportSettingsInput => ({ timezone, workingDays, startMinute, endMinute, holidays, replyName, retentionMonths, hourlyCostMinor });
+      const save = strip({ ...defaultSupportSettings(), workingDays: [0, 1, 2, 3, 4], holidays: ['2026-12-25'], replyName: 'full_name', retentionMonths: 12, hourlyCostMinor: 7000 });
       try {
         const saved = await store.support.saveSettings(save, at(20));
         expect(saved).toEqual({ ...save, updatedAt: at(20) });
         expect(await store.support.settings()).toEqual(saved);
       } finally {
-        const { updatedAt: _u, ...restore } = before.updatedAt ? before : defaultSupportSettings();
-        await store.support.saveSettings(restore, at(21));
+        await store.support.saveSettings(strip(before), at(21));
       }
     });
 
