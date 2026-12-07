@@ -65,6 +65,7 @@ live_label          = false
 # moments_learning  = false         # MUT-1230: nightly learned rhythm and budget multiplier (needs moments_engine and the migration)
 # product_news_mail = false         # MUT-1233: the monthly product-news email (needs the migration and the privacy policy live)
 # accountant_provisioning = false   # stage 5: the portal desk and claim page live, TD-361 settled; adds the daily sweep job
+# accountant_trials = false        # MUT-1351 (ADR-469): the accountant's trial at set-up; needs accountant_provisioning; adds the daily accountant-trial mail job
 # partner_program = false           # MUT-580: after the /join and Partner pages and MUT-585's terms; adds the daily referral sweep job
 # malafat_sign_in         = false   # stage 6: once Malafat lists the callback (MAL-1539)
 # malafat_delegation      = false   # stage 6: once Malafat's JWKS is published and its client registered (MAL-1541)
