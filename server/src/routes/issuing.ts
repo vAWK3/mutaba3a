@@ -28,7 +28,7 @@ import { rulesFor } from '../issuing/rules.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { ISSUING_CORE_VERSION } from '../issuing/version.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
-import { isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
+import { canIssueOn, isMalafatFirm, notOwner, ownsProfile, profileOwnerOf, profileTypeOf } from '../personal-profile.js';
 import type { AllocationOutcome, CreditPaidPart, CustomerRecord, IssueDocumentInput, IssuedDocumentRecord, IssuerDetailsInput, IssuerDetailsRecord, IssuingSetupRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import {
   CancelPaymentRequestSchema,
@@ -327,22 +327,27 @@ export interface IssuingExternalInvoices {
 
 /**
  * The selected profile, if issuing is on for it (`invoicingOn`: MUT-736's INVOICING_FOR_ALL, else the owner's grant);
- * 404 otherwise. Co-owners and accountants see what the owner's profile allows. `write` also needs the profile's owner. MUT-660: shared with the routes that set documents preferences.
+ * 404 otherwise. Co-owners and accountants see what the owner's profile allows. `issue` also needs the owner or a bookkeeper (MUT-1260, `canIssueOn`); `settings` needs the profile's owner. MUT-660: shared with the routes that set documents preferences.
  */
-export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, write: boolean): Promise<Organization> {
+export type IssuingAccess = 'read' | 'issue' | 'settings';
+
+export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, access: IssuingAccess): Promise<Organization> {
   const { organization, user, membershipRole, writerOfRecord, via } = sessionAuth(c);
   const owner = profileOwnerOf(organization);
   const off = () => new ApiError('NOT_FOUND', 'Not found');
   if (via || writerOfRecord === 'MALAFAT' || isMalafatFirm(organization) || !owner || profileTypeOf(organization) === 'PERSONAL') throw off();
   if (!(await invoicingOn(store, organization, c.get('invoicingForAll')))) throw off();
-  if (write && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+  if (access === 'settings' && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+  if (access === 'issue' && !canIssueOn(organization, user.id, membershipRole)) throw notOwner();
   return organization;
 }
 
 export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
-  const issuingProfile = (c: Context<AppEnv>, write: boolean) => issuingProfileOf(store, c, write);
+  const issuingProfile = (c: Context<AppEnv>, access: IssuingAccess) => issuingProfileOf(store, c, access);
+  /** The Tax Authority connection and the issued-elsewhere inbox keep their owner-only writes (MUT-1260 leaves them). */
+  const ownerWritable = (c: Context<AppEnv>, write: boolean) => issuingProfile(c, write ? 'settings' : 'read');
   /** MUT-736 (ADR-282): whether the payer's plan includes the Tax Authority connection (Starter doesn't). */
   const taxPlanOf = (organization: Organization, now: Date) => taxAuthorityPlanOf(store, organization, now);
 
@@ -629,7 +634,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The details', IssuerDetailsSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const issuer = await store.issuing.getIssuer(organization.id);
       if (!issuer) throw new ApiError('NOT_FOUND', 'No business details yet', { reason: 'ISSUER_DETAILS_REQUIRED' });
       return c.json(serializeIssuer(issuer), 200);
@@ -650,7 +655,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Saved', IssuerDetailsSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'settings');
       const body = c.req.valid('json');
       const expectedVersion = ifMatch(c);
       // MUT-646: the defaults have their own step (PUT /v1/issuer/defaults); saving the details keeps them.
@@ -686,7 +691,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Saved', IssuerDetailsSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'settings');
       const body = c.req.valid('json');
       const expectedVersion = ifMatch(c);
       if (expectedVersion === null) throw new ApiError('VALIDATION_FAILED', 'Send the details’ version in If-Match', { field: 'If-Match' });
@@ -728,7 +733,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 204: { description: 'Saved' }, 413: logoError('PAYLOAD_TOO_LARGE'), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'settings');
       const bytes = new Uint8Array(await c.req.arrayBuffer());
       if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw new ApiError('PAYLOAD_TOO_LARGE', `A logo is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
       const contentType = logoTypeOf(bytes);
@@ -750,7 +755,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: { description: 'The image', content: { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } } }, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const setup = await store.issuing.getSetup(organization.id);
       const logo = setup?.logoId ? await store.issuing.getLogo(organization.id, setup.logoId) : null;
       if (!logo) throw new ApiError('NOT_FOUND', 'No logo');
@@ -770,7 +775,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 204: { description: 'Removed' }, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'settings');
       await store.issuing.clearLogo(organization.id, c.get('now')());
       await audit(c, 'issuer_logo.removed', 'issuer_details', organization.id);
       return c.body(null, 204);
@@ -791,7 +796,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Answered', IssuingSetupSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'settings');
       const { alreadyIssuing, starts } = c.req.valid('json');
       const entries = (Object.entries(starts ?? {}) as [IssuedDocType, number | undefined][]).filter((e): e is [IssuedDocType, number] => e[1] !== undefined);
       if (alreadyIssuing && entries.length === 0) throw new ApiError('VALIDATION_FAILED', 'Say where the numbering continues for at least one document type', { field: 'starts', reason: 'STARTS_REQUIRED' });
@@ -847,7 +852,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The styles', IssuingStylesSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      await issuingProfile(c, false);
+      await issuingProfile(c, 'read');
       return c.json({ styles: DOCUMENT_STYLES.map((key) => ({ key })) }, 200);
     },
   );
@@ -864,7 +869,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The setup', IssuingSetupSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       return c.json(await setupOf(organization, c.get('invoicingJurisdictions')), 200);
     },
   );
@@ -883,7 +888,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The rules', IssuingRulesSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const asked = c.req.valid('query').country;
       const country = asked ?? (await store.issuing.getIssuer(organization.id))?.country ?? DEFAULT_COUNTRY;
       c.header('cache-control', 'private, max-age=300');
@@ -902,7 +907,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The setup', IssuingSetupSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'settings');
       await store.issuing.markSetup(organization.id, 'introSeenAt', c.get('now')());
       return c.json(await setupOf(organization, c.get('invoicingJurisdictions')), 200);
     },
@@ -919,7 +924,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The counters', IssuingSettingsSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const counters = await store.issuing.counters(organization.id);
       const byType = new Map(counters.map((k) => [k.docType, k]));
       return c.json(
@@ -947,7 +952,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Set', IssuingCounterSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'settings');
       const { docType } = c.req.valid('param');
       const { start } = c.req.valid('json');
       const result = await store.issuing.setStartingNumber(organization.id, docType, start);
@@ -970,7 +975,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The totals', IssuedDocumentPreviewSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const issuer = await mustIssuer(organization.id);
       assertLive(c.get('invoicingJurisdictions'), issuer.country);
       const body = c.req.valid('json');
@@ -1001,7 +1006,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 201: json('Issued', IssuedDocumentSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'issue');
       const { document } = await issueOne(c, organization, c.req.valid('json'), c.req.valid('header')['idempotency-key']);
       return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 201);
     },
@@ -1019,7 +1024,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('A page', IssuedDocumentPageSchema), ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const q = c.req.valid('query');
       const filter = { ...(q.docType ? { docType: q.docType } : {}), ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}) };
       const page = await store.issuing.list(organization.id, filter, { limit: q.limit, cursor: q.cursor ? decodeCursor(q.cursor) : null });
@@ -1054,7 +1059,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The document', IssuedDocumentSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const document = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
       if (!document) throw new ApiError('NOT_FOUND', 'No such document');
       return c.json(serializeIssuedDocument(document, await factsOf(organization.id, document)), 200);
@@ -1068,14 +1073,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       tags: ['Issuing'],
       summary: 'Cancel a payment request (MUT-662)',
       description:
-        'D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST. Owner only. The same Idempotency-Key returns the same cancellation.',
+        'D18: a payment request is cancelled by a record of its own (CX series); the document and its Owed never change, and the Owed goes back to documents due. Refused with 409 PAYMENT_REQUEST_HAS_DOCUMENTS while an invoice-receipt or receipt refers to it (cancel that with a credit note first), 409 ALREADY_CANCELLED, 422 NOT_A_PAYMENT_REQUEST. Owner or bookkeeper. The same Idempotency-Key returns the same cancellation.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), idempotent(store, 'issued_document.cancel')] as const,
       request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: jsonBody(CancelPaymentRequestSchema) },
       responses: { 200: json('Cancelled', IssuedDocumentSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, true);
+      const organization = await issuingProfile(c, 'issue');
       const { user } = sessionAuth(c);
       const { documentId } = c.req.valid('param');
       const reason = c.req.valid('json').reason?.trim() || null;
@@ -1205,7 +1210,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         responses: { 200: pdfResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
       }),
       async (c) => {
-        const organization = await issuingProfile(c, false);
+        const organization = await issuingProfile(c, 'read');
         const issuer = await mustIssuer(organization.id);
         const body = c.req.valid('json');
         const original = await creditedInvoice(organization.id, body);
@@ -1269,7 +1274,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         responses: { 200: pdfResponse, ...notFoundResponse, ...validationResponse, ...signingResponse, ...errorResponses },
       }),
       async (c) => {
-        const organization = await issuingProfile(c, false);
+        const organization = await issuingProfile(c, 'read');
         const doc = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
         if (!doc) throw new ApiError('NOT_FOUND', 'No such document');
         signer();
@@ -1293,7 +1298,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         responses: { 200: pdfResponse, ...notFoundResponse, ...validationResponse, ...signingResponse, ...errorResponses },
       }),
       async (c) => {
-        const organization = await issuingProfile(c, true);
+        const organization = await issuingProfile(c, 'issue');
         const { user } = sessionAuth(c);
         const { documentId } = c.req.valid('param');
         const doc = await store.issuing.getById(organization.id, documentId);
@@ -1309,9 +1314,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   }
 
   if (issuedPdf) registerPdfRoutes(issuedPdf.render);
-  registerExternalInvoiceRoutes(app, { store, storage: external.storage, ocr: external.ocr, urlTtlSeconds: external.urlTtlSeconds, scanning: external.scanning !== false, invoiceInbox: external.issuedElsewhereLinks ?? false, issuingProfile, audit });
+  registerExternalInvoiceRoutes(app, { store, storage: external.storage, ocr: external.ocr, urlTtlSeconds: external.urlTtlSeconds, scanning: external.scanning !== false, invoiceInbox: external.issuedElsewhereLinks ?? false, issuingProfile: ownerWritable, audit });
 
-  registerTaxAuthorityRoutes(app, { store, taxAuthority: tax.deps, issuingProfile, audit, portalOrigin: tax.portalOrigin, servesPortal: tax.servesPortal ?? false, planOf: taxPlanOf, canUpgrade: tax.canUpgrade ?? false, vatNumberOf: async (id) => {
+  registerTaxAuthorityRoutes(app, { store, taxAuthority: tax.deps, issuingProfile: ownerWritable, audit, portalOrigin: tax.portalOrigin, servesPortal: tax.servesPortal ?? false, planOf: taxPlanOf, canUpgrade: tax.canUpgrade ?? false, vatNumberOf: async (id) => {
     const issuer = await store.issuing.getIssuer(id);
     // TD-350: the Tax Authority takes a number; a non-numeric tax ID (a second pack, MUT-743) must not reach this.
     return issuer ? Number(issuer.vatId) : null;
@@ -1346,7 +1351,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       const { from, to, lang } = c.req.valid('query');
       const now = c.get('now')();
       assertUniformRange(organization, now, from, to);
@@ -1377,7 +1382,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Gaps per type', IssuingGapsSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, false);
+      const organization = await issuingProfile(c, 'read');
       return c.json({ types: await store.issuing.gaps(organization.id) }, 200);
     },
   );

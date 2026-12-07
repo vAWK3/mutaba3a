@@ -9061,3 +9061,6 @@ Basel, 2026-12-07 (MUT-1351 shape; Q1–Q4 answered in session mini-crm-d1, MUT-
 9. **No card with a trial** (Basel Q2, narrows ADR-295): the portal ends the set-up at the code when a trial is given; the server's activation Checkout is unchanged. The trial is on by default at the cap (Q3) and starts at set-up (Q4); both are portal behaviour (MUT-1353).
 
 **Consequences:** `givenBy.name` is the accountant's display name (the plan's office-name fallback needs a profile choice that doesn't exist; revisit if accountants ask). API 1.324.0-mut1352.
+
+## ADR-470: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260)
+Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).

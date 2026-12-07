@@ -3,6 +3,12 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-07 — A bookkeeper issues documents and cancels a payment request (MUT-1260, epic MUT-566), server and portal
+**Why:** Basel 2026-12-04: bookkeepers issue invoices and credit notes, so they cancel payment requests too; submitters can't. `FIRM_ROLE_MATRIX` already said owners and bookkeepers issue, but every issuing write went through the owner-only gate.
+- **Server:** `issuingProfileOf(store, c, access)` takes `'read' | 'issue' | 'settings'` (`IssuingAccess`). `'issue'` = `canIssueOn` (new, `personal-profile.ts`: owner or BOOKKEEPER member) for POST /v1/issued-documents, its cancel and original-PDF routes, and documents-due issue, settle-and-issue and not-for-invoice. `'settings'` keeps `ownsProfile` (issuer, defaults, logo, numbering, starting numbers, intro-seen: 403 NOT_OWNER). A submitter still gets 403 (scope, then the explicit role check). OpenAPI cancel description: "Owner or bookkeeper". `payments/document-guard.ts` comment: "a credit note".
+- **Portal:** `src/hosted/data/issuingAccess.ts` (`canIssueOn`, `useCanIssue`: owned or `profile.role === 'BOOKKEEPER'`) replaces `owned === true` in IssuedDocuments (list and document) and DocumentsDuePage. Settings screens keep `owned`. Not changed: the issue-after-save and issue-with-payment offers still need the person's own `invoicing` feature.
+- **Tests:** routes-issuing (bookkeeper issues, prints the original, cancels; submitter 403 on both; bookkeeper 403 NOT_OWNER on PUT /v1/issuer and numbering), `issuingAccess.test.ts`. Release-QA: `portal.firm-roles.bookkeeper-issues-and-cancels`, `.submitter-no-issuing`.
+
 ## 2026-12-07 — Exports in accounting language: one export terms map (MUT-1206, epic MUT-1201, ADR-426 amendment), server and portal
 **Why:** official output names money in accounting words from one map; in-app text keeps the ordinary words.
 - **Map:** `server/src/export-terms/terms.ts` (`EXPORT_TERMS`, `STATEMENT_MOVEMENT_TERM`), pinned by `export-terms/__tests__/terms.test.ts`.

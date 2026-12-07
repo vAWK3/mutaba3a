@@ -5973,3 +5973,8 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Operator (MUT-1354) | `src/hosted/pages/operator/__tests__/OperatorAccountPage.test.tsx` | the switch's words |
 | Release-QA (portal) | `qa/specs/portal/accountant-desk.spec.ts` | `trial-give`, `trial-change` |
 
+
+## MUT-1260 — a bookkeeper issues and cancels (2026-12-07)
+- `server/src/__tests__/routes-issuing.test.ts`: a BOOKKEEPER member issues, prints the original and cancels a payment request (CX-0001); a SUBMITTER gets 403 on issue and cancel; a bookkeeper gets 403 NOT_OWNER on PUT /v1/issuer and /v1/issuing/numbering; the MUT-662 accountant 403 stays.
+- `src/hosted/data/__tests__/issuingAccess.test.ts`: `canIssueOn` for owner, bookkeeper, submitter, no role.
+- QA: `portal.firm-roles.bookkeeper-issues-and-cancels`, `.submitter-no-issuing`.

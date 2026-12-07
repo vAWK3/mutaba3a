@@ -47,6 +47,15 @@ export function ownsProfile(organization: Pick<Organization, 'ownerUserId' | 'pe
 }
 
 /**
+ * MUT-1260: whether `userId` may issue documents (and cancel a payment request) on the profile: its owners and a
+ * BOOKKEEPER member. FIRM_ROLE_MATRIX's `issuing` row says owners and bookkeepers issue
+ * (Basel, 2026-11-29) and a submitter never does. Profile settings stay behind `ownsProfile`.
+ */
+export function canIssueOn(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>, userId: string, role: MembershipRole | null): boolean {
+  return ownsProfile(organization, userId, role) || role === 'BOOKKEEPER';
+}
+
+/**
  * MUT-721 (ADR-367 d6): whether an organization may be connected to Malafat. The one place that reads it, so MUT-963
  * (business and firm unified) changes this alone: today only an organization with no profile type, a firm.
  */

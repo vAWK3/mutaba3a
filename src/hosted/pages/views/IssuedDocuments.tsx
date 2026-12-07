@@ -18,7 +18,8 @@ import { useIssuer } from '../../data/issuingQueries';
 import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, formatInstant } from '../../format/dates';
-import { profileKey, useWritableFor } from '../../session/me';
+import { useCanIssue } from '../../data/issuingAccess';
+import { profileKey } from '../../session/me';
 import { useAttemptKey } from '../../data/attemptKey';
 import { parseAmountToMinor } from '../../../lib/utils';
 import { minorDigitsToDecimal } from '../../lib/receiptSuggestion';
@@ -70,7 +71,7 @@ export function IssuedDocumentsPage({ profile, customerId }: { profile: HostedPr
   const documents = useIssuedDocuments(profile.id, filter, !!setup.data);
   const due = useDocumentsDue(profile.id, 'to-issue', 0, !!customerId && !!setup.data);
   const dueHere = customerId ? (due.data?.groups.find((g) => g.customerId === customerId)?.items.length ?? 0) : 0;
-  const writable = useWritableFor(profile) && profile.owned === true;
+  const writable = useCanIssue(profile);
   // MUT-1296 (Q5): the history stays (open, PDF, cancel, credit note); New document and its guide go while the profile
   // issues its invoices in another system.
   const elsewhere = issuesElsewhere(profile);
@@ -207,7 +208,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued }: { profil
     queryFn: () => api.receivable(profile.id, receivableId!),
     enabled: !!receivableId,
   });
-  const writable = useWritableFor(profile) && profile.owned === true;
+  const writable = useCanIssue(profile);
   const [drawer, setDrawer] = useState<IssueStart | null>(null);
   const [busy, setBusy] = useState(false);
   const attempt = useAttemptKey();

@@ -2910,3 +2910,6 @@ Server, `receipts/extract/shops/index.ts`: per-shop order-email rules (Amazon, e
 **Purpose**: the plans and their prices on the landing (`src/pages/landing/components/PricingSection.tsx`, data from `usePlans()`), and the helpers the portal's /signup picker shares: `fetchPlans` (GET /v1/plans, CORS-simple, null on any doubt), `yearlySaving` / `launchSaving` (against monthly × 12, rounded down), `firstCurrency` (₪ only in Asia/Jerusalem), `formatPlanPrice` (no .00), `RECOMMENDED_PLAN` (Solo). Never adds VAT (ADR-467). Imports neither portal nor server code.
 Tests: `src/lib/pricing/__tests__/plans.test.ts`, `src/pages/landing/__tests__/PricingSection.test.tsx`; QA `web.landing.pricing*`.
 
+
+### useCanIssue / canIssueOn (MUT-1260)
+`src/hosted/data/issuingAccess.ts`: whether the member issues documents and cancels a payment request on a profile (owned, or role BOOKKEEPER) and the plan is writable. Used by IssuedDocuments and DocumentsDuePage; settings screens keep `profile.owned`. Server twin: `canIssueOn` in `personal-profile.ts` and `issuingProfileOf(…, 'read'|'issue'|'settings')`. Test: `data/__tests__/issuingAccess.test.ts`.
