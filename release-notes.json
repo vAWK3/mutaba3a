@@ -1,5 +1,5 @@
 {
-  "0.12.0": {
+  "0.12.1": {
     "en": [
       "Receipts: filter by invoice date or upload date, sort by invoice date, and see them as a list or a grid.",
       "Select receipts, or all that match a filter, and download them as one zip.",
