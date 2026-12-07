@@ -18,18 +18,18 @@ features:
     tier: secondary
     tickets: [MUT-561, MUT-577]
     paths:
-      - src/hosted/pages/you/YouProfiles.tsx
+      - src/hosted/shell/ProfileSheet.tsx
       - src/hosted/components/ProfileEditForm.tsx
     steps:
-      - Open You › Profiles as the owner of Studio
+      - Open the profile chip's sheet as the owner of Studio
       - Go back to Profiles, open Manage profiles and edit Studio
-      - Open You › Profiles on a firm profile you're only a member of
-      - Open You › Profiles as an owner without the accountant_access feature (MUT-577)
-      - Open You › Profiles on a server with accountant access off
+      - Open the profile chip's sheet on a firm profile you're only a member of
+      - Open the profile chip's sheet as an owner without the accountant_access feature (MUT-577)
+      - Open the profile chip's sheet on a server with accountant access off
     expect:
       - The owner sees "Share with your accountant" under the profiles, with Studio's name, and it opens /p/<id>/you/sharing
       - Studio's edit pane has a Sharing row that opens the same page and closes the drawer
-      - A member of a firm profile sees no such row, and the page's URL sends them back to You › Profiles
+      - A member of a firm profile sees no such row, and the page's URL sends them back to the profile chip's sheet
       - Without the person's accountant_access feature (MUT-577) there is no row and the page's URL sends them back
       - With accountant access off there is no row and the page's URL sends the owner back too
   - id: accountants-list

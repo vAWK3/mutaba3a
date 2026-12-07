@@ -137,7 +137,7 @@ test('Employees is hidden where payroll is off', { tag: '@portal.payroll.owner-a
   const api = new PayrollApi({ features: [] });
   await api.open(page, EMPLOYEES);
   await expect(page.getByRole('heading', { level: 1, name: 'Employees' })).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`/p/${BUSINESS}/you`));
+  await expect(page).toHaveURL(new RegExp(`/p/${BUSINESS}$`));
 });
 
 /** The accountant's payroll month: the previous month until the 15th (Israel's calendar), then the current one. */

@@ -247,8 +247,20 @@
         "newProfile": "+ ملف جديد",
         "manage": "إدارة الملفات"
       },
-      "island": "أنت · {name}",
-      "language": "اللغة"
+      "language": "اللغة",
+      "chip": {
+        "label": "الملف: {name}",
+        "sheet": "الملفات",
+        "allProfiles": "كل الملفات",
+        "thisProfile": "هذا الملف",
+        "mark": {
+          "yours": "لك",
+          "coOwned": "مشترك",
+          "personal": "شخصي",
+          "member": "عضو"
+        }
+      },
+      "attention": "رد جديد"
     },
     "destinations": {
       "home": "الرئيسية",
@@ -273,9 +285,9 @@
     "you": {
       "title": "أنت",
       "parts": {
-        "profiles": "الملفات",
         "account": "الحساب",
         "app": "التطبيق",
+        "help": "مساعدة",
         "getStarted": "ابدأ",
         "notifications": "الإشعارات"
       },
@@ -283,6 +295,9 @@
       "groups": {
         "preferences": "التفضيلات",
         "more": "المزيد"
+      },
+      "help": {
+        "guides": "الأدلة"
       }
     },
     "states": {

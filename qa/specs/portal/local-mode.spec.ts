@@ -359,8 +359,8 @@ test('When a signed-in session ends, the portal offers Sign in or Continue on th
 
   await step('Continue on this device: this device\'s own app, with none of the account\'s figures', async () => {
     await page.getByRole('button', { name: 'Continue on this device' }).click();
-    // The island names this device's own profile now (MUT-426)
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', /^You · /);
+    // The island is the person's (MUT-1389); this device's own profile is the chip's
+    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
     await expect(page.getByText('PAY-0001')).toHaveCount(0);
     await expect(page.getByText('Nour Studio')).toHaveCount(0);
   });

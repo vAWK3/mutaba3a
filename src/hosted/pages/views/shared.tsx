@@ -50,14 +50,14 @@ interface PageHeaderProps {
   children?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
   /** A page one level in links back to where it sits (MUT-424 E5: Receivables → Owed; a client → All clients). */
-  back?: { to: string; label: string };
+  back?: { to: string; label: string; search?: Record<string, unknown> };
 }
 
 export function PageHeader({ title, children, headingRef, back }: PageHeaderProps) {
   return (
     <header className="hp-page-header">
       {back && (
-        <Link to={back.to} className="hp-back">
+        <Link to={back.to} {...(back.search ? { search: back.search } : {})} className="hp-back">
           {back.label}
         </Link>
       )}
