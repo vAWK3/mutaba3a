@@ -51,6 +51,322 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     }
   },
   {
+    "id": "add-a-co-owner",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "title": {
+      "ar": "إضافة شريك مالك",
+      "en": "Add a co-owner"
+    },
+    "lead": {
+      "ar": "يرى شريكك الملف ويديره معك.",
+      "en": "A partner sees the profile and manages it with you."
+    },
+    "hero": "guide-coowner-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح ملفك من «أنت» ثم «الملفات» وابحث عن «المالكون».",
+          "en": "Open your profile from You, then Profiles, and find Owners."
+        },
+        "scene": "guide-coowner-1"
+      },
+      {
+        "text": {
+          "ar": "اضغط «دعوة شريك»، واكتب البريد الإلكتروني لشريكك، ثم اضغط «إرسال الدعوة».",
+          "en": "Press Invite a partner, type the Partner's email and press Send invitation."
+        },
+        "scene": "guide-coowner-2"
+      },
+      {
+        "text": {
+          "ar": "يفتح الشريك الدعوة من بريده ويضغط «قبول»، أو «إنشاء الحساب والانضمام» إن لم يكن لديه حساب.",
+          "en": "They open the invitation from their email and press Accept, or Create account and join if they have no account."
+        },
+        "scene": "guide-coowner-3"
+      }
+    ],
+    "note": {
+      "ar": "وحده المالك الرئيسي يدعو ويزيل وينقل الملكية.",
+      "en": "Only the main owner can invite, remove or hand over."
+    },
+    "ifStuck": {
+      "ar": "تنتهي الدعوة في التاريخ المعروض. اضغط «دعوة مجددًا» لإرسال دعوة جديدة.",
+      "en": "An invitation ends on the date shown. Press Invite again to send a new one."
+    }
+  },
+  {
+    "id": "books-check-after-upload",
+    "surfaces": [
+      "portal",
+      "phone",
+      "web"
+    ],
+    "title": {
+      "ar": "افحص دفاترك بعد رفع دفعة",
+      "en": "Check your books after a batch upload"
+    },
+    "lead": {
+      "ar": "بعد رفع دفعة من الإيصالات، يجد «فحص الدفاتر» النسخ المكررة والإيصالات التي تخص مصاريف مسجّلة، وتصحّحها من قائمة واحدة.",
+      "en": "After a batch of receipts, Books check finds copies and receipts for expenses you already recorded, and you fix them from one list."
+    },
+    "hero": "guide-bookscheck-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "ارفع دفعة من الإيصالات. حين تنتهي قراءتها يظهر شريط في «الإيصالات» فاضغط «اعرض».",
+          "en": "Upload a batch of receipts. When they have been read, a bar appears on Receipts: press View."
+        },
+        "scene": "guide-bookscheck-1"
+      },
+      {
+        "text": {
+          "ar": "اضغط «صحّح التامة» لتصحيح كل المطابقات التامة معًا.",
+          "en": "Press Fix exact to apply every exact match at once."
+        },
+        "scene": "guide-bookscheck-2"
+      },
+      {
+        "text": {
+          "ar": "في كل صف من «تحتاج إليك» اختر الإجراء المعروض، أو اضغط «تجاهل».",
+          "en": "On each row under Need you, choose the action shown, or press Dismiss."
+        },
+        "scene": "guide-bookscheck-3"
+      },
+      {
+        "text": {
+          "ar": "لم يعجبك ما تغيّر؟ اضغط «تراجع» في الإشعار.",
+          "en": "Not what you wanted? Press Undo in the notice."
+        },
+        "scene": "guide-bookscheck-4"
+      }
+    ],
+    "note": {
+      "ar": "ما تجاهلته تجده في «المتجاهَلة» أسفل القائمة، ومنها «استعِد».",
+      "en": "What you dismissed is under Dismissed at the bottom, with Restore."
+    },
+    "ifStuck": {
+      "ar": "إن لم يظهر الشريط فاضغط «افحص الآن» في «فحص الدفاتر». وفي برنامج «البداية» ترى الأعداد فقط.",
+      "en": "If the bar does not appear, press Check now in Books check. On the free plan you see counts only."
+    }
+  },
+  {
+    "id": "connect-claude",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "title": {
+      "ar": "ربط Claude",
+      "en": "Connect your Claude"
+    },
+    "lead": {
+      "ar": "يستطيع Claude الخاص بك قراءة سجلاتك، وإضافة المصروفات عندما توافق عليها في المحادثة.",
+      "en": "Your own Claude can read your records and, when you approve it in the chat, add expenses."
+    },
+    "availability": "on-request",
+    "hero": "guide-claude-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح «ربط Claude» تحت «أنت» وانسخ عنوان MCP.",
+          "en": "Open Connect Claude under You and copy the MCP address."
+        },
+        "scene": "guide-claude-1"
+      },
+      {
+        "text": {
+          "ar": "في Claude.ai: الإعدادات › الموصلات › إضافة موصل مخصص، ثم الصق العنوان.",
+          "en": "In Claude.ai: Settings › Connectors › Add custom connector, then paste the address."
+        },
+        "scene": "guide-claude-2"
+      },
+      {
+        "text": {
+          "ar": "في صفحة «متابعة» اضغط «السماح».",
+          "en": "On the MTB3A page, press Allow."
+        },
+        "scene": "guide-claude-3"
+      },
+      {
+        "text": {
+          "ar": "اطلب من Claude تسجيل إيصال.",
+          "en": "Ask Claude to log a receipt."
+        },
+        "scene": "guide-claude-4"
+      }
+    ],
+    "note": {
+      "ar": "يسألك Claude أين يُدرج كل إيصال، وتوافق في المحادثة.",
+      "en": "Claude asks where to file each one, and you approve it in the chat."
+    },
+    "ifStuck": {
+      "ar": "يمكنك فصله في أي وقت من «ربط Claude» بزر «فصل». وإن ظهرت عبارة «ربط Claude غير مفعّل لحسابك» فاطلب ذلك من دعم متابعة.",
+      "en": "You can disconnect it at any time from Connect Claude with Disconnect. If it says Connecting Claude isn't turned on for your account, ask MTB3A support."
+    }
+  },
+  {
+    "id": "convert-between-currencies",
+    "surfaces": [
+      "phone",
+      "portal",
+      "web"
+    ],
+    "title": {
+      "ar": "التحويل بين العملات",
+      "en": "Convert between currencies"
+    },
+    "lead": {
+      "ar": "سجّل ما حوّلته من عملة إلى أخرى فتعرض «متابعة» السعر الذي حصلت عليه.",
+      "en": "Log money you exchanged from one currency to another and MTB3A shows the rate you got."
+    },
+    "hero": "guide-convert-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "في شاشة التسجيل اضغط السهم بجوار «مصروف» و«دخل» ثم اختر «تحويل».",
+          "en": "On Capture, press the arrow next to Expense and Income, then choose Convert."
+        },
+        "scene": "guide-convert-1"
+      },
+      {
+        "text": {
+          "ar": "اضغط «من» واكتب المبلغ الذي حوّلته، واختر عملته.",
+          "en": "Select From, type the amount you exchanged and pick its currency."
+        },
+        "scene": "guide-convert-2"
+      },
+      {
+        "text": {
+          "ar": "اضغط «إلى» واكتب المبلغ الذي استلمته، واختر عملته.",
+          "en": "Select To, type the amount you received and pick its currency."
+        },
+        "scene": "guide-convert-3"
+      },
+      {
+        "text": {
+          "ar": "اضغط «حفظ».",
+          "en": "Press Save."
+        },
+        "scene": "guide-convert-4"
+      }
+    ],
+    "note": {
+      "ar": "على الويب: «المستلَم» ثم «صرف العملات» ثم «تسجيل عملية صرف».",
+      "en": "On the web: Received, then Currency exchange, then Log exchange."
+    },
+    "ifStuck": {
+      "ar": "إن ظهرت «اختر عملتين مختلفتين» فغيّر إحدى العملتين. لتعديل عملية صرف سابقة افتحها من القائمة.",
+      "en": "If it says Pick two different currencies, change one of them. To fix an earlier exchange, open it from the list."
+    }
+  },
+  {
+    "id": "create-your-account-on-the-phone",
+    "surfaces": [
+      "web"
+    ],
+    "title": {
+      "ar": "إنشاء حساب من الهاتف",
+      "en": "Create your account on the phone"
+    },
+    "lead": {
+      "ar": "أنشئ حسابك من التطبيق نفسه وابدأ بما تريد أن تتابعه.",
+      "en": "Create your account in the app and start with what you want to track."
+    },
+    "hero": "guide-signup-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح التطبيق واضغط «أنشئ حسابًا».",
+          "en": "Open the app and press Create an account."
+        },
+        "scene": "guide-signup-1"
+      },
+      {
+        "text": {
+          "ar": "عند «ماذا ستتابع؟» اختر «لعمل تجاري» أو «لمصروفاتي الشخصية».",
+          "en": "At What will you track?, choose For a business or For my own expenses."
+        },
+        "scene": "guide-signup-2"
+      },
+      {
+        "text": {
+          "ar": "للعمل التجاري أدخل الاسم والعملة.",
+          "en": "For a business, enter the name and the currency."
+        },
+        "scene": "guide-signup-3"
+      },
+      {
+        "text": {
+          "ar": "أضف البلد والعنوان.",
+          "en": "Add the country and the address."
+        },
+        "scene": "guide-signup-4"
+      }
+    ],
+    "note": {
+      "ar": "تتابع مصروفاتك الشخصية؟ اقرأ الشاشات الثلاث ثم اضغط «صوّر إيصالًا».",
+      "en": "Tracking your own expenses? Read the three screens, then press Scan a receipt."
+    }
+  },
+  {
+    "id": "invoices-issued-elsewhere",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "title": {
+      "ar": "فواتير أصدرتها في نظام آخر",
+      "en": "Invoices issued in another system"
+    },
+    "lead": {
+      "ar": "أضف فواتيرك من نظام آخر كدخل بعد أن تعتمد كل واحدة.",
+      "en": "Add invoices from another system as income once you approve each one."
+    },
+    "availability": "on-request",
+    "hero": "guide-elsewhere-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح «الدخل» واختر «الفواتير».",
+          "en": "Open Income and select Invoices."
+        },
+        "scene": "guide-elsewhere-1"
+      },
+      {
+        "text": {
+          "ar": "أفلِت ملفات الفواتير، أو اضغط «اختر ملفات».",
+          "en": "Drop your invoice files, or press Choose files."
+        },
+        "scene": "guide-elsewhere-2"
+      },
+      {
+        "text": {
+          "ar": "تحت «للمراجعة» افتح كل صف وراجع ما قُرئ.",
+          "en": "Under To review, open each row and check what was read."
+        },
+        "scene": "guide-elsewhere-3"
+      },
+      {
+        "text": {
+          "ar": "اضغط «اعتمِد والتالي».",
+          "en": "Press Approve and next."
+        },
+        "scene": "guide-elsewhere-4"
+      }
+    ],
+    "note": {
+      "ar": "تُصدر كل فواتيرك خارج «متابعة»؟ تحت «أنت» افتح «الفوترة» وفعّل «نُصدر الفواتير في نظام آخر».",
+      "en": "Issue all your invoices elsewhere? Under You, open Invoicing and turn on We issue invoices in another system."
+    },
+    "ifStuck": {
+      "ar": "الصف الذي يطابق قيدًا في «المستحق» أو «المستلَم» يعرض «إرفاق والتالي». والفاتورة الموجودة مسبقًا عليها «مكرّرة».",
+      "en": "A row that matches an Owed or Received entry offers Attach and next. An invoice already here is marked Duplicate."
+    }
+  },
+  {
     "id": "issue-first-invoice",
     "surfaces": [
       "portal",
@@ -104,6 +420,367 @@ export const PUBLISHED_GUIDES: readonly SupportGuide[] = [
     "ifStuck": {
       "ar": "إن طُلب رقم تخصيص فراجع «الربط بسلطة الضرائب». وإن تعذّر الإصدار فأكمِل إعداد الفوترة.",
       "en": "If it asks for an allocation number, see Connect to the Tax Authority. If issuing is blocked, finish the invoicing setup."
+    }
+  },
+  {
+    "id": "owed-and-payments",
+    "surfaces": [
+      "portal",
+      "phone",
+      "web"
+    ],
+    "title": {
+      "ar": "المستحق والدفعات",
+      "en": "Owed and payments"
+    },
+    "lead": {
+      "ar": "المستحق دخل سجّلته ولم يُدفع لك كاملًا. سجّل كل دفعة عليه حين تصل.",
+      "en": "Owed is income you recorded and have not been paid in full. Record each payment on it when it arrives."
+    },
+    "hero": "guide-owed-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح قيد العميل في «المستحق».",
+          "en": "Open the client's entry in Owed."
+        },
+        "scene": "guide-owed-1"
+      },
+      {
+        "text": {
+          "ar": "اضغط «تسجيل دفعة».",
+          "en": "Press Record payment."
+        },
+        "scene": "guide-owed-2"
+      },
+      {
+        "text": {
+          "ar": "راجع المبلغ والتاريخ واختر طريقة الدفع. اكتب مبلغًا أقل لتسجّل دفعة جزئية.",
+          "en": "Check the amount and the date, and choose the method. Type less to record a part payment."
+        },
+        "scene": "guide-owed-3"
+      },
+      {
+        "text": {
+          "ar": "اضغط «تسجيل دفعة». يصبح القيد «مسدَّد» أو «مدفوع جزئياً».",
+          "en": "Press Record payment. The entry shows Settled or Partly paid."
+        },
+        "scene": "guide-owed-4"
+      }
+    ],
+    "note": {
+      "ar": "لتسديد عدة قيود بتحويل واحد افتح العميل واضغط «تسجيل دفعة».",
+      "en": "To cover several entries with one transfer, open the client and press Record payment."
+    },
+    "ifStuck": {
+      "ar": "إن سجّلت دفعة بالخطأ فافتحها واضغط «عكس الدفعة» واكتب السبب. الدفعة التي صدر لها إيصال لا تُعكس: أصدِر إشعارًا دائنًا أولًا.",
+      "en": "If you recorded a payment by mistake, open it, press Reverse payment and write the reason. A payment with a receipt can't be reversed: issue a credit note first."
+    }
+  },
+  {
+    "id": "receipts-by-email",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "title": {
+      "ar": "الإيصالات بالبريد",
+      "en": "Receipts by email"
+    },
+    "lead": {
+      "ar": "أعِد توجيه إيصالاتك من بريدك إلى «متابعة» فتصل إلى «للمراجعة».",
+      "en": "Forward your receipts from your email to MTB3A and they land in To review."
+    },
+    "availability": "on-request",
+    "hero": "guide-emailin-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "في صفحة «الإيصالات» افتح «الإيصالات بالبريد» وانسخ «عنوان الإيصالات».",
+          "en": "On the Receipts page, open Receipts by email and copy the Receipts address."
+        },
+        "scene": "guide-emailin-1"
+      },
+      {
+        "text": {
+          "ar": "أعِد توجيه إيصال من عنوان موثَّق إلى عنوان الإيصالات. وإن طلب Gmail تأكيد إعادة التوجيه فاضغط «أكِّد في Gmail».",
+          "en": "Forward a receipt from a verified address to the Receipts address. If Gmail asks to confirm forwarding, press Confirm in Gmail."
+        },
+        "scene": "guide-emailin-2"
+      },
+      {
+        "text": {
+          "ar": "افتح «للمراجعة»، وراجع الإيصال الذي وصل وأدرِجه.",
+          "en": "Open To review, check the receipt that arrived and file it."
+        },
+        "scene": "guide-emailin-3"
+      }
+    ],
+    "note": {
+      "ar": "ترسل من عنوان آخر؟ اضغط «أضف عنوانًا» ثم افتح الرابط الذي نرسله إليه.",
+      "en": "Sending from another address? Press Add address, then open the link we send to it."
+    },
+    "ifStuck": {
+      "ar": "إن ظهرت «بانتظار التأكيد» فوثّق العنوان أولًا ثم أعد الإرسال من Gmail. وإن ظهرت «اكتمل حدّ هذا الشهر» فتبقى الرسالة بانتظار التاريخ المعروض. وتعني «لا إيصال فيها» أن شيئًا لم يُضَف.",
+      "en": "If a row says Waiting for confirmation, verify the address first, then resend from Gmail. If it says This month's limit is reached, the email waits until the date shown. No receipt in it means nothing was added."
+    }
+  },
+  {
+    "id": "record-income-and-expenses",
+    "surfaces": [
+      "portal",
+      "phone",
+      "web"
+    ],
+    "title": {
+      "ar": "تسجيل الدخل والمصروفات",
+      "en": "Record income and expenses"
+    },
+    "lead": {
+      "ar": "سجّل ما دخل وما خرج. لكل قيد مبلغ وعملة وتاريخ.",
+      "en": "Log money that came in and money that went out. Each entry has an amount, a currency and a date."
+    },
+    "hero": "guide-record-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح شاشة التسجيل واختر «مصروف» أو «دخل».",
+          "en": "Open Capture and choose Expense or Income."
+        },
+        "scene": "guide-record-1"
+      },
+      {
+        "text": {
+          "ar": "اكتب المبلغ على لوحة الأرقام. اسحب لتغيير العملة.",
+          "en": "Type the amount on the keypad. Swipe to change the currency."
+        },
+        "scene": "guide-record-2"
+      },
+      {
+        "text": {
+          "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى عميل.",
+          "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client."
+        },
+        "scene": "guide-record-3"
+      },
+      {
+        "text": {
+          "ar": "اضغط «حفظ».",
+          "en": "Press Save."
+        },
+        "scene": "guide-record-4"
+      }
+    ],
+    "note": {
+      "ar": "لإضافة تاريخ أو ملاحظة أو إيصال استخدم «تودّ إضافة شيء؟» بعد الحفظ.",
+      "en": "To add a date, note or receipt, use Anything to add? after saving."
+    },
+    "ifStuck": {
+      "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل». الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
+      "en": "On the web: Spent, then Record expense, or Received, then + Add income. Received income takes today's date or an earlier one. Press Undo within a few seconds to take back a save."
+    }
+  },
+  {
+    "id": "scan-a-receipt",
+    "surfaces": [
+      "phone",
+      "web"
+    ],
+    "title": {
+      "ar": "مسح إيصال",
+      "en": "Scan a receipt"
+    },
+    "lead": {
+      "ar": "صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.",
+      "en": "Photograph a receipt and MTB3A reads the vendor, total, currency and date."
+    },
+    "hero": "guide-scan-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "في شاشة التسجيل اختر «إيصال».",
+          "en": "On Capture, select Receipt."
+        },
+        "scene": "guide-scan-1"
+      },
+      {
+        "text": {
+          "ar": "وجّه الكاميرا إلى الإيصال والمس زر التصوير.",
+          "en": "Point the camera at the receipt and tap the shutter."
+        },
+        "scene": "guide-scan-2"
+      },
+      {
+        "text": {
+          "ar": "افتح الصف وراجع الحقول التي عليها «تحقّق» أو «مطلوب».",
+          "en": "Open the row and check the fields marked Check or Needed."
+        },
+        "scene": "guide-scan-3"
+      },
+      {
+        "text": {
+          "ar": "اختر فئة ثم اضغط «أضف المصروف».",
+          "en": "Choose a category and press Add expense."
+        },
+        "scene": "guide-scan-4"
+      }
+    ],
+    "note": {
+      "ar": "يقرأ «متابعة» ما يستطيع. راجع كل حقل قبل الإدراج.",
+      "en": "MTB3A reads what it can. Check every field before you file."
+    },
+    "ifStuck": {
+      "ar": "إن تعذّرت قراءة الإيصال فالمس الصف واكتب المبلغ ثم اضغط «أضف المصروف». وإن كانت الكاميرا مغلقة فاختر «افتح الإعدادات» أو «اختر صورة».",
+      "en": "If the receipt can't be read, tap the row, type the amount and press Add expense. If the camera is off, press Open Settings or Choose photo."
+    }
+  },
+  {
+    "id": "see-what-you-kept",
+    "surfaces": [
+      "phone",
+      "portal",
+      "web"
+    ],
+    "title": {
+      "ar": "اعرف كم تبقّى لك",
+      "en": "See what you kept"
+    },
+    "lead": {
+      "ar": "تجمع التقارير ما تبقّى لك في كل ملفاتك للفترة التي تختارها.",
+      "en": "Reports adds up what you kept across all your profiles for the period you choose."
+    },
+    "hero": "guide-glance-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "اضغط «التقارير».",
+          "en": "Press Reports."
+        },
+        "scene": "guide-glance-1"
+      },
+      {
+        "text": {
+          "ar": "اختر «أسبوع» أو «شهر» أو «سنة»، وانتقل بين الفترات بالسهمين.",
+          "en": "Choose Week, Month or Year, and move between periods with the arrows."
+        },
+        "scene": "guide-glance-2"
+      },
+      {
+        "text": {
+          "ar": "اقرأ «تبقّى لك» أو «صافي الأعمال»، ثم صف كل ملف و«ما زال مستحقًا لك».",
+          "en": "Read Kept or Business net, then each profile's row and Still owed to you."
+        },
+        "scene": "guide-glance-3"
+      }
+    ],
+    "note": {
+      "ar": "الرقم الذي قبله ≈ محوَّل بسعر اليوم. اضغط عليه لترى المبالغ الدقيقة بكل عملة.",
+      "en": "A figure with ≈ is converted at today's rate. Press it to see the exact amounts in each currency."
+    },
+    "ifStuck": {
+      "ar": "إن لم يدخل ملف في المجموع فيذكر صفّه السبب: «مقفل · الاشتراك» أو «تعذّر التحميل».",
+      "en": "If a profile is not in the total, its row says why: Locked · billing or Couldn't load."
+    }
+  },
+  {
+    "id": "see-where-your-money-went",
+    "surfaces": [
+      "portal",
+      "web"
+    ],
+    "title": {
+      "ar": "اعرف أين ذهب مالك ومن دفع",
+      "en": "See where your money went and who paid"
+    },
+    "lead": {
+      "ar": "يعرض تقرير الملف المصروفات حسب الفئة والعملاء الذين دفعوا في الفترة.",
+      "en": "A profile's report shows spending by category and the clients who paid in the period."
+    },
+    "hero": "guide-reports-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "اضغط «التقارير» ثم اضغط صف الملف.",
+          "en": "Press Reports, then press the profile's row."
+        },
+        "scene": "guide-reports-1"
+      },
+      {
+        "text": {
+          "ar": "اختر «أسبوع» أو «شهر» أو «سنة».",
+          "en": "Choose Week, Month or Year."
+        },
+        "scene": "guide-reports-2"
+      },
+      {
+        "text": {
+          "ar": "تحت «أين ذهب المال» اقرأ الفئات. الفئة الأكثر تغيّرًا عليها «أكبر تغيّر».",
+          "en": "Under Where it went, read the categories. The one that changed most is marked biggest change."
+        },
+        "scene": "guide-reports-3"
+      },
+      {
+        "text": {
+          "ar": "تحت «من دفع» اقرأ العملاء والمدة التي يدفعون فيها عادةً.",
+          "en": "Under Who paid, read the clients and how long they typically take."
+        },
+        "scene": "guide-reports-4"
+      }
+    ],
+    "note": {
+      "ar": "اضغط «كل الملفات» لجمع ملفاتك في تقرير واحد.",
+      "en": "Press All profiles to combine your profiles in one report."
+    },
+    "ifStuck": {
+      "ar": "إن ظهرت «تبدأ تقاريرك مع أول دفعة أو مصروف» فسجّل أولًا دفعة أو مصروفًا.",
+      "en": "If it says Your reports start with your first payment or expense, log one first."
+    }
+  },
+  {
+    "id": "share-a-bank-text",
+    "surfaces": [
+      "phone",
+      "web"
+    ],
+    "title": {
+      "ar": "مشاركة رسالة البنك",
+      "en": "Share a bank text"
+    },
+    "lead": {
+      "ar": "ابدأ مصروفًا من رسالة وصلتك من البنك أو من تطبيق دفع، دون أن تكتب المبلغ.",
+      "en": "Start an expense from a message from your bank or a payment app, without typing the amount."
+    },
+    "hero": "guide-banktext-hero",
+    "steps": [
+      {
+        "text": {
+          "ar": "افتح رسالة البنك أو تطبيق الدفع وحدّد نصها.",
+          "en": "Open the message from your bank or payment app and select its text."
+        },
+        "scene": "guide-banktext-1"
+      },
+      {
+        "text": {
+          "ar": "اضغط «مشاركة» ثم اختر «متابعة».",
+          "en": "Press Share and choose MTB3A."
+        },
+        "scene": "guide-banktext-2"
+      },
+      {
+        "text": {
+          "ar": "راجع المبلغ والتفاصيل ثم احفظ.",
+          "en": "Check the amount and details, then save."
+        },
+        "scene": "guide-banktext-3"
+      }
+    ],
+    "note": {
+      "ar": "إن شاركت أكثر من رسالة فتُراجَع واحدة بعد الأخرى. «تخطّي» لا يحفظ شيئًا من الرسالة.",
+      "en": "Share several messages and you review them one by one. Skip saves nothing from that one."
+    },
+    "ifStuck": {
+      "ar": "إن ظهرت عبارة «لم يُعثر على مبلغ في النص المشارَك. اكتبه» فاكتب المبلغ بنفسك ثم احفظ.",
+      "en": "If it says No amount found in the shared text, type the amount yourself, then save."
     }
   },
   {

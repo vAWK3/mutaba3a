@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,8 @@ describe('the published guides in the server (MUT-1244)', () => {
   });
 
   it('holds every guide, each with Arabic and English', () => {
-    expect(PUBLISHED_GUIDES.map((g) => g.id).sort()).toEqual(['accountant-access', 'issue-first-invoice', 'tax-authority']);
+    const files = readdirSync(resolve(HERE, '../../../../../src/content/guides')).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
+    expect(PUBLISHED_GUIDES.map((g) => g.id).sort()).toEqual(files.sort());
     for (const g of PUBLISHED_GUIDES) expect(g.title.ar && g.title.en && g.steps.length).toBeTruthy();
   });
 });
