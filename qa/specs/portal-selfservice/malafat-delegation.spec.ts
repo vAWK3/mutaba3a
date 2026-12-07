@@ -248,7 +248,8 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
     await page.goto(`/p/${partner.organizationId}?profiles=1`);
   });
   await step('Members with their Malafat roles, managed in Malafat, and no controls', async () => {
-    const section = page.locator('section', { has: page.getByRole('heading', { name: 'Members' }) });
+    // the members block inside the sheet's «This profile» section (which also has buttons of its own)
+    const section = page.locator('section.hp-you-members');
     await expect(section.getByText("This office's name and members are managed in Malafat.")).toBeVisible();
     await expect(section.getByText(partner.name)).toBeVisible();
     await expect(section.getByText('(you)')).toBeVisible();

@@ -438,22 +438,18 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 /* The reply dot (MUT-1384 sets it); the profile chip never carries one */
 .hp-island-dot { position: absolute; inset-block-start: var(--space-1); inset-inline-end: var(--space-1); width: 10px; height: 10px; border-radius: var(--radius-pill); background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
 /* MUT-1389: the profile chip and the pill are one centred group on a desktop; on a phone the group dissolves into the bar */
-.hp-pillrow {
-  position: absolute;
-  top: var(--hp-chrome-gap);
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
+.hp-pillrow { position: absolute; top: var(--hp-chrome-gap); left: 50%; translate: -50% 0; }
 .hp-pillrow .hp-pill { position: static; translate: none; }
+/* The pill stays centred, as it always was; the chip sits beside it on its start side, so it never moves the pill.
+   A locked profile has no pill: the chip then centres alone. */
+.hp-pillrow .hp-profile-chip { position: absolute; inset-block-start: 0; inset-inline-end: calc(100% + var(--space-2)); }
+.hp-pillrow--solo .hp-profile-chip { position: static; }
 .hp-profile-chip {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  max-width: 160px;
+  max-width: clamp(64px, calc(50vw - 304px), 160px);
   min-height: var(--hp-chrome-object);
   padding: 0 var(--space-3);
   border: 0;
@@ -845,16 +841,18 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
     gap: var(--space-2);
     max-width: calc(100% - 2 * var(--hp-gutter));
   }
+  /* The chip sits above the pill, at its start edge: three objects in one row do not fit 375px in Arabic, and the bar's width stays the pill's and the island's */
   .hp-pillrow { display: contents; }
+  .hp-pillrow .hp-profile-chip { position: absolute; inset-block: auto calc(100% + var(--space-2)); inset-inline: 0 auto; max-width: 100%; }
+  .hp-shell:has(.hp-profile-chip) { --hp-chrome-bottom: calc(var(--hp-chrome-gap) + 2 * var(--hp-chrome-object) + var(--space-2) + var(--space-6) + env(safe-area-inset-bottom)); }
   .hp-pill { position: static; translate: none; min-width: 0; }
-  .hp-profile-chip { max-width: 30vw; padding: 0 var(--space-2-5); gap: var(--space-1-5); font-size: var(--text-label); }
-  .hp-profile-chip-caret { display: none; }
+  .hp-profile-chip { padding: 0 var(--space-2-5); gap: var(--space-1-5); font-size: var(--text-label); }
   .hp-pill a { padding: 0 var(--space-2-5); font-size: var(--text-label); }
   .hp-pill a.hp-tab-home { padding: 0 var(--space-2); }
   .hp-tab-home .hp-tab-icon { display: grid; place-items: center; }
   .hp-tab-home .hp-tab-label { display: none; }
   /* D5: ring only; the name stays in the island's label */
-  .hp-island { position: relative; flex: none; padding: var(--space-1); }
+  .hp-island { position: relative; inset: auto; flex: none; padding: var(--space-1); }
   /* The sheet is a bottom sheet: full width, rising from the bottom edge, with its scrim */
   .hp-sheet-scrim { background: var(--overlay); }
   .hp-sheet {
@@ -881,7 +879,6 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 /* eng C2: Arabic's four words beside the island fit 320 px; labels tighten, never truncate */
 @media (max-width: 359px) {
   .hp-chrome-bar { gap: var(--space-1); }
-  .hp-profile-chip { max-width: 24vw; padding: 0 var(--space-2); }
   .hp-pill a { padding: 0 var(--space-1-5); }
 }
 

@@ -194,7 +194,7 @@ test('the profile chip’s sheet lists each profile with its mark, switching kee
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_B}/payments$`));
     await expect(page.locator('#hp-profile-chip')).toContainText('Nour Accounting');
     await expect(page.getByRole('heading', { level: 1, name: 'Money in' })).toBeVisible();
-    await expect.poll(() => api.last('GET', /^\/v1\/summaries\/organization$/)?.headers['x-mutaba3a-profile']).toBe(OFFICE_B);
+    await expect.poll(() => api.last('GET', /^\/v1\/payments$/)?.headers['x-mutaba3a-profile']).toBe(OFFICE_B);
   });
 
   await step('Open a profile id that is not on the account', async () => {
@@ -602,7 +602,7 @@ test('the pill, the You island and Reports float over the page at every width, m
     expect(Math.abs(PHONE.width - GAP - (reports.x + reports.width))).toBeLessThan(NEAR);
     expect(Math.abs(reports.y - GAP)).toBeLessThan(NEAR);
     expect(Math.abs(PHONE.height - GAP - (pill.y + pill.height))).toBeLessThan(island.height);
-    expect(island.x).toBeGreaterThan(pill.x + pill.width - NEAR);
+    expect(island.x, JSON.stringify({ pill, island })).toBeGreaterThan(pill.x + pill.width - NEAR);
     await expect(page.locator('.hp-profile-chip-name')).toHaveText('Nour Studio');
     await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'You');
     expect(await noSidewaysScroll(page)).toBe(true);

@@ -158,4 +158,11 @@ describe('the sheet', () => {
     portal(`/p/${ORG_A}?profiles=1`);
     expect(await sheet()).toBeInTheDocument();
   });
+
+  it('stays open when a firm submitter is sent on to Expenses (the old Profiles address)', async () => {
+    const submitter = profile({ id: ORG_A, name: 'Firm', owned: false, role: 'SUBMITTER', firm: true });
+    const { router } = portal(`/p/${ORG_A}?profiles=1`, me([submitter]));
+    expect(await sheet()).toBeInTheDocument();
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/expenses?profiles=1`);
+  });
 });

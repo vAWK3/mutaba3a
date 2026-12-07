@@ -188,6 +188,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   const profile = profiles.find((candidate) => candidate.id === profileId);
   // MUT-305 (DR2): a firm submitter opens on Expenses, and a page their role doesn't have sends them there. A boolean
   // select, as above.
+  const sheetOpen = useSearch({ strict: false, select: (search) => (search as Record<string, unknown>).profiles !== undefined });
   const roleBlocked = useLocation({ select: (location) => (profile ? !mayOpenPath(profile, location.pathname) : false) });
   // While the redirect loads, the router still shows the page it left: keep that page unmounted, so it asks for nothing.
   const showsBlocked = useRouterState({ select: (s) => (profile ? !mayOpenPath(profile, (s.resolvedLocation ?? s.location).pathname) : false) });
@@ -210,7 +211,8 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   // MUT-425 (eng E1, D7): the You page stays reachable on a locked profile, under its banner: Billing, Sign out and
   // the other profiles are exactly what a locked person needs.
   const locked = billingGateOf(me, profile) === 'locked' && !onYouPage;
-  if (roleBlocked) return <Navigate to={roleLandingPath(profile)} replace />;
+  // MUT-1389: a submitter sent to Expenses from the old You › Profiles address keeps the chip's sheet open
+  if (roleBlocked) return <Navigate to={roleLandingPath(profile)} search={sheetOpen ? { profiles: 1 } : undefined} replace />;
   if (showsBlocked) return null;
   return (
     <ProfileProvider profile={profile}>

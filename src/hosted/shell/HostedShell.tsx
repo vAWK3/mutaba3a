@@ -125,7 +125,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
         <div className="hp-chrome-bar">
           {pill}
           {!pill && (chip || sections) && (
-            <div className="hp-pillrow">
+            <div className={sections ? "hp-pillrow" : "hp-pillrow hp-pillrow--solo"}>
               {/* MUT-1389: the profile chip at the pill's start; its sheet is under the drawers below. A locked profile has
                   no sections, and the chip is then the way to the person's other profiles. */}
               {chip && <ProfileChip profile={profile} glance={onGlance} />}
