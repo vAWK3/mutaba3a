@@ -10,7 +10,8 @@ The site shows no price (MUT-171/185, enforced by the honesty tests). Billing an
 - **VAT:** no price on the site includes VAT, in any country. Stripe adds VAT at checkout. Every country sees one line: "These prices do not include VAT". There is no Israel VAT line. MUT-355 no longer gates this.
 - **Currency:** the browser's time zone picks the first currency: `Asia/Jerusalem` → ₪, anything else → $. A ₪ / $ switch flips it. Nothing is sent anywhere to decide it. (`Asia/Hebron` and `Asia/Gaza` open in $, matching ADR-288 d4, where only an IL address pays in ILS; the switch covers anyone else.)
 - **Yearly shows the saving (Basel, 2026-12-07, second pass):** with Yearly on, each paid plan shows the full price (monthly × 12) struck through, the saving in percent, and the yearly price. The percent is computed from the catalog amounts and rounded down, so it never overstates (10 months for 12 is 16.67%, shown as 16%). The Yearly switch carries the same −16%.
-- **Upsell:** the section opens on Yearly. Business carries a "Recommended" badge and the solid button. ("Recommended", not "Most popular": there is no data behind a popularity claim.)
+- **Upsell:** the section opens on Yearly. Solo carries a "Recommended" badge and the solid button: most people start as freelancers (Basel). ("Recommended", not "Most popular": there is no data behind a popularity claim.)
+- **The launch offer is on the site (Basel, 2026-12-07; MUT-525, ADR-340 d3/d4):** 50% off the first year of a yearly plan, until the coupon's end. While it runs and plans are on sale, a band above the switches reads "50% off your first year · until 21 February 2027", and each yearly card shows monthly × 12 struck through, the first-year price, "Save N%" against monthly × 12 (rounded down: ₪195 against ₪468 is 58%), and "Then ₪390 a year". The Yearly switch carries the best saving. When the offer ends or plans are off sale, the cards fall back to the plain yearly saving. Eligibility (never paid for a subscription) is enforced at Checkout as today; the site shows the offer to everyone, as a public campaign.
 - **Choosing a plan is the point.** Each paid card's action is "Choose <plan>"; Starter's is "Start free". A choice goes to one portal address, `<portal>/choose-plan?plan=<plan>&period=<month|year>&lang=<lang>`:
   - signed in → the current profile with Billing › Subscribe open on that plan and period (`?billing=true&step=subscribe&billingPlan=<plan>&billingInterval=<period>`; `billingPlan` exists, `billingInterval` is new);
   - signed out → `/signup` with the plan and period kept. They ride the sign-up request and come back on the setup link; when setup finishes, the portal opens Billing › Subscribe on them. Stripe Checkout adds VAT.
@@ -20,7 +21,8 @@ The site shows no price (MUT-171/185, enforced by the honesty tests). Billing an
 1. The landing shows a pricing section: Starter (free) first, then Solo, Business and Firm, each with its monthly or yearly price and its limits, all from `GET /v1/plans`.
 2. A Monthly / Yearly switch (opens on Yearly, showing the saving) and a ₪ / $ switch. The first currency comes from the time zone (above).
 3. Yearly: each paid plan shows monthly × 12 struck through, "Save N%" (rounded down from the catalog amounts), and the yearly price.
-4. Business is marked Recommended.
+4. Solo is marked Recommended.
+4a. While the launch offer runs and plans are on sale: the offer band with its end date, and on each yearly card the first-year price, "Save N%" against monthly × 12, and "Then <yearly price> a year". All amounts and the date come from `GET /v1/plans`; none is in page code.
 5. One line under the prices: "These prices do not include VAT". No other VAT wording anywhere on the site.
 6. "Choose <plan>" opens `/choose-plan`: a signed-in person lands in Billing › Subscribe on that plan and period; a signed-out person signs up and, after setup, lands in Billing › Subscribe on the same plan and period.
 7. /signup shows the plan picker under the form, from the same data, opening on the plan from the link.
@@ -51,6 +53,7 @@ plan limits store (MUT-950) ─────────────────�
 - Each plan item gains `prices`: `{ ILS: { month, year }, USD: { month, year } }` in minor units, before VAT. It is `null` for Starter, and for every plan only when the catalog cannot be read (a Stripe failure does not fail the read, as in `/v1/billing`). It does not depend on `PLAN_CHECKOUT`: public prices are wanted even before plans are on sale.
 - `plansRoutes(store, { checkout, logger })` reuses `planCatalogsOrNothing` (already cached). No new Stripe call path.
 - `Access-Control-Allow-Origin: *` on `GET /v1/plans`, as `/v1/self-service` does (public data, no credentials). The ETag covers prices.
+- Each paid plan item also gains `launch`: `{ id, percentOff, endsAt, firstYear: { ILS, USD } } | null`, from `launchOfferFor(..., 'year', catalogs, fresh=false)` (the cached coupon read `/v1/billing` uses). Null when no coupon runs, the coupon cannot be read, or plans are not on sale (`PLAN_CHECKOUT` off: nobody could redeem it). `endsAt` is the existing one-hour-early cut-off.
 - No trial field: the 14-day Solo trial is not on sale (`SOLO_TRIAL_CHECKOUT` false, ADR-288 d5), so the site shows no trial line yet. When it goes on sale, a `trialDays` on Solo is a follow-up.
 - OpenAPI regenerated (`openapi:check`); `src/hosted/api/schema.d.ts` regenerated.
 
@@ -101,13 +104,13 @@ plan limits store (MUT-950) ─────────────────�
 None new. One cached Stripe catalog read a minute at most, already done for Billing. No infra step.
 
 ## Follow-ups (not in this ticket)
-- The launch offer (MUT-525, 50% off a first yearly year) on the yearly cards while its coupon runs, if Basel wants it there.
 - A trial line on Solo once `SOLO_TRIAL_CHECKOUT` goes on.
 - Hebrew on the landing (with the rest of the landing's Hebrew).
 
 ## QA scenarios
-1. **Prices on the landing (web.landing.pricing).** Open the landing in Arabic. The pricing section opens on Yearly: Starter is free; Solo, Business and Firm show monthly × 12 struck through, "Save 16%" and the yearly price; Business is Recommended; the VAT line shows. Switch to Monthly: the monthly prices show with no saving. Switch ₪ / $: the other currency shows. Outcome: every amount equals the `GET /v1/plans` the test served, and nothing else on the page says VAT.
+1. **Prices on the landing (web.landing.pricing).** Open the landing in Arabic. The pricing section opens on Yearly: Starter is free; Solo, Business and Firm show monthly × 12 struck through, "Save 16%" and the yearly price; Solo is Recommended; the VAT line shows. With the launch offer served: the band says 50% off your first year until its date, and each yearly card shows the first-year price, "Save 58%" and "Then <yearly> a year". Switch to Monthly: the monthly prices show with no saving. Switch ₪ / $: the other currency shows. Outcome: every amount equals the `GET /v1/plans` the test served, and nothing else on the page says VAT.
 2. **Time zone picks the currency (web.landing.pricing-currency).** Open with the time zone `Asia/Jerusalem`: ₪ first. Open with `Europe/London`: $ first.
+3a. **Offer ended (web.landing.pricing-offer-ended).** `GET /v1/plans` with `launch: null`: no band; yearly cards show "Save 16%" and the yearly price.
 3. **No prices, no section (web.landing.pricing-hidden).** `GET /v1/plans` fails or has no prices: no pricing section, and the page has no error.
 4. **Choose a plan (web.landing.pricing-choose).** Click "Choose Business" with Yearly on: the portal's `/choose-plan?plan=business&period=year` opens.
 5. **Choose, signed out (portal-selfservice.choose-plan.signup).** Open `/choose-plan?plan=business&period=year` signed out: /signup opens with Business and Yearly picked; sign up, follow the email link, finish setup. Outcome: Billing › Subscribe is open on Business, yearly.
@@ -115,6 +118,5 @@ None new. One cached Stripe catalog read a minute at most, already done for Bill
 7. **Picker on /signup (portal-selfservice.signup.plans).** Open /signup in Hebrew at 375px: the switches, four rows and the VAT line show under the form, RTL; picking Solo makes the button say "Continue with Solo".
 
 ## Open for Basel
-- Which plan is Recommended (the wireframe: Business).
 - The section's place on the landing (the wireframe puts it after Invoices, before the Accountant section).
 - The copy on the Review Desk.

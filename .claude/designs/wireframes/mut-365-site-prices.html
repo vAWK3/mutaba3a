@@ -71,6 +71,11 @@ h1.page { font-size: 1.05rem; margin: 0; font-weight: 700; }
 .radio { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--ink2); display: inline-block; }
 .row.on .radio { border-color: var(--primary-strong); box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 8px var(--primary-strong); }
 .planlist .p small { display: block; font-size: 0.75rem; color: var(--ink2); }
+.then { margin: 4px 0 0; font-size: 0.85rem; color: var(--ink2); }
+.then bdi, .offer span { direction: ltr; unicode-bidi: isolate; }
+.offer { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; background: var(--lavender); color: var(--lavender-ink); border-radius: 12px; padding: 10px 14px; }
+.offer b { font-weight: 700; }
+.planlist .offer { margin-bottom: 10px; }
 .vat { font-size: 0.85rem; color: var(--ink2); margin: 0; }
 .toast { font-family: var(--font-num); font-size: 0.75rem; color: var(--lavender-ink); background: var(--lavender); border-radius: 8px; padding: 8px 10px; word-break: break-all; }
 
@@ -116,6 +121,11 @@ h1.page { font-size: 1.05rem; margin: 0; font-weight: 700; }
         <button id="tz-jer" data-tz="Asia/Jerusalem" aria-pressed="true">Asia/Jerusalem</button>
         <button id="tz-other" data-tz="Europe/London" aria-pressed="false">Elsewhere</button>
       </div></div>
+    <div><label for="lo-on">Launch offer</label>
+      <div class="seg" role="group" aria-label="Launch offer" id="loSeg">
+        <button id="lo-on" data-lo="on" aria-pressed="true">Running</button>
+        <button id="lo-off" data-lo="off" aria-pressed="false">Ended</button>
+      </div></div>
   </div>
   <p class="flow"><b>Choose a plan</b> → <code>app.mtb3a.com/choose-plan?plan=…&amp;period=…</code> → signed in: <b>Billing › Subscribe</b> on that plan and period · signed out: <b>/signup</b> (plan kept) → email link → setup → <b>Billing › Subscribe</b> → <b>Stripe Checkout</b> (VAT added there)</p>
   <p class="note" id="heNote" hidden>The landing has no Hebrew yet, so Hebrew visitors see it in English (as today). Hebrew applies on /signup.</p>
@@ -138,6 +148,7 @@ const T = {
         documents: n => n + ' مستند شهريًا', scans: n => n + ' مسح شهريًا',
         start: 'ابدأ', startFree: 'ابدأ مجانًا', vat: 'هذه الأسعار لا تشمل ضريبة القيمة المضافة',
         choose: n => 'اختر ' + n, rec: 'الأنسب لك', off: p => 'وفّر ' + p + '%', cont2: n => 'متابعة مع ' + n,
+        firstYear: 'للسنة الأولى', then: a => 'ثم ' + a + ' سنويًا', offer: p => 'خصم ' + p + '% على السنة الأولى', until: d => 'حتى ' + d,
         signupTitle: 'أنشئ حسابًا', email: 'بريدك الإلكتروني', cont: 'متابعة', lang: 'English' },
   en: { dir: 'ltr', title: 'Plans', month: 'Monthly', year: 'Yearly', perMonth: 'a month', perYear: 'a year', free: 'Free',
         names: { starter: 'Starter', solo: 'Solo', business: 'Business', firm: 'Firm' },
@@ -145,6 +156,7 @@ const T = {
         documents: n => n + ' documents a month', scans: n => n + ' scans a month',
         start: 'Start', startFree: 'Start free', vat: 'These prices do not include VAT',
         choose: n => 'Choose ' + n, rec: 'Recommended', off: p => 'Save ' + p + '%', cont2: n => 'Continue with ' + n,
+        firstYear: 'first year', then: a => 'Then ' + a + ' a year', offer: p => p + '% off your first year', until: d => 'until ' + d,
         signupTitle: 'Create an account', email: 'Your email', cont: 'Continue', lang: 'العربية' },
   he: { dir: 'rtl', title: 'מסלולים', month: 'חודשי', year: 'שנתי', perMonth: 'בחודש', perYear: 'בשנה', free: 'חינם',
         names: { starter: 'Starter', solo: 'Solo', business: 'עסקי', firm: 'Firm' },
@@ -152,10 +164,17 @@ const T = {
         documents: n => n + ' מסמכים בחודש', scans: n => n + ' סריקות בחודש',
         start: 'התחלה', startFree: 'התחלה בחינם', vat: 'המחירים אינם כוללים מע״מ',
         choose: n => 'בחירה ב-' + n, rec: 'מומלץ', off: p => 'חיסכון ' + p + '%', cont2: n => 'המשך עם ' + n,
+        firstYear: 'לשנה הראשונה', then: a => 'אחר כך ' + a + ' בשנה', offer: p => p + '% הנחה על השנה הראשונה', until: d => 'עד ' + d,
         signupTitle: 'יצירת חשבון', email: 'האימייל שלך', cont: 'המשך', lang: 'العربية' },
 };
-const state = { view: 'landing-desktop', lang: 'ar', tz: 'Asia/Jerusalem', period: 'year', currency: 'ILS', clicked: '', chosen: 'business' };
-const RECOMMENDED = 'business';
+const state = { view: 'landing-desktop', lang: 'ar', tz: 'Asia/Jerusalem', period: 'year', currency: 'ILS', clicked: '', chosen: 'solo' };
+const RECOMMENDED = 'solo';
+/** MUT-525 / ADR-340: the launch coupon (50% once, yearly only). endsAt is an hour before redeem_by 2027-02-22 00:59 Jerusalem. */
+const LAUNCH = { percentOff: 50, endsAt: '2027-02-21T21:59:00Z' };
+state.launch = true;
+const firstYearOf = (p, cur) => Math.round(p.prices[cur].year * (100 - LAUNCH.percentOff) / 100);
+const endDate = lang => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SY-u-nu-latn' : lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jerusalem' }).format(new Date(LAUNCH.endsAt));
+const offerOn = () => state.launch && state.period === 'year';
 /** The yearly saving against 12 monthly payments, rounded down so it never overstates (10 months for 12 = 16.67% → 16%). */
 const yearly = (prices, cur) => { const full = prices[cur].month * 12, now = prices[cur].year; return { full, now, pct: Math.floor((1 - now / full) * 100) }; };
 const firstCurrency = tz => tz === 'Asia/Jerusalem' ? 'ILS' : 'USD';
@@ -173,6 +192,14 @@ function seg(id, opts, cur, attr) {
   return `<div class="seg" role="group" id="${id}">` + opts.map(([v, label]) =>
     `<button data-${attr}="${v}" aria-pressed="${v === cur}">${esc(label)}</button>`).join('') + '</div>';
 }
+/** The Yearly switch's label: the best saving a yearly choice gets right now (with the launch offer, its first year). */
+function bestPct(cur) {
+  const p = PLANS[1], full = p.prices[cur].month * 12;
+  return Math.floor((1 - (state.launch ? firstYearOf(p, cur) : p.prices[cur].year) / full) * 100);
+}
+function offerBanner(t, lang) {
+  return state.launch ? `<div class="offer"><b>${esc(t.offer(LAUNCH.percentOff))}</b><span>${esc(t.until(endDate(lang)))}</span></div>` : '';
+}
 function periodSeg(t, pct) {
   return `<div class="seg" role="group" id="periodSeg">
     <button data-period="month" aria-pressed="${state.period === 'month'}">${esc(t.month)}</button>
@@ -180,15 +207,23 @@ function periodSeg(t, pct) {
 }
 function landing(phone) {
   const lang = state.lang === 'he' ? 'en' : state.lang, t = T[lang];
-  const pct = yearly(PLANS[1].prices, state.currency).pct;
+  const pct = bestPct(state.currency);
   const cards = PLANS.map(p => {
-    const name = t.names[p.plan], rec = p.plan === RECOMMENDED;
-    const amt = p.prices ? money(p.prices[state.currency][state.period], state.currency, lang) : t.free;
-    const per = p.prices ? (state.period === 'month' ? t.perMonth : t.perYear) : '';
-    const y = p.prices && state.period === 'year' ? yearly(p.prices, state.currency) : null;
-    const was = y ? `<s>${esc(money(y.full, state.currency, lang))}</s><span class="off">${esc(t.off(y.pct))}</span>` : '';
+    const name = t.names[p.plan], rec = p.plan === RECOMMENDED, cur = state.currency;
+    let amt = p.prices ? money(p.prices[cur][state.period], cur, lang) : t.free;
+    let per = p.prices ? (state.period === 'month' ? t.perMonth : t.perYear) : '';
+    let was = '', after = '';
+    if (p.prices && state.period === 'year') {
+      const y = yearly(p.prices, cur);
+      if (offerOn()) {
+        const first = firstYearOf(p, cur);
+        amt = money(first, cur, lang); per = t.firstYear;
+        was = `<s>${esc(money(y.full, cur, lang))}</s><span class="off">${esc(t.off(Math.floor((1 - first / y.full) * 100)))}</span>`;
+        after = `<p class="then">${esc(t.then(money(y.now, cur, lang)))}</p>`;
+      } else was = `<s>${esc(money(y.full, cur, lang))}</s><span class="off">${esc(t.off(y.pct))}</span>`;
+    }
     return `<article class="card${rec ? ' rec' : ''}"><div class="head"><h3>${esc(name)}</h3>${rec ? `<span class="badge">${esc(t.rec)}</span>` : ''}</div>
-      <div><div class="was">${was}</div><div class="price"><span class="amt">${esc(amt)}</span>${per ? `<span class="per">${esc(per)}</span>` : ''}</div></div>
+      <div><div class="was">${was}</div><div class="price"><span class="amt">${esc(amt)}</span>${per ? `<span class="per">${esc(per)}</span>` : ''}</div>${after}</div>
       <ul class="limits">${limitItems(p.limits, t).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <button class="btn${rec ? ' solid' : ''}" data-plan="${p.plan}">${esc(p.prices ? t.choose(name) : t.startFree)}</button></article>`;
   }).join('');
@@ -197,6 +232,7 @@ function landing(phone) {
     <div class="ghost">… hero, clients, payment, receipts, invoices …</div>
     <section class="pricing" aria-labelledby="pt">
       <h2 id="pt">${esc(t.title)}</h2>
+      ${offerBanner(t, lang)}
       <div class="switches">
         ${periodSeg(t, pct)}
         ${seg('curSeg', [['ILS', '₪'], ['USD', '$']], state.currency, 'cur')}
@@ -209,12 +245,19 @@ function landing(phone) {
 }
 function signup() {
   const lang = state.lang, t = T[lang];
-  const pct = yearly(PLANS[1].prices, state.currency).pct;
+  const pct = bestPct(state.currency), cur = state.currency;
   const rows = PLANS.map(p => {
     let price = t.free, sub = '';
     if (p.prices) {
-      price = `${money(p.prices[state.currency][state.period], state.currency, lang)} ${state.period === 'month' ? t.perMonth : t.perYear}`;
-      if (state.period === 'year') { const y = yearly(p.prices, state.currency); sub = `<small><s>${esc(money(y.full, state.currency, lang))}</s> · ${esc(t.off(y.pct))}</small>`; }
+      price = `${money(p.prices[cur][state.period], cur, lang)} ${state.period === 'month' ? t.perMonth : t.perYear}`;
+      if (state.period === 'year') {
+        const y = yearly(p.prices, cur);
+        if (offerOn()) {
+          const first = firstYearOf(p, cur);
+          price = `${money(first, cur, lang)} ${t.firstYear}`;
+          sub = `<small><s>${esc(money(y.full, cur, lang))}</s> · ${esc(t.then(money(y.now, cur, lang)))}</small>`;
+        } else sub = `<small><s>${esc(money(y.full, cur, lang))}</s> · ${esc(t.off(y.pct))}</small>`;
+      }
     }
     const rec = p.plan === RECOMMENDED ? ` <span class="badge">${esc(t.rec)}</span>` : '';
     return `<div class="row${state.chosen === p.plan ? ' on' : ''}" role="radio" aria-checked="${state.chosen === p.plan}" data-choose="${p.plan}">
@@ -228,6 +271,7 @@ function signup() {
       <div class="authcard"><h2>${esc(t.signupTitle)}</h2><div class="field">${esc(t.email)}</div>
         <button class="btn solid">${esc(state.chosen === 'starter' ? t.cont : t.cont2(chosenName))}</button></div>
       <div class="planlist" role="radiogroup">
+        ${offerBanner(t, lang)}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:8px">
           ${periodSeg(t, pct)}${seg('curSeg', [['ILS', '₪'], ['USD', '$']], state.currency, 'cur')}</div>
         ${rows}
@@ -249,6 +293,7 @@ function render() {
   document.getElementById('heNote').hidden = !(state.lang === 'he' && state.view.startsWith('landing'));
   for (const [segId, key, attr] of [['viewSeg', 'view', 'v'], ['langSeg', 'lang', 'l'], ['tzSeg', 'tz', 'tz']])
     document.querySelectorAll(`#${segId} button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === state[key])));
+  document.querySelectorAll('#loSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.lo === 'on') === state.launch)));
 }
 document.addEventListener('click', e => {
   const r = e.target.closest('[data-choose]');
@@ -258,6 +303,7 @@ document.addEventListener('click', e => {
   if (d.v) { state.view = d.v; state.clicked = ''; }
   else if (d.l) state.lang = d.l;
   else if (d.tz) { state.tz = d.tz; state.currency = firstCurrency(d.tz); }
+  else if (d.lo) state.launch = d.lo === 'on';
   else if (d.period) state.period = d.period;
   else if (d.cur) state.currency = d.cur;
   else if (d.plan) { const lang = state.lang === 'he' ? 'en' : state.lang; state.chosen = d.plan;
