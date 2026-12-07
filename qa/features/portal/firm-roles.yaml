@@ -30,3 +30,32 @@ features:
       - As a firm bookkeeper, open the profile
     expect:
       - Home opens, and the pill shows Home, Owed, Paid, Spent, Clients and Firm (MUT-1130)
+  - id: bookkeeper-issues-and-cancels
+    title: A bookkeeper issues a payment request and cancels it (MUT-1260)
+    tier: secondary
+    tickets: [MUT-1260]
+    paths:
+      - src/hosted/data/issuingAccess.ts
+      - src/hosted/pages/views/IssuedDocuments.tsx
+      - src/hosted/pages/views/DocumentsDuePage.tsx
+      - server/src/routes/issuing.ts
+      - server/src/routes/documents-due.ts
+      - server/src/personal-profile.ts
+    steps:
+      - As a bookkeeper, open Documents › Issued and choose Issue a document
+      - Issue a payment request of 500 for Client 1
+      - Cancel it with a reason
+    expect:
+      - The request takes PR-0001
+      - It reads Cancelled with CX-0001
+  - id: submitter-no-issuing
+    title: A submitter has no issuing actions (MUT-1260)
+    tier: secondary
+    tickets: [MUT-1260]
+    paths:
+      - src/hosted/data/issuingAccess.ts
+    steps:
+      - As a submitter, open Documents › Issued by its address
+    expect:
+      - The page lands on Expenses
+      - No Issue a document and no Cancel

@@ -17,7 +17,7 @@ import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory } from '../../data/queries';
 import { formatDay } from '../../format/dates';
 import { formatDecimal } from '../../format/DecimalAmount';
-import { useWritableFor } from '../../session/me';
+import { useCanIssue } from '../../data/issuingAccess';
 import { documentTabs } from './issuedTabs';
 import { PageHeader, useBackTo } from './shared';
 import { isTwoFactorRefusal } from '../../twoFactor/twoFactor';
@@ -56,7 +56,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const issueAll = useIssueDue(profile.id);
   const accountDrawers = useAccountDrawers();
   const mark = useMarkNotForInvoice(profile.id);
-  const writable = useWritableFor(profile) && profile.owned === true;
+  const writable = useCanIssue(profile);
   const back = useBackTo('clients');
 
   const nameOf = (customerId: string | null) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : t('hosted.documentsDue.noClient'));
