@@ -1,6 +1,7 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
 import { pilotEndBody } from './pilot-end-copy.js';
+import { accountantTrialBody } from './accountant-trial-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
 import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
@@ -2184,6 +2185,9 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'pilot-end-d1': { en: (v) => pilotEndBody('d1', v, 'en'), ar: (v) => pilotEndBody('d1', v, 'ar'), he: (v) => pilotEndBody('d1', v, 'he') },
   'pilot-end-end': { en: (v) => pilotEndBody('end', v, 'en'), ar: (v) => pilotEndBody('end', v, 'ar'), he: (v) => pilotEndBody('end', v, 'he') },
   'pilot-end-grace-over': { en: (v) => pilotEndBody('grace-over', v, 'en'), ar: (v) => pilotEndBody('grace-over', v, 'ar'), he: (v) => pilotEndBody('grace-over', v, 'he') },
+  // MUT-1355: the accountant's after-pilot trial ends (accountant-trial-copy.ts).
+  'accountant-trial-ending': { en: (v) => accountantTrialBody('ending', v, 'en'), ar: (v) => accountantTrialBody('ending', v, 'ar'), he: (v) => accountantTrialBody('ending', v, 'he') },
+  'accountant-trial-ended': { en: (v) => accountantTrialBody('ended', v, 'en'), ar: (v) => accountantTrialBody('ended', v, 'ar'), he: (v) => accountantTrialBody('ended', v, 'he') },
   'move-notice': moveNotice,
   'product-news': productNews,
 };

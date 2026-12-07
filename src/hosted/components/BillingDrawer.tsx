@@ -442,6 +442,14 @@ function StatusView({
   const switchLine = yearlySwitchLineOf(billing);
   const starterUsage = starterUsageOf(billing);
   const pilot = billingPilotOf(billing);
+  // MUT-1353 (contract 2.45.0): once per opening, the client saw the accountant's trial, with the days left.
+  const trialDaysLeft = view.panel.kind === 'accountantTrial' ? view.panel.daysLeft : null;
+  const trialSeen = useRef(false);
+  useEffect(() => {
+    if (trialDaysLeft === null || trialSeen.current) return;
+    trialSeen.current = true;
+    void trackPortal('billing_accountant_trial_viewed', { days_left: trialDaysLeft });
+  }, [trialDaysLeft]);
   const onStarter = view.panel.kind === 'starter' || (view.panel.kind === 'pilotEnded' && view.panel.onStarter);
   // MUT-705: a paid plan's month (Solo, Business, Firm); Starter and the pilot keep their own bodies below.
   const paidUsage = planUsageOf(billing);
@@ -745,6 +753,15 @@ function panelCopy(
             headline: k('pilot.freeUntil', { date: longDay(panel.endsAt) }),
             context: k('pilot.offLine', { plan: t('hosted.plan.name.business') }),
           };
+    // MUT-1353 (ADR-469): the accountant's after-pilot trial: "Trial", then "N days left" (butter) in the last 3 days.
+    // `lastDay` is a calendar day; noon UTC is that same day in every zone `day` may format it in.
+    case 'accountantTrial':
+      return {
+        chip: panel.lastDays ? tp('hosted.billing.pilot.daysLeft', panel.daysLeft) : t('hosted.billing.accountantTrial.chip'),
+        tone: panel.lastDays ? 'butter' : 'lavender',
+        headline: t('hosted.billing.accountantTrial.headline', { plan: t(`hosted.plan.name.${panel.plan.toLowerCase()}`), date: day(`${panel.lastDay}T12:00:00Z`) }),
+        context: panel.from ? t('hosted.billing.accountantTrial.from', { name: panel.from }) : null,
+      };
     case 'pilotEnded':
       return panel.onStarter
         ? { chip: t('hosted.plan.name.starter'), tone: 'mint', headline: k('pilot.ended'), context: null }

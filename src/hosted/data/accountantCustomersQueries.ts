@@ -16,9 +16,11 @@ export interface AccountantCustomers {
   /** The operator approved this person to create customers. */
   approved: boolean;
   items: Schemas['ProvisionedCustomerRow'][];
+  /** MUT-1353 (ADR-469): what a set-up may give today; null while trials are off (no trial section). */
+  trialPolicy: Schemas['ProvisionedCustomers']['trialPolicy'];
 }
 
-const NOT_APPROVED: AccountantCustomers = { approved: false, items: [] };
+const NOT_APPROVED: AccountantCustomers = { approved: false, items: [], trialPolicy: null };
 
 /** `pollMs`: re-read this often (the two-minute Activating wait); false = no polling. */
 export function useAccountantCustomers(pollMs: number | false = false) {
@@ -26,7 +28,8 @@ export function useAccountantCustomers(pollMs: number | false = false) {
     queryKey: ACCOUNTANT_CUSTOMERS_KEY,
     queryFn: async ({ signal }): Promise<AccountantCustomers> => {
       try {
-        return { approved: true, items: (await api.accountantCustomers(signal)).items };
+        const page = await api.accountantCustomers(signal);
+        return { approved: true, items: page.items, trialPolicy: page.trialPolicy ?? null };
       } catch (error) {
         if (error instanceof ApiError && (error.status === 404 || error.code === 'ACCOUNTANT_NOT_APPROVED')) return NOT_APPROVED;
         throw error;
@@ -65,6 +68,15 @@ export function useChangeCustomerEmail() {
   const refresh = useRefreshDesk();
   return useMutation({
     mutationFn: ({ userId, email, idempotencyKey }: { userId: string; email: string; idempotencyKey: string }) => api.changeCustomerEmail(userId, email, idempotencyKey),
+    onSuccess: refresh,
+  });
+}
+
+/** MUT-1353 (ADR-469): Change length of the trial this accountant gave. */
+export function useChangeTrial() {
+  const refresh = useRefreshDesk();
+  return useMutation({
+    mutationFn: ({ userId, days, idempotencyKey }: { userId: string; days: number; idempotencyKey: string }) => api.changeCustomerTrial(userId, days, idempotencyKey),
     onSuccess: refresh,
   });
 }

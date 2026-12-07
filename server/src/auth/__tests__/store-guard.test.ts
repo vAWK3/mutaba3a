@@ -130,6 +130,8 @@ describe('STORE_ACCESS', () => {
       'bankStatementReads.saveWindow',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.
+      // MUT-1355: the daily accountant-trial end notices (a job, on the unguarded store).
+      'billing.accountantTrialCandidates',
       'billing.beginStripeEvent',
       'billing.comebackCandidates',
       'billing.createGrant',

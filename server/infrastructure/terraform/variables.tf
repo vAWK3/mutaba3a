@@ -705,6 +705,12 @@ variable "accountant_provisioning" {
   default     = false
 }
 
+variable "accountant_trials" {
+  description = "MUT-1352..1355 (ADR-469): sets ACCOUNTANT_TRIALS=true: an approved accountant gives the customer a free trial at set-up (Business 1-60 days until 2027-02-01, a chosen plan 1-30 days after), changes its length, and the after-pilot trial mails run. Needs accountant_provisioning. false (default) = a set-up with a trial is refused (422 TRIALS_OFF) and the desk offers none. The window's end and the cohort keep their code defaults (ACCOUNTANT_TRIAL_PILOT_ENDS_AT 2027-02-01, ACCOUNTANT_TRIAL_COHORT accountant)."
+  type        = bool
+  default     = false
+}
+
 variable "partner_program" {
   description = "MUT-580 (ADR-374): sets PARTNER_PROGRAM=true: approved partners (the per-user partner_program feature) get a /join link, the accounts created through it, the customers they create and the pilot testers they bring become their referrals, and the daily partner-referral-sweep job expires unpaid ones after 90 days. false (default) = partner routes answer 404, /v1/join answers {valid:false}, nothing is attributed and no sweep job exists. Turn on after the /join page and Partner page ship (MUT-1019, MUT-583) and MUT-585's terms (docs/operations/before-release.md)."
   type        = bool

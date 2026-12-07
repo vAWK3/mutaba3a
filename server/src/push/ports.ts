@@ -9,7 +9,8 @@ import type { PushPlatform } from '../repositories/ports.js';
  * MUT-1215 (ADR-440): `pilot_end` = the pilot ends in N days (7 or 1 day stage); `data.stage` says which; a tap opens Billing.
  * MUT-1251: `test` = the operator's test push (`push:test`), one fixed line.
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'test';
+/** MUT-1355: `accountant_trial`, the end of an after-pilot trial an accountant gave (vars.days: 1–3 before, 0 = it ended). */
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'pilot_end' | 'accountant_trial' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

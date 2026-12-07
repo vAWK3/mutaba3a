@@ -5961,3 +5961,15 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Contract | `scripts/__tests__/analytics-taxonomy.test.ts` | contract 2.44.0 pinned; the three pricing events with landing and portal emitters |
 | Release-QA (web) | `qa/specs/web/landing.spec.ts` | `pricing`, `pricing-currency`, `pricing-hidden`, `pricing-choose`; the `signupDoor` fixture answers `/v1/plans` (no prices by default) and stands in for `/choose-plan` |
 
+## MUT-1352 — accountant-given trials, server (2026-12-07)
+| Layer | File | Covers |
+|---|---|---|
+| Unit | `server/src/billing/__tests__/accountant-trial.test.ts` | window edge in Jerusalem (31 Jan 23:59:59 pilot, 1 Feb 00:00 after, 22:30 UTC = after), caps 60/90/30, day 1 at 23:50 local, 23:59:59 end incl. summer time, every refusal |
+| Store contract | `server/src/repositories/__tests__/store-contract-billing.ts` | a trial names its giver and needs an expiry; replaceGrant: same giver only, revoked/expired → gone, a refused new grant writes nothing; grantsOfUsers |
+| Route | `server/src/__tests__/routes-accountant-trials.test.ts` | set-up: off → TRIALS_OFF, pilot grant + audit, refusals, after-pilot plan grant, replay grants once; desk: trial + policy, lift to 90, window closed, ended; Change length: from day 1, cap, last day ≥ today, 404/409/403, key + replay, off; GET /v1/billing `accountantTrial` |
+| Contract | `server/src/__tests__/route-security.test.ts`, `prisma-purge-tables.test.ts` | the new route's surface; the giver column anonymised |
+| Job (MUT-1355) | `server/src/__tests__/routes-accountant-trial-mail.test.ts` | windows on Jerusalem days; off → 404; ending mail + push once; ended (Starter); covered skip; pilot trials never; a lengthened trial's old grant never told |
+| Portal (MUT-1353) | `src/hosted/pages/client-books/__tests__/DeskTrial.test.tsx`, `deskRules.test.ts`, `format/__tests__/trialDates.test.ts`, `auth/__tests__/claimStep.test.ts`, `data/__tests__/billingView.test.ts` | Add client trial (pilot default, cap, off, TRIALS_OFF retry, after-pilot plan + prices); desk badge and last week; Change length (cap, first day, min, refusal); card step; Billing panel |
+| Operator (MUT-1354) | `src/hosted/pages/operator/__tests__/OperatorAccountPage.test.tsx` | the switch's words |
+| Release-QA (portal) | `qa/specs/portal/accountant-desk.spec.ts` | `trial-give`, `trial-change` |
+

@@ -507,6 +507,10 @@ List prices a month (VAT-exclusive; a year is 10×; the only place they are writ
 - Operator › Usage (portal) reads it all: per plan, the people near or at a cap, one account's six months, the busiest routes, and a CSV export behind the passkey step-up. Server-side PostHog stays off (ADR-090); funnel events come from the portal and the phone with MUT-731's UI.
 - Retention: events 13 months, counters 25 months, route statistics 90 days (daily `/jobs/v1/usage/prune`).
 
+### Accountant-given trials (MUT-1351, ADR-469; dark behind `ACCOUNTANT_TRIALS`)
+- An approved accountant's set-up (`POST /v1/accountant/customers`) may carry `trial { days, plan? }`: until `ACCOUNTANT_TRIAL_PILOT_ENDS_AT` (1 Feb 2027) a Business pilot grant of 1–60 days (cohort `accountant`, the accountant as referrer), after it a plain grant on the chosen plan for 1–30 days. Written in the set-up's transaction; `entitlement_grants.givenByUserId` names the accountant.
+- The desk list shows each client's trial and `trialPolicy`; the accountant changes the length (`PUT …/trial`, days from the first day, a revoke + new grant) up to 60, or 90 once the operator gave the client `trial_cap_90`; a pilot trial stops changing when the window closes. The client's Billing shows a pilot trial as `pilot`, an after-pilot one as `accountantTrial`; at the end the client drops to Starter.
+
 ### Accountant partner program: attribution (MUT-580, ADR-374; dark behind `PARTNER_PROGRAM`)
 - A partner (per-user feature `partner_program`) has one active `/join/<code>` link (`partner_links`). Every new account created through it gets one `referrals` row (first referrer wins); so do customers a partner creates (PROVISIONED) and pilot testers a pilot grant names him for (PILOT), each behind its own switch. Self and same-business-domain sign-ups are VOID with the reason.
 - SIGNED_UP → PAYING on the first paid period (MUT-581's invoice mirror; until then the first active subscription), → EXPIRED after 90 days (daily `/jobs/v1/partners/referral-sweep`). The operator rotates codes and assigns or voids referrals, audited.

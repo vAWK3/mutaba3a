@@ -884,6 +884,7 @@ export function serializeGrant(g: EntitlementGrantRecord) {
     revokedAt: g.revokedAt?.toISOString() ?? null,
     cohort: g.cohort,
     referredByUserId: g.referredByUserId,
+    givenByUserId: g.givenByUserId,
   };
 }
 

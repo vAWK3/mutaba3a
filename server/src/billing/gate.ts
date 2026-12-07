@@ -175,6 +175,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/accountant/customers': 'open',
   'POST /v1/accountant/customers/:userId/link': 'open',
   'PUT /v1/accountant/customers/:userId/email': 'open',
+  // MUT-1352: changing the trial they gave is the accountant's act, never gated by their own billing.
+  'PUT /v1/accountant/customers/:userId/trial': 'open',
   // MUT-766: the accountant never pays; the Checkout is the customer's own plan.
   'POST /v1/accountant/customers/:userId/checkout-session': 'open',
   // MUT-575: the client books list reads only who shared what with the person; reading a client is gated per profile.

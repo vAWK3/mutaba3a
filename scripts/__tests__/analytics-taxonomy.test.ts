@@ -114,6 +114,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.43.0': '8cd449505553e05446a7cefa0781c9452b0b5d2c202a9142b278e10db5db4675',
   // MUT-365: pricing_viewed, pricing_period_switched, pricing_plan_chosen (landing and the /signup picker).
   '2.44.0': '951e2f3f85bacb0765a8468c069bd6d661ae3abda23908835732eb0089883ce7',
+  // MUT-1353 (epic MUT-1351): desk_trial_given, desk_trial_changed, billing_accountant_trial_viewed (portal).
+  '2.45.0': 'a94ce9aba42875827f492c6a88494374060080ae07e96ca0e037346114e6ebf4',
 };
 
 const SURFACES = ['landing', 'portal', 'ios', 'android'] as const;
@@ -350,6 +352,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       share_link_opened: ['portal'],
       period_downloaded: ['portal', 'ios', 'android'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
+      // MUT-1353 (2.45.0): the accountant's trial on the desk and in the client's Billing.
+      desk_trial_given: ['portal'],
+      desk_trial_changed: ['portal'],
+      billing_accountant_trial_viewed: ['portal'],
       // MUT-731: Starter's limits and the free choice after a cancel (portal only; the phone sells nothing).
       plan_cap_reached: ['portal'],
       plan_upgrade_offered: ['portal'],

@@ -129,6 +129,10 @@ export const ERROR_CODES = {
   CLAIM_CODE_LOCKED: 403,
   /** MUT-765 (ACCT-10): a setup action on a customer who has already claimed their account; only the read grant remains. */
   CUSTOMER_CLAIMED: 403,
+  /** MUT-1352 (ADR-469): a pilot-phase trial's length can't change once the pilot window has closed (1 Feb 2027 by default). */
+  TRIAL_WINDOW_CLOSED: 403,
+  /** MUT-1352: another live grant (an operator pilot or plan) covers the customer, so the accountant's trial can't be changed. */
+  TRIAL_OTHER_GRANT: 409,
   // MUT-782 (ADR-343): the period is past this step (a confirmed period no longer moves).
   VAT_PERIOD_STATE: 409,
   /**

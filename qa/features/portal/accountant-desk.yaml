@@ -15,6 +15,8 @@ paths:
   - src/hosted/data/clientBooksQueries.ts
   - src/hosted/components/PhoneForm.tsx
   - src/hosted/format/phone.ts
+  # MUT-1353 (epic MUT-1351): the trial's day helpers.
+  - src/hosted/format/dates.ts
 features:
   - id: add
     title: An approved accountant adds a client and gets the code to say out loud
@@ -141,3 +143,29 @@ features:
       - The email shows with the client's own phone, else the accountant's note, else Add phone
       - PATCH /v1/clients/<id> carries the number and the row shows it
       - A bad number is refused inline and nothing is sent
+  - id: trial-give
+    title: The accountant gives a free trial while adding a client (pilot, then after the pilot)
+    tier: secondary
+    tickets: [MUT-1353, MUT-1352]
+    steps:
+      - Open Add client while the pilot runs
+      - Read the trial already on at 60 days, with its last day
+      - Add the client and read the code
+      - Add a client after the pilot, choosing a plan
+    expect:
+      - The trial switch "Free trial · Business" starts on, Days 60, "Up to 60", and "Ends <date>" follows the days
+      - POST /v1/accountant/customers carries trial { days } (no plan in the pilot)
+      - The code pane says "Free Business trial until <date>" and offers Done only, no Take card; the row reads "Trial until <date>" with no action
+      - After the pilot no plan is chosen for the accountant, each plan shows its monthly price before VAT with the VAT line, Add without a plan says "Choose a plan", and the post carries trial { days, plan }
+  - id: trial-change
+    title: The accountant changes a running trial's length from the client's drawer
+    tier: secondary
+    tickets: [MUT-1353, MUT-1352]
+    steps:
+      - Open a client on a trial from the desk
+      - Change length to a longer trial
+      - Try more days than the cap
+    expect:
+      - The drawer shows "Free trial · Business" and "Trial until <date>" with Change length
+      - The box shows the days, "Up to 60 · Started <date>", and the new last day as typed; Save sends PUT /v1/accountant/customers/<id>/trial { days }
+      - More than the cap says "1 to 60 days" and sends nothing

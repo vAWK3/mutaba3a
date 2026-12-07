@@ -73,6 +73,9 @@ export const TEMPLATE_IDS = [
   'pilot-end-d1',
   'pilot-end-end',
   'pilot-end-grace-over',
+  // MUT-1355 (ADR-469): the end of an after-pilot trial an accountant gave (three days before, and the day after).
+  'accountant-trial-ending',
+  'accountant-trial-ended',
   // MUT-1212 (ADR-433): the one notice before the me-west1 move (date and window). Sent by an operator command only.
   'move-notice',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
@@ -147,6 +150,14 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
  * the day Starter starts: calendar days, never money dates), the recap's counts and the offer's percent and last day.
  * No amount, no client's name. `offLink` is the series' own mail-off page (`pilot-end`).
  */
+/** MUT-1355 (ADR-469): the trial's plan, its last day (Asia/Jerusalem), who gave it (null once unknown) and Subscribe's link. No amount. */
+export interface AccountantTrialMailVars {
+  plan: 'solo' | 'business' | 'firm';
+  lastDay: CalendarDay;
+  accountantName: string | null;
+  link: string;
+}
+
 export interface PilotEndMailVars {
   /** `creator`: the pilot is theirs. `co-owner`: an owner of one of the creator's businesses; named `managerName`, no price. */
   role: 'creator' | 'co-owner';
@@ -181,6 +192,8 @@ export interface TemplateVars {
   'pilot-end-d1': PilotEndMailVars;
   'pilot-end-end': PilotEndMailVars;
   'pilot-end-grace-over': PilotEndMailVars;
+  'accountant-trial-ending': AccountantTrialMailVars;
+  'accountant-trial-ended': AccountantTrialMailVars;
   /** MUT-1212 (ADR-433): the move's day (Asia/Jerusalem) and its window, "HH:MM" Israel time. */
   'move-notice': { day: CalendarDay; from: string; to: string };
   /** MUT-366: a SIGNUP link to /setup. */

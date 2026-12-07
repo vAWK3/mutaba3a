@@ -45,6 +45,7 @@ describe('MUT-333 catalog: tables and user columns added since', () => {
       'billing_plan_changes.userId': 'delete',
       'pilot_end_notices.userId': 'delete',
       'entitlement_grants.referredByUserId': 'anonymize',
+      'entitlement_grants.givenByUserId': 'anonymize',
       'users.provisionedByUserId': 'anonymize',
     });
   });

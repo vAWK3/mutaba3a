@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -11,7 +11,11 @@ import { mapDeskError, type DeskBanner } from '../../components/accountantErrors
 import { CodeReveal } from '../../components/CodeReveal';
 import { Drawer } from '../../components/Drawer';
 import { ProfileBanner } from '../../components/ProfileBanner';
-import { ACCOUNTANT_CUSTOMERS_KEY, useCreateCustomer, useReissueLink } from '../../data/accountantCustomersQueries';
+import { ACCOUNTANT_CUSTOMERS_KEY, useAccountantCustomers, useCreateCustomer, useReissueLink } from '../../data/accountantCustomersQueries';
+import { trackPortal } from '../../analytics/portalAnalytics';
+import { formatDay } from '../../format/dates';
+import { TrialFields } from './DeskTrial';
+import { checkTrial, initialTrial, trialRequestOf, type TrialFieldError, type TrialValue } from './trialForm';
 import { useAttemptKey } from '../../data/attemptKey';
 import { countryName } from '../../data/countries';
 import { isPortalLanguage, LANGUAGE_NAMES, portalLanguages } from '../../../lib/i18n/languages';
@@ -24,6 +28,9 @@ import { TakeCardPane } from './TakeCardPane';
  * is the code the accountant says out loud, and where the link went, with Take card straight after (Basel,
  * 2026-11-30): the accountant may finish everything but the password in one sitting, while the customer is unclaimed
  * (ADR-295). The plan, customer type and billing address are asked there (B13), the country preset from the first pane. Refusals are banners at the top of the drawer body; an existing address is one of them.
+ *
+ * MUT-1353 (ADR-469, wireframe A): while trials are on (`trialPolicy`), the form ends with the trial section, on by
+ * default at the cap (Q3). With a trial the code pane ends at the code: Done only, no Take card (Q2).
  */
 const FORM_ID = 'hosted-desk-add-customer-form';
 
@@ -47,13 +54,20 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
   const [added, setAdded] = useState<Schemas['ProvisionedCustomer'] | null>(null);
   const [addedCountry, setAddedCountry] = useState<string>(DEFAULT_DESK_COUNTRY);
   const [takingCard, setTakingCard] = useState(false);
+  // MUT-1353: the trial section's state, seeded from the desk list's policy once it has arrived.
+  const desk = useAccountantCustomers();
+  const policy = desk.data?.trialPolicy ?? null;
+  const [trial, setTrial] = useState<TrialValue | null>(null);
+  const [trialError, setTrialError] = useState<TrialFieldError>(null);
+  const trialValue = policy ? (trial ?? initialTrial(policy)) : null;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const codeLabelId = useId();
   // Synchronous: two quick clicks both pass validation before the mutation reports pending.
   const submitting = useRef(false);
 
   const form = useForm<Values>({ resolver: zodResolver(schema) as never, defaultValues: { displayName: '', profileName: '', email: '', locale: isPortalLanguage(language) ? language : 'ar', country: DEFAULT_DESK_COUNTRY } });
-  const { register, handleSubmit, formState } = form;
+  const { register, handleSubmit, formState, control } = form;
+  const formCountry = useWatch({ control, name: 'country' });
 
   // The second pane takes focus, so a screen reader announces it.
   useEffect(() => {
@@ -66,8 +80,13 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
     setBanner(mapped.banner);
   };
 
-  const onSubmit = async (values: Values) => {
+  const onSubmit = async (values: Values, withTrial: TrialValue | null = trialValue) => {
     if (submitting.current) return;
+    // T18: the policy has not arrived yet, so the trial's default isn't known: wait for it.
+    if (desk.isPending) return;
+    const trialCheck = policy && withTrial ? checkTrial(policy, withTrial) : null;
+    setTrialError(trialCheck);
+    if (trialCheck) return;
     submitting.current = true;
     setBanner(null);
     const place = deskCountryOf(values.country);
@@ -78,6 +97,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
       defaultCurrency: place.currency,
       timezone: place.timezone,
       locale: values.locale,
+      ...(policy && withTrial && withTrial.on ? { trial: trialRequestOf(policy, withTrial) } : {}),
     };
     try {
       const answer = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -86,6 +106,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
         return;
       }
       attempt.succeeded();
+      if (answer.trial) void trackPortal('desk_trial_given', { phase: answer.trial.phase, days: answer.trial.days, plan: answer.trial.tier.toLowerCase() });
       setAddedCountry(values.country);
       setAdded(answer);
     } catch (error) {
@@ -108,6 +129,13 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
     }
   };
 
+  /** T19: trials were switched off meanwhile: the same client without a trial (a new body, so a new key). */
+  const addWithoutTrial = () => {
+    const off = trialValue ? { ...trialValue, on: false } : null;
+    setTrial(off);
+    void handleSubmit((values) => onSubmit(values, off))();
+  };
+
   const fieldError = (field: keyof Values) => {
     const message = formState.errors[field]?.message;
     return message ? (
@@ -125,7 +153,13 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
         onClose={onClose}
         closeLabel={t('common.close')}
         footer={
-          takingCard ? undefined : (
+          takingCard ? undefined : added.trial ? (
+            <div className="drawer-footer-right">
+              <Button type="button" onClick={onClose}>
+                {t('hosted.desk.addDrawer.done')}
+              </Button>
+            </div>
+          ) : (
             <div className="drawer-footer-right">
               <Button type="button" variant="secondary" onClick={onClose}>
                 {t('hosted.desk.addDrawer.done')}
@@ -151,6 +185,11 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
               {t('hosted.desk.next.resend')}
             </Button>
           </ProfileBanner>
+        )}
+        {added.trial && (
+          <p className="hp-muted" data-testid="desk-trial-given">
+            {t('hosted.desk.trial.given', { plan: t(`hosted.plan.name.${added.trial.tier.toLowerCase()}`), date: formatDay(added.trial.lastDay, language) })}
+          </p>
         )}
         {added.claimCode && (
           <>
@@ -181,8 +220,16 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
         </div>
       }
     >
-      <form id={FORM_ID} onSubmit={handleSubmit(onSubmit)} noValidate>
-        {banner && <ProfileBanner banner={banner} />}
+      <form id={FORM_ID} onSubmit={handleSubmit((values) => onSubmit(values))} noValidate>
+        {banner && (
+          <ProfileBanner banner={banner}>
+            {banner.key === 'hosted.desk.trial.errors.off' && (
+              <Button type="button" variant="ghost" size="sm" onClick={addWithoutTrial}>
+                {t('hosted.desk.trial.addWithout')}
+              </Button>
+            )}
+          </ProfileBanner>
+        )}
         <div className="form-group">
           <label className="form-label" htmlFor={`${FORM_ID}-name`}>
             {t('hosted.desk.addDrawer.name')}
@@ -228,6 +275,20 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
             ))}
           </Select>
         </div>
+        {policy && trialValue && (
+          <TrialFields
+            idPrefix={FORM_ID}
+            policy={policy}
+            value={trialValue}
+            error={trialError}
+            country={formCountry}
+            onChange={(next) => {
+              setTrial(next);
+              setTrialError(null);
+            }}
+          />
+        )}
+        {desk.isPending && <div className="hp-skeleton hp-desk-trial-skeleton" aria-hidden="true" />}
       </form>
     </Drawer>
   );

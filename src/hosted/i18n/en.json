@@ -2006,6 +2006,11 @@
           "chooseBusinesses": "Choose which businesses stay active",
           "failed": "Couldn't change the plan"
         }
+      },
+      "accountantTrial": {
+        "chip": "Trial",
+        "headline": "{plan} free until {date}",
+        "from": "From {name}"
       }
     },
     "selfService": {
@@ -2889,6 +2894,11 @@
           "label": "Invoice inbox off",
           "sub": "Stays closed while it is on for everyone.",
           "confirmOff": "{email} gets the invoice inbox back."
+        },
+        "trial_cap_90": {
+          "label": "Trial up to 90 days",
+          "sub": "Their accountant can extend the trial to 90 days.",
+          "confirmOff": "{email}'s trial goes back to a 60-day limit."
         }
       },
       "firms": {
@@ -4805,7 +4815,37 @@
         "filed": "Filed"
       },
       "viaLink": "Via your link",
-      "payslipsLine": "Payslips {month}: {n} of {total}"
+      "payslipsLine": "Payslips {month}: {n} of {total}",
+      "trial": {
+        "title": "Free trial",
+        "titlePlan": "Free trial · {plan}",
+        "plan": "Plan",
+        "days": "Days",
+        "upTo": "Up to {max}",
+        "upToStarted": "Up to {max} · Started {date}",
+        "endsOn": "Ends {date}",
+        "until": "Trial until {date}",
+        "endsIn": {
+          "one": "Trial ends in {count} day",
+          "other": "Trial ends in {count} days"
+        },
+        "endsToday": "Trial ends today",
+        "otherFree": "Free until {date}",
+        "perMonth": "{price} a month",
+        "given": "Free {plan} trial until {date}",
+        "change": "Change length",
+        "save": "Save",
+        "saving": "Saving…",
+        "addWithout": "Add without trial",
+        "errors": {
+          "off": "Free trials are off right now.",
+          "range": "1 to {max} days",
+          "min": "At least {min} days",
+          "plan": "Choose a plan",
+          "window": "Pilot trials can't be changed any more.",
+          "otherGrant": "Another free period covers this client."
+        }
+      }
     },
     "accountantChannel": {
       "code": {

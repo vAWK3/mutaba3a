@@ -97,6 +97,21 @@ export interface StubCustomer {
   paid: boolean;
   /** The Stripe webhook is slow: after Checkout the list says paid only from this moment (ms since epoch). */
   paidAt?: number;
+  /** MUT-1353: the trial this accountant gave (the desk row's `trial`), as the server answers it. */
+  trial?: { phase: 'pilot' | 'after'; tier: 'SOLO' | 'BUSINESS' | 'FIRM'; startDay: string; days: number; maxDays: number; changeable: boolean } | null;
+}
+
+/** MUT-1353: Asia/Jerusalem calendar days, as the server counts a trial's days (day 1 = the first day). */
+export function jerusalemDay(at: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+export function addDaysTo(day: string, days: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
+}
+function trialView(trial: NonNullable<StubCustomer['trial']>) {
+  const lastDay = addDaysTo(trial.startDay, trial.days - 1);
+  return { phase: trial.phase, tier: trial.tier, startDay: trial.startDay, lastDay, endsAt: `${lastDay}T21:59:59.000Z`, days: trial.days };
 }
 
 export const CAFE_USER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -146,6 +161,8 @@ export interface ClientBooksOptions {
   customers?: StubCustomer[];
   /** MUT-768 follow-up: GET /v1/billing carries the plans on sale and Israel's VAT, as a configured server does. */
   prices?: boolean;
+  /** MUT-1353 (ADR-469): what a set-up may give (the desk list's `trialPolicy`); absent = trials are off. */
+  trialPolicy?: { phase: 'pilot' | 'after'; maxDays: number };
   /** MUT-565: the person already reads the three free client books (/v1/me carries `clientBooks`, billing is configured). */
   freeBooksUsed?: boolean;
   /** MUT-314: the receipts zip ticket answers too large. */
@@ -410,8 +427,10 @@ export class ClientBooksApi {
           state: c.state,
           link: c.state === 'claimed' ? null : { expiresAt: linkEnds(), mailStatus: 'SENT' },
           paid: c.paid || (c.paidAt !== undefined && now >= c.paidAt),
+          trial: c.trial ? { ...trialView(c.trial), maxDays: c.trial.maxDays, changeable: c.trial.changeable } : null,
         })),
         nextBefore: null,
+        trialPolicy: this.options.trialPolicy ?? null,
       });
     }
     if (method === 'POST' && path === '/v1/accountant/customers') {
@@ -420,13 +439,26 @@ export class ClientBooksApi {
       const name = String(body?.profileName ?? '');
       const displayName = String(body?.displayName ?? '');
       const email = String(body?.email ?? '');
-      customers.push({ userId, profileId, name, email, displayName, state: 'awaiting_claim', paid: false });
+      // MUT-1353: a trial from the set-up (the server's checks live in its own tests; here, the shape it answers).
+      const asked = body?.trial as { days: number; plan?: 'SOLO' | 'BUSINESS' | 'FIRM' } | undefined;
+      const policy = this.options.trialPolicy;
+      if (asked && !policy) return error(422, 'VALIDATION_FAILED', { reason: 'TRIALS_OFF' });
+      const trial = asked && policy ? { phase: policy.phase, tier: asked.plan ?? 'BUSINESS', startDay: jerusalemDay(), days: asked.days, maxDays: policy.maxDays, changeable: true } : null;
+      customers.push({ userId, profileId, name, email, displayName, state: 'awaiting_claim', paid: false, trial });
       this.clients.push({ profileId, name, ownerName: displayName, status: 'active', entriesThisMonth: 0, lastActivityAt: null });
-      return json({ status: 'created', customer: { userId, email, displayName }, profile: { id: profileId, name }, claimCode: FIRST_CODE, linkExpiresAt: linkEnds(), mailSent: true }, 201);
+      return json({ status: 'created', customer: { userId, email, displayName }, profile: { id: profileId, name }, claimCode: FIRST_CODE, linkExpiresAt: linkEnds(), mailSent: true, trial: trial ? trialView(trial) : null }, 201);
     }
-    const match = /^\/v1\/accountant\/customers\/([^/]+)\/(link|email|checkout-session)$/.exec(path);
+    const match = /^\/v1\/accountant\/customers\/([^/]+)\/(link|email|checkout-session|trial)$/.exec(path);
     const customer = match ? customers.find((c) => c.userId === match[1]) : undefined;
     if (!match || !customer) return error(404, 'NOT_FOUND');
+    if (match[2] === 'trial') {
+      // MUT-1353 (ADR-469): Change length, from the first day, up to the cap.
+      const days = Number(body?.days);
+      if (!customer.trial || !customer.trial.changeable) return error(404, 'NOT_FOUND');
+      if (!Number.isInteger(days) || days < 1 || days > customer.trial.maxDays) return error(422, 'VALIDATION_FAILED', { reason: 'TRIAL_DAYS_RANGE', max: customer.trial.maxDays });
+      customer.trial = { ...customer.trial, days };
+      return json({ ...trialView(customer.trial), maxDays: customer.trial.maxDays, changeable: true });
+    }
     if (match[2] === 'checkout-session') {
       // ADR-295: the accountant's Checkout is for an unclaimed customer only (404 once claimed, as the server answers).
       if (customer.state === 'claimed') return error(404, 'NOT_FOUND');

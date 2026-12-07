@@ -2063,6 +2063,11 @@
           "chooseBusinesses": "בחירת העסקים שיישארו פעילים",
           "failed": "לא הצלחנו לשנות את המסלול"
         }
+      },
+      "accountantTrial": {
+        "chip": "ניסיון",
+        "headline": "{plan} בחינם עד {date}",
+        "from": "מאת {name}"
       }
     },
     "selfService": {
@@ -2960,6 +2965,11 @@
           "label": "תיבת חשבוניות כבויה",
           "sub": "נשארת סגורה גם כשהיא פתוחה לכולם.",
           "confirmOff": "{email} מקבל בחזרה את תיבת החשבוניות."
+        },
+        "trial_cap_90": {
+          "label": "ניסיון עד 90 יום",
+          "sub": "רואה החשבון יכול להאריך את הניסיון עד 90 יום.",
+          "confirmOff": "הניסיון של {email} חוזר למגבלה של 60 יום."
         }
       },
       "firms": {
@@ -4929,7 +4939,38 @@
         "filed": "הוגש"
       },
       "viaLink": "דרך הקישור שלכם",
-      "payslipsLine": "תלושים {month}: {n} מתוך {total}"
+      "payslipsLine": "תלושים {month}: {n} מתוך {total}",
+      "trial": {
+        "title": "ניסיון חינם",
+        "titlePlan": "ניסיון חינם · {plan}",
+        "plan": "מסלול",
+        "days": "ימים",
+        "upTo": "עד {max}",
+        "upToStarted": "עד {max} · התחיל ב-{date}",
+        "endsOn": "מסתיים ב-{date}",
+        "until": "ניסיון עד {date}",
+        "endsIn": {
+          "one": "הניסיון מסתיים בעוד יום",
+          "two": "הניסיון מסתיים בעוד יומיים",
+          "other": "הניסיון מסתיים בעוד {count} ימים"
+        },
+        "endsToday": "הניסיון מסתיים היום",
+        "otherFree": "חינם עד {date}",
+        "perMonth": "{price} לחודש",
+        "given": "ניסיון {plan} חינם עד {date}",
+        "change": "שינוי משך",
+        "save": "שמירה",
+        "saving": "שומרים…",
+        "addWithout": "הוספה ללא ניסיון",
+        "errors": {
+          "off": "תקופות הניסיון כבויות כרגע.",
+          "range": "1 עד {max} ימים",
+          "min": "לפחות {min} ימים",
+          "plan": "יש לבחור מסלול",
+          "window": "כבר אי אפשר לשנות ניסיונות פיילוט.",
+          "otherGrant": "תקופה חינמית אחרת חלה על הלקוח הזה."
+        }
+      }
     },
     "accountantChannel": {
       "code": {

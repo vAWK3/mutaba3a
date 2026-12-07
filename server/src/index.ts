@@ -1,4 +1,5 @@
 import { momentsSettingsFrom } from './moments/settings.js';
+import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
 import { RouteMeter } from './usage/route-meter.js';
 import { IdNumberVault } from './payroll/id-number.js';
 import { TwoFactorKeys, TWO_FACTOR_POLICY } from './auth/two-factor.js';
@@ -324,6 +325,8 @@ const app = createApp({
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,
   accountantProvisioning: config.ACCOUNTANT_PROVISIONING,
+  // MUT-1352 (ADR-469): the accountant's trial at set-up, dark unless ACCOUNTANT_TRIALS.
+  accountantTrials: config.ACCOUNTANT_TRIALS ? { pilotEndsAt: trialPilotEndsAtOf(config.ACCOUNTANT_TRIAL_PILOT_ENDS_AT), cohort: config.ACCOUNTANT_TRIAL_COHORT } : null,
   push: pushService,
   vatPeriodReminders: config.VAT_PERIOD_REMINDERS,
   accountantMessages: config.ACCOUNTANT_MESSAGES,

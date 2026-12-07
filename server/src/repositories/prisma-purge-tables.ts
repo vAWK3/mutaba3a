@@ -158,6 +158,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'entitlement_grants.userId': 'delete',
   // MUT-752: a pilot grant the person referred stays on its tester, with no referrer named (SET NULL).
   'entitlement_grants.referredByUserId': 'anonymize',
+  // MUT-1352 (ADR-469): a trial the person gave as an accountant stays on its customer, with no giver named (SET NULL).
+  'entitlement_grants.givenByUserId': 'anonymize',
   // MUT-532: the person's pauses, stay offer, cancels and switches (also ON DELETE CASCADE).
   'billing_retention_events.userId': 'delete',
   // MUT-734: the person's plan changes (also ON DELETE CASCADE).

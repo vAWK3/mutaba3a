@@ -1652,6 +1652,9 @@ export const api = {
     request<Schemas['ProvisionedLink']>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/link`, { idempotencyKey }),
   changeCustomerEmail: (userId: string, email: string, idempotencyKey: string) =>
     request<Schemas['ProvisionedLink']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/email`, { body: { email }, idempotencyKey }),
+  /** MUT-1353 (ADR-469): Change length of the trial this accountant gave; `days` counts from the trial's first day. */
+  changeCustomerTrial: (userId: string, days: number, idempotencyKey: string) =>
+    request<Schemas['DeskTrial']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/trial`, { body: { days }, idempotencyKey }),
   /** Stripe Checkout for the customer's plan, paid by the accountant in the room. Returns where to send the browser. */
   customerCheckout: (userId: string, body: Schemas['ActivationCheckoutRequest']) =>
     request<BillingRedirect>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/checkout-session`, { body }),

@@ -115,6 +115,8 @@ describe('GET /v1/billing (MUT-362)', () => {
       pendingChange: null,
       pilot: null,
       pilotEnded: null,
+      // MUT-1352: no accountant gave this person a trial.
+      accountantTrial: null,
       planChange: { canUpgradeTo: [], canDowngradeTo: [] },
       // MUT-950: nothing announced for this person.
       planNotices: [],
