@@ -1,0 +1,462 @@
+<title>MTB3A Nav Shell</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a control bar, then the chosen alternative's thesis, then a desktop frame beside a phone frame, then the map and judgement. Wireframe tokens mirror MColors (Brand v2). */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --peach: #FED4B9; --peach-ink: #723300;
+  --butter: #F6E8B3; --butter-ink: #67450A; --glass: rgba(255,252,247,.78); --shadow: 0 6px 24px rgba(57,47,75,.12);
+  --page: #EFE9F4; --ph: #F3EEF8;
+  --sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.8); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --ph: #2A2236; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.8); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --ph: #2A2236; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--page); }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 17px; margin: 0 0 8px; font-weight: 600; text-wrap: balance; }
+.sub { color: var(--ink2); margin: 0; max-width: 75ch; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 10px 18px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 5px 11px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.thesis { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px 24px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.thesis p { margin: 0; color: var(--ink2); font-size: 13px; }
+.thesis b { color: var(--ink); font-weight: 600; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; vertical-align: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; flex: 1 1 760px; min-width: 0; border-radius: 16px; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+
+/* ---------- frames ---------- */
+.desk { width: 1120px; height: 690px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 760px; background: var(--canvas); border: 10px solid #1c1726; border-radius: 44px; position: relative; overflow: hidden; flex: none; color: var(--ink); }
+.phone .notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 26px; background: #1c1726; border-radius: 0 0 16px 16px; z-index: 9; }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.corner { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 18px; color: var(--ink2); flex: none; }
+.corner.special { background: var(--butter); color: var(--butter-ink); border-color: transparent; }
+.mid { flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.chip { height: 44px; border-radius: 22px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 14px; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #D16B7A; flex: none; }
+.pill { height: 44px; border-radius: 22px; padding: 4px; display: flex; gap: 2px; }
+.pill a { all: unset; cursor: pointer; padding: 0 14px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink2); white-space: nowrap; }
+.pill a.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.pill a.sp { color: var(--butter-ink); }
+.pill a.sp.on, .pill a.sp:hover { background: var(--butter); }
+.island { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--lav); color: var(--lav-ink); flex: none; }
+.pg { position: absolute; inset: 78px 0 0; overflow: auto; padding: 8px 40px 40px; }
+.pg.withside { inset-inline-start: 236px; inset-block-start: 0; padding-top: 28px; }
+.head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.head h3 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.sp-head h3 { color: var(--butter-ink); }
+.grow { flex: 1; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.views button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.views button[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.n { font-family: var(--mono); font-size: 12px; }
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ink2); padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.t-rose { background: var(--rose); color: var(--rose-ink); } .t-peach { background: var(--peach); color: var(--peach-ink); }
+.t-lav { background: var(--lav); color: var(--lav-ink); } .t-mint { background: var(--mint); color: var(--mint-ink); }
+.t-butter { background: var(--butter); color: var(--butter-ink); }
+.link { color: var(--primary); font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.tabs span { padding: 8px 0; font-size: 14px; color: var(--ink2); }
+.tabs span.on { color: var(--primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--primary); }
+.drop { border: 1.5px dashed var(--line); border-radius: 16px; padding: 28px; text-align: center; background: var(--surface); }
+.needs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.needs div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; display: flex; gap: 10px; align-items: center; }
+.ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 8px; }
+.way { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.ph-art { width: 100%; height: 88px; border-radius: 12px; border: 1px dashed var(--line); display: grid; place-items: center; font-size: 11px; color: var(--ink2); text-align: center; padding: 6px; background: var(--field); }
+.mailbox { font-family: var(--mono); font-size: 13px; background: var(--field); padding: 6px 10px; border-radius: 8px; direction: ltr; unicode-bidi: isolate; }
+.spgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.spcard { background: var(--butter); color: var(--butter-ink); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 8px; min-height: 160px; }
+.spcard.later { background: var(--surface); color: var(--ink2); border: 1px dashed var(--line); }
+.spcard b { font-size: 17px; }
+.side { position: absolute; inset-block: 0; inset-inline-start: 0; width: 236px; background: var(--surface); border-inline-end: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+.side .chip { height: 40px; justify-content: flex-start; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 8px; }
+.side a { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; font-size: 14px; color: var(--ink2); }
+.side a.l1 { color: var(--ink); font-weight: 600; margin-top: 6px; }
+.side a.l2 { padding-inline-start: 26px; font-size: 13px; }
+.side a.on { background: var(--lav); color: var(--lav-ink); }
+.side a.sp { background: var(--butter); color: var(--butter-ink); margin-top: 10px; }
+.side .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* phone internals */
+.ptop { position: absolute; top: 34px; inset-inline: 14px; display: flex; align-items: center; gap: 8px; z-index: 4; }
+.pbtn { height: 40px; min-width: 40px; border-radius: 20px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; position: relative; cursor: pointer; }
+.badge { position: absolute; top: -3px; inset-inline-end: -3px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--rose-ink); color: var(--rose); font-size: 11px; display: grid; place-items: center; font-family: var(--mono); }
+.pbody { position: absolute; inset: 84px 0 0; overflow: auto; padding: 0 14px 120px; }
+.kp-amt { text-align: center; font-family: var(--mono); font-size: 52px; margin: 24px 0 6px; }
+.kinds { display: flex; justify-content: center; gap: 6px; margin-bottom: 10px; }
+.kinds span { padding: 6px 12px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); color: var(--ink2); }
+.kinds span.on { background: var(--rose); color: var(--rose-ink); border-color: transparent; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.keys div { height: 58px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-family: var(--mono); font-size: 22px; }
+.save { margin-top: 10px; height: 52px; border-radius: 18px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-weight: 600; }
+.psegs { display: flex; background: var(--field); border-radius: 12px; padding: 3px; margin: 4px 0 10px; }
+.psegs span { flex: 1; text-align: center; padding: 7px 0; border-radius: 9px; font-size: 13px; color: var(--ink2); cursor: pointer; }
+.psegs span.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.prow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-bottom: 8px; }
+.prow .r { text-align: end; }
+.ptitle { font-size: 24px; font-weight: 700; margin: 4px 0 6px; display: flex; align-items: center; gap: 8px; }
+.pbar { position: absolute; bottom: 22px; inset-inline: 14px; height: 60px; border-radius: 30px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 5; }
+.pbar span { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--ink2); gap: 2px; cursor: pointer; min-width: 48px; }
+.pbar span.on { color: var(--lav-ink); font-weight: 600; }
+.pbar span.sp { color: var(--butter-ink); }
+.pbar .kpd { width: 52px; height: 52px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 20px; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 10px 16px 30px; z-index: 7; }
+.scrim { position: absolute; inset: 0; background: rgba(20,14,30,.35); z-index: 6; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+.door { display: flex; align-items: center; gap: 12px; padding: 14px 10px; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 8px; cursor: pointer; }
+.door.sp { background: var(--butter); color: var(--butter-ink); border-color: transparent; }
+.icon { width: 34px; height: 34px; border-radius: 10px; background: var(--field); display: grid; place-items: center; font-size: 16px; flex: none; }
+
+/* below the stage */
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.card th, .card td { text-align: start; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.card th { color: var(--ink2); font-weight: 500; }
+.ok { color: var(--mint-ink); } .warn { color: var(--peach-ink); } .bad { color: var(--rose-ink); }
+.tw { overflow-x: auto; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .glass { backdrop-filter: none; background: var(--surface); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>MTB3A nav shell: Home · In · Out · Customers · Special</h1>
+    <p class="sub">Three whole alternatives for the shell, In, Out and Special features, on the desktop portal and the Flutter phone. The You island and the profile chip are fixed (ADR-472). Wireframe type is IBM Plex Sans Arabic standing in for Thmanyah; dashed boxes are Claude Design placeholders.</p>
+  </header>
+
+  <div class="bar" role="toolbar" aria-label="Wireframe controls">
+    <div class="grp"><span>Alternative</span><div class="seg" id="c-alt"><button data-v="A">A</button><button data-v="B">B</button><button data-v="C">C</button></div></div>
+    <div class="grp"><span>Screen</span><div class="seg" id="c-scr"><button data-v="home">Home</button><button data-v="in">In</button><button data-v="out">Out</button><button data-v="special">Special</button></div></div>
+    <div class="grp"><span>State</span><div class="seg" id="c-st"><button data-v="full">With data</button><button data-v="empty">Empty</button></div></div>
+    <div class="grp"><span>Language</span><div class="seg" id="c-lang"><button data-v="ar">عربي</button><button data-v="en">English</button></div></div>
+    <div class="grp"><span>Theme</span><div class="seg" id="c-th"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  </div>
+
+  <section class="thesis" id="thesis" aria-live="polite"></section>
+
+  <div class="stage">
+    <div class="scroller"><p class="cap" id="cap-d">Desktop portal, 1120 px</p><div id="desk"></div></div>
+    <div><p class="cap">Flutter phone, 375 pt</p><div id="phone"></div></div>
+  </div>
+
+  <div class="cols">
+    <section class="card">
+      <h2>apple-design judgement</h2>
+      <div class="tw"><table>
+        <thead><tr><th>Principle</th><th>A</th><th>B</th><th>C</th></tr></thead>
+        <tbody>
+          <tr><td>Familiarity</td><td class="ok">Pill stays where it is; same words on phone</td><td class="ok">Pill stays; new phone bar</td><td class="bad">New chrome on the portal</td></tr>
+          <tr><td>Simplicity</td><td class="ok">Five doors, views one tap in</td><td class="ok">Four doors and a corner</td><td class="warn">Every view at once: more to scan</td></tr>
+          <tr><td>Wayfinding</td><td class="ok">Lit pill + view chips</td><td class="ok">Same</td><td class="ok">Both levels visible: best</td></tr>
+          <tr><td>Purpose (what not to build)</td><td class="ok">Smallest build</td><td class="warn">A bar over the keypad</td><td class="bad">Two new shells</td></tr>
+          <tr><td>Calm</td><td class="ok">Count only on To review</td><td class="ok">Same</td><td class="warn">A count on every view</td></tr>
+          <tr><td>Flexibility (phone vs desk)</td><td class="ok">Capture stays first on the phone</td><td class="warn">Bar competes with the keypad</td><td class="warn">Phone sheet adds a tap</td></tr>
+          <tr><td>Spatial consistency</td><td class="ok">Special sheet rises from its ✦</td><td class="ok">Corner opens in place</td><td class="ok">Sheet from the Money button</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>What moves from today</h2>
+      <div class="tw"><table>
+        <thead><tr><th>Today</th><th>Target</th><th>Size</th></tr></thead>
+        <tbody>
+          <tr><td>Pill: Home · Income · Received · Spent · Clients · Firm</td><td>Home · In · Out · Customers · Special</td><td>S</td></tr>
+          <tr><td>Received (pill)</td><td>In › Received</td><td>S</td></tr>
+          <tr><td>Documents (under Clients)</td><td>In › Documents, Issue from In</td><td>S</td></tr>
+          <tr><td>Currency exchange (under Received)</td><td>Special</td><td>S</td></tr>
+          <tr><td>Groups (Spent tab)</td><td>Special (Projects after MUT-1431)</td><td>S</td></tr>
+          <tr><td>Firm (pill)</td><td>Profile chip › This profile</td><td>S</td></tr>
+          <tr><td>Expenses + Receipts tabs</td><td>One Out list (MUT-1418)</td><td>M</td></tr>
+          <tr><td>Phone: Receipts · Recent buttons</td><td>Out · In; Recent: Recent · In · Out · Customers</td><td>M</td></tr>
+          <tr><td>العملاء for a business's customers</td><td>الزبائن; العملاء stays for an accountant's clients</td><td>S</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>Build order</h2>
+      <div class="tw"><table>
+        <thead><tr><th>Wave</th><th>Tickets</th><th>Size</th></tr></thead>
+        <tbody>
+          <tr><td>1 · shell and words (first)</td><td>MUT-1430 portal shell · MUT-1433 words · MUT-1441 phone shell · MUT-1442 phone words</td><td>S · S · M · S</td></tr>
+          <tr><td>2 · no ledger needed</td><td>MUT-1413 one In list · MUT-1418 one Out list · MUT-1419 ways to log · MUT-1432 empty-screen guide</td><td>M · M · S · S</td></tr>
+          <tr><td>Parallel, no code</td><td>MUT-1417 directives spike · MUT-1416 business type · MUT-1431 projects · MUT-1443 cheque model · MUT-1444 intake review · MUT-1445 help pattern · MUT-1446 threads</td><td>none</td></tr>
+          <tr><td>3 · after MUT-1417</td><td>MUT-1420 how it was paid · MUT-1423 To pay / No document · MUT-1414 either order · MUT-1421 bill vs receipt · MUT-1422 Books check · MUT-1415 + MUT-1424 cheques</td><td>L · M · L · M · M · L</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section class="card">
+      <h2>Basel's calls</h2>
+      <div class="tw"><table>
+        <thead><tr><th>Call</th><th>Recommended</th></tr></thead>
+        <tbody>
+          <tr><td>Shell layout</td><td>A</td></tr>
+          <tr><td>Bar words</td><td>en In · Out · Customers · Special; ar الدخل · المصاريف · الزبائن · ميزات خاصة</td></tr>
+          <tr><td>Hebrew client vs customer</td><td>לקוח for both; the corner keeps כרטסות לקוחות</td></tr>
+          <tr><td>Firm leaves the pill for the profile chip</td><td>Yes</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var S = { alt: 'A', scr: 'in', st: 'full', lang: 'ar', th: 'auto' };
+  try { var saved = JSON.parse(localStorage.getItem('navshell') || 'null'); if (saved) { for (var k in saved) if (k in S) S[k] = saved[k]; } } catch (e) {}
+
+  var T = {
+    ar: { home: 'الرئيسية', in: 'الدخل', out: 'المصاريف', cust: 'الزبائن', sp: 'ميزات خاصة', profile: 'استوديو نور', reports: 'التقارير',
+      owed: 'المستحق', received: 'المستلَم', docs: 'المستندات', all: 'الكل', review: 'للمراجعة', topay: 'للدفع', nodoc: 'بلا مستند',
+      recIncome: 'سجّل دخلًا', issue: 'أصدر مستندًا', logExp: 'سجّل مصروفًا', customer: 'الزبون', work: 'العمل', due: 'الاستحقاق', billed: 'المفوتَر', got: 'المستلَم', next: '',
+      overdue: 'متأخر', dueTag: 'مستحق', part: 'مستلم جزئيًا', cheque: 'شيك', settled: 'مسدّد', recordPay: 'سجّل الدفعة', issueInv: 'أصدر فاتورة', issueRec: 'أصدر إيصالًا',
+      vendor: 'المورد', date: 'التاريخ', amount: 'المبلغ', paidBy: 'الدفع', doc: 'المستند', howPaid: 'كيف دُفع؟', attach: 'أرفق المستند', markPaid: 'سجّل الدفع', reviewIt: 'راجِع',
+      unpaid: 'لم يُدفع', cash: 'نقدًا', card: 'بطاقة', chq: 'شيك', transfer: 'تحويل', bill: 'חשבונית עסקה', receipt: 'קבלה', none: 'لا يوجد',
+      drop: 'أسقط الإيصالات هنا', upload: 'ارفع', needs: 'يحتاجك', toIssue: 'للإصدار',
+      w1: 'اكتبه', w1b: 'أدخل مصروفًا', w2: 'امسحه بالهاتف', w2b: '[D? still: رمز QR يفتح التطبيق أو المتجر]', w3: 'أرسله بالبريد', copy: 'انسخ',
+      emptyIn: 'لا دخل بعد', exch: 'صرف العملات', exchLast: 'آخر صرف: 1,000 $ ← 3,640 ₪ · 3 كانون الأول', groups: 'المجموعات', groupsB: '3 مجموعات · آخرها «معرض دبي»', proj: 'المشاريع', export: 'ملف للمحاسب', later: 'لاحقًا', open: 'افتح',
+      recent: 'الأخيرة', money: 'المال', expense: 'مصروف', owedK: 'مستحق', recK: 'مستلم', save: 'احفظ', back: 'رجوع', firmNote: '',
+      d1: '2 كانون الأول', d2: '15 كانون الأول', d3: '20 كانون الأول', d4: '1 كانون الثاني 2027', d5: '7 كانون الأول · 08:41', d6: '6 كانون الأول · 19:12', d7: '12 كانون الثاني 2027', d8: '1 كانون الأول', d9: '3 كانون الأول',
+      c1: 'مطعم زيتون', c2: 'شركة الريان', c3: 'د. سامي حداد', c4: 'مخبز الشام', j1: 'هوية بصرية', j2: 'موقع إلكتروني · الدفعة 2', j3: 'لافتات العيادة', j4: 'شيك 0032118',
+      v1: 'باز · وقود', v2: 'أوفيس ديبو', v3: 'بيزك', v4: 'مطبعة الكرمل', v5: 'إيجار المكتب', inv: 'فاتورة 1042', rcp: 'إيصال 1041' },
+    en: { home: 'Home', in: 'In', out: 'Out', cust: 'Customers', sp: 'Special', profile: 'Nour Studio', reports: 'Reports',
+      owed: 'Owed', received: 'Received', docs: 'Documents', all: 'All', review: 'To review', topay: 'To pay', nodoc: 'No document',
+      recIncome: 'Record income', issue: 'Issue document', logExp: 'Log expense', customer: 'Customer', work: 'Work', due: 'Due', billed: 'Billed', got: 'Received', next: '',
+      overdue: 'Overdue', dueTag: 'Due', part: 'Partly received', cheque: 'Cheque', settled: 'Settled', recordPay: 'Record payment', issueInv: 'Issue invoice', issueRec: 'Issue receipt',
+      vendor: 'Supplier', date: 'Date', amount: 'Amount', paidBy: 'Paid by', doc: 'Document', howPaid: 'How was it paid?', attach: 'Attach document', markPaid: 'Record payment', reviewIt: 'Review',
+      unpaid: 'Not paid', cash: 'Cash', card: 'Card', chq: 'Cheque', transfer: 'Transfer', bill: 'Bill (עסקה)', receipt: 'Receipt (קבלה)', none: 'None',
+      drop: 'Drop receipts here', upload: 'Upload', needs: 'Needs you', toIssue: 'To issue',
+      w1: 'Type it', w1b: 'New expense', w2: 'Scan with the phone', w2b: '[D? still: QR that opens the app or the store]', w3: 'Send by email', copy: 'Copy',
+      emptyIn: 'No income yet', exch: 'Currency exchange', exchLast: 'Last: $1,000 → ₪3,640 · 3 Dec', groups: 'Groups', groupsB: '3 groups · latest "Dubai fair"', proj: 'Projects', export: 'File for the accountant', later: 'Later', open: 'Open',
+      recent: 'Recent', money: 'Money', expense: 'Expense', owedK: 'Owed', recK: 'Received', save: 'Save', back: 'Back',
+      d1: '2 Dec', d2: '15 Dec', d3: '20 Dec', d4: '1 Jan 2027', d5: '7 Dec · 08:41', d6: '6 Dec · 19:12', d7: '12 Jan 2027', d8: '1 Dec', d9: '3 Dec',
+      c1: 'Zaytoun Restaurant', c2: 'Al-Rayyan Co.', c3: 'Dr. Sami Haddad', c4: 'Al-Sham Bakery', j1: 'Brand identity', j2: 'Website · stage 2', j3: 'Clinic signage', j4: 'Cheque 0032118',
+      v1: 'Paz · fuel', v2: 'Office Depot', v3: 'Bezeq', v4: 'Carmel Print', v5: 'Office rent', inv: 'Invoice 1042', rcp: 'Receipt 1041' }
+  };
+  var THESIS = {
+    A: { t: 'A. Two binders in the pill', rec: true, best: 'The accountant\'s words, literally; smallest change from today; same words on portal and phone.', cost: 'Special takes a pill slot from something used more often.', learns: 'SUMIT, QuickBooks (Sales / Expenses).' },
+    B: { t: 'B. Four in the pill, Special as a corner', best: 'Special reads as a tool beside Reports; a calmer pill.', cost: 'A third corner; on the phone a new bottom bar sits over the keypad.', learns: 'Revolut, Wise (add-ons apart from the money flow).' },
+    C: { t: 'C. A desk sidebar with every view', best: 'The hundredth visit: one click to any view, both levels visible.', cost: 'Replaces the floating chrome of ADR-472; a sidebar takes 236 px; phone needs a sheet.', learns: 'Xero, Rivhit.' }
+  };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function L(k) { return esc(T[S.lang][k] == null ? k : T[S.lang][k]); }
+  function money(v, cur) { return '<bdi class="amt">' + (cur === '$' ? '$' + v : '₪' + v) + '</bdi>'; }
+
+  /* ---------- shared desktop content ---------- */
+  var VIEW_IN = 'owed', VIEW_OUT = 'review';
+  function inViews() {
+    var v = [['owed', 'owed', 4], ['received', 'received', 0], ['docs', 'docs', 0], ['all', 'all', 0]];
+    return '<div class="views" role="group">' + v.map(function (x) { return '<button data-vin="' + x[0] + '" aria-pressed="' + (VIEW_IN === x[0]) + '">' + L(x[1]) + (x[2] ? ' <span class="n">' + x[2] + '</span>' : '') + '</button>'; }).join('') + '</div>';
+  }
+  function outViews() {
+    var v = [['review', 'review', 2], ['topay', 'topay', 2], ['nodoc', 'nodoc', 1], ['all', 'all', 0]];
+    return '<div class="views" role="group">' + v.map(function (x) { return '<button data-vout="' + x[0] + '" aria-pressed="' + (VIEW_OUT === x[0]) + '">' + L(x[1]) + (x[2] ? ' <span class="n">' + x[2] + '</span>' : '') + '</button>'; }).join('') + '</div>';
+  }
+  function inTable() {
+    if (VIEW_IN === 'received') return '<table class="tbl"><thead><tr><th>' + L('customer') + '</th><th>' + L('date') + '</th><th>' + L('paidBy') + '</th><th>' + L('got') + '</th><th>' + L('doc') + '</th></tr></thead><tbody>' +
+      '<tr><td>' + L('c2') + '</td><td>' + L('d9') + '</td><td>' + L('transfer') + '</td><td>' + money('1,500') + '</td><td>' + L('rcp') + '</td></tr>' +
+      '<tr><td>' + L('c3') + '</td><td>' + L('d8') + '</td><td>' + L('card') + '</td><td>' + money('800', '$') + '</td><td><span class="link">' + L('issueRec') + '</span></td></tr></tbody></table>';
+    if (VIEW_IN === 'docs') return '<table class="tbl"><thead><tr><th>' + L('doc') + '</th><th>' + L('customer') + '</th><th>' + L('date') + '</th><th>' + L('amount') + '</th><th></th></tr></thead><tbody>' +
+      '<tr><td>' + L('inv') + '</td><td>' + L('c2') + '</td><td>' + L('d8') + '</td><td>' + money('4,200') + '</td><td><span class="tag t-peach">' + L('part') + '</span></td></tr>' +
+      '<tr><td>' + L('rcp') + '</td><td>' + L('c2') + '</td><td>' + L('d9') + '</td><td>' + money('1,500') + '</td><td><span class="tag t-mint">' + L('settled') + '</span></td></tr></tbody></table>';
+    var rows = [
+      ['c1', 'j1', 'd1', '6,500', '0', '', 'overdue', 't-rose', 'recordPay'],
+      ['c2', 'j2', 'd2', '4,200', '1,500', '', 'part', 't-peach', 'recordPay'],
+      ['c3', 'j3', 'd3', '1,200', '0', '$', 'dueTag', 't-lav', 'issueInv'],
+      ['c4', 'j4', 'd4', '2,000', '0', '', 'cheque', 't-butter', 'recordPay']
+    ];
+    return '<table class="tbl"><thead><tr><th>' + L('customer') + '</th><th>' + L('work') + '</th><th>' + L('due') + '</th><th>' + L('billed') + '</th><th>' + L('got') + '</th><th></th><th></th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + L(r[0]) + '</td><td class="muted">' + L(r[1]) + '</td><td>' + L(r[2]) + '</td><td>' + money(r[3], r[5]) + '</td><td>' + money(r[4], r[5]) + '</td><td><span class="tag ' + r[7] + '">' + L(r[6]) + '</span></td><td><span class="link">' + L(r[8]) + '</span></td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function outTable() {
+    var rows = {
+      review: [['v1', 'd5', '312.40', 'unpaid', 'receipt', 'reviewIt', 't-lav'], ['v2', 'd6', '189.90', 'card', 'receipt', 'reviewIt', 't-lav']],
+      topay: [['v3', 'd3', '249.00', 'unpaid', 'bill', 'markPaid', 't-peach'], ['v4', 'd7', '340.00', 'unpaid', 'bill', 'markPaid', 't-peach']],
+      nodoc: [['v5', 'd8', '3,800.00', 'chq', 'none', 'attach', 't-rose']]
+    };
+    var list = VIEW_OUT === 'all' ? rows.review.concat(rows.topay, rows.nodoc) : rows[VIEW_OUT];
+    return '<table class="tbl"><thead><tr><th>' + L('vendor') + '</th><th>' + L('date') + '</th><th>' + L('amount') + '</th><th>' + L('paidBy') + '</th><th>' + L('doc') + '</th><th></th></tr></thead><tbody>' +
+      list.map(function (r) { return '<tr><td>' + L(r[0]) + '</td><td>' + L(r[1]) + '</td><td>' + money(r[2], r[0] === 'v4' ? '$' : '') + '</td><td><span class="tag ' + r[6] + '">' + L(r[3]) + '</span></td><td class="muted">' + L(r[4]) + '</td><td><span class="link">' + L(r[5]) + '</span></td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function ways() {
+    return '<div class="ways">' +
+      '<div class="way"><b>' + L('w1') + '</b><button class="btn pri">+ ' + L('w1b') + '</button></div>' +
+      '<div class="way"><b>' + L('w2') + '</b><div class="ph-art">' + L('w2b') + '</div></div>' +
+      '<div class="way"><b>' + L('w3') + '</b><span class="mailbox">nour-studio.r7@in.mtb3a.com</span><button class="btn">' + L('copy') + '</button></div></div>';
+  }
+  function pageBody(sideViews) {
+    if (S.scr === 'home') return '<div class="drop"><div class="ph-art" style="max-width:320px;margin:0 auto 12px">[D? still: receipts drop illustration]</div><b>' + L('drop') + '</b><div style="margin-top:10px"><button class="btn pri">' + L('upload') + '</button></div></div>' +
+      '<h2 style="margin-top:20px">' + L('needs') + '</h2><div class="needs"><div><span class="tag t-lav">2</span>' + L('review') + '</div><div><span class="tag t-peach">1</span>' + L('toIssue') + '</div><div><span class="tag t-rose">1</span>' + L('overdue') + '</div></div>';
+    if (S.scr === 'in') {
+      var h = '<div class="head"><h3>' + L('in') + '</h3><span class="grow"></span><button class="btn">' + L('issue') + '</button><button class="btn pri">+ ' + L('recIncome') + '</button></div>';
+      if (S.st === 'empty') return h + '<div class="drop"><b>' + L('emptyIn') + '</b><div style="margin-top:12px;display:flex;gap:8px;justify-content:center"><button class="btn pri">+ ' + L('recIncome') + '</button><button class="btn">' + L('issue') + '</button></div></div>';
+      return h + (sideViews ? '' : inViews()) + inTable();
+    }
+    if (S.scr === 'out') {
+      var ho = '<div class="head"><h3>' + L('out') + '</h3><span class="grow"></span><button class="btn pri">+ ' + L('logExp') + '</button></div>';
+      if (S.st === 'empty') return ho + ways();
+      return ho + (sideViews ? '' : outViews()) + outTable();
+    }
+    return '<div class="head sp-head"><h3>✦ ' + L('sp') + '</h3></div><div class="spgrid">' +
+      '<div class="spcard"><b>' + L('exch') + '</b><span>' + L('exchLast') + '</span><span class="grow"></span><button class="btn">' + L('open') + '</button></div>' +
+      '<div class="spcard"><b>' + L('groups') + '</b><span>' + L('groupsB') + '</span><span class="grow"></span><button class="btn">' + L('open') + '</button></div>' +
+      '<div class="spcard later"><b>' + L('export') + '</b><span>' + L('later') + '</span><div class="ph-art">[D? still: Special features card art]</div></div></div>';
+  }
+  function pillItems(withSpecial) {
+    var items = [['home', '⌂ '], ['in', ''], ['out', ''], ['cust', '']];
+    var h = items.map(function (x) { var on = (x[0] === S.scr); return '<a class="' + (on ? 'on' : '') + '"' + (x[0] === 'cust' ? '' : ' data-go="' + x[0] + '"') + '>' + x[1] + L(x[0]) + '</a>'; }).join('');
+    if (withSpecial) h += '<a class="sp' + (S.scr === 'special' ? ' on' : '') + '" data-go="special">✦ ' + L('sp') + '</a>';
+    return h;
+  }
+  function desk() {
+    if (S.alt === 'C') {
+      var inSub = [['owed', 'owed', 4], ['received', 'received'], ['docs', 'docs']];
+      var outSub = [['review', 'review', 2], ['topay', 'topay', 2], ['nodoc', 'nodoc', 1]];
+      var side = '<nav class="side" aria-label="Sections"><div class="chip"><span class="dot"></span>' + L('profile') + ' ▾</div>' +
+        '<a class="' + (S.scr === 'home' ? 'on' : '') + '" data-go="home">⌂ ' + L('home') + '</a>' +
+        '<a class="l1" data-go="in">' + L('in') + '</a>' + inSub.map(function (x) { return '<a class="l2' + (S.scr === 'in' && VIEW_IN === x[0] ? ' on' : '') + '" data-go="in" data-vin="' + x[0] + '">' + L(x[1]) + (x[2] ? ' <span class="n grow" style="text-align:end">' + x[2] + '</span>' : '') + '</a>'; }).join('') +
+        '<a class="l1" data-go="out">' + L('out') + '</a>' + outSub.map(function (x) { return '<a class="l2' + (S.scr === 'out' && VIEW_OUT === x[0] ? ' on' : '') + '" data-go="out" data-vout="' + x[0] + '">' + L(x[1]) + (x[2] ? ' <span class="n grow" style="text-align:end">' + x[2] + '</span>' : '') + '</a>'; }).join('') +
+        '<a class="l1" data-go="in">' + L('cust') + '</a>' +
+        '<a class="sp" data-go="special">✦ ' + L('sp') + '</a>' +
+        '<div class="foot"><span class="corner glass" title="' + L('reports') + '">▤</span><span class="grow"></span><span class="island">B</span></div></nav>';
+      return '<div class="desk">' + side + '<div class="pg withside">' + pageBody(true) + '</div></div>';
+    }
+    var corners = '<span class="corner glass" title="' + L('reports') + '">▤</span>' + (S.alt === 'B' ? '<a class="corner glass special" data-go="special" title="' + L('sp') + '" style="cursor:pointer;text-decoration:none">✦</a>' : '');
+    var chrome = '<div class="chrome">' + corners + '<div class="mid"><div class="chip glass"><span class="dot"></span>' + L('profile') + ' ▾</div><nav class="pill glass" aria-label="Sections">' + pillItems(S.alt === 'A') + '</nav></div><span class="island">B</span></div>';
+    return '<div class="desk">' + chrome + '<div class="pg">' + pageBody(false) + '</div></div>';
+  }
+
+  /* ---------- phone ---------- */
+  function keypad() {
+    return '<div class="kp-amt">0</div><div class="kinds"><span class="on">' + L('expense') + '</span><span>' + L('recK') + '</span><span>' + L('owedK') + '</span></div>' +
+      '<div style="display:flex;justify-content:center"><span class="chip glass" style="height:34px;font-size:13px"><span class="dot"></span>' + L('profile') + '</span></div>' +
+      '<div class="keys">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map(function (k) { return '<div>' + k + '</div>'; }).join('') + '</div><div class="save">' + L('save') + '</div>';
+  }
+  function prowsIn() {
+    if (S.st === 'empty') return '<p class="muted" style="text-align:center;margin-top:40px">' + L('emptyIn') + '</p>';
+    return [['c1', 'd1', '6,500', '', 'overdue', 't-rose'], ['c2', 'd2', '4,200', '', 'part', 't-peach'], ['c3', 'd3', '1,200', '$', 'dueTag', 't-lav'], ['c4', 'd4', '2,000', '', 'cheque', 't-butter']].map(function (r) {
+      return '<div class="prow"><b>' + L(r[0]) + '</b><span class="r">' + money(r[2], r[3]) + '</span><span class="muted">' + L(r[1]) + '</span><span class="r"><span class="tag ' + r[5] + '">' + L(r[4]) + '</span></span></div>'; }).join('');
+  }
+  function prowsOut() {
+    if (S.st === 'empty') return '<div class="way" style="margin-top:8px"><b>' + L('w2') + '</b><button class="btn pri">' + L('w2') + '</button></div><div class="way" style="margin-top:8px"><b>' + L('w3') + '</b><span class="mailbox">nour-studio.r7@in.mtb3a.com</span></div>';
+    return [['v1', 'd5', '312.40', 'review', 't-lav'], ['v2', 'd6', '189.90', 'review', 't-lav'], ['v3', 'd3', '249.00', 'topay', 't-peach'], ['v5', 'd8', '3,800.00', 'nodoc', 't-rose']].map(function (r) {
+      return '<div class="prow"><b>' + L(r[0]) + '</b><span class="r">' + money(r[2]) + '</span><span class="muted">' + L(r[1]) + '</span><span class="r"><span class="tag ' + r[4] + '">' + L(r[3]) + '</span></span></div>'; }).join('');
+  }
+  function spSheet() {
+    return '<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="ptitle" style="color:var(--butter-ink)">✦ ' + L('sp') + '</div>' +
+      '<div class="door sp"><span class="icon">⇄</span><div><b>' + L('exch') + '</b><div class="muted" style="color:inherit">' + L('exchLast') + '</div></div></div>' +
+      '<div class="door sp"><span class="icon">▦</span><div><b>' + L('groups') + '</b><div class="muted" style="color:inherit">' + L('groupsB') + '</div></div></div></div>';
+  }
+  function phone() {
+    var top, body, extra = '';
+    var segs = function (on) { return '<div class="psegs">' + [['recent', 'recent'], ['in', 'in'], ['out', 'out'], ['cust', 'cust']].map(function (x) { return '<span class="' + (on === x[0] ? 'on' : '') + '"' + (x[0] === 'in' || x[0] === 'out' ? ' data-go="' + x[0] + '"' : '') + '>' + L(x[1]) + '</span>'; }).join('') + '</div>'; };
+    if (S.alt === 'A') {
+      if (S.scr === 'home') {
+        top = '<span class="island" style="width:40px;height:40px">B</span><span class="grow"></span><span class="pbtn glass" data-go="out">' + L('out') + '<span class="badge">2</span></span><span class="pbtn glass" data-go="in">' + L('in') + '</span>';
+        body = keypad();
+      } else {
+        top = '<span class="pbtn glass" data-go="home">‹ ' + L('back') + '</span><span class="grow"></span><span class="pbtn glass" style="background:var(--butter);color:var(--butter-ink)" data-go="special">✦</span>';
+        var seg = S.scr === 'out' ? 'out' : 'in';
+        body = segs(seg) + (seg === 'in' ? '<div class="views">' + ['owed', 'received', 'all'].map(function (v, i) { return '<button aria-pressed="' + (i === 0) + '">' + L(v) + '</button>'; }).join('') + '</div>' + prowsIn()
+          : '<div class="views">' + ['review', 'topay', 'nodoc', 'all'].map(function (v, i) { return '<button aria-pressed="' + (i === 0) + '">' + L(v) + '</button>'; }).join('') + '</div>' + prowsOut());
+        if (S.scr === 'special') extra = spSheet();
+      }
+    } else if (S.alt === 'B') {
+      top = '<span class="island" style="width:40px;height:40px">B</span><span class="grow"></span><span class="chip glass" style="height:36px;font-size:13px"><span class="dot"></span>' + L('profile') + '</span>';
+      if (S.scr === 'home') body = keypad();
+      else if (S.scr === 'in') body = '<div class="ptitle">' + L('in') + '</div><div class="views">' + ['owed', 'received', 'all'].map(function (v, i) { return '<button aria-pressed="' + (i === 0) + '">' + L(v) + '</button>'; }).join('') + '</div>' + prowsIn();
+      else if (S.scr === 'out') body = '<div class="ptitle">' + L('out') + '</div><div class="views">' + ['review', 'topay', 'nodoc'].map(function (v, i) { return '<button aria-pressed="' + (i === 0) + '">' + L(v) + '</button>'; }).join('') + '</div>' + prowsOut();
+      else body = '<div class="ptitle" style="color:var(--butter-ink)">✦ ' + L('sp') + '</div><div class="spcard" style="min-height:120px;margin-bottom:10px"><b>' + L('exch') + '</b><span>' + L('exchLast') + '</span></div><div class="spcard" style="min-height:120px"><b>' + L('groups') + '</b><span>' + L('groupsB') + '</span></div>';
+      extra = '<nav class="pbar glass" aria-label="Sections">' +
+        '<span data-go="in" class="' + (S.scr === 'in' ? 'on' : '') + '">↓<br>' + L('in') + '</span><span data-go="out" class="' + (S.scr === 'out' ? 'on' : '') + '">↑<br>' + L('out') + '</span>' +
+        '<span data-go="home"><span class="kpd">#</span></span><span data-go="in">☺<br>' + L('cust') + '</span><span data-go="special" class="sp">✦<br>' + L('sp') + '</span></nav>';
+    } else {
+      if (S.scr === 'home') {
+        top = '<span class="island" style="width:40px;height:40px">B</span><span class="grow"></span><span class="pbtn glass" data-go="in">' + L('money') + '<span class="badge">2</span></span>';
+        body = keypad();
+        extra = '<div class="scrim"></div><div class="sheet"><div class="grab"></div>' +
+          '<div class="door" data-go="in"><span class="icon">↓</span><b class="grow">' + L('in') + '</b><span class="tag t-rose">1 ' + L('overdue') + '</span></div>' +
+          '<div class="door" data-go="out"><span class="icon">↑</span><b class="grow">' + L('out') + '</b><span class="tag t-lav">2 ' + L('review') + '</span></div>' +
+          '<div class="door"><span class="icon">☺</span><b class="grow">' + L('cust') + '</b></div>' +
+          '<div class="door sp" data-go="special"><span class="icon">✦</span><b class="grow">' + L('sp') + '</b></div></div>';
+      } else {
+        top = '<span class="pbtn glass" data-go="home">‹ ' + L('money') + '</span>';
+        if (S.scr === 'in') body = '<div class="ptitle">' + L('in') + '</div><div class="views">' + ['owed', 'received', 'docs'].map(function (v, i) { return '<button aria-pressed="' + (i === 0) + '">' + L(v) + '</button>'; }).join('') + '</div>' + prowsIn();
+        else if (S.scr === 'out') body = '<div class="ptitle">' + L('out') + '</div><div class="views">' + ['review', 'topay', 'nodoc'].map(function (v, i) { return '<button aria-pressed="' + (i === 0) + '">' + L(v) + '</button>'; }).join('') + '</div>' + prowsOut();
+        else body = '<div class="ptitle" style="color:var(--butter-ink)">✦ ' + L('sp') + '</div><div class="spcard" style="min-height:120px;margin-bottom:10px"><b>' + L('exch') + '</b><span>' + L('exchLast') + '</span></div><div class="spcard" style="min-height:120px"><b>' + L('groups') + '</b><span>' + L('groupsB') + '</span></div>';
+      }
+    }
+    return '<div class="phone"><div class="notch"></div><div class="ptop">' + top + '</div><div class="pbody">' + body + '</div>' + extra + '</div>';
+  }
+
+  function thesis() {
+    var t = THESIS[S.alt];
+    return '<div><h2>' + esc(t.t) + (t.rec ? '<span class="rec">Recommended</span>' : '') + '</h2><p>' + (S.alt === 'A' ? 'Pill: Home · In · Out · Customers · ✦ Special. Phone: Capture stays home; top bar Out · In; Recent reads Recent · In · Out · Customers; ✦ opens a Special sheet.' : S.alt === 'B' ? 'Pill: Home · In · Out · Customers; Special is a butter corner beside Reports. Phone: a floating bar on Capture: In · Out · keypad · Customers · ✦.' : 'Desktop: a side list with In and Out showing each view and its count; Special at the bottom. Phone: one Money button on Capture opens four doors.') + '</p></div>' +
+      '<div><p><b>Best at.</b> ' + esc(t.best) + '</p><p><b>Costs.</b> ' + esc(t.cost) + '</p><p><b>Learns from.</b> ' + esc(t.learns) + '</p></div>';
+  }
+  function press(id, val) { var b = document.querySelectorAll('#' + id + ' button'); for (var i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', String(b[i].getAttribute('data-v') === val)); }
+  function render() {
+    var root = document.documentElement;
+    if (S.th === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', S.th);
+    press('c-alt', S.alt); press('c-scr', S.scr); press('c-st', S.st); press('c-lang', S.lang); press('c-th', S.th);
+    var dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    var d = document.getElementById('desk'), p = document.getElementById('phone');
+    d.innerHTML = desk(); p.innerHTML = phone();
+    d.firstChild.setAttribute('dir', dir); d.firstChild.setAttribute('lang', S.lang);
+    p.firstChild.setAttribute('dir', dir); p.firstChild.setAttribute('lang', S.lang);
+    document.getElementById('thesis').innerHTML = thesis();
+    try { localStorage.setItem('navshell', JSON.stringify(S)); } catch (e) {}
+  }
+  function bindSeg(id, key) {
+    document.getElementById(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S[key] = b.getAttribute('data-v'); render(); });
+  }
+  bindSeg('c-alt', 'alt'); bindSeg('c-scr', 'scr'); bindSeg('c-st', 'st'); bindSeg('c-lang', 'lang'); bindSeg('c-th', 'th');
+  function frameClick(e) {
+    var vin = e.target.closest('[data-vin]'), vout = e.target.closest('[data-vout]'), go = e.target.closest('[data-go]');
+    if (vin) VIEW_IN = vin.getAttribute('data-vin');
+    if (vout) VIEW_OUT = vout.getAttribute('data-vout');
+    if (go) S.scr = go.getAttribute('data-go');
+    if (vin || vout || go) render();
+  }
+  document.getElementById('desk').addEventListener('click', frameClick);
+  document.getElementById('phone').addEventListener('click', frameClick);
+  render();
+})();
+</script>
