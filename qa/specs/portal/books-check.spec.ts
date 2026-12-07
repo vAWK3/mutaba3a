@@ -169,7 +169,7 @@ test('A matched receipt asks «Is it this expense?» first: Yes files it with Un
     await api.open(page, REVIEW(1));
     await expect(question.getByRole('heading', { name: 'Is it this expense?' })).toBeVisible();
     await expect(question.getByText('Exact', { exact: true })).toBeVisible();
-    await expect(question.getByText('By recorded conversion')).toBeVisible();
+    await expect(question.getByText('By recorded exchange')).toBeVisible();
     await expect(page.getByLabel('Amount')).toHaveCount(0);
   });
 
