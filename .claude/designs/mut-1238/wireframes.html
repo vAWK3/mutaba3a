@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support Desk Wireframes</title>
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--field:#F4F2FB;--line:#E6E2ED;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--primary-solid:#5E439E;--lav:#E0D7FF;--lav-ink:#4D387E;
+  --mint:#BAEBD4;--mint-ink:#00513E;--butter:#F6E8B3;--butter-ink:#67450A;--rose:#FFCED5;--rose-ink:#742B35;
+  --glass:rgba(255,252,247,.72);--scrim:rgba(57,47,75,.28);--on-accent:#fff;
+  --r-sm:12px;--r-md:14px;--r-lg:18px;--r-card:24px;
+  --font:"Thmanyah Sans","IBM Plex Sans Hebrew",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+  --font-h:"Thmanyah Serif Display","Frank Ruhl Libre",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --canvas:#221B2D;--surface:#2E273C;--field:#3B334C;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primary-solid:#C8B7FF;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+  --glass:rgba(46,39,60,.72);--scrim:rgba(0,0,0,.45);--on-accent:#221B2D;}}
+:root[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--field:#3B334C;--line:#4B435A;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--primary-solid:#C8B7FF;--lav:#453A64;--lav-ink:#DBCEFF;
+  --mint:#134E39;--mint-ink:#A5E9CA;--butter:#57451E;--butter-ink:#F0DE99;--rose:#62313A;--rose-ink:#FFC2CB;
+  --glass:rgba(46,39,60,.72);--scrim:rgba(0,0,0,.45);--on-accent:#221B2D;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 var(--font)}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:50;background:var(--glass);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font:700 18px/1.2 var(--font-h);margin:0;margin-inline-end:auto}
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:999px;font-size:13px;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+main{max-width:1260px;margin:0 auto;padding:16px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin-bottom:18px}
+.thesis b{font-family:var(--font-h)}
+.thesis .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 16px;font-size:13px;color:var(--ink2);margin-top:8px}
+section.surf{margin:28px 0}
+section.surf>h2{font:700 20px/1.2 var(--font-h);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font-size:12.5px;min-height:30px}
+.chips button[aria-pressed="true"]{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.scroller{overflow-x:auto;border-radius:var(--r-card)}
+.desk{position:relative;width:1180px;height:720px;background:var(--canvas);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.phone-wrap{display:flex;gap:20px;flex-wrap:wrap}
+.phone{position:relative;width:390px;height:844px;max-width:100%;background:var(--canvas);border:10px solid #1d1726;border-radius:48px;overflow:hidden}
+.note{font-size:12.5px;color:var(--ink2);margin-top:6px}
+/* app pieces */
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(160%);border:1px solid var(--line)}
+.pill{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:2px;border-radius:999px;padding:4px}
+.pill span{padding:7px 14px;border-radius:999px;font-size:14px;color:var(--ink2)}
+.pill span.on{background:var(--surface);color:var(--ink);font-weight:600}
+.corner{position:absolute;top:16px;width:44px;height:44px;border-radius:999px;display:grid;place-items:center;font-size:15px;border:1px solid var(--line)}
+.island{position:absolute;top:16px;inset-inline-end:16px;display:flex;gap:8px;align-items:center;border-radius:999px;padding:4px 12px 4px 4px;font-size:14px}
+[dir=rtl] .island{padding:4px 4px 4px 12px}
+.av{width:34px;height:34px;border-radius:999px;background:var(--lav);color:var(--lav-ink);display:grid;place-items:center;font-weight:700;outline:2px solid var(--primary);outline-offset:1px;position:relative}
+.dot{position:absolute;top:-1px;inset-inline-end:-1px;width:10px;height:10px;border-radius:999px;background:var(--primary-solid);border:2px solid var(--surface)}
+.page{position:absolute;inset:84px 48px 0 48px;overflow:hidden}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.ph h3{font:700 32px/1.1 var(--font-h);margin:0}
+.q{width:32px;height:32px;border-radius:999px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-weight:700;color:var(--primary-solid)}
+.q.hi{outline:3px solid var(--lav);}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row .sub{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amt{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.b-ok{background:var(--mint);color:var(--mint-ink)}.b-warn{background:var(--butter);color:var(--butter-ink)}.b-err{background:var(--rose);color:var(--rose-ink)}.b-acc{background:var(--lav);color:var(--lav-ink)}.b-neu{background:var(--field);color:var(--ink2)}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;background:var(--surface);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.18)}
+.drawer.wide{width:880px}
+.dh{display:flex;align-items:center;gap:10px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.dh h4{font:500 20px/1.2 var(--font);margin:0;flex:1}
+.x{border:0;background:var(--field);width:32px;height:32px;border-radius:999px}
+.db{flex:1;overflow:auto;padding:16px 20px}
+.df{border-top:1px solid var(--line);background:var(--canvas);padding:12px 20px;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.btn{border:0;border-radius:var(--r-md);min-height:44px;padding:0 18px;font-weight:600;background:var(--primary-solid);color:var(--on-accent)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn2{border:1px solid var(--line);border-radius:var(--r-md);min-height:44px;padding:0 16px;background:var(--surface)}
+.link{border:0;background:none;color:var(--primary-solid);font-weight:600;padding:4px 2px;min-height:32px}
+.cat{display:flex;align-items:center;width:100%;text-align:start;border:0;background:none;min-height:48px;padding:0 4px;border-top:1px solid var(--line);font-size:16px}
+.cat:first-child{border-top:0}
+.cat::after{content:"›";margin-inline-start:auto;color:var(--ink2)}
+[dir=rtl] .cat::after{content:"‹"}
+.label{font-size:13px;color:var(--ink2);margin:0 0 8px}
+.ta{width:100%;min-height:150px;border:1px solid var(--line);background:var(--field);border-radius:var(--r-md);padding:12px;font:inherit;color:var(--ink);resize:none}
+.inp{width:100%;min-height:44px;border:1px solid var(--line);background:var(--field);border-radius:var(--r-md);padding:0 12px;font:inherit;color:var(--ink)}
+.ctx{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--ink2);background:var(--canvas);border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px}
+.ctx .grow{flex:1}
+.ctxd{font-size:12.5px;margin-top:6px;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;color:var(--ink2)}
+.ctxd b{font-weight:500;color:var(--ink)}
+.err{background:var(--rose);color:var(--rose-ink);border-radius:var(--r-sm);padding:8px 12px;font-size:14px;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+.ok-big{font:700 28px/1.2 var(--font-h);margin:6px 0}
+.ph-slot{border:1.5px dashed var(--primary);color:var(--primary-solid);border-radius:var(--r-md);padding:10px;font-size:12px;text-align:center;margin:10px 0}
+.sk{height:52px;border-top:1px solid var(--line);background:linear-gradient(90deg,var(--field),var(--canvas),var(--field));}
+.bub{max-width:78%;padding:10px 14px;border-radius:18px;margin:6px 0;font-size:15px}
+.me{margin-inline-start:auto;background:var(--lav);color:var(--lav-ink);border-end-end-radius:6px}
+.them{background:var(--field);border-end-start-radius:6px}
+.who{font-size:12px;color:var(--ink2);margin:10px 4px 0}
+.who.me-who{text-align:end}
+.fresh{outline:2px solid var(--primary);}
+.chipset{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px}
+.chip.on{background:var(--lav);color:var(--lav-ink);border-color:transparent;font-weight:600}
+.ts{border:1px solid var(--line);border-radius:6px;height:64px;width:300px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:13px;background:var(--canvas);margin-top:12px}
+.ts i{width:22px;height:22px;border:2px solid var(--line);border-radius:4px}
+/* phone */
+.sb{height:47px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 28px 6px;font-size:14px;font-weight:600}
+.ab{display:flex;align-items:center;gap:8px;padding:6px 16px 10px}
+.ab h5{font:700 26px/1.15 var(--font-h);margin:0;flex:1}
+.pb{position:absolute;inset:100px 0 0 0;overflow:auto;padding:0 16px 120px}
+.tabbar{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:2px;border-radius:999px;padding:4px}
+.tabbar span{padding:8px 16px;border-radius:999px;font-size:14px;color:var(--ink2)}
+.tabbar span.on{background:var(--surface);color:var(--ink);font-weight:600}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.2);display:flex;flex-direction:column;max-height:86%}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:8px auto 4px}
+.sheet .db{padding:8px 16px}
+.composer{display:flex;gap:8px;align-items:flex-end;border-top:1px solid var(--line);padding:10px 12px;background:var(--surface)}
+.composer .inp{min-height:44px}
+.back{border:0;background:none;color:var(--primary-solid);font-size:22px;width:44px;height:44px}
+/* console */
+.ophead{padding:20px 24px 0}
+.ophead h3{font:700 28px/1.1 var(--font-h);margin:0 0 10px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);font-size:14px}
+.tabs span{padding:8px 12px;color:var(--ink2);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--ink);font-weight:600;border-color:var(--primary-solid)}
+.cbody{position:absolute;top:108px;bottom:0;left:0;right:0;display:flex}
+.col{border-inline-end:1px solid var(--line);overflow:auto;display:flex;flex-direction:column}
+.qrow{display:block;width:100%;text-align:start;border:0;border-top:1px solid var(--line);background:none;padding:10px 14px}
+.qrow.sel{background:var(--lav)}
+.qrow .l1{display:flex;gap:6px;align-items:center;font-weight:600;font-size:14px}
+.qrow .l2{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qrow .l3{display:flex;gap:6px;margin-top:4px;font-size:12px}
+.filters{display:flex;gap:6px;padding:10px 14px;flex-wrap:wrap}
+.pack{font-size:13px}
+.pack dt{color:var(--ink2);margin-top:8px}
+.pack dd{margin:0;font-family:var(--mono);font-size:12.5px;word-break:break-all}
+.meta-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);font-size:13px}
+.sel-box{border:1px solid var(--line);border-radius:10px;padding:4px 10px;background:var(--surface)}
+.tool{display:flex;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+
+.notebub{background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:8px 12px;font-size:14px;margin:8px 0}
+table.qt{width:100%;border-collapse:collapse;font-size:14px}
+table.qt th{text-align:start;font-weight:500;color:var(--ink2);font-size:12.5px;padding:8px 12px;border-bottom:1px solid var(--line)}
+table.qt td{padding:10px 12px;border-bottom:1px solid var(--line)}
+table.qt tr.sel td{background:var(--lav)}
+.dialog{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:400px;background:var(--surface);border-radius:var(--r-card);padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.radio{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line)}
+.radio i{width:18px;height:18px;border-radius:999px;border:2px solid var(--ink2)}
+.radio.on i{border:6px solid var(--primary-solid)}
+.disabled{opacity:.45}
+@media (prefers-reduced-motion: no-preference){.drawer,.sheet{animation:in .28s cubic-bezier(.2,.8,.2,1)}}
+@keyframes in{from{transform:translateY(12px)}to{transform:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 id="ttl">Support desk · MUT-1238</h1>
+  <div class="seg" id="altSeg"></div>
+  <div class="seg" id="langSeg"></div>
+  <div class="seg" id="themeSeg"></div>
+</div>
+<main>
+  <div class="thesis" id="thesis"></div>
+  <section class="surf"><h2 id="h-portal"></h2><div class="chips" id="c-portal"></div><div class="scroller"><div class="desk" id="f-portal"></div></div><div class="note" id="n-portal"></div></section>
+  <section class="surf"><h2 id="h-phone"></h2><div class="chips" id="c-phone"></div><div class="phone-wrap"><div class="phone" id="f-phone"></div></div><div class="note" id="n-phone"></div></section>
+  <section class="surf"><h2 id="h-console"></h2><div class="chips" id="c-console"></div><div class="scroller"><div class="desk" id="f-console"></div></div><div class="note" id="n-console"></div></section>
+</main>
+<script>
+(function(){
+"use strict";
+var L={ar:0,en:1,he:2};
+var T={
+ help:["مساعدة","Help","עזרה"],
+ ask:["اطلب المساعدة","Ask for help","בקשת עזרה"],
+ about:["عن شو بدك تسأل؟","What is it about?","במה מדובר?"],
+ c_signin:["الدخول للحساب","Sign-in","כניסה לחשבון"],
+ c_money:["مبالغ لا تبدو صحيحة","Money looks wrong","סכומים לא נראים נכון"],
+ c_tax:["سلطة الضرائب","Tax Authority","רשות המסים"],
+ c_security:["أمان الحساب","Account security","אבטחת החשבון"],
+ c_how:["كيف أعمل…","How do I…","איך עושים…"],
+ c_billing:["الاشتراك والدفع","Plan and payment","מנוי ותשלום"],
+ c_idea:["فكرة أو اقتراح","Idea","רעיון"],
+ c_other:["شيء آخر","Something else","משהו אחר"],
+ write:["اكتب رسالتك","Write your message","כתבו את ההודעה"],
+ email:["بريدك الإلكتروني","Your email","האימייל שלך"],
+ ctx:["مرفق: الشاشة والخطة ورقم الإصدار","Screen, plan and app version are attached","מצורפים: מסך, מנוי וגרסה"],
+ remove:["إزالة","Remove","הסרה"],
+ nothing:["لا شيء مرفق","Nothing attached","לא מצורף דבר"],
+ undo:["تراجع","Undo","ביטול"],
+ send:["إرسال","Send","שליחה"],
+ received:["وصلتنا رسالتك","Received","ההודעה התקבלה"],
+ replyBy:["الرد حتى","Reply by","מענה עד"],
+ tue13:["الثلاثاء 13:00","Tue 13:00","יום ג׳ 13:00"],
+ byEmail:["بالبريد إلى rana.k@gmail.com","by email to rana.k@gmail.com","באימייל אל rana.k@gmail.com"],
+ done:["تم","Done","סיום"],
+ msgs:["رسائلك","Your messages","ההודעות שלך"],
+ empty:["لا رسائل بعد","No messages yet","אין הודעות עדיין"],
+ waiting:["بانتظار ردّنا","Waiting for our reply","ממתין לתשובה שלנו"],
+ sara:["سارة","Sara","שרה"],
+ replied:["ردّت سارة","Sara replied","שרה השיבה"],
+ closed:["مغلقة","Closed","סגורה"],
+ reply:["ردّ","Reply","תשובה"],
+ askAgain:["اسأل من جديد","Ask again","לשאול שוב"],
+ offline:["لم تُرسل. أنت غير متصل.","Not sent. You're offline.","לא נשלח. אין חיבור."],
+ notSent:["لم تُرسل.","Not sent.","לא נשלח."],
+ retry:["أعد المحاولة","Retry","ניסיון חוזר"],
+ queued:["بانتظار الإرسال","Waiting to send","ממתין לשליחה"],
+ offlineShort:["غير متصل","Offline","אין חיבור"],
+ cancel:["إلغاء","Cancel","ביטול"],
+ today:["اليوم","Today","היום"],
+ yday:["أمس","Yesterday","אתמול"],
+ dec2:["2 كانون الأول","2 Dec","2 בדצמ׳"],
+ signIn:["تسجيل الدخول","Sign in","כניסה"],
+ tsCheck:["تحقّق Cloudflare","Cloudflare check","בדיקת Cloudflare"],
+ you:["أنت","You","את/ה"],
+ account:["الحساب","Account","חשבון"],
+ reports:["التقارير","Reports","דוחות"],
+ profiles:["الملفات","Profiles","פרופילים"],
+ settings:["الإعدادات","Settings","הגדרות"],
+ helpFor:["مساعدة · الدخل","Help · Income","עזרה · הכנסות"],
+ helpForClient:["مساعدة · العميل","Help · Client","עזרה · לקוח"],
+ guide1:["إصدار أول فاتورة","Issue your first invoice","הנפקת החשבונית הראשונה"],
+ guide2:["دعوة المحاسب","Invite your accountant","הזמנת רואה החשבון"],
+ newMsg:["رسالة جديدة","New message","הודעה חדשה"],
+ pickTopic:["اختر الموضوع","Pick a topic","בחרו נושא"],
+ messagesCorner:["رسائل","Messages","הודעות"],
+ rate:["رسائل كثيرة. حاول الساعة 14:20","Too many messages. Try again at 14:20","יותר מדי הודעות. נסו שוב ב-14:20"],
+ /* console */
+ operator:["لوحة التشغيل","Operator","מסוף תפעול"],
+ tMessages:["الرسائل · 2","Messages · 2","הודעות · 2"],
+ mine:["لي","Mine","שלי"],unassigned:["بلا مسؤول","Unassigned","ללא אחראי"],p1:["P1","P1","P1"],closedF:["مغلقة","Closed","סגורות"],
+ take:["استلمها","Take","לקחת"],owner:["المسؤول","Owner","אחראי"],status:["الحالة","Status","סטטוס"],
+ sOpen:["مفتوحة","Open","פתוחה"],sWait:["بانتظار الشخص","Waiting on person","ממתין לאדם"],
+ category:["الفئة","Category","קטגוריה"],priority:["الأولوية","Priority","עדיפות"],
+ saved:["ردود محفوظة","Saved replies","תשובות שמורות"],note:["ملاحظة داخلية","Internal note","הערה פנימית"],
+ sendBoth:["إرسال · بالتطبيق والبريد","Send · app and email","שליחה · באפליקציה ובאימייל"],
+ addNote:["حفظ الملاحظة","Save note","שמירת הערה"],
+ aiDraft:["مسودة AI (S5)","AI draft (S5)","טיוטת AI (S5)"],
+ closeT:["إغلاق…","Close…","סגירה…"],howEnd:["كيف انتهت؟","How did it end?","איך זה הסתיים?"],
+ oFix:["تصليح في المنتج","Fixed in product","תוקן במוצר"],oGuide:["كتبنا دليلاً","Guide written","נכתב מדריך"],oAns:["جواب فقط","Answered","נענה"],
+ late40:["متأخرة 40 د","Late by 40 m","באיחור 40 ד׳"],left50:["باقي 50 د","50 m left","נותרו 50 ד׳"],left3:["باقي 3 س 10 د","3 h 10 m left","נותרו 3 ש׳ 10 ד׳"],
+ tom11:["بكرا 11:00","Tomorrow 11:00","מחר 11:00"],tue15:["الثلاثاء 15:30","Tue 15:30","יום ג׳ 15:30"],wed10:["الأربعاء 10:00","Wed 10:00","יום ד׳ 10:00"],
+ pack:["ما أُرسل مع الرسالة","Context","הקשר"],openAcc:["فتح الحساب","Open account","פתיחת חשבון"],
+ incident:["إجراء الحوادث","Incident procedure","נוהל אירועים"],
+ nothingHere:["لا شيء هنا","Nothing here","אין כאן כלום"],
+ removedByPerson:["أزالها الشخص","Removed by the person","הוסר על ידי האדם"],
+ helpForFeature:["مساعدة لهذه الميزة (S4)","Help for this feature (S4)","עזרה לתכונה (S4)"],
+ selectOne:["اختر رسالة","Pick a message","בחרו הודעה"],
+ when:["الموعد","Reply by","מענה עד"],person:["الشخص","Person","אדם"],
+ incomeRows:["فاتورة","Invoice","חשבונית"],due:["الاستحقاق","Due","לתשלום עד"]
+};
+var DEST={ar:["الرئيسية","الدخل","المستلَم","المصروف","العملاء"],en:["Home","Income","Received","Spent","Clients"],he:["ראשי","הכנסות","התקבל","הוצאות","לקוחות"]};
+var TABS={ar:["التسجيلات","الحسابات","المكاتب","الاستخدام"],en:["Signups","Accounts","Firms","Usage"],he:["הרשמות","חשבונות","עסקים","שימוש"]};
+var M={ /* seeded person messages */
+ t1:["المجموع عند «مطبعة النور» مش مطابق للفواتير اللي بعثتها هالشهر.","The total for Al-Nour Print doesn't match the invoices I sent this month.","הסכום אצל דפוס אל-נור לא תואם לחשבוניות ששלחתי החודש."],
+ t2:["كيف بسجّل دفعة جزئية على فاتورة؟ الزبون دفع نصها.","How do I record a part payment? The client paid half.","איך רושמים תשלום חלקי? הלקוח שילם חצי."],
+ t2r:["من الفاتورة اضغطي «تسجيل دفعة» واكتبي المبلغ اللي وصل. الباقي بضل مستحق بنفس تاريخ الفاتورة.","Open the invoice, tap Record payment and enter what arrived. The rest stays owed on the invoice's date.","פתחי את החשבונית, הקישי «רישום תשלום» והזיני את מה שהתקבל. היתרה נשארת פתוחה בתאריך החשבונית."],
+ t1r:["شفت الحساب. في فاتورة من 28 تشرين الثاني مسجّلة مرتين. بتقدري تحذفي النسخة التانية من الدخل؟","I looked at it. One invoice from 28 Nov is recorded twice. Can you delete the second copy from Income?","בדקתי. חשבונית מ-28 בנובמבר רשומה פעמיים. אפשר למחוק את העותק השני מהכנסות?"],
+ t3:["بدي أغيّر طريقة الدفع للاشتراك.","I want to change the card for my plan.","אני רוצה להחליף את הכרטיס למנוי."],
+ t3r:["من «أنت» › الخطة › طريقة الدفع. بعتّلك الرابط.","You › Plan › Payment method. I've sent you the link.","את/ה › מנוי › אמצעי תשלום. שלחתי קישור."],
+ draft:["الزبون «مطبعة النور» دفع 2 من 3 فواتير بس الدخل بيحكي إنه دفع الكل.","Al-Nour Print paid 2 of 3 invoices but Income says all are paid.","דפוס אל-נור שילם 2 מתוך 3 חשבוניות אבל הכנסות מראה שהכול שולם."],
+ noteTxt:["@باسل نفس مشكلة التكرار من MUT-1362؟","@Basel same duplicate issue as MUT-1362?","@בסל אותה בעיית כפילות כמו MUT-1362?"]
+};
+var PEOPLE={ar:["رنا خوري","يوسف منصور","دانا ليفي","أحمد عودة","مايا كوهين","نور صالح"],en:["Rana Khoury","Yousef Mansour","Dana Levi","Ahmad Odeh","Maya Cohen","Nour Saleh"],he:["ראנה ח׳ורי","יוסף מנסור","דנה לוי","אחמד עודה","מאיה כהן","נור סאלח"]};
+var STAFF={ar:["—","باسل","سارة"],en:["—","Basel","Sara"],he:["—","בסל","שרה"]};
+var ALT={
+ A:{t:["A · المساعدة مكان ثابت","A · Help is a place","A · עזרה היא מקום"],
+    d:["مجموعة «مساعدة» في صفحة «أنت» (اطلب المساعدة، رسائلك) ونقطة على جزيرة «أنت» عند وصول رد. درج واحد فيه السؤال والرسائل. لوحة التشغيل: ثلاثة أعمدة.","A «Help» group on the You page (Ask for help, Your messages), a dot on the You island when a reply is unseen. One drawer holds Ask and Your messages. Console: three columns, queue · thread · context.","קבוצת «עזרה» בעמוד «את/ה», נקודה על האי כשיש תשובה. מגירה אחת לשאלה ולהודעות. מסוף: שלוש עמודות."],
+    best:"Familiarity: same place every time; console shows everything at once.",cost:"One step away from the stuck moment; drawer mixes asking and reading.",from:"Help Scout Beacon (history + contact), Front/Missive three-pane."},
+ B:{t:["B · محادثة مع شخص","B · A conversation","B · שיחה"],
+    d:["زر زاوية رابع «رسائل» يفتح لوحة محادثة على كل صفحة؛ السؤال هو مربع الكتابة، والفئة تظهر كأزرار بعد الكتابة. لوحة التشغيل: صندوق وارد ومحادثة وعمود سياق قابل للطي.","A fourth glass corner «Messages» opens a chat panel on every page; asking is the composer, the topic shows as chips after typing. Console: inbox list + chat, context as a collapsible rail.","כפתור פינה רביעי «הודעות» פותח לוח צ׳אט בכל עמוד; השאלה היא שדה הכתיבה, הנושא כצ׳יפים אחרי הקלדה. מסוף: רשימה + צ׳אט, הקשר בפס מתקפל."],
+    best:"Feels like WhatsApp with a named person (research §1).",cost:"Chat promises minutes, we promise a working day (Responsibility); a button on every page over money tables (Calm); topic after typing is easy to skip, weakening P1 routing.",from:"Intercom Messenger, Crisp."},
+ C:{t:["C · المساعدة حيث أنت","C · Help where you are","C · עזרה איפה שאת/ה"],
+    d:["«؟» في رأس كل صفحة ودرج (مكان S4) يفتح مساعدة هذه الشاشة: مواضيع من الأدلة ثم «اطلب المساعدة» والشاشة مرفقة. رسائلك في صفحة «أنت». لوحة التشغيل: جدول بالوقت المتبقي، والمحادثة في درج عريض مع السياق.","A «?» in every page and drawer header (the S4 slot) opens Help for this screen: guide topics, then Ask for help with the screen attached. Your messages on the You page. Console: a table sorted by time left; the thread opens in a wide drawer with the context column.","«?» בכותרת כל עמוד ומגירה (מקום S4) פותח עזרה למסך: נושאים מהמדריכים ואז בקשת עזרה עם המסך מצורף. ההודעות בעמוד «את/ה». מסוף: טבלה לפי זמן שנותר, השיחה במגירה רחבה עם הקשר."],
+    best:"Starts where they already are; context true by construction; the same «?» grows into S4 per-feature help.",cost:"A header change on every page/drawer; Your messages one step further (You page); topics empty until S4 content exists.",from:"Xero page-aware «?» (contact not hidden), Linear type chip."}
+};
+var st={alt:"C",lang:"ar",theme:"auto",portal:"page",phone:"entry",console:"queue"};
+try{var sv=JSON.parse(localStorage.getItem("mut1238wf")||"null");if(sv){for(var k in sv){st[k]=sv[k];}}}catch(e){}
+function save(){try{localStorage.setItem("mut1238wf",JSON.stringify(st));}catch(e){}}
+function t(k){var a=T[k]||M[k];return a?a[L[st.lang]]:k;}
+function lp(o){return o[st.lang];}
+function esc(s){return String(s);}
+function go(surf,s){return ' data-go="'+surf+':'+s+'"';}
+var CATS=["c_signin","c_money","c_tax","c_security","c_how","c_billing","c_idea","c_other"];
+var PSTATES=[["page","page"],["entry","entry"],["category","Ask: topic"],["message","Ask: message"],["details","context details"],["removed","context removed"],["error","send error"],["offline","offline"],["received","Received"],["loading","messages loading"],["empty","messages empty"],["list","Your messages"],["thread","thread (replied)"],["arrives","reply arrives while open"],["closedT","closed thread"],["signedout","signed out"],["sorec","signed out: received"]];
+var FSTATES=[["entry","Account"],["screen","a screen"],["help","Help"],["ask","Ask"],["received","Received"],["empty","messages empty"],["list","Your messages"],["thread","thread"],["offline","offline: queued"]];
+var CSTATES=[["queue","queue"],["thread","thread + context"],["note","internal note"],["close","close: outcome"],["empty","empty filter"],["security","security thread"]];
+
+function chrome(alt,dot,on){
+  var d=lp(DEST),h='<div class="corner glass" style="inset-inline-start:16px">▦</div>';
+  if(alt==="B")h+='<button class="corner glass" style="inset-inline-start:68px;width:auto;padding:0 14px;font-size:13px"'+go("portal","list")+'>'+t("messagesCorner")+(dot?' <span class="badge b-acc">1</span>':'')+'</button>';
+  h+='<div class="pill glass">';for(var i=0;i<d.length;i++)h+='<span class="'+(i===on?'on':'')+'">'+d[i]+'</span>';h+='</div>';
+  h+='<button class="island glass"'+go("portal","entry")+'><span class="av">ر'+(dot&&alt!=="B"?'<i class="dot"></i>':'')+'</span>'+lp(PEOPLE)[0]+'</button>';
+  return h;
+}
+function incomePage(alt){
+  var rows=[["مطبعة النور","Al-Nour Print","דפוס אל-נור","INV-0142","₪ 1,850","b-err",["متأخرة","Overdue","באיחור"]],["استوديو سما","Sama Studio","סטודיו סמא","INV-0145","₪ 2,400","b-warn",["مستحقة","Owed","פתוחה"]],["مكتب حداد للمحاماة","Haddad Law","משרד חדאד","INV-0147","₪ 900","b-warn",["مستحقة","Owed","פתוחה"]],["مقهى الزيتونة","Zaytouna Café","קפה זייתונה","INV-0148","$ 320","b-warn",["مستحقة","Owed","פתוחה"]]];
+  var h='<div class="page"><div class="ph"><h3>'+lp(DEST)[1]+'</h3>';
+  if(alt==="C")h+='<button class="q hi" aria-label="'+t("help")+'"'+go("portal","entry")+'>?</button>';
+  h+='</div><div class="rows">';
+  rows.forEach(function(r){h+='<div class="row"><div class="grow"><div>'+r[L[st.lang]]+'</div><div class="sub">'+r[3]+'</div></div><span class="badge '+r[5]+'">'+r[6][L[st.lang]]+'</span><span class="amt">'+r[4]+'</span></div>';});
+  return h+'</div></div>';
+}
+function youPage(){
+  var h='<div class="page"><div class="ph"><h3>'+t("you")+'</h3></div>';
+  h+='<p class="label">'+t("profiles")+'</p><div class="rows" style="margin-bottom:16px"><div class="row"><div class="grow">رنا خوري · تصميم</div></div><div class="row"><div class="grow">Rana Studio</div></div></div>';
+  h+='<p class="label">'+t("help")+'</p><div class="rows" style="max-width:640px"><button class="row cat" style="padding:0 16px"'+go("portal","category")+'>'+t("ask")+'</button><button class="row cat" style="padding:0 16px"'+go("portal","list")+'><span class="grow">'+t("msgs")+'</span><span class="badge b-acc" style="margin-inline-end:8px">'+t("replied")+'</span></button></div>';
+  return h+'</div>';
+}
+function catList(surf,next){
+  var h='<p class="label">'+t("about")+'</p><div>';
+  CATS.forEach(function(c){h+='<button class="cat"'+go(surf,next)+'>'+t(c)+'</button>';});
+  return h+'</div>';
+}
+function ctxLine(surf,removed,details){
+  if(removed)return '<div class="ctx"><span class="grow">'+t("nothing")+'</span><button class="link"'+go(surf,"message")+'>'+t("undo")+'</button></div>';
+  var h='<div class="ctx"><button class="link grow" style="text-align:start;color:inherit;font-weight:400"'+go(surf,"details")+'>'+t("ctx")+'</button><button class="link"'+go(surf,"removed")+'>'+t("remove")+'</button></div>';
+  if(details)h+='<div class="ctxd"><span>'+t("account")+'</span><b>Business</b><span>'+lp(DEST)[1]+'</span><b>/p/…/owed</b><span>App</span><b>web 0.12.1 · ar</b><span>Error</span><b>4f2a9c…</b></div>';
+  return h;
+}
+function askMsg(surf,opts){
+  opts=opts||{};
+  var h='';
+  if(opts.err)h+='<div class="err" role="alert"><span style="flex:1">'+opts.err+'</span><button class="link"'+go(surf,"received")+'>'+t("retry")+'</button></div>';
+  h+='<div class="chipset" style="margin-bottom:10px"><button class="chip on"'+go(surf,"category")+'>'+t("c_money")+' ✕</button></div>';
+  if(opts.email)h+='<p class="label">'+t("email")+'</p><input class="inp" value="rana.k@gmail.com" aria-label="'+t("email")+'"><div style="height:12px"></div>';
+  h+='<textarea class="ta" aria-label="'+t("write")+'" placeholder="'+t("write")+'">'+(opts.blank?'':t("draft"))+'</textarea>';
+  h+=ctxLine(surf,opts.removed,opts.details);
+  if(opts.email)h+='<div class="ts"><i></i>'+t("tsCheck")+'</div>';
+  return h;
+}
+function received(surf,email){
+  var h='<div style="padding:24px 0"><div class="ph-slot">[D? still/motion: Received moment]</div><div class="ok-big">'+t("received")+'</div><div style="font-size:18px">'+t("replyBy")+' <b>'+t("tue13")+'</b></div>';
+  if(email)h+='<div class="sub" style="color:var(--ink2);margin-top:4px">'+t("byEmail")+'</div>';
+  return h+'</div>';
+}
+function msgList(surf,mode){
+  if(mode==="loading")return '<div class="rows"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>';
+  if(mode==="empty")return '<div style="text-align:center;padding:40px 0"><div class="ph-slot">[D? still: empty Your messages scene]</div><p>'+t("empty")+'</p><button class="btn"'+go(surf,"category")+'>'+t("ask")+'</button></div>';
+  var r=[["t2","c_how","replied","b-acc",t("yday"),true],["t1","c_money","waiting","b-neu",t("today")+" 10:42",false],["t3","c_billing","closed","b-neu",t("dec2"),false]];
+  var h='<div class="rows">';
+  r.forEach(function(x){var s=x[2]==="waiting"?t("waiting")+' · '+t("replyBy")+' '+t("tue13"):t(x[2]);
+    h+='<button class="row" style="width:100%;text-align:start;border-left:0;border-right:0;border-bottom:0;background:none"'+go(surf,x[0]==="t3"?"closedT":"thread")+'><div class="grow"><div style="display:flex;gap:6px;align-items:center">'+(x[5]?'<span class="dot" style="position:static;display:inline-block;border:0"></span>':'')+'<b style="font-weight:600">'+t(x[1])+'</b></div><div class="sub">'+t(x[0])+'</div><div style="margin-top:4px"><span class="badge '+x[3]+'">'+s+'</span></div></div><span class="sub">'+x[4]+'</span></button>';});
+  return h+'</div>';
+}
+function threadBody(which){
+  var h='';
+  if(which==="t2"){h+='<div class="who me-who">'+t("you")+' · 16:05</div><div class="bub me">'+t("t2")+'</div><div class="who">'+t("sara")+' · 09:20</div><div class="bub them">'+t("t2r")+'</div>';}
+  else if(which==="t1"||which==="arr"){h+='<div class="who me-who">'+t("you")+' · 10:42</div><div class="bub me">'+t("t1")+'</div>';
+    if(which==="arr")h+='<div class="who">'+t("sara")+' · 11:58</div><div class="bub them fresh">'+t("t1r")+'</div>';
+    else h+='<div style="text-align:center;margin:12px 0"><span class="badge b-neu">'+t("replyBy")+' '+t("tue13")+'</span></div>';}
+  else {h+='<div class="who me-who">'+t("you")+'</div><div class="bub me">'+t("t3")+'</div><div class="who">'+t("sara")+'</div><div class="bub them">'+t("t3r")+'</div><div style="text-align:center;margin:12px 0"><span class="badge b-neu">'+t("closed")+'</span></div>';}
+  return h;
+}
+function drawer(title,body,foot,back,wide){
+  return '<div class="scrim"'+go("portal","page")+'></div><div class="drawer'+(wide?' wide':'')+'" role="dialog" aria-label="'+title+'"><div class="dh">'+(back?'<button class="x" aria-label="back"'+go("portal",back)+'>'+(st.lang==="en"?'‹':'›')+'</button>':'')+'<h4>'+title+'</h4><button class="x" aria-label="close"'+go("portal","page")+'>✕</button></div><div class="db">'+body+'</div>'+(foot?'<div class="df">'+foot+'</div>':'')+'</div>';
+}
+function sendFoot(disabled){return '<button class="btn2"'+go("portal","page")+'>'+t("cancel")+'</button><button class="btn"'+(disabled?' disabled':'')+go("portal","received")+'>'+t("send")+'</button>';}
+function composerFoot(closed){
+  if(closed)return '<button class="btn"'+go("portal","category")+'>'+t("askAgain")+'</button>';
+  return '<input class="inp" style="flex:1" placeholder="'+t("reply")+'" aria-label="'+t("reply")+'"><button class="btn">'+t("send")+'</button>';
+}
+function renderPortal(){
+  var a=st.alt,s=st.portal,h='',dot=(s==="page"||s==="entry");
+  if(s==="signedout"||s==="sorec"){
+    h='<div class="page" style="display:grid;place-items:center"><div class="rows" style="width:380px;padding:24px"><h3 style="font:700 28px var(--font-h);margin:0 0 16px">'+t("signIn")+'</h3><input class="inp" placeholder="'+t("email")+'"><div style="height:10px"></div><button class="btn" style="width:100%">'+t("signIn")+'</button><div style="text-align:center;margin-top:12px"><button class="link"'+go("portal","signedout")+'>'+t("ask")+'</button></div></div></div>';
+    if(a==="C")h+='<button class="q hi" style="position:absolute;top:20px;inset-inline-end:20px"'+go("portal","signedout")+'>?</button>';
+    var b=s==="sorec"?received("portal",true):'<div class="chipset" style="margin-bottom:12px"><button class="chip">'+t("c_signin")+'</button><button class="chip">'+t("c_how")+'</button><button class="chip">'+t("c_other")+'</button></div>'+askMsg("portal",{email:true,blank:true}).replace('<div class="chipset" style="margin-bottom:10px"><button class="chip on" data-go="portal:category">'+t("c_money")+' ✕</button></div>','');
+    h+=drawer(t("ask"),b,s==="sorec"?'<button class="btn"'+go("portal","page")+'>'+t("done")+'</button>':'<button class="btn2"'+go("portal","page")+'>'+t("cancel")+'</button><button class="btn"'+go("portal","sorec")+'>'+t("send")+'</button>');
+    return h;
+  }
+  h=chrome(a,dot,1);
+  var base=(a==="A"&&s!=="page")?youPage():incomePage(a);
+  if(s==="entry"&&a==="A")return chrome(a,dot,-1)+youPage();
+  h+=base;
+  if(s==="page")return h;
+  var title=t("ask"),body="",foot="",back=null,wide=false;
+  if(s==="entry"){
+    if(a==="C"){title=t("helpFor");body='<p class="label">'+t("helpForFeature")+'</p><div class="rows" style="margin-bottom:20px"><button class="row cat" style="padding:0 16px">'+t("guide1")+'</button></div><div class="ph-slot">[S4: short answers and known issues for this screen]</div><button class="btn" style="width:100%"'+go("portal","category")+'>'+t("ask")+'</button><div style="text-align:center;margin-top:10px"><button class="link"'+go("portal","list")+'>'+t("msgs")+'</button></div>';}
+    else {title=t("msgs");body=msgList("portal","list");}
+  }
+  else if(s==="category"){body=(a==="B"?'<p class="label">'+t("newMsg")+'</p>':'')+catList("portal","message");if(a==="A")body+='<div style="height:20px"></div><p class="label">'+t("msgs")+'</p>'+msgList("portal","list");back=a==="C"?"entry":null;}
+  else if(s==="message"||s==="details"||s==="removed"){
+    if(a==="B"){title=t("newMsg");body='<textarea class="ta" placeholder="'+t("write")+'">'+t("draft")+'</textarea><p class="label" style="margin-top:12px">'+t("pickTopic")+'</p><div class="chipset">'+CATS.map(function(c){return '<button class="chip'+(c==="c_money"?' on':'')+'">'+t(c)+'</button>';}).join('')+'</div>'+ctxLine("portal",s==="removed",s==="details");}
+    else body=askMsg("portal",{removed:s==="removed",details:s==="details"});
+    foot=sendFoot(false);back="category";}
+  else if(s==="error"){body=askMsg("portal",{err:t("notSent")});foot=sendFoot(false);}
+  else if(s==="offline"){body=askMsg("portal",{err:t("offline")});foot=sendFoot(false);}
+  else if(s==="received"){body=received("portal");foot='<button class="btn2"'+go("portal","list")+'>'+t("msgs")+'</button><button class="btn"'+go("portal","page")+'>'+t("done")+'</button>';}
+  else if(s==="loading"||s==="empty"||s==="list"){title=t("msgs");body=msgList("portal",s);if(a!=="B"&&s==="list")foot='<button class="btn"'+go("portal","category")+'>'+t("ask")+'</button>';if(a==="B"&&s!=="empty")foot='<button class="btn"'+go("portal","message")+'>'+t("newMsg")+'</button>';}
+  else if(s==="thread"||s==="arrives"||s==="closedT"){title=t(s==="thread"?"c_how":s==="arrives"?"c_money":"c_billing");body=threadBody(s==="thread"?"t2":s==="arrives"?"arr":"t3");foot=composerFoot(s==="closedT");back="list";}
+  if(a==="B"){/* chat panel, no scrim, separate flow */
+    return h+'<div class="drawer" style="width:420px;top:72px;bottom:16px;inset-inline-end:16px;border-radius:24px;border:1px solid var(--line)"><div class="dh">'+(back?'<button class="x"'+go("portal",back)+'>'+(st.lang==="en"?'‹':'›')+'</button>':'')+'<h4>'+title+'</h4><button class="x"'+go("portal","page")+'>✕</button></div><div class="db">'+body+'</div>'+(foot?'<div class="df">'+foot+'</div>':'')+'</div>';
+  }
+  return h+drawer(title,body,foot,back,wide);
+}
+/* phone */
+function sbar(){return '<div class="sb"><span>9:41</span><span>▮</span></div>';}
+function ptab(on){var x=[t("account"),t("reports")];return '<div class="tabbar glass"><span class="'+(on===0?'on':'')+'">'+x[0]+'</span><span>'+x[1]+'</span></div>';}
+function pbar(title,back,q){return '<div class="ab">'+(back?'<button class="back"'+go("phone",back)+'>'+(st.lang==="en"?'‹':'›')+'</button>':'')+'<h5>'+title+'</h5>'+(q?'<button class="q hi"'+go("phone",q)+'>?</button>':'')+'</div>';}
+function renderPhone(){
+  var a=st.alt,s=st.phone,h=sbar();
+  function scr(title,back,body,q,tab){return h+pbar(title,back,q)+'<div class="pb" style="top:110px">'+body+'</div>'+(tab?ptab(0):'');}
+  function clientScreen(){return '<div class="rows"><div class="row"><div class="grow">INV-0142</div><span class="badge b-err">'+(st.lang==="ar"?"متأخرة":st.lang==="he"?"באיחור":"Overdue")+'</span><span class="amt">₪ 1,850</span></div><div class="row"><div class="grow">INV-0139</div><span class="badge b-ok">'+(st.lang==="ar"?"مدفوعة":st.lang==="he"?"שולמה":"Paid")+'</span><span class="amt">₪ 1,200</span></div></div>';}
+  var clientName=["مطبعة النور","Al-Nour Print","דפוס אל-נור"][L[st.lang]];
+  if(s==="entry"){
+    var body='<div class="rows" style="margin-bottom:16px"><div class="row"><span class="av" style="outline:0">ر</span><div class="grow"><b>'+lp(PEOPLE)[0]+'</b><div class="sub">rana.k@gmail.com</div></div></div></div><p class="label">'+t("profiles")+'</p><div class="rows" style="margin-bottom:16px"><div class="row">رنا خوري · تصميم</div></div><div class="rows">';
+    if(a==="A")body+='<button class="row cat" style="padding:0 16px"'+go("phone","help")+'><span class="grow">'+t("help")+'</span><span class="badge b-acc">1</span></button>';
+    if(a==="B")body+='<button class="row cat" style="padding:0 16px"'+go("phone","list")+'><span class="grow">'+t("messagesCorner")+'</span><span class="badge b-acc">1</span></button>';
+    if(a==="C")body+='<button class="row cat" style="padding:0 16px"'+go("phone","list")+'><span class="grow">'+t("msgs")+'</span><span class="badge b-acc">1</span></button>';
+    body+='<div class="row cat" style="padding:0 16px">'+t("settings")+'</div></div>';
+    return scr(t("account"),null,body,a==="C"?"help":null,true);
+  }
+  if(s==="screen"){
+    var x=scr(clientName,"entry",clientScreen(),"help",false);
+    if(a==="B")x+='<button class="btn glass" style="position:absolute;bottom:40px;inset-inline-end:16px;border-radius:999px;color:var(--ink)"'+go("phone","list")+'>'+t("messagesCorner")+'</button>';
+    return x;
+  }
+  if(s==="help"){
+    if(a==="C"||a==="B"){ /* sheet from the ? */
+      var b='<p class="label">'+t("helpForFeature")+'</p><div class="rows" style="margin-bottom:12px"><div class="row cat" style="padding:0 16px">'+t("guide1")+'</div></div><button class="btn" style="width:100%"'+go("phone","ask")+'>'+t("ask")+'</button>';
+      if(a==="B")b='<div class="bub me" style="opacity:.5">'+t("write")+'</div>'+'<button class="btn" style="width:100%"'+go("phone","ask")+'>'+t("newMsg")+'</button>';
+      return scr(clientName,"entry",clientScreen(),"help",false)+'<div class="scrim"'+go("phone","screen")+'></div><div class="sheet"><div class="grab"></div><div class="dh" style="padding:6px 16px 10px"><h4>'+(a==="C"?t("helpForClient"):t("messagesCorner"))+'</h4><button class="x"'+go("phone","screen")+'>✕</button></div><div class="db">'+b+'</div></div>';
+    }
+    return scr(t("help"),"entry",'<button class="btn" style="width:100%;margin-bottom:20px"'+go("phone","ask")+'>'+t("ask")+'</button><p class="label">'+t("msgs")+'</p>'+msgList("phone","list"),null,false);
+  }
+  if(s==="ask"||s==="received"){
+    var inner=s==="ask"?(a==="B"?'<div class="chipset" style="margin-bottom:10px">'+CATS.slice(0,5).map(function(c){return '<button class="chip'+(c==="c_money"?' on':'')+'">'+t(c)+'</button>';}).join('')+'</div><textarea class="ta">'+t("draft")+'</textarea>'+ctxLine("phone",false,false):askMsg("phone",{})):received("phone");
+    var ft=s==="ask"?'<button class="btn" style="width:100%"'+go("phone","received")+'>'+t("send")+'</button>':'<button class="btn2" style="flex:1"'+go("phone","list")+'>'+t("msgs")+'</button><button class="btn" style="flex:1"'+go("phone","screen")+'>'+t("done")+'</button>';
+    if(a==="C"){return scr(clientName,"entry",clientScreen(),"help",false)+'<div class="scrim"></div><div class="sheet" style="height:80%"><div class="grab"></div><div class="dh" style="padding:6px 16px 10px">'+(s==="ask"?'<button class="x"'+go("phone","help")+'>'+(st.lang==="en"?'‹':'›')+'</button>':'')+'<h4>'+t("ask")+'</h4><button class="x"'+go("phone","screen")+'>✕</button></div><div class="db">'+(s==="ask"&&a==="C"?'':'')+inner+'</div><div class="df" style="padding-bottom:34px">'+ft+'</div></div>';}
+    return h+pbar(a==="B"?t("newMsg"):t("ask"),a==="A"?"help":"list",null)+'<div class="pb" style="top:110px;padding-bottom:140px">'+(a==="A"&&s==="ask"?'<p class="label">'+t("about")+'</p>':'')+inner+'</div><div class="df" style="position:absolute;bottom:0;left:0;right:0;padding-bottom:34px">'+ft+'</div>';
+  }
+  if(s==="empty"||s==="list"){var lb=msgList("phone",s);if(a==="B"&&s==="list")lb+='<div style="height:16px"></div><button class="btn" style="width:100%"'+go("phone","ask")+'>'+t("newMsg")+'</button>';if(a!=="B"&&s==="list")lb+='<div style="height:16px"></div><button class="btn2" style="width:100%"'+go("phone","ask")+'>'+t("ask")+'</button>';return scr(a==="B"?t("messagesCorner"):t("msgs"),"entry",lb,null,false);}
+  if(s==="thread"||s==="offline"){
+    var tb=threadBody("t2");
+    if(s==="offline")tb+='<div class="bub me" style="opacity:.7">'+["شكراً، زبط!","Thanks, that worked!","תודה, זה עבד!"][L[st.lang]]+'</div><div class="who me-who">'+t("queued")+'</div>';
+    return h+pbar(t("c_how"),"list",null)+(s==="offline"?'<div style="text-align:center"><span class="badge b-warn">'+t("offlineShort")+'</span></div>':'')+'<div class="pb" style="top:120px;padding-bottom:140px">'+tb+'</div><div class="composer" style="position:absolute;bottom:0;left:0;right:0;padding-bottom:34px"><input class="inp" style="flex:1" placeholder="'+t("reply")+'"><button class="btn">'+t("send")+'</button></div>';
+  }
+  return h;
+}
+/* console */
+var Q=[ {p:0,c:"c_money",p1:true,clock:"late40",k:"b-err",o:0,s:"sOpen",x:"t1"},
+ {p:1,c:"c_signin",p1:true,clock:"left50",k:"b-warn",o:1,s:"sOpen",x:null,tx:["ما بوصلني رمز الدخول على الإيميل من الصبح.","No sign-in code reaches my email since this morning.","קוד הכניסה לא מגיע לאימייל מהבוקר."]},
+ {p:2,c:"c_tax",p1:true,clock:"left3",k:"b-ok",o:2,s:"sOpen",x:null,tx:["ההגשה לרשות המסים נכשלה עם שגיאה 409.","Tax Authority submission failed with error 409.","ההגשה לרשות המסים נכשלה עם שגיאה 409."]},
+ {p:3,c:"c_how",p1:false,clock:"tom11",k:"b-neu",o:0,s:"sOpen",x:null,tx:["كيف بصدّر تقرير الشهر لمحاسبي؟","How do I export the month for my accountant?","איך מייצאים את החודש לרואה החשבון?"]},
+ {p:4,c:"c_billing",p1:false,clock:"tue15",k:"b-neu",o:2,s:"sWait",x:null,tx:["החיוב ירד פעמיים החודש?","Was I charged twice this month?","החיוב ירד פעמיים החודש?"]},
+ {p:5,c:"c_idea",p1:false,clock:"wed10",k:"b-neu",o:0,s:"sOpen",x:null,tx:["يا ريت في تذكير واتساب للزبائن.","Wish there were WhatsApp reminders for clients.","הלוואי שהיו תזכורות וואטסאפ ללקוחות."]}];
+function qtext(r){return r.x?t(r.x):r.tx[L[st.lang]];}
+function filters(){return '<div class="filters">'+["mine","unassigned","p1","closedF"].map(function(f,i){return '<button class="chip'+(i===1?' on':'')+'"'+go("console",f==="closedF"?"empty":"queue")+'>'+t(f)+'</button>';}).join('')+'</div>';}
+function qList(sel){var h=filters();Q.forEach(function(r,i){h+='<button class="qrow'+(i===sel?' sel':'')+'"'+go("console","thread")+'><div class="l1">'+(r.p1?'<span class="badge b-err">P1</span>':'')+lp(PEOPLE)[r.p]+'</div><div class="l2">'+qtext(r)+'</div><div class="l3"><span class="badge '+r.k+'">'+t(r.clock)+'</span><span class="badge b-neu">'+t(r.c)+'</span><span class="sub">'+lp(STAFF)[r.o]+'</span></div></button>';});return h;}
+function packHtml(removed){
+  if(removed)return '<div class="pack"><h4 style="margin:0 0 8px">'+t("pack")+'</h4><p class="sub">'+t("removedByPerson")+'</p></div>';
+  var kv=[["plan","Business"],["locale","ar"],["platform","web"],["app_version","web 0.12.1"],["route","/p/…/owed"],["last_error_id","4f2a9c1e…"],["last_request_ids","req_8Kd2 · 500"],["guide_id","—"]];
+  var h='<div class="pack"><h4 style="margin:0 0 4px;font-weight:600">'+t("pack")+'</h4><dl style="margin:0">';kv.forEach(function(p){h+='<dt>'+p[0]+'</dt><dd>'+p[1]+'</dd>';});
+  return h+'</dl><button class="btn2" style="margin-top:12px;width:100%">'+t("openAcc")+'</button><div class="ph-slot" style="margin-top:12px">'+t("helpForFeature")+': guide_id → src/content/guides</div></div>';
+}
+function threadPane(note,security){
+  var r=security?Q[1]:Q[0];
+  var h='<div class="meta-grid"><b style="font-size:16px;margin-inline-end:auto">'+lp(PEOPLE)[r.p]+'</b><span class="badge '+r.k+'">'+t(r.clock)+'</span><span class="sel-box">'+t("owner")+': '+lp(STAFF)[note?1:0]+' ▾</span><button class="btn2" style="min-height:32px">'+t("take")+'</button><span class="sel-box">'+t("status")+': '+t("sOpen")+' ▾</span><span class="sel-box">'+t("category")+': '+t(security?"c_security":r.c)+' ▾</span><span class="sel-box">'+t("priority")+': P1 ▾</span><button class="btn2" style="min-height:32px"'+go("console","close")+'>'+t("closeT")+'</button></div>';
+  h+='<div style="flex:1;overflow:auto;padding:12px 16px">';
+  if(security)h+='<div class="err"><span style="flex:1">'+t("c_security")+'</span><button class="link">'+t("incident")+'</button></div><div class="bub them">'+["في حدا دخل على حسابي من جهاز ما بعرفه.","Someone signed in to my account from a device I don't know.","מישהו נכנס לחשבון שלי ממכשיר שאני לא מכיר."][L[st.lang]]+'</div>';
+  else h+='<div class="who">'+lp(PEOPLE)[0]+' · 10:42</div><div class="bub them">'+t("t1")+'</div>';
+  if(note)h+='<div class="notebub">🔒 '+t("note")+' · '+lp(STAFF)[2]+': '+t("noteTxt")+'</div>';
+  h+='</div><div class="tool"><button class="chip'+(note?'':' on')+'">'+t("reply")+'</button><button class="chip'+(note?' on':'')+'"'+go("console","note")+'>'+t("note")+'</button><span style="flex:1"></span><button class="chip">'+t("saved")+' ▾</button><button class="chip disabled" disabled title="S5">'+t("aiDraft")+'</button></div>';
+  h+='<div style="padding:0 12px 12px"><textarea class="ta" style="min-height:90px'+(note?';background:var(--butter);color:var(--butter-ink)':'')+'">'+(note?'':t("t1r"))+'</textarea><div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn">'+(note?t("addNote"):t("sendBoth"))+'</button></div></div>';
+  return h;
+}
+function closeDlg(){return '<div class="scrim"></div><div class="dialog"><h4 style="margin:0 0 8px;font:500 20px var(--font)">'+t("howEnd")+'</h4><div class="radio on"><i></i>'+t("oAns")+'</div><div class="radio"><i></i>'+t("oGuide")+'</div><div class="radio"><i></i>'+t("oFix")+'</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn2"'+go("console","thread")+'>'+t("cancel")+'</button><button class="btn"'+go("console","queue")+'>'+t("closeT").replace("…","")+'</button></div></div>';}
+function renderConsole(){
+  var a=st.alt,s=st.console;
+  var tabs=lp(TABS);var h='<div class="ophead"><h3>'+t("operator")+'</h3><div class="tabs"><span>'+tabs[0]+'</span><span class="on">'+t("tMessages")+'</span><span>'+tabs[1]+'</span><span>'+tabs[2]+'</span><span>'+tabs[3]+'</span><span>…</span></div></div>';
+  var showT=(s!=="queue"&&s!=="empty"),note=s==="note",sec=s==="security";
+  var emptyQ=filters().replace('chip on','chip').replace('<button class="chip" data-go="console:empty">','<button class="chip on" data-go="console:empty">')+'<p style="text-align:center;color:var(--ink2);padding:40px 0">'+t("nothingHere")+'</p>';
+  if(a==="A"){
+    h+='<div class="cbody"><div class="col" style="width:340px">'+(s==="empty"?emptyQ:qList(showT?(sec?1:0):-1))+'</div><div class="col" style="flex:1">'+(showT?threadPane(note,sec):'<p style="margin:auto;color:var(--ink2)">'+t("selectOne")+'</p>')+'</div><div class="col" style="width:280px;padding:16px;border:0">'+(showT?packHtml(false):'')+'</div></div>';
+  } else if(a==="B"){
+    h+='<div class="cbody"><div class="col" style="width:320px">'+(s==="empty"?emptyQ:qList(showT?(sec?1:0):-1))+'</div><div class="col" style="flex:1">'+(showT?threadPane(note,sec):'<p style="margin:auto;color:var(--ink2)">'+t("selectOne")+'</p>')+'</div>'+(showT?'<div class="col" style="width:56px;align-items:center;padding-top:12px;gap:8px;border:0"><button class="q" title="'+t("pack")+'">i</button><button class="q" title="'+t("openAcc")+'">@</button></div>':'')+'</div>';
+  } else {
+    var tb='<div style="padding:0 24px">'+(s==="empty"?emptyQ:filters()+'<table class="qt"><thead><tr><th>'+t("when")+'</th><th>'+t("person")+'</th><th>'+t("category")+'</th><th></th><th>'+t("owner")+'</th><th>'+t("status")+'</th></tr></thead><tbody>'+Q.map(function(r,i){return '<tr class="'+(showT&&i===(sec?1:0)?'sel':'')+'"'+go("console","thread")+' style="cursor:pointer"><td><span class="badge '+r.k+'">'+t(r.clock)+'</span></td><td><b style="font-weight:600">'+lp(PEOPLE)[r.p]+'</b><div class="sub" style="max-width:360px">'+qtext(r)+'</div></td><td>'+t(r.c)+'</td><td>'+(r.p1?'<span class="badge b-err">P1</span>':'')+'</td><td>'+lp(STAFF)[r.o]+'</td><td>'+t(r.s)+'</td></tr>';}).join('')+'</tbody></table>')+'</div>';
+    h+='<div class="cbody" style="display:block;overflow:auto">'+tb+'</div>';
+    if(showT)h+='<div class="scrim"'+go("console","queue")+'></div><div class="drawer wide" style="flex-direction:row"><div style="flex:1;display:flex;flex-direction:column;min-width:0"><div class="dh"><h4>'+t(sec?"c_security":"c_money")+'</h4><button class="x"'+go("console","queue")+'>✕</button></div>'+threadPane(note,sec)+'</div><div style="width:260px;border-inline-start:1px solid var(--line);padding:16px;overflow:auto">'+packHtml(false)+'</div></div>';
+  }
+  if(s==="close")h+=closeDlg();
+  return h;
+}
+function chipsFor(surf,list){return list.map(function(p){return '<button aria-pressed="'+(st[surf]===p[0])+'"'+go(surf,p[0])+'>'+p[1]+'</button>';}).join('');}
+var NOTES={
+ portal:{A:"Entry: You island → You page › Help group. Drawer holds Ask + Your messages.",B:"Entry: the «Messages» glass corner on every page. Panel floats, no scrim.",C:"Entry: «?» beside each page title (S4 slot) → Help for this screen → Ask. Your messages on the You page. Recommended (+ A's You-page group)."},
+ phone:{A:"Account › Help row → Help screen (Ask + Your messages). Screen «?» opens Ask in S2 as the same screen.",B:"Account › Messages row; floating Messages button on screens → chat.",C:"«?» in each app bar → sheet rises from it: Help for this screen, then Ask in the same sheet. Account › Your messages."},
+ console:{A:"Three columns: queue · thread · context pack, always visible.",B:"Inbox list + chat; context and account as a collapsed rail (i, @).",C:"Table sorted by time left; thread in an 880px drawer with the context column. Recommended."}
+};
+function render(){
+  var de=document.documentElement;de.setAttribute("dir",st.lang==="en"?"ltr":"rtl");de.setAttribute("lang",st.lang);
+  if(st.theme==="auto")de.removeAttribute("data-theme");else de.setAttribute("data-theme",st.theme);
+  document.getElementById("altSeg").innerHTML=["A","B","C"].map(function(x){return '<button data-alt="'+x+'" aria-pressed="'+(st.alt===x)+'">'+x+(x==="C"?' ★':'')+'</button>';}).join('');
+  document.getElementById("langSeg").innerHTML=[["ar","عربي"],["en","EN"],["he","עב"]].map(function(x){return '<button data-lang="'+x[0]+'" aria-pressed="'+(st.lang===x[0])+'">'+x[1]+'</button>';}).join('');
+  document.getElementById("themeSeg").innerHTML=[["auto","Auto"],["light","Light"],["dark","Dark"]].map(function(x){return '<button data-th="'+x[0]+'" aria-pressed="'+(st.theme===x[0])+'">'+x[1]+'</button>';}).join('');
+  var al=ALT[st.alt];
+  document.getElementById("thesis").innerHTML='<b>'+al.t[L[st.lang]]+'</b><div>'+al.d[L[st.lang]]+'</div><div class="meta" dir="ltr"><span><b>Best at</b> · '+al.best+'</span><span><b>Costs</b> · '+al.cost+'</span><span><b>Learns from</b> · '+al.from+'</span></div>';
+  document.getElementById("h-portal").textContent="1 · Portal (app.mtb3a.com)";
+  document.getElementById("h-phone").textContent="2 · Phone (Flutter, S2)";
+  document.getElementById("h-console").textContent="3 · Operator console › Messages";
+  document.getElementById("c-portal").innerHTML=chipsFor("portal",PSTATES);
+  document.getElementById("c-phone").innerHTML=chipsFor("phone",FSTATES);
+  document.getElementById("c-console").innerHTML=chipsFor("console",CSTATES);
+  document.getElementById("f-portal").innerHTML=renderPortal();
+  document.getElementById("f-phone").innerHTML=renderPhone();
+  document.getElementById("f-console").innerHTML=renderConsole();
+  ["portal","phone","console"].forEach(function(k){var n=document.getElementById("n-"+k);n.textContent=NOTES[k][st.alt];n.setAttribute("dir","ltr");});
+  save();
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("[data-go],[data-alt],[data-lang],[data-th]");if(!b)return;
+  if(b.dataset.alt)st.alt=b.dataset.alt;
+  else if(b.dataset.lang)st.lang=b.dataset.lang;
+  else if(b.dataset.th)st.theme=b.dataset.th;
+  else{var p=b.dataset.go.split(":");st[p[0]]=p[1];}
+  render();
+});
+render();
+})();
+</script>
+</body>
+</html>
