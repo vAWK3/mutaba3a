@@ -86,13 +86,17 @@ describe('the floating shell (MUT-426)', () => {
   it('keeps the profile the Glance was opened from in the shell, unless it is locked (MUT-448 D8)', async () => {
     const two = me([profile(), profile({ id: ORG_B, name: 'Side Studio' })]);
     portal(`/reports?back=${encodeURIComponent(`/p/${ORG_B}/payments`)}`, two);
-    expect(await screen.findByRole('button', { name: 'Profile: Side Studio' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: All profiles' })).toBeInTheDocument();
+    // the shell's profile is the one the island carries to You
+    expect(hrefOf(await island())).toMatch(new RegExp(`^/p/${ORG_B}/you/account`));
   });
 
   it('skips a locked profile for the Glance’s shell, so its pill stays (MUT-448 D8)', async () => {
     const body = { ...me([profile({ billing: LOCKED }), profile({ id: ORG_B, name: 'Side Studio' })]), billingStanding: 'READ_ONLY' } as Me;
     portal(`/reports?back=${encodeURIComponent(`/p/${ORG_A}/payments`)}`, body);
-    expect(await screen.findByRole('button', { name: 'Profile: Side Studio' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: All profiles' })).toBeInTheDocument();
+    // the shell's profile is the one the island carries to You
+    expect(hrefOf(await island())).toMatch(new RegExp(`^/p/${ORG_B}/you/account`));
     expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
   });
 

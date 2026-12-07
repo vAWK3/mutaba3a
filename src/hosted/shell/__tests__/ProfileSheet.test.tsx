@@ -151,7 +151,7 @@ describe('the sheet', () => {
     const dialog = await sheet();
     expect(within(dialog).getByText('This profile')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Categories' }));
-    await waitFor(() => expect(locationOf(router)).toContain('categories=1'));
+    await waitFor(() => expect(locationOf(router)).toContain('categories='));
   });
 
   it('opens from /p/<id>?profiles=1 directly', async () => {

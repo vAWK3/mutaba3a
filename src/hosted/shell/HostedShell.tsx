@@ -124,33 +124,36 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
         )}
         <div className="hp-chrome-bar">
           {pill}
-          {!pill && sections && (
+          {!pill && (chip || sections) && (
             <div className="hp-pillrow">
-              {/* MUT-1389: the profile chip at the pill's start; its sheet is under the drawers below */}
+              {/* MUT-1389: the profile chip at the pill's start; its sheet is under the drawers below. A locked profile has
+                  no sections, and the chip is then the way to the person's other profiles. */}
               {chip && <ProfileChip profile={profile} glance={onGlance} />}
-              <nav className="hp-pill hp-glass" aria-label={t('hosted.shell.sections')}>
-                {/* MUT-305 (DR2): a firm submitter's nav is Expenses only */}
-                {destinationsFor(profile).map((destination) => (
-                  <Link
-                    key={destination.key}
-                    to={destinationPath(profile.id, destination.key, { incomeFirst })}
-                    // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
-                    // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
-                    activeOptions={{ exact: true, includeSearch: false }}
-                    className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
-                    aria-current={lit === destination.key ? 'page' : undefined}
-                    // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
-                    aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
-                  >
-                    {destination.key === 'home' && (
-                      <span className="hp-tab-icon" aria-hidden="true">
-                        <HomeIcon size={18} />
-                      </span>
-                    )}
-                    <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
-                  </Link>
-                ))}
-              </nav>
+              {sections && (
+                <nav className="hp-pill hp-glass" aria-label={t('hosted.shell.sections')}>
+                  {/* MUT-305 (DR2): a firm submitter's nav is Expenses only */}
+                  {destinationsFor(profile).map((destination) => (
+                    <Link
+                      key={destination.key}
+                      to={destinationPath(profile.id, destination.key, { incomeFirst })}
+                      // TanStack adds aria-current to any active link; exact keeps that to the destination's own page,
+                      // where `lit` agrees, so home's bare /p/:id isn't lit on every page under it.
+                      activeOptions={{ exact: true, includeSearch: false }}
+                      className={[destination.key === 'home' ? 'hp-tab-home' : '', lit === destination.key ? 'hp-tab-on' : ''].filter(Boolean).join(' ') || undefined}
+                      aria-current={lit === destination.key ? 'page' : undefined}
+                      // MUT-657 (E-2): on a phone home is its icon only, so the label names it there
+                      aria-label={destination.key === 'home' ? t('hosted.destinations.home') : undefined}
+                    >
+                      {destination.key === 'home' && (
+                        <span className="hp-tab-icon" aria-hidden="true">
+                          <HomeIcon size={18} />
+                        </span>
+                      )}
+                      <span className="hp-tab-label">{t(`hosted.destinations.${destination.key}`)}</span>
+                    </Link>
+                  ))}
+                </nav>
+              )}
             </div>
           )}
           {/* MUT-1389: the You island is the person only (Account, Notifications, App, Help); the profile is the chip's */}

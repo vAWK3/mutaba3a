@@ -6,7 +6,7 @@ import { SLOW_UNDER_COVERAGE } from '../../../test/timeouts';
 
 /**
  * MUT-183: the New profile drawer, driven through the real router. Opened from
- * You › Profiles (MUT-425) or by `?newProfile=true` (ADR-008), never a page.
+ * the profile chip's sheet (MUT-1389) or by `?newProfile=true` (ADR-008), never a page.
  */
 
 const NEW_ID = '44444444-4444-4444-8444-444444444444';
@@ -42,10 +42,10 @@ afterEach(() => {
 });
 
 describe('New profile drawer (MUT-183)', () => {
-  it('CR1: opens over You › Profiles through the URL (MUT-425), not as a page', SLOW_UNDER_COVERAGE, async () => {
+  it('CR1: opens over the page through the URL, from the chip’s sheet (MUT-1389), not as a page', SLOW_UNDER_COVERAGE, async () => {
     const { user, router } = portal(`/p/${ORG_A}`);
     const dialog = await openFromSwitcher(user);
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you?newProfile=true`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}?newProfile=true`);
     expect(within(dialog).getByRole('heading', { name: 'New profile' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
   });
@@ -104,7 +104,7 @@ describe('New profile drawer (MUT-183)', () => {
     await user.click(screen.getByRole('button', { name: 'Create profile' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${NEW_ID}`));
     expect(posts(api.calls)[0].body).toEqual({ name: 'Nour Studio', type: 'BUSINESS', defaultCurrency: 'USD', timezone: 'Asia/Jerusalem' });
-    expect(await screen.findByRole('link', { name: 'You · Nour Studio' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Nour Studio' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New profile' })).toBeNull();
     expect(await screen.findByText('Nour Studio is ready')).toBeInTheDocument();
     await waitFor(() => expect(api.count('GET /v1/me')).toBeGreaterThanOrEqual(2));
@@ -159,7 +159,7 @@ describe('New profile drawer (MUT-183)', () => {
     await fill(user, 'Side Studio');
     await user.click(screen.getByRole('button', { name: 'Create profile' }));
     await waitFor(() => expect(locationOf(router)).toBe(`/p/${NEW_ID}`));
-    expect(await screen.findByRole('link', { name: 'You · Side Studio' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Side Studio' })).toBeInTheDocument();
     expect(screen.queryByText("This profile isn't available")).toBeNull();
   });
 
@@ -253,7 +253,7 @@ describe('New profile drawer (MUT-183)', () => {
     await openFromSwitcher(user);
     await act(() => router.history.back());
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New profile' })).toBeNull());
-    expect(locationOf(router)).toBe(`/p/${ORG_A}/you`);
+    expect(locationOf(router)).toBe(`/p/${ORG_A}`);
   });
 });
 

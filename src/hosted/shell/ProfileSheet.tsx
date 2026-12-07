@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
@@ -28,18 +28,16 @@ import { useTp } from '../../lib/i18n/plural';
  * give focus back to the chip. `active` is null on the Glance's cross-profile page only when no profile is open.
  */
 
-/** Where the sheet's start edge and top go to sit under the chip; only the desktop layout reads them (the phone's is a bottom sheet). */
-function useAnchor(open: boolean): CSSProperties | undefined {
-  const [anchor, setAnchor] = useState<CSSProperties | undefined>();
-  useLayoutEffect(() => {
-    if (!open) return;
-    const chip = document.getElementById(PROFILE_CHIP_ID);
-    if (!chip) return;
-    const rect = chip.getBoundingClientRect();
-    const rtl = document.documentElement.dir === 'rtl';
-    setAnchor({ '--hp-sheet-x': `${rtl ? window.innerWidth - rect.right : rect.left}px`, '--hp-sheet-top': `${rect.bottom + 8}px` } as CSSProperties);
-  }, [open]);
-  return anchor;
+/**
+ * Where the sheet's start edge and top go to sit under the chip; only the desktop layout reads them (the phone's is a
+ * bottom sheet). Measured once when the sheet mounts, which is when it opens.
+ */
+function chipAnchor(): CSSProperties | undefined {
+  const chip = document.getElementById(PROFILE_CHIP_ID);
+  if (!chip) return undefined;
+  const rect = chip.getBoundingClientRect();
+  const rtl = document.documentElement.dir === 'rtl';
+  return { '--hp-sheet-x': `${rtl ? window.innerWidth - rect.right : rect.left}px`, '--hp-sheet-top': `${rect.bottom + 8}px` } as CSSProperties;
 }
 
 export function ProfileSheet({ active }: { active: HostedProfile | null }) {
@@ -57,7 +55,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const panelRef = useRef<HTMLDivElement>(null);
-  const anchor = useAnchor(true);
+  const [anchor] = useState(chipAnchor);
   const canCreate = canCreateProfile(me);
   const atCap = atProfileCap(me);
   const newProfileSub = atCap

@@ -266,7 +266,7 @@ describe('the shell signed out', () => {
   it('shows "On this device", never the placeholder email', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
-    await openProfileSheet(user);
+    await openYou(user);
     const page = screen.getByRole('main');
     expect(within(page).getByRole('heading', { level: 1 })).toHaveTextContent('On this device');
     expect(page).not.toHaveTextContent('local@device.invalid');
@@ -316,14 +316,14 @@ describe('the shell signed out', () => {
     expect(within(deeper).getByRole('link', { name: /^Currency exchange/ })).toHaveAttribute('href', `/p/${ORG_A}/conversions`);
   });
 
-  it('drops the "Hosted" chip and the old local-app note from You › Profiles', async () => {
+  it('drops the "Hosted" chip and the old local-app note from the profile chip’s sheet', async () => {
     stubApi({});
     const { user } = renderPortal(`/p/${ORG_A}`);
     await openProfileSheet(user);
-    const page = await screen.findByRole('main');
-    await within(page).findByRole('button', { name: /Personal/ });
+    const sheet = await screen.findByRole('dialog', { name: 'Profiles' });
+    await within(sheet).findByRole('button', { name: /Personal/ });
     expect(screen.queryByText('Hosted')).toBeNull();
-    expect(youRows(page)).toEqual(['✓Personal' + 'Your built-in profile', '+ New profile', 'Manage profiles']);
+    expect(youRows(sheet)).toEqual(['✓PersonalPersonal', 'Categories', '+ New profile', 'Manage profiles']);
   });
 
   it('shows no Malafat suggestion even on an owned business profile (AC5)', async () => {
@@ -454,12 +454,12 @@ describe('moving between modes', () => {
     setMode('local');
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
     const { queryClient } = renderPortal(`/p/${ORG_A}`);
-    expect(await screen.findByRole('link', { name: 'You · Personal' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Personal' })).toBeInTheDocument();
     queryClient.setQueryData(['p', 'device-profile', 'payments'], { items: [] });
 
     otherTabSets('remote');
 
-    await waitFor(() => expect(screen.getByRole('link', { name: 'You · Haddad & Partners' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Profile: Haddad & Partners' })).toBeInTheDocument());
     expect(queryClient.getQueryData(['p', 'device-profile', 'payments'])).toBeUndefined();
   });
 
@@ -467,11 +467,11 @@ describe('moving between modes', () => {
     setMode('remote');
     stubApi({ ...emptyProfileRoutes(), 'GET /v1/me': () => ok(me()) });
     renderPortal(`/p/${ORG_A}`);
-    expect(await screen.findByRole('link', { name: 'You · Haddad & Partners' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Profile: Haddad & Partners' })).toBeInTheDocument();
 
     otherTabSets('local');
 
-    await waitFor(() => expect(screen.getByRole('link', { name: 'You · Personal' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Profile: Personal' })).toBeInTheDocument());
     expect(screen.queryByText('Nour Haddad')).toBeNull();
   });
 
