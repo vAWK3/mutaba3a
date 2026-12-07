@@ -1,0 +1,30 @@
+{
+  "id": "convert-between-currencies",
+  "surfaces": ["phone", "portal", "web"],
+  "title": { "ar": "التحويل بين العملات", "en": "Convert between currencies" },
+  "lead": { "ar": "سجّل ما حوّلته من عملة إلى أخرى فتعرض «متابعة» السعر الذي حصلت عليه.", "en": "Log money you exchanged from one currency to another and MTB3A shows the rate you got." },
+  "hero": "guide-convert-hero",
+  "steps": [
+    {
+      "text": { "ar": "في شاشة التسجيل اضغط السهم بجوار «مصروف» و«دخل» ثم اختر «تحويل».", "en": "On Capture, press the arrow next to Expense and Income, then choose Convert." },
+      "scene": "guide-convert-1"
+    },
+    {
+      "text": { "ar": "اضغط «من» واكتب المبلغ الذي حوّلته، واختر عملته.", "en": "Select From, type the amount you exchanged and pick its currency." },
+      "scene": "guide-convert-2"
+    },
+    {
+      "text": { "ar": "اضغط «إلى» واكتب المبلغ الذي استلمته، واختر عملته.", "en": "Select To, type the amount you received and pick its currency." },
+      "scene": "guide-convert-3"
+    },
+    {
+      "text": { "ar": "اضغط «حفظ».", "en": "Press Save." },
+      "scene": "guide-convert-4"
+    }
+  ],
+  "note": { "ar": "على الويب: «المستلَم» ثم «صرف العملات» ثم «تسجيل عملية صرف».", "en": "On the web: Received, then Currency exchange, then Log exchange." },
+  "ifStuck": {
+    "ar": "إن ظهرت «اختر عملتين مختلفتين» فغيّر إحدى العملتين. لتعديل عملية صرف سابقة افتحها من القائمة.",
+    "en": "If it says Pick two different currencies, change one of them. To fix an earlier exchange, open it from the list."
+  }
+}

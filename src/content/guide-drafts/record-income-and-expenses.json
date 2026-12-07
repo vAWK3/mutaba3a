@@ -18,13 +18,13 @@
       "scene": "guide-record-3"
     },
     {
-      "text": { "ar": "اضغط «حفظ». لإضافة تاريخ أو ملاحظة أو إيصال املأ «تودّ إضافة شيء؟» ثم احفظ.", "en": "Press Save. To add a date, note or receipt, fill Anything to add? and save again." },
+      "text": { "ar": "اضغط «حفظ».", "en": "Press Save." },
       "scene": "guide-record-4"
     }
   ],
-  "note": { "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل».", "en": "On the web: Spent, then Record expense, or Received, then + Add income." },
+  "note": { "ar": "لإضافة تاريخ أو ملاحظة أو إيصال استخدم «تودّ إضافة شيء؟» بعد الحفظ.", "en": "To add a date, note or receipt, use Anything to add? after saving." },
   "ifStuck": {
-    "ar": "الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. استخدم «مستحق» لدفعة قادمة. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
-    "en": "Received income takes today's date or an earlier one. Use Owed for a payment still to come. Press Undo within a few seconds to take back a save."
+    "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل». الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
+    "en": "On the web: Spent, then Record expense, or Received, then + Add income. Received income takes today's date or an earlier one. Press Undo within a few seconds to take back a save."
   }
 }

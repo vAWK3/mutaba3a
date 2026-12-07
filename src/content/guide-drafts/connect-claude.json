@@ -19,10 +19,13 @@
       "scene": "guide-claude-3"
     },
     {
-      "text": { "ar": "اطلب من Claude تسجيل إيصال. يسألك أين يُدرجه، في ملف أو في صندوقك، وتوافق في المحادثة.", "en": "Ask Claude to log a receipt. It asks where to file it, a profile or your inbox, and you approve in the chat." },
+      "text": { "ar": "اطلب من Claude تسجيل إيصال.", "en": "Ask Claude to log a receipt." },
       "scene": "guide-claude-4"
     }
   ],
-  "note": { "ar": "يمكنك فصله في أي وقت من «ربط Claude» بزر «فصل».", "en": "You can disconnect it at any time from Connect Claude with Disconnect." },
-  "ifStuck": { "ar": "إن ظهرت عبارة «ربط Claude غير مفعّل لحسابك» فاطلب ذلك من دعم متابعة.", "en": "If it says Connecting Claude isn't turned on for your account, ask MTB3A support." }
+  "note": { "ar": "يسألك Claude أين يُدرج كل إيصال، وتوافق في المحادثة.", "en": "Claude asks where to file each one, and you approve it in the chat." },
+  "ifStuck": {
+    "ar": "يمكنك فصله في أي وقت من «ربط Claude» بزر «فصل». وإن ظهرت عبارة «ربط Claude غير مفعّل لحسابك» فاطلب ذلك من دعم متابعة.",
+    "en": "You can disconnect it at any time from Connect Claude with Disconnect. If it says Connecting Claude isn't turned on for your account, ask MTB3A support."
+  }
 }

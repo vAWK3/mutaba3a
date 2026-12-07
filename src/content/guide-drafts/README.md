@@ -9,7 +9,7 @@ portal and, with `web` in `surfaces`, published as a help page on mtb3a.com. A d
    guide per task a person wants done, not per screen.
 2. **Write `<id>.json`** in the format of `../guides/guideSchema.ts`. Rules (MUT-673): the lead is one sentence; each
    step is one action in the screen's own words (a label is quoted as the app shows it, Arabic and English from the
-   shipped strings); an optional `note` is the one fact to remember; an optional `ifStuck` is one or two lines. 3 to 4
+   shipped strings); **a required action gets its own step, an optional or "only if" action goes in the `note`** (MUT-672, 2026-12-07); an optional `note` is the one fact to remember; an optional `ifStuck` is one or two lines. 3 to 4
    steps. No plan limits, prices, rates, thresholds or deadlines (a test refuses currency symbols). No sentence about how
    MTB3A works inside. Arabic first; add Hebrew to every text or to none (MUT-689).
 3. **Scenes.** Reuse a drawn `guide-<name>-hero` and `-1..n` (and `-rtl`) from `src/components/illustrations/generated`
