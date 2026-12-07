@@ -214,6 +214,30 @@ test.describe('guide pages (MUT-678)', () => {
       await expect(page.locator('[data-part="help-not-in-language"] a')).toHaveCount(2);
     });
   });
+
+  test('every promoted guide is a how-to page in Arabic and English', { tag: '@web-built.help.promoted-guide-pages' }, async ({ page, step }) => {
+    const promoted = fs
+      .readdirSync(GUIDES)
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => name.replace(/\.json$/, ''))
+      .filter((id) => !['tax-authority', 'issue-first-invoice', 'accountant-access'].includes(id) && guide(id).surfaces.includes('web'));
+    expect(promoted).toHaveLength(13);
+    for (const id of promoted) {
+      const g = guide(id);
+      await step(`Open /help/${id} and /en/help/${id}: title, lead, one list item per step with its art`, async () => {
+        const response = await page.goto(`/help/${id}`);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.locator('#root h1')).toHaveText(g.title.ar);
+        await expect(page.locator('.help-lead')).toHaveText(g.lead.ar);
+        await expect(page.locator('.help-step')).toHaveCount(g.steps.length);
+        await expect(page.locator('.help-step .help-scene svg')).toHaveCount(g.steps.length);
+        await page.goto(`/en/help/${id}`);
+        await expect(page.locator('#root h1')).toHaveText(g.title.en);
+        await expect(page.locator('.help-step')).toHaveCount(g.steps.length);
+      });
+    }
+  });
 });
 
 test('the allocation cluster: dated threshold, the how-to, English and Hebrew, the source', { tag: '@web-built.help.allocation-cluster' }, async ({ page, step }) => {

@@ -274,7 +274,7 @@ test('Record payment on an open Owed entry: the drawer says what the amount leav
 
   await step('The entry is partly paid with 300 outstanding, and still offers Record payment', async () => {
     const row = table.getByRole('row', { name: /Client 1/ });
-    await expect(row).toContainText('Partly paid');
+    await expect(row).toContainText('Partly received');
     await expect(row.getByRole('button', { name: /^Record payment for Client 1, remaining: .*300\.00/ })).toBeVisible();
   });
 });
@@ -391,7 +391,7 @@ test('A settled entry lists its payment; changing that payment’s date shows on
   await step('Open the settled entry: it lists its payment, received today', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables?status=SETTLED`);
     await page.getByRole('table', { name: 'Owed' }).getByRole('row', { name: /Client 1/ }).locator('button.row-link').click();
-    await expect(entry.getByText('Payments on this entry')).toBeVisible();
+    await expect(entry.getByText('Received on this entry')).toBeVisible();
     await expect(entry.getByRole('button', { name: /500\.00/ })).toBeVisible();
   });
 

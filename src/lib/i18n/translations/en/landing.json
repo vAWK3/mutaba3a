@@ -3,7 +3,7 @@
     "skipToContent": "Skip to main content",
     "meta": {
       "title": "MTB3A — Log it before you forget it",
-      "description": "Who owes you, who has paid, and your invoices, receipts and expenses, per currency. On your phone and in your portal."
+      "description": "Who owes you, what you've received, and your invoices, receipts and expenses, per currency. On your phone and in your portal."
     },
     "header": {
       "signIn": "Sign in",
@@ -19,8 +19,8 @@
     "hero": {
       "headlineLine1": "Log it before",
       "headlineLine2": "you forget it.",
-      "subheadline": "Every client, every payment, every expense — logged in seconds on your phone, receipts read for you, and all of it in your portal on any computer.",
-      "subheadlineStarter": "Clients and their payments, expenses and their receipts, your invoices — on your phone and in your portal.",
+      "subheadline": "Every client, every amount received, every expense — logged in seconds on your phone, receipts read for you, and all of it in your portal on any computer.",
+      "subheadlineStarter": "Clients and what you've received from them, expenses and their receipts, your invoices — on your phone and in your portal.",
       "ctaRequest": "Request an account",
       "ctaCreate": "Create an account",
       "ctaSignIn": "Sign in",
@@ -32,10 +32,10 @@
     "chapters": {
       "clients": {
         "title": "Every client on one page.",
-        "body": "What you did, what they owe, when they last paid, and a statement to send."
+        "body": "What you did, what they owe, what you last received, and a statement to send."
       },
       "payment": {
-        "title": "Paid? Two taps.",
+        "title": "Received? Two taps.",
         "body": "The amount left and today's date are filled in. Tap {action}."
       },
       "businesses": {
@@ -142,7 +142,7 @@
       "client2": "Digital Agency",
       "client3": "Travel Agency",
       "work1": "Showroom photography",
-      "work2": "Final payment",
+      "work2": "Final milestone",
       "work3": "Technical support",
       "business1": "Design Studio",
       "business2": "Tech Solutions",
@@ -191,7 +191,7 @@
     },
     "malafat": {
       "title": "Your firm on Malafat? MTB3A connects to it.",
-      "body": "Link your firm's Malafat to your account, and payments you log in the MTB3A app show up there under the right client.",
+      "body": "Link your firm's Malafat to your account, and money received you log in the MTB3A app shows up there under the right client.",
       "link": "See Malafat"
     },
     "faq": {

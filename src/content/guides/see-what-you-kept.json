@@ -1,0 +1,23 @@
+{
+  "id": "see-what-you-kept",
+  "surfaces": ["phone", "portal", "web"],
+  "title": { "ar": "اعرف كم تبقّى لك", "en": "See what you kept" },
+  "lead": { "ar": "تجمع التقارير ما تبقّى لك في كل ملفاتك للفترة التي تختارها.", "en": "Reports adds up what you kept across all your profiles for the period you choose." },
+  "hero": "guide-glance-hero",
+  "steps": [
+    {
+      "text": { "ar": "اضغط «التقارير».", "en": "Press Reports." },
+      "scene": "guide-glance-1"
+    },
+    {
+      "text": { "ar": "اختر «أسبوع» أو «شهر» أو «سنة»، وانتقل بين الفترات بالسهمين.", "en": "Choose Week, Month or Year, and move between periods with the arrows." },
+      "scene": "guide-glance-2"
+    },
+    {
+      "text": { "ar": "اقرأ «تبقّى لك» أو «صافي الأعمال»، ثم صف كل ملف و«ما زال مستحقًا لك».", "en": "Read Kept or Business net, then each profile's row and Still owed to you." },
+      "scene": "guide-glance-3"
+    }
+  ],
+  "note": { "ar": "الرقم الذي قبله ≈ محوَّل بسعر اليوم. اضغط عليه لترى المبالغ الدقيقة بكل عملة.", "en": "A figure with ≈ is converted at today's rate. Press it to see the exact amounts in each currency." },
+  "ifStuck": { "ar": "إن لم يدخل ملف في المجموع فيذكر صفّه السبب: «مقفل · الاشتراك» أو «تعذّر التحميل».", "en": "If a profile is not in the total, its row says why: Locked · billing or Couldn't load." }
+}

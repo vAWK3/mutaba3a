@@ -274,7 +274,7 @@ test('a client opens to its ledger card, then its documents and its details with
     await expect(strip).toContainText('1,200.00');
     const matters = page.getByRole('table', { name: 'Matters' });
     await expect(matters.getByRole('row', { name: /Logo redesign/ })).toContainText('Overdue');
-    await expect(matters.getByRole('row', { name: /Website/ })).toContainText('Paid in full');
+    await expect(matters.getByRole('row', { name: /Website/ })).toContainText('Settled');
   });
 
   await step('Back to All clients', async () => {

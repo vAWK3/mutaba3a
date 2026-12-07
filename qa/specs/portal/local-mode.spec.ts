@@ -168,19 +168,19 @@ test('Signed out, add a client from the picker, record money owed and part of it
     await expect(row()).toContainText('900.00');
   });
 
-  await step('Record a payment of 400.00 on it: Partly paid, 500.00 still owed', async () => {
+  await step('Record a payment of 400.00 on it: Partly received, 500.00 still owed', async () => {
     await row().getByRole('button', { name: /^Record payment for Ramallah Bakery/ }).click();
     const drawer = page.getByRole('dialog', { name: /Record payment/ });
     await drawer.getByLabel('Amount (ILS)').fill('400');
     await drawer.getByRole('button', { name: 'Record payment' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(row()).toContainText('Partly paid');
+    await expect(row()).toContainText('Partly received');
     await expect(row().getByRole('button', { name: /^Record payment for Ramallah Bakery, remaining: .*500\.00/ })).toBeVisible();
   });
 
-  await step('Reload: still Partly paid with 500.00 owed, and Clients lists Ramallah Bakery', async () => {
+  await step('Reload: still Partly received with 500.00 owed, and Clients lists Ramallah Bakery', async () => {
     await page.reload();
-    await expect(row()).toContainText('Partly paid');
+    await expect(row()).toContainText('Partly received');
     await expect(row().getByRole('button', { name: /remaining: .*500\.00/ })).toBeVisible();
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Clients' }).click();
     await expect(page.getByRole('main')).toContainText('Ramallah Bakery');
