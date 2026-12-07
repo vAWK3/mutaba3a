@@ -343,7 +343,7 @@ export const EntitlementGrantSchema = z
     cohort: z.string().nullable(),
     /** MUT-752: the accountant who referred the pilot tester; null otherwise. Additive since 1.162.0-mut752. */
     referredByUserId: z.string().uuid().nullable(),
-    /** MUT-1352 (ADR-468): the accountant who gave this trial at set-up; null otherwise. Additive since the MUT-1352 API version. */
+    /** MUT-1352 (ADR-469): the accountant who gave this trial at set-up; null otherwise. Additive since the MUT-1352 API version. */
     givenByUserId: z.string().uuid().nullable(),
   })
   .openapi('EntitlementGrant');
@@ -974,6 +974,23 @@ export const BillingOverviewSchema = z
     pilot: z.union([BillingPilotSchema, z.null()]).optional(),
     /** MUT-753 (ADR-330): the pilot that ended lately, else null. Additive since 1.213.0-mut753. */
     pilotEnded: z.union([BillingPilotEndedSchema, z.null()]).optional(),
+    /**
+     * MUT-1352 (ADR-469): a free trial an accountant gave after the pilot (a chosen plan, no cohort) while it covers the
+     * person and they don't pay; else null. A trial given in the pilot is a pilot and shows as `pilot`. `lastDay` is the
+     * last covered day (Asia/Jerusalem). Additive since 1.324.0-mut1352.
+     */
+    accountantTrial: z
+      .union([
+        z.object({
+          plan: z.enum(['SOLO', 'BUSINESS', 'FIRM']),
+          startDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          lastDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          endsAt: z.string().datetime(),
+          givenBy: z.object({ name: z.string() }).nullable(),
+        }),
+        z.null(),
+      ])
+      .optional(),
     /** MUT-1103 (ADR-388): the pilot's recap while `pilot` or `pilotEnded` is shown (PILOT_END on); else null or absent. Additive since 1.257.0-mut1103. */
     pilotRecap: z.union([BillingPilotRecapSchema, z.null()]).optional(),
     /** MUT-1215 (ADR-440): a co-owner's recap of the creator's pilot (PILOT_END on; null for anyone else or a creator, whose `pilotRecap` is the own). Additive since 1.301.0-mut1215. */
@@ -2420,7 +2437,7 @@ export const ProvisionCustomerRequestSchema = z
     /** The account's language and the setup mail's. The accountant's own when omitted. */
     locale: UserLocaleSchema.optional(),
     /**
-     * MUT-1352 (ADR-468): a free trial from today (Asia/Jerusalem; today is day 1). In the pilot window `plan` is left out
+     * MUT-1352 (ADR-469): a free trial from today (Asia/Jerusalem; today is day 1). In the pilot window `plan` is left out
      * or BUSINESS and `days` is 1..60; after it `plan` is required and `days` is 1..30. Omitted = no trial, as before.
      * Additive since 1.324.0-mut1352.
      */
@@ -2430,7 +2447,7 @@ export const ProvisionCustomerRequestSchema = z
   .openapi('ProvisionCustomerRequest');
 
 /**
- * MUT-1352 (ADR-468): a trial an accountant gave. Days are Asia/Jerusalem calendar days: `startDay` is day 1, `lastDay`
+ * MUT-1352 (ADR-469): a trial an accountant gave. Days are Asia/Jerusalem calendar days: `startDay` is day 1, `lastDay`
  * the last covered day (show this one), `endsAt` the instant it ends (23:59:59 local on `lastDay`).
  */
 export const AccountantTrialSchema = z

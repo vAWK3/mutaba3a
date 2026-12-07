@@ -1043,6 +1043,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1352 (ADR-469): an approved accountant gives the customer a free trial at set-up; off = a set-up with a trial is 422.
+        dynamic "env" {
+          for_each = var.accountant_trials ? { ACCOUNTANT_TRIALS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-580 (ADR-374): the accountant partner program; off = partner routes 404 and nothing is attributed.
         dynamic "env" {
           for_each = var.partner_program ? { PARTNER_PROGRAM = "true" } : {}

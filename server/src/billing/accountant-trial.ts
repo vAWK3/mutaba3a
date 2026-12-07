@@ -1,5 +1,5 @@
 /**
- * MUT-1352 (epic MUT-1351, ADR-468, plan T2): the free trial an approved accountant gives a customer at set-up. Pure
+ * MUT-1352 (epic MUT-1351, ADR-469, plan T2): the free trial an approved accountant gives a customer at set-up. Pure
  * rules, no I/O, shared by the set-up, Change length, the desk list and GET /v1/billing.
  *
  * Two phases split at ACCOUNTANT_TRIAL_PILOT_ENDS_AT (00:00 Asia/Jerusalem, default 1 Feb 2027):

@@ -1,4 +1,4 @@
--- MUT-1352 (epic MUT-1351, ADR-468): the accountant who gave a trial at set-up. After the pilot a trial carries no
+-- MUT-1352 (epic MUT-1351, ADR-469): the accountant who gave a trial at set-up. After the pilot a trial carries no
 -- cohort, and the MUT-752 CHECK names a referring accountant only on a pilot, so the giver has a column of their own.
 -- Additive only: one nullable column, its foreign key, an index and a CHECK every existing row passes (the column is
 -- NULL on all of them), so old and new code run together.

@@ -543,7 +543,7 @@ model User {
   entitlementGrants   EntitlementGrant[]      @relation("GrantCovers")
   /// MUT-752 (ADR-296): pilot grants this person (an accountant) referred.
   referredPilotGrants EntitlementGrant[]      @relation("PilotReferrals")
-  /// MUT-1352 (ADR-468): the trials this accountant gave at set-up.
+  /// MUT-1352 (ADR-469): the trials this accountant gave at set-up.
   trialsGiven         EntitlementGrant[]      @relation("TrialsGiven")
   /// MUT-1102 (ADR-388): the pilot-end notices sent (or not) to this person.
   pilotEndNotices     PilotEndNotice[]
@@ -2454,7 +2454,7 @@ model EntitlementGrant {
   /// MUT-752: the accountant who referred the tester (SET NULL when that account is deleted); only on a pilot (CHECK).
   referredByUserId String?       @db.Uuid
   referredBy       User?         @relation("PilotReferrals", fields: [referredByUserId], references: [id], onDelete: SetNull)
-  /// MUT-1352 (ADR-468): the accountant who gave this trial at set-up (pilot or after); SET NULL when that account is
+  /// MUT-1352 (ADR-469): the accountant who gave this trial at set-up (pilot or after); SET NULL when that account is
   /// deleted. A trial always ends (CHECK).
   givenByUserId    String?       @db.Uuid
   givenBy          User?         @relation("TrialsGiven", fields: [givenByUserId], references: [id], onDelete: SetNull)

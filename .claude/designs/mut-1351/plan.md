@@ -67,7 +67,7 @@ Unit tests cover every branch. No I/O.
 - `billing_accountant_trial_viewed` {days_left: int}
 Release-only, behind opt-in (ADR-236).
 
-**T13 ADR and override.** ADR-468 (renumber at merge if taken): "An approved accountant gives the trial at set-up". It holds T1–T11. Its override log names **ADR-296 decision 5** (MUT-752's "an account an accountant creates gets no pilot grant on its own; granting stays an operator act"):
+**T13 ADR and override.** ADR-469 (renumber at merge if taken): "An approved accountant gives the trial at set-up". It holds T1–T11. Its override log names **ADR-296 decision 5** (MUT-752's "an account an accountant creates gets no pilot grant on its own; granting stays an operator act"):
 - Why: Basel, 2026-12-07, MUT-1351: accountants must onboard clients alone.
 - What replaces it: an approved accountant's set-up may carry a trial (pilot: Business 1–60 days, operator lift to 90; after 2027-02-01: a chosen plan up to 30 days). Every other grant stays an operator act.
 - Date: 2026-12-07.

@@ -4,7 +4,7 @@ import { trialPilotEndsAtOf } from '../billing/accountant-trial.js';
 import { accountantHarness, idem, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
 
 /**
- * MUT-1352 (epic MUT-1351, ADR-468): an approved accountant gives the customer a free trial at set-up, sees it on the
+ * MUT-1352 (epic MUT-1351, ADR-469): an approved accountant gives the customer a free trial at set-up, sees it on the
  * desk and changes its length. Pilot window (to 1 Feb 2027): Business 1–60 days, 90 once the operator lifts the
  * customer, a pilot grant. After it: a chosen plan, 1–30 days. The harness clock starts on 6 Nov 2026, 11:00 Jerusalem.
  */
@@ -254,5 +254,33 @@ describe('PUT /v1/accountant/customers/{userId}/trial (MUT-1352)', () => {
     const accountant = await approved(h);
     const plain = await read(await create(h, accountant, body()));
     expect(await reasonOf(await change(h, accountant, plain.customer.userId, 10))).toBe('TRIALS_OFF');
+  });
+});
+
+describe('GET /v1/billing shows an after-pilot trial (MUT-1352)', () => {
+  it('names the plan, the days and who gave it while it covers the person; a pilot trial shows as `pilot` instead', async () => {
+    const h = harness();
+    h.setNow(AFTER_PILOT);
+    const accountant = await approved(h);
+    const client = await person(h, { sharing: false });
+    const base = { userId: client.userId, organizationId: null, reason: 'accountant trial 30d', grantedBy: 'accountant', audit: [] };
+    await h.store.billing.createGrant({ id: randomUUID(), ...base, tier: 'SOLO', at: h.now(), expiresAt: new Date('2027-03-04T21:59:59Z'), givenByUserId: accountant.userId });
+
+    const billing = await read(await h.app.request('/v1/billing', { headers: client.auth }));
+    expect(billing.accountantTrial).toEqual({ plan: 'SOLO', startDay: '2027-02-03', lastDay: '2027-03-04', endsAt: '2027-03-04T21:59:59.000Z', givenBy: { name: expect.any(String) } });
+    expect(billing.pilot).toBeNull();
+
+    h.setNow(new Date('2027-03-05T08:00:00Z'));
+    expect((await read(await h.app.request('/v1/billing', { headers: client.auth }))).accountantTrial).toBeNull();
+  });
+
+  it('is null for a pilot trial (shown as the pilot) and for an operator grant', async () => {
+    const h = harness();
+    const accountant = await approved(h);
+    const client = await person(h, { sharing: false });
+    await h.store.billing.createGrant({ id: randomUUID(), userId: client.userId, organizationId: null, tier: 'BUSINESS', reason: 'accountant trial 60d', grantedBy: 'accountant', at: h.now(), expiresAt: new Date('2027-01-04T21:59:59Z'), cohort: 'accountant', referredByUserId: accountant.userId, givenByUserId: accountant.userId, audit: [] });
+    const billing = await read(await h.app.request('/v1/billing', { headers: client.auth }));
+    expect(billing.accountantTrial).toBeNull();
+    expect(billing.pilot).toMatchObject({ cohort: 'accountant' });
   });
 });

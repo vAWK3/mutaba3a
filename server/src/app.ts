@@ -454,7 +454,7 @@ export interface AppDependencies {
    */
   accountantProvisioning?: boolean;
   /**
-   * MUT-1352 (ACCOUNTANT_TRIALS, ADR-468): an approved accountant gives the customer a trial at set-up. Absent or null =
+   * MUT-1352 (ACCOUNTANT_TRIALS, ADR-469): an approved accountant gives the customer a trial at set-up. Absent or null =
    * off: a set-up with `trial` is refused (422 TRIALS_OFF) and the desk list's `trialPolicy` is null.
    */
   accountantTrials?: AccountantTrialConfig | null;

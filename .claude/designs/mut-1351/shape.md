@@ -53,7 +53,7 @@ No app found lets the accountant choose the trial length or tier per client. Int
 - **Take card on a trialing client.** ADR-295's Checkout sells no trial. Taking a card during a trial starts paying at once and wastes the trial days. Decided in Q2: no Take card with a trial.
 - **Pilot-end mails for desk clients.** Every pilot grant enters the MUT-1101 series (cohort set). That is what Basel asked for ("on the existing pilot panel, pilot-end mails and 7-day grace"). The series is behind `PILOT_END`.
 - **Clock.** Days are counted in Asia/Jerusalem calendar days (guardrail). A trial given at 23:50 still counts that day.
-- **ADR numbering.** ADR-468 is the next free number today. Renumber at merge if another branch takes it.
+- **ADR numbering.** ADR-469 is the next free number today. Renumber at merge if another branch takes it.
 
 ## Product questions
 

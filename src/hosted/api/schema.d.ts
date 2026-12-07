@@ -5693,7 +5693,7 @@ export interface paths {
         };
         /**
          * The customers you created and where each one is in claiming their account (MUT-765)
-         * @description Newest first; `limit` up to 500 (default 100), then `before` = the previous `nextBefore`. `state`: awaiting_claim, link_expired, code_locked (five wrong codes; issue a new link), or claimed (only the read access remains). 403 ACCOUNTANT_NOT_APPROVED; 404 while the feature is off. Additive since 1.160.0-mut765.
+         * @description MUT-1352: each row's `trial` (the live trial you gave) and the page's `trialPolicy` (what a set-up may give today; null while trials are off). Newest first; `limit` up to 500 (default 100), then `before` = the previous `nextBefore`. `state`: awaiting_claim, link_expired, code_locked (five wrong codes; issue a new link), or claimed (only the read access remains). 403 ACCOUNTANT_NOT_APPROVED; 404 while the feature is off. Additive since 1.160.0-mut765.
          */
         get: {
             parameters: {
@@ -5739,7 +5739,7 @@ export interface paths {
         put?: never;
         /**
          * Create a customer’s account and business profile (an approved accountant)
-         * @description MUT-764 (accountant channel). One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.
+         * @description MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: "exists" }` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.
          */
         post: {
             parameters: {
@@ -5976,6 +5976,87 @@ export interface paths {
                 };
                 /** @description RATE_LIMITED details.limit REISSUE_PER_DAY: 5 fresh links a day per customer, with Retry-After */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accountant/customers/{userId}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the length of the trial you gave a customer (MUT-1352)
+         * @description ADR-469 (plan T7). `days` counts from the trial's first day, 1 up to the cap (60 in the pilot, 90 once the operator lifted this customer, 30 for a trial given after the pilot), and its last day can't be before today. Claimed or not. 404 without a live trial you gave this customer; 409 TRIAL_OTHER_GRANT when another live grant covers them; 403 TRIAL_WINDOW_CLOSED for a pilot trial once the pilot window has closed (it keeps its length); 422 VALIDATION_FAILED details.reason TRIAL_DAYS_RANGE (details.max) or TRIALS_OFF. Additive since 1.324.0-mut1352.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AccountantTrialChangeRequest"];
+                };
+            };
+            responses: {
+                /** @description The trial, changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeskTrial"];
+                    };
+                };
+                /** @description ACCOUNTANT_NOT_APPROVED, or TRIAL_WINDOW_CLOSED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No live trial you gave this customer, or the feature is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TRIAL_OTHER_GRANT: another live grant covers the customer */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, or VALIDATION_FAILED (details.reason TRIAL_DAYS_RANGE with details.max, or TRIALS_OFF) */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -49106,7 +49187,19 @@ export interface components {
             /** Format: date-time */
             linkExpiresAt: string;
             mailSent: boolean;
+            trial?: components["schemas"]["AccountantTrial"];
         };
+        AccountantTrial: {
+            /** @enum {string} */
+            phase: "pilot" | "after";
+            /** @enum {string} */
+            tier: "SOLO" | "BUSINESS" | "FIRM";
+            startDay: string;
+            lastDay: string;
+            /** Format: date-time */
+            endsAt: string;
+            days: number;
+        } | null;
         ProvisionCustomerRequest: {
             /** Format: email */
             email: string;
@@ -49115,11 +49208,21 @@ export interface components {
             defaultCurrency: components["schemas"]["Currency"];
             timezone: string;
             locale?: components["schemas"]["UserLocale"];
+            trial?: {
+                days: number;
+                /** @enum {string} */
+                plan?: "SOLO" | "BUSINESS" | "FIRM";
+            };
         };
         ProvisionedCustomers: {
             items: components["schemas"]["ProvisionedCustomerRow"][];
             /** Format: date-time */
             nextBefore: string | null;
+            trialPolicy: {
+                /** @enum {string} */
+                phase: "pilot" | "after";
+                maxDays: number;
+            } | null;
         };
         ProvisionedCustomerRow: {
             /** Format: uuid */
@@ -49142,7 +49245,12 @@ export interface components {
                 mailStatus: "PENDING" | "SENT" | "FAILED" | null;
             } | null;
             paid: boolean;
+            trial: components["schemas"]["DeskTrial"];
         };
+        DeskTrial: components["schemas"]["AccountantTrial"] & ({
+            maxDays: number;
+            changeable: boolean;
+        } | null);
         ProvisionedLink: {
             claimCode?: string;
             email: string;
@@ -49153,6 +49261,9 @@ export interface components {
         ProvisionChangeEmailRequest: {
             /** Format: email */
             email: string;
+        };
+        AccountantTrialChangeRequest: {
+            days: number;
         };
         CurrentVatPeriodResponse: {
             period: components["schemas"]["VatPeriodView"] & unknown;
@@ -54262,6 +54373,17 @@ export interface components {
             };
             pilot?: components["schemas"]["BillingPilot"] | unknown;
             pilotEnded?: components["schemas"]["BillingPilotEnded"] | unknown;
+            accountantTrial?: {
+                /** @enum {string} */
+                plan: "SOLO" | "BUSINESS" | "FIRM";
+                startDay: string;
+                lastDay: string;
+                /** Format: date-time */
+                endsAt: string;
+                givenBy: {
+                    name: string;
+                } | null;
+            } | unknown;
             pilotRecap?: components["schemas"]["BillingPilotRecap"] | unknown;
             sharedPilotRecap?: components["schemas"]["BillingSharedPilotRecap"] | unknown;
         };
@@ -56651,6 +56773,8 @@ export interface components {
             cohort: string | null;
             /** Format: uuid */
             referredByUserId: string | null;
+            /** Format: uuid */
+            givenByUserId: string | null;
         };
         /** @enum {string} */
         BillingTier: "FREELANCER" | "SOLO" | "BUSINESS" | "FIRM" | "ACCOUNTANT";

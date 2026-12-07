@@ -1830,7 +1830,7 @@ export class PrismaLedgerStore implements LedgerStore {
             ];
             // MUT-580 (D-1): the customer's referral to this accountant, with the account.
             if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
-            // MUT-1352 (ADR-468): the trial the accountant gives, with the account.
+            // MUT-1352 (ADR-469): the trial the accountant gives, with the account.
             if (input.trialGrant) {
               const t = input.trialGrant;
               await tx.entitlementGrant.create({

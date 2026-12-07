@@ -405,7 +405,7 @@ const envSchema = z.object({
    */
   ACCOUNTANT_PROVISIONING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
-   * MUT-1352 (epic MUT-1351, ADR-468): an approved accountant gives the customer a free trial at set-up. Off (the kill
+   * MUT-1352 (epic MUT-1351, ADR-469): an approved accountant gives the customer a free trial at set-up. Off (the kill
    * switch), a set-up carrying `trial` is refused (422 TRIALS_OFF) and the desk offers none: today's product exactly.
    */
   ACCOUNTANT_TRIALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

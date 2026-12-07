@@ -34,7 +34,8 @@ import type { BillingProvider } from '../billing/provider.js';
 import { planChangeView } from '../billing/plan-change.js';
 import { pilotRecapFor, recapView, sharedPilotRecapFor } from '../billing/recap-read.js';
 import { pilotWindowOf } from '../billing/recap.js';
-import { pilotEndedOf, pilotGraceEndsAtOf, pilotOf, pilotPlansOf, pilotPricesOf, pilotStageOf } from '../billing/pilot.js';
+import { payingNow, pilotEndedOf, pilotGraceEndsAtOf, pilotLastDayOf, pilotOf, pilotPlansOf, pilotPricesOf, pilotStageOf } from '../billing/pilot.js';
+import { trialStartDayOf } from '../billing/accountant-trial.js';
 import { giftAvailable, giftCovers, giftUntil, NO_GIFT } from '../usage/gift.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
 import { catalogFor, comebackIdsOf, firstAmountsOf, firstYearOf, OFFERS, offerEligible, offerView, oneOfferOf, type Offer, type OfferCatalogs, type OfferEntry, type PilotOfferWindow } from '../billing/offer.js';
@@ -219,6 +220,8 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
           pilot: await pilotView(store, user.id, owned, now, catalogs.plans),
           // MUT-753 (ADR-330): the pilot's end state, from the same facts.
           pilotEnded: await pilotEndedView(store, user.id, owned, now),
+          // MUT-1352 (ADR-469): an after-pilot trial an accountant gave, from the same facts.
+          accountantTrial: await accountantTrialView(store, user.id, owned, now),
           // MUT-1103 (ADR-388): the recap of the pilot, with PILOT_END on only (off: the shape of before, byte for byte).
           ...(store.billing.pilotEnd ? await recapViews(store, user.id, owned, now) : {}),
           // MUT-734 (ADR-291): the scheduled change and where the person may move (only while plans are on sale).
@@ -649,6 +652,30 @@ async function pilotView(store: LedgerStore, userId: string, owned: Awaited<Retu
 async function pilotRecapView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
   const window = pilotWindowOf(pilotFactsOf(userId, owned), now);
   return window ? recapView(await pilotRecapFor(store, userId, owned.profiles, window, now)) : null;
+}
+
+/**
+ * MUT-1352 (ADR-469, plan T8): the after-pilot trial an accountant gave (a live own grant with `givenByUserId` and no
+ * cohort) while an operator grant covers the person and they don't pay. The trial's first day is the oldest grant the
+ * same accountant gave them (Change length replaces the grant). `givenBy` is null once that account is deleted.
+ */
+async function accountantTrialView(store: LedgerStore, userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>, now: Date) {
+  const facts = pilotFactsOf(userId, owned);
+  if (!facts.sources.includes('OPERATOR') || payingNow(facts.subscriptions, now)) return null;
+  const own = owned.facts.grants.filter((g) => g.userId === userId);
+  const live = own
+    .filter((g) => g.givenByUserId !== null && g.cohort === null && g.revokedAt === null && g.expiresAt !== null && g.expiresAt > now)
+    .sort((a, b) => b.expiresAt!.getTime() - a.expiresAt!.getTime())[0];
+  if (!live) return null;
+  const first = own.filter((g) => g.givenByUserId === live.givenByUserId).reduce((min, g) => (g.createdAt < min ? g.createdAt : min), live.createdAt);
+  const accountant = live.givenByUserId ? await store.users.getById(live.givenByUserId) : null;
+  return {
+    plan: live.tier as 'SOLO' | 'BUSINESS' | 'FIRM',
+    startDay: trialStartDayOf(first),
+    lastDay: pilotLastDayOf(live.expiresAt!),
+    endsAt: live.expiresAt!.toISOString(),
+    givenBy: accountant ? { name: accountant.displayName } : null,
+  };
 }
 
 function pilotFactsOf(userId: string, owned: Awaited<ReturnType<typeof ownedWithEntitlements>>) {

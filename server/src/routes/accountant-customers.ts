@@ -104,7 +104,7 @@ export interface AccountantCustomerRouteOptions {
   logger: Logger;
   /** MUT-580 (D-1): a partner's customers are his referrals (source PROVISIONED) while the switch allows. Absent = off. */
   partnerProgram?: PartnerProgramConfig;
-  /** MUT-1352 (ACCOUNTANT_TRIALS, ADR-468): the accountant's trial at set-up. Null or absent = off. */
+  /** MUT-1352 (ACCOUNTANT_TRIALS, ADR-469): the accountant's trial at set-up. Null or absent = off. */
   trials?: AccountantTrialConfig | null;
 }
 
@@ -160,7 +160,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       path: '/v1/accountant/customers',
       tags: ['Accountants'],
       summary: 'Create a customer’s account and business profile (an approved accountant)',
-      description: `MUT-764 (accountant channel). MUT-1352 (ADR-468): with \`trial\` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the \`plan\` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.`,
+      description: `MUT-764 (accountant channel). MUT-1352 (ADR-469): with \`trial\` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the \`plan\` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.`,
       security: PERSON,
       request: { body: jsonBody(ProvisionCustomerRequestSchema) },
       responses: {
@@ -364,7 +364,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       tags: ['Accountants'],
       summary: 'Change the length of the trial you gave a customer (MUT-1352)',
       description:
-        'ADR-468 (plan T7). `days` counts from the trial\'s first day, 1 up to the cap (60 in the pilot, 90 once the operator lifted this customer, 30 for a trial given after the pilot), and its last day can\'t be before today. Claimed or not. 404 without a live trial you gave this customer; 409 TRIAL_OTHER_GRANT when another live grant covers them; 403 TRIAL_WINDOW_CLOSED for a pilot trial once the pilot window has closed (it keeps its length); 422 VALIDATION_FAILED details.reason TRIAL_DAYS_RANGE (details.max) or TRIALS_OFF. Additive since 1.324.0-mut1352.',
+        'ADR-469 (plan T7). `days` counts from the trial\'s first day, 1 up to the cap (60 in the pilot, 90 once the operator lifted this customer, 30 for a trial given after the pilot), and its last day can\'t be before today. Claimed or not. 404 without a live trial you gave this customer; 409 TRIAL_OTHER_GRANT when another live grant covers them; 403 TRIAL_WINDOW_CLOSED for a pilot trial once the pilot window has closed (it keeps its length); 422 VALIDATION_FAILED details.reason TRIAL_DAYS_RANGE (details.max) or TRIALS_OFF. Additive since 1.324.0-mut1352.',
       security: PERSON,
       request: { params: ProvisionCustomerParamSchema, body: jsonBody(AccountantTrialChangeRequestSchema) },
       responses: {

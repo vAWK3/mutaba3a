@@ -1904,7 +1904,7 @@ export class MemoryLedgerStore implements LedgerStore {
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
-      // MUT-1352 (ADR-468): the trial the accountant gives, with the account.
+      // MUT-1352 (ADR-469): the trial the accountant gives, with the account.
       if (input.trialGrant) {
         const t = input.trialGrant;
         this.grants.set(t.id, { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, revokedAt: null, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId });

@@ -1,5 +1,5 @@
 /**
- * MUT-1352 (epic MUT-1351, ADR-468, plan T3/T4/T7/T8): the trial an approved accountant gives a customer, as the desk
+ * MUT-1352 (epic MUT-1351, ADR-469, plan T3/T4/T7/T8): the trial an approved accountant gives a customer, as the desk
  * routes need it. The day and cap rules are billing/accountant-trial.ts; this module turns them into grants and views.
  *
  *   set-up  ── newTrialOf ──► ProvisionCustomerInput.trialGrant (written with the account) + the 201's `trial`

@@ -3004,7 +3004,7 @@ export interface EntitlementGrantRecord {
   cohort: string | null;
   /** MUT-752: the accountant who referred the pilot tester; null otherwise (or once that account is deleted). */
   referredByUserId: string | null;
-  /** MUT-1352 (ADR-468): the accountant who gave this trial at set-up (pilot or after); null otherwise or once deleted. */
+  /** MUT-1352 (ADR-469): the accountant who gave this trial at set-up (pilot or after); null otherwise or once deleted. */
   givenByUserId: string | null;
 }
 
@@ -3421,7 +3421,7 @@ export interface BillingRepository {
   revokeGrant(id: string, at: Date, audit: AuditEventInput[]): Promise<{ grant: EntitlementGrantRecord; revoked: boolean } | null>;
   getGrant(id: string): Promise<EntitlementGrantRecord | null>;
   /**
-   * MUT-1352 (ADR-468, plan T7): an accountant's Change length, one transaction. Revokes `revokeId` and creates `input`
+   * MUT-1352 (ADR-469, plan T7): an accountant's Change length, one transaction. Revokes `revokeId` and creates `input`
    * (with `input.audit`) in its place, only while that grant is unrevoked, unexpired at `input.at` and was given by
    * `input.givenByUserId` (the same accountant); `gone` (nothing written) otherwise, so two changes racing never leave
    * two live trials and no other grant can be replaced. ForeignKeyViolation as createGrant.
@@ -4281,7 +4281,7 @@ export interface ProvisionCustomerInput {
   /** MUT-580 (D-1): the customer's referral to this accountant, when he is a partner; written in the same transaction. */
   referral?: ReferralDraft | null;
   /**
-   * MUT-1352 (ADR-468, plan T4): the trial the accountant gives, a grant on the new person written in the same
+   * MUT-1352 (ADR-469, plan T4): the trial the accountant gives, a grant on the new person written in the same
    * transaction (no account without its trial, no trial without its account). `givenByUserId` is the accountant.
    */
   trialGrant?: { id: string; tier: BillingTierRecord; reason: string; expiresAt: Date; cohort: string | null; referredByUserId: string | null } | null;
