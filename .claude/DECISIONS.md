@@ -9091,3 +9091,6 @@ Plan `.claude/designs/mut-1238/plan.md` D16; MUT-1244 plan comment. Builds on AD
 7. **Evals gate the switch.** `server/src/support/__evals__/` (20 must-answer, 10 must-refuse, ar and en), `npm --prefix server run eval:support` against the real model, not in CI. `support_ai_drafts` goes on only after must-refuse 10/10 and must-answer ≥ 16/20.
 
 **Consequences:** API 1.326.0-mut1244. With three published guides, must-answer questions are limited to what they cover; more guides (MUT-677/1243) widen what drafts can answer.
+
+## ADR-470: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260)
+Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).

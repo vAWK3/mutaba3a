@@ -5994,6 +5994,11 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Config | `server/src/__tests__/config.test.ts` | off by default; on needs the provider's key or project, independent of RECEIPT_AI |
 | Eval (manual) | `npm --prefix server run eval:support` | real model: must-refuse 10/10, must-answer ≥ 16/20 before `support_ai_drafts` goes on |
 
+## MUT-1260 — a bookkeeper issues and cancels (2026-12-07)
+- `server/src/__tests__/routes-issuing.test.ts`: a BOOKKEEPER member issues, prints the original and cancels a payment request (CX-0001); a SUBMITTER gets 403 on issue and cancel; a bookkeeper gets 403 NOT_OWNER on PUT /v1/issuer and /v1/issuing/numbering; the MUT-662 accountant 403 stays.
+- `src/hosted/data/__tests__/issuingAccess.test.ts`: `canIssueOn` for owner, bookkeeper, submitter, no role.
+- QA: `portal.firm-roles.bookkeeper-issues-and-cancels`, `.submitter-no-issuing`.
+
 ## MUT-1204 (2026-12-07): business-seat vocabulary, landing and leftovers
 - `src/pages/landing/__tests__/vocabulary.test.ts`: landing.json (en, ar) has no paid/payment/دفع words outside an allow-list; pins the chapter title and sample row.
 - `src/hosted/i18n/__tests__/vocabulary.test.ts`: nine more portal keys pinned in en, ar, he.

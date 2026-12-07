@@ -193,7 +193,7 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (body.address !== undefined) patch.address = body.address?.trim() || null;
       // MUT-660: a person sets it, on an invoicing profile only (an API key or Malafat gets 404, as the issuing routes do).
       if (body.documentsPreference !== undefined) {
-        await issuingProfileOf(store, c, false);
+        await issuingProfileOf(store, c, 'read');
         patch.documentsPreference = body.documentsPreference;
       }
 

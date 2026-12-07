@@ -220,7 +220,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
   async function issuedReadable(c: Context<AppEnv>): Promise<boolean> {
     if (!hasScope(sessionAuth(c).scopes, 'issuing:read')) return false;
     try {
-      await issuingProfileOf(store, c, false);
+      await issuingProfileOf(store, c, 'read');
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.code === 'NOT_FOUND') return false;
