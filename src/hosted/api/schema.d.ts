@@ -13012,8 +13012,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Expenses from a statement that still need a receipt (MUT-1135)
-         * @description Expenses a statement’s Confirm made, with no receipt and not marked No receipt, grouped by statement month (newest first). Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         * Paid expenses that still need a receipt (MUT-1135, MUT-1448)
+         * @description Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and (since 1.330.0-mut1448) direct expenses entered since the switch date. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
          */
         get: {
             parameters: {
@@ -13093,7 +13093,7 @@ export interface paths {
         put?: never;
         /**
          * Mark an expense No receipt, or clear the mark (MUT-1135)
-         * @description `{waived: true}` takes the expense off Needs receipt; `false` puts it back. The same value again changes nothing (the version stays). An expense marked No receipt can no longer be undone with its statement’s Confirm. 409 POSTED_BY_BILL for an expense a bill payment posted. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         * @description `{waived: true}` takes the expense off Needs receipt; `false` puts it back. The same value again changes nothing (the version stays). An expense marked No receipt can no longer be undone with its statement’s Confirm. A bill payment’s expense may be marked too (since 1.330.0-mut1448: the mark is not money, so ADR-360 d3 still holds). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
          */
         post: {
             parameters: {
@@ -31262,8 +31262,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A firm’s bills, soonest due first
-         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * A business’s bills, soonest due first
+         * @description Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         get: {
             parameters: {
@@ -31344,8 +31344,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Record a bill the firm owes a vendor
-         * @description In its own amount and currency, never converted (ADR-004); the VAT is split out of the amount as an expense's. The vendor is saved to the profile (MUT-254). Not spend: its payments post the spend. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * Record a bill the business owes a vendor
+         * @description In its own amount and currency, never converted (ADR-004); the VAT is split out of the amount as an expense's. The vendor is saved to the profile (MUT-254). Not spend: its payments post the spend. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         post: {
             parameters: {
@@ -31443,7 +31443,7 @@ export interface paths {
         };
         /**
          * A bill with its payments and receipts
-         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * @description Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         get: {
             parameters: {
@@ -31525,7 +31525,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a bill (soft)
-         * @description Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * @description Only while nothing is paid on it (409 CONFLICT BILL_HAS_PAYMENTS: reverse its payments first). Its receipt goes back to To review. 204 again for a bill already deleted. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         delete: {
             parameters: {
@@ -31605,7 +31605,7 @@ export interface paths {
         head?: never;
         /**
          * Change a bill (optimistic, If-Match)
-         * @description Title, reference, notes, category and due date at any time. Vendor, currency, amount, VAT and issue date only while nothing is paid on it: 409 CONFLICT, details.reason BILL_HAS_PAYMENTS (a field sent with its current value is not a change). A currency changes only with its amount (422 AMOUNT_REQUIRED). null clears an optional field. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * @description Title, reference, notes, category and due date at any time. Vendor, currency, amount, VAT and issue date only while nothing is paid on it: 409 CONFLICT, details.reason BILL_HAS_PAYMENTS (a field sent with its current value is not a change). A currency changes only with its amount (422 AMOUNT_REQUIRED). null clears an optional field. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         patch: {
             parameters: {
@@ -31701,7 +31701,7 @@ export interface paths {
         };
         /**
          * Bill payments, newest paid first
-         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * @description Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         get: {
             parameters: {
@@ -31779,7 +31779,7 @@ export interface paths {
         put?: never;
         /**
          * Pay bills: posts the spend as read-only expenses
-         * @description Fully allocated, to one vendor's bills in one currency: explicit `allocations` (adding up to the amount), or `vendorId` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * @description Fully allocated, to one vendor's bills in one currency: explicit `allocations` (adding up to the amount), or `vendorId` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. MUT-1448 (since 1.330.0-mut1448): method may be CARD or CHEQUE, and the answer carries receiptAsk.expenseIds, the posted expenses that still need their receipt (קבלה). Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         post: {
             parameters: {
@@ -31803,7 +31803,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["BillPayment"];
+                        "application/json": components["schemas"]["RecordedBillPayment"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -31868,7 +31868,7 @@ export interface paths {
         };
         /**
          * A bill payment with its allocations
-         * @description Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * @description Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         get: {
             parameters: {
@@ -31965,7 +31965,7 @@ export interface paths {
         put?: never;
         /**
          * Reverse a bill payment: its bills owe the money again, its expenses are removed
-         * @description Whole and final (B308-10): status REVERSED, every bill it paid reopens by that amount, every expense it posted is deleted, in one write. Record the corrected payment afresh. 409 CONFLICT ALREADY_REVERSED on a reversed one. A replay with the same Idempotency-Key answers the same. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * @description Whole and final (B308-10): status REVERSED, every bill it paid reopens by that amount, every expense it posted is deleted, in one write. Record the corrected payment afresh. 409 CONFLICT ALREADY_REVERSED on a reversed one. A replay with the same Idempotency-Key answers the same. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         post: {
             parameters: {
@@ -32064,8 +32064,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What the firm owes, per currency, aged by days past due
-         * @description Open bills' outstanding amounts, one block per currency (never summed across currencies, ADR-004), in four buckets: not due (due on or after asOf), 1–30, 31–60 and over 60 days past due. Firm profiles only: 409 CONFLICT, details.reason NOT_A_FIRM, elsewhere. Session only.
+         * What the business owes, per currency, aged by days past due
+         * @description Open bills' outstanding amounts, one block per currency (never summed across currencies, ADR-004), in four buckets: not due (due on or after asOf), 1–30, 31–60 and over 60 days past due. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only.
          */
         get: {
             parameters: {
@@ -33638,7 +33638,7 @@ export interface paths {
         put?: never;
         /**
          * Move a receipt onto another expense of this profile, or back to To review (MUT-1328)
-         * @description `expenseId` files the receipt (filed or To review) onto that expense; null sends it back to To review. The receipt keeps its id, file, suggestion and approval; no expense field changes. Answers the receipt as GET /v1/receipts/{receiptId} does. The same place again changes nothing (200). 404 NOT_FOUND with details.reason RECEIPT_NOT_FOUND or EXPENSE_NOT_FOUND (an expense of another profile is not found here); the receipt's current expense and the target are each checked as an edit of that expense: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for a bill payment's expense, 403 ROLE_NOT_PERMITTED for a submitter's approved expense; 422 ATTACHMENT_NOT_READY before the upload completes; 422 TOO_MANY_RECEIPTS once the target holds 10. Audited as expense_receipt.refiled. Since 1.319.0-mut1328.
+         * @description `expenseId` files the receipt (filed or To review) onto that expense; null sends it back to To review. The receipt keeps its id, file, suggestion and approval; no expense field changes. Answers the receipt as GET /v1/receipts/{receiptId} does. The same place again changes nothing (200). 404 NOT_FOUND with details.reason RECEIPT_NOT_FOUND or EXPENSE_NOT_FOUND (an expense of another profile is not found here); the receipt's current expense and the target are each checked as an edit of that expense: 409 PERIOD_CLOSED in a closed month, 409 CONFLICT POSTED_BY_BILL for taking a receipt off a bill payment's expense (attaching one is allowed since 1.330.0-mut1448), 403 ROLE_NOT_PERMITTED for a submitter's approved expense; 422 ATTACHMENT_NOT_READY before the upload completes; 422 TOO_MANY_RECEIPTS once the target holds 10. Audited as expense_receipt.refiled. Since 1.319.0-mut1328.
          */
         post: {
             parameters: {
@@ -53118,8 +53118,11 @@ export interface components {
             dueDate?: string;
             method?: components["schemas"]["PaymentMethod"];
         };
-        /** @enum {string} */
-        PaymentMethod: "CASH" | "BANK";
+        /**
+         * @description How money moved. CARD and CHEQUE since 1.330.0-mut1448; readers accept values they do not know.
+         * @enum {string}
+         */
+        PaymentMethod: "CASH" | "BANK" | "CARD" | "CHEQUE";
         EntryPage: {
             items: components["schemas"]["Entry"][];
             nextCursor: string | null;
@@ -53206,9 +53209,9 @@ export interface components {
             updatedAt: string;
         };
         NeedsReceiptPage: {
-            /** @description Newest statement month first; within one, newest date first. A month may continue on the next page. */
+            /** @description Newest month first; within one, newest date first. A month may continue on the next page. */
             groups: {
-                /** @description YYYY-MM of the statement. */
+                /** @description YYYY-MM: the statement's month for a statement's expense, else (since 1.330.0-mut1448) the month of the expense's date. */
                 statementMonth: string;
                 items: components["schemas"]["Expense"][];
             }[];
@@ -55404,10 +55407,9 @@ export interface components {
              * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted).
              */
             appliesToDocumentId?: string;
-            /** @description An invoice-receipt or a receipt: how the money came in */
+            /** @description An invoice-receipt or a receipt: how the money came in. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED until a cheque carries its number, bank, branch and maturity date (MUT-1443). */
             payment?: {
-                /** @enum {string} */
-                method: "CASH" | "BANK";
+                method: components["schemas"]["PaymentMethod"];
                 reference?: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
@@ -57629,6 +57631,13 @@ export interface components {
              * @description The expense this share posted (read-only, soft-deleted by a reversal)
              */
             postedExpenseId: string | null;
+        };
+        RecordedBillPayment: components["schemas"]["BillPayment"] & {
+            /** @description MUT-1448: paying a bill asks for its receipt (קבלה). The client offers Add the receipt (scan, upload, later) for these expenses: attach with the receipts path (target {kind:"expense"}); later leaves them on Needs receipt. The bill's own document never counts. Since 1.330.0-mut1448. */
+            receiptAsk: {
+                /** @description The expenses this payment posted that have no receipt attached and are not marked No receipt. Empty when none. */
+                expenseIds: string[];
+            };
         };
         CreateBillPaymentRequest: {
             currency: components["schemas"]["Currency"];

@@ -1797,7 +1797,8 @@ export interface ReceivableRepository {
 
 // ---- Milestone 4: payments, allocations, credits ----------------------------
 
-export type PaymentMethod = 'CASH' | 'BANK';
+/** MUT-1448 (ADR-480): CARD and CHEQUE are additive; CASH and BANK unchanged. */
+export type PaymentMethod = 'CASH' | 'BANK' | 'CARD' | 'CHEQUE';
 export type PaymentStatus = 'POSTED' | 'REVERSED';
 /** MUT-61: who put a payment on the ledger. */
 export type PaymentOrigin = 'INTEGRATION' | 'CAPTURE' | 'ISSUED_DOCUMENT';
@@ -5851,13 +5852,22 @@ export interface ExpenseRepository {
    */
   moveToProfile(params: MoveExpenseParams): Promise<MoveExpenseResult>;
   /**
-   * MUT-1135 (epic MUT-790): Needs receipt. Live expenses a statement Confirm made, with no live receipt and not marked
-   * "No receipt"; by statement month (newest first), then date (newest first), then id. A receipt attached or matched
-   * later takes the row off by this query alone.
+   * MUT-1135 (epic MUT-790), widened by MUT-1448 (ADR-480): Needs receipt. Live, not rejected expenses with no live
+   * READY receipt and not marked "No receipt" that are paid money a receipt is expected for: made by a statement
+   * Confirm, posted by a bill payment, or (a direct expense) entered at or after `rule.directSince` (null = no direct
+   * expense counts, so old cash expenses never flood it). A bill's own document sits on the bill, so it never counts.
+   * By month (the statement's month, else the month of the expense's date; newest first), then date (newest first),
+   * then id. A receipt attached or matched later takes the row off by this query alone.
    */
-  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
   /** MUT-1135: sets or clears "No receipt" on a live expense; the version moves only when it changes. Null when there is no such live expense. */
   setReceiptWaived(organizationId: string, id: string, waived: boolean, at: Date): Promise<{ record: ExpenseRecord; changed: boolean } | null>;
+}
+
+/** MUT-1448: which direct expenses (not a statement's, not a bill payment's) Needs receipt lists. */
+export interface NeedsReceiptRule {
+  /** Entered at or after this instant (NEEDS_RECEIPT_SINCE); null or absent = none. */
+  directSince: Date | null;
 }
 
 /** MUT-1135: where a Needs receipt page ends. */
@@ -5867,9 +5877,10 @@ export interface NeedsReceiptCursor {
   id: string;
 }
 
-/** MUT-1135: one Needs receipt row: the expense and the month of the statement it came from. */
+/** MUT-1135: one Needs receipt row: the expense and the month it lists under. */
 export interface NeedsReceiptItem {
   expense: ExpenseRecord;
+  /** YYYY-MM: the statement's month for a statement's expense, else (MUT-1448) the month of the expense's date. */
   statementMonth: string;
 }
 

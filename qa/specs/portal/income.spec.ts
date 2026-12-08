@@ -1108,7 +1108,7 @@ test('Income is one page: Owed, Received, To issue and Documents are its views, 
   await step('Choose Received, To issue and Documents: each is a view of the same page', async () => {
     await chips.getByRole('tab', { name: 'Received' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=received$`));
-    await expect(page.getByRole('table', { name: 'Received' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Money in' })).toBeVisible();
     await chips.getByRole('tab', { name: 'To issue' }).click();
     await expect(page).toHaveURL(/view=to-issue/);
     await expect(page.getByTestId(/^due-row-/)).toHaveCount(1);

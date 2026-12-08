@@ -12,7 +12,7 @@ import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
 import { InsufficientCapacity, LockConflict } from '../repositories/memory.js';
-import type { AllocationRecord, LedgerStore, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, LedgerStore, PaymentMethod, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { validateAllocations } from '../payments/allocate.js';
 import { splitsByEntry } from '../issuing/documents-due.js';
 import { allocationFailure } from '../payments/allocation-error.js';
@@ -88,7 +88,7 @@ export async function settleOwed(
 async function recordSettle(
   store: LedgerStore,
   c: Context<AppEnv>,
-  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: 'CASH' | 'BANK'; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null },
+  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null },
   auditMetadata: { receivableId: string } | { receivableIds: string[]; entries: number },
 ): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[]; receivables: ReceivableRecord[] }> {
   const { organization, user } = sessionAuth(c);
@@ -253,7 +253,7 @@ export async function applyReceived(
 export async function settleOwedBatch(
   store: LedgerStore,
   c: Context<AppEnv>,
-  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: 'CASH' | 'BANK' | undefined; captureSource?: string | undefined },
+  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: PaymentMethod | undefined; captureSource?: string | undefined },
 ): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; earlier: boolean }> {
   const { organization, user } = sessionAuth(c);
   const today = todayFor(organization, c.get('now')());

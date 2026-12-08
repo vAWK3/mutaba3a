@@ -22,6 +22,7 @@ const AR_HOSTED = (
     hosted: {
       shell: { sections: string };
       destinations: Record<'income' | 'expenses' | 'customers', string>;
+      client: { back: string };
       special: { label: string; exchange: { name: string } };
       conversions: { title: string };
     };
@@ -741,7 +742,7 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
   });
 
   await step('Its back link slides the other way', async () => {
-    await page.getByRole('main').getByRole('link', { name: 'Customers', exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: 'All clients', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Clients' })).toBeVisible();
     expect(await lastTransition(page)).toEqual({ types: ['back'], incoming: ['hp-vt-in-from-left'] });
   });
@@ -770,7 +771,7 @@ test('pages slide by depth, mirrored in Arabic, the You page grows from the isla
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await page.locator(`a[href="/p/${OFFICE_A}/clients/${C1}"]`).first().click();
     expect(await lastTransition(page)).toEqual({ types: ['forward'], incoming: ['hp-vt-in-from-left'] });
-    await page.getByRole('main').getByRole('link', { name: AR_HOSTED.destinations.customers, exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: AR_HOSTED.client.back, exact: true }).click();
     expect(await lastTransition(page)).toEqual({ types: ['back'], incoming: ['hp-vt-in-from-right'] });
   });
 

@@ -666,7 +666,7 @@ test('Home’s To issue opens the documents due by client; Issue all issues one 
 
   await step('Choose See all in the To issue group', async () => {
     await page.getByRole('link', { name: 'See all documents to issue' }).click();
-    await expect(page).toHaveURL(new RegExp(`${toIssuePath}$`));
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/owed\\?view=to-issue$`));
     await expect(page.getByTestId(/^due-group-/).first()).toContainText('Client 1');
     const other = page.getByTestId(`due-group-${C2}`);
     await expect(other).toContainText('Attach an invoice issued elsewhere');
