@@ -790,3 +790,7 @@ A deterministic server engine (`server/src/books-check/`) checks one profile and
 
 ## MUT-1407 — Accountant client numbers, notes and ranges (2026-12-08, ADR-474, epic MUT-1400), dark behind `CLIENT_IDENTITY`
 - `accountant_client_records` (number unique per accountant, private notes, `identitySeenAt`) and `accountant_numbering_ranges`; pack defaults 100s companies ... 600s other, 700+ free, editable per accountant at profile setup and later (`GET/PUT /v1/clients/numbering`). `GET /v1/clients/{id}/next-number` proposes; `PUT .../record` saves (If-Match, 409 `CLIENT_NUMBER_TAKEN`). Desk rows carry `clientNumber`, `notes`, `numberOutOfRange`, `recordVersion`, `identity` with `changedByClient`. Owners never see them. Screens: MUT-1412, MUT-1438; the seen stamp and the accountant's identity edits: MUT-1410.
+
+## MUT-1410 — The accountant edits a client's tax identity (2026-12-08, ADR-474 amendment, epic MUT-1400), dark behind `CLIENT_IDENTITY`
+- `GET/PUT /v1/clients/{profileId}/tax-identity`, `…/id-number` (audited), `POST …/seen`: the owner's write with `by: ACCOUNTANT`, plus `changedByClient` per accountant. No approve step.
+- Each accountant save that changed something mails every owner once (`tax-identity-changed`, field names only, accountant-notices); in the app the owner sees «غيّره المحاسب» on those fields until they open Business details. Screens: MUT-1412 (portal), MUT-1438 (phone), MUT-1409/1437 (owner).

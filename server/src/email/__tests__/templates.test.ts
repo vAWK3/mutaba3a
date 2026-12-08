@@ -81,6 +81,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: 'https://portal.example.test/expenses/receipts' },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
+  'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: 'https://portal.example.test/p/x?editProfile=x', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   // MUT-618: a sign-in code, typed, never a link.
   'sign-in-code': { code: '482913', validMinutes: 10 },
   'two-factor-code': { code: '482913', validMinutes: 10 },
@@ -428,6 +429,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'upgrade-confirmed': { en: 'Your plan is active', ar: 'خطتك فعّالة' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من Hadi Khatib' },
+  'tax-identity-changed': { en: 'Hadi Khatib changed your business details', ar: 'غيّر Hadi Khatib تفاصيل مصلحتك' },
 };
 const tagsOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => m[0]);
 const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
@@ -553,7 +555,7 @@ describe('MUT-468 frame', () => {
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
     expect(closing.html).toContain('data-details');
     expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-'))) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'tax-identity-changed' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-'))) {
       expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
     }
   });

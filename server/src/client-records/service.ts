@@ -2,7 +2,7 @@ import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { assertClientReadable } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { defaultPack } from '../jurisdictions/index.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { AccountantGrantRecord, LedgerStore } from '../repositories/ports.js';
 import { categoryOf, effectiveRanges, nextFree, rangesProblem, type NumberingCategory, type NumberingRanges } from './numbering.js';
 import type { ClientRecord, ClientRecordWrite } from './records.js';
 
@@ -12,11 +12,12 @@ import type { ClientRecord, ClientRecordWrite } from './records.js';
  */
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
-/** The accountant's ACTIVE grant on the profile, readable under the Accountant plan; anything else is one 404 (or 402 past the free client books). */
-export async function clientDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig, userId: string, profileId: string, now: Date): Promise<void> {
+/** The accountant's ACTIVE grant on the profile, readable under the Accountant plan; anything else is one 404 (or 402 past the free client books). MUT-1410 reads the grant (its accept time starts the "Changed by the client" marks). */
+export async function clientDoor(store: LedgerStore, baseStore: LedgerStore, plan: AccountantPlanConfig, userId: string, profileId: string, now: Date): Promise<AccountantGrantRecord> {
   const grant = await store.accountantGrants.findActive(userId, profileId);
   if (!grant) throw notFound();
   await assertClientReadable(baseStore, plan, grant, userId, now);
+  return grant;
 }
 
 /** The ranges in force for the accountant: their own per category, else the jurisdiction's default. */

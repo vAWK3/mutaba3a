@@ -45,6 +45,13 @@ export const TaxIdentitySchema = z
   })
   .openapi('TaxIdentity');
 
+/** MUT-1410: the identity through the accountant's door (`/v1/clients/{profileId}/tax-identity`). */
+export const ClientTaxIdentitySchema = TaxIdentitySchema.extend({
+  changedByClient: z.array(RegistrationFieldSchema).openapi({
+    description: 'Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do.',
+  }),
+}).openapi('ClientTaxIdentity');
+
 export const TaxIdentityIdNumberSchema = z.object({ idNumber: z.string().nullable().openapi({ description: 'The full ID number, or null when none is kept.' }) }).openapi('TaxIdentityIdNumber');
 
 export const TaxIdentityBackfillSummarySchema = z

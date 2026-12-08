@@ -4,7 +4,7 @@ import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
-import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TemplateVars } from '../ports.js';
+import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
 import type { CustomerMailBody, Inline, MailBody } from './layout.js';
 import type { CustomerTemplateId } from './look.js';
 
@@ -925,6 +925,81 @@ const accountantAccepted: Copy<'accountant-accepted'> = {
     ],
     details: [{ label: 'פרופיל', value: profileName }],
     action: { label: 'פתיחת שיתוף', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
+/**
+ * MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details. Who, which profile, which
+ * fields by name (never a value), one button to Business details. Labels as the portal's (ux.md §5 `tax.*`). The footer
+ * is the accountant-notices category's way out.
+ */
+const TAX_IDENTITY_FIELD_LABELS: Record<UserLocale, Record<TaxIdentityMailField, string>> = {
+  ar: {
+    legalName: 'الاسم القانوني',
+    tradeName: 'الاسم التجاري',
+    businessType: 'نوع المصلحة',
+    incomeTaxTrack: 'مسار ضريبة الدخل',
+    companyNumber: 'رقم الشركة',
+    idNumber: 'رقم الهوية',
+    withholdingFileNumber: 'ملف الخصومات',
+    vatFileNumber: 'ملف ضريبة القيمة المضافة',
+  },
+  en: {
+    legalName: 'Legal name',
+    tradeName: 'Trade name',
+    businessType: 'Business type',
+    incomeTaxTrack: 'Income tax track',
+    companyNumber: 'Company number',
+    idNumber: 'ID number',
+    withholdingFileNumber: 'Withholding file',
+    vatFileNumber: 'VAT file',
+  },
+  he: {
+    legalName: 'שם משפטי',
+    tradeName: 'שם מסחרי',
+    businessType: 'סוג העסק',
+    incomeTaxTrack: 'מסלול מס הכנסה',
+    companyNumber: 'מספר חברה (ח.פ.)',
+    idNumber: 'מספר זהות (ת.ז.)',
+    withholdingFileNumber: 'תיק ניכויים',
+    vatFileNumber: 'תיק מע״מ',
+  },
+};
+
+/** The changed fields' names in the mail's language, in the order the form shows them. */
+export function taxIdentityFieldNames(fields: readonly TaxIdentityMailField[], locale: UserLocale): string {
+  const labels = TAX_IDENTITY_FIELD_LABELS[locale];
+  const order = Object.keys(labels) as TaxIdentityMailField[];
+  return order.filter((f) => fields.includes(f)).map((f) => labels[f]).join(' · ');
+}
+
+const taxIdentityChanged: Copy<'tax-identity-changed'> = {
+  ar: ({ accountantName, profileName, fields, link, offLink }) => ({
+    subject: `غيّر ${accountantName} تفاصيل مصلحتك`,
+    preheader: taxIdentityFieldNames(fields, 'ar'),
+    headline: `غيّر ${accountantName} تفاصيل مصلحتك`,
+    intro: [[`غيّر ${accountantName} تفاصيل «${profileName}».`]],
+    details: [{ label: 'ما تغيّر', value: taxIdentityFieldNames(fields, 'ar') }],
+    action: { label: 'افتح تفاصيل المصلحة', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ accountantName, profileName, fields, link, offLink }) => ({
+    subject: `${accountantName} changed your business details`,
+    preheader: taxIdentityFieldNames(fields, 'en'),
+    headline: `${accountantName} changed your business details`,
+    intro: [[`${accountantName} changed the business details of “${profileName}”.`]],
+    details: [{ label: 'Changed', value: taxIdentityFieldNames(fields, 'en') }],
+    action: { label: 'Open Business details', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ accountantName, profileName, fields, link, offLink }) => ({
+    subject: `${accountantName} שינה את פרטי העסק`,
+    preheader: taxIdentityFieldNames(fields, 'he'),
+    headline: `${accountantName} שינה את פרטי העסק`,
+    intro: [[`${accountantName} שינה את פרטי העסק של «${profileName}».`]],
+    details: [{ label: 'מה השתנה', value: taxIdentityFieldNames(fields, 'he') }],
+    action: { label: 'פתיחת פרטי העסק', href: link },
     optOut: categoryOptOut('he', offLink),
   }),
 };
@@ -2190,4 +2265,5 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'accountant-trial-ended': { en: (v) => accountantTrialBody('ended', v, 'en'), ar: (v) => accountantTrialBody('ended', v, 'ar'), he: (v) => accountantTrialBody('ended', v, 'he') },
   'move-notice': moveNotice,
   'product-news': productNews,
+  'tax-identity-changed': taxIdentityChanged,
 };

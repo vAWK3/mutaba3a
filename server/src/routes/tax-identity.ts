@@ -44,7 +44,8 @@ export const TAX_IDENTITY_BACKFILL_JOB_PATH = '/jobs/v1/tax-identity/backfill-id
 /** Every endpoint this file adds: CLIENT_IDENTITY off answers 404 for each, before authentication. */
 export const TAX_IDENTITY_ENDPOINTS: ReadonlySet<string> = TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES;
 
-function expectedVersionOf(c: Context<AppEnv>): number | null {
+/** If-Match for a write that may create: absent = create (null), else the version read. MUT-1410's accountant door uses it too. */
+export function expectedVersionOf(c: Context<AppEnv>): number | null {
   const header = c.req.header('if-match');
   if (header === undefined) return null;
   const version = Number(header.trim().replace(/^"|"$/g, ''));

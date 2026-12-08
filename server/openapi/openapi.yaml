@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.328.0-mut1407
+  version: 1.331.0-mut1410
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -29981,6 +29981,18 @@ components:
           maxLength: 2000
           description: Your private notes (at most 2,000 characters). Null or empty clears them; absent keeps them.
       additionalProperties: false
+    ClientTaxIdentity:
+      allOf:
+        - $ref: "#/components/schemas/TaxIdentity"
+        - type: object
+          properties:
+            changedByClient:
+              type: array
+              items:
+                $ref: "#/components/schemas/TaxIdentityField"
+              description: Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do.
+          required:
+            - changedByClient
     UploadLinkCheck:
       type: object
       properties:
@@ -63081,6 +63093,159 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT: CLIENT_NUMBER_TAKEN or VERSION_MISMATCH"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/tax-identity:
+    get:
+      tags:
+        - Client tax identity
+      summary: A client’s tax identity
+      description: "The identity as the owner sees it (the ID number as its last 4; all null with version 0 until something is saved), plus `changedByClient`: the registration fields the client changed since you last opened this client. MUT-1410 (ADR-474). Additive since 1.331.0-mut1410."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The tax identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientTaxIdentity"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, not a business profile, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Client tax identity
+      summary: Edit a client’s tax identity
+      description: "The owner’s rules (If-Match: the version read, absent when it is 0; a field left out keeps its value, null clears it; the same 422 reasons). Each registration field changed is recorded as yours (`fieldChanges` by ACCOUNTANT): the owner sees it marked until they open Business details, and every owner gets one mail naming the fields changed (never a value), unless they turned accountant notices off. A save that changes nothing sends nothing. Audited tax_identity.updated with the field names only. MUT-1410 (ADR-474). Additive since 1.331.0-mut1410."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaxIdentityRequest"
+      responses:
+        "200":
+          description: Saved; `warnings` may name WITHHOLDING_FILE_UNUSUAL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientTaxIdentity"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, not a business profile, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion): the client saved meanwhile; read again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details.reason TAX_ID_INVALID | ID_NUMBER_INVALID | WITHHOLDING_FILE_INVALID | FIELD_NOT_FOR_TYPE | ISSUER_FIELD_REQUIRED, details.field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/tax-identity/id-number:
+    get:
+      tags:
+        - Client tax identity
+      summary: A client’s full ID number
+      description: Every read of a number is audited (tax_identity.id_revealed as the accountant, without the number). MUT-1410 (ADR-474). Additive since 1.331.0-mut1410.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The number, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxIdentityIdNumber"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, not a business profile, or this is off on this server (CLIENT_IDENTITY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/tax-identity/seen:
+    post:
+      tags:
+        - Client tax identity
+      summary: You opened this client
+      description: Call it when the client’s drawer or Full details open. Clears `changedByClient` (here and on the client books row) for you only, until the client changes a registration field again. MUT-1410 (ADR-474). Additive since 1.331.0-mut1410.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "204":
+          description: Stamped
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, not a business profile, or this is off on this server (CLIENT_IDENTITY)
           content:
             application/json:
               schema:

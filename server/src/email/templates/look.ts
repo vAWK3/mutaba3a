@@ -167,6 +167,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'tax-authority-reconnect': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-734: a plan change on a day. Header: Claude Design, 2026-11-27.
   'plan-change-scheduled': { mood: 'trial', header: 'plan-change-scheduled', chip: 'calendar' },
+  // MUT-1410: the accountant changed the business details; the existing art only (no new picture).
+  'tax-identity-changed': { mood: 'hello', header: 'spot-email', chip: 'edit' },
 };
 
 export function isCustomerTemplate(template: MailTemplateId): template is CustomerTemplateId {
