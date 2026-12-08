@@ -52,9 +52,16 @@ const NeedsReceiptResponseSchema = z
       description: 'Newest month first; within one, newest date first. A month may continue on the next page.',
     }),
     needsInvoice: z.array(NeedsInvoiceItemSchema).nullable().openapi({
-      description: 'Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages.',
+      description: 'Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only; the real total is in `counts`). Null where invoicing is on (its To issue lists them) and on later pages.',
     }),
     nextCursor: z.string().nullable(),
+    counts: z
+      .object({
+        receipts: z.number().int().openapi({ description: 'Every paid expense still needing a receipt, all pages.' }),
+        invoices: z.number().int().openapi({ description: 'Every statement income with no invoice, all pages; 0 where invoicing is on.' }),
+        byCurrency: z.array(z.object({ currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']), count: z.number().int() })).openapi({ description: 'Receipts and invoices together, per currency, the most first. Identical on every page.' }),
+      })
+      .openapi({ description: 'The real totals (MUT-1402), not the size of this page. Read the first page for the count. Since 1.342.0-mut1402.' }),
   })
   .openapi('NeedsReceiptPage');
 
@@ -86,6 +93,15 @@ function grouped(items: readonly NeedsReceiptItem[], serialize: (item: NeedsRece
     else groups.push({ statementMonth: item.statementMonth, items: [serialize(item)] });
   }
   return groups;
+}
+
+const sum = (counts: ReadonlyArray<{ count: number }>) => counts.reduce((n, x) => n + x.count, 0);
+
+/** Merges per-currency counts: the most first, ties by code. */
+function tallyCounts(counts: ReadonlyArray<{ currency: string; count: number }>): Array<{ currency: string; count: number }> {
+  const merged = new Map<string, number>();
+  for (const { currency, count } of counts) merged.set(currency, (merged.get(currency) ?? 0) + count);
+  return [...merged].map(([currency, count]) => ({ currency, count })).sort((x, y) => y.count - x.count || (x.currency < y.currency ? -1 : 1));
 }
 
 export interface NeedsReceiptOptions {
@@ -126,8 +142,12 @@ export function needsReceiptRoutes(store: LedgerStore, options: NeedsReceiptOpti
       // MUT-1296 (Q9): also while the profile issues its invoices in another system: that money needs one from there.
       const listsInvoices = organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false));
       const income = firstPage && listsInvoices ? await store.payments.statementIncomeWithoutInvoice(organization.id, MAX_PAGE) : null;
+      const receiptCounts = await store.expenses.needsReceiptCounts(organization.id, { directSince: options.directSince });
+      const incomeCounts = listsInvoices ? await store.payments.statementIncomeWithoutInvoiceCounts(organization.id) : [];
+      const byCurrency = tallyCounts([...receiptCounts, ...incomeCounts]);
       return c.json(
         {
+          counts: { receipts: sum(receiptCounts), invoices: sum(incomeCounts), byCurrency: byCurrency.map((x) => ({ currency: x.currency as Currency, count: x.count })) },
           groups: grouped(page.items, (item) => serializeExpense(item.expense, context)),
           needsInvoice: income
             ? income.map(({ payment: p, statementMonth }) => ({

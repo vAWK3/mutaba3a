@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — Needs receipt: real totals and paging (MUT-1402, MUT-1469/1487 QA failure, API 1.342.0-mut1402)
+**Why:** the phone and the portal read the first page of up to 100 and counted its rows, so a profile with 100+ waiting items stuck at 100 and a newly paid bill's expense never showed (QA ios.bills.pay-later, count 100, 101 expected).
+- `GET /v1/expenses/needs-receipt` answers `counts` {receipts, invoices, byCurrency[]}: the real totals over all pages (store `expenses.needsReceiptCounts`, `payments.statementIncomeWithoutInvoiceCounts`), identical on every page. Order was already newest month, newest date first; paging by cursor unchanged. The statement-income list stays the first 100 (its total is in `counts`).
+- Portal: the query follows `nextCursor` (up to 10 pages) and joins a month that continues; the count, the per-currency counts and the Home/tab badges read `counts`.
+- **Tests:** `routes-bills-business.test.ts` (+1), store contract (+counts), `needsReceiptPages.test.ts`, `needsReceiptCounts.test.ts`, `Statements.test.tsx` (+1: 101 over two pages). API_VERSION pinned in the route tests bumped to 1.342.0-mut1402.
+**Files:** `server/src/routes/needs-receipt.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/auth/store-guard.ts`, `server/src/app.ts`, `server/openapi/openapi.yaml`, `src/hosted/api/{client.ts,schema.d.ts}`, `src/hosted/data/{needsReceiptCounts,needsReceiptPages,bankStatementQueries}.ts`, `src/hosted/pages/{home/HomeTodo,expenses/useExpenseViewFacts,statements/NeedsReceiptPage}.tsx`
+
 ## 2026-12-08 — Six catalog tips and the voice moment (MUT-1209, epic MUT-1222; catalog 1.6.0, contract 2.58.0, API 1.341.0-mut1209)
 **Why:** the copy deck has the six feature tips the ladder was waiting for (widgets and Siri, Malafat, co-owners, Tax Authority, Claude, invoicing); the phone's voice card (MUT-1220) needs its moment.
 - `catalog.json` 1.6.0: `tip.voice` (phone, client detector `voice_onboarding`, group capture) and six prompt-sourced discovery tips on the ladder (`feature.widgets|malafat|co-owners|tax-authority|claude|invoicing`, expiry 45 days). sha256 `708dc7f86fdf21fbc2ca35b33491bee5e639945fe3518fc1ceb735d266fc70eb` pinned; the phone's copy must be re-synced.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.341.0-mut1209
+  version: 1.342.0-mut1402
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9168,14 +9168,47 @@ components:
           nullable: true
           items:
             $ref: "#/components/schemas/NeedsInvoiceItem"
-          description: "Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages."
+          description: "Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only; the real total is in `counts`). Null where invoicing is on (its To issue lists them) and on later pages."
         nextCursor:
           type: string
           nullable: true
+        counts:
+          type: object
+          properties:
+            receipts:
+              type: integer
+              description: Every paid expense still needing a receipt, all pages.
+            invoices:
+              type: integer
+              description: Every statement income with no invoice, all pages; 0 where invoicing is on.
+            byCurrency:
+              type: array
+              items:
+                type: object
+                properties:
+                  currency:
+                    type: string
+                    enum:
+                      - ILS
+                      - USD
+                      - EUR
+                      - JOD
+                  count:
+                    type: integer
+                required:
+                  - currency
+                  - count
+              description: Receipts and invoices together, per currency, the most first. Identical on every page.
+          required:
+            - receipts
+            - invoices
+            - byCurrency
+          description: The real totals (MUT-1402), not the size of this page. Read the first page for the count. Since 1.342.0-mut1402.
       required:
         - groups
         - needsInvoice
         - nextCursor
+        - counts
     NeedsInvoiceItem:
       type: object
       properties:

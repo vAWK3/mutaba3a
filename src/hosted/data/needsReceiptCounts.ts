@@ -2,7 +2,6 @@ import type { Language } from '../../lib/i18n/types';
 import { getLocale, useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import type { Currency } from '../api/client';
-import { HOSTED_CURRENCIES } from '../format/currencies';
 
 /** MUT-1487 (ADR-004): what waits for a receipt or an invoice, counted per currency, never as one number across them. */
 export interface NeedsCurrencyCount {
@@ -11,23 +10,19 @@ export interface NeedsCurrencyCount {
 }
 
 interface NeedsPageLike {
-  groups: { items: { currency: string }[] }[];
-  needsInvoice: { currency: string }[] | null;
+  counts: { receipts: number; invoices: number; byCurrency: NeedsCurrencyCount[] };
 }
 
 const COUNT_SEPARATOR = ' · ';
 
-/** The first page's entries by currency: the most first, ties in the pickers' order. */
+/** What waits for a receipt or an invoice, over every page: the server's totals (MUT-1402), never the rows one page holds. */
+export function needsCountOf(page: NeedsPageLike | undefined): number {
+  return page ? page.counts.receipts + page.counts.invoices : 0;
+}
+
+/** The server's per-currency totals: the most first, ties in its order. */
 export function needsCountsByCurrency(page: NeedsPageLike | undefined): NeedsCurrencyCount[] {
-  if (!page) return [];
-  const tally = new Map<Currency, number>();
-  const add = (entry: { currency: string }) => tally.set(entry.currency as Currency, (tally.get(entry.currency as Currency) ?? 0) + 1);
-  page.groups.forEach((g) => g.items.forEach(add));
-  page.needsInvoice?.forEach(add);
-  const order = (c: Currency) => HOSTED_CURRENCIES.indexOf(c as (typeof HOSTED_CURRENCIES)[number]);
-  return [...tally]
-    .map(([currency, count]) => ({ currency, count }))
-    .sort((a, b) => b.count - a.count || order(a.currency) - order(b.currency));
+  return page ? page.counts.byCurrency : [];
 }
 
 function signOf(currency: Currency, language: Language): string {

@@ -1,7 +1,7 @@
 import { billsVisible } from '../../data/billRules';
 import { useLanguage } from '../../../lib/i18n/core';
-import { needsCountOf, useNeedsReceipt } from '../../data/bankStatementQueries';
-import { needsCountText, needsCountsByCurrency } from '../../data/needsReceiptCounts';
+import { useNeedsReceipt } from '../../data/bankStatementQueries';
+import { needsCountOf, needsCountText, needsCountsByCurrency } from '../../data/needsReceiptCounts';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { useProfile } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';

@@ -47,6 +47,14 @@ function read(over: Partial<StatementRead> = {}): StatementRead {
   } as StatementRead;
 }
 
+/** MUT-1402: a Needs receipt page as the server answers it: the rows, and the real totals beside them. */
+function needsPage(items: Array<{ currency: string }>, over: Record<string, unknown> = {}) {
+  const tally = new Map<string, number>();
+  items.forEach((i) => tally.set(i.currency, (tally.get(i.currency) ?? 0) + 1));
+  const byCurrency = [...tally].map(([currency, count]) => ({ currency, count })).sort((a, b) => b.count - a.count);
+  return { groups: items.length ? [{ statementMonth: '2026-11', items }] : [], needsInvoice: null, nextCursor: null, counts: { receipts: items.length, invoices: 0, byCurrency }, ...over };
+}
+
 function portal(path: string, world: { read?: StatementRead; list?: Handler; routes?: Record<string, Handler>; expenses?: 'read-write' | 'read'; closedThrough?: string } = {}) {
   let current = world.read ?? read();
   const routes: Record<string, Handler> = {
@@ -54,7 +62,7 @@ function portal(path: string, world: { read?: StatementRead; list?: Handler; rou
     ...emptyProfileRoutes(),
     'GET /v1/expense-categories': () => ok({ items: [{ id: CAT, name: 'Groceries', color: null, archived: false, version: 1, createdAt: '', updatedAt: '' }] }),
     'GET /v1/receipts/counts': () => ok({ toReview: 0, filed: 0 }),
-    'GET /v1/expenses/needs-receipt': () => ok({ groups: [], needsInvoice: null, nextCursor: null }),
+    'GET /v1/expenses/needs-receipt': () => ok(needsPage([])),
     'GET /v1/bank-statements/reads': world.list ?? (() => ok({ items: [{ id: READ, status: current.status, failReason: null, pagesTotal: 2, pagesDone: 2, kind: 'card', accountTail: '4821', statementDate: '2026-12-02', rows: 4, expiresAt: '2026-12-10T00:00:00Z', createdAt: '2026-12-03T00:00:00Z' }] })),
     [`GET /v1/bank-statements/reads/${READ}`]: () => ok(current),
     ...world.routes,
@@ -147,7 +155,7 @@ describe('Spent › Needs receipt (MUT-794)', () => {
     const waived: unknown[] = [];
     const { user } = portal(`${BASE}/needs-receipt`, {
       routes: {
-        'GET /v1/expenses/needs-receipt': () => ok({ groups: [{ statementMonth: '2026-11', items: [expense] }], needsInvoice: null, nextCursor: null }),
+        'GET /v1/expenses/needs-receipt': () => ok(needsPage([expense])),
         [`POST /v1/expenses/${E1}/receipt-waived`]: ({ body }) => {
           waived.push(body);
           return ok({ id: E1, receiptWaived: true, version: 2 });
@@ -164,7 +172,7 @@ describe('Spent › Needs receipt (MUT-794)', () => {
 
   it('shows the Home groups: Needs receipt with a count and no amounts, and Statement to review', async () => {
     portal(`/p/${ORG_A}`, {
-      routes: { 'GET /v1/expenses/needs-receipt': () => ok({ groups: [{ statementMonth: '2026-11', items: [expense] }], needsInvoice: null, nextCursor: null }) },
+      routes: { 'GET /v1/expenses/needs-receipt': () => ok(needsPage([expense])) },
     });
     const group = await screen.findByRole('region', { name: 'Needs receipt' });
     expect(within(group).getByText('SUPER-PHARM')).toBeTruthy();
@@ -175,7 +183,7 @@ describe('Spent › Needs receipt (MUT-794)', () => {
 
 describe('Needs receipt counts per currency (MUT-1487, ADR-004)', () => {
   const item = (id: string, currency: string) => ({ id, occurredOn: '2026-11-03', title: `T-${id}`, vendor: null, amount: '45.00', currency, categoryId: CAT });
-  const needsRoute = (items: ReturnType<typeof item>[]) => ({ 'GET /v1/expenses/needs-receipt': () => ok({ groups: [{ statementMonth: '2026-11', items }], needsInvoice: null, nextCursor: null }) });
+  const needsRoute = (items: ReturnType<typeof item>[]) => ({ 'GET /v1/expenses/needs-receipt': () => ok(needsPage(items)) });
 
   it('Home and the view show both counts for a profile with ILS and USD', async () => {
     portal(`/p/${ORG_A}`, { routes: needsRoute([item('a', 'ILS'), item('b', 'ILS'), item('c', 'ILS'), item('d', 'USD')]) });
@@ -188,6 +196,23 @@ describe('Needs receipt counts per currency (MUT-1487, ADR-004)', () => {
     portal(`${BASE}/needs-receipt`, { routes: needsRoute([item('a', 'ILS'), item('b', 'ILS'), item('c', 'ILS'), item('d', 'USD')]) });
     const tab = await screen.findByRole('tab', { name: /Needs receipt/ });
     expect(tab.textContent).toBe('Needs receipt3 ₪ · 1 $');
+  });
+
+  it('counts the server total, and lists the rows of a second page', async () => {
+    const row = (id: string) => item(id, 'ILS');
+    const counts = { receipts: 101, invoices: 0, byCurrency: [{ currency: 'ILS', count: 101 }] };
+    portal(`${BASE}/needs-receipt`, {
+      routes: {
+        'GET /v1/expenses/needs-receipt': ({ url }) =>
+          url.searchParams.get('cursor') === 'c1'
+            ? ok(needsPage([row('last')], { counts }))
+            : ok(needsPage(Array.from({ length: 100 }, (_, i) => row(`r${i}`)), { counts, nextCursor: 'c1' })),
+      },
+    });
+    const tab = await screen.findByRole('tab', { name: /Needs receipt/ });
+    expect(tab.textContent).toBe('Needs receipt101');
+    expect(await screen.findByText('T-last')).toBeTruthy();
+    expect(screen.getAllByTestId('needs-receipt-row')).toHaveLength(101);
   });
 
   it('a profile in one currency shows one count', async () => {

@@ -263,8 +263,13 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       expect(await store.expenses.setReceiptWaived(s.a.id, '00000000-0000-4000-8000-000000000001', true, at(47))).toBeNull();
       // The statement's income with no invoice, with its month.
       expect(await store.payments.statementIncomeWithoutInvoice(s.a.id, 10)).toEqual([{ payment: expect.objectContaining({ id: second.made.paymentIds[0] }), statementMonth: '2026-11' }]);
+      // MUT-1402: the real totals, per currency, whatever a page holds; the income's too.
+      expect(await store.expenses.needsReceiptCounts(s.a.id)).toEqual([{ currency: 'USD', count: 2 }]);
+      expect(await store.payments.statementIncomeWithoutInvoiceCounts(s.a.id)).toEqual([{ currency: 'ILS', count: 1 }]);
       const b2 = await org(store, 'B');
       expect((await store.expenses.needsReceipt(b2.id, { limit: 10, cursor: null })).items).toEqual([]);
+      expect(await store.expenses.needsReceiptCounts(b2.id)).toEqual([]);
+      expect(await store.payments.statementIncomeWithoutInvoiceCounts(b2.id)).toEqual([]);
     });
 
     it('MUT-1448: a direct expense lists only when entered at or after the switch, under the month of its date; a rejected one never', async () => {
