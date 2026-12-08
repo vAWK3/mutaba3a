@@ -6,6 +6,7 @@ import type { LedgerStore, UserLocale } from '../repositories/ports.js';
 import { SUPPORT_CATEGORIES } from './priority.js';
 import { localClockOf, workingMinutesBetween } from './clock.js';
 import type { SupportMessageRecord, SupportNudgeStage, SupportOperator, SupportThreadRecord } from './records.js';
+import { hashReplyToken, newReplyToken, replyAddressOf } from './inbound-address.js';
 import { staffNameOf } from './settings.js';
 
 /**
@@ -14,7 +15,8 @@ import { staffNameOf } from './settings.js';
  *
  *   opened(thread)            the person's acknowledgement (the reply-by time only, never their text) and, for a P1 thread, an
  *                             alert to every operator (mail and push)
- *   staffReplied(thread, m)   the person gets the staff's reply as a mail (never for a note, never when a thread is closed)
+ *   staffReplied(thread, m)   the person gets the staff's reply as a mail (never for a note, never when a thread is closed), with
+ *                             `Reply-To: reply+<token>@` so answering it lands in the thread (MUT-1242, ADR-477)
  *   nudged(thread, stage)     to the thread's owner, or every operator when nobody owns it: it is close to, or past, its time
  *
  * Operator alerts carry the category, priority, time and a console link: never a message's text. At most three
@@ -128,8 +130,12 @@ export function createSupportNotifier(deps: SupportNotifierDeps): SupportNotifie
           const [staff] = await store.support.staffNames([message.authorUserId]);
           staffName = staff ? staffNameOf(staff, settings.replyName) : null;
         }
+        // MUT-1242: a fresh reply token for this mail; the thread keeps its hash (the previous mail's token stops working).
+        const token = newReplyToken();
+        await store.support.updateThread(thread.id, { replyTokenHash: hashReplyToken(token) }, ctx.now);
         await mailer.send({
           to,
+          replyTo: replyAddressOf(token),
           template: 'support-reply',
           locale: thread.locale as UserLocale,
           vars: { staffName, lines: linesOf(message.body), link: thread.userId ? personLink(ctx, thread) : null },

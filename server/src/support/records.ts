@@ -34,6 +34,10 @@ export interface SupportThreadRecord {
   nudgedAt: Date | null;
   lateNudgedAt: Date | null;
   incidentLink: string | null;
+  /** MUT-1242 (ADR-477): the SHA-256 of the reply token the latest staff reply mail carries; null = none valid. */
+  replyTokenHash: string | null;
+  /** MUT-1242: opened by mail whose From did not match the thread its token belongs to. */
+  unverifiedSender: boolean;
   closedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -47,14 +51,16 @@ export interface SupportMessageRecord {
   kind: SupportMessageKind;
   body: string;
   draftUsed: boolean;
+  /** MUT-1242: the Message-ID of the mail it came from (unique); null for everything written in the app. */
+  externalId: string | null;
   createdAt: Date;
 }
 
-export type NewSupportThread = Omit<SupportThreadRecord, 'id' | 'updatedAt' | 'firstReplyAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'outcome' | 'ownerId' | 'status'>;
-export type NewSupportMessage = Omit<SupportMessageRecord, 'id' | 'threadId'>;
+export type NewSupportThread = Omit<SupportThreadRecord, 'id' | 'updatedAt' | 'firstReplyAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'outcome' | 'ownerId' | 'status' | 'replyTokenHash' | 'unverifiedSender'> & { unverifiedSender?: boolean };
+export type NewSupportMessage = Omit<SupportMessageRecord, 'id' | 'threadId' | 'externalId'> & { externalId?: string | null };
 
 /** The thread fields a write may change (absent = unchanged; null = cleared). */
-export type SupportThreadPatch = Partial<Pick<SupportThreadRecord, 'status' | 'outcome' | 'ownerId' | 'priority' | 'replyBy' | 'firstReplyAt' | 'lastMessageAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt'>>;
+export type SupportThreadPatch = Partial<Pick<SupportThreadRecord, 'status' | 'outcome' | 'ownerId' | 'priority' | 'replyBy' | 'firstReplyAt' | 'lastMessageAt' | 'personSeenAt' | 'nudgedAt' | 'lateNudgedAt' | 'closedAt' | 'replyTokenHash'>>;
 
 export interface SupportQueueFilter {
   /** Only threads this operator owns. */
@@ -125,6 +131,10 @@ export interface SupportRepository {
    * due-soon nudge after). Two overlapping runs never both nudge.
    */
   claimNudge(input: { threadId: string; stage: SupportNudgeStage; at: Date }): Promise<boolean>;
+  /** MUT-1242: the thread whose latest staff reply mail carries the token with this SHA-256, or null. */
+  byReplyTokenHash(hash: string): Promise<SupportThreadRecord | null>;
+  /** MUT-1242: whether a message from this Message-ID is already stored. */
+  externalIdSeen(externalId: string): Promise<boolean>;
   /** MUT-1374: deletes the threads whose last message is older than `cutoff` (strictly), with their messages. Returns the count. */
   purgeBefore(cutoff: Date): Promise<number>;
 }

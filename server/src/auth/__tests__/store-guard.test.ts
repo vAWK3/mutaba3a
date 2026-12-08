@@ -432,10 +432,12 @@ describe('STORE_ACCESS', () => {
       'statementLinks.recordOpen',
       // MUT-1240 (ADR-470): the support queue, audited reads, saved replies, settings writes and support names: the
       // operator console's desk on the base store.
+      'support.byReplyTokenHash',
       'support.claimNudge',
       'support.claimView',
       'support.createSavedReply',
       'support.deleteSavedReply',
+      'support.externalIdSeen',
       'support.nudgeCandidates',
       'support.operators',
       'support.purgeBefore',

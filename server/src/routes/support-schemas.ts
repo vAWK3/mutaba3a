@@ -95,6 +95,7 @@ const OperatorThreadSummary = {
   firstReplyAt: Iso.nullable(),
   lastMessageAt: Iso,
   incidentLink: z.string().nullable(),
+  unverifiedSender: z.boolean().openapi({ description: 'MUT-1242: opened by mail whose sender did not match the thread its reply address belongs to. Additive since 1.330.0-mut1242.' }),
   createdAt: Iso,
 };
 

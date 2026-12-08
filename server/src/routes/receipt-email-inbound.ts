@@ -14,6 +14,8 @@ import type { RateLimiter } from '../rate-limit.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
 import { RECEIPTS_ADDRESS } from '../receipt-email/senders.js';
 import { copiesLocalPartOf } from '../income-invoices/copies-address.js';
+import { processSupportMail, supportAddressTakesMail, type SupportInboundDeps } from '../support/inbound.js';
+import { supportRecipientOf } from '../support/inbound-address.js';
 import { ErrorEnvelopeSchema, InboundEmailAcceptedSchema } from '../schemas.js';
 
 /**
@@ -86,6 +88,8 @@ export interface InboundRouteOptions {
   pipeline: Omit<InboundPipelineDeps, 'storage'> | null;
   /** MUT-1297: invoice copies' intake, except storage. Null: every copies address is refused (410). */
   copies?: Omit<InvoiceCopiesDeps, 'storage'> | null;
+  /** MUT-1242 (ADR-477): the support desk's mail (`support@`, `reply+<token>@`). Null: both addresses are refused (410). */
+  support?: SupportInboundDeps | null;
   ipLimiter: RateLimiter;
   trustedProxyHops: number;
   frontDoorToken?: string;
@@ -120,6 +124,9 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
   const copiesDeps = (): InvoiceCopiesDeps | null => (options.copies && storage ? { ...options.copies, storage } : null);
   /** MUT-1297: whether the RCPT TO is a copies address, and whether it takes mail (the webhook's and dev-inbound's check). */
   const recipientOf = async (to: string): Promise<'not_copies' | 'accept' | 'refuse'> => {
+    // MUT-1242: the desk's addresses take mail only while SUPPORT_DESK_ENABLED.
+    const desk = supportAddressTakesMail(to, options.support?.enabled ?? false);
+    if (desk !== 'not_support') return desk;
     if (!copiesLocalPartOf(to)) return 'not_copies';
     return options.copies ? copiesRecipient(options.copies.store, options.copies.on, to) : 'refuse';
   };
@@ -133,6 +140,16 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
     if (!storage) return { status: 'off' };
     const envBytes = await readAll(await storage.read(inboundEnvelopeKey(inboundId)));
     const env = envBytes ? (JSON.parse(envBytes.toString('utf8')) as { from: string; to: string; messageIdHash?: string }) : null;
+    // MUT-1242: the desk's addresses go to the desk, never to the receipts or copies code.
+    if (env && supportRecipientOf(env.to)) {
+      const raw = await readAll(await storage.read(inboundQuarantineKey(inboundId)));
+      if (!raw) return { status: 'none' };
+      const support = options.support;
+      const outcome = support ? await processSupportMail(support, { envelope: { from: env.from, to: env.to }, ...(env.messageIdHash ? { messageIdHash: env.messageIdHash } : {}), raw }) : 'OFF';
+      await storage.remove(inboundQuarantineKey(inboundId)).catch(() => undefined);
+      await storage.remove(inboundEnvelopeKey(inboundId)).catch(() => undefined);
+      return { status: 'done', outcome: outcome.toLowerCase() };
+    }
     // MUT-1297: RCPT TO routes the mail; receipts@ mail never reaches the copies code, and the reverse.
     const copies = env && copiesLocalPartOf(env.to) ? copiesDeps() : null;
     const deps = copies ?? pipelineDeps();
@@ -180,7 +197,8 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
         '(timestamp, MAIL FROM, RCPT TO, size, the Message-ID\'s SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off ' +
         `or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to ${INBOUND_WEBHOOK_POLICY.ipPerMinute} a minute per address. ` +
         '202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073. ' +
-        'MUT-1297: mail to a profile\'s copies address (`inv-…@mtb3a.cloud`) that is unknown, off or replaced is 410 ADDRESS_NOT_ACCEPTING and nothing is stored (the Worker refuses it at SMTP). Additive since 1.317.0-mut1297.',
+        'MUT-1297: mail to a profile\'s copies address (`inv-…@mtb3a.cloud`) that is unknown, off or replaced is 410 ADDRESS_NOT_ACCEPTING and nothing is stored (the Worker refuses it at SMTP). Additive since 1.317.0-mut1297. ' +
+        'MUT-1242: the same for `support@` and `reply+<token>@mtb3a.cloud` while the support desk is off. Additive since 1.330.0-mut1242.',
       security: [],
       responses: {
         202: { description: 'Stored and queued', content: { 'application/json': { schema: InboundEmailAcceptedSchema } } },
@@ -235,7 +253,8 @@ export function receiptEmailInboundRoutes(options: InboundRouteOptions): OpenAPI
       description:
         'Who sent it (DMARC and Cloudflare\'s verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.cloud under the sender\'s signature), ' +
         'then its PDF, JPEG and PNG attachments become To-review receipts under the month\'s cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073. ' +
-        'MUT-1297: mail to a copies address becomes To-review items of that profile\'s invoice inbox instead (`outcome` gains the copies codes).',
+        'MUT-1297: mail to a copies address becomes To-review items of that profile\'s invoice inbox instead (`outcome` gains the copies codes). ' +
+        'MUT-1242: mail to `support@` or `reply+<token>@` joins or opens a support thread instead (`outcome` gains the desk codes). Additive since 1.330.0-mut1242.',
       security: [{ googleOidc: [] }],
       request: { body: { required: true, content: { 'application/json': { schema: JobRequestSchema } } } },
       responses: {

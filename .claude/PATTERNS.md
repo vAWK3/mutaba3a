@@ -3092,6 +3092,9 @@ A second mail channel reuses the first one's Worker, signed webhook, quarantine 
 ## A contract bump on a branch behind main (MUT-1297)
 When main has already taken the next analytics contract version, take main's `events.json` and its sha pin as they are, then bump on top, so the coming merge of main is clean and both pins hold.
 
+## One mail door, routed by recipient (MUT-1242)
+Receipts, invoice copies and the support desk share the Cloudflare Worker, the HMAC webhook, the Cloud Task and `dev-inbound`. `receipt-email-inbound.ts` decides by RCPT TO (`supportRecipientOf`, `copiesLocalPartOf`) and each owner module takes over from there (`support/inbound.ts`), with its own on/off check answered at the webhook as 410. A new address means a new matcher in that route, the Worker's acceptance regex and a module, never a new endpoint. Pure text work (`support/reply-parser.ts`) stays free of I/O so it is fixture-tested in ar, en and he.
+
 ## A best-effort notifier beside a pure service, and a sweep that claims before it sends (MUT-1374)
 The desk's rules (`support/service.ts`) stay pure and know nothing of mail. A `SupportNotifier` port (`support/notify.ts`) is called by the routes after the write; it never throws (a failed mail is logged, the thread is saved), is silent when the feature is off, and tests pass a recorder. A scheduled sweep selects with a pure function (`now` injected, `nudgeStageOf`) and then claims each action in the store with one conditional update (`claimNudge`) before sending, so overlapping runs send once. Use it for any job that must not repeat an operator or customer notice.
 

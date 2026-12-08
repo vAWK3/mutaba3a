@@ -9108,6 +9108,19 @@ Plan `.claude/designs/mut-1238/plan.md` D16; MUT-1244 plan comment. Builds on AD
 ## ADR-473: Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07
 Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `issuingProfileOf` takes `'read' | 'issue' | 'settings'`: `issue` (documents, original PDF, cancel a payment request, documents-due writes) passes the owner or a BOOKKEEPER member (`canIssueOn`); `settings` (issuer, defaults, logo, numbering, starting numbers, intro-seen) stays `ownsProfile`. A submitter never issues. One helper, no per-route role lists (FIRM_ROLE_MATRIX `issuing` row).
 
+## ADR-477: Reply by email joins a thread only by token and a matching sender; the desk's mail rides the receipts door (MUT-1242, epic MUT-1238), 2026-12-08
+Plan `.claude/designs/mut-1238/plan.md` D15; MUT-1242 plan comment. Builds on ADR-470, ADR-476 and the receipts-by-email door (ADR-390, ADR-458). Number: ADR-474 is MUT-1406's, 475 MUT-1430's, 476 MUT-1374's; renumber at merge if another branch took this one.
+
+1. **One inbound path.** `support@` and `reply+<token>@mtb3a.cloud` arrive through the existing Worker, webhook, Cloud Task and `dev-inbound`; `receipt-email-inbound.ts` routes them by RCPT TO to `support/inbound.ts`. The Worker's recipient filter and the API's 410 (desk off) refuse them while dark.
+2. **Token plus sender.** The token is 128 bits, stored as SHA-256 on the thread, replaced by each staff reply mail (the previous mail's token stops working) and cleared when a closed thread is reopened from the app. A reply that arrives by mail keeps it. The From must equal the thread's requester; From alone never writes into a thread. A mismatch opens a new thread flagged `unverified_sender` (no account link) and the original is untouched.
+3. **Stale or unknown token** is handled like `support@`: by sender, never dropped.
+4. **No DMARC check on the sender** (the plan's rule is token + sender match; the worst a spoof gets is a flagged thread). Revisit if flagged threads appear.
+5. **Text only.** Quoted history and signature are cut; if nothing is left the mail is dropped (counted). Attachments are never stored; the thread gets one system message whose body is the code `attachment_dropped` (the surfaces that show the thread word it in ar, en, he).
+6. **Idempotent and bounded.** The Message-ID (or the Worker's signed hash) is `support_messages.externalId`, unique; auto-replies and bounces (`Auto-Submitted`, `X-Autoreply`, `Precedence`, `multipart/report`, empty or mailer-daemon sender) are ignored; 10 mails an hour per sender address.
+7. **Migration:** two additive columns (`unverifiedSender`, `externalId` + unique index).
+
+**Consequences:** API 1.330.0-mut1242. The Worker must be redeployed and the catch-all already sends to it (MUT-1186's Terraform needs no new rule).
+
 ## ADR-476: Support mail names a reply-by time and never the person's text; alerts carry no text; the sweep claims before it sends (MUT-1374, epic MUT-1238), 2026-12-08
 Plan `.claude/designs/mut-1238/plan.md` D11-D13; MUT-1374 plan and review comments. Builds on ADR-470. Number: ADR-472 and ADR-473 were taken; renumber at merge if another branch took this one.
 

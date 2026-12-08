@@ -8,6 +8,7 @@ import type { SupportDraftModel } from './support/ai/draft.js';
 import type { SupportGuide } from './support/ai/guides-corpus.js';
 import { PUBLISHED_GUIDES } from './support/ai/guides.generated.js';
 import { loggedSupportEvents, type SupportEvents } from './support/service.js';
+import { SUPPORT_INBOUND_PER_SENDER_PER_HOUR, SUPPORT_INBOUND_WINDOW_MS } from './support/inbound.js';
 import { createSupportNotifier, SUPPORT_ACK_PER_ADDRESS_PER_HOUR, SUPPORT_ACK_WINDOW_MS, type SupportNotifier } from './support/notify.js';
 import { supportSweepRoutes } from './routes/support-sweep.js';
 import { productNewsSendRoutes } from './routes/product-news-send.js';
@@ -703,7 +704,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.327.0-mut1374';
+export const API_VERSION = '1.330.0-mut1242';
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -843,8 +844,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: new Set([...PARTNER_ENDPOINTS, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_TERMS_ADMIN_ENDPOINTS]), on: partnerProgram.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1072: receipts by email (the senders; MUT-1073 adds the inbound webhook to the same switch).
     { endpoints: RECEIPT_EMAIL_ENDPOINTS, on: emailReceipts.on, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
-    // MUT-1073: the inbound webhook, its task and its upkeep (dev-inbound too); MUT-1297: invoice copies use the same door.
-    { endpoints: new Set([...INBOUND_ENDPOINTS, `POST ${DEV_INBOUND_PATH}`]), on: emailReceipts.on || invoiceCopiesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1073: the inbound webhook, its task and its upkeep (dev-inbound too); MUT-1297: invoice copies use the same door. MUT-1242: the desk's mail rides it too.
+    { endpoints: new Set([...INBOUND_ENDPOINTS, `POST ${DEV_INBOUND_PATH}`]), on: emailReceipts.on || invoiceCopiesOn || (deps.supportDesk ?? false), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
   ];
   const darkLaunchGate: MiddlewareHandler<AppEnv> = async (c, next) => {
     const endpoint = endpointKey(c);
@@ -1273,6 +1274,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       verifier: inbound.verifier ?? deps.receiptReadVerifier ?? null,
       pipeline: inboundPipeline,
       copies: invoiceCopiesDeps,
+      // MUT-1242 (ADR-477): the support desk's mail rides the same door.
+      support: { store: deps.store, notifier: supportNotifier, events: supportEvents, limiter: new SlidingWindowRateLimiter(SUPPORT_INBOUND_PER_SENDER_PER_HOUR, SUPPORT_INBOUND_WINDOW_MS), logger: deps.logger, enabled: deps.supportDesk ?? false, origin: (sessions.portalOrigin ?? '').replace(/\/+$/, ''), now },
       ipLimiter: inbound.ipLimiter ?? new SlidingWindowRateLimiter(INBOUND_WEBHOOK_POLICY.ipPerMinute),
       trustedProxyHops: sessions.trustedProxyHops,
       ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}),

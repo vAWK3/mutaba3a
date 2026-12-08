@@ -242,6 +242,9 @@ export const STORE_ACCESS: StoreAccess = {
     nudgeCandidates: 'operator',
     claimNudge: 'operator',
     purgeBefore: 'operator',
+    // MUT-1242: the inbound mail job's lookups (the unguarded base store).
+    byReplyTokenHash: 'operator',
+    externalIdSeen: 'operator',
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their

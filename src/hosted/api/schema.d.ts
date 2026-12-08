@@ -28657,7 +28657,7 @@ export interface paths {
         put?: never;
         /**
          * Inbound mail for receipts@mtb3a.cloud, from the Cloudflare Email Worker (MUT-1073)
-         * @description Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073. MUT-1297: mail to a profile's copies address (`inv-…@mtb3a.cloud`) that is unknown, off or replaced is 410 ADDRESS_NOT_ACCEPTING and nothing is stored (the Worker refuses it at SMTP). Additive since 1.317.0-mut1297.
+         * @description Called by our Cloudflare Email Worker only. The body is the raw message (message/rfc822, at most 25 MiB). The `x-mtb3a-*` headers carry the envelope (timestamp, MAIL FROM, RCPT TO, size, the Message-ID's SHA-256) and its HMAC-SHA-256 with the shared secret; a wrong signature, a timestamp more than 5 minutes off or a body whose size differs from the signed one is 401 and nothing is stored. Failed signatures are limited to 30 a minute per address. 202: stored and queued; who sent it and what it adds are decided later, and never answered here. Additive since 1.262.0-mut1073. MUT-1297: mail to a profile's copies address (`inv-…@mtb3a.cloud`) that is unknown, off or replaced is 410 ADDRESS_NOT_ACCEPTING and nothing is stored (the Worker refuses it at SMTP). Additive since 1.317.0-mut1297. MUT-1242: the same for `support@` and `reply+<token>@mtb3a.cloud` while the support desk is off. Additive since 1.330.0-mut1242.
          */
         post: {
             parameters: {
@@ -28750,7 +28750,7 @@ export interface paths {
         put?: never;
         /**
          * File one stored inbound email (Cloud Tasks) (MUT-1073)
-         * @description Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.cloud under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073. MUT-1297: mail to a copies address becomes To-review items of that profile's invoice inbox instead (`outcome` gains the copies codes).
+         * @description Who sent it (DMARC and Cloudflare's verdict both pass; a verified address whose owner can still write to its profile; To or Cc names receipts@mtb3a.cloud under the sender's signature), then its PDF, JPEG and PNG attachments become To-review receipts under the month's cap; over the cap the email is held. Google OIDC only. Additive since 1.262.0-mut1073. MUT-1297: mail to a copies address becomes To-review items of that profile's invoice inbox instead (`outcome` gains the copies codes). MUT-1242: mail to `support@` or `reply+<token>@` joins or opens a support thread instead (`outcome` gains the desk codes). Additive since 1.330.0-mut1242.
          */
         post: {
             parameters: {
@@ -59884,6 +59884,8 @@ export interface components {
                 /** Format: date-time */
                 lastMessageAt: string;
                 incidentLink: string | null;
+                /** @description MUT-1242: opened by mail whose sender did not match the thread its reply address belongs to. Additive since 1.330.0-mut1242. */
+                unverifiedSender: boolean;
                 /** Format: date-time */
                 createdAt: string;
             }[];
@@ -59928,6 +59930,8 @@ export interface components {
             /** Format: date-time */
             lastMessageAt: string;
             incidentLink: string | null;
+            /** @description MUT-1242: opened by mail whose sender did not match the thread its reply address belongs to. Additive since 1.330.0-mut1242. */
+            unverifiedSender: boolean;
             /** Format: date-time */
             createdAt: string;
             context: {

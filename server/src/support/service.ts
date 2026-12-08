@@ -101,6 +101,10 @@ export interface OpenThreadInput {
   /** The server's own lines (D5). */
   plan: string | null;
   now: Date;
+  /** MUT-1242: the Message-ID of the mail that opened it. */
+  externalId?: string | null;
+  /** MUT-1242: opened by mail whose sender did not match the thread its token belongs to. */
+  unverifiedSender?: boolean;
 }
 
 export async function openThread(store: SupportStore, events: SupportEvents, input: OpenThreadInput): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord }> {
@@ -121,20 +125,30 @@ export async function openThread(store: SupportStore, events: SupportEvents, inp
       lastMessageAt: input.now,
       incidentLink: incidentLinkOf(input.category),
       createdAt: input.now,
+      ...(input.unverifiedSender ? { unverifiedSender: true } : {}),
     },
-    message: { authorKind: 'person', authorUserId: input.userId, kind: 'message', body: input.body, draftUsed: false, createdAt: input.now },
+    message: { authorKind: 'person', authorUserId: input.userId, kind: 'message', body: input.body, draftUsed: false, externalId: input.externalId ?? null, createdAt: input.now },
   });
   events.threadOpened({ channel: input.channel, category: input.category, has_context: context !== null && Object.keys(context).some((k) => k !== 'plan' && k !== 'locale') });
   return created;
 }
 
-export async function personWrites(store: SupportStore, thread: SupportThreadRecord, input: { userId: string | null; body: string; now: Date }): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord }> {
+/**
+ * A person's message. Reopening a CLOSED thread from the app rotates its reply token (MUT-1242: the mail the old token
+ * rode in no longer reaches it); a reply that came by mail, through that token, keeps it.
+ */
+export async function personWrites(
+  store: SupportStore,
+  thread: SupportThreadRecord,
+  input: { userId: string | null; body: string; now: Date; externalId?: string | null; keepReplyToken?: boolean },
+): Promise<{ thread: SupportThreadRecord; message: SupportMessageRecord }> {
   const patch: SupportThreadPatch = { lastMessageAt: input.now, personSeenAt: input.now };
   if (thread.status !== 'open') {
     const settings = await store.support.settings();
     Object.assign(patch, { status: 'open', outcome: null, closedAt: null, replyBy: replyBy(input.now, thread.priority, settings), nudgedAt: null, lateNudgedAt: null } satisfies SupportThreadPatch);
+    if (thread.status === 'closed' && !input.keepReplyToken) patch.replyTokenHash = null;
   }
-  const result = await store.support.appendMessage({ threadId: thread.id, message: { authorKind: 'person', authorUserId: input.userId, kind: 'message', body: input.body, draftUsed: false, createdAt: input.now }, patch });
+  const result = await store.support.appendMessage({ threadId: thread.id, message: { authorKind: 'person', authorUserId: input.userId, kind: 'message', body: input.body, draftUsed: false, externalId: input.externalId ?? null, createdAt: input.now }, patch });
   if (!result) throw new ApiError('NOT_FOUND', 'Not found');
   return result;
 }
@@ -171,6 +185,7 @@ export async function setStatus(
   if (input.status === 'open' && thread.status !== 'open') {
     const settings = await store.support.settings();
     Object.assign(patch, { replyBy: replyBy(input.now, thread.priority, settings), nudgedAt: null, lateNudgedAt: null } satisfies SupportThreadPatch);
+    if (thread.status === 'closed') patch.replyTokenHash = null;
   }
   const updated = await store.support.updateThread(thread.id, patch, input.now);
   if (!updated) throw new ApiError('NOT_FOUND', 'Not found');

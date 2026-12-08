@@ -6028,3 +6028,9 @@ Plan: `.claude/designs/mut-365-site-prices-tests.md`.
 | Guard | `server/src/auth/__tests__/store-guard.test.ts` | the four new repository methods are the operator's |
 | QA | `portal-selfservice.support.ack-mail`, `.nudge` | live dev API, dev outbox, the job route (written; recorded in the release QA run) |
 
+## MUT-1242 — Reply by email (2026-12-08)
+- `support/__tests__/reply-parser.test.ts`: Gmail, Outlook, Apple Mail quote and signature cuts in ar, en and he; wrapped headers; history-only mail; length cap.
+- `support/__tests__/inbound-address.test.ts`: address recognition, token shape and hash.
+- `__tests__/support-inbound.test.ts` (webhook + inline task, memory store): Reply-To token and rotation, token match, sender mismatch (flagged, original untouched), stale token, known and unknown sender at `support@` with acknowledgement, attachment line, duplicate Message-ID, auto-replies and bounces, rate limit, history-only drop, dark (410) and `dev-inbound`.
+- `inbound-mail.test.mjs`: the Worker accepts `support@` and `reply+<32 hex>@`.
+- QA: `portal-selfservice.support.reply-by-email` (spec passes lint; not recorded).

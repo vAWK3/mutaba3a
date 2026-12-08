@@ -30,6 +30,8 @@ function toThread(row: SupportThread): SupportThreadRecord {
     nudgedAt: row.nudgedAt,
     lateNudgedAt: row.lateNudgedAt,
     incidentLink: row.incidentLink,
+    replyTokenHash: row.replyTokenHash,
+    unverifiedSender: row.unverifiedSender,
     closedAt: row.closedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -44,6 +46,7 @@ const toMessage = (row: SupportMessage): SupportMessageRecord => ({
   kind: row.kind,
   body: row.body,
   draftUsed: row.draftUsed,
+  externalId: row.externalId,
   createdAt: row.createdAt,
 });
 
@@ -118,6 +121,13 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
         const thread = await tx.supportThread.update({ where: { id: threadId }, data: patchData(patch, message.createdAt) });
         return { thread: toThread(thread), message: toMessage(created) };
       }),
+
+    byReplyTokenHash: async (hash) => {
+      const row = await db().supportThread.findUnique({ where: { replyTokenHash: hash } });
+      return row ? toThread(row) : null;
+    },
+
+    externalIdSeen: async (externalId) => (await db().supportMessage.count({ where: { externalId } })) > 0,
 
     updateThread: async (id, patch, at) => {
       const { count } = await db().supportThread.updateMany({ where: { id }, data: patchData(patch, at) as Prisma.SupportThreadUncheckedUpdateManyInput });
