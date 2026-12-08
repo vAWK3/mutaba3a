@@ -4,29 +4,22 @@ epic-ops planner, 2026-12-08. Epic MUT-1238. Planning only. Jira is the source o
 
 Inputs: epic Shape and Basel's answers (comment 2026-12-07 23:10: **Model 2**, layout **A · Help page**, list name **أسئلتك · Your questions · השאלות שלך**, Claude Design D1–D3 "Use these"); `.claude/designs/mut-1238/` (plan D1–D17, ux.md copy deck); ADR-470/471 (mac-main), ADR-476 (`feature/mut-1374-support-mail`), ADR-477 (`feature/mut-1242-support-reply-mail`); `server/src/routes/support.ts` + `support-schemas.ts` (MUT-1240, merged 3362ce901); nav-shell plan `plan/nav-shell` d8f2528bd (read only: "You › Help, unchanged; ships regardless"); moments comments on both tickets (2026-12-07); `research.md` in this folder.
 
-**Wireframes:** `wireframes.html` here, published at https://claude.ai/artifact/TFCV7xPQEuUJrJPLggiFad (alternatives 1, 2, 3; ar/en/he; light/dark; states).
+**Wireframes:** `wireframes.html` here, published at https://claude.ai/artifact/TFCV7xPQEuUJrJPLggiFad (alternatives 1, 2, 3; **2 picked**; ar/en/he; light/dark; states).
 
 ## 1. Problem
 
 The API, mail and reply-by-email are built (MUT-1240 merged; MUT-1374 and MUT-1242 on branches), and they're switched off. Nobody can ask yet: the portal's You › Help (MUT-1389) shows only guides, the guide's «Need help?» is a `mailto:`, and the phone's Account › Help shows only guides. A person stuck on a screen still writes an email with no context and can't see whether anyone answered. S1c is part of the launch cut; S2 follows in the iPhone release after it.
 
-## 2. What is fixed and what Basel picks now
+## 2. Decided
 
-Fixed: help belongs to the person (You island / Account), Your questions lives under You › Help, Ask is a drawer (portal) or a sheet (phone), the reply name is the team («دعم MTB3A», ADR-470 §10; the moments comment's «ردّت سارة» is superseded), D1 `help`/`help-ar`, D2 `support-sent(-rtl)`, D3 motion, haptics as in the moments comments.
+Fixed before this plan: help belongs to the person (You island / Account), Your questions lives under You › Help, Ask is a drawer (portal) or a sheet (phone), the reply name is the team («دعم MTB3A», ADR-470 §10; the moments comment's «ردّت سارة» is superseded), D1 `help`/`help-ar`, D2 `support-sent(-rtl)`, D3 motion, haptics as in the moments comments.
 
-Still open, and the pick: **how a person asks from the page they are stuck on, and where the thread opens.**
+**Basel's picks, 2026-12-08** (Epic Inbox mut-1384-1208105342, mut-1241-1208105346):
+- **Q1 = alternative 2, "Ask on the page".** You › Help plus «اطلب المساعدة» on error banners and the guide's «تحتاج مساعدة؟». Ask and the thread are URL-keyed drawers (`?ask`, `?thread=`) over the current page; `/support/{id}` opens Home with the thread; the failed request's id is attached.
+- **Q2 = signed-out phone shows the support mail address in v1.** No in-app signed-out Ask on the phone.
+- **Q3 = the error-banner door only on load errors and record-drawer save failures.**
 
-| | 1 · Help tab | 2 · Ask on the page (recommended) | 3 · Help drawer |
-|---|---|---|---|
-| Door from a stuck page | island → You › Help → Ask (the island's `?back=` names the page) | error banner «اطلب المساعدة», guide «تحتاج مساعدة؟», and You › Help | help icon in every page header → Help drawer |
-| Thread | drawer over You › Help | URL drawer `?thread=` over any page | pushed inside the Help drawer |
-| `/support/{id}` | → `/you/help?thread=` | → profile Home `?thread=` | → Home, Help drawer on the thread |
-| Phone | Account › Help, Ask sheet, thread screen | the same + Ask sheet from error banners and guide sheets | help icon in each main app bar |
-| Size | portal M, phone M | portal M, phone M | portal L, phone L; waits on MUT-1445 |
-
-**Recommendation: 2.** It is A as picked, plus doors where trouble shows. Principle 1 (starts where they are) and Spatial consistency (rises over the page, closes back to it). The failed request's id rides along, which alternative 1 can't do. It needs no new chrome, so it leaves the shell (MUT-1430/1441, other session) and the per-page help pattern (MUT-1445) untouched. 3 duplicates MUT-1445 and changes every header.
-
-Everything below is written for **2**; deltas for 1 and 3 are in §11.
+The other alternatives are in the Appendix for the record.
 
 ## 3. Acceptance criteria
 
@@ -45,7 +38,7 @@ Everything below is written for **2**; deltas for 1 and 3 are in §11.
 11. **Your questions** (`GET /v1/support/threads`, keyset pages of 20, "more" row): row = category label, preview (one line), state words («ردّ دعم MTB3A» when `unread` or the last message is staff; «الرد حتى {when}» while open; «مغلقة»), date (time today, «أمس», then «5 كانون الأول»). Unread rows bold with a dot. Loading: 3 skeleton rows. Load error: banner + Retry.
 12. **Thread drawer** `?thread=<id>` over the current page: title = category, byline «{category} · من {screen}», bubbles (person at reading start, team at the other side, labelled «دعم MTB3A» or the staff name when `staffName` is set), system message `attachment_dropped` worded in i18n (ADR-477 §5), the reply-by line while open, composer at the bottom (`POST …/messages`, Idempotency-Key). Closed: composer → «اسأل من جديد» (opens `?ask` with the same category; 200 ms cross-fade). Opening calls `POST …/seen` once.
 13. **Reply while open:** refetch on window focus and every 60 s while the drawer is open; the new bubble rises 8 px and fades in (250 ms), its fill eases from lavender over 1200 ms; no toast.
-14. **Reply dot:** `YouIsland attention` (prop exists) and a dot on the Help tab when any thread is `unread` (source: server gap G2). Appears 200 ms settle, once; clears with a 150 ms fade on `seen`. No count, no tab-title or favicon change.
+14. **Reply dot:** `YouIsland attention` (prop exists) and a dot on the Help tab when any thread is `unread` (source: `supportUnread` on /v1/me, MUT-1464). Appears 200 ms settle, once; clears with a 150 ms fade on `seen`. No count, no tab-title or favicon change.
 15. **Route `/support/$threadId`** (ADR-476 §9): signed in → the last open profile's Home with `?thread=<id>` (no profile → `/you/help?thread=`); unknown or someone else's id → Your questions with nothing open; signed out → sign-in, then back here.
 16. **Signed out** (local mode and `/sign-in`): «اطلب المساعدة» on the sign-in page and on local-mode You › Help opens the same drawer with «بريدك الإلكتروني» (required, inline validation), the Turnstile widget (action `support`), and a context line of language and version only; posts to `POST /v1/support/public` **over the network** (never the local Hono app, ADR-470 §8). Received adds «بالبريد إلى {email}» and has no «أسئلتك» button. No Your questions.
 17. **ar (default, RTL), en, he**; light and dark; 24-hour; Levantine months; chevrons and back mirror in RTL, `help` vs `help-ar` by language.
@@ -76,9 +69,9 @@ Paths: `src/hosted/support/**`, `src/hosted/pages/you/YouHelp.tsx`, `src/hosted/
 7. **Received:** D2 + D3 once (≤ 600 ms), `HapticFeedback.lightImpact()` on its first frame, once. No haptic on Send tap, category tap, Remove/Undo, errors, rate limit, or a queued send. `MediaQuery.disableAnimations`: 150 ms cross-fade, D2 still, haptic stays.
 8. **Your questions** list as the portal (AC 11), with the cached last page shown offline under an «غير متصل» line (`offline` icon).
 9. **Thread screen** `/capture/account/help/:threadId` (pushed): bubbles, composer, closed → «اسأل من جديد», `seen` on open, queued replies show «بانتظار الإرسال». iPad: list + detail split in Account's split (`account_split.dart`).
-10. **Push:** `kind == 'support_reply'` with `threadId` opens the thread (`app.dart` tap handler, beside `accountant_message`). Title/body come from the server (category label, never the text). No in-app banner in the foreground; the dot carries it. Needs server gap G1.
-11. **Reply dot** on the Capture avatar and on the Account › Help row: 200 ms settle in, 150 ms fade out on `seen`, no pulse, no haptic. Source G2, refreshed on app resume and on a `support_reply` push.
-12. **Signed out:** not in v1; the sign-in screen keeps today's mail address (open question Q2).
+10. **Push:** `kind == 'support_reply'` with `threadId` opens the thread (`app.dart` tap handler, beside `accountant_message`). Title/body come from the server (category label, never the text). No in-app banner in the foreground; the dot carries it. Needs MUT-1463.
+11. **Reply dot** on the Capture avatar and on the Account › Help row: 200 ms settle in, 150 ms fade out on `seen`, no pulse, no haptic. Source `supportUnread` (MUT-1464), refreshed on app resume and on a `support_reply` push.
+12. **Signed out:** no in-app Ask in v1 (Basel, Q2). The sign-in screen shows the support mail address as selectable text with a copy action; no Ask button.
 13. ar (default RTL), en, he ARB keys; 375 pt phone (QA iPhone Small) and iPad (QA iPad portrait and landscape); light and dark.
 14. Telemetry through `telemetry_gate.dart` / analytics transport: same three events and props as the portal.
 15. Icons only from `assets/icons/source` (`help`, `help-ar`, `chevron`, `back`, `close`, `error`, `offline`).
@@ -111,10 +104,10 @@ QA (`qa/features/ios/support.yaml`, Flutter integration specs under the repo's r
 
 Uses: `POST/GET /v1/support/threads`, `GET /v1/support/threads/{id}`, `POST …/{id}/messages`, `POST …/{id}/seen`, `POST /v1/support/public`, `/v1/me` features `support`.
 
-- **G1 `support_reply` push is not sent.** `PushKind 'support_reply'` and its copy exist on `feature/mut-1374-support-mail`, but nothing calls it (ports.ts: "S2 sends it"). The operator reply path must call `PushService.notifyUser({kind:'support_reply', vars:{category}, data:{threadId}})` for account requesters, skipping notes. Server, S, sonnet. Blocks MUT-1241 AC 10. After MUT-1374 merges.
-- **G2 unread signal for the dot.** Today the only source is `unread` per thread in the list. Add `supportUnread: boolean` to `/v1/me` (one indexed `exists` over the person's threads, 404-safe when the desk is off). Server, S, sonnet. Without it the clients fetch the first list page on app start, focus and resume, which works but costs a call per focus. Recommended before S1c ships; S1c may start with the list fallback.
+- **G1 → MUT-1463: `support_reply` push is not sent.** `PushKind 'support_reply'` and its copy exist on `feature/mut-1374-support-mail`, but nothing calls it (ports.ts: "S2 sends it"). The operator reply path must call `PushService.notifyUser({kind:'support_reply', vars:{category}, data:{threadId}})` for account requesters, skipping notes. Server, S, sonnet. Blocks MUT-1241 AC 10. After MUT-1374 merges.
+- **G2 → MUT-1464: unread signal for the dot.** Today the only source is `unread` per thread in the list. Add `supportUnread: boolean` to `/v1/me` (one indexed `exists` over the person's threads, 404-safe when the desk is off). Server, S, sonnet. Without it the clients fetch the first list page on app start, focus and resume, which works but costs a call per focus. Must land before S1c ships; S1c may start with the list fallback while it builds.
 - **G3 console route** `/operator/support/{id}` belongs to MUT-1385 (S1d), not here.
-- **G4 phone signed-out ask** (Turnstile on mobile) is out of v1 (Q2).
+- Phone signed-out ask stays out of v1 (Basel, Q2): no ticket.
 
 No OpenAPI change in S1c or S2 themselves.
 
@@ -128,24 +121,35 @@ Client events only through the gates (ADR-236; `portalAnalytics.ts` web, `teleme
 
 ## 9. Build order and sizes
 
-1. G2 server (S, sonnet), optional but recommended first.
-2. **MUT-1384** portal (M, sonnet). Depends on MUT-1240 (merged). Must land before `support_desk` goes on (ADR-476 §9).
-3. G1 server (S, sonnet), after MUT-1374 merges.
-4. **MUT-1241** phone (M, sonnet), after G1; ships in the iPhone release after the web and server release.
+| # | Ticket | Repo | Size | Build | Depends on |
+|---|---|---|---|---|---|
+| 1 | MUT-1464 `supportUnread` on /v1/me | mini-crm server | S | sonnet | MUT-1240 (merged) |
+| 2 | **MUT-1384** portal Ask, Your questions, thread, `/support/{id}` | mini-crm `src/hosted` | M | sonnet | MUT-1240; MUT-1464 before it ships |
+| 3 | MUT-1463 send `support_reply` push | mini-crm server | S | sonnet | MUT-1374 merged |
+| 4 | **MUT-1241** phone Help, Ask sheet, thread, push | mutaba3a-flutter | M | sonnet | MUT-1463, MUT-1464 |
 
-Neither touches MUT-1430/1441 files beyond reading `YouIsland`'s `attention` prop (exists) and the Capture avatar; if the shell work moves the avatar, the dot moves with it.
+1 and 2 can run in parallel (2 starts on the list fallback). MUT-1384 must be merged before `support_desk` is switched on (ADR-476 §9, its mail links). MUT-1241 ships in the iPhone release after the web and server release.
+
+Neither UI ticket touches MUT-1430/1441 files beyond reading `YouIsland`'s `attention` prop (exists) and the Capture avatar; if the shell work moves the avatar, the dot moves with it.
 
 ## 10. Icons and Claude Design
 
 Every icon is from the shared set (`assets/icons/source` in both repos): help, help-ar, chevron, back, close, error, offline, expand. D2/D3 are done (picked 2026-12-07). **No Claude Design request** is needed for alternatives 1 or 2. Alternative 3 would use `help`/`help-ar` in headers (same icon), also no request.
 
-## 11. Deltas if Basel picks 1 or 3
+## 11. Answered questions
 
-- **1:** drop AC 10(c) (error-banner door) and the `?ask` key on non-You pages; the thread drawer opens only on `/you/help?thread=`; `/support/{id}` redirects there. Portal and phone stay M.
-- **3:** a header help icon on every page (`PageHeader` and each Flutter main app bar), one Help drawer/sheet with guides for the page, Ask, Your questions, thread pushed inside. Waits for MUT-1445's help pattern; L on both; most portal QA flows re-record.
+Q1 alternative 2, Q2 mail address on the phone's sign-in screen, Q3 load errors and record-drawer save failures only (§2). Nothing open.
 
-## 12. Open questions for Basel
+## Appendix: alternatives not picked
 
-- **Q1 (pick):** 1, 2 or 3. Recommended 2.
-- **Q2:** phone signed-out ask: v1 keeps the mail address on the sign-in screen (recommended), or build Turnstile in a web view (+M).
-- **Q3:** error-banner door scope in 2: load errors + save failures in record drawers (recommended), or every error banner.
+| | 1 · Help tab | 2 · Ask on the page (recommended) | 3 · Help drawer |
+|---|---|---|---|
+| Door from a stuck page | island → You › Help → Ask (the island's `?back=` names the page) | error banner «اطلب المساعدة», guide «تحتاج مساعدة؟», and You › Help | help icon in every page header → Help drawer |
+| Thread | drawer over You › Help | URL drawer `?thread=` over any page | pushed inside the Help drawer |
+| `/support/{id}` | → `/you/help?thread=` | → profile Home `?thread=` | → Home, Help drawer on the thread |
+| Phone | Account › Help, Ask sheet, thread screen | the same + Ask sheet from error banners and guide sheets | help icon in each main app bar |
+| Size | portal M, phone M | portal M, phone M | portal L, phone L; waits on MUT-1445 |
+
+
+- **1 · Help tab:** the only door is You › Help; the screen comes from the island's `?back=`; the thread opens on `/you/help?thread=`. Cheaper by AC 10(c), but cannot attach the failed request.
+- **3 · Help drawer:** a help icon in every page header and main app bar opening one Help drawer/sheet (guides for the page, Ask, Your questions, thread inside). L on both; waits for MUT-1445's help pattern; most portal QA flows re-record.
