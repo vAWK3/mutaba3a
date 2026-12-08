@@ -151,6 +151,30 @@ export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
 export type ExpensesPageSearch = ExpenseFilters & ExpenseDrawerSearch;
 export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseExpenses(raw), ...parseExpenseDrawer(raw) });
 
+/**
+ * MUT-1418: Expenses, one page at `/expenses` with `?view=review|bills|receipts|needs`. No key opens To review while
+ * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
+ * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
+ */
+export const EXPENSE_VIEWS = ['review', 'bills', 'receipts', 'needs'] as const;
+export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
+export const EXPENSE_LAYOUTS = ['grid'] as const;
+
+export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid' } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
+export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
+  const view = oneOf(raw.view, EXPENSE_VIEWS);
+  const layout = oneOf(raw.layout, EXPENSE_LAYOUTS);
+  const own =
+    view === 'bills'
+      ? parseBillsPage(raw)
+      : view === 'review' || layout === 'grid'
+        ? parseReceiptsPage(raw)
+        : view === 'needs'
+          ? {}
+          : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw) };
+  return compact({ view, layout: view === 'receipts' || view === undefined ? layout : undefined, ...own }) as ExpensesViewSearch;
+}
+
 export interface ConversionFilters {
   currency?: Currency;
   from?: string;

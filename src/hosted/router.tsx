@@ -21,7 +21,7 @@ import { useLocalStop } from './session/localStop';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard } from './components/QueryView';
 import { reportBoundaryError } from './observability/errorReporting';
-import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseBillsPage, parseReceiptReview, parseReceiptsPage, parseReports, pickShellOverlay } from './data/filters';
+import { legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -32,16 +32,13 @@ import { glanceShellProfile } from './data/verdict';
 import { ClientsPage } from './pages/views/ClientsPage';
 import { ClientDetailPage } from './pages/views/ClientDetailPage';
 import { DocumentsPage } from './pages/views/DocumentsList';
-import { ExpensesPage } from './pages/views/ExpensesList';
+import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
-import { ReceiptsGallery } from './pages/views/ReceiptsGallery';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
-import { NeedsReceiptPage } from './pages/statements/NeedsReceiptPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
-import { BillsPage } from './pages/views/BillsList';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { YouPage } from './pages/you/YouPage';
@@ -379,15 +376,28 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   /** MUT-660: documents due, now Income's To issue view (MUT-1413). */
   const toIssueRoute = incomeViewRedirect('/documents/to-issue', 'to-issue');
 
+  /**
+   * MUT-1418: Expenses, one page. To review · Bills · Receipts · Needs receipt are its views, `?view=`; the old Receipts,
+   * Bills and Needs receipt addresses below redirect to them with their search kept (ADR-192 E1).
+   */
   const expensesRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/expenses',
-    validateSearch: parseExpensesPage,
+    validateSearch: parseExpensesViewPage,
     component: function Expenses() {
-      return <ExpensesPage filters={omitShellOverlay(expensesRoute.useSearch())} setFilters={useReplaceSearch()} />;
+      return <ExpensesPage search={omitShellOverlay(expensesRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
+  const expenseViewRedirect = (path: string, view: ExpenseView) =>
+    createRoute({
+      getParentRoute: () => profileRoute,
+      path,
+      beforeLoad: ({ location, params }) => {
+        const raw = location.search as Raw;
+        throw redirect({ to: '/p/$profileId/expenses', params, search: { ...pickShellOverlay(raw), ...parseExpensesViewPage({ ...raw, view }) } as never, replace: true });
+      },
+    });
 
   /** Expenses › Groups (MUT-268, 1A): a tab inside Expenses, so the pill's Spent stays lit. */
   const groupsRoute = createRoute({
@@ -412,16 +422,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** Expenses › Receipts (MUT-260 D1): the library's gallery, a tab inside Expenses like Groups. */
-  const receiptsRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/expenses/receipts',
-    validateSearch: parseReceiptsPage,
-    component: function Receipts() {
-      return <ReceiptsGallery search={omitShellOverlay(receiptsRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
+  /** Expenses › Receipts (MUT-260 D1): now Expenses' To review view (MUT-1418). */
+  const receiptsRoute = expenseViewRedirect('/expenses/receipts', 'review');
 
   /** MUT-1062 (epic MUT-1055): Spent › Books check, a tab after Receipts. The page sends the person to Receipts when the check isn't theirs. */
   const booksCheckRoute = createRoute({
@@ -453,16 +455,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  /** Spent › Bills (MUT-309, ADR-360): a tab inside Expenses like Groups and Receipts, so the pill's Spent stays lit. */
-  const billsRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/expenses/bills',
-    validateSearch: parseBillsPage,
-    component: function Bills() {
-      return <BillsPage search={omitShellOverlay(billsRoute.useSearch())} setSearch={useReplaceSearch()} />;
-    },
-  });
+  /** Spent › Bills (MUT-309, ADR-360): now Expenses' Bills view (MUT-1418). */
+  const billsRoute = expenseViewRedirect('/expenses/bills', 'bills');
 
   /** Spent › Statements and its statement page, and Spent › Needs receipt (MUT-793, MUT-794, epic MUT-790). */
   const statementsRoute = createRoute({
@@ -486,15 +480,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
-  const needsReceiptRoute = createRoute({
-    getParentRoute: () => profileRoute,
-    ...PAGE_CRASH,
-    path: '/expenses/needs-receipt',
-    validateSearch: (raw: Raw) => pickShellOverlay(raw),
-    component: function NeedsReceipt() {
-      return <NeedsReceiptPage />;
-    },
-  });
+  const needsReceiptRoute = expenseViewRedirect('/expenses/needs-receipt', 'needs');
 
   const conversionsRoute = createRoute({
     getParentRoute: () => profileRoute,

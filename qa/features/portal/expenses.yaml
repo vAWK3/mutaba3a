@@ -417,3 +417,26 @@ features:
       - On a profile the person doesn't own the expense drawer has Delete and no Move, and the ?moveExpense link opens no drawer and sends no preview
       - With one profile the expense drawer has Delete and no Move
 
+  - id: views
+    title: Expenses is one page; To review, Bills, Receipts and Needs receipt are its views, Receipts has a List and a Grid layout, and the old Receipts, Bills and Needs receipt addresses land on their view (MUT-1418)
+    tier: secondary
+    tickets: [MUT-1418]
+    paths:
+      - src/hosted/pages/expenses/ExpensesPage.tsx
+      - src/hosted/pages/expenses/ExpensesNav.tsx
+      - src/hosted/pages/expenses/expensesViews.ts
+      - src/hosted/pages/views/ExpensesList.tsx
+      - src/hosted/pages/views/ReceiptsGallery.tsx
+      - src/hosted/pages/views/BillsList.tsx
+      - src/hosted/pages/statements/NeedsReceiptPage.tsx
+      - src/hosted/analytics/expenseViewOpened.ts
+      - src/hosted/data/filters.ts
+    steps:
+      - Open Expenses on a firm profile with two receipts to review, a bill and an expense
+      - Choose Receipts, then Grid, then List, then Bills
+      - Open the old Receipts and Bills addresses
+    expect:
+      - Expenses opens on To review with its count; the chips are To review, Bills, Receipts in that order, one page at /expenses
+      - Receipts lists the expense; Grid shows the receipts gallery with the same receipts, and ?layout=grid in the URL
+      - Bills lists the bill, with Add bill in the header
+      - The old addresses land on /expenses with their view and search kept

@@ -20,7 +20,7 @@ test('An owner adds a bill by hand; it is listed unpaid and We owe counts it', {
 
   await step('Open Spent › Bills on a firm profile with no bills', async () => {
     await api.open(page, BILLS);
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Bills' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Bills' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('No bills yet')).toBeVisible();
   });
 
@@ -155,7 +155,7 @@ test('An expense posted by a bill payment opens read-only and links to its bill'
   await step('Open its bill', async () => {
     await page.getByRole('link', { name: 'Open bill' }).click();
     await expect(drawerOf(page, 'Al-Quds Office Supplies')).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/expenses/bills\\?bill=${bill.id}`));
+    await expect(page).toHaveURL(new RegExp(`/expenses\\?view=bills&bill=${bill.id}`));
   });
 });
 
@@ -226,8 +226,8 @@ test('A profile that is not a firm shows nothing of bills', { tag: '@portal.bill
 
   await step('Open Spent, Owed and home on a business profile that is not a firm', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Bills' })).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Expenses views' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Bills' })).toHaveCount(0);
     await page.goto(`/p/${OFFICE_A}/owed`);
     await expect(page.getByText('We owe')).toHaveCount(0);
     await page.goto(`/p/${OFFICE_A}`);

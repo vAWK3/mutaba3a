@@ -101,7 +101,7 @@ test('With statements off on the server, Spent has no Statements tab', { tag: '@
   const api = new StatementsApi({ off: true });
   await step('Open Spent', async () => {
     await api.open(page, SPENT);
-    await expect(page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: 'Expenses' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Statements' })).toHaveCount(0);
   });
 });

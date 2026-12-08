@@ -701,6 +701,18 @@
           "gone": "This expense isn't here any more. It may have been moved or deleted.",
           "failed": "The expense couldn't be moved. Check your connection and try again."
         }
+      },
+      "views": {
+        "label": "Expenses views",
+        "review": "To review",
+        "bills": "Bills",
+        "receipts": "Receipts",
+        "needs": "Needs receipt"
+      },
+      "layout": {
+        "label": "Layout",
+        "list": "List",
+        "grid": "Grid"
       }
     },
     "conversions": {
