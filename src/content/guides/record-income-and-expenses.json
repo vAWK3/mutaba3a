@@ -1,30 +1,63 @@
 {
   "id": "record-income-and-expenses",
-  "surfaces": ["portal", "phone", "web"],
-  "title": { "ar": "تسجيل الدخل والمصروفات", "en": "Record income and expenses" },
-  "lead": { "ar": "سجّل ما دخل وما خرج. لكل قيد مبلغ وعملة وتاريخ.", "en": "Log money that came in and money that went out. Each entry has an amount, a currency and a date." },
+  "surfaces": [
+    "portal",
+    "phone",
+    "web"
+  ],
+  "title": {
+    "ar": "تسجيل الدخل والمصروفات",
+    "en": "Record income and expenses",
+    "he": "רישום הכנסות והוצאות"
+  },
+  "lead": {
+    "ar": "سجّل ما دخل وما خرج. لكل قيد مبلغ وعملة وتاريخ.",
+    "en": "Log money that came in and money that went out. Each entry has an amount, a currency and a date.",
+    "he": "רשמו מה נכנס ומה יצא. לכל רשומה יש סכום, מטבע ותאריך."
+  },
   "hero": "guide-record-hero",
   "steps": [
     {
-      "text": { "ar": "افتح شاشة التسجيل واختر «مصروف» أو «دخل».", "en": "Open Capture and choose Expense or Income." },
+      "text": {
+        "ar": "افتح شاشة التسجيل واختر «مصروف» أو «دخل».",
+        "en": "Open Capture and choose Expense or Income.",
+        "he": "פתחו את מסך הרישום ובחרו «הוצאה» או «הכנסה»."
+      },
       "scene": "guide-record-1"
     },
     {
-      "text": { "ar": "اكتب المبلغ على لوحة الأرقام. اسحب لتغيير العملة.", "en": "Type the amount on the keypad. Swipe to change the currency." },
+      "text": {
+        "ar": "اكتب المبلغ على لوحة الأرقام. اسحب لتغيير العملة.",
+        "en": "Type the amount on the keypad. Swipe to change the currency.",
+        "he": "הקלידו את הסכום על לוח המספרים. החליקו כדי לשנות את המטבע."
+      },
       "scene": "guide-record-2"
     },
     {
-      "text": { "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.", "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client." },
+      "text": {
+        "ar": "اختر فئة للمصروف، أو «مستلم» أو «مستحق» للدخل. المستحق يحتاج إلى زبون.",
+        "en": "Pick a category for an expense, or Received or Owed for income. Owed needs a client.",
+        "he": "בחרו קטגוריה להוצאה, או «התקבל» או «חובות פתוחים» להכנסה. חוב פתוח דורש לקוח."
+      },
       "scene": "guide-record-3"
     },
     {
-      "text": { "ar": "اضغط «حفظ».", "en": "Press Save." },
+      "text": {
+        "ar": "اضغط «حفظ».",
+        "en": "Press Save.",
+        "he": "לחצו «שמירה»."
+      },
       "scene": "guide-record-4"
     }
   ],
-  "note": { "ar": "لإضافة تاريخ أو ملاحظة أو إيصال استخدم «تودّ إضافة شيء؟» بعد الحفظ.", "en": "To add a date, note or receipt, use Anything to add? after saving." },
+  "note": {
+    "ar": "لإضافة تاريخ أو ملاحظة أو إيصال استخدم «تودّ إضافة شيء؟» بعد الحفظ.",
+    "en": "To add a date, note or receipt, use Anything to add? after saving.",
+    "he": "כדי להוסיף תאריך, הערה או קבלה, השתמשו ב«להוסיף משהו?» אחרי השמירה."
+  },
   "ifStuck": {
     "ar": "على الويب: «المصروف» ثم «تسجيل مصروف»، أو «المستلَم» ثم «+ إضافة دخل». الدخل المستلم يأخذ تاريخ اليوم أو ما قبله. وإن أخطأت فاضغط «تراجع» خلال ثوانٍ لإلغاء الحفظ.",
-    "en": "On the web: Spent, then Record expense, or Received, then + Add income. Received income takes today's date or an earlier one. Press Undo within a few seconds to take back a save."
+    "en": "On the web: Spent, then Record expense, or Received, then + Add income. Received income takes today's date or an earlier one. Press Undo within a few seconds to take back a save.",
+    "he": "באתר: «הוצאות» ואז «רישום הוצאה», או «התקבל» ואז «הוספת הכנסה». הכנסה שהתקבלה מקבלת את תאריך היום או תאריך מוקדם יותר. אם טעיתם, לחצו «ביטול פעולה» תוך שניות כדי לבטל את השמירה."
   }
 }

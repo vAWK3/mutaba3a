@@ -71,6 +71,8 @@ test('Ask from You › Help, pick Money looks wrong, send, and see the reply-by 
 
 test('A list that fails to load offers Ask for help, and the question carries that request’s id', { tag: '@portal.support.ask-from-error' }, async ({ page, step }) => {
   const api = desk();
+  // The list loads twice before it gives up (one retry), so it fails twice.
+  api.once('GET', /^\/v1\/payments$/, { status: 500, body: { error: { code: 'INTERNAL', message: 'boom', requestId: 'req-qa-1' } } });
   api.once('GET', /^\/v1\/payments$/, { status: 500, body: { error: { code: 'INTERNAL', message: 'boom', requestId: 'req-qa-1' } } });
 
   await step('Open Received while its list fails to load', async () => {
@@ -81,7 +83,7 @@ test('A list that fails to load offers Ask for help, and the question carries th
   await step('Press Ask for help on the error', async () => {
     await page.getByRole('button', { name: 'اطلب المساعدة' }).click();
     await expect(askDialog(page)).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe(`/p/${OFFICE_A}/payments`);
+    expect(new URL(page.url()).pathname).toBe(`/p/${OFFICE_A}/owed`);
   });
 
   await step('Choose Money looks wrong and open the attached line', async () => {
@@ -96,7 +98,7 @@ test('A list that fails to load offers Ask for help, and the question carries th
     await expect(askDialog(page).getByRole('heading', { name: 'وصلتنا رسالتك' })).toBeVisible();
     const sent = api.last('POST', '/v1/support/threads')!.body as { context: { route: string; lastRequestIds: string[] } };
     expect(sent.context.lastRequestIds).toContain('req-qa-1');
-    expect(sent.context.route).toBe('/p/$profileId/payments');
+    expect(sent.context.route).toBe('/p/$profileId/owed');
   });
 });
 
@@ -165,14 +167,14 @@ test('A team reply shows a dot on the You island and the Help tab; opening the t
     await expect(page.locator('.hp-section-tab-dot')).toBeVisible();
     const row = page.getByRole('region', { name: 'أسئلتك' }).getByRole('button', { name: /مبالغ لا تبدو صحيحة/ });
     await expect(row).toHaveClass(/hp-support-row--unread/);
-    await expect(row).toContainText('ردّ دعم MTB3A');
+    await expect(row).toContainText('ردّ دعم متابعة');
   });
 
   await step('Open the question', async () => {
     await page.getByRole('region', { name: 'أسئلتك' }).getByRole('button', { name: /مبالغ لا تبدو صحيحة/ }).click();
     const thread = page.getByRole('dialog', { name: 'مبالغ لا تبدو صحيحة' });
     await expect(thread.getByText('شفنا المجموع، صار مصحح')).toBeVisible();
-    await expect(thread.getByText('دعم MTB3A')).toBeVisible();
+    await expect(thread.getByText('دعم متابعة')).toBeVisible();
     await attachScreenshot(page, 'ar-portal-support-thread');
     await expect(island.locator('.hp-island-dot')).toHaveCount(0);
   });
