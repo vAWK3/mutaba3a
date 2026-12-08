@@ -129,8 +129,8 @@ test('Deep links never show the welcome', { tag: '@portal.welcome.deep-link-skip
   });
 
   await step("Open a profile's page: sign-in, keeping where it was headed", async () => {
-    await page.goto(`/p/${OFFICE_A}/receivables`);
-    await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(`/p/${OFFICE_A}/receivables`)}$`));
+    await page.goto(`/p/${OFFICE_A}/owed`);
+    await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(`/p/${OFFICE_A}/owed`)}$`));
     await expect(welcomeHeading(page, WELCOME_EN)).toHaveCount(0);
   });
 });

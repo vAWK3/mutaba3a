@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.339.0-mut1511
+  version: 1.343.0-mut1408
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4626,7 +4626,13 @@ components:
                 - scan
                 - bankTexts
                 - portal
-              description: "Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only)."
+                - widgets
+                - malafat
+                - coOwners
+                - taxAuthority
+                - claude
+                - invoicing
+              description: "Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only). This route returns only scan, bankTexts and portal; the other ids come through GET /v1/me/moments/next (MUT-1209, since 1.341.0-mut1209)."
             key:
               type: string
               description: "The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop."
@@ -9162,14 +9168,47 @@ components:
           nullable: true
           items:
             $ref: "#/components/schemas/NeedsInvoiceItem"
-          description: "Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages."
+          description: "Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only; the real total is in `counts`). Null where invoicing is on (its To issue lists them) and on later pages."
         nextCursor:
           type: string
           nullable: true
+        counts:
+          type: object
+          properties:
+            receipts:
+              type: integer
+              description: Every paid expense still needing a receipt, all pages.
+            invoices:
+              type: integer
+              description: Every statement income with no invoice, all pages; 0 where invoicing is on.
+            byCurrency:
+              type: array
+              items:
+                type: object
+                properties:
+                  currency:
+                    type: string
+                    enum:
+                      - ILS
+                      - USD
+                      - EUR
+                      - JOD
+                  count:
+                    type: integer
+                required:
+                  - currency
+                  - count
+              description: Receipts and invoices together, per currency, the most first. Identical on every page.
+          required:
+            - receipts
+            - invoices
+            - byCurrency
+          description: The real totals (MUT-1402), not the size of this page. Read the first page for the count. Since 1.342.0-mut1402.
       required:
         - groups
         - needsInvoice
         - nextCursor
+        - counts
     NeedsInvoiceItem:
       type: object
       properties:
@@ -9300,6 +9339,8 @@ components:
           type: integer
         R7:
           type: integer
+        R9:
+          type: integer
       required:
         - R1
         - R2
@@ -9308,6 +9349,7 @@ components:
         - R5
         - R6
         - R7
+        - R9
     BooksCheckLatest:
       type: object
       properties:
@@ -9426,7 +9468,8 @@ components:
         - R5
         - R6
         - R7
-      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality
+        - R9
+      description: R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
     BooksCheckAction:
       type: string
       enum:
@@ -9438,6 +9481,7 @@ components:
         - DELETE_EXTRA
         - SET_FIELD
         - OPEN_EXPENSE
+        - OPEN_BUSINESS_DETAILS
     BooksCheckCandidate:
       type: object
       properties:
@@ -24701,7 +24745,13 @@ components:
               - scan
               - bankTexts
               - portal
-          maxItems: 3
+              - widgets
+              - malafat
+              - coOwners
+              - taxAuthority
+              - claude
+              - invoicing
+          maxItems: 9
           description: "Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent."
       required:
         - subject
@@ -33315,6 +33365,15 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{8,9}$
+            description: "MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408."
+          required: false
+          description: "MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408."
+          name: idNumber
+          in: query
       responses:
         "200":
           description: The client books
@@ -33323,7 +33382,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/AccountantClientList"
         "404":
-          description: Accountant access is off on this server
+          description: Accountant access is off on this server, or `idNumber` is asked while CLIENT_IDENTITY is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: more than 30 ID lookups a minute"
           content:
             application/json:
               schema:

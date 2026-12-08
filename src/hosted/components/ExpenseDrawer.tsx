@@ -76,6 +76,8 @@ export interface ExpenseDrawerProps {
   onCreated?: (expenseId: string) => void;
   /** MUT-302: the profile is a firm (`profile.firm`), so the form shows the VAT row and saves its VAT. */
   firm?: boolean;
+  /** MUT-1419: the person already chose Type it on the empty page's ways, so the drawer opens on its form, not on the ways again. */
+  startTyping?: boolean;
   /** MUT-319: the profile's `defaultCurrency`; a new expense opens in it when the drawer offers it, else USD. */
   defaultCurrency?: Currency;
   /**
@@ -94,7 +96,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -319,7 +321,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const isLoading = categoriesLoading || (mode === 'edit' && expenseLoading);
   // MUT-1419: a new expense starts on the ways to log when something beside typing applies (the phone's QR on a wide screen, the person's receipts address).
   const ways = useWaysToLog();
-  const [typing, setTyping] = useState(false);
+  const [typing, setTyping] = useState(startTyping);
   const { scan, email } = waysBeyondTyping(ways);
   const showWays = mode === 'create' && !typing && !readOnly && !submitter && (scan || email) && queued.length === 0 && !isDirty;
 

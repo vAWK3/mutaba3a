@@ -117,6 +117,7 @@ export function promptRoutes(options: { store: LedgerStore; taxEnvironment?: str
         surface: query.surface,
         ...gate,
         cardSteps,
+        steps,
         facts: { ...counts, periodReviewedOnPhone },
         ...(ladder ? { ladder } : {}),
       });

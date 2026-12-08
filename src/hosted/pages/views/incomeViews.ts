@@ -4,7 +4,7 @@ import { issuesElsewhere, useInvoicingWorthAsking, useIssuingSetup } from '../..
 import { useProfile } from '../../session/me';
 
 /**
- * MUT-1413 (ADR-474): Income is one page and its views are `?view=`: Owed · Invoices · N (where the profile has the invoice
+ * MUT-1413 (ADR-486): Income is one page and its views are `?view=`: Owed · Invoices · N (where the profile has the invoice
  * inbox, MUT-509, its own page) · Received · To issue · Documents (where issuing is on; To issue goes while the profile
  * issues its invoices elsewhere, MUT-1296). Invoices comes first while the profile issues elsewhere (MUT-1296). Pure, so
  * the order is a unit test.

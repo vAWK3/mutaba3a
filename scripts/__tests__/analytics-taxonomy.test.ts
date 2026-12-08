@@ -138,6 +138,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.55.0': '695dc6297fec60d044192e0cb0c6a93eefe3bdf4199374ac2dabad7f61ad3bd1',
   // MUT-1475/1477 (epic MUT-1402): expense_paid_answered.source gains quick, payment_account_picked.place gains keypad (phone).
   '2.56.0': '2164775db53ead6120c561babb546477c24cd0eb6c16d9191e1f2e3b90489694',
+  // MUT-1409 (epic MUT-1400): tax_identity_answered (business_type, at) and tax_identity_later (at), portal; the ask.business_type moment id.
+  '2.57.0': 'b8073fc1ba6bdfaf38d8524c55f07c2d9ba3c22a05a50be4227ec0de31a274ac',
+  // MUT-1220/1209 (epic MUT-1222): voice_onboarding_opened, voice_preview_played, voice_add_to_siri_tapped, voice_card_dismissed (phone); moment gains tip_voice and the six catalog tips, prompt_shown/prompt_answered tip gains them too. On top of 2.57.0 (MUT-1409), so the moment enum also keeps ask_business_type.
+  '2.58.0': '4d0ff7ec0ed5e78c72645545d2dd254d81fe4614becd656b822376827dc1b635',
+  // MUT-1408 (epic MUT-1400): client_search_used (matched_field, place), portal; on top of 2.58.0 (MUT-1209/1220 and MUT-1409's 2.57.0).
+  '2.59.0': '2d3913eb6121f9e84446511b220d67a40329098fdc9b92ac8836306a16e15e9f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -331,6 +337,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_term_days_changed: ['portal', 'ios', 'android'],
       payment_account_added: ['portal', 'ios', 'android'],
       payment_account_picked: ['portal', 'ios', 'android'],
+      client_search_used: ['portal'],
+      tax_identity_answered: ['portal'],
+      tax_identity_later: ['portal'],
       bill_receipt_asked: ['portal', 'ios', 'android'],
       bill_receipt_added: ['portal', 'ios', 'android'],
       bill_receipt_later: ['portal', 'ios', 'android'],
@@ -458,6 +467,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1297: the invoice copies address copied (place) and switched (on).
       invoice_copies_address_copied: ['portal', 'ios', 'android'],
       invoice_copies_switched: ['portal', 'ios', 'android'],
+      // MUT-1220 (contract 2.58.0): the phone's voice card and Talk to MTB3A screen.
+      voice_onboarding_opened: ['ios', 'android'],
+      voice_preview_played: ['ios', 'android'],
+      voice_add_to_siri_tapped: ['ios', 'android'],
+      voice_card_dismissed: ['ios', 'android'],
       // MUT-995 (contract 2.26.0): payroll.
       payroll_employee_added: ['portal', 'ios', 'android'],
       payroll_employee_ended: ['portal', 'ios', 'android'],

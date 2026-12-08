@@ -132,6 +132,8 @@ export class ReceiptEmailApi {
 
   private answer(method: string, path: string, body: Record<string, unknown> | null) {
     const key = `${method} ${path}`;
+    // MUT-1432: the empty page's guide row reads the person's prompts; none stopped here, so an empty page asks for it.
+    if (key === 'GET /v1/me/prompts') return json({ prompts: {} });
     // The public verify answers whether or not the feature is on for the person.
     if (key === 'POST /v1/receipt-email/verify') {
       const verify = this.options.verify ?? 'confirmed';

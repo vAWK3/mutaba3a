@@ -483,3 +483,45 @@ test('The accountant changes a running trial’s length from the client’s draw
   });
 });
 
+
+/** MUT-1408 (epic MUT-1400): the desk's search over the identifiers the list carries, and the full-ID lookup. */
+const identity = (over: Partial<NonNullable<StubClient['identity']>> = {}) => ({ legalName: null, tradeName: null, businessType: 'COMPANY', companyNumber: null, idLast4: null, withholdingFileNumber: null, ...over });
+const AMAL: StubClient = { profileId: 'a1111111-1111-4111-8111-111111111111', name: 'أمل للتصميم', ownerName: 'أحمد حداد', status: 'active', entriesThisMonth: 3, lastActivityAt: null, clientNumber: 204, identity: identity({ companyNumber: '515234567' }) };
+const SAFA_GARAGE: StubClient = { profileId: 'b2222222-2222-4222-8222-222222222222', name: 'Safa Garage', ownerName: 'Samer Safa', status: 'active', entriesThisMonth: 1, lastActivityAt: null, clientNumber: 105, identity: identity({ businessType: 'LICENSED', idLast4: '6782' }), idNumber: '123456782' };
+const searchApi = () => new ClientBooksApi({ clients: [AMAL, SAFA_GARAGE], customers: [], features: ['client_identity'] });
+const box = (page: import('@playwright/test').Page) => page.getByPlaceholder('Name, number, ID or phone');
+
+test('The accountant types a client number and the desk shows that one row', { tag: '@portal.accountant-desk.desk-search-number' }, async ({ page, step }) => {
+  const api = searchApi();
+  await step('Open the desk with two clients that have numbers', async () => {
+    await api.open(page, '/client-books');
+    await expect(page.getByRole('table', { name: 'Client books' })).toBeVisible();
+  });
+  await step('Type 204 in the search box', async () => {
+    await box(page).fill('204');
+    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('row')).toHaveCount(2);
+    await expect(page.getByTestId('desk-match-hint')).toHaveText('204');
+  });
+});
+
+test('Typing احمد finds the client whose owner is أحمد', { tag: '@portal.accountant-desk.desk-search-arabic-variant' }, async ({ page, step }) => {
+  const api = searchApi();
+  await step('Open the desk and type احمد', async () => {
+    await api.open(page, '/client-books');
+    await box(page).fill('احمد');
+    await expect(page.getByRole('table', { name: 'Client books' }).getByRole('row')).toHaveCount(2);
+    await expect(page.locator('mark.hp-desk-hit')).toHaveText('أحمد حداد');
+  });
+});
+
+test('A full ID no loaded row holds is looked up on the server', { tag: '@portal.accountant-desk.desk-search-full-id' }, async ({ page, step }) => {
+  const api = searchApi();
+  await step('Open the desk and type a full 9-digit ID number', async () => {
+    await api.open(page, '/client-books');
+    await box(page).fill('123456782');
+    await expect(page.getByRole('table', { name: 'Client books' })).toContainText('Safa Garage');
+    expect(api.calls('GET', '/v1/clients').some((c) => c.query?.get('idNumber') === '123456782')).toBe(true);
+    await box(page).fill('111111111');
+    await expect(page.getByText('No client book matches “111111111”.')).toBeVisible();
+  });
+});

@@ -76,7 +76,7 @@ async function openSpecial(page: Page, row: string) {
 async function openDocuments(page: Page) {
   await openSection(page, 'Income');
   await page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab', { name: 'Documents' }).click();
-  await expect(page.getByRole('heading', { name: 'Issued documents' }).or(page.getByRole('table', { name: 'Documents' }))).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Issued documents' }).or(page.getByRole('heading', { name: 'No documents on this profile yet' })).or(page.getByRole('table', { name: 'Documents' }))).toBeVisible();
 }
 
 /** Record an expense from the Expenses list. The first real category: a local person's categories are seeded in its language. */

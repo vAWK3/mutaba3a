@@ -5,7 +5,7 @@ import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { Me } from '../../session/me';
 
 /**
- * MUT-1430 (ADR-474): the ✦ Special corner. A button beside Reports that opens a menu (never a page): rows with an icon,
+ * MUT-1430 (ADR-486): the ✦ Special corner. A button beside Reports that opens a menu (never a page): rows with an icon,
  * a name and one line. `?special=1` holds it open so Back closes it; Escape and a tap outside close it with focus back on
  * the corner; the arrow keys walk the rows.
  */

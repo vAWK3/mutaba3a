@@ -11,6 +11,11 @@ import { accountantHarness, businessOf, expenseOn, json, person, read, receiptOn
  */
 const withOverride = (override: unknown) => ({ engine: true, budget: DEFAULT_MOMENTS_BUDGET, ladder: resolveLadder(MOMENTS_CATALOG, JSON.stringify(override)).ladder });
 const ENGINE = { engine: true, budget: DEFAULT_MOMENTS_BUDGET };
+/**
+ * MUT-1209 (ADR-483): the six catalog tips joined the ladder after these cases were written; at 5 entries a business
+ * profile unlocks Malafat, co-owners, Tax Authority and invoicing. The scan cases lock them so they test scan alone.
+ */
+const LOCK_CATALOG_TIPS = Object.fromEntries(['tip.widgets', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'tip.invoicing'].map((id) => [id, { after: ['entries>=999'] }]));
 
 const call = (h: AccountantHarness, method: string, path: string, who: Person, body?: unknown) => h.app.request(path, body === undefined ? { method, headers: who.auth } : json(body, who.auth, method));
 const legacy = async (h: AccountantHarness, who: Person, query = 'surface=portal') => (await read(await call(h, 'GET', `/v1/me/prompts/next?${query}`, who))).prompt;
@@ -41,7 +46,7 @@ describe('the feature ladder on GET /v1/me/prompts/next and GET /v1/me/moments/n
   });
 
   it('AC1: a tip never shows before its prerequisites: scan waits for 8 manual entries when the override says so', async () => {
-    const moments = withOverride({ rungs: { 'tip.scan': { after: ['entries>=8'] } } });
+    const moments = withOverride({ rungs: { ...LOCK_CATALOG_TIPS, 'tip.scan': { after: ['entries>=8'] } } });
     const { h, owner, profileId } = await setup(moments, 5);
     expect(await legacy(h, owner)).toBeNull();
     expect(await engineNext(h, owner, 'surface=portal')).toBeNull();
@@ -58,7 +63,7 @@ describe('the feature ladder on GET /v1/me/prompts/next and GET /v1/me/moments/n
   });
 
   it('AC2: a feature already used is never tipped: a filed receipt means scan is used', async () => {
-    const { h, owner } = await setup(ENGINE, 6, { receipted: 1 });
+    const { h, owner } = await setup(withOverride({ rungs: LOCK_CATALOG_TIPS }), 6, { receipted: 1 });
     // 5 left without a receipt, 5 typed in by hand: scan would be unlocked, but a receipt is filed already.
     expect(await legacy(h, owner)).toBeNull();
     expect(await engineNext(h, owner, 'surface=portal')).toBeNull();

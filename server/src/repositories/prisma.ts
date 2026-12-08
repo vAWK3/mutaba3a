@@ -335,7 +335,7 @@ import type {
   PilotEndNoticeStage,
   ScanRepository,
 } from './ports.js';
-import { CAPTURE_UNDO_REASON, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, tallyByCurrency, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment } from '../bills/allocate.js';
@@ -1776,7 +1776,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const widget = { in: ['widget', 'quick_action', 'siri'] };
       const expense = { organizationId, createdByUserId: userId, deletedAt: null };
       const income = { organizationId, createdByUserId: userId, origin: 'CAPTURE' as const };
-      const [expPhone, payPhone, expWidget, payWidget, scanReceipts, portalSessions, accountantGrants, closedMonths, donePeriods] = await Promise.all([
+      const [expPhone, payPhone, expWidget, payWidget, scanReceipts, portalSessions, accountantGrants, closedMonths, donePeriods, ...used] = await Promise.all([
         this.prisma.expense.count({ where: { ...expense, captureSource: phone } }),
         this.prisma.payment.count({ where: { ...income, captureSource: phone } }),
         this.prisma.expense.count({ where: { ...expense, captureSource: widget } }),
@@ -1786,8 +1786,30 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.accountantGrant.count({ where: { organizationId } }),
         this.prisma.organization.count({ where: { id: organizationId, closedThroughMonth: { not: null } } }),
         this.prisma.vatPeriodRecord.count({ where: { organizationId, state: { in: ['CLIENT_DONE', 'CONFIRMED'] } } }),
+        // MUT-1209: the features the six catalog tips offer, counted where they live.
+        this.prisma.integration.count({ where: { organizationId, provider: 'MALAFAT' } }),
+        this.prisma.externalIdentity.count({ where: { userId, provider: 'MALAFAT' } }),
+        // Only on profiles the person is a member of: someone else's profile is not their use.
+        this.prisma.membership.count({ where: { organizationId, userId: { not: userId }, organization: { memberships: { some: { userId } } } } }),
+        this.prisma.ownerInvite.count({ where: { organizationId, kind: 'CO_OWNER', organization: { memberships: { some: { userId } } } } }),
+        this.prisma.taxAuthorityConnection.count({ where: { organizationId } }),
+        this.prisma.oAuthGrant.count({ where: { userId, tenantId: null } }),
+        this.prisma.issuedDocument.count({ where: { organizationId } }),
       ]);
-      return { phoneEntries: expPhone + payPhone, widgetEntries: expWidget + payWidget, scanReceipts, portalSessions, accountantGrants, periodsClosed: closedMonths + donePeriods };
+      const [bindings, identities, otherMembers, coOwnerInvites, taxAuthorityConnections, agentGrants, issuedDocuments] = used as [number, number, number, number, number, number, number];
+      return {
+        phoneEntries: expPhone + payPhone,
+        widgetEntries: expWidget + payWidget,
+        scanReceipts,
+        portalSessions,
+        accountantGrants,
+        periodsClosed: closedMonths + donePeriods,
+        malafatLinks: bindings + identities,
+        coOwners: otherMembers + coOwnerInvites,
+        taxAuthorityConnections,
+        agentGrants,
+        issuedDocuments,
+      };
     },
     unsortedCount: (userId) => this.prisma.inboxEntry.count({ where: { userId } }),
     overdueCustomerCount: async (organizationId, today) =>
@@ -4556,6 +4578,13 @@ export class PrismaLedgerStore implements LedgerStore {
         return payment ? [{ payment, statementMonth: r.statementMonth }] : [];
       });
     },
+    statementIncomeWithoutInvoiceCounts: async (organizationId) =>
+      tallyByCurrency(
+        await this.prisma.$queryRaw<Array<{ currency: string }>>`
+          SELECT p."currency"::text AS "currency" FROM "payments" p JOIN "bank_statement_confirms" c ON c."id" = p."statementConfirmId"
+          WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED'
+            AND NOT EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL)`,
+      ),
     allocationsByRequestKey: (organizationId, clientRequestKey) =>
       this.prisma.paymentAllocation.findMany({ where: { organizationId, clientRequestKey }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findReplacedBy: (organizationId, paymentId) => this.prisma.payment.findFirst({ where: { organizationId, replacesPaymentId: paymentId, status: 'POSTED' } }),
@@ -4673,6 +4702,20 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       const last = items[items.length - 1];
       return { items, nextCursor: keys.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
+    },
+    needsReceiptCounts: async (organizationId, rule) => {
+      const since = rule?.directSince ?? null;
+      const direct = since ? Prisma.sql`OR e."createdAt" >= ${since}` : Prisma.empty;
+      return tallyByCurrency(
+        await this.prisma.$queryRaw<Array<{ currency: string }>>`
+          SELECT e."currency"::text AS "currency" FROM "expenses" e
+          WHERE e."organizationId" = ${organizationId}::uuid
+            AND e."deletedAt" IS NULL
+            AND e."receiptWaived" = false
+            AND e."approval" <> 'REJECTED'
+            AND (e."statementConfirmId" IS NOT NULL OR e."billPaymentId" IS NOT NULL ${direct})
+            AND NOT EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)`,
+      );
     },
     setReceiptWaived: async (organizationId, id, waived, at) => {
       const { count } = await this.prisma.expense.updateMany({ where: { id, organizationId, deletedAt: null, receiptWaived: !waived }, data: { receiptWaived: waived, version: { increment: 1 }, updatedAt: at } });

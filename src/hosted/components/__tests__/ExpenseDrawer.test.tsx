@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '../Toast';
@@ -115,6 +115,18 @@ describe('ExpenseDrawer (hosted)', () => {
     await screen.findByLabelText(/^Category/);
     expect(unnamedControls()).toEqual([]);
     for (const name of [/^Amount/, /^Currency/, /^Date/, /^Title/, 'Vendor', 'Client', 'Matter', /^Category/, /^Notes/]) expect(screen.getByLabelText(name)).toBeInTheDocument();
+  });
+
+  it('MUT-1419: on a wide screen a new expense opens on the ways, and startTyping opens the form at once', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
+    const first = renderDrawer();
+    expect(await screen.findByTestId('way-type')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('0.00')).toBeNull();
+    first.queryClient.clear();
+    cleanup();
+    renderDrawer({ startTyping: true });
+    expect(await screen.findByPlaceholderText('0.00')).toBeTruthy();
+    expect(screen.queryByTestId('way-type')).toBeNull();
   });
 
   it('renders the create form once categories load, with the amount input in decimal-text mode', async () => {

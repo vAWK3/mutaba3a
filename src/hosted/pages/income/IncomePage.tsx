@@ -22,7 +22,7 @@ import { IncomeViewSwitch } from './IncomeViewSwitch';
 import { OwedStrip } from './OwedStrip';
 
 /**
- * MUT-1413 (ADR-474): Income, one page at `/owed`. Owed · Received · To issue · Documents are its views (`?view=`),
+ * MUT-1413 (ADR-486): Income, one page at `/owed`. Owed · Received · To issue · Documents are its views (`?view=`),
  * each the list it was before, drawn under one header with the two things Income does: Record income and Issue document.
  * The old Receivables, Payments and documents addresses redirect here (router). Invoices (MUT-509) is the inbox's own page.
  */

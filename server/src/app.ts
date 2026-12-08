@@ -725,7 +725,9 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.339.0-mut1511';
+export const API_VERSION = '1.343.0-mut1408';
+/** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
+const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
 /**
  * Composes the HTTP application. No I/O happens here; everything it needs is
@@ -1012,6 +1014,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       passwordHasher,
       ipLimiter: signInIpLimiter,
       inviteLimiter: deps.accountantInviteLimiter ?? new SlidingWindowRateLimiter(ACCOUNTANT_INVITE_POLICY.perUserPerHour, 3_600_000),
+      clientIdentityVault,
+      idLookupLimiter: new SlidingWindowRateLimiter(CLIENT_ID_LOOKUPS_PER_MINUTE),
       maxPerProfile: deps.accountantsPerProfileMax ?? ACCOUNTANTS_PER_PROFILE_DEFAULT,
       accountantPlan,
       partnerProgram,
@@ -1131,7 +1135,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', needsReceiptRoutes(store, { directSince: deps.needsReceiptSince ?? null }));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
-  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn }));
+  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity) }));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger }));
@@ -1239,7 +1243,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const booksCheckDispatcher = deps.booksCheck ? (deps.booksCheck.dispatcher ?? new InlineDispatcher()) : null;
   const booksCheckBatch: BooksCheckBatchDeps | null =
     deps.booksCheck && booksCheckDispatcher
-      ? { store: deps.store, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
+      ? { store: deps.store, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
       : null;
   if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
   const receiptReader =

@@ -47,7 +47,10 @@ describe('the catalog and its goals', () => {
     const used = new Set(MOMENTS_CATALOG.moments.map((m) => m.goal));
     expect(Object.keys(GOAL_RULES).filter((id) => !used.has(id))).toEqual([]);
     const notComparable = MOMENTS_CATALOG.moments.filter((m) => m.class === 'discovery' && goalRuleOf(m)?.comparable === false).map((m) => m.id);
-    expect(notComparable).toEqual(['ask.app_lock']);
+    // MUT-1209: the voice card (only the phone knows Add to Siri) and four catalog tips whose act has no goal fact yet
+    // (Malafat link, co-owner invite, Tax Authority connection, agent connection) count Show me how (`moment_accepted`).
+    // ask.business_type (MUT-1409): saving the type on the card is the act, so the person's own answer is the measure.
+    expect(notComparable).toEqual(['ask.app_lock', 'tip.voice', 'tip.widgets', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'ask.business_type']);
   });
 
   it('measures the goals the ticket names from the product’s tables', () => {

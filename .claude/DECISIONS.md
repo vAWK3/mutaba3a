@@ -9075,7 +9075,8 @@ Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`). Number: ADR-47
 7. **Accountant messages** show in the sheet for every profile where the person has received any: the API has no profile on a message.
 
 
-## ADR-474: Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08
+## ADR-486: Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08
+Renumbered from ADR-474 at the release integration of 2026-12-08 (ADR-474 is MUT-1406's tax identity, written first).
 Basel, 2026-12-08, shell B refined (artifact Vn3ZiiwWgZjNDrvURFCPas, `.claude/designs/nav-shell/plan.md`).
 
 **Override log.** What changes: ADR-426 d2 (nav Home, Income, Received, Spent, Clients, Firm) and d3 (Received is the nav label for Money in). Why: the shell should name the two directions, and views name the state; six items and a destination for a page used rarely crowded a 375 px phone in ar and he. What replaces it: the decisions below. Who and when: Basel, 2026-12-08. The page title stays **Money in**.
@@ -9167,6 +9168,16 @@ Basel, 2026-12-08: bills default to due in 30 days and the owner can change it (
 **Override log.** ADR-360 (a bill comes only from the bill form or a To-review receipt): an expense already logged can now become one (decision 3), because "Not paid yet" after logging must not mean re-typing it.
 
 **Consequences:** API 1.331.0-mut1468 (additive). Prisma migration `20261208160000_mut1468_paid_with_bill_term_days` (three columns, two CHECKs, one backfill); it restarts the main dev server.
+## ADR-483: The six catalog tips come only through the moments engine; a used feature is never tipped (MUT-1209, epic MUT-1222; builds on ADR-441, ADR-384), 2026-12-08
+MUT-1209 ticket; `docs/moments/README.md` "The catalog tips". Number: renumber at merge if another branch took 483.
+
+1. **Engine only.** `tip.widgets`, `tip.malafat`, `tip.co_owners`, `tip.tax_authority`, `tip.claude` and `tip.invoicing` are `momentsOnly` in `FEATURE_CATALOG`: `GET /v1/me/moments/next` with `MOMENTS_ENGINE` on offers them; the legacy `GET /v1/me/prompts/next` and `next` with the engine off keep to scan, bank texts and portal, the ids older apps know (the response enum lists all nine for the newer clients' types).
+2. **Never a used feature.** Each tip's `usedWhen` is a count from the product's tables (`LadderUsage`), and the trigger checks it again, so an override that clears `usedWhen` still never tips Malafat to someone linked, co-owners to a shared profile, the Tax Authority to a connected one, Claude to someone with an agent grant, or invoicing to someone who has issued.
+3. **Triggers reuse Get started.** Tax Authority, Claude and invoicing read the Get started steps (on for the person, done or not); a step the card is showing is never also a tip (MUT-611's scan rule).
+4. **Goals.** `tip.invoicing` counts `document_issued`; the other five count Show me how (`moment_accepted`, not comparable with the holdout) until their acts have goal facts.
+
+**Consequences:** catalog 1.6.0, API 1.341.0-mut1209, analytics contract 2.58.0. The phone re-syncs the catalog and renders the phone tips.
+
 ## ADR-482: Payment accounts: a profile's cards and bank accounts by their last 4 digits only, named by payments and statements (MUT-1472, epic MUT-1402; amends ADR-481, MUT-791's statement rule), 2026-12-08
 Basel, 2026-12-08: a business has several cards and bank accounts; a payment by card names the card, a transfer the account it left from; statements link to the card or account. Accounts design B with his five rules (submitters pick but can't add; per profile; the vendor's last account first; card income settles into a bank account; a statement with no digits asks which), and the refined B's 8 changes. Renumber at merge if another branch took 482.
 
@@ -9205,7 +9216,8 @@ Plan `.claude/designs/mut-1400/plan.md`; Basel's layout pick 2026-12-08 (no appr
 **MUT-1410 amendment (2026-12-08, Basel: no approve step; "no clutter" for the accountant):** the accountant's door is `GET/PUT /v1/clients/{profileId}/tax-identity`, `…/id-number` (audited `tax_identity.id_revealed`, `as: accountant`) and `POST …/seen` (stamps `identitySeenAt` on the accountant's own record; the record is created at version 1 when absent). The door is MUT-1407's `clientDoor` (ACTIVE grant, readable under the Accountant plan: 404 / 402) plus a business profile; the PUT is the owner's `writeTaxIdentity` with `by: ACCOUNTANT`, so the same rules, If-Match and issuer mirroring apply, and the profile guard still refuses every profile write by an accountant (ADR-245 untouched; the owner's door answers an accountant 404). The answer adds `changedByClient` (MUT-1407's rule: owner changes after `identitySeenAt`, else after the grant's accept). Every owner of the profile gets one mail per accountant save that changed something (`tax-identity-changed`, accountant-notices category, field names only, keyed by the version after the save); the in-app notice is the owner's existing `changedByAccountant` marker in Business details. No push, digest or mail to the accountant for an owner's edit: the marker is the signal. API 1.331.0-mut1410.
 
 **Alternatives rejected:** columns on `organizations` (personal profiles would carry them; sealed fields don't belong on the hottest table); extending `issuer_details` (exists only after invoicing setup); numbers on the grant row (lost when a grant is revoked and renewed); server-side text search with pg_trgm; an approve step (Basel dropped it).
-## ADR-480: The portal's support desk opens over any page by URL key; the signed-out door waits for the server to name it (MUT-1384, epic MUT-1238), 2026-12-08
+## ADR-485: The portal's support desk opens over any page by URL key; the signed-out door waits for the server to name it (MUT-1384, epic MUT-1238), 2026-12-08
+Renumbered from ADR-480 at the release integration of 2026-12-08 (ADR-480 is MUT-1448's bills, written first).
 Number: renumber at merge if another branch took 480. Builds on ADR-470, ADR-476 §9, ADR-479.
 
 1. **Ask and the thread are shell overlay keys** (`ask`, `askGuide`, `askError`, `askCategory`, `thread` in `SHELL_OVERLAY_KEYS`), like `?guide=`. Each opening is its own history entry; Back closes it, and from a guide returns to the guide. `/support/{id}` redirects to the first profile's Home `?thread=` (no "last open profile" is kept anywhere; the first profile is what `/` already uses).
@@ -9285,3 +9297,11 @@ Number: renumber at merge if another branch took 484. Amends ADR-477 (who may jo
 **Alternatives rejected:** a database count for the per-person cap (needs an index and a migration; the in-memory limiter matches every other cap while production is one instance); step-up on every settings save (staff change hours often; only retention deletes data); dropping unverified mail outright (a real person whose domain has no DMARC could never reach us; staff see it flagged instead).
 
 **Consequences:** API 1.339.0-mut1511. No migration. People whose mail domain publishes no DMARC record (or fails it) reach the desk only as "Sender not verified" threads with no acknowledgement; staff answer them by mail as usual.
+
+## ADR-474 amendment: the business type is asked at setup, once on Home, and missing is a Books check finding (MUT-1409, epic MUT-1400), 2026-12-08
+Basel's answers (inbox 2026-12-08): ask the income tax track too, as the step after a licensed or exempt dealer's type (Regular / Small business; a company's is its own, a partnership and a nonprofit have none); an onboarding moment makes existing profiles choose. Decisions that follow:
+1. **Setup:** the New profile drawer's «Business type» (plain noun) with Later · Create; Later is `POST …/tax-identity/later`. No small-business figures anywhere (MTB3A asks for the track only).
+2. **Existing profiles:** one Home card through the moments arbiter (`ask.business_type`, client detector `business_type_missing`, portal only, MUT-1222's budget). The profile's own state ends it (`taxIdentityState` ANSWERED or LATER), on every device.
+3. **Books check R9** `tax-identity-missing`: one SUGGESTED finding per business profile whose state is not ANSWERED, only while `client_identity` is on; no records named, so it never fingerprints on data; the fix opens Business details (`OPEN_BUSINESS_DETAILS`). R8 is MUT-1362's.
+4. **One question:** where the type is answered, invoicing's Details step stops asking the dealer type and sends the answer's dealer type (PARTNERSHIP → LICENSED), keeping ADR-474 d2's single source.
+5. **Labels:** one label per concept; the combined field is «VAT file or company number», separate fields «Company number (ח.פ.)» and «ID number (ת.ז.)».

@@ -25,6 +25,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.4.0': '629b6b0f31f6cabd539e42136f0f414a9aea73ebad4ac9f113572891f4bfb65b',
   // MUT-609: ask.invite_accountant is a discovery moment the server decides (inviteAccountantEligible), no longer a client-named commercial one. The phone's copy must be re-synced (MUT-1249).
   '1.5.0': 'a945e502d2d20b8b77c6285af822f95c99a7919e77ce31c10cc7ee0fc8416af1',
+  // MUT-1209: + tip.voice (client detector voice_onboarding, phone) and six prompt tips on the ladder: tip.widgets, tip.malafat, tip.co_owners, tip.tax_authority, tip.claude, tip.invoicing. The phone's copy must be re-synced.
+  '1.6.0': '708dc7f86fdf21fbc2ca35b33491bee5e639945fe3518fc1ceb735d266fc70eb',
+  // Release integration 2026-12-08: 1.6.0 above (MUT-1209) and MUT-1409's ask.business_type (client detector business_type_missing, portal), both built as 1.6.0, combined. The phone's copy must be re-synced.
+  '1.7.0': '9cffa010eaa2e7777641baebdef3c3dac1aeec8f03eb215c44d7e174fdb7917b',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */

@@ -334,7 +334,7 @@ import type {
   ScanTarget,
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
-import { CAPTURE_UNDO_REASON, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
+import { CAPTURE_UNDO_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
@@ -1852,6 +1852,8 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     ladderUsage: async (userId, organizationIds) => {
       const orgs = new Set(organizationIds);
+      // Only on profiles the person is a member of: someone else's profile is not their use.
+      const mine = new Set([...this.members.values()].filter((m) => orgs.has(m.organizationId) && m.userId === userId).map((m) => m.organizationId));
       const PHONE = ['app', 'share', 'widget', 'quick_action', 'siri'];
       const WIDGET = ['widget', 'quick_action', 'siri'];
       const surfaces = [
@@ -1867,6 +1869,15 @@ export class MemoryLedgerStore implements LedgerStore {
         periodsClosed:
           [...orgs].filter((id) => this.orgs.get(id)?.closedThroughMonth).length +
           [...this.vatRecords.values()].filter((r) => orgs.has(r.organizationId) && (r.state === 'CLIENT_DONE' || r.state === 'CONFIRMED')).length,
+        malafatLinks:
+          [...this.ints.values()].filter((i) => orgs.has(i.organizationId) && i.provider === 'MALAFAT').length +
+          [...this.seats.values()].filter((s) => s.userId === userId && s.provider === 'MALAFAT').length,
+        coOwners:
+          [...this.members.values()].filter((m) => mine.has(m.organizationId) && m.userId !== userId).length +
+          [...this.ownerInviteMap.values()].filter((i) => mine.has(i.organizationId) && i.kind === 'CO_OWNER').length,
+        taxAuthorityConnections: [...this.taxConnectionMap.values()].filter((t) => orgs.has(t.organizationId)).length,
+        agentGrants: [...this.oauthGrants.values()].filter((g) => g.userId === userId && g.tenantId === null).length,
+        issuedDocuments: [...this.issuedDocMap.values()].filter((d) => orgs.has(d.organizationId)).length,
       };
     },
     unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
@@ -5178,6 +5189,14 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? 1 : -1) : a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(p.statementConfirmId!)?.statementMonth ?? '' })),
+    statementIncomeWithoutInvoiceCounts: async (organizationId) =>
+      tallyByCurrency(
+        [...this.pays.values()].filter(
+          (p) =>
+            p.organizationId === organizationId && p.status === 'POSTED' && p.statementConfirmId &&
+            ![...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt),
+        ),
+      ),
     findReplacedBy: async (organizationId, paymentId) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.replacesPaymentId === paymentId && p.status === 'POSTED')),
     capture: async (input, at) => {
       const { payment } = await this.payments.create({ ...input, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] }, at);
@@ -5621,6 +5640,17 @@ export class MemoryLedgerStore implements LedgerStore {
       const items = rows.slice(0, page.limit).map((x) => ({ expense: { ...x.expense }, statementMonth: x.statementMonth }));
       const last = items[items.length - 1];
       return { items, nextCursor: rows.length > page.limit && last ? { statementMonth: last.statementMonth, occurredOn: last.expense.occurredOn, id: last.expense.id } : null };
+    },
+    needsReceiptCounts: async (organizationId, rule) => {
+      const since = rule?.directSince ?? null;
+      return tallyByCurrency(
+        [...this.exps.values()].filter(
+          (e) =>
+            e.organizationId === organizationId && !e.deletedAt && !e.receiptWaived && e.approval !== 'REJECTED' &&
+            (Boolean(e.statementConfirmId) || Boolean(e.billPaymentId) || (since !== null && e.createdAt.getTime() >= since.getTime())) &&
+            !this.hasReadyReceipt(e.id),
+        ),
+      );
     },
     setReceiptWaived: async (organizationId, id, waived, at) => {
       const e = this.exps.get(id);

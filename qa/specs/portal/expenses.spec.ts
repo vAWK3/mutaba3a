@@ -933,6 +933,7 @@ test('On a firm, picking a vendor fills its last currency and VAT; a typed amoun
 
   await step('With an amount typed first, picking Bezeq keeps the currency and fills only the VAT', async () => {
     await page.getByRole('button', { name: 'Record expense' }).first().click();
+    await drawer.getByLabel('Amount').click(); // the fixture chooses Type it when the ways step blocks it
     const before = await drawer.getByLabel(/^Currency/).inputValue();
     await drawer.getByLabel('Amount').fill('20');
     await pick('Bezeq');
@@ -1009,6 +1010,7 @@ test('A read-only profile can\'t take the expense; a non-owner, or a person with
     const olive = dialog.getByRole('radio', { name: /Olive Translations/ });
     await expect(olive).toHaveAttribute('aria-disabled', 'true');
     await expect(olive).toContainText("Read-only until it's paid");
+    await olive.scrollIntoViewIfNeeded();
     await olive.click({ force: true });
     await expect(olive).toHaveAttribute('aria-checked', 'false');
     expect(api.calls('GET', /^\/v1\/expenses\/[^/]+\/move-preview$/)).toHaveLength(0);
@@ -1098,7 +1100,6 @@ test('Log expense answered Not paid yet becomes a bill due in 30 days', { tag: '
 
   await step('Open Log expense on a business profile and type a vendor, an amount and a category', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
-    await page.getByTestId('way-type').click();
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await drawer.getByLabel(/^Vendor(?!['’])/).fill('Bezeq');
     await drawer.getByPlaceholder('0.00').fill('230');
@@ -1124,7 +1125,6 @@ test('Saving with no answer keeps the expense unanswered', { tag: '@portal.expen
 
   await step('Open Log expense on a business profile and type an amount and a category', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses?newExpense=true`);
-    await page.getByTestId('way-type').click();
     const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await drawer.getByPlaceholder('0.00').fill('12.50');
     await drawer.getByLabel('Category').selectOption({ label: 'Office supplies' });

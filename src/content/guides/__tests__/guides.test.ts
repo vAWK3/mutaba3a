@@ -19,7 +19,7 @@ const NEUTRAL_SCENES: readonly string[] = ['guide-invoice-2', 'guide-signup-hero
 const hasRtlTwin = (scene: string) => Object.hasOwn(SCENE_ART, `${scene}-rtl`) || NEUTRAL_SCENES.includes(scene);
 
 const contract = JSON.parse(readFileSync(resolve(__dirname, '../../../../docs/analytics/events.json'), 'utf8')) as {
-  events: Record<string, { emitters: string[]; properties?: { guide?: { type: string; values: string[] } } }>;
+  events: Record<string, { emitters: string[]; properties?: { guide?: { type: string; values: string[] }; source?: { type: string; values: string[] } } }>;
 };
 
 function guidesOf(): Guide[] {
@@ -87,11 +87,13 @@ describe('the guide files', () => {
     expect(phoneGuides.filter((id) => !inContract.includes(id))).toEqual([]);
   });
 
-  it('both events come from the portal and the phone, with only the guide property', () => {
+  it('both events come from the portal and the phone; guide_finished carries only the guide, guide_opened also an optional source', () => {
     for (const name of ['guide_opened', 'guide_finished']) {
-      const event = contract.events[name];
-      expect(event?.emitters, name).toEqual(['portal', 'ios', 'android']);
-      expect(Object.keys(event?.properties ?? {}), name).toEqual(['guide']);
+      expect(contract.events[name]?.emitters, name).toEqual(['portal', 'ios', 'android']);
     }
+    expect(Object.keys(contract.events.guide_finished?.properties ?? {})).toEqual(['guide']);
+    // Contract 2.55.0 (MUT-1432): `source` is set only when the guide opened from an empty page's guide row.
+    expect(Object.keys(contract.events.guide_opened?.properties ?? {})).toEqual(['guide', 'source']);
+    expect(contract.events.guide_opened?.properties?.source?.values).toEqual(['empty_page']);
   });
 });

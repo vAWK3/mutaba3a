@@ -1934,6 +1934,13 @@ export interface CaptureReceivedInput {
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
 export const CAPTURE_UNDO_REASON = 'capture_undo';
 
+/** MUT-1402: counts rows per currency, the most first and ties by currency code (ADR-004: never one number across currencies). */
+export function tallyByCurrency(rows: Iterable<{ currency: string }>): Array<{ currency: string; count: number }> {
+  const tally = new Map<string, number>();
+  for (const { currency } of rows) tally.set(currency, (tally.get(currency) ?? 0) + 1);
+  return [...tally].map(([currency, count]) => ({ currency, count })).sort((x, y) => y.count - x.count || (x.currency < y.currency ? -1 : 1));
+}
+
 /** MUT-1135: the capture source of an entry a statement Confirm made. */
 export const STATEMENT_CAPTURE_SOURCE = 'statement';
 
@@ -2044,6 +2051,8 @@ export interface PaymentRepository {
    * issued elsewhere attached (MUT-647); newest first, at most `limit`, each with its statement's month.
    */
   statementIncomeWithoutInvoice(organizationId: string, limit: number): Promise<Array<{ payment: PaymentRecord; statementMonth: string }>>;
+  /** MUT-1402: how many statement incomes lack an invoice, per currency (the real total, not a page): most first, ties by currency code. */
+  statementIncomeWithoutInvoiceCounts(organizationId: string): Promise<Array<{ currency: string; count: number }>>;
   /** MUT-709: the payment an earlier attempt of the same request recorded (any status), if any. */
   findByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<PaymentRecord | null>;
   /** The POSTED payment that names this one as replacesPaymentId, if any. */
@@ -5897,6 +5906,8 @@ export interface ExpenseRepository {
    * then id. A receipt attached or matched later takes the row off by this query alone.
    */
   needsReceipt(organizationId: string, page: { limit: number; cursor: NeedsReceiptCursor | null }, rule?: NeedsReceiptRule): Promise<{ items: NeedsReceiptItem[]; nextCursor: NeedsReceiptCursor | null }>;
+  /** MUT-1402: the same rows `needsReceipt` lists, counted per currency over all of them, not one page: most first, ties by currency code. */
+  needsReceiptCounts(organizationId: string, rule?: NeedsReceiptRule): Promise<Array<{ currency: string; count: number }>>;
   /**
    * MUT-1468: sets how it was paid (null clears it) on a live expense at `expectedVersion`, outside the month close: it
    * changes no money (inbox decision mut-1420-1208135934-2; from-expense.ts `PAID_ANSWER_IN_CLOSED_MONTH`). The version
@@ -7901,6 +7912,16 @@ export interface LadderUsage {
   accountantGrants: number;
   /** Profiles with a closed month, plus VAT periods the client marked done or the accountant confirmed. */
   periodsClosed: number;
+  /** MUT-1209: Malafat bindings on their profiles (any status), plus Malafat identities linked to them. */
+  malafatLinks: number;
+  /** MUT-1209: other members on their profiles, plus co-owner invites sent on them (any status). */
+  coOwners: number;
+  /** MUT-1209: Tax Authority connections on their profiles. */
+  taxAuthorityConnections: number;
+  /** MUT-1209: their own AI agents' OAuth grants (no Malafat tenant), live or revoked. */
+  agentGrants: number;
+  /** MUT-1209: documents issued on their profiles. */
+  issuedDocuments: number;
 }
 
 export interface ReminderRepository {

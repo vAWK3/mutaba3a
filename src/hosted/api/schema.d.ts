@@ -4182,7 +4182,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408. */
+                    idNumber?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -4198,8 +4201,17 @@ export interface paths {
                         "application/json": components["schemas"]["AccountantClientList"];
                     };
                 };
-                /** @description Accountant access is off on this server */
+                /** @description Accountant access is off on this server, or `idNumber` is asked while CLIENT_IDENTITY is off */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 30 ID lookups a minute */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -53235,10 +53247,10 @@ export interface components {
         NextPromptResponse: {
             prompt: {
                 /**
-                 * @description Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only).
+                 * @description Which tip; the copy deck’s tips.<id>.title and tips.<id>.body (portal: title only). This route returns only scan, bankTexts and portal; the other ids come through GET /v1/me/moments/next (MUT-1209, since 1.341.0-mut1209).
                  * @enum {string}
                  */
-                id: "scan" | "bankTexts" | "portal";
+                id: "scan" | "bankTexts" | "portal" | "widgets" | "malafat" | "coOwners" | "taxAuthority" | "claude" | "invoicing";
                 /**
                  * @description The prompt key to answer on POST /v1/me/prompts/{key}/answer: feature.<id>. Show me how = accept, Not now = stop.
                  * @example feature.scan
@@ -54975,9 +54987,22 @@ export interface components {
                 statementMonth: string;
                 items: components["schemas"]["Expense"][];
             }[];
-            /** @description Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only). Null where invoicing is on (its To issue lists them) and on later pages. */
+            /** @description Where invoicing is off for the profile, or it issues its invoices in another system (MUT-1296): income from a statement with no invoice attached, newest first (at most 100, first page only; the real total is in `counts`). Null where invoicing is on (its To issue lists them) and on later pages. */
             needsInvoice: components["schemas"]["NeedsInvoiceItem"][] | null;
             nextCursor: string | null;
+            /** @description The real totals (MUT-1402), not the size of this page. Read the first page for the count. Since 1.342.0-mut1402. */
+            counts: {
+                /** @description Every paid expense still needing a receipt, all pages. */
+                receipts: number;
+                /** @description Every statement income with no invoice, all pages; 0 where invoicing is on. */
+                invoices: number;
+                /** @description Receipts and invoices together, per currency, the most first. Identical on every page. */
+                byCurrency: {
+                    /** @enum {string} */
+                    currency: "ILS" | "USD" | "EUR" | "JOD";
+                    count: number;
+                }[];
+            };
         };
         NeedsInvoiceItem: {
             /** Format: uuid */
@@ -55030,6 +55055,7 @@ export interface components {
             R5: number;
             R6: number;
             R7: number;
+            R9: number;
         };
         BooksCheckLatest: {
             /** @enum {string} */
@@ -55077,12 +55103,12 @@ export interface components {
             status: "OPEN" | "APPLIED" | "DISMISSED" | "STALE" | "UNDONE";
         };
         /**
-         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality
+         * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R9 business type missing (since 1.340.0-mut1409)
          * @enum {string}
          */
-        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
+        BooksCheckRule: "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R9";
         /** @enum {string} */
-        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE";
+        BooksCheckAction: "DELETE_COPY" | "FILE_TOGETHER" | "REVIEW" | "ADD_RECEIPT" | "FILE_ONTO" | "DELETE_EXTRA" | "SET_FIELD" | "OPEN_EXPENSE" | "OPEN_BUSINESS_DETAILS";
         /** @description An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143). */
         BooksCheckCandidate: {
             /** Format: uuid */
@@ -60999,7 +61025,7 @@ export interface components {
                 he: string;
             };
             /** @description Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent. */
-            features: ("scan" | "bankTexts" | "portal")[];
+            features: ("scan" | "bankTexts" | "portal" | "widgets" | "malafat" | "coOwners" | "taxAuthority" | "claude" | "invoicing")[];
         };
         ProductNewsRun: {
             enabled: boolean;

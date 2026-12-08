@@ -17,9 +17,22 @@ const LADDER: Ladder = [
 ];
 
 describe('the catalog ladder', () => {
-  it('sits on the three feature tips, in the order catalog.json lists them', () => {
-    expect(ladder.map((r) => r.id)).toEqual(['tip.scan', 'tip.bank_texts', 'tip.portal']);
+  it('sits on the feature tips, in the order catalog.json lists them', () => {
+    expect(ladder.map((r) => r.id)).toEqual(['tip.scan', 'tip.bank_texts', 'tip.portal', 'tip.widgets', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'tip.invoicing']);
     expect(ladder[0]).toEqual({ id: 'tip.scan', after: ['entries>=5'], usedWhen: 'scan' });
+  });
+
+  it('MUT-1209: the six catalog tips each wait for their prerequisite and stop once their feature is used', () => {
+    const rung = (id: string) => ladder.find((r) => r.id === id)!;
+    expect(rung('tip.widgets')).toEqual({ id: 'tip.widgets', after: ['phoneEntries>=3'], usedWhen: 'widgets' });
+    for (const [id, feature] of [['tip.malafat', 'malafat'], ['tip.co_owners', 'coOwners'], ['tip.tax_authority', 'taxAuthority'], ['tip.invoicing', 'invoicing']] as const) {
+      expect(rung(id)).toEqual({ id, after: ['entries>=5'], usedWhen: feature });
+      expect(nextOnLadder(facts({ entries: 4 }), [rung(id)], used())).toBeNull();
+      expect(nextOnLadder(facts({ entries: 5 }), [rung(id)], used())).toBe(id);
+      expect(nextOnLadder(facts({ entries: 50 }), [rung(id)], used(feature))).toBeNull();
+    }
+    expect(rung('tip.claude')).toEqual({ id: 'tip.claude', after: ['periodsClosed>=1'], usedWhen: 'claude' });
+    expect(nextOnLadder(facts({ periodsClosed: 1 }), [rung('tip.claude')], used('claude'))).toBeNull();
   });
 
   it('only a discovery moment may carry one, and a prerequisite must be well formed', () => {
@@ -91,7 +104,7 @@ describe('resolveLadder (MOMENTS_LADDER_OVERRIDE)', () => {
   it('order puts the listed rungs first; the rest follow in catalog order', () => {
     const { ladder: reordered, problem } = resolveLadder(MOMENTS_CATALOG, JSON.stringify({ order: ['tip.portal'] }));
     expect(problem).toBeNull();
-    expect(reordered.map((r) => r.id)).toEqual(['tip.portal', 'tip.scan', 'tip.bank_texts']);
+    expect(reordered.map((r) => r.id)).toEqual(['tip.portal', 'tip.scan', 'tip.bank_texts', 'tip.widgets', 'tip.malafat', 'tip.co_owners', 'tip.tax_authority', 'tip.claude', 'tip.invoicing']);
   });
 
   it('rungs replace a rung’s prerequisites and usedWhen, and leave the others alone', () => {

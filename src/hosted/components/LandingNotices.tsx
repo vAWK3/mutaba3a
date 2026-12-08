@@ -3,6 +3,7 @@ import { FeaturePromptBanner } from './FeaturePromptBanner';
 import { FirmOnBanner } from './FirmOnBanner';
 import { MalafatCreatedNote } from './MalafatPortal';
 import { PilotEndLine } from './PilotEndLine';
+import { BusinessTypePrompt } from './BusinessTypePrompt';
 import { PasskeySuggestion } from './PasskeySuggestion';
 import { SecurityAlertNotice } from './SecurityAlertNotice';
 import { SecondWayIn } from './SecondWayIn';
@@ -27,6 +28,8 @@ export function LandingNotices({ heading }: { heading: RefObject<HTMLHeadingElem
       <PilotEndLine />
       {/* MUT-370: suggest a passkey, after the trial's first-run step and under its banner (D4) */}
       <PasskeySuggestion />
+      {/* MUT-1409: an existing business profile with no business type, once (the moments arbiter's `ask.business_type`) */}
+      <BusinessTypePrompt />
       {/* MUT-596: an account Sign in with Malafat made, until it has a way in of its own (in the passkey card's place) */}
       <SecondWayIn />
       {/* Right after a business profile is created, once (MUT-191); dismissed, focus goes to the heading */}

@@ -261,6 +261,7 @@ test('Save an expense: the scan tip arrives as a card after Done, not a dialog, 
   await step('Open Home, then Spent through the pill, and choose Record expense', async () => {
     await api.open(page, HOME);
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Expenses' }).click();
+    await page.getByRole('tablist', { name: 'Expenses views' }).getByRole('tab', { name: 'Receipts' }).click(); // it opens on To review while receipts wait
     await page.getByRole('button', { name: 'Record expense' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
   });
@@ -322,6 +323,28 @@ test('Fewer like this on Home’s tip: it closes with no dialog, a toast offers 
   await step('Press Undo: the answer is taken back', async () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => api.momentEvents.filter((e) => e.kind === 'answered').map((e) => e.answer)).toEqual(['fewer_like_this', 'undo']);
+  });
+});
+
+/** MUT-1209: a catalog tip with a guide (the co-owner tip) draws in the scan tip's place; the server's triggers are route-tested. */
+test('A catalog tip with a guide: the co-owner tip on Home shows its line, and Show me how opens its guide', { tag: '@portal.home.moment-catalog-tip' }, async ({ page, step }) => {
+  const api = tipWorld({ featurePrompt: { guideId: 'add-a-co-owner', momentId: 'tip.co_owners', key: 'feature.co-owners' } });
+  const notice = page.getByRole('region', { name: 'Add a co-owner to this profile' });
+
+  await step('Open Home: the co-owner tip is a notice with its title, its line, Show me how, Not now and Fewer like this', async () => {
+    await api.open(page, HOME);
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('A partner sees it and manages it with you');
+    await expect(notice.getByRole('button', { name: 'Show me how' })).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'Not now' })).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'Fewer like this' })).toBeVisible();
+  });
+
+  await step('Press Show me how: the Add a co-owner guide opens and the tip is answered accept', async () => {
+    await notice.getByRole('button', { name: 'Show me how' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add a co-owner' })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect.poll(() => api.momentEvents.filter((e) => e.momentId === 'tip.co_owners' && e.kind === 'answered').map((e) => e.answer)).toEqual(['accept']);
   });
 });
 

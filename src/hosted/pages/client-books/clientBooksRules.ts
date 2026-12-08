@@ -1,4 +1,5 @@
 import { getLocale } from '../../../lib/i18n/core';
+import { foldText } from '../../../lib/text/searchFold';
 import type { Language } from '../../../lib/i18n/types';
 import type { AccountantClient, AccountantClientWithStats, ActivitySummary, Currency, Entry } from '../../api/client';
 
@@ -196,11 +197,11 @@ export function totalsOf(summary: Pick<ActivitySummary, 'currencies'>): Currency
 
 // ---- The list ------------------------------------------------------------------------------------------------------
 
-/** The desk's search box: any part of the owner's or the profile's name, ignoring case. */
+/** The desk's search box: any part of the owner's or the profile's name, ignoring case and Arabic and Hebrew letter variants (MUT-1408's fold). */
 export function matchesClient(client: Pick<AccountantClient, 'name' | 'ownerName'>, query: string): boolean {
-  const q = query.trim().toLocaleLowerCase();
+  const q = foldText(query);
   if (!q) return true;
-  return [client.name, client.ownerName ?? ''].some((text) => text.toLocaleLowerCase().includes(q));
+  return [client.name, client.ownerName ?? ''].some((text) => foldText(text).includes(q));
 }
 
 /** AW4: an ended client stays, faded, until removed. */

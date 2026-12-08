@@ -1,7 +1,7 @@
 import type { ExpenseView } from '../../data/filters';
 
 /**
- * MUT-1418 (ADR-474): Expenses is one page and its views are `?view=`: To review · Bills · Receipts · Needs receipt.
+ * MUT-1418 (ADR-486): Expenses is one page and its views are `?view=`: To review · Bills · Receipts · Needs receipt.
  * Bills only where the profile reads bills (MUT-309, MUT-1448 widens it), To review where the receipts library answers,
  * Needs receipt where statements are on and something needs one. Pure, so the order and the default are unit tests.
  */

@@ -295,9 +295,9 @@ test('While the business issues its invoices elsewhere, Home shows Invoices to r
   await step('Choose Income: it opens on Invoices, whose tab comes first, before Owed', async () => {
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Income' }).click();
     await expect(page).toHaveURL(new RegExp(`${INVOICES}$`));
-    const tabs = page.getByRole('navigation', { name: 'Income sections' }).getByRole('link');
+    const tabs = page.getByRole('tablist', { name: 'Income sections' }).getByRole('tab'); // MUT-1413: Income's views are tabs
     await expect(tabs.first()).toHaveText(/^Invoices · \d+$/);
-    await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.nth(1)).toHaveText('Owed');
   });
 });

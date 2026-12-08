@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
+import { BusinessDetailsEntryRow } from '../components/BusinessDetailsEntryRow';
 import { EmployeesEntryRow } from '../components/EmployeesEntryRow';
 import { InvoicingEntryRow } from '../components/InvoicingEntryRow';
 import { MalafatMembersSection } from '../components/MalafatMembersSection';
@@ -179,6 +180,8 @@ function ThisProfile({ profile, local }: { profile: HostedProfile; local: boolea
   return (
     <section className="hp-sheet-this" aria-label={t('hosted.shell.chip.thisProfile')}>
       <h2 className="hp-you-group-label">{t('hosted.shell.chip.thisProfile')}</h2>
+      {/* MUT-1409: the business profile's registration details */}
+      <BusinessDetailsEntryRow profile={profile} />
       {/* MUT-561: the profile's Sharing page, for its owner on a server with accountant access */}
       <SharingEntryRow profile={profile} place="you" />
       {/* MUT-984: what the person's accountants sent them (the list is the person's; the server holds no profile on a message) */}

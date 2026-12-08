@@ -6,7 +6,7 @@ const P = '11111111-1111-4111-8111-111111111111';
 const base: IncomeViewFacts = { invoices: null, issuing: false, issuesElsewhere: false };
 const keys = (facts: Partial<IncomeViewFacts>) => incomeChipsFor({ ...base, ...facts }).map((c) => c.key);
 
-/** MUT-1413 (ADR-474): Income's views, Owed · Received · To issue · Documents, plus Invoices where the inbox is on. */
+/** MUT-1413 (ADR-486): Income's views, Owed · Received · To issue · Documents, plus Invoices where the inbox is on. */
 describe('incomeChipsFor', () => {
   it('is Owed · Received · Documents where nothing is set up', () => {
     expect(keys({})).toEqual(['owed', 'received', 'documents']);

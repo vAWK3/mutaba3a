@@ -332,6 +332,12 @@ export type ApplyPaymentResponse = Schemas['ApplyPaymentResponse'];
 export type SettleAndIssueResponse = Schemas['SettleAndIssueResponse'];
 export type ProfileType = Schemas['ProfileType'];
 export type CreateProfileRequest = Schemas['CreateProfileRequest'];
+/** MUT-1409 (epic MUT-1400, ADR-474): a business profile's tax identity, through the owner's door. */
+export type TaxIdentity = Schemas['TaxIdentity'];
+export type UpdateTaxIdentityRequest = Schemas['UpdateTaxIdentityRequest'];
+export type BusinessType = NonNullable<Schemas['BusinessType']>;
+export type IncomeTaxTrack = Schemas['IncomeTaxTrack'];
+export type TaxIdentityField = Schemas['TaxIdentityField'];
 export type UpdateProfileRequest = Schemas['UpdateProfileRequest'];
 export type UpdateProfileResponse = Schemas['UpdateProfileResponse'];
 export type ProfileTypeChange = Schemas['ProfileTypeChange'];
@@ -1484,7 +1490,8 @@ export const api = {
     request<StatementConfirmResult>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm`, { profileId, idempotencyKey }),
   undoStatement: (profileId: string, readId: string) => request<StatementRead>('POST', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/confirm/undo`, { profileId }),
   deleteStatement: (profileId: string, readId: string) => request<void>('DELETE', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
-  needsReceipt: (profileId: string) => request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100 } }),
+  needsReceipt: (profileId: string, cursor?: string) =>
+    request<NeedsReceiptPage>('GET', '/v1/expenses/needs-receipt', { profileId, query: { limit: 100, ...(cursor ? { cursor } : {}) } }),
   setReceiptWaived: (profileId: string, expenseId: string, waived: boolean) =>
     request<Schemas['ReceiptWaivedResponse']>('POST', `/v1/expenses/${encodeURIComponent(expenseId)}/receipt-waived`, { profileId, body: { waived } }),
 
@@ -1536,6 +1543,13 @@ export const api = {
     request<HostedProfile>('POST', '/v1/profiles', { body, idempotencyKey }),
   updateProfile: (profileId: string, body: UpdateProfileRequest, version: number) =>
     request<UpdateProfileResponse>('PATCH', `/v1/profiles/${encodeURIComponent(profileId)}`, { body, ifMatchVersion: String(version) }),
+  // MUT-1409 (MUT-1406): the tax identity of a business profile. PUT sends If-Match only once something is saved (version > 0).
+  taxIdentity: (profileId: string, signal?: AbortSignal) => request<TaxIdentity>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity`, { signal }),
+  updateTaxIdentity: (profileId: string, body: UpdateTaxIdentityRequest, version: number) =>
+    request<TaxIdentity>('PUT', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity`, { body, ...(version > 0 ? { ifMatchVersion: String(version) } : {}) }),
+  taxIdentityIdNumber: (profileId: string) => request<Schemas['TaxIdentityIdNumber']>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/id-number`),
+  taxIdentityLater: (profileId: string) => request<TaxIdentity>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/later`),
+  taxIdentitySeen: (profileId: string) => request<void>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/tax-identity/seen`),
   profileTypeChangePreview: (profileId: string, to: ProfileType) =>
     request<ProfileTypeChange>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/type-change`, { query: { to } }),
   // MUT-300: the owner asks for firm features; idempotent on the server, attempt-scoped key like create.
@@ -1620,6 +1634,8 @@ export const api = {
   signupFromOwnerInvite: (body: OwnerInviteSignupRequest) => request<OwnerInviteSignup>('POST', '/v1/owner-invites/signup', { body }),
   // MUT-562 (MUT-575, ADR-249): the accountant's client books, with this month's stats; DELETE removes an ended one.
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
+  // MUT-1408: the readable clients whose profile holds this full ID number (8 or 9 digits; a digest match on the server, 30 a minute).
+  clientBooksWithId: (idNumber: string, signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal, query: { idNumber } }),
   removeClientBook: (profileId: string) => request<void>('DELETE', `/v1/clients/${encodeURIComponent(profileId)}`),
   // MUT-762 (desk v2): the accountant's own phone note for a client, and the person's own phone. Both answer 422 VALIDATION_FAILED for a bad number.
   setClientContactPhone: (profileId: string, contactPhone: string | null) =>

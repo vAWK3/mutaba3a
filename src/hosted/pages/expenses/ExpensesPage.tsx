@@ -9,7 +9,7 @@ import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
 import { useIsLocalMode } from '../../session/mode';
 
 /**
- * MUT-1418 (ADR-474): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
+ * MUT-1418 (ADR-486): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
  * (`?view=`), each the list it was, drawn under the one heading and the one row of chips (`ExpensesNav`, which each list
  * draws itself). Receipts is the expenses list, and `?layout=grid` is the receipts gallery (MUT-1331) over the same
  * receipts: its preview, selection, filters and zip are the gallery's, unchanged. The old Receipts, Bills and Needs receipt
@@ -24,7 +24,9 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   const facts = useExpenseViewFacts();
   const local = useIsLocalMode();
   // Until the receipts library has answered, a bare /expenses shows the expenses list (the library may be off).
-  const view = expenseViewShown(search.view, facts);
+  // The expense drawer lives on the expenses list: a link to one record (`?expense=`, `?newExpense=`, `?moveExpense=`) opens there, not on To review.
+  const drawerLink = Boolean(search.expense || search.newExpense || search.moveExpense);
+  const view = expenseViewShown(search.view ?? (drawerLink ? 'receipts' : undefined), facts);
   useExpenseViewOpened(facts.ready ? view : null, local);
   const { view: _view, layout, ...rest } = search; // eslint-disable-line @typescript-eslint/no-unused-vars
   // Every write to the URL keeps the view the person chose (none while it is the default one) and the layout.

@@ -11,7 +11,7 @@ type Status = 'OPEN' | 'APPLIED' | 'DISMISSED' | 'UNDONE' | 'STALE';
 
 export interface StubFinding {
   id: string;
-  rule: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7';
+  rule: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R9';
   confidence: 'EXACT' | 'SUGGESTED';
   action: string;
   actionArgs: Wire;
@@ -75,7 +75,7 @@ export class BooksCheckStub {
 
   private run() {
     const open = this.of('OPEN');
-    const byRule = Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'].map((r) => [r, this.seed.counts?.[r] ?? open.filter((f) => f.rule === r).length]));
+    const byRule = Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R9'].map((r) => [r, this.seed.counts?.[r] ?? open.filter((f) => f.rule === r).length]));
     return { id: RUN_ID, trigger: 'ON_DEMAND', status: 'DONE', startedAt: STAMP, finishedAt: STAMP, counts: { byRule, exact: open.filter((f) => f.confidence === 'EXACT').length, suggested: open.filter((f) => f.confidence === 'SUGGESTED').length } };
   }
 

@@ -51,10 +51,11 @@ export function conversion(over: Partial<SnapConversion> & { occurredOn: string;
   return { id: over.id ?? uuidish('c'), version: 1, ...over };
 }
 
-export function snapshot(parts: { receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; today?: string }): Snapshot {
+export function snapshot(parts: { receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; taxIdentityOpen?: boolean; today?: string }): Snapshot {
   return {
     organizationId: 'org-1',
     business: parts.business ?? true,
+    taxIdentityOpen: parts.taxIdentityOpen ?? false,
     today: parts.today ?? '2026-12-03',
     receipts: parts.receipts ?? [],
     expenses: parts.expenses ?? [],

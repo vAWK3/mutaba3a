@@ -327,21 +327,21 @@ test('An empty Expenses page and a new expense show every way to log: type it, s
   await step('Open Expenses with nothing logged: three ways, the QR beside the phone one, the address with Copy', async () => {
     await api.open(page, `/p/${PROFILE}/expenses?view=receipts`);
     await expect(ways.getByRole('listitem')).toHaveCount(3);
-    await expect(ways.getByTestId('way-scan').locator('svg')).toBeVisible();
+    await expect(ways.getByTestId('way-scan').locator('.hp-way-qr svg')).toBeVisible();
     await expect(ways.getByLabel('Receipts address')).toHaveValue(ADDRESS);
     await expect(ways.getByRole('button', { name: 'Copy' })).toBeVisible();
   });
 
-  await step('Choose Type it: the New expense drawer opens on its form', async () => {
+  await step('Choose Type it: the Record expense drawer opens on its form', async () => {
     await ways.getByTestId('way-type').click();
-    const drawer = page.getByRole('dialog', { name: 'New expense' });
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await expect(drawer.getByLabel('Amount')).toBeVisible();
   });
 
   await step('Close it and start a new expense again: it starts on the three ways, and Type it continues into the form', async () => {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Record expense' }).first().click();
-    const drawer = page.getByRole('dialog', { name: 'New expense' });
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await expect(drawer.getByTestId('way-scan')).toBeVisible();
     await drawer.getByTestId('way-type').click();
     await expect(drawer.getByLabel('Amount')).toBeVisible();
