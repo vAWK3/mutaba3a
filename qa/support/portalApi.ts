@@ -1447,7 +1447,6 @@ export class FakeApi {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
       user: { ...body.user, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : [])] },
-      ...(this.identity ? { profiles: body.profiles.map((p) => (p.type === 'BUSINESS' && p.owned ? { ...p, taxIdentityState: this.identity!.stateOf(p.id) } : p)) } : {}),
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
@@ -1463,7 +1462,9 @@ export class FakeApi {
       ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
-        const withState = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version } : p;
+        const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version } : p;
+        // MUT-1409: this map is the last word on `profiles`, so the tax identity's answer-state is added here.
+        const withState = this.identity && base.type === 'BUSINESS' && base.owned ? { ...base, taxIdentityState: this.identity.stateOf(base.id) } : base;
         if (this.paid && withState.owned) return { ...withState, billing: this.paidBilling(withState.id) };
         return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
