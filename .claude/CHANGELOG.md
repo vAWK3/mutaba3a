@@ -3,6 +3,13 @@
 > **Purpose**: Track all significant changes to the codebase.
 > **Rule**: Update this file after completing any change.
 
+## 2026-12-08 — MUT-1186: receipts by email, the Cloudflare side in the frontdoor Terraform stack (receipts@mtb3a.cloud)
+**Why:** MUT-1080's Cloudflare side (Worker, Email Routing, MX/SPF) was deployed by hand. Basel (2026-12-08): the address stays `receipts@mtb3a.cloud` (MUT-1257, own zone); `in.mtb3a.com` is dropped, so the old branch's rename is not ported and the apex mail stays Microsoft 365's.
+- **Added:** `server/infrastructure/frontdoor/inbound_mail.tf`: zone `inbound_mail_domain`, Worker `mtb3a-inbound`, Email Routing (`cloudflare_email_routing_dns`), rule `receipts@` and catch-all to the Worker (it refuses the rest with 550, MUT-1297), `_dmarc` reject. Variables `inbound_mail_enabled` (default false), `inbound_mail_domain` (default null), `inbound_mail_local_part`, `inbound_worker_compatibility_date`. Reads the API stack's `mutaba3a-api-inbound-hmac-secret`. Nothing exists until switched on; no production change by the merge.
+- **Tests:** `frontdoor/tests/inbound_mail.tftest.hcl` (5 runs: off, no receipts domain, no front-door domain, on, staging names); `terraform validate` and the whole frontdoor `terraform test` 18/18, providers mocked. `terraform fmt -check` flags `tests/frontdoor.tftest.hcl`, unchanged from main.
+- **Docs:** `docs/operations/before-release.md` MUT-1186 (imports, plan, apply as `barmajiyatltd@`), `server/DEPLOYMENT.md` 5a token scope (Email Routing Rules: Edit), `production.tfvars.example`, `.claude/INFRA.md`.
+- **Not applied:** no plan or apply was run against real state.
+
 ## 2026-12-08 — Arabic words: عميل for an accountant's client, زبون for a business's customer (MUT-1433, epic MUT-1404)
 **Why:** Basel's rule from the accountant meeting (2026-12-07): accountants have clients, our users have customers. Arabic strings only; no keys or logic changed. English and Hebrew unchanged (Hebrew «לקוח» for both until Basel decides).
 - **Changed:** `src/hosted/i18n/ar.json` (everything outside the accountant-side prefixes), `src/lib/i18n/translations/ar/{clients,common,landing}.json` (hero, clients chapter, phone, businesses FAQ), `content/help/ar/*.md` and `src/content/help/pages/*.json`, `src/content/guides/*.json`, `server/src/support/ai/guides.generated.ts` (regenerated), statements PDF labels, period-pack columns, `statementLinkCopy.ts`, expense preset `client_entertainment` (Arabic name), a users script line; tests and QA specs that read those words. Phone: `app_ar.arb` and `app_localizations_ar.dart` (see the phone CHANGELOG).

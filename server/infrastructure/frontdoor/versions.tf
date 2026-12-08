@@ -33,7 +33,7 @@ provider "google" {
 }
 
 # Credentials from the operator's shell, never a file: CLOUDFLARE_API_TOKEN (Zone:Edit,
-# DNS:Edit, Zone Settings:Edit, Workers Scripts:Edit, Workers Routes:Edit on the account)
+# DNS:Edit, Zone Settings:Edit, Workers Scripts:Edit, Workers Routes:Edit, Email Routing Rules:Edit on the account)
 # and NETLIFY_API_TOKEN. See server/DEPLOYMENT.md §5a.
 provider "cloudflare" {}
 provider "netlify" {}

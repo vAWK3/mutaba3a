@@ -626,7 +626,7 @@ lines, and Malafat.
 - **A Cloudflare account, chosen on purpose.** The Workers free tier is per account: on
   Malafat's account it is shared with `malafat-router`.
   - API token scopes on that account: Zone Edit, DNS Edit, Zone Settings Edit, Workers Scripts
-    Edit, Workers Routes Edit. Export it as `CLOUDFLARE_API_TOKEN`.
+    Edit, Workers Routes Edit, and Email Routing Rules Edit (receipts by email, MUT-1186). Export it as `CLOUDFLARE_API_TOKEN`.
 - **A Netlify personal access token**, exported as `NETLIFY_API_TOKEN`.
 - **The Netlify site id** of the landing (Site settings › Site details).
 - **`server/infrastructure/frontdoor/production.tfvars`**, copied from the `.example` and filled
