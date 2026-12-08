@@ -1,0 +1,119 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { request, type Schemas } from '../api/client';
+
+/**
+ * MUT-1385 (S1d, epic MUT-1238, ADR-470): the operator console's support desk, over the MUT-1240 routes. Every write is
+ * under `/v1/operator/support/`, so none asks for the passkey step-up (D3); each is audited by the server. Message text
+ * only ever travels in a request body and is rendered as text: nothing here logs it.
+ */
+export type SupportQueueRow = Schemas['OperatorSupportQueue']['threads'][number];
+export type OperatorSupportThread = Schemas['OperatorSupportThread'];
+export type SupportSavedReply = Schemas['SupportSavedReply'];
+export type SupportSettings = Schemas['SupportSettings'];
+export type SupportSettingsInput = Omit<SupportSettings, 'updatedAt'>;
+export type SupportQueueFilter = 'all' | 'mine' | 'unassigned' | 'p1';
+export type SupportQueueStatus = 'active' | 'closed';
+export type SupportOutcome = NonNullable<OperatorSupportThread['outcome']>;
+export type SupportPriority = OperatorSupportThread['priority'];
+
+export const SUPPORT_QUEUE_FILTERS = ['all', 'mine', 'unassigned', 'p1'] as const satisfies readonly SupportQueueFilter[];
+export const SUPPORT_OUTCOMES = ['product_fix', 'guide', 'answer'] as const satisfies readonly SupportOutcome[];
+export const SUPPORT_PRIORITIES = ['P1', 'P2', 'P3'] as const satisfies readonly SupportPriority[];
+
+/** The queue is read again this often while the page is open, so a thread's clock state moves on its own. */
+export const SUPPORT_REFRESH_MS = 60_000;
+const QUEUE_LIMIT = 100;
+
+const BASE = '/v1/operator/support';
+const threadPath = (id: string) => `${BASE}/threads/${encodeURIComponent(id)}`;
+
+export const supportDeskApi = {
+  queue: (filter: SupportQueueFilter, status: SupportQueueStatus, signal?: AbortSignal) =>
+    request<Schemas['OperatorSupportQueue']>('GET', `${BASE}/threads`, { query: { filter, status, limit: QUEUE_LIMIT }, signal }),
+  thread: (id: string, signal?: AbortSignal) => request<OperatorSupportThread>('GET', threadPath(id), { signal }),
+  write: (id: string, kind: 'reply' | 'note', body: string) => request<OperatorSupportThread>('POST', `${threadPath(id)}/messages`, { body: { kind, body } }),
+  assign: (id: string, ownerId: string | null) => request<OperatorSupportThread>('POST', `${threadPath(id)}/assign`, { body: { ownerId } }),
+  status: (id: string, status: OperatorSupportThread['status'], outcome?: SupportOutcome) =>
+    request<OperatorSupportThread>('POST', `${threadPath(id)}/status`, { body: outcome ? { status, outcome } : { status } }),
+  priority: (id: string, priority: SupportPriority) => request<OperatorSupportThread>('POST', `${threadPath(id)}/priority`, { body: { priority } }),
+  savedReplies: (signal?: AbortSignal) => request<Schemas['SupportSavedReplyList']>('GET', `${BASE}/saved-replies`, { signal }),
+  addSavedReply: (input: Schemas['CreateSupportSavedReplyRequest']) => request<SupportSavedReply>('POST', `${BASE}/saved-replies`, { body: input }),
+  removeSavedReply: (id: string) => request<void>('DELETE', `${BASE}/saved-replies/${encodeURIComponent(id)}`),
+  settings: (signal?: AbortSignal) => request<SupportSettings>('GET', `${BASE}/settings`, { signal }),
+  saveSettings: (input: SupportSettingsInput) => request<SupportSettings>('PUT', `${BASE}/settings`, { body: input }),
+  name: (signal?: AbortSignal) => request<Schemas['SupportName']>('GET', `${BASE}/name`, { signal }),
+  saveName: (supportName: string | null) => request<Schemas['SupportName']>('PUT', `${BASE}/name`, { body: { supportName } }),
+};
+
+const SUPPORT_KEY = ['operator', 'support'] as const;
+const QUEUE_KEY = [...SUPPORT_KEY, 'queue'] as const;
+export const supportQueueKey = (filter: SupportQueueFilter, status: SupportQueueStatus) => [...QUEUE_KEY, filter, status] as const;
+export const supportThreadKey = (id: string) => [...SUPPORT_KEY, 'thread', id] as const;
+const SAVED_REPLIES_KEY = [...SUPPORT_KEY, 'saved-replies'] as const;
+const SETTINGS_KEY = [...SUPPORT_KEY, 'settings'] as const;
+const NAME_KEY = [...SUPPORT_KEY, 'name'] as const;
+
+export function useSupportQueue(filter: SupportQueueFilter, status: SupportQueueStatus) {
+  return useQuery({
+    queryKey: supportQueueKey(filter, status),
+    queryFn: ({ signal }) => supportDeskApi.queue(filter, status, signal),
+    refetchOnWindowFocus: true,
+    refetchInterval: SUPPORT_REFRESH_MS,
+  });
+}
+
+/** The tab's count: open threads due soon or late, from the whole active queue (the same read as the default view). */
+export function useSupportAttention(): number | undefined {
+  const queue = useSupportQueue('all', 'active');
+  return queue.data?.threads.filter((t) => t.dueState === 'due_soon' || t.dueState === 'late').length;
+}
+
+export function useSupportThread(id: string) {
+  return useQuery({ queryKey: supportThreadKey(id), queryFn: ({ signal }) => supportDeskApi.thread(id, signal), refetchOnWindowFocus: true, refetchInterval: SUPPORT_REFRESH_MS });
+}
+
+/**
+ * A write on a thread: the server answers with the thread as it now stands, which replaces the cached one; the queue is
+ * read again behind it (its order and states follow the reply-by and status).
+ */
+export function useSupportThreadWrite<V>(id: string, write: (variables: V) => Promise<OperatorSupportThread>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: write,
+    onSuccess: (thread) => {
+      queryClient.setQueryData(supportThreadKey(id), thread);
+      void queryClient.invalidateQueries({ queryKey: QUEUE_KEY });
+    },
+  });
+}
+
+export function useSavedReplies() {
+  return useQuery({ queryKey: SAVED_REPLIES_KEY, queryFn: ({ signal }) => supportDeskApi.savedReplies(signal) });
+}
+
+export function useSavedReplyWrites() {
+  const queryClient = useQueryClient();
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: SAVED_REPLIES_KEY });
+  return {
+    add: useMutation({ mutationFn: supportDeskApi.addSavedReply, onSuccess: refresh }),
+    remove: useMutation({ mutationFn: supportDeskApi.removeSavedReply, onSuccess: refresh }),
+  };
+}
+
+export function useSupportSettings() {
+  return useQuery({ queryKey: SETTINGS_KEY, queryFn: ({ signal }) => supportDeskApi.settings(signal) });
+}
+
+export function useSaveSupportSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: supportDeskApi.saveSettings, onSuccess: (saved) => queryClient.setQueryData(SETTINGS_KEY, saved) });
+}
+
+export function useSupportName() {
+  return useQuery({ queryKey: NAME_KEY, queryFn: ({ signal }) => supportDeskApi.name(signal) });
+}
+
+export function useSaveSupportName() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: supportDeskApi.saveName, onSuccess: (saved) => queryClient.setQueryData(NAME_KEY, saved) });
+}
