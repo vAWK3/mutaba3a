@@ -540,8 +540,8 @@ function StatusView({
       {settled && <ScheduledChangeLine billing={billing} />}
 
       {/* MUT-525 DD10c: the offer line in the context, right above Subscribe. */}
-      {settled && view.action === 'subscribe' && !view.openSoon && offer && <OfferTopLine offer={offer} place="drawer" />}
-      {settled && (
+      {settled && !coOwnedNote && view.action === 'subscribe' && !view.openSoon && offer && <OfferTopLine offer={offer} place="drawer" />}
+      {settled && !coOwnedNote && (
         <Action view={view} busy={portal.isPending} failure={failure} onSubscribe={onSubscribe} onPortal={(flow) => portal.mutate({ returnPath: billingReturnPath(pathname), ...(flow ? { flow } : {}) })} />
       )}
 

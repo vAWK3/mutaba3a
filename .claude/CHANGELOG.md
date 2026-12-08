@@ -13,6 +13,18 @@
 - **Migration:** `20261208180000_mut1472_payment_accounts` (additive). API 1.337.0-mut1472.
 - **Tests:** `payment-accounts/__tests__/rules.test.ts`, `routes-payment-accounts.test.ts`, `routes-payment-account-links.test.ts`, `store-contract-payment-accounts.ts` (memory + Prisma), `migration-mut1472.test.ts`, `src/hosted/local/__tests__/paymentAccounts.test.ts`; inventories updated.
 
+## 2026-12-08 — Server PostHog sink for `receipt_ai_read`; spike results written (MUT-1018, MUT-1007, epic MUT-1006)
+**Why:** MUT-1006's success measure needs `receipt_ai_read` in PostHog; the API only logged it. MUT-1007 had no written results.
+- **Server:** `receipts/ai/posthog-events.ts` posts the event to PostHog's EU capture endpoint: outcome, reason, model, filled_count, recheck and `environment`, no person profile, no receipt text (only those fields are copied), failures only warn. `observability/telemetry-gate.ts` `serverPostHogEnabled`: production only, `POSTHOG_ENABLED=false` forces off, `true` forces on, no key is off (ADR-236). `config.ts` `POSTHOG_PROJECT_KEY`, `POSTHOG_ENABLED`; wired as `receiptAiEvents` in `index.ts`.
+- **Terraform:** `posthog_project_key` (default empty) sets `POSTHOG_PROJECT_KEY`. Operator step in before-release.md.
+- **Docs:** `.claude/designs/mut-1006/spike-results.md` (baseline, threshold 0.85, caps 0/100/500/2,000; the Haiku/Sonnet comparison was not run).
+**Files:** `server/src/receipts/ai/posthog-events.ts`, `server/src/observability/telemetry-gate.ts`, `server/src/config.ts`, `server/src/index.ts`, `server/infrastructure/terraform/{main.tf,variables.tf}`, tests `posthog-gate.test.ts`, `posthog-events.test.ts`.
+
+## 2026-12-08 — QA batch: a co-owner's Billing has no Subscribe; pilot specs follow the copy (MUT-1106)
+**Why:** QA from main failed `portal.pilot.pilot-co-owner`: the co-owner's Billing drawer showed Subscribe and the launch-offer line though MUT-1106 says a co-owner sees no plan action.
+- **App:** `BillingDrawer.tsx` renders neither the offer line nor the action while the co-owner's «Managed by» note shows.
+- **Specs:** `pilot-end.spec.ts` clears the 3-day hide before the 5-days step (20 days pass between those steps) and reads the checkout's current "₪445.00 for the first year instead of ₪890.00" line.
+
 ## 2026-12-08 — Portal icons come from the set; keypad mirrored; a guard against new inline icons (MUT-1465, epic MUT-1404)
 **Why:** Basel's rule (2026-12-08): every icon is from our own icon set. Stacked on MUT-1432.
 - **Replaced:** `InfoIcon`, `AlertIcon` (now `ErrorIcon`), `LockIcon` and the Reports corner's `ChartIcon` (now `InsightsIcon`) in `src/hosted/components/Icons.tsx` are the set's components in all 76 callers, keeping the `hp-banner-icon` / `hp-chart-icon` classes.
