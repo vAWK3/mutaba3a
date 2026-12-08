@@ -2777,6 +2777,8 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 | `server/src/bank-statements/read.ts` | `readStatement(windows)`, `rowKeyOf`, `MIN_CONFIDENCE` | the statement job; MUT-792 (classify, match), MUT-505 (vendor statements) may reuse |
 | `server/src/bank-statements/tokens.ts` | `datesIn`, `dateOrderOf`, `resolveDate`, `moneyIn`, `toMinor`, `currenciesNamed` | the reader and its column roles |
 | `server/src/bank-statements/columns.ts` | `isHeader`, `columnsOf`, `columnOf` | the reader |
+| `server/src/payment-accounts/rules.ts` | `looksLikeAccountNumber`, `checkedTail`, `checkedLabel`, `checkedBankCode`, `accountKindFor`, `assertAccountFits`, `statementAccountKind` (MUT-1472, ADR-482) | payment-account routes, statement PATCH, Confirm; MUT-1421 (card slip digits), MUT-1424 (a cheque's bank) may reuse |
+| `server/src/payment-accounts/compose.ts` | `resolvePaymentAccount`, `resolveAccountOnChange`, `accountSummaries` (MUT-1472) | every write that takes `paymentAccountId` (expenses, bill payments, income, payments) and the reads that show the summary |
 | `server/src/bank-statements/layout.ts` | `statementLines`, `linesFromBoxes`, `linesFromText` | the reader |
 | `server/src/bank-statements/job.ts` | `createStatementReader`, `statementStorageKey`, `STATEMENT_RETENTION_MS`, `MAX_STATEMENT_ROWS` | `app.ts`, `routes/bank-statements.ts` |
 | `server/src/routes/bank-statements.ts` | `bankStatementRoutes`, `serializeStatementRead`, `STATEMENT_READ_JOB_PATH` | `app.ts`, `index.ts` (task path) |

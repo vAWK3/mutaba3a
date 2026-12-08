@@ -241,6 +241,11 @@ import type {
   ExpenseCategoryInput,
   ExpenseCategoryRecord,
   ExpenseCategoryRepository,
+  PaymentAccountKind,
+  PaymentAccountRecord,
+  PaymentAccountRepository,
+  CreatePaymentAccountInput,
+  UpdatePaymentAccountPatch,
   ExpenseCursor,
   ExpenseFilter,
   ExpenseReceiptRecord,
@@ -388,8 +393,9 @@ import { DOC_TYPE_RANK, type DealerType } from '../issuing/types.js';
  * 26 (MUT-787): `people` gained `privateChosenAt`.
  * 27 (MUT-762): `people` gained `phone`.
  * 30 (MUT-1456, ADR-475): `projs` gained `startOn`, `endOn` and `notes`.
+ * 31 (MUT-1472, ADR-482): a new `paymentAccounts` map; `exps` and `pays` gained an optional `paymentAccountId`.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 30;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 31;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -432,6 +438,8 @@ export interface LocalSnapshotMaps {
   vendorNames: Map<string, VendorNameRecord>;
   /** MUT-643 (format 22): refunds credit notes wrote; a device never writes one (no issuing signed out). */
   refunds: Map<string, RefundRecord>;
+  /** MUT-1472 (format 31): the profile's cards and bank accounts, by their last 4 digits. */
+  paymentAccounts: Map<string, PaymentAccountRecord>;
 }
 
 export interface LocalSnapshot {
@@ -527,6 +535,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly termsAcceptances = new Map<string, TermsAcceptanceRecord>();
   private readonly exps = new Map<string, ExpenseRecord>();
   private readonly expCats = new Map<string, ExpenseCategoryRecord>();
+  /** MUT-1472 (ADR-482): payment accounts. */
+  private readonly paymentAccountMap = new Map<string, PaymentAccountRecord>();
   private readonly expReceipts = new Map<string, ExpenseReceiptRecord>();
   private readonly convs = new Map<string, ConversionRecord>();
   private readonly expGroups = new Map<string, ExpenseGroupRecord>();
@@ -5195,6 +5205,14 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(p, { receivedOn, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
+    setPaymentAccount: async (organizationId, paymentId, userId, expectedVersion, paymentAccountId, at, anyMaker = false) => {
+      const p = this.pays.get(paymentId);
+      if (!p || p.organizationId !== organizationId || (!anyMaker && (p.origin !== 'CAPTURE' || p.createdByUserId !== userId)) || p.status !== 'POSTED') return { kind: 'not_found' };
+      if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('payments_paymentAccountId_fkey');
+      Object.assign(p, { paymentAccountId, version: p.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...p } };
+    },
     linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at) => {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
@@ -5496,11 +5514,13 @@ export class MemoryLedgerStore implements LedgerStore {
         version: 1,
         createdAt: at,
         updatedAt: at,
+        ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
       };
+      if (input.paymentAccountId && !this.paymentAccountMap.has(input.paymentAccountId)) throw new ForeignKeyViolation('bill_payments_paymentAccountId_fkey');
       this.billPaymentMap.set(payment.id, payment);
       for (const [i, planned] of plan.allocations.entries()) {
         const bill = this.billMap.get(planned.billId)!;
-        const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId, method: input.method });
+        const posting = postingFor({ bill, billPaymentId: payment.id, paidOn: input.paidOn, amountMinor: planned.amountMinor, vatPostedBeforeMinor: this.billVatPosted(bill.id), createdByUserId: input.createdByUserId, method: input.method, paymentAccountId: input.paymentAccountId ?? null });
         const expense: ExpenseRecord = { id: randomUUID(), ...posting.expense, vendorId: bill.vendorId, occurredTime: null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
         assertExpenseVatColumns(expense);
         this.exps.set(expense.id, expense);
@@ -5567,11 +5587,13 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.categoryId !== null && !this.expCats.has(input.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       // Like Postgres' foreign key: existence only. The routes resolve or check the vendor inside the profile.
       if (input.vendorId && !this.vendorMap.has(input.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
+      if (input.paymentAccountId && !this.paymentAccountMap.has(input.paymentAccountId)) throw new ForeignKeyViolation('expenses_paymentAccountId_fkey');
       // MUT-312 (§9.2): Postgres checks it under the org row's FOR SHARE; here nothing interleaves.
       this.assertOpenMonths(input.organizationId, [input.occurredOn]);
-      // MUT-1468: `paidWith` only when answered, so a device's records keep their shape (absent reads not answered).
-      const { paidWith, ...fields } = input;
-      const record: ExpenseRecord = { id: randomUUID(), ...fields, ...(paidWith ? { paidWith } : {}), vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
+      // MUT-1468: `paidWith` only when answered, so a device's records keep their shape (absent reads not answered);
+      // MUT-1472: `paymentAccountId` likewise.
+      const { paidWith, paymentAccountId, ...fields } = input;
+      const record: ExpenseRecord = { id: randomUUID(), ...fields, ...(paidWith ? { paidWith } : {}), ...(paymentAccountId ? { paymentAccountId } : {}), vendorId: input.vendorId ?? null, allocationNumber: input.allocationNumber ?? null, occurredTime: input.occurredTime ?? null, version: 1, createdAt: at, updatedAt: at, deletedAt: null };
       assertExpenseVatColumns(record);
       assertRejectionReasonColumn(record);
       assertAllocationNumberColumn(record.allocationNumber);
@@ -5624,6 +5646,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
       if (patch.categoryId && !this.expCats.has(patch.categoryId)) throw new ForeignKeyViolation('expenses_categoryId_fkey');
       if (patch.vendorId && !this.vendorMap.has(patch.vendorId)) throw new ForeignKeyViolation('expenses_vendorId_fkey');
+      if (patch.paymentAccountId && !this.paymentAccountMap.has(patch.paymentAccountId)) throw new ForeignKeyViolation('expenses_paymentAccountId_fkey');
       assertExpenseVatColumns({ ...e, ...definedOnly(patch) });
       assertRejectionReasonColumn({ ...e, ...definedOnly(patch) });
       if (patch.allocationNumber !== undefined) assertAllocationNumberColumn(patch.allocationNumber);
@@ -5632,12 +5655,19 @@ export class MemoryLedgerStore implements LedgerStore {
       e.updatedAt = at;
       return { kind: 'updated', record: { ...e } };
     },
-    setPaidWith: async (organizationId, id, expectedVersion, paidWith, at, own) => {
+    setPaidWith: async (organizationId, id, expectedVersion, paidWith, at, own, paymentAccountId) => {
       const e = this.exps.get(id);
       if (!e || e.organizationId !== organizationId || e.deletedAt || !ownsRow(e, own)) return { kind: 'not_found' };
       if (e.version !== expectedVersion) return { kind: 'stale', record: { ...e } };
-      Object.assign(e, { paidWith, version: e.version + 1, updatedAt: at });
+      if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('expenses_paymentAccountId_fkey');
+      Object.assign(e, { paidWith, ...(paymentAccountId !== undefined ? { paymentAccountId } : {}), version: e.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...e } };
+    },
+    lastPaymentForVendor: async (organizationId, vendorId, own) => {
+      const last = [...this.exps.values()]
+        .filter((e) => e.organizationId === organizationId && e.vendorId === vendorId && !e.deletedAt && e.paidWith && ownsRow(e, own))
+        .sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)))[0];
+      return last ? { paidWith: last.paidWith ?? null, paymentAccountId: last.paymentAccountId ?? null } : null;
     },
     softDelete: async (organizationId, id, at, receipts, own) => {
       const e = this.exps.get(id);
@@ -5857,6 +5887,62 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'updated', record: { ...c } };
     },
   };
+
+  /**
+   * MUT-1472 (ADR-482): payment accounts. Mirrors the Postgres indexes: one live (kind, bankCode, tail) per profile
+   * (UniqueViolation), one live default per kind (an earlier default is cleared in the same write).
+   */
+  readonly paymentAccounts: PaymentAccountRepository = {
+    create: async (input: CreatePaymentAccountInput, at) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('payment_accounts.organizationId');
+      if (this.liveAccountTwin(input.organizationId, input.kind, input.bankCode, input.tail, null)) throw new UniqueViolation('payment_accounts.tail');
+      if (input.isDefault) this.clearAccountDefault(input.organizationId, input.kind, at);
+      const record: PaymentAccountRecord = { id: randomUUID(), ...input, archivedAt: null, version: 1, createdAt: at, updatedAt: at };
+      this.paymentAccountMap.set(record.id, record);
+      return { ...record };
+    },
+    getById: async (organizationId, id) => {
+      const a = this.paymentAccountMap.get(id);
+      return a && a.organizationId === organizationId ? { ...a } : null;
+    },
+    list: async (organizationId, options) =>
+      [...this.paymentAccountMap.values()]
+        .filter((a) => a.organizationId === organizationId && (options.includeArchived || !a.archivedAt))
+        .sort((a, b) => (a.kind === b.kind ? compareByCreatedAtThenId(a, b) : a.kind === 'CARD' ? -1 : 1))
+        .map((a) => ({ ...a })),
+    defaultFor: async (organizationId, kind) => {
+      const a = [...this.paymentAccountMap.values()].find((r) => r.organizationId === organizationId && r.kind === kind && r.isDefault && !r.archivedAt);
+      return a ? { ...a } : null;
+    },
+    findByTail: async (organizationId, kind, tail) => {
+      const live = [...this.paymentAccountMap.values()].filter((r) => r.organizationId === organizationId && r.kind === kind && r.tail === tail && !r.archivedAt);
+      return live.length === 1 ? { ...live[0]! } : null;
+    },
+    update: async (organizationId, id, expectedVersion, patch: UpdatePaymentAccountPatch, at) => {
+      const a = this.paymentAccountMap.get(id);
+      if (!a || a.organizationId !== organizationId) return { kind: 'not_found' };
+      if (a.version !== expectedVersion) return { kind: 'stale', record: { ...a } };
+      const archivedAt = patch.archived === undefined ? a.archivedAt : patch.archived ? (a.archivedAt ?? at) : null;
+      const bankCode = patch.bankCode === undefined ? a.bankCode : patch.bankCode;
+      if (!archivedAt && this.liveAccountTwin(organizationId, a.kind, bankCode, a.tail, a.id)) throw new UniqueViolation('payment_accounts.tail');
+      const isDefault = archivedAt ? false : (patch.isDefault ?? a.isDefault);
+      if (isDefault && !a.isDefault) this.clearAccountDefault(organizationId, a.kind, at);
+      if (patch.label !== undefined) a.label = patch.label;
+      if (patch.currency !== undefined) a.currency = patch.currency;
+      Object.assign(a, { bankCode, archivedAt, isDefault, version: a.version + 1, updatedAt: at });
+      return { kind: 'updated', record: { ...a } };
+    },
+  };
+
+  private liveAccountTwin(organizationId: string, kind: PaymentAccountKind, bankCode: string | null, tail: string, exceptId: string | null): boolean {
+    return [...this.paymentAccountMap.values()].some((r) => r.id !== exceptId && r.organizationId === organizationId && r.kind === kind && (r.bankCode ?? '') === (bankCode ?? '') && r.tail === tail && !r.archivedAt);
+  }
+
+  private clearAccountDefault(organizationId: string, kind: PaymentAccountKind, at: Date): void {
+    for (const r of this.paymentAccountMap.values()) {
+      if (r.organizationId === organizationId && r.kind === kind && r.isDefault) Object.assign(r, { isDefault: false, version: r.version + 1, updatedAt: at });
+    }
+  }
 
   readonly vendors: VendorRepository = {
     // No await between the reads and the writes: two calls can't interleave (the memory store's stand-in for the
@@ -6903,6 +6989,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       const confirm: StatementConfirmRecord = {
         id: confirmId, organizationId, readId, statementMonth: input.statementMonth, requestKey: input.requestKey, counts: { ...input.counts }, confirmedByUserId: userId, confirmedAt: at, undoneAt: null,
+        ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
       };
       this.statementConfirmMap.set(confirmId, confirm);
       Object.assign(r, { status: 'CONFIRMED', confirmId, confirmedAt: at, windows: [], version: r.version + 1, updatedAt: at });
@@ -7011,9 +7098,16 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, {
         status: outcome.status, result: outcome.status === 'DONE' ? structuredClone(outcome.result) : null, failReason: outcome.status === 'FAILED' ? outcome.failReason : null,
         windows: [], leaseUntil: null, version: r.version + 1, updatedAt: at,
-        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal } : {}),
+        ...(outcome.status === 'DONE' ? { pagesDone: outcome.pagesDone, pagesTotal: outcome.pagesTotal, paymentAccountId: outcome.paymentAccountId ?? null } : {}),
       });
       return 'saved';
+    },
+    setPaymentAccount: async (organizationId, id, paymentAccountId, at) => {
+      const r = this.statementReadMap.get(id);
+      if (!r || r.organizationId !== organizationId) return null;
+      if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('bank_statement_reads_paymentAccountId_fkey');
+      Object.assign(r, { paymentAccountId, updatedAt: at });
+      return this.statementReadCopy(r);
     },
     release: async (id) => {
       const r = this.statementReadMap.get(id);
@@ -7330,7 +7424,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const maps: Array<Map<string, { organizationId: string }>> = [
       this.keys, this.ints, this.idem, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
       this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.members, this.exps, this.expCats, this.expReceipts,
-      this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap,
+      this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap,
       // MUT-308: a firm's bills, their payments and allocations.
       this.billMap, this.billPaymentMap, this.billAllocMap,
     ];
@@ -7379,6 +7473,7 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     for (const c of this.convs.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const g of this.expGroups.values()) if (g.createdByUserId === userId) g.createdByUserId = null;
+    for (const a of this.paymentAccountMap.values()) if (a.createdByUserId === userId) a.createdByUserId = null;
     for (const p of this.pays.values()) if (p.createdByUserId === userId) p.createdByUserId = null;
     for (const r of this.recs.values()) if (r.createdByUserId === userId) r.createdByUserId = null;
     for (const o of this.orgs.values()) if (o.firmRequestedByUserId === userId) o.firmRequestedByUserId = null;
@@ -8249,6 +8344,7 @@ export class MemoryLedgerStore implements LedgerStore {
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
         refunds: this.refundMap,
+        paymentAccounts: this.paymentAccountMap,
       },
     };
   }
@@ -8294,6 +8390,8 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.vendorMap, maps.vendors);
     replaceMap(this.vendorNames, maps.vendorNames);
     replaceMap(this.refundMap, maps.refunds);
+    // An older snapshot (format < 31) has none; the local-mode migration adds the empty map.
+    replaceMap(this.paymentAccountMap, maps.paymentAccounts ?? new Map());
   }
 }
 

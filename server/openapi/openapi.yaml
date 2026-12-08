@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.336.0
+  version: 1.337.0-mut1472
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -8680,6 +8680,34 @@ components:
             - CHEQUE
             - null
           description: "MUT-1468: how it was paid (CASH, BANK, CARD, CHEQUE); null = not answered. A bill payment's expense reads its payment's method. Since 1.331.0-mut1468."
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the card (CARD) or bank account (BANK) that paid; null = none named. A bill payment's expense reads its payment's; a statement's reads the statement's. Since 1.337.0-mut1472."
+        paymentAccount:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            kind:
+              $ref: "#/components/schemas/PaymentAccountKind"
+            tail:
+              type: string
+              pattern: ^\d{4}$
+              description: The last 4 digits, never more.
+              example: "4417"
+            label:
+              type: string
+              nullable: true
+          required:
+            - id
+            - kind
+            - tail
+            - label
+          description: "MUT-1472: that account (archived ones too). Sent by the /v1/expenses routes; absent where an expense is embedded in another answer (resolve paymentAccountId from GET /v1/payment-accounts). Since 1.337.0-mut1472."
         version:
           type: integer
         createdAt:
@@ -8712,6 +8740,7 @@ components:
         - decidedAt
         - postedBy
         - paidWith
+        - paymentAccountId
         - version
         - createdAt
         - updatedAt
@@ -8749,6 +8778,12 @@ components:
         - PENDING
         - REJECTED
       description: "MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307."
+    PaymentAccountKind:
+      type: string
+      enum:
+        - CARD
+        - BANK
+      description: "MUT-1472: a card, or a bank account. Since 1.337.0-mut1472."
     FileAsExpenseRequest:
       type: object
       properties:
@@ -8843,6 +8878,11 @@ components:
           nullable: true
           pattern: ^-?\d+(\.\d+)?$
           description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472."
       required:
         - id
         - kind
@@ -10802,6 +10842,34 @@ components:
           description: Calendar date in the organization timezone, YYYY-MM-DD
         method:
           $ref: "#/components/schemas/PaymentMethod"
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the bank account the money went into; null = none named. Since 1.337.0-mut1472."
+        paymentAccount:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            kind:
+              $ref: "#/components/schemas/PaymentAccountKind"
+            tail:
+              type: string
+              pattern: ^\d{4}$
+              description: The last 4 digits, never more.
+              example: "4417"
+            label:
+              type: string
+              nullable: true
+          required:
+            - id
+            - kind
+            - tail
+            - label
+          description: "MUT-1472: that account (archived ones too). Sent by the /v1/payments routes; absent where a payment is embedded in another answer (resolve paymentAccountId from GET /v1/payment-accounts). Since 1.337.0-mut1472."
         reference:
           type: string
           nullable: true
@@ -10866,6 +10934,7 @@ components:
         - allocationState
         - receivedOn
         - method
+        - paymentAccountId
         - reference
         - receiptNumber
         - notForInvoice
@@ -11204,6 +11273,11 @@ components:
           type: string
           minLength: 64
           maxLength: 64
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
       required:
         - customerId
         - currency
@@ -11232,9 +11306,13 @@ components:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: "Calendar date in the organization timezone, YYYY-MM-DD. Not later than the organization's today and not more than ten years (3660 days) before it: 422 DATE_INVALID with details.bound future or past."
-      required:
-        - receivedOn
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the bank account it went into (null names none); must fit the method (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472."
       additionalProperties: false
+      description: "MUT-223: the date; MUT-1472: the bank account (receivedOn optional since 1.337.0-mut1472)."
     SetReceiptNumberRequest:
       type: object
       properties:
@@ -13327,6 +13405,11 @@ components:
             - CHEQUE
             - null
           description: "MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468."
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
       required:
         - occurredOn
         - amount
@@ -13411,7 +13494,12 @@ components:
             - CARD
             - CHEQUE
             - null
-          description: "MUT-1468: how it was paid; absent keeps it, null clears it. A PATCH with only paidWith is accepted in a closed month (it changes no money). Since 1.331.0-mut1468."
+          description: "MUT-1468: how it was paid; absent keeps it, null clears it. A PATCH with only paidWith (and paymentAccountId) is accepted in a closed month (it changes no money). Since 1.331.0-mut1468."
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: absent keeps it (a paidWith change with no account moves to the new kind's default, or none); null clears it; an id must fit paidWith (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472."
       additionalProperties: false
     ExpenseMovePreview:
       type: object
@@ -13775,6 +13863,169 @@ components:
       required:
         - treatment
         - rateBasisPoints
+    PaymentAccountList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentAccount"
+      required:
+        - items
+    PaymentAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/PaymentAccountKind"
+        label:
+          type: string
+          nullable: true
+          description: The person’s name for it (≤ 40, e.g. "Isracard business"); never holds an account number.
+        tail:
+          type: string
+          pattern: ^\d{4}$
+          description: The last 4 digits, never more.
+          example: "4417"
+        bankCode:
+          type: string
+          nullable: true
+          description: 'BANK only: the Israeli bank code (e.g. "12" Hapoalim). Null on a card or when not given.'
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+        isDefault:
+          type: boolean
+          description: "The kind’s default: a new payment by this kind with no account named takes it. At most one per kind."
+        archived:
+          type: boolean
+          description: Removed from the picker; rows that name it keep reading it.
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - kind
+        - label
+        - tail
+        - bankCode
+        - currency
+        - isDefault
+        - archived
+        - version
+        - createdAt
+        - updatedAt
+      description: "MUT-1472: one of the profile’s cards or bank accounts, known only by its last 4 digits (no full number, expiry or CVV exists). Since 1.337.0-mut1472."
+    CreatePaymentAccountRequest:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/PaymentAccountKind"
+        tail:
+          type: string
+          maxLength: 64
+          description: Exactly the last 4 digits. More digits answer 422 VALIDATION_FAILED reason LOOKS_LIKE_ACCOUNT_NUMBER; anything else TAIL_INVALID.
+          example: "4417"
+        label:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.
+        bankCode:
+          type: string
+          nullable: true
+          maxLength: 8
+          description: "BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none."
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+        isDefault:
+          type: boolean
+          description: True makes it the kind’s default (the earlier default stops being one). The kind’s first account becomes its default when this is absent.
+      required:
+        - kind
+        - tail
+      additionalProperties: false
+    UpdatePaymentAccountRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          nullable: true
+          maxLength: 200
+          description: Up to 40 characters (LABEL_TOO_LONG). 5 or more digits in a row (spaces, dashes, dots ignored) answer 422 LOOKS_LIKE_ACCOUNT_NUMBER. Empty is none.
+        bankCode:
+          type: string
+          nullable: true
+          maxLength: 8
+          description: "BANK only (BANK_CODE_ONLY_FOR_BANK): the 1 to 3 digit Israeli bank code (BANK_CODE_INVALID). Empty is none."
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+        isDefault:
+          type: boolean
+        archived:
+          type: boolean
+          description: True archives it (it also stops being the default); false restores it (409 DUPLICATE_ACCOUNT when a live twin exists).
+      additionalProperties: false
+      description: "Kind and tail never change: a different card is a new account."
+    VendorLastPayment:
+      type: object
+      properties:
+        paidWith:
+          type: string
+          nullable: true
+          enum:
+            - CASH
+            - BANK
+            - CARD
+            - CHEQUE
+            - null
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Null when the last answer named no account, or the account is archived now.
+        paymentAccount:
+          $ref: "#/components/schemas/PaymentAccountSummary"
+      required:
+        - paidWith
+        - paymentAccountId
+        - paymentAccount
+      description: "MUT-1472: the newest expense (bill payments post one) of this vendor with a payment answer; both null when none. Clients pre-select it before the kind’s default. Since 1.337.0-mut1472."
+    PaymentAccountSummary:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/PaymentAccountKind"
+        tail:
+          type: string
+          pattern: ^\d{4}$
+          description: The last 4 digits, never more.
+          example: "4417"
+        label:
+          type: string
+          nullable: true
+      required:
+        - id
+        - kind
+        - tail
+        - label
+      description: "MUT-1472: the account a row names (archived ones too). Since 1.337.0-mut1472."
     IncomeCaptureResponse:
       allOf:
         - $ref: "#/components/schemas/IncomeResponse"
@@ -13818,6 +14069,11 @@ components:
           description: Calendar date in the organization timezone, YYYY-MM-DD
         method:
           $ref: "#/components/schemas/PaymentMethod"
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: `received` only: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. Since 1.337.0-mut1472."
         captureSource:
           $ref: "#/components/schemas/CaptureSource"
         capturedAt:
@@ -13837,9 +14093,13 @@ components:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: "Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today. Received: not later than today. Owed: not more than ten years (3660 days) after it. 422 DATE_INVALID with details.bound past or future."
-      required:
-        - occurredOn
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: `received` only: the bank account it went into (null names none); must fit the payment's method (422 ACCOUNT_KIND_MISMATCH). Since 1.337.0-mut1472."
       additionalProperties: false
+      description: "MUT-223: the date; MUT-1472: the bank account (occurredOn optional since 1.337.0-mut1472)."
     ExpenseGroupList:
       type: object
       properties:
@@ -18877,6 +19137,32 @@ components:
             - unreadable
             - undecided
             - checks
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the card or bank account this statement is from: linked when the read finished (a live account of the reading’s kind with its last 4 digits), or by PATCH. Since 1.337.0-mut1472."
+        paymentAccount:
+          allOf:
+            - $ref: "#/components/schemas/PaymentAccountSummary"
+            - description: "MUT-1472: that account (archived ones too). Since 1.337.0-mut1472."
+        accountSuggestion:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              allOf:
+                - $ref: "#/components/schemas/PaymentAccountKind"
+                - nullable: true
+                  description: The reading’s kind as an account kind; null when the kind was not read.
+            tail:
+              type: string
+              nullable: true
+              description: The last 4 digits the statement prints; null when none were read (ask which card or account).
+          required:
+            - kind
+            - tail
+          description: "MUT-1472: set once read while no account is linked: what to offer (link one with PATCH { paymentAccountId }, or add it with PATCH { createAccount }). Null when linked or not read yet. Since 1.337.0-mut1472."
       required:
         - id
         - status
@@ -18887,6 +19173,9 @@ components:
         - expiresAt
         - createdAt
         - reading
+        - paymentAccountId
+        - paymentAccount
+        - accountSuggestion
     StatementTransaction:
       type: object
       properties:
@@ -19234,6 +19523,11 @@ components:
           type: integer
           nullable: true
           description: Rows to review (read and undecided), once the read is DONE.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the card or bank account it is from (resolve with GET /v1/payment-accounts). Since 1.337.0-mut1472."
         expiresAt:
           type: string
           format: date-time
@@ -19250,8 +19544,39 @@ components:
         - accountTail
         - statementDate
         - rows
+        - paymentAccountId
         - expiresAt
         - createdAt
+    UpdateStatementReadRequest:
+      type: object
+      properties:
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Link an account of the profile (null unlinks). Its kind must be the reading’s (422 ACCOUNT_KIND_MISMATCH).
+        createAccount:
+          type: object
+          properties:
+            kind:
+              allOf:
+                - $ref: "#/components/schemas/PaymentAccountKind"
+                - description: Defaults to the reading’s kind (422 ACCOUNT_KIND_REQUIRED when it was not read).
+            tail:
+              type: string
+              maxLength: 64
+              description: Defaults to the last 4 digits the statement prints (required when none were read).
+            label:
+              type: string
+              nullable: true
+              maxLength: 200
+            bankCode:
+              type: string
+              nullable: true
+              maxLength: 8
+          additionalProperties: false
+          description: Add the account from the suggestion and link it, in one call (owners and bookkeepers). A live account of that kind and tail is linked instead of a second one.
+      additionalProperties: false
     StatementChoicesRequest:
       type: object
       properties:
@@ -20606,6 +20931,34 @@ components:
           description: Calendar date in the organization timezone, YYYY-MM-DD
         method:
           $ref: "#/components/schemas/PaymentMethod"
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the card or bank account it was paid from; its expenses carry it. Since 1.337.0-mut1472."
+        paymentAccount:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            kind:
+              $ref: "#/components/schemas/PaymentAccountKind"
+            tail:
+              type: string
+              pattern: ^\d{4}$
+              description: The last 4 digits, never more.
+              example: "4417"
+            label:
+              type: string
+              nullable: true
+          required:
+            - id
+            - kind
+            - tail
+            - label
+          description: "MUT-1472: that account (archived ones too); absent where resolved elsewhere. Since 1.337.0-mut1472."
         reference:
           type: string
           nullable: true
@@ -20645,6 +20998,7 @@ components:
         - amount
         - paidOn
         - method
+        - paymentAccountId
         - reference
         - notes
         - status
@@ -20749,6 +21103,11 @@ components:
           type: string
           format: uuid
           description: Pay this vendor's open bills in the currency, oldest due first
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the card (CARD) or bank account (BANK) it was paid from. Absent takes the kind's default; null names none; CASH and CHEQUE take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
       required:
         - currency
         - amount
@@ -21353,6 +21712,11 @@ components:
             - CHEQUE
             - null
           description: "MUT-1468: how it was paid. Absent or null records no answer. Since 1.331.0-mut1468."
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: the card (paidWith CARD) or bank account (paidWith BANK) that paid. Absent takes the kind's default; null names none. CASH, CHEQUE and no answer take none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
         suggested:
           allOf:
             - $ref: "#/components/schemas/ReceiptSuggestion"
@@ -29316,6 +29680,11 @@ components:
           nullable: true
           pattern: ^-?\d+(\.\d+)?$
           description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-1472: `received` only, the bank account the money went into; null for `owed` or none named. Optional: a replay stored before 1.337.0 has none. Since 1.337.0-mut1472."
         key:
           type: string
           pattern: ^[A-Za-z0-9_-]{22}$
@@ -41368,8 +41737,8 @@ paths:
     patch:
       tags:
         - Payments
-      summary: Change the date of a payment you recorded (optimistic, If-Match)
-      description: "Date only: amount, client and allocations are never touched, and a settled entry's paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization's today, nor more than ten years before it (MUT-227). The payment number keeps its year."
+      summary: Change the date or the bank account of a payment you recorded (optimistic, If-Match)
+      description: "Date only: amount, client and allocations are never touched, and a settled entry's paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization's today, nor more than ten years before it (MUT-227). The payment number keeps its year. MUT-1472: `paymentAccountId` names the bank account it went into (null none); it must fit the method (422 ACCOUNT_KIND_MISMATCH) and changes no money, so it is taken on a payment a document stands on."
       security:
         - session: []
         - deviceSession: []
@@ -43811,6 +44180,352 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/payment-accounts:
+    get:
+      tags:
+        - Expenses
+      summary: The profile’s cards and bank accounts
+      description: Cards first, then bank accounts, each in the order they were added. Archived ones only with includeArchived=true. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). Since 1.337.0-mut1472.
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          required: false
+          name: includeArchived
+          in: query
+        - schema:
+            $ref: "#/components/schemas/PaymentAccountKind"
+          required: false
+          description: "MUT-1472: a card, or a bank account. Since 1.337.0-mut1472."
+          name: kind
+          in: query
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccountList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Expenses
+      summary: Add a card or bank account
+      description: Only the last 4 digits are kept. 409 CONFLICT reason DUPLICATE_ACCOUNT when a live account of the kind has the same bank code and last 4 digits. The kind’s first account becomes its default unless isDefault is false. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write).
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentAccountRequest"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccount"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/payment-accounts/{paymentAccountId}:
+    get:
+      tags:
+        - Expenses
+      summary: One card or bank account (archived ones too)
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: paymentAccountId
+          in: path
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccount"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Expenses
+      summary: Rename, make default, archive or restore a card or bank account (optimistic, If-Match)
+      description: Kind and last 4 digits never change. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write).
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: paymentAccountId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePaymentAccountRequest"
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccount"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Expenses
+      summary: Remove a card or bank account (archives it)
+      description: It leaves the picker and stops being the default; expenses, payments and statements that name it keep reading it. 204 again for one already archived. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write).
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: paymentAccountId
+          in: path
+      responses:
+        "204":
+          description: Archived
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/vendors/{vendorId}/last-payment:
+    get:
+      tags:
+        - Expenses
+      summary: How this vendor was paid last (“As last time”)
+      description: The newest expense of this vendor with a payment answer (a bill payment posts one), by date then entry. A firm submitter reads their own expenses only. Since 1.337.0-mut1472.
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: vendorId
+          in: path
+      responses:
+        "200":
+          description: The last answer, or nulls
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorLastPayment"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:
@@ -50288,6 +51003,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Bank statements
+      summary: Say which card or bank account a statement is from (MUT-1472)
+      description: "`paymentAccountId` links one of the profile’s accounts (null unlinks); its kind must be the reading’s (422 ACCOUNT_KIND_MISMATCH). `createAccount` adds the account from `accountSuggestion` (the kind and last 4 digits default to the reading’s) and links it; a live account of that kind and tail is linked instead. Confirm then writes the expense rows paid by CARD (a card statement) or BANK (a bank statement) with this account. 409 CONFLICT ALREADY_CONFIRMED after Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant. Since 1.337.0-mut1472."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: readId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStatementReadRequest"
+      responses:
+        "200":
+          description: The read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementRead"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
     delete:
       tags:
         - Bank statements
@@ -52007,7 +52786,7 @@ paths:
       tags:
         - Bills
       summary: "Pay bills: posts the spend as read-only expenses"
-      description: "Fully allocated, to one vendor's bills in one currency: explicit `allocations` (adding up to the amount), or `vendorId` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. MUT-1448 (since 1.330.0-mut1448): method may be CARD or CHEQUE, and the answer carries receiptAsk.expenseIds, the posted expenses that still need their receipt (קבלה). Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only."
+      description: "Fully allocated, to one vendor's bills in one currency: explicit `allocations` (adding up to the amount), or `vendorId` for that vendor's open bills oldest due first. Each allocation posts one expense (the payment's date, the allocated amount, the bill's vendor, category and title, and its share of the bill's VAT, D9); the bill itself never counts as spend. 422 VALIDATION_FAILED reasons: ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, ALLOCATION_EXCEEDS_OUTSTANDING (billId, outstanding), ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_DUPLICATE, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH, CURRENCY_MISMATCH, AMOUNT_INVALID, DATE_INVALID. A retry with the same Idempotency-Key records once, after a 5xx too. MUT-1448 (since 1.330.0-mut1448): method may be CARD or CHEQUE, and the answer carries receiptAsk.expenseIds, the posted expenses that still need their receipt (קבלה). MUT-1472 (since 1.337.0-mut1472): paymentAccountId names the card or bank account it was paid from (absent: the kind's default); every posted expense carries it. Business profiles only (every firm and Business profile since 1.330.0-mut1448): 409 CONFLICT, details.reason NOT_A_BUSINESS, on a Personal profile. Session only."
       security:
         - session: []
         - deviceSession: []

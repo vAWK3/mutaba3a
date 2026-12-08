@@ -92,6 +92,9 @@ export const PURGE_PROFILE_TABLES = [
   'bank_statement_row_keys',
   // MUT-1135: the profile's statement Confirms (after expenses, which point at them; also ON DELETE CASCADE).
   'bank_statement_confirms',
+  // MUT-1472: the profile's cards and bank accounts, after everything that names one (expenses, payments, bill payments,
+  // statement reads and Confirms; the foreign keys are RESTRICT).
+  'payment_accounts',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -301,4 +304,6 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payslips.uploadedByUserId',
   // MUT-1406: who first gave a business profile's type; a plain id.
   'profile_tax_identities.answeredByUserId',
+  // MUT-1472: who added a card or bank account; a plain id.
+  'payment_accounts.createdByUserId',
 ] as const;

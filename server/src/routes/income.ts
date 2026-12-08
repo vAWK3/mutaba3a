@@ -5,7 +5,8 @@ import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreem
 import { dueDateAfterRedate, incomeCaptureRulesFor, incomeMoneyDate, isOwnCapture, isOwnProfile, mayCorrectMoney, owedDueDate, owedVatFields, redateTo, resolveIncomeLinks } from '../income/compose.js';
 import { ifMatch } from '../if-match.js';
 import { OWED_REDATED } from './audit.js';
-import { redateOwnCapture } from './payments.js';
+import { redateOwnCapture, setOwnCaptureAccount } from './payments.js';
+import { resolvePaymentAccount } from '../payment-accounts/compose.js';
 import { ApiError } from '../errors.js';
 import { formatMoney, type Currency } from '../money.js';
 import { loggedAtOf } from '../expenses/streak.js';
@@ -68,6 +69,9 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const clientRequestKey = paymentRequestKey(c);
         const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
         if (earlier) return c.json(serializeIncomeEntry({ kind: 'received', payment: earlier }), 201);
+        const method = body.method ?? 'CASH';
+        // MUT-1472: the bank account it went into; absent takes the BANK default for a card or bank payment.
+        const paymentAccountId = await resolvePaymentAccount(store, organization.id, 'income', method, body.paymentAccountId, { defaultWhenAbsent: true });
         const { payment, postedCount } = await store.payments.capture(
           {
             organizationId: organization.id,
@@ -76,8 +80,9 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             currency: body.currency,
             amountMinor,
             receivedOn: occurredOn,
-            method: body.method ?? 'CASH',
+            method,
             notes: body.notes ?? null,
+            ...(paymentAccountId ? { paymentAccountId } : {}),
             requestId: c.get('requestId'),
             createdByUserId: user.id,
             // MUT-596: Malafat acting as the person reads "(via Malafat)".
@@ -91,6 +96,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         return c.json({ ...serializeIncomeEntry({ kind: 'received', payment }), receivedCount: postedCount }, 201);
       }
 
+      if (body.paymentAccountId) throw validationError('ACCOUNT_KIND_MISMATCH', 'Owed money has no bank account yet', { field: 'paymentAccountId' });
       if (!links.customerId) throw new ApiError('INTERNAL', 'resolveIncomeLinks guarantees a customerId for owed');
       const dueDate = owedDueDate(body.dueDate, occurredOn, today);
       const vat = owedVatFields(amountMinor);
@@ -188,7 +194,8 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
-      const raw = assertIsoDate(c.req.valid('json').occurredOn, 'occurredOn');
+      const body = c.req.valid('json');
+      const raw = body.occurredOn === undefined ? undefined : assertIsoDate(body.occurredOn, 'occurredOn');
       const onMalafat = writerOfRecord === 'MALAFAT';
       const now = c.get('now')();
       const { incomeId } = c.req.valid('param');
@@ -197,6 +204,8 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       const receivable = await store.receivables.getById(organization.id, incomeId);
       if (receivable) {
+        if (body.paymentAccountId !== undefined) throw validationError('ACCOUNT_KIND_MISMATCH', 'Owed money has no bank account yet', { field: 'paymentAccountId' });
+        if (raw === undefined) throw validationError('DATE_INVALID', 'occurredOn is required', { field: 'occurredOn' });
         // MUT-712: on a Malafat firm any Owed entry is a Partner's to re-date, whichever app made it.
         if (receivable.origin !== 'ADJUSTMENT' || (onMalafat ? !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed') : receivable.createdByUserId !== user.id)) throw notFound();
         await assertNoInvoiceDocument(store, organization.id, receivable.id);
@@ -215,6 +224,11 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       const payment = await store.payments.getById(organization.id, incomeId);
       if (!payment || (onMalafat ? payment.status !== 'POSTED' || !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : !isOwnCapture(payment, user.id))) throw notFound();
+      // MUT-1472: the bank account alone changes no money: no document or allocation check, just the version.
+      if (raw === undefined) {
+        const set = await setOwnCaptureAccount(store, c, payment, body.paymentAccountId ?? null, c.get('expectedVersion'), notFound);
+        return c.json(serializeIncomeEntry({ kind: 'received', payment: set }), 200);
+      }
       await assertNoMoneyDocument(store, organization.id, payment.id);
       const occurredOn = redateTo(raw, 'received', organization, now, 'occurredOn');
       // Checked on this read. MUT-1015 (ADR-373): a person may now apply this payment (POST /v1/payments/{id}/apply), so
@@ -222,7 +236,9 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // (If-Match), and every allocation moves the payment's version, so a re-date racing an apply answers 409. Undo is
       // conditional on allocatedMinor 0 in its own write (payments.undoCapture).
       if (payment.allocatedMinor > 0n) throw new ApiError('CONFLICT', 'This payment is applied to an entry; change its date through PATCH /v1/payments/{id}', { reason: 'ALREADY_ALLOCATED' });
-      return c.json(serializeIncomeEntry({ kind: 'received', payment: await redateOwnCapture(store, c, payment, occurredOn, notFound) }), 200);
+      const redated = await redateOwnCapture(store, c, payment, occurredOn, notFound);
+      const final = body.paymentAccountId === undefined ? redated : await setOwnCaptureAccount(store, c, redated, body.paymentAccountId, redated.version, notFound);
+      return c.json(serializeIncomeEntry({ kind: 'received', payment: final }), 200);
     },
   );
 

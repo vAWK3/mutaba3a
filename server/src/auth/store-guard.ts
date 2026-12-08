@@ -420,6 +420,8 @@ export const STORE_ACCESS: StoreAccess = {
     undoCapture: { write: 'capture' },
     // MUT-223: re-dating a person's own capture (a settle payment included: settle writes origin CAPTURE).
     redateCapture: { write: 'capture' },
+    // MUT-1472: which bank account a captured payment went into; the same write as its date.
+    setPaymentAccount: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
     linkCustomer: { write: 'payments' },
   },
@@ -450,6 +452,8 @@ export const STORE_ACCESS: StoreAccess = {
     setReceiptWaived: { write: 'expenses' },
     // MUT-1468: how it was paid, a change of the expense (outside the month close; the route decides).
     setPaidWith: { write: 'expenses' },
+    // MUT-1472: "As last time", a read of the vendor's newest payment answer.
+    lastPaymentForVendor: { read: 'expenses' },
   },
   // MUT-267 (ADR-094): groups are part of the expenses domain — same session-only scopes, nothing an API key may read.
   expenseGroups: {
@@ -468,6 +472,16 @@ export const STORE_ACCESS: StoreAccess = {
     getById: { read: 'expenses' },
     list: { read: 'expenses' },
     seed: { write: 'expenses' },
+    update: { write: 'expenses' },
+  },
+  // MUT-1472 (ADR-482): a profile's cards and bank accounts are expense data. Owners and bookkeepers add and change them;
+  // accountants and firm submitters read (a submitter picks one, firm-roles.ts SUBMITTER_REFUSED_WRITES).
+  paymentAccounts: {
+    create: { write: 'expenses' },
+    getById: { read: 'expenses' },
+    list: { read: 'expenses' },
+    defaultFor: { read: 'expenses' },
+    findByTail: { read: 'expenses' },
     update: { write: 'expenses' },
   },
   // MUT-254: vendors are expense data — session-only; Malafat's API key never reads or writes them (MUT-298 D1).
@@ -1124,6 +1138,8 @@ export const STORE_ACCESS: StoreAccess = {
     priorRowKeys: { read: 'expenses' },
     recordRowKeys: { write: 'expenses' },
     accountTails: { read: 'expenses' },
+    // MUT-1472: which card or bank account the statement is from.
+    setPaymentAccount: { write: 'expenses' },
     // MUT-1135: Confirm and Undo write the books from a statement; an accountant reads, never confirms.
     confirm: { write: 'expenses' },
     confirmOf: { read: 'expenses' },
